@@ -3,6 +3,7 @@
 
 #include "main/08120.h"
 #include "main/1D000.h"
+#include "hob.h"
 
 // Interim BSS externs
 extern Mat4x3 D_menu_overlay_800CFFB0;
@@ -125,7 +126,20 @@ void shutdownModelViewer(void) {
     rs_free(D_menu_overlay_800D0360);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", releaseMeshLinkedList);
+struct UnkMeshListOwner {
+    u8 pad00[0x10];
+    struct meshdef1 *unk10;
+};
+
+void enqueueMeshForDeferredRelease(struct meshdef1 *);
+
+void releaseMeshLinkedList(struct UnkMeshListOwner *arg0) {
+    struct meshdef1 *node;
+
+    for (node = arg0->unk10; node != NULL; node = node->next_meshdef1_pointer) {
+        enqueueMeshForDeferredRelease(node);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", freeModelViewerMeshChain);
 

@@ -7,7 +7,7 @@ u8   initSpeechSubsystem(u8, u8);
 void applySpeechVolumeScalar(f32);
 void tickSpeechSubsystem(f32);
 void resetSpeechSubsystem(void);
-void finalizeCurrentSpeechBuffer(void);
+s32  finalizeCurrentSpeechBuffer(void);
 void clearSpeechActiveFlags(void);
 void beginSpeechTimingWindow(void);
 void endSpeechTimingWindow(void);

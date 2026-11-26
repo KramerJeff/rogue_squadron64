@@ -1,6 +1,9 @@
 #include "common.h"
 
 #include "main/67690.h"
+#include "main/02420.h"
+#include "main/04080.h"
+#include "main/bss_80130BD0.h"
 
 u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 
@@ -121,7 +124,19 @@ INCLUDE_ASM("asm/nonmatchings/main/67690", tickSpeechSubsystem);
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", resetSpeechSubsystem);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", finalizeCurrentSpeechBuffer);
+extern void *D_main_bss_80139B74;
+extern void *D_main_bss_80139B70;
+void shutdownMusyXVoices(void);
+
+s32 finalizeCurrentSpeechBuffer(void) {
+    shutdownMusyXVoices();
+    if (D_main_bss_80139B74 != NULL) {
+        rs_free(D_main_bss_80139B74);
+    } else {
+        teardownAssetDma(D_main_bss_80138920, D_main_bss_80139B70);
+    }
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", initSpeechPlaybackState);
 
@@ -143,7 +158,21 @@ INCLUDE_ASM("asm/nonmatchings/main/67690", isSpeechBusyOrQueued);
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", setSpeechVolume);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", isSpeechSlotActive);
+extern s32 D_main_80139B80[];
+u8 isVoiceHandleActive(s32);
+
+u8 isSpeechSlotActive(u8 arg0) {
+    s32 handle;
+
+    if (arg0 != 0) {
+        handle = D_main_80139B80[arg0 - 1];
+        if (handle == -1) {
+            return 0;
+        }
+        return isVoiceHandleActive(handle);
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", stopSpeechSlotIfActive);
 

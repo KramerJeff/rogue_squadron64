@@ -39,7 +39,16 @@ void yieldFromGfxFrame(void) {
     osYieldThread();
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", postViThreadCommand);
+extern u8 D_main_80128C80;
+extern s32 D_main_bss_80128C84;
+
+void postViThreadCommand(s32 arg0) {
+    u8 *msg = &D_main_80128C80;
+
+    *msg = 2;
+    D_main_bss_80128C84 = arg0;
+    osSendMesg(&D_main_8011A420, (OSMesg)msg, 1);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", initVideoSubsystem);
 

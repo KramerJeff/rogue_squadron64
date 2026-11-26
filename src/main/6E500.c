@@ -12,6 +12,7 @@
 #include "main/08120.h"
 #include "main/6E500.h"
 #include "main/07800.h"
+#include "main/bss_80130BD0.h"
 #include "main/82E70.h"
 
 /*BSS definitions, for when BSS mathcing is possible
@@ -200,7 +201,15 @@ u8 findUnusedAccountId(void) {
     return var_a0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", resetSettingsClearSaveAndReload);
+void resetGameSettingsAndMissionStats(void);
+
+void resetSettingsClearSaveAndReload(void) {
+    resetGameSettingsAndMissionStats();
+    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    loadDefaultHighScores();
+    persistSaveDataBody();
+    serializeSettingsToSaveAndPersist();
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", initIdleDemoTimersAndSave);
 
@@ -320,7 +329,12 @@ INCLUDE_ASM("asm/nonmatchings/main/6E500", loadSaveDataIfNotLoaded);
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", persistSaveDataBody);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", triggerSaveMessage);
+void triggerSaveMessage(void) {
+    struct D_80111100_type *msg = rs_malloc(0x14, 0);
+
+    rs_memset((u8 *)msg, 0, 0x14);
+    sendServiceMessage(D_main_bss_80138920, D_main_800A0A60, msg, 0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", saveServiceWorker);
 

@@ -4,9 +4,18 @@
 #include "mission_overlay/0F3E90.h"
 
 struct UnkType1Sub {
-    u8 pad00[0x38];
+    u8 pad00[0x18];
+    s32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    u8 pad30[8];
     f32 unk38;
-    u8 pad3C[0x24];
+    u8 pad3C[0xC];
+    f32 unk48;
+    u8 pad4C[0x14];
     f32 unk60;
     u8 pad64[0x18];
     f32 unk7C;
@@ -86,11 +95,39 @@ f32 setType1ActorField40(struct UnkType1Actor *arg0, f32 arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType2);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType2ActorVelocity);
+s32 setType2ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkType1Sub *sub;
+
+    if (arg0->unk112 == 2) {
+        sub = &arg0->sub;
+        sub->unk18 = 0;
+        sub->unk24 = arg1;
+        sub->unk28 = arg2;
+        sub->unk1C = arg3;
+        sub->unk20 = arg4;
+        sub->unk2C = arg5;
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType3);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType3ActorParams);
+s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkType1Sub *sub;
+
+    if (arg0->unk112 == 3) {
+        sub = &arg0->sub;
+        sub->unk18 = 0;
+        sub->unk24 = arg1;
+        sub->unk28 = arg2;
+        sub->unk1C = arg3;
+        sub->unk20 = arg4;
+        sub->unk2C = arg5;
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", dispatchEffectByActorType);
 
@@ -117,7 +154,15 @@ void resetType1FxFields(struct UnkType1Actor *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateType1AnimRamp);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", getActorCurrentValueByType);
+f32 getActorCurrentValueByType(struct UnkType1Actor *arg0) {
+    switch (arg0->unk112) {
+        case 1:
+            return arg0->sub.unk48;
+        case 4:
+            return arg0->sub.unk20;
+    }
+    return 0.0f;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", syncType1ActorFrameToAnchorIfZeroGate);
 
