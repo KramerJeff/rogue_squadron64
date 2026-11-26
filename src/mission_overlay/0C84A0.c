@@ -1,11 +1,14 @@
 #include "common.h"
 
+#include "main/6C310.h"
 #include "mission_overlay/0C84A0.h"
 #include "mission_overlay/0EDD50.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", calculateDatItemDistanceToPlayer);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getScaledPlayerCraftSpeed);
+f32 getScaledPlayerCraftSpeed(void) {
+    return getCraftRecordByIdx(0)[1] * 4.0f;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", spawnEffectOnNamedDatItem);
 

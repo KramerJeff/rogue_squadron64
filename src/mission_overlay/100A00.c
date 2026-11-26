@@ -20,8 +20,21 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", resetCraftAnimationStateF
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", setCraftAnimationSlotParams);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", getCraftAnimationSlotFlag);
+struct UnkCraftAnimationSlot {
+    u8 unk00[0x12];
+    u8 unk12;
+    u8 unk13;
+    f32 unk14;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", getCraftAnimationSlotValue);
+extern struct UnkCraftAnimationSlot D_mission_overlay_8010CF20[];
+
+u8 getCraftAnimationSlotFlag(u8 arg0) {
+    return D_mission_overlay_8010CF20[arg0].unk13;
+}
+
+f32 getCraftAnimationSlotValue(u8 arg0) {
+    return D_mission_overlay_8010CF20[arg0].unk14;
+}
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/100A00", D_mission_overlay_800A9548);

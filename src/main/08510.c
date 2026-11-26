@@ -489,7 +489,19 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", drawSubtitleText);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", setupCameraMatrices);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setFrameLevelStateBytes);
+extern u8 D_main_bss_8011A86C;
+extern u8 D_main_bss_8011A86D;
+extern u8 D_main_bss_8011A86E;
+extern u8 D_main_bss_8011A873;
+extern u8 D_main_bss_8011A874;
+extern u8 D_main_bss_8011A875;
+
+s32 setFrameLevelStateBytes(s32 arg0, s32 arg1, s32 arg2) {
+    D_main_bss_8011A86C = arg0;
+    D_main_bss_8011A86D = arg1;
+    D_main_bss_8011A86E = arg2;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteOne);
 
@@ -499,7 +511,12 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteThree);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", setViewStateBytesAndFadeScale);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setViewStateTripletBytes);
+s32 setViewStateTripletBytes(s32 arg0, s32 arg1, s32 arg2) {
+    D_main_bss_8011A873 = arg0;
+    D_main_bss_8011A874 = arg1;
+    D_main_bss_8011A875 = arg2;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", setMissionLevelInitByte);
 
