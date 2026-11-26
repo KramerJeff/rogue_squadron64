@@ -204,7 +204,9 @@ void setObjectDetailLevel(struct UnkNpcDetail *arg0, s32 arg1) {
     ctx->unk14 = (ctx->unk14 & 0xFF3F) | ((3 - arg1) << 6);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getObjectDetailLevel);
+s32 getObjectDetailLevel(struct UnkNpcDetail *arg0) {
+    return arg0->unk19A;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorMotionParams);
 

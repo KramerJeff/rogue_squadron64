@@ -112,7 +112,18 @@ void selectPostCrawlCraft(u8 arg0) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", selectPostCrawlCraft);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", shutdownModelViewer);
+extern void *D_menu_overlay_800D03CC;
+extern void *D_menu_overlay_800D0364;
+extern void *D_menu_overlay_800D0360;
+void rs_free(void *);
+void resetPlayerSlotChannelTransform(u16);
+
+void shutdownModelViewer(void) {
+    rs_free(D_menu_overlay_800D03CC);
+    resetPlayerSlotChannelTransform(3);
+    rs_free(D_menu_overlay_800D0364);
+    rs_free(D_menu_overlay_800D0360);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", releaseMeshLinkedList);
 

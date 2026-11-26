@@ -111,7 +111,15 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongPauseStateByHandle);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", applySongU16ParamCmd);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", applySongU16ParamCmdLocked);
+void applySongU16ParamCmd(s32, u16);
+
+void applySongU16ParamCmdLocked(s32 arg0, u16 arg1) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        applySongU16ParamCmd(arg0, arg1);
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", quiesceSongSlotCmd);
 

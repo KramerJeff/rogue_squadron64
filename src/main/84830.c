@@ -110,7 +110,14 @@ s16 lookupSineFromAngleTable(s32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setTrackVoiceTickBudget);
+extern u32 D_main_bss_8013ACD0[];
+
+void setTrackVoiceTickBudget(u32 arg0, u8 arg1) {
+    if (arg1 == 0xFF) {
+        arg1 = 8;
+    }
+    D_main_bss_8013ACD0[arg1] = (arg0 * 0x600) / 240;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", getTrackVoiceTickBudget);
 
@@ -134,9 +141,23 @@ u8 getChannelByteParam(u8 arg0, u8 arg1) {
     return D_main_bss_8013C460[arg0];
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelByteParamAlt);
+extern u8 D_main_bss_80142018[];
+extern u8 D_main_bss_801483D0[][16];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", getChannelByteParamAlt);
+void setChannelByteParamAlt(u8 arg0, u8 arg1, s32 arg2) {
+    if (arg1 != 0xFF) {
+        D_main_bss_801483D0[arg1][arg0] = arg2;
+    } else {
+        D_main_bss_80142018[arg0] = arg2;
+    }
+}
+
+u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
+    if (arg1 != 0xFF) {
+        return D_main_bss_801483D0[arg1][arg0];
+    }
+    return D_main_bss_80142018[arg0];
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetChannelStateRecord);
 
@@ -379,7 +400,30 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgHalfwordAt28);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPitchBendGlide);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpAddKeyByte);
+struct UnkSynthVoice {
+    s32 unk00;
+    u8 pad04[0x20];
+    u32 unk24;
+    s32 unk28;
+    u8 pad2C[2];
+    u8 unk2E;
+    u8 pad2F[0x35];
+    s32 unk64;
+};
+
+s32 soundMacroOpAddKeyByte(struct UnkSynthVoice *arg0, u16 *arg1) {
+    u16 add = arg1[0];
+    s16 key = arg0->unk2E + add;
+
+    if (key < 0) {
+        arg0->unk2E = 0;
+    } else if (key > 0xFF) {
+        arg0->unk2E = 0xFF;
+    } else {
+        arg0->unk2E = key;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgByteAt2E);
 
@@ -490,7 +534,16 @@ void tickMusyXIfActive(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", releaseSynthVoice);
+void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
+
+void releaseSynthVoice(struct UnkSynthVoice *arg0) {
+    freeSynthVoiceFromActiveList(arg0);
+    arg0->unk64 = -1;
+    arg0->unk00 = 0;
+    arg0->unk2E = 0;
+    arg0->unk28 = 0;
+    arg0->unk24 &= ~3;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", stopVoicesByHandle);
 
@@ -531,6 +584,13 @@ void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
     }
 }
 
+struct UnkAudioFader {
+    u8 unk00;
+    u8 unk01[0x27];
+};
+
+extern struct UnkAudioFader D_main_bss_80141B2C[];
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", isAudioFaderRampActive);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setupAudioFaderRamp);
@@ -542,13 +602,6 @@ void setAudioFaderRampLocked(u8 arg0, u16 arg1, u8 arg2) {
         factor5MutexRelease();
     }
 }
-
-struct UnkAudioFader {
-    u8 unk00;
-    u8 unk01[0x27];
-};
-
-extern struct UnkAudioFader D_main_bss_80141B2C[];
 
 void setAudioFaderState(u8 arg0, u8 arg1) {
     if (gMusyXActiveFlag != 0) {
