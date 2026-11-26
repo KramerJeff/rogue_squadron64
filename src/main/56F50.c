@@ -292,7 +292,14 @@ void setMaterialFlagByIdInMeshTree(struct meshdef1 *arg0, u16 arg1, u16 arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", releaseSceneObjectMeshTree);
+struct UnkSceneObjectMeshOwner {
+    u8 unk00[0x10];
+    struct meshdef0 *unk10;
+};
+
+void releaseSceneObjectMeshTree(struct UnkSceneObjectMeshOwner **arg0) {
+    recursivelyReleaseMeshTree((*arg0)->unk10);
+}
 
 void recursivelyReleaseMeshTree(struct meshdef0 *arg0) {
     struct meshdef1 *temp_a0;

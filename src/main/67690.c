@@ -127,7 +127,13 @@ INCLUDE_ASM("asm/nonmatchings/main/67690", initSpeechPlaybackState);
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", clearSpeechActiveFlags);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", beginSpeechTimingWindow);
+extern u8 D_main_bss_80139C8D;
+extern f32 D_main_bss_80139C7C;
+
+void beginSpeechTimingWindow(void) {
+    D_main_bss_80139C8D = 1;
+    D_main_bss_80139C7C = 1.0f;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", endSpeechTimingWindow);
 

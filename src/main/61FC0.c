@@ -321,7 +321,13 @@ void setPlayerSlotEntryRGB(u16 arg0, u16 arg1, struct rgba *arg2) {
     temp_v1->rgba.b = arg2->b;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", setPlayerSlotPointerAndFlag);
+void setPlayerSlotPointerAndFlag(u16 arg0, UNIDENTIFIED_TYPE *arg1, u8 arg2) {
+    struct someFontThing *temp;
+
+    temp = D_main_8009FC10[arg0];
+    temp->unk0FC = arg1;
+    temp->unk100 = arg2;
+}
 
 void clearPlayerSlotPointerAndFlag(u16 arg0) {
     struct someFontThing *temp_v0;

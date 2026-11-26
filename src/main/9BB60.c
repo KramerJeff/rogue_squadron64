@@ -36,7 +36,11 @@ INCLUDE_ASM("asm/nonmatchings/main/9BB60", serviceStreamingVoice);
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", consumeVoiceSamples);
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", advanceVoiceStateToPlaying);
+void advanceVoiceStateToPlaying(u8 *arg0) {
+    if (arg0[0x11DD] == 2) {
+        arg0[0x11DD] = 3;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoice);
 
