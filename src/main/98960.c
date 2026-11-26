@@ -2,7 +2,21 @@
 
 #include "main/98960.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", clearStreamedVoiceFlags);
+struct UnkStreamedVoice {
+    u8 unk00;
+    u8 pad01[0x17];
+};
+
+extern u8 D_main_bss_80141AD0;
+extern struct UnkStreamedVoice D_main_bss_80152A20[];
+
+void clearStreamedVoiceFlags(void) {
+    s32 i;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        D_main_bss_80152A20[i].unk00 = 0;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", serviceStreamedVoices);
 

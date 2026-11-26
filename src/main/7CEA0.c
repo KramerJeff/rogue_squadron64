@@ -165,6 +165,33 @@ INCLUDE_ASM("asm/nonmatchings/main/7CEA0", clearObjectPoolStateFlag);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitTimedEffect);
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitMarkActive);
+struct UnkSpawnNpcObject {
+    u8 pad000[0x1A7];
+    u8 unk1A7;
+};
+
+struct UnkSpawnNpcCtx {
+    u8 pad00[0x34];
+    struct UnkSpawnNpcObject *unk34;
+    u8 pad38[0x44];
+    s16 unk7C;
+};
+
+struct UnkSpawnNpcOwner {
+    u8 pad0[4];
+    struct UnkSpawnNpcCtx *unk4;
+};
+
+void setNpcHealth(struct UnkSpawnNpcObject *, u8 *, s32);
+void setObjectDetailLevel(struct UnkSpawnNpcObject *, s32);
+
+void npcSpawnInitMarkActive(struct UnkSpawnNpcOwner *arg0, s32 arg1, u8 *arg2) {
+    struct UnkSpawnNpcCtx *ctx = arg0->unk4;
+
+    ctx->unk34->unk1A7 = 1;
+    setNpcHealth(ctx->unk34, arg2 + 0x34, 0);
+    setObjectDetailLevel(ctx->unk34, 1);
+    ctx->unk7C = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", fake_func_80082268);

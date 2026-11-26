@@ -58,6 +58,19 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", getConfigFloatValue);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", findNamedEntryInCurrentObject);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", copyCurrentObjectMatrix);
+struct UnkMat4x3Copy {
+    f32 m[4][3];
+};
+
+struct UnkCurrentObject {
+    u8 pad00[0x28];
+    struct UnkMat4x3Copy unk28;
+};
+
+extern struct UnkCurrentObject **D_mission_overlay_8010C090;
+
+void copyCurrentObjectMatrix(struct UnkMat4x3Copy *arg0) {
+    *arg0 = (*D_mission_overlay_8010C090)->unk28;
+}
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0C70B0", D_mission_overlay_800A6958);

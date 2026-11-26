@@ -7,6 +7,7 @@
 #include "main/02420.h"
 #include "main/07800.h"
 #include "main/08120.h"
+#include "main/bss_80130BD0.h"
 #include "main/1A410.h"
 #include "main/1EE30.h"
 #include "main/64EA0.h"
@@ -299,7 +300,19 @@ void shutdownFormatMessageWorker(void) {
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", enqueueFormatMessage);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", pollServiceMessageByte);
+struct UnkServiceByteMsg {
+    u8 pad00[0x17];
+    u8 unk17;
+};
+
+s32 pollServiceMessageByte(u8 *arg0) {
+    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(D_main_bss_80138920);
+
+    if (msg != NULL) {
+        *arg0 = msg->unk17;
+    }
+    return msg != NULL;
+}
 
 void initTextTextureTarget(void) {
     D_menu_overlay_800CC864 = allocTextRenderTarget(0x40, 0x10);
@@ -400,7 +413,28 @@ char *buildPrefixedAssetName(char *arg0) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildPrefixedAssetName);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", spawnHudReticleAtMeshBounds);
+struct UnkReticleBounds {
+    u8 pad0[4];
+    u16 unk4;
+    u16 unk6;
+};
+
+struct UnkReticleMesh {
+    u8 pad00[0xC];
+    s32 unkC;
+    struct UnkReticleBounds *unk10;
+    u8 pad14[0xC];
+    u8 unk20[1];
+};
+
+void createHudSpritePair(void *, void *, s32, s32, s32, s32, s32);
+
+void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, s32 arg2, u8 arg3) {
+    struct UnkReticleBounds *bounds = arg1->unk10;
+    s32 c = arg1->unkC;
+
+    createHudSpritePair(arg0, arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
+}
 
 void layoutHudSpriteScreenRect(s32, s32, s32);
 

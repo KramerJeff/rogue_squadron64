@@ -520,7 +520,17 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteTwo);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteThree);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setViewStateBytesAndFadeScale);
+extern f32 D_main_bss_8011A878;
+extern f32 D_main_bss_8011A87C;
+
+s32 setViewStateBytesAndFadeScale(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4) {
+    D_main_bss_8011A873 = arg0;
+    D_main_bss_8011A874 = arg1;
+    D_main_bss_8011A875 = arg2;
+    D_main_bss_8011A878 = arg3;
+    D_main_bss_8011A87C = 32.0f / arg4 + arg3;
+    return 1;
+}
 
 s32 setViewStateTripletBytes(s32 arg0, s32 arg1, s32 arg2) {
     D_main_bss_8011A873 = arg0;
