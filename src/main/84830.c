@@ -434,7 +434,9 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", stopAllSynthVoices);
 
 extern u8 D_main_bss_80148C58[16];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", getMusyXChannelSlotByte);
+u8 getMusyXChannelSlotByte(s32 arg0) {
+    return D_main_bss_80148C58[arg0 & 0xF];
+}
 
 void setMusyXChannelSlotByte(s32 arg0, s32 arg1) {
     D_main_bss_80148C58[arg0 & 0xF] = arg1;

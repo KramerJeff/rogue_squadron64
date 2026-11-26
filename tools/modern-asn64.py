@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Preprocesses an input asm file to match asn64's reordering and macro expansion, then passes it to the provided assembler.
 
+import re
 import sys
 import subprocess
 from typing import *
@@ -62,6 +63,12 @@ compare_mnemonics: Set[str] = {
     "c.lt.s", "c.le.s", "c.eq.s",
     "c.lt.d", "c.le.d", "c.eq.d"
 }
+
+indexed_load_mnemonics: Set[str] = {
+    "lb", "lbu", "lh", "lhu", "lw"
+}
+
+indexed_symbol_operand = re.compile(r"^([A-Za-z_.][\w.$]*(?:[+-]\w+)?)\((\$\w+)\)$")
 
 def get_line_tokens(line: str) -> List[str]:
     stripped: str = line.strip().split("#")[0].strip()
@@ -172,6 +179,19 @@ with open(input_filename, mode="r") as input_file:
                 is_branch = True
                 if is_reorder:
                     line += "\tnop\n" # insert a nop after the instruction
+            elif identifier in indexed_load_mnemonics and len(tokens) == 2:
+                operands = [s.strip() for s in tokens[1].split(",")]
+                indexed_match = indexed_symbol_operand.match(operands[1]) if len(operands) == 2 else None
+                if indexed_match is not None:
+                    indexed_symbol: str = indexed_match.group(1)
+                    indexed_base: str = indexed_match.group(2)
+                    line = (
+                        "\t.set\tnoat\n"
+                        f"\tlui $at, %hi({indexed_symbol})\n"
+                        f"\taddu $at, $at, {indexed_base}\n"
+                        f"\t{identifier} {operands[0]}, %lo({indexed_symbol})($at)\n"
+                        "\t.set\tat\n"
+                    )
             elif identifier == "li.s":
                 float_sym_name: str = f"RODATA_SYM_{generated_symbol_count}"
                 operands = [s.strip() for s in tokens[1].split(",")]
