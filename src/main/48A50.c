@@ -1,6 +1,8 @@
 #include "common.h"
 
 #include "main/48A50.h"
+#include "main/07800.h"
+#include "main/bss_80130BD0.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", allocAndInitGridCellArray);
 
@@ -29,7 +31,15 @@ void freeGridCellBuffers(void) {
     rs_free(D_main_bss_80137A68);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", teardownGridLayerWorker);
+extern void *D_main_bss_80137614;
+extern OSId D_main_bss_80137A40;
+extern void *D_main_bss_80137A48;
+
+void teardownGridLayerWorker(void) {
+    rs_free(D_main_bss_80137614);
+    unregisterServiceWorker(D_main_bss_80137A40);
+    teardownAssetDma(D_main_bss_80138920, D_main_bss_80137A48);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", hudDisplayUpdateWorker);
 

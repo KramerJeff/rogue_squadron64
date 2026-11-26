@@ -3,6 +3,32 @@
 #include "level_objectives.h"
 #include "mission_overlay/0F3E90.h"
 
+struct UnkType1Sub {
+    u8 pad00[0x38];
+    f32 unk38;
+    u8 pad3C[0x24];
+    f32 unk60;
+    u8 pad64[0x18];
+    f32 unk7C;
+    u8 pad80[0x4C];
+    f32 unkCC;
+};
+
+struct UnkType1Actor {
+    u8 pad000[8];
+    struct UnkType1Sub sub;
+    u8 pad0D8[0x24];
+    s32 unkFC;
+    f32 unk100;
+    u8 unk104;
+    u8 unk105;
+    u8 unk106;
+    s32 unk108;
+    f32 unk10C;
+    u8 pad110[2];
+    u8 unk112;
+};
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", resolveScriptedNameTokenList);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", computeRandomizedOrientationFrame);
@@ -35,9 +61,28 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType1);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType1WithAnchor);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType1ActorVelocity);
+s32 setType1ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3) {
+    struct UnkType1Sub *sub;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType1ActorField40);
+    if (arg0->unk112 == 1) {
+        sub = &arg0->sub;
+        sub->unk7C = arg2;
+        sub->unkCC = arg3;
+        sub->unk60 = arg1 * 0.25f;
+        return 1;
+    }
+    return 0;
+}
+
+f32 setType1ActorField40(struct UnkType1Actor *arg0, f32 arg1) {
+    f32 old = 0.0f;
+
+    if (arg0->unk112 == 1) {
+        old = arg0->sub.unk38;
+        arg0->sub.unk38 = arg1;
+    }
+    return old;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType2);
 
@@ -49,11 +94,26 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType3ActorParams);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", dispatchEffectByActorType);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", setType1ActorParams);
+s32 setType1ActorParams(struct UnkType1Actor *arg0, f32 arg1, u8 arg2, u8 arg3, u8 arg4, s32 arg5) {
+    if (arg0->unk112 == 1) {
+        arg0->unk10C = arg1;
+        arg0->unk104 = arg2;
+        arg0->unk105 = arg3;
+        arg0->unk106 = arg4;
+        arg0->unk108 = arg5;
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateObjectFlags110);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", resetType1FxFields);
+void resetType1FxFields(struct UnkType1Actor *arg0) {
+    if (arg0->unk112 == 1) {
+        arg0->unkFC = 0;
+        arg0->unk100 = 1.0f;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateType1AnimRamp);
 

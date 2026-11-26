@@ -11,6 +11,7 @@
 #include "main/03290.h"
 #include "main/08120.h"
 #include "main/6E500.h"
+#include "main/07800.h"
 #include "main/82E70.h"
 
 /*BSS definitions, for when BSS mathcing is possible
@@ -269,9 +270,21 @@ void clearAccountRecordAndMarkInactive(u8 arg0) {
     persistSaveDataBody();
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", registerSaveService);
+extern u8 D_main_bss_8013A5B1;
+void saveServiceWorker(OSId *);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", stopSaveServiceWorker);
+void registerSaveService(u8 arg0) {
+    D_main_800A0A60 = registerServiceWorker(4, 0x800, arg0, saveServiceWorker);
+    startServiceWorker(D_main_800A0A60);
+    D_main_bss_8013A5B1 = 0;
+}
+
+void stopSaveServiceWorker(void) {
+    if (D_main_800A0A60 != -1) {
+        unregisterServiceWorker(D_main_800A0A60);
+    }
+    D_main_800A0A60 = -1;
+}
 
 s32 isViModeTypePal(void) {
     return getViModeType() == 1;

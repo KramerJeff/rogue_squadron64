@@ -2,6 +2,7 @@
 
 #include "main/1D000.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/3F160.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", func_mission_overlay_800EFDE0);
 
@@ -179,9 +180,29 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", computeTurnVectorAndDista
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", isPointInsideTriggerVolume);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getNpcDetailLevelByIndex);
+struct UnkNpcDetail {
+    u8 unk000[0x198];
+    u16 unk198;
+    s16 unk19A;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setObjectDetailLevel);
+s32 getNpcDetailLevelByIndex(u16 arg0) {
+    struct D_80130BB8_type *ctx = getNpcContextByIndex(arg0);
+    struct UnkNpcDetail *obj = (struct UnkNpcDetail *)ctx->unk10;
+
+    if (obj != NULL) {
+        return obj->unk19A;
+    }
+    return 3 - ((ctx->unk14 & 0xFF) >> 6);
+}
+
+void setObjectDetailLevel(struct UnkNpcDetail *arg0, s32 arg1) {
+    struct D_80130BB8_type *ctx;
+
+    arg0->unk19A = arg1;
+    ctx = getNpcContextByIndex(arg0->unk198);
+    ctx->unk14 = (ctx->unk14 & 0xFF3F) | ((3 - arg1) << 6);
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getObjectDetailLevel);
 
