@@ -132,23 +132,43 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", initVoiceModulatorRecords);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecord);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordZero);
+s32 evaluateVoiceModulatorRecord(u8 *, u8 *);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordOne);
+u16 evaluateVoiceModulatorRecordZero(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xC0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordTwo);
+u16 evaluateVoiceModulatorRecordOne(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xD2);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordThree);
+u16 evaluateVoiceModulatorRecordTwo(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xE4);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordFour);
+u16 evaluateVoiceModulatorRecordThree(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xF6);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordFive);
+u16 evaluateVoiceModulatorRecordFour(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x108);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordSix);
+u16 evaluateVoiceModulatorRecordFive(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x11A);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordSeven);
+u16 evaluateVoiceModulatorRecordSix(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x12C);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecordEight);
+u16 evaluateVoiceModulatorRecordSeven(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x13E);
+}
+
+u16 evaluateVoiceModulatorRecordEight(u8 *arg0) {
+    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x150);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertValue);
 
@@ -346,7 +366,19 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgByteAt2E);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStoreGlobalRegister);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelKeyOffsetAt6E);
+struct UnkSoundMacroVoice {
+    u8 unk00[0x24];
+    u32 unk24;
+    u8 unk28[0x46];
+    u8 unk6E;
+    u8 unk6F;
+};
+
+s32 setChannelKeyOffsetAt6E(struct UnkSoundMacroVoice *arg0, u32 *arg1) {
+    arg0->unk6E = arg1[0] >> 16;
+    arg0->unk6F = arg1[0] >> 8;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpPortamentoStartWait);
 
@@ -386,9 +418,15 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetupVolumeRamp);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroPlayRandomKeyNote);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetFlagBitVibrato);
+s32 soundMacroSetFlagBitVibrato(struct UnkSoundMacroVoice *arg0) {
+    arg0->unk24 |= 0x20000;
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetFlagBitTremolo);
+s32 soundMacroSetFlagBitTremolo(struct UnkSoundMacroVoice *arg0) {
+    arg0->unk24 |= 0x40000;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroPushEffectEvent);
 
