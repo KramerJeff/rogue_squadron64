@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/3F160.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", randomlyScaledEffectNpcHandler);
 
@@ -8,9 +9,32 @@ INCLUDE_ASM("asm/nonmatchings/main/61290", minimalRandomNpcHandler);
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", loadExplosionTextures);
 
-INCLUDE_ASM("asm/nonmatchings/main/61290", spawnRandomScaleEffectDefault);
+struct UnkScaledEffectTemplate {
+    s32 unk0;
+    s32 unk4;
+    f32 unk8;
+    f32 unkC;
+    u8 pad10[8];
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/61290", spawnNpcType0xAFromTemplate);
+s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void spawnRandomScaleEffectDefault(s32 arg0) {
+    struct UnkScaledEffectTemplate tmpl;
+
+    tmpl.unk0 = arg0;
+    tmpl.unk8 = 1.0f;
+    spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
+}
+
+void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1) {
+    struct UnkScaledEffectTemplate tmpl;
+
+    tmpl.unk0 = arg0;
+    tmpl.unk8 = arg1;
+    tmpl.unkC = arg1;
+    spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", spawnRandomScaleColoredEffectAltVariant);
 

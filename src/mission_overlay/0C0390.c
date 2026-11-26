@@ -183,7 +183,10 @@ void spawnHudNpc(void) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", broadcastSceneShutdownAndCleanup);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", broadcastSceneEventWithPayload);
+void broadcastSceneEventWithPayload(struct rgba *arg0, s32 arg1) {
+    D_mission_overlay_8010BFD8 = *arg0;
+    slotDispatcherIter(D_mission_overlay_8010BFD0, 5, (UNIDENTIFIED_TYPE *)&arg1);
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", setRenderObjectTargetOrClear);
 

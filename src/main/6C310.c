@@ -3,6 +3,7 @@
 #include "player.h"
 
 #include "main/6C310.h"
+#include "main/3F160.h"
 
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
@@ -21,7 +22,24 @@ INCLUDE_ASM("asm/nonmatchings/main/6C310", stubNpcHandler);
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", clearTrackedNpcSlots);
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", spawnSplineWalkerCraft);
+struct UnkSplineWalkerTemplate {
+    s32 unk0;
+    s32 unk4;
+    s32 unk8;
+    s16 unkC;
+};
+
+s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void spawnSplineWalkerCraft(s32 arg0, s32 arg1, s32 arg2, s16 arg3) {
+    struct UnkSplineWalkerTemplate tmpl;
+
+    tmpl.unk0 = arg0;
+    tmpl.unk4 = arg1;
+    tmpl.unk8 = arg2;
+    tmpl.unkC = arg3;
+    spawnNpcOfType(splineWalkerCraftNpcHandler, &tmpl, 1, 10);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", spawnStubMarkerNpc);
 

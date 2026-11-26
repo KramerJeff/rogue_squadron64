@@ -271,7 +271,22 @@ INCLUDE_ASM("asm/nonmatchings/main/56F50", getNpcContextFloatAt34);
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", findModelChildNodeByName);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", applyFlagsToMeshTreeOrList);
+struct UnkMeshTreeInner {
+    u8 pad00[0x10];
+    struct meshdef0 *unk10;
+};
+
+struct UnkMeshTree {
+    struct UnkMeshTreeInner *unk0;
+};
+
+void applyFlagsToMeshTreeOrList(struct UnkMeshTree *arg0, struct meshdef1 *arg1, u32 arg2, u32 arg3) {
+    if (arg0 != NULL) {
+        applyFlagsToMeshdef1List(arg0->unk0->unk10, arg2, arg3);
+    } else {
+        walkListAndUpdateFlagsAt0xC(arg1, arg2, arg3);
+    }
+}
 
 void setMaterialFlagByIdInMeshTree(struct meshdef1 *arg0, u16 arg1, u16 arg2) {
     s32 temp_a1;

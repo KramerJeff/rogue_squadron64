@@ -590,6 +590,23 @@ INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicDeactivator);
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", getCinematicStateSubObject);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicInterpRatio);
+struct UnkCinematicFadeInner {
+    u8 pad00[0x2F];
+    u8 unk2F;
+};
+
+struct UnkCinematicFade {
+    u8 pad00[0xC];
+    struct UnkCinematicFadeInner *unkC;
+};
+
+f32 cinematicInterpRatio(void) {
+    f32 ratio = 1.0f;
+
+    if (D_cinematic_overlay_800B0934 != NULL) {
+        ratio -= ((struct UnkCinematicFade *)D_cinematic_overlay_800B0934)->unkC->unk2F / 255.0f;
+    }
+    return ratio;
+}
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", fake_func_800AF6A8);

@@ -8,7 +8,17 @@ INCLUDE_ASM("asm/nonmatchings/main/66660", projectModelBoundsToScreen);
 
 INCLUDE_ASM("asm/nonmatchings/main/66660", applyDatItemWorldOffset);
 
-INCLUDE_ASM("asm/nonmatchings/main/66660", setupActorAnchorTransformType1);
+struct UnkAnchorTransform {
+    u8 pad00[8];
+    s32 unk8;
+};
+
+void buildPositionAndCallTransformHelper(void *, void *, void *, struct UnkAnchorTransform *, f32, f32, f32);
+
+void setupActorAnchorTransformType1(void *arg0, void *arg1, void *arg2, struct UnkAnchorTransform *arg3, f32 arg4) {
+    buildPositionAndCallTransformHelper(arg0, arg1, arg2, arg3, 1.0f, 1.0f, arg4);
+    arg3->unk8 = 0;
+}
 
 f32 quadraticEaseInOut(f32 arg0) {
     f32 temp_fv1;

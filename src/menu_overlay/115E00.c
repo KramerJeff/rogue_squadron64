@@ -369,7 +369,16 @@ void drainAudioAndFinalizeSpeechBuffer(void) {
     finalizeCurrentSpeechBuffer();
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", tickTimedScreenFadeFloat);
+extern void *D_menu_overlay_800CDFB0;
+u8 tickMultiPartVoiceLine(void *, f32);
+
+void tickTimedScreenFadeFloat(f32 arg0) {
+    if (D_menu_overlay_800CDFB0 != NULL) {
+        if (tickMultiPartVoiceLine(D_menu_overlay_800CDFB0, arg0) == 1) {
+            D_menu_overlay_800CDFB0 = NULL;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", playExitSoundAndToggleScreenMeshes);
 

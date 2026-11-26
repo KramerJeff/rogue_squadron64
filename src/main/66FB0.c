@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "common_types.h"
 #include "main/66FB0.h"
 
 struct D_main_8009FCD4_type {
@@ -135,4 +136,21 @@ INCLUDE_ASM("asm/nonmatchings/main/66FB0", freeAudioCacheEntry);
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", findAudioChannelById);
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", updateAudioListenerPosFromPlayer);
+struct UnkListenerSource {
+    u8 pad00[0x4C];
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+};
+
+extern struct UnkListenerSource *D_main_bss_80138D1C;
+extern Vec3f D_main_bss_80139B10;
+extern Vec3f D_main_bss_80139B58;
+
+void updateAudioListenerPosFromPlayer(void) {
+    struct UnkListenerSource *src = D_main_bss_80138D1C;
+
+    D_main_bss_80139B58[0] = D_main_bss_80139B10[0] = src->unk4C;
+    D_main_bss_80139B58[1] = D_main_bss_80139B10[1] = src->unk50;
+    D_main_bss_80139B58[2] = D_main_bss_80139B10[2] = src->unk54;
+}
