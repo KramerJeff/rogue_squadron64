@@ -131,9 +131,47 @@ void runMusyXTaskWrapper(void) {
     runMusyXTaskLocked();
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", appendNodeToListTail);
+struct UnkCrawlNode {
+    struct UnkCrawlNode *next;
+    struct UnkCrawlNode *prev;
+};
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", appendNodeToListHead);
+struct UnkCrawlLists {
+    u8 unk00[0x10];
+    struct UnkCrawlNode *unk10;
+    u8 unk14[0xC];
+    struct UnkCrawlNode *unk20;
+};
+
+void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1) {
+    struct UnkCrawlNode *node;
+
+    if (arg0->unk20 == NULL) {
+        arg0->unk20 = arg1;
+        return;
+    }
+    node = arg0->unk20;
+    while (node->next != NULL) {
+        node = node->next;
+    }
+    node->next = arg1;
+    arg1->prev = node;
+}
+
+void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1) {
+    struct UnkCrawlNode *node;
+
+    if (arg0->unk10 == NULL) {
+        arg0->unk10 = arg1;
+        return;
+    }
+    node = arg0->unk10;
+    while (node->next != NULL) {
+        node = node->next;
+    }
+    node->next = arg1;
+    arg1->prev = node;
+}
 
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 const u32 rodata_junk_intro_crawl_handling[] = {

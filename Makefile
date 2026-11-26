@@ -65,6 +65,7 @@ build/src/main/031B0.s: N64CC = $(GCC272SN0001)
 build/src/main/031B0.s: OPTFLAGS = -O3
 build/src/main/03290.s: N64CC = $(GCC272SN0001)
 build/src/main/04030.s: N64CC = $(GCC272SN0001)
+build/src/main/04030.s: CFLAGS += -fno-delayed-branch
 build/src/main/08510.s: N64CC = $(GCC272SN0001)
 build/src/main/08510.s: OPTFLAGS = -O3
 build/src/main/1A410.s: N64CC = $(GCC272SN0001)

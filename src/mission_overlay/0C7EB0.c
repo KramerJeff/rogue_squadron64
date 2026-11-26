@@ -252,9 +252,23 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getGlobalFloatGameState);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getObjectiveGlobalFloat);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", setHudEnableBit4);
+extern u32 D_mission_overlay_8010C9E0;
+extern u32 D_mission_overlay_8010CA20;
+void initSpeechPlaybackState(void);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", setHudEnableBit8);
+void setHudEnableBit4(void) {
+    if (D_mission_overlay_8010CA20 == 0) {
+        D_mission_overlay_8010C9E0 |= 4;
+        initSpeechPlaybackState();
+    }
+}
+
+void setHudEnableBit8(void) {
+    if (D_mission_overlay_8010CA20 == 0) {
+        D_mission_overlay_8010C9E0 |= 8;
+        initSpeechPlaybackState();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", isLevelStateByteZero);
 
