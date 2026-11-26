@@ -82,7 +82,9 @@ void audioSeqMallocZero(void *arg0) {
     rs_malloc(arg0, 0U);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", audioSeqFree);
+void audioSeqFree(void *arg0) {
+    rs_free(arg0);
+}
 
 u16 inlinedRand(void) {
     u32 temp_lo;
@@ -430,9 +432,13 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", stopVoicesByHandle);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", stopAllSynthVoices);
 
+extern u8 D_main_bss_80148C58[16];
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", getMusyXChannelSlotByte);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setMusyXChannelSlotByte);
+void setMusyXChannelSlotByte(s32 arg0, s32 arg1) {
+    D_main_bss_80148C58[arg0 & 0xF] = arg1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setMusyXVoiceTickGate);
 
@@ -479,7 +485,14 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", clearMusyXSequencerState);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", getMusyXStateTableIfActive);
+extern u8 D_main_bss_80140808[];
+
+u8 *getMusyXStateTableIfActive(void) {
+    if (gMusyXActiveFlag != 0) {
+        return D_main_bss_80140808;
+    }
+    return 0;
+}
 
 void syncMusyXIfActive(void) {
     if (gMusyXActiveFlag != 0) {

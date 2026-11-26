@@ -6,6 +6,10 @@
 // Interim Data externs
 // These may not be placed correctly in this file, they may belong in 08510.c instead
 extern volatile s8 D_main_80037808;
+extern u8 D_main_bss_8011A8C8;
+extern u8 D_main_bss_8011A8C9;
+extern s32 D_main_800377C0;
+extern s32 D_main_800377C4;
 
 void awaitFrameSyncMesgBlock(void) {
     osRecvMesg(&D_main_bss_80128D10, NULL, 1);
@@ -203,13 +207,22 @@ INCLUDE_ASM("asm/nonmatchings/main/1A410", acquireFreeBufferSlot);
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", postSwapRdpReset);
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", setPostSwapPendingFlags);
+void setPostSwapPendingFlags(void) {
+    D_main_bss_8011A8C8 = 1;
+    D_main_bss_8011A8C9 = 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", waitForPostSwapAck);
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", clearPostSwapPendingFlags);
+void clearPostSwapPendingFlags(void) {
+    D_main_bss_8011A8C8 = 0;
+    D_main_bss_8011A8C9 = 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", setGfxTaskYieldParams);
+void setGfxTaskYieldParams(s32 arg0, s32 arg1) {
+    D_main_800377C0 = arg0;
+    D_main_800377C4 = arg1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", dpInterruptHandlerThread);
 

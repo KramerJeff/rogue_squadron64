@@ -8,6 +8,7 @@
 #include "medals.h"
 #include "save.h"
 
+#include "main/03290.h"
 #include "main/08120.h"
 #include "main/6E500.h"
 #include "main/82E70.h"
@@ -272,7 +273,9 @@ INCLUDE_ASM("asm/nonmatchings/main/6E500", registerSaveService);
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", stopSaveServiceWorker);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", isViModeTypePal);
+s32 isViModeTypePal(void) {
+    return getViModeType() == 1;
+}
 
 void cycleIdleDemoId(void) {
     gGameSettings.demoId = (gGameSettings.demoId + 1) % 6;

@@ -1,6 +1,9 @@
 #include "common.h"
 
+#include "main/02420.h"
 #include "main/06560.h"
+
+extern void *gSaveDataBuffer;
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", initMemoryPack);
 
@@ -12,7 +15,10 @@ INCLUDE_ASM("asm/nonmatchings/main/06560", copySaveUnk08);
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", initSaveData);
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", freeSaveDataBuffer);
+s32 freeSaveDataBuffer(void) {
+    rs_free(gSaveDataBuffer);
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", setSaveDataCallback);
 

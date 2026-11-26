@@ -48,7 +48,13 @@ INCLUDE_ASM("asm/nonmatchings/main/98960", dispatchPrioritizedSoundQueue);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", update3DAudioFrame);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", reset3DAudioLists);
+extern s32 D_main_bss_80153414;
+extern s32 D_main_bss_80153418;
+
+void reset3DAudioLists(void) {
+    D_main_bss_80153414 = 0;
+    D_main_bss_80153418 = 0;
+}
 
 void noopHandler_80099C44(void) {
 }

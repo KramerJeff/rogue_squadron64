@@ -19,7 +19,7 @@ s32  getObjectiveBoolean(s32);
 u32  setObjectiveCount(s32, u32);
 u32  increaseObjectiveCount(s32, s32);
 s32  getObjectiveCount(s32);
-u8   getAndSetByteAtLevelStateTable(s32, u8);
+s32  getAndSetByteAtLevelStateTable(s32, s32);
 void setObjectiveHiddenFlag(s32, s32);
 void activateObjectiveCompleteFlag(s32);
 f32  getObjectiveTimer(s32);

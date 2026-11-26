@@ -76,6 +76,7 @@ build/src/main/24D30.s: N64CC = $(GCC272SN0001)
 build/src/main/24D30.s: OPTFLAGS = -O3
 build/src/main/84830.s: N64CC = $(GCC272SN0001)
 build/src/main/94F50.s: N64CC = $(GCC272SN0001)
+build/src/main/98960.s: N64CC = $(GCC272SN0001)
 build/src/main/9A850.s: N64CC = $(GCC272SN0001)
 build/src/zlib/%.s: N64CC = $(GCC272SN0001)
 build/src/zlib/%.s: OPTFLAGS = -O3

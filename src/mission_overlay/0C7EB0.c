@@ -203,7 +203,15 @@ s32 getObjectiveCount(s32 countIndex) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getAndSetByteAtLevelStateTable);
+extern u8 D_main_bss_801399F8[];
+
+s32 getAndSetByteAtLevelStateTable(s32 arg0, s32 arg1) {
+    s32 temp;
+
+    temp = D_main_bss_801399F8[arg0];
+    D_main_bss_801399F8[arg0] = arg1;
+    return temp;
+}
 
 void setObjectiveHiddenFlag(s32 arg0, s32 arg1) {
     u32 temp_a1;
@@ -273,4 +281,10 @@ u8 addTimerHandleWrapper(void (*handle)(), f32 timerValue) {
     return addTimerHandle(handle, timerValue);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", setHudFlagBit40AndStoreArg);
+extern u8 *D_main_8009EC10;
+extern u32 D_mission_overlay_8010C9E0;
+
+void setHudFlagBit40AndStoreArg(u8 *arg0) {
+    D_main_8009EC10 = arg0;
+    D_mission_overlay_8010C9E0 |= 0x40;
+}

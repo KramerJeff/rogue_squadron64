@@ -477,7 +477,8 @@ u8 setupAssetDma(OSId arg0, struct D_80111100_type *arg1, void *arg2, u32 arg3, 
 INCLUDE_ASM("asm/nonmatchings/main/04080", setupAssetDma);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/04080", spillArgsNoopHandler);
+void spillArgsNoopHandler(char *arg0, ...) {
+}
 
 void noopHandler_80004FC8(void) {
 }
