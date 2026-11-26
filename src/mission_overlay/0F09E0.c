@@ -250,7 +250,18 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initObjectAnimSubstruct);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initAnimSubstructFromParams);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", applyToObjectSubstructByFlag);
+void tickObjectAnimSubstruct(u8 *, u8 *, f32, f32);
+
+void applyToObjectSubstructByFlag(u8 *arg0, f32 arg1, f32 arg2, s32 arg3) {
+    u8 *sub;
+
+    if (arg3 == 0) {
+        sub = arg0 + 0x138;
+    } else {
+        sub = arg0 + 0x164;
+    }
+    tickObjectAnimSubstruct(arg0, sub, arg1, arg2);
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setObjectSubstructF10IfReady);
 

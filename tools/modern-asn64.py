@@ -311,6 +311,26 @@ with open(input_filename, mode="r") as input_file:
                     )
                     mfhilo_delay_count = 3 # Set to 3 so it becomes 2 after the decrement
                     mfhilo_delay_location = len(preprocessed) + 1
+            elif identifier == "remu":
+                while mfhilo_delay_count > 0:
+                    preprocessed.append("\tnop\n")
+                    mfhilo_delay_count -= 1
+                operands = [s.strip() for s in tokens[1].split(",")]
+                if operands[0] != "$0":
+                    remu_branch_label: str = f"BRANCH_LABEL_{generated_symbol_count}"
+                    generated_symbol_count += 1
+                    line = (
+                         "\t.set noat\n"
+                        f"\tdivu $0,{operands[1]},{operands[2]}\n"
+                        f"\tbnez {operands[2]},{remu_branch_label}\n"
+                         "\tnop\n"
+                         "\tbreak 0x7\n"
+                        f"{remu_branch_label}:\n"
+                        f"\tmfhi {operands[0]}\n"
+                         "\t.set at\n"
+                    )
+                    mfhilo_delay_count = 3
+                    mfhilo_delay_location = len(preprocessed) + 1
             elif identifier in ["mflo", "mfhi"]:
                 mfhilo_delay_count = 3 # Set to 3 so it becomes 2 after the decrement
                 mfhilo_delay_location = len(preprocessed) + 1

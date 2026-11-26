@@ -341,7 +341,19 @@ INCLUDE_ASM("asm/nonmatchings/main/61FC0", isAnimInstanceActive);
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", getPlayerAnimChannelEntryByIds);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", getPlayerAnimChannelEntryReversed);
+struct UnkAnimChannelRef {
+    u8 unk0;
+    u8 pad1[7];
+    u8 unk8;
+    u8 unk9;
+};
+
+struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(struct UnkAnimChannelRef *arg0) {
+    s32 last = arg0->unk0 - 1;
+    u16 idx = arg0->unk9 - last;
+
+    return D_main_8009FC10[arg0->unk8]->unk034[idx];
+}
 
 s32 identityReturnArg(s32 arg0) {
     return arg0;

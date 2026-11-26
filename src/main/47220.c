@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/47220.h"
+#include "main/6C310.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/47220", parseDatItemCommon);
 
@@ -35,4 +36,16 @@ s32 isPointXzWithinRangeOfRef(Vec3f arg0, Vec3f arg1) {
 
 static const u32 rodata_padding = 0x8FA605E8;
 
-INCLUDE_ASM("asm/nonmatchings/main/47220", lookupActivePlayerCraftGridCell);
+extern s32 D_8010CA1C;
+extern Vec3f D_main_bss_801375F8;
+
+void lookupActivePlayerCraftGridCell(void) {
+    f32 *pos;
+
+    if (!(D_8010CA1C & 8)) {
+        pos = getCraftRecordByIdx(0);
+    } else {
+        pos = D_main_bss_801375F8;
+    }
+    updateActiveGridCellState(pos);
+}

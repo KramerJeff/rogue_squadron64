@@ -72,5 +72,14 @@ class IndexedSymbolLoadTest(unittest.TestCase):
         self.assertEqual(output, ["sb $5,A($4)"])
 
 
+class UnsignedRemainderTest(unittest.TestCase):
+    def test_remu_expands_with_zero_check_and_mfhi(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tremu\t$2,$3,$2\n"))
+        self.assertEqual(
+            output,
+            ["divu $0,$3,$2", "bnez $2,BRANCH_LABEL_0", "nop", "break 0x7", "BRANCH_LABEL_0:", "mfhi $2"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

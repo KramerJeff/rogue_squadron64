@@ -3,6 +3,7 @@
 #include "controller_settings.h"
 #include "game_settings.h"
 #include "levels.h"
+#include "player.h"
 
 #include "main/033C0.h"
 #include "main/3F160.h"
@@ -204,7 +205,21 @@ void resetSpeechOncePerLevelFlag(s32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", setPlayerSlotPositionVec3);
+struct UnkVec3Words {
+    s32 v[3];
+};
+
+struct UnkPlayerSlotPos {
+    u8 pad000[0x19C];
+    struct UnkVec3Words pos;
+    u8 pad1A8[0xF8];
+};
+
+void setPlayerSlotPositionVec3(u8 arg0, struct UnkVec3Words *arg1) {
+    struct UnkPlayerSlotPos *players = (struct UnkPlayerSlotPos *)gPlayers;
+
+    players[arg0].pos = *arg1;
+}
 
 void destroySceneNpcsAndUnlink(struct inner_player_struct *arg0) {
     u16 temp_a0;

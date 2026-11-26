@@ -38,6 +38,16 @@ INCLUDE_ASM("asm/nonmatchings/main/40F10", assignNpcTargetAndPosition);
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", setNpcForwardVectorByIndex);
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", resolveNpcContextByIndex);
+void *resolveNpcContextByIndex(u16 arg0) {
+    void *ctx = NULL;
+
+    if (arg0 != 0xFFFF) {
+        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        if (ctx != NULL) {
+            return ctx;
+        }
+    }
+    return NULL;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", fake_func_80041EEC);

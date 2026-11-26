@@ -370,7 +370,26 @@ s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
     return computeChannelWaitDuration(arg0, arg1) & 0xFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStopVoice);
+struct UnkSynthVoice {
+    s32 unk00;
+    u8 pad04[0x20];
+    u32 unk24;
+    s32 unk28;
+    u8 pad2C[2];
+    u8 unk2E;
+    u8 pad2F[0x35];
+    s32 unk64;
+};
+
+void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
+
+s32 soundMacroOpStopVoice(struct UnkSynthVoice *arg0) {
+    arg0->unk00 = 0;
+    arg0->unk2E = 0;
+    freeSynthVoiceFromActiveList(arg0);
+    arg0->unk64 = -1;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpReturnFromGosub);
 
@@ -399,17 +418,6 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpAddPitchBend);
 INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgHalfwordAt28);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPitchBendGlide);
-
-struct UnkSynthVoice {
-    s32 unk00;
-    u8 pad04[0x20];
-    u32 unk24;
-    s32 unk28;
-    u8 pad2C[2];
-    u8 unk2E;
-    u8 pad2F[0x35];
-    s32 unk64;
-};
 
 s32 soundMacroOpAddKeyByte(struct UnkSynthVoice *arg0, u16 *arg1) {
     u16 add = arg1[0];
@@ -533,8 +541,6 @@ void tickMusyXIfActive(void) {
         factor5MutexRelease();
     }
 }
-
-void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
 
 void releaseSynthVoice(struct UnkSynthVoice *arg0) {
     freeSynthVoiceFromActiveList(arg0);
