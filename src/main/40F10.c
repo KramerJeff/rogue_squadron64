@@ -13,7 +13,16 @@ INCLUDE_ASM("asm/nonmatchings/main/40F10", computeNpcGroupCentroidAndCull);
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", freeNpcBurstSpawnerTables);
+extern void *D_main_bss_80130BD0;
+extern void *D_main_bss_80130C04;
+extern void *D_main_bss_80130C08;
+void rs_free(void *);
+
+void freeNpcBurstSpawnerTables(void) {
+    rs_free(D_main_bss_80130BD0);
+    rs_free(D_main_bss_80130C08);
+    rs_free(D_main_bss_80130C04);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", initNpcContextFromTransform);
 

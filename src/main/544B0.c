@@ -16,6 +16,19 @@ INCLUDE_ASM("asm/nonmatchings/main/544B0", allocAndSetupModelInstance);
 
 INCLUDE_ASM("asm/nonmatchings/main/544B0", randomizeListEntrySpacing);
 
-INCLUDE_ASM("asm/nonmatchings/main/544B0", freeListEntryPointers);
+struct UnkListEntryOwner {
+    u8 unk00[0x1C];
+    void *unk1C[2];
+};
+
+void rs_free(void *);
+
+void freeListEntryPointers(struct UnkListEntryOwner *arg0) {
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        rs_free(arg0->unk1C[i]);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/544B0", fake_func_80054648);

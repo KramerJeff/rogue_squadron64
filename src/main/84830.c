@@ -116,9 +116,23 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", getTrackVoiceTickBudget);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelNoteCell);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelByteParam);
+extern u8 D_main_bss_8013C460[];
+extern u8 D_main_bss_80142040[][16];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", getChannelByteParam);
+void setChannelByteParam(u8 arg0, u8 arg1, s32 arg2) {
+    if (arg1 != 0xFF) {
+        D_main_bss_80142040[arg1][arg0] = arg2;
+    } else {
+        D_main_bss_8013C460[arg0] = arg2;
+    }
+}
+
+u8 getChannelByteParam(u8 arg0, u8 arg1) {
+    if (arg1 != 0xFF) {
+        return D_main_bss_80142040[arg1][arg0];
+    }
+    return D_main_bss_8013C460[arg0];
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelByteParamAlt);
 

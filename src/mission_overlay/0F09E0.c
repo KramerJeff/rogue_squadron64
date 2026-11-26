@@ -33,11 +33,31 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorRenderDescriptor
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setNpcHealth);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getNpcCurrentHealth);
+struct UnkNpcHealth {
+    u8 unk000[0x190];
+    s32 unk190;
+    s32 unk194;
+    u8 unk198[0xF];
+    u8 unk1A7;
+};
+
+extern s32 D_main_bss_80137CE4;
+
+s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
+    if (arg0->unk1A7 != 0) {
+        return arg0->unk190;
+    }
+    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", dealDamageToNpc);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getNpcMissingHealth);
+s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
+    if (arg0->unk1A7 != 0) {
+        return arg0->unk194 - arg0->unk190;
+    }
+    return arg0->unk194 - ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getNpcHealthPercentage);
 

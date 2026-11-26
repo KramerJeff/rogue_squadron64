@@ -72,11 +72,28 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", isSongHandleActive);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", stopSongByHandle);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", stopSongByHandleLocked);
+void factor5MutexAcquire(void);
+void factor5MutexRelease(void);
+void stopSongByHandle(s32);
+void quiesceSongSlotCmd(s32);
+
+void stopSongByHandleLocked(s32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        stopSongByHandle(arg0);
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", tickSongSequence);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", tickSongSequenceLocked);
+void tickSongSequenceLocked(s32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        tickSongSequence(arg0);
+        factor5MutexRelease();
+    }
+}
 
 #if 0
 void tickActiveSongs(void) {
@@ -98,7 +115,13 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", applySongU16ParamCmdLocked);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", quiesceSongSlotCmd);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", quiesceSongSlotCmdLocked);
+void quiesceSongSlotCmdLocked(s32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        quiesceSongSlotCmd(arg0);
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongParamPairCmd);
 
