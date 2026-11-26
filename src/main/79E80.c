@@ -6,7 +6,13 @@ INCLUDE_ASM("asm/nonmatchings/main/79E80", heavyMechSubEffectNpcHandler);
 
 INCLUDE_ASM("asm/nonmatchings/main/79E80", concatChildTransformAlongChain);
 
-INCLUDE_ASM("asm/nonmatchings/main/79E80", initWaterSprayEffectAndSfx);
+void loadSfxAsset(void);
+void initWaterSprayParticles(void);
+
+void initWaterSprayEffectAndSfx(void) {
+    loadSfxAsset();
+    initWaterSprayParticles();
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/79E80", spawnNpcWithRandomRotation);
 

@@ -328,7 +328,12 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelTempoStepFromTable);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelWaitDuration);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpWaitTicks);
+s32 computeChannelWaitDuration(struct UnkSoundMacroVoice *, u8 *);
+
+s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
+    arg1[5] = 1;
+    return computeChannelWaitDuration(arg0, arg1) & 0xFF;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStopVoice);
 
@@ -369,7 +374,9 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStoreGlobalRegister);
 struct UnkSoundMacroVoice {
     u8 unk00[0x24];
     u32 unk24;
-    u8 unk28[0x46];
+    u8 unk28[0x3F];
+    u8 unk67;
+    u8 unk68[6];
     u8 unk6E;
     u8 unk6F;
 };
@@ -392,7 +399,12 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartNoteTransposedSweep)
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpPlaySampleKeymap);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOff);
+void musyxStartVoiceRelease(u8, s32);
+
+s32 soundMacroOpKeyOff(struct UnkSoundMacroVoice *arg0) {
+    musyxStartVoiceRelease(arg0->unk67, 1);
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelFlag24Bit80);
 
@@ -517,7 +529,18 @@ void setAudioFaderRampLocked(u8 arg0, u16 arg1, u8 arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setAudioFaderState);
+struct UnkAudioFader {
+    u8 unk00;
+    u8 unk01[0x27];
+};
+
+extern struct UnkAudioFader D_main_bss_80141B2C[];
+
+void setAudioFaderState(u8 arg0, u8 arg1) {
+    if (gMusyXActiveFlag != 0) {
+        D_main_bss_80141B2C[arg0].unk00 = arg1;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", anyAudioSlotActive);
 

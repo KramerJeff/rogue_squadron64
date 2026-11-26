@@ -402,7 +402,11 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildPrefixedAssetName);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", spawnHudReticleAtMeshBounds);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", positionHudSpriteOffset);
+void layoutHudSpriteScreenRect(s32, s32, s32);
+
+void positionHudSpriteOffset(s32 arg0, s32 arg1, s32 arg2) {
+    layoutHudSpriteScreenRect(arg0, arg1, arg2 + 0x20);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", createHudSpritePair);
 

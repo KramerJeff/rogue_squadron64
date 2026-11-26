@@ -169,7 +169,14 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorMotionParams);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getObjectMeshTransformOrLocal);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getObjectNpcTypeId);
+struct UnkObjectNpcOwner {
+    u8 unk000[0x130];
+    u16 unk130;
+};
+
+u16 getObjectNpcTypeId(struct UnkObjectNpcOwner *arg0) {
+    return findActiveNpcInSlotChain(arg0->unk130, NULL);
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", clearPendingChildNpc);
 

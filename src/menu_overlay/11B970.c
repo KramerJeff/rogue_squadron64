@@ -948,7 +948,18 @@ void applyCraftSlotAnimations(f32 arg0) {
     activateAnimationKeyframe(8U, 3U, temp_s0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", setMaterialFadeTargetIfIdle);
+struct UnkMaterialFade {
+    u8 unk00[0xA4];
+    f32 unkA4;
+    u8 unkA8[4];
+    s32 unkAC;
+};
+
+void setMaterialFadeTargetIfIdle(struct UnkMaterialFade *arg0, s32 arg1) {
+    if (arg0->unkA4 == 0.0f) {
+        arg0->unkAC = arg1;
+    }
+}
 
 void setCraftMaterialTextureByName(u8 arg0, char *arg1) {
     setMaterialTextureByName(arg0, arg1, 0.0f);

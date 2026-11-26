@@ -120,7 +120,12 @@ INCLUDE_ASM("asm/nonmatchings/main/66FB0", loadSongAssetByName);
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", updateAudioListenerVelocity);
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", teardownAudioListenerNode);
+extern u8 D_main_bss_80139A80[];
+void unlinkMusyXListNode(u8 *);
+
+void teardownAudioListenerNode(void) {
+    unlinkMusyXListNode(D_main_bss_80139A80);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", waitForAnyAudioSlot);
 
