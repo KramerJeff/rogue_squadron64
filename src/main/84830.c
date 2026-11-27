@@ -884,11 +884,15 @@ struct UnkVoicePoolEntry {
     s32 unk00;
     u8 pad04[0xC];
     s32 unk10;
-    u8 pad14[0x10];
+    s32 unk14;
+    u8 pad18[0xC];
     u32 unk24;
-    u8 pad28[6];
+    s32 unk28;
+    u8 pad2C[2];
     u8 unk2E;
-    u8 pad2F[0x35];
+    u8 pad2F[0x21];
+    u8 unk50;
+    u8 pad51[0x13];
     s32 unk64;
     u8 pad68[0x51];
     u8 unkB9;
@@ -1213,9 +1217,101 @@ s32 clearChannelFieldsAt1Cand20(struct UnkSynthVoice *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpLoopRandomCount);
+struct UnkLoopVoice {
+    s32 unk00;
+    s32 unk04;
+    u8 pad08[0x1C];
+    u32 unk24;
+    u8 pad28[0x44];
+    u16 unk6C;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOnNote);
+s32 soundMacroOpLoopRandomCount(struct UnkLoopVoice *arg0, u8 *arg1) {
+    u32 seed;
+    u16 count;
+
+    if (arg0->unk6C == 0) {
+        if (*(u16 *)arg1 & 1) {
+            seed = D_main_800A0F54 * 0xA8351D63;
+            count = (u16)(seed >> 6) % *(u16 *)(arg1 + 4);
+            D_main_800A0F54 = seed;
+            arg0->unk6C = count;
+        } else {
+            arg0->unk6C = *(u16 *)(arg1 + 4);
+        }
+        if (arg0->unk6C == 0xFFFF) {
+            goto loop;
+        }
+        arg0->unk6C++;
+    }
+    if (--arg0->unk6C == 0) {
+        goto end;
+    }
+loop:
+    if ((*(u32 *)arg1 >> 8) & 1) {
+        if (!(arg0->unk24 & 0x4000000)) {
+            if (arg0->unk24 & 8) {
+                arg0->unk6C = 0;
+                goto end;
+            }
+        }
+    }
+    arg0->unk04 = arg0->unk00 + *(u16 *)(arg1 + 6) * 8;
+end:
+    return 0;
+}
+
+struct UnkKeyOnVoice {
+    u8 pad00[0x10];
+    s32 unk10;
+    u8 pad14[0x1B];
+    u8 unk2F;
+    u8 pad30;
+    u8 unk31;
+    u8 pad32[7];
+    u8 unk39;
+    u8 pad3A[0x14];
+    u8 unk4E;
+    u8 unk4F;
+    u8 unk50;
+    u8 pad51;
+    u16 unk52;
+    u8 pad54[0x10];
+    s32 unk64;
+    u8 pad68[0x4E];
+    u16 unkB6;
+    u8 padB8[2];
+    u8 unkBA;
+};
+
+s32 startNoteOnVoice(u32, u16, u8, u8, u8, u8, u8, u16, u8, s32, u8);
+
+s32 soundMacroOpKeyOnNote(struct UnkKeyOnVoice *arg0, u8 *arg1) {
+    u32 word = *(u32 *)arg1;
+    s32 note = arg0->unk52 + (s8)(word >> 8);
+    u32 key = ((word >> 16) << 16) | (arg1[5] << 8) | arg1[6];
+    s32 value;
+    s32 slot;
+    s32 pad[2];
+
+    if (note >= 0) {
+        if (note < 0x80) {
+            value = note;
+        } else {
+            value = 0x7F;
+        }
+    } else {
+        value = 0;
+    }
+    note = value;
+    if (arg0->unk50 != 0) {
+        note |= 0x80;
+    }
+    slot = startNoteOnVoice(key, arg0->unkB6, note, arg0->unk31, arg0->unk39, arg0->unk4E, arg0->unk4F, *(u16 *)(arg1 + 6), arg0->unk2F, 0, arg0->unkBA);
+    arg0->unk10 = slot;
+    D_main_8013D880[slot & 0xFF].unk14 = arg0->unk64;
+    return 0;
+}
 
 extern u8 D_main_bss_80141AD0;
 
@@ -1548,7 +1644,34 @@ void releaseSynthVoice(struct UnkSynthVoice *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", stopVoicesByHandle);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", stopAllSynthVoices);
+void beginVoiceFadeRelease(s32);
+
+static inline void releasePoolVoice(struct UnkVoicePoolEntry *voice) {
+    freeSynthVoiceFromActiveList((struct UnkSynthVoice *)voice);
+    voice->unk64 = -1;
+    voice->unk00 = 0;
+    voice->unk2E = 0;
+    voice->unk28 = 0;
+    voice->unk24 &= ~3;
+}
+
+void stopAllSynthVoices(u8 arg0) {
+    s32 i;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        if (D_main_8013D880[i].unk00 != 0) {
+            if (arg0 != 0 && D_main_8013D880[i].unk50 != 0) {
+                continue;
+            }
+            releasePoolVoice(&D_main_8013D880[i]);
+            D_main_8013D880[i].unk00 = 0;
+            D_main_8013D880[i].unk24 &= ~3;
+            D_main_8013D880[i].unk2E = 0;
+            D_main_8013D880[i].unk28 = 0;
+        }
+        beginVoiceFadeRelease(i);
+    }
+}
 
 extern u8 D_main_bss_80148C58[16];
 
