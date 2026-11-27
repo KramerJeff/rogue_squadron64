@@ -1,4 +1,5 @@
 #include "common.h"
+#include "PR/os.h"
 
 #include "main/9BB60.h"
 
@@ -92,7 +93,12 @@ s32 accumulateVoiceSampleOffset(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", dmaVoiceSampleAndSignal);
+void synchronousDmaTransfer(u8 *, u8 *, s32);
+
+void dmaVoiceSampleAndSignal(u8 *arg0, u8 *arg1, s32 arg2, OSMesgQueue *arg3) {
+    synchronousDmaTransfer(arg0, arg1, arg2);
+    osSendMesg(arg3, NULL, 1);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", initMusyXVoiceSlot);
 

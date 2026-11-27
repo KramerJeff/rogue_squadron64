@@ -884,7 +884,19 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", resetMenuElementInputState);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", animateCraftSelectFlags);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", allocCraftPreviewEffectObject);
+struct UnkCraftPreviewEffect {
+    u8 pad00[0x14];
+    s32 unk14;
+};
+
+s32 spawnTieInterceptorParticles(void);
+
+struct UnkCraftPreviewEffect *allocCraftPreviewEffectObject(void) {
+    struct UnkCraftPreviewEffect *obj = rs_malloc(0x18, 0);
+
+    obj->unk14 = spawnTieInterceptorParticles();
+    return obj;
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", initCraftPreviewEffectWithRandom);
 

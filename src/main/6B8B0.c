@@ -455,7 +455,9 @@ void copyLevelConfigColorTriple(u8 *arg0) {
     arg0[2] = D_main_800A05D0[gGameSettings.currentLevel].unk28.b;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", copyLevelConfigPackedWord);
+void copyLevelConfigPackedWord(struct rgba *arg0) {
+    *arg0 = D_main_800A05D0[gGameSettings.currentLevel].unk24;
+}
 
 s16 getLevelConfigHalfword(void) {
     return D_main_800A05D0[gGameSettings.currentLevel].unk2C;

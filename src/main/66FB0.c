@@ -155,7 +155,23 @@ s32 parseLoadedSndSection(u16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", freeAudioCacheEntry);
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", findAudioChannelById);
+struct UnkAudioChannelEntry {
+    s32 id;
+    s32 channel;
+};
+
+extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
+
+s32 findAudioChannelById(s32 arg0) {
+    s32 i;
+
+    for (i = 0; i < 16; i++) {
+        if (D_main_bss_80139A00[i].id == arg0) {
+            return D_main_bss_80139A00[i].channel;
+        }
+    }
+    return 0;
+}
 
 struct UnkListenerSource {
     u8 pad00[0x4C];

@@ -339,14 +339,16 @@ void clearPlayerSlotPointerAndFlag(u16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", isAnimInstanceActive);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", getPlayerAnimChannelEntryByIds);
-
 struct UnkAnimChannelRef {
     u8 unk0;
     u8 pad1[7];
     u8 unk8;
     u8 unk9;
 };
+
+struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(struct UnkAnimChannelRef *arg0) {
+    return D_main_8009FC10[arg0->unk8]->unk034[arg0->unk0 + arg0->unk9];
+}
 
 struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(struct UnkAnimChannelRef *arg0) {
     s32 last = arg0->unk0 - 1;

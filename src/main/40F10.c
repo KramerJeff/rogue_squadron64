@@ -26,7 +26,11 @@ void freeNpcBurstSpawnerTables(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", initNpcContextFromTransform);
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpcVariantWrapper);
+s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *, u16, void *);
+
+u16 spawnRandomBurstNpcVariantWrapper(void *arg0) {
+    return spawnNpcOfType(randomBurstNpcHandlerVariant, arg0, 4, 15);
+}
 
 void destroyNpcSlotByIndexU16(u16 arg0) {
     destroyNpcSlotByIndex(arg0);

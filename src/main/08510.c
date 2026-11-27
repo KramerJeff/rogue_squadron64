@@ -305,7 +305,16 @@ s32 clearStructPair2C30(struct meshdef1 *arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", waitForPrevFrameDone);
+extern u8 D_main_bss_8011A89A;
+void waitForPostSwapAck(void);
+void clearFrameReadyFlag(void);
+
+s32 waitForPrevFrameDone(void) {
+    waitForPostSwapAck();
+    D_main_bss_8011A89A = 1;
+    clearFrameReadyFlag();
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", beginFrameDLChunk);
 

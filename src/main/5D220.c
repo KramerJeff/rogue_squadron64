@@ -77,7 +77,14 @@ INCLUDE_ASM("asm/nonmatchings/main/5D220", findNpcInScaledBoxRegion);
 
 INCLUDE_ASM("asm/nonmatchings/main/5D220", findNpcInScaledBoxRegionExcludingPair);
 
-INCLUDE_ASM("asm/nonmatchings/main/5D220", freeEffectAssetBuffers);
+extern s32 D_main_bss_80139740;
+extern void *D_main_bss_8013961C;
+void rs_free(void *);
+
+void freeEffectAssetBuffers(void) {
+    rs_free(D_main_bss_8013961C);
+    rs_free((void *)D_main_bss_80139740);
+}
 
 struct UnkByteDebrisTemplate {
     f32 unk00;
@@ -93,7 +100,6 @@ struct UnkByteDebrisTemplate {
     f32 unk1C;
 };
 
-extern s32 D_main_bss_80139740;
 s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnByteAnimDebrisDefault(f32 *arg0) {

@@ -425,7 +425,7 @@ struct UnkSynthVoice {
     u8 *unk20;
     u32 unk24;
     s32 unk28;
-    u8 pad2C[2];
+    u16 unk2C;
     u8 unk2E;
     u8 pad2F[0x35];
     s32 unk64;
@@ -479,14 +479,32 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOnNote);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOffByNote);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpAddPitchBend);
+s32 soundMacroOpAddPitchBend(struct UnkSynthVoice *arg0, s16 *arg1) {
+    s32 bend = ((u32)arg0->unk28 >> 16) + arg1[0];
+
+    if (bend < 0) {
+        arg0->unk28 = 0;
+    } else if (bend > 0xFFFF) {
+        arg0->unk28 = 0xFFFF0000;
+    } else {
+        arg0->unk28 = bend << 16;
+    }
+    return 0;
+}
 
 s32 setChannelProgHalfwordAt28(struct UnkSynthVoice *arg0, u16 *arg1) {
     arg0->unk28 = arg1[0] << 16;
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPitchBendGlide);
+s32 soundMacroOpSetPitchBendGlide(struct UnkSynthVoice *arg0, u32 *arg1) {
+    if (arg1[1] != 0) {
+        arg0->unk2C = ((u32)arg0->unk28 >> 8) / arg1[1];
+    } else {
+        arg0->unk2C = 0;
+    }
+    return 0;
+}
 
 s32 soundMacroOpAddKeyByte(struct UnkSynthVoice *arg0, u16 *arg1) {
     u16 add = arg1[0];
@@ -525,7 +543,11 @@ s32 setChannelKeyOffsetAt6E(struct UnkSoundMacroVoice *arg0, u32 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpPortamentoStartWait);
+s32 soundMacroOpPortamentoStartWait(struct UnkSynthVoice *arg0, u8 *arg1) {
+    arg0->unk70 <<= 16;
+    *(s32 *)arg1 = 4;
+    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelPitchSweepStep);
 
