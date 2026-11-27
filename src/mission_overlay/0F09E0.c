@@ -60,7 +60,12 @@ s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
     return arg0->unk194 - ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getNpcHealthPercentage);
+f32 getNpcHealthPercentage(struct UnkNpcHealth *arg0) {
+    if (arg0->unk1A7 != 0) {
+        return ((f32)arg0->unk190 / (f32)arg0->unk194) * 100.0f;
+    }
+    return ((f32)((s32 *)arg0->unk190)[D_main_bss_80137CE4] / (f32)arg0->unk194) * 100.0f;
+}
 
 s32 isVectorWithinConeAndRange(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3) {
     Vec3f sp10;
@@ -221,7 +226,31 @@ u16 getObjectNpcTypeId(struct UnkObjectNpcOwner *arg0) {
     return findActiveNpcInSlotChain(arg0->unk130, NULL);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", clearPendingChildNpc);
+struct UnkPendingChild {
+    u8 pad00[0x1A];
+    u16 unk1A;
+    u16 unk1C;
+    u16 unk1E;
+    u8 unk20;
+};
+
+struct UnkPendingChildOwner {
+    u8 pad000[0x114];
+    struct UnkPendingChild pending;
+};
+
+void clearPendingChildNpc(struct UnkPendingChildOwner *arg0) {
+    struct UnkPendingChild *pending = &arg0->pending;
+
+    if (pending->unk20 == 1 && pending->unk1A != 0xFFFF) {
+        if (findActiveNpcInSlotChain(pending->unk1C, NULL) != 0xFFFF) {
+            unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+        }
+        pending->unk1A = 0xFFFF;
+        pending->unk1E = 0xFFFF;
+        pending->unk20 = 0;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setObjectFlagBit4);
 

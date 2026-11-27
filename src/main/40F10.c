@@ -32,7 +32,28 @@ void destroyNpcSlotByIndexU16(u16 arg0) {
     destroyNpcSlotByIndex(arg0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", attachChildNpcByIndex);
+struct UnkChildAttachCtx {
+    u8 pad000[0x134];
+    void *children[3];
+};
+
+void attachChildNpcByIndex(u16 arg0, void *arg1) {
+    struct UnkChildAttachCtx *ctx = NULL;
+    s32 i;
+
+    if (arg0 != 0xFFFF) {
+        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        if (ctx != NULL) {
+            for (i = 0; i < 2; i++) {
+                if (ctx->children[i] == NULL) {
+                    ctx->children[i] = arg1;
+                    ctx->children[i + 1] = NULL;
+                    return;
+                }
+            }
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", assignNpcTargetAndPosition);
 

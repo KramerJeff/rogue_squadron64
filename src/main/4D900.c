@@ -55,34 +55,6 @@ INCLUDE_ASM("asm/nonmatchings/main/4D900", refreshEffectObjectCamerasAndState);
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", dispatchEffectObjectBehavior);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", registerSceneNodeAndInvertRotation);
-
-INCLUDE_ASM("asm/nonmatchings/main/4D900", initTransformNodeFromVectors);
-
-// The argument types for `arg0` and `arg1` are almost certainly wrong, but function isn't called anywhere so who cares
-void computeAimAnglesFromObjectPositions(Mat4x3 arg0, Mat4x3 arg1, Vec3f arg2, f32 arg3) {
-    Vec3f sp10;
-    f32 temp_fa0;
-    f32 temp_ft1;
-    f32 temp_fv0;
-
-    sp10[0] = arg1[3][0] - arg0[3][0];
-    sp10[1] = arg1[3][1] - arg0[3][1];
-    sp10[2] = arg1[3][2] - arg0[3][2];
-    temp_ft1 = vec3Length(sp10);
-    arg2[2] = arg3;
-    if (temp_ft1 > 0.0001f) {
-        temp_fv0 = 1.0f / temp_ft1;
-        sp10[0] = temp_fv0 * sp10[0];
-        sp10[1] = temp_fv0 * sp10[1];
-        sp10[2] = temp_fv0 * sp10[2];
-        arg2[1] = RADIAN_TO_DEGREE_F(sinfApprox(sp10[1]));
-        arg2[0] = RADIAN_TO_DEGREE_F(atan2Approx(-sp10[0], sp10[2]));
-    }
-}
-
-INCLUDE_ASM("asm/nonmatchings/main/4D900", setupSceneNodeTransitionBetweenNodes);
-
 struct UnkCinematicNodeState {
     u16 unk0;
     u8 pad2[6];
@@ -132,6 +104,65 @@ extern struct UnkSceneNode D_main_bss_80138D18[];
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 extern s32 D_main_bss_80138260;
 extern struct UnkSceneNode *D_main_bss_80138894;
+
+struct UnkSceneVec3Words {
+    s32 v[3];
+};
+
+struct UnkSceneRegistrant {
+    u8 pad00[0xC];
+    s32 unkC;
+    u8 pad10[0x18];
+    u8 unk28[0x30];
+};
+
+struct UnkTransformNode {
+    u8 pad00[0x10];
+    struct UnkSceneVec3Words unk10;
+    struct UnkSceneVec3Words unk1C;
+    u8 unk28[0x30];
+};
+
+void buildOrientationFromPosAndAngles(void *, struct UnkSceneVec3Words *, struct UnkSceneVec3Words *);
+
+void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1) {
+    if (D_main_bss_80138260 == 1) {
+        D_main_bss_80138894->unk04 = (struct UnkCinematicNodeState *)arg1;
+    } else {
+        D_main_bss_80138D18[arg1->unkC].unk04 = (struct UnkCinematicNodeState *)arg1;
+    }
+    mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
+}
+
+void initTransformNodeFromVectors(struct UnkTransformNode *arg0, struct UnkSceneVec3Words *arg1, struct UnkSceneVec3Words *arg2) {
+    buildOrientationFromPosAndAngles(arg0->unk28, arg1, arg2);
+    arg0->unk10 = *arg1;
+    arg0->unk1C = *arg2;
+}
+
+// The argument types for `arg0` and `arg1` are almost certainly wrong, but function isn't called anywhere so who cares
+void computeAimAnglesFromObjectPositions(Mat4x3 arg0, Mat4x3 arg1, Vec3f arg2, f32 arg3) {
+    Vec3f sp10;
+    f32 temp_fa0;
+    f32 temp_ft1;
+    f32 temp_fv0;
+
+    sp10[0] = arg1[3][0] - arg0[3][0];
+    sp10[1] = arg1[3][1] - arg0[3][1];
+    sp10[2] = arg1[3][2] - arg0[3][2];
+    temp_ft1 = vec3Length(sp10);
+    arg2[2] = arg3;
+    if (temp_ft1 > 0.0001f) {
+        temp_fv0 = 1.0f / temp_ft1;
+        sp10[0] = temp_fv0 * sp10[0];
+        sp10[1] = temp_fv0 * sp10[1];
+        sp10[2] = temp_fv0 * sp10[2];
+        arg2[1] = RADIAN_TO_DEGREE_F(sinfApprox(sp10[1]));
+        arg2[0] = RADIAN_TO_DEGREE_F(atan2Approx(-sp10[0], sp10[2]));
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/main/4D900", setupSceneNodeTransitionBetweenNodes);
 
 void requestCinematicNodeEvent(s32 arg0) {
     struct UnkCinematicNodeState *state;

@@ -129,6 +129,41 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D454);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDebrisBurstFromTemplate);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", initSpawnedNpcHealthAndDetail);
+struct UnkSpawnedNpcStats {
+    u8 pad00[0x6C];
+    s32 unk6C[8];
+    s32 unk8C;
+};
+
+struct UnkSpawnedNpcCtx {
+    u8 pad000[0x68];
+    struct UnkSpawnedNpcStats *unk68;
+    void *unk6C;
+    u8 pad070[0x64];
+    s32 unkD4[8];
+    u8 padF4[0x31];
+    u8 unk125;
+};
+
+struct UnkSpawnedNpcOwner {
+    u8 pad0[4];
+    struct UnkSpawnedNpcCtx *unk4;
+};
+
+extern s32 D_main_bss_80137CE4;
+void setNpcHealth(void *, s32 *, struct UnkSpawnedNpcStats *);
+void setObjectDetailLevel(void *, s32);
+
+void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *arg0) {
+    struct UnkSpawnedNpcCtx *ctx = arg0->unk4;
+    s32 i;
+
+    ctx->unk125 = 0;
+    for (i = 0; i < 8; i++) {
+        ctx->unkD4[i] = *(D_main_bss_80137CE4 + ctx->unk68->unk6C);
+    }
+    setNpcHealth(ctx->unk6C, ctx->unk68->unk6C, ctx->unk68);
+    setObjectDetailLevel(ctx->unk6C, ctx->unk68->unk8C);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", fake_func_80079278);
