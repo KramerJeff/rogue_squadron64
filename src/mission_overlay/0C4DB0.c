@@ -106,7 +106,11 @@ void getAvailableShipsForLevel(void) {
     radar->unkDCC = 0.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", accumulateClampedFloatField);
+void accumulateClampedFloatField(struct UnkRadar *arg0, f32 arg1) {
+    if (arg0->unkDCC < 1.0f) {
+        arg0->unkDCC += arg1;
+    }
+}
 
 
 struct UnkDisplayItemState {
@@ -120,4 +124,4 @@ u8 getDisplayItemStateByte(struct UnkDisplayItemState *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", fake_func_800C64A4);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0C4DB0", D_mission_overlay_800A6870);
+const u32 D_mission_overlay_800A6874[] = { 0x93C30004, 0x3C01801D, 0x00220821 };

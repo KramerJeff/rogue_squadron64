@@ -201,7 +201,13 @@ s32 isSpeechBusyOrQueued(void) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", setSpeechVolume);
+extern f32 D_main_bss_80139C80;
+extern f32 D_main_bss_80139C88;
+
+void setSpeechVolume(u8 arg0) {
+    D_main_bss_80139C80 = arg0 / 127.0f;
+    applySpeechVolumeScalar(D_main_bss_80139C88);
+}
 
 extern s32 D_main_80139B80[];
 u8 isVoiceHandleActive(s32);
@@ -254,4 +260,4 @@ void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/67690", D_main_8003C7C4);
+const u32 D_main_8003C7C8[] = { 0x25290080, 0x240A00FF };

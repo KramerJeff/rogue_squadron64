@@ -148,7 +148,20 @@ s32 getDatItemHealth(u8 *arg0) {
     return 0x7FFFFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealthPercentage);
+f32 getNpcHealthPercentage(void *);
+
+f32 getDatItemHealthPercentage(u8 *arg0) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+    void *npc;
+
+    if (item != NULL && item->unk6 != 0xFFFF) {
+        npc = getNpcContextByIndex(item->unk6)->unk10;
+        if (npc != NULL) {
+            return getNpcHealthPercentage(npc);
+        }
+    }
+    return 100.0f;
+}
 
 
 struct UnkDespawnEvent {
@@ -205,4 +218,4 @@ void triggerSoundCueByType(s32 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", fake_func_800C7DB4);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0C84A0", D_mission_overlay_800A6968);
+const u32 D_mission_overlay_800A696C[] = { 0x93C20010 };
