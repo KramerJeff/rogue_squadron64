@@ -67,7 +67,39 @@ INCLUDE_ASM("asm/nonmatchings/main/832A0", setModelAnimChannelEntryDuration);
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", getModelAnimChannelEntryDuration);
 
-INCLUDE_ASM("asm/nonmatchings/main/832A0", setModelAnimSlotCycleDuration);
+struct UnkAnimSlotEntry {
+    u8 pad0[4];
+    f32 unk4;
+    u8 pad8[8];
+};
+
+struct UnkAnimSlot {
+    u32 *unk0;
+    struct UnkAnimSlotEntry *unk4;
+    u8 unk8;
+    u8 pad9[0xB];
+};
+
+extern struct UnkAnimSlot D_main_bss_8013A998[];
+
+static inline s16 isAnimSlotActiveInline(u32 slot) {
+    s32 result = 0;
+
+    if (slot != 0 && slot <= 32) {
+        result = D_main_bss_8013A998[slot - 1].unk8 == 1;
+    }
+    return result;
+}
+
+void setModelAnimSlotCycleDuration(u32 arg0, f32 arg1) {
+    u32 i;
+
+    if (isAnimSlotActiveInline(arg0)) {
+        for (i = 0; i < *D_main_bss_8013A998[arg0 - 1].unk0; i++) {
+            D_main_bss_8013A998[arg0 - 1].unk4[i].unk4 = arg1;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", sampleModelAnimKeyframeVec3);
 
