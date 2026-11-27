@@ -169,7 +169,38 @@ s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08120", rs_strncasecmp);
+static inline u8 asciiToLower(u32 c) {
+    u32 r;
+
+    if (c - 'A' < 26) {
+        r = c + 0x20;
+    } else {
+        r = c;
+    }
+    return r;
+}
+
+s32 rs_strncasecmp(u8 *arg0, u8 *arg1, s32 arg2) {
+    u32 left;
+    u16 left2;
+
+    for (; arg2 > 0; arg2--) {
+        if (*arg0 == 0 && *arg1 == 0) {
+            return 0;
+        }
+        left = asciiToLower(*arg0);
+        if (left > asciiToLower(*arg1)) {
+            return 1;
+        }
+        left2 = asciiToLower(*arg0);
+        if (left2 < asciiToLower(*arg1)) {
+            return -1;
+        }
+        arg0++;
+        arg1++;
+    }
+    return 0;
+}
 
 #if 0
 u8 rs_tolower(u8 arg0) {

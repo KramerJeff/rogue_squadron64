@@ -7,7 +7,56 @@
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", func_mission_overlay_800EFDE0);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", isPendingChildNpcActive);
+struct UnkPendingChildState {
+    u8 pad00[0x1A];
+    u16 unk1A;
+    u16 unk1C;
+    u16 unk1E;
+    u8 unk20;
+    u8 unk21;
+};
+
+struct UnkPendingChildHolder {
+    u8 pad000[0x114];
+    struct UnkPendingChildState pending;
+};
+
+s32 isPendingChildNpcActive(struct UnkPendingChildHolder *arg0) {
+    struct UnkPendingChildState *pending = &arg0->pending;
+    u16 idx;
+    s32 none;
+
+    if (pending->unk21 == 0) {
+        return 0;
+    }
+    if (pending->unk20 != 0) {
+        none = 0xFFFF;
+        if (pending->unk1C == 0xFFFF) {
+            return 0;
+        }
+        if (pending->unk1E == none) {
+            return 0;
+        }
+        if (pending->unk1A == none) {
+            return 0;
+        }
+        idx = findActiveNpcInSlotChain(pending->unk1C, NULL);
+        if (idx != none) {
+            if (!(getNpcContextByIndex(idx)->unk14 & 0x10)) {
+                return 1;
+            }
+        }
+        if (pending->unk20 == 1 && pending->unk1A != none) {
+            if (findActiveNpcInSlotChain(pending->unk1C, NULL) != none) {
+                unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+            }
+            pending->unk1A = none;
+            pending->unk1E = none;
+            pending->unk20 = 0;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", validateActorTargetLOS);
 
