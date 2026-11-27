@@ -39,7 +39,9 @@ void flushStreamedVoiceBuffers(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", startStreamedSampleVoice);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", streamSampleCountToByteSize);
+s32 streamSampleCountToByteSize(s32 arg0) {
+    return (arg0 + 4) * 2;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", setVoiceVolumePanLocked);
 

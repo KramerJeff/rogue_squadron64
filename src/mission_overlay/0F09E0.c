@@ -394,9 +394,19 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", generatePerpEmitDirection
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", stepAndTickProgressChannel);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getEffectIntensity);
+struct UnkEffectIntensity {
+    u8 pad000[0x14C];
+    f32 unk14C;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setEffectIntensity);
+f32 getEffectIntensity(struct UnkEffectIntensity *arg0) {
+    return arg0->unk14C;
+}
+
+s32 setEffectIntensity(struct UnkEffectIntensity *arg0, s32 arg1) {
+    *(s32 *)&arg0->unk14C = arg1;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", triggerCueWithSlotEffect);
 

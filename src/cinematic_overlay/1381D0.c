@@ -627,7 +627,9 @@ void cinematicDeactivator(struct some_ui_list_root *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", getCinematicStateSubObject);
+void *getCinematicStateSubObject(struct UnkCinematicFade *arg0) {
+    return arg0->unkC;
+}
 
 f32 cinematicInterpRatio(void) {
     f32 ratio = 1.0f;

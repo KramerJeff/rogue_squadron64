@@ -64,7 +64,9 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", spawnAndUpdateEffectActor
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType4Effect);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", clearObjectField112);
+void clearObjectField112(struct UnkType1Actor *arg0) {
+    arg0->unk112 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType1);
 

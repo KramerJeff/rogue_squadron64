@@ -337,7 +337,9 @@ void clearPlayerSlotPointerAndFlag(u16 arg0) {
     temp_v0->unk100 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", isAnimInstanceActive);
+s32 isAnimInstanceActive(s8 *arg0) {
+    return arg0[1] != 0;
+}
 
 struct UnkAnimChannelRef {
     u8 unk0;
@@ -361,7 +363,14 @@ s32 identityReturnArg(s32 arg0) {
     return arg0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", getPlayerSlotAnimChannelCount);
+struct UnkAnimChannelCount {
+    u8 pad000[0x44C];
+    s32 unk44C;
+};
+
+s32 getPlayerSlotAnimChannelCount(struct UnkAnimChannelCount *arg0) {
+    return arg0->unk44C;
+}
 
 struct UnkInitOnceStruct {
     u8 pad000[0x30];

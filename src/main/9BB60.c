@@ -112,6 +112,8 @@ void advanceVoiceStateToPlaying(u8 *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoice);
+void stopVoice(u8 *arg0) {
+    arg0[0x11DD] = 4;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", fake_func_8009C2C8);

@@ -20,7 +20,11 @@ s32 freeSaveDataBuffer(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", setSaveDataCallback);
+extern void *D_main_bss_801126F0;
+
+void setSaveDataCallback(void *arg0) {
+    D_main_bss_801126F0 = arg0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", saveLoadDispatcher);
 

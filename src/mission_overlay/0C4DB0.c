@@ -35,14 +35,17 @@ u16 lookupCraftValueByLevelKey(s32 arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", resetCraftSelectionCounter);
+extern s16 D_mission_overlay_8010C080;
+
+void resetCraftSelectionCounter(void) {
+    D_mission_overlay_8010C080 = 0;
+}
 
 struct UnkRegisteredObject {
     u8 pad00[0x2C];
     u8 *unk2C;
 };
 
-extern s16 D_mission_overlay_8010C080;
 extern struct UnkRegisteredObject *D_mission_overlay_8010C000[];
 void *getLevelDatItemByName(char *);
 
@@ -70,7 +73,14 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", getAvailableShipsForLevel
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", accumulateClampedFloatField);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", getDisplayItemStateByte);
+struct UnkDisplayItemState {
+    u8 pad000[0xDD0];
+    u8 unkDD0;
+};
+
+u8 getDisplayItemStateByte(struct UnkDisplayItemState *arg0) {
+    return arg0->unkDD0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", fake_func_800C64A4);
 

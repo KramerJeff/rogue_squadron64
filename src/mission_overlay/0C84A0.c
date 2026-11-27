@@ -69,7 +69,11 @@ void despawnEffectOnNamedDatItem(char *arg0, s32 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", setLevelObjectTrackingScalar);
+extern f32 D_main_bss_8013973C;
+
+void setLevelObjectTrackingScalar(f32 arg0) {
+    D_main_bss_8013973C = arg0;
+}
 
 void playSpeechClip(u32, s32, f32, s32);
 void initSpeechPlaybackState(void);

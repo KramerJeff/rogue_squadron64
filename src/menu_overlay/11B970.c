@@ -880,7 +880,17 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", loadControllerModel);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", loadHelmetModel);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", resetMenuElementInputState);
+struct UnkMenuElementInput {
+    u8 pad00[0x95];
+    u8 unk95;
+    u8 pad96[2];
+    s16 unk98;
+};
+
+void resetMenuElementInputState(struct UnkMenuElementInput *arg0) {
+    arg0->unk95 = 0;
+    arg0->unk98 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", animateCraftSelectFlags);
 
