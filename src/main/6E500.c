@@ -183,7 +183,16 @@ void parseAccountDataBytes(struct account_data *arg0, u8 *arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", packAccountProgressBits);
+void packAccountProgressBits(struct account_data *arg0, u8 *arg1) {
+    u8 i;
+
+    for (i = 0; i < 5; i++) {
+        ((u8 *)arg0 + i)[6] = 0;
+    }
+    for (i = 0; i < 0x13; i++) {
+        ((u8 *)arg0 + (i >> 2))[6] |= (arg1[i] & 3) << ((i & 3) * 2);
+    }
+}
 
 struct EliteRogueData *getSaveScratchBufferPtr(void) {
     return gSaveDataBody.highscores;
@@ -217,7 +226,20 @@ void resetSettingsClearSaveAndReload(void) {
     serializeSettingsToSaveAndPersist();
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", initIdleDemoTimersAndSave);
+u32 getUsableRdramSize(void);
+
+void initIdleDemoTimersAndSave(void) {
+    u8 i;
+
+    for (i = 0; i < 1; i++) {
+        gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
+    }
+    gGameSettings.unk23 = getUsableRdramSize() > 0x400000;
+    gGameSettings.unlockAndSettingsFlags[1] &= ~1;
+    if (gGameSettings.unk23) {
+        gGameSettings.unlockAndSettingsFlags[1] |= 1;
+    }
+}
 
 void resetMixerVolumesAndFlags(void) {
     gGameSettings.musicVolume   = 0x7F;

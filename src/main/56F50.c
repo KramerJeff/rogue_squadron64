@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/02420.h"
+#include "main/08120.h"
 #include "main/08510.h"
 #include "main/1D000.h"
 #include "main/56F50.h"
@@ -392,9 +393,59 @@ INCLUDE_ASM("asm/nonmatchings/main/56F50", findNameTreeEntryIndexByName);
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", findNameTreeEntryNodeByName);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", readFirstNameTreeEntry);
+struct UnkNameTreeNode {
+    u8 name[7];
+    u8 count;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", readFirstNameTreeEntryFromNode);
+struct UnkNameTreeCursor {
+    u8 name[6];
+    u16 count;
+    u8 *next;
+};
+
+struct UnkNameTreeOwnerInner {
+    u8 pad00[0x30];
+    struct UnkNameTreeNode *unk30;
+};
+
+struct UnkNameTreeOwner {
+    struct UnkNameTreeOwnerInner *unk0;
+};
+
+s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
+    struct UnkNameTreeNode *node;
+
+    arg1->next = NULL;
+    arg1->name[0] = 0;
+    arg1->count = 0;
+    node = arg0->unk0->unk30;
+    if (node == NULL) {
+        return 0;
+    }
+    if (node->name[0] == 0) {
+        return 0;
+    }
+    rs_strcpy(arg1->name, node->name);
+    arg1->count = node->count;
+    arg1->next = (u8 *)node + node->count * 36 + 8;
+    return 1;
+}
+
+s32 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
+    struct UnkNameTreeNode *node = (struct UnkNameTreeNode *)arg0->next;
+
+    if (node != NULL && node->name[0] != 0) {
+        rs_strcpy(arg0->name, node->name);
+        arg0->count = node->count;
+        arg0->next = (u8 *)node + node->count * 36 + 8;
+        return 1;
+    }
+    arg0->next = NULL;
+    arg0->name[0] = 0;
+    arg0->count = 0;
+    return 0;
+}
 
 struct UnkCleanupMesh {
     u8 pad0[8];

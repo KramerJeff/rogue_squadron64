@@ -83,11 +83,119 @@ void computeAimAnglesFromObjectPositions(Mat4x3 arg0, Mat4x3 arg1, Vec3f arg2, f
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", setupSceneNodeTransitionBetweenNodes);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", requestCinematicNodeEvent);
+struct UnkCinematicNodeState {
+    u16 unk0;
+    u8 pad2[6];
+    s32 unk8;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", resetSceneNodeShakeStateArray);
+struct UnkSceneNode {
+    u8 pad000[4];
+    struct UnkCinematicNodeState *unk04;
+    s32 unk08;
+    u8 pad00C[4];
+    s32 unk10;
+    s32 unk14;
+    u8 pad018[0x4C];
+    s32 unk64;
+    s32 unk68;
+    s32 unk6C;
+    s32 unk70;
+    u8 pad074[0xD0];
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", clearSceneNodeMotionFields);
+struct UnkSceneShakeState {
+    s32 unk00;
+    s32 unk04;
+    u8 unk08;
+    u8 pad09[3];
+    s32 unk0C;
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    s32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    s32 unk30;
+    f32 unk34;
+    u8 pad38[0x20];
+};
+
+extern s32 D_8010CA20;
+extern u8 D_main_8009EBBC;
+extern s32 D_main_8009EBC0;
+extern s32 D_main_8009EC10;
+extern u32 D_8010C9E0;
+extern struct UnkSceneNode D_main_bss_80138D18[];
+extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
+extern s32 D_main_bss_80138260;
+extern struct UnkSceneNode *D_main_bss_80138894;
+
+void requestCinematicNodeEvent(s32 arg0) {
+    struct UnkCinematicNodeState *state;
+
+    if (D_8010CA20 == 0) {
+        state = D_main_bss_80138D18[arg0].unk04;
+        if (!(state->unk0 & 0x10) || state->unk8 == 3) {
+            D_main_8009EBBC = 1;
+            D_main_8009EC10 = D_main_8009EBC0;
+            D_8010C9E0 |= 0x40;
+        }
+    }
+}
+
+void resetSceneNodeShakeStateArray(void) {
+    s32 i;
+    s32 j;
+    struct UnkSceneShakeState *state;
+
+    for (i = 0; i < 1; i++) {
+        for (j = 0; j < 2; j++) {
+            state = &D_main_bss_80137D08[i][j];
+            state->unk00 = 0;
+            state->unk04 = 0;
+            state->unk08 = 0;
+            state->unk0C = 0;
+            state->unk10 = 0;
+            state->unk14 = 0;
+            state->unk18 = 0;
+            state->unk1C = 0;
+            state->unk20 = 0;
+            state->unk24 = state->unk28 = state->unk2C = 1.0f;
+            state->unk30 = 0;
+            state->unk34 = 1.0f;
+        }
+    }
+}
+
+void clearSceneNodeMotionFields(void) {
+    struct UnkSceneNode *node;
+    s32 i;
+
+    if (D_main_bss_80138260 == 1) {
+        node = D_main_bss_80138894;
+        node->unk08 = 0;
+        node->unk14 = 0;
+        node->unk10 = 0;
+        node->unk70 = 0;
+        node->unk6C = 0;
+        node->unk68 = 0;
+        node->unk64 = 0;
+    } else {
+        for (i = 0; i < 1; i++) {
+            node = &D_main_bss_80138D18[i];
+            node->unk08 = 0;
+            node->unk14 = 0;
+            node->unk10 = 0;
+            node->unk70 = 0;
+            node->unk6C = 0;
+            node->unk68 = 0;
+            node->unk64 = 0;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", refreshAllSceneNodeInverseTransforms);
 
