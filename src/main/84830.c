@@ -639,7 +639,42 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler45);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler46);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", refreshVoicePlaybackRate);
+struct UnkPlaybackVoice {
+    u8 pad00[0x4E];
+    u8 unk4E;
+    u8 unk4F;
+    u8 pad50[0x10];
+    s32 unk60;
+    u8 pad64[0x30];
+    s32 unk94;
+    s32 unk98;
+    s32 unk9C;
+    u8 unkA0;
+    u8 padA1[0x1C];
+    u8 unkBD;
+};
+
+s32 musyxComputeNotePlaybackRate(u8, s32);
+
+static inline void setChannelByteParamAltInline(u8 arg0, u8 arg1, s32 arg2) {
+    if (arg1 != 0xFF) {
+        D_main_bss_801483D0[arg1][arg0] = arg2;
+    } else {
+        D_main_bss_80142018[arg0] = arg2;
+    }
+}
+
+void refreshVoicePlaybackRate(struct UnkPlaybackVoice *arg0) {
+    if (arg0->unkA0 != 1) {
+        arg0->unk94 = arg0->unk98;
+    } else {
+        arg0->unk94 = 0;
+    }
+    arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, arg0->unk60) << 16;
+    if (arg0->unk4E != 0xFF) {
+        setChannelByteParamAltInline(arg0->unk4E, arg0->unk4F, 1);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetPitchTarget);
 
