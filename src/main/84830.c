@@ -1592,7 +1592,7 @@ void setAudioFaderState(u8 arg0, u8 arg1) {
     }
 }
 
-extern u8 D_main_bss_8013ACF4;
+extern volatile u8 D_main_bss_8013ACF4;
 
 u8 anyAudioSlotActive(void) {
     u8 active = 0;
@@ -1615,7 +1615,7 @@ u8 anyAudioSlotActive(void) {
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
 
-void clearMusyXSequencerState(void) {
+inline void clearMusyXSequencerState(void) {
     s32 i;
 
     D_main_bss_8013C44C = 0;
@@ -1652,15 +1652,61 @@ void runMusyXTaskLocked(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", initMusyXEngine);
+extern u8 D_main_bss_80148C58[];
+void resetSongSubsystemCounter(void);
+void initSongSequencerPools(void);
+void clearStreamedVoiceFlags(void);
+void reset3DAudioLists(void);
+
+s32 initMusyXEngine(s32 arg0) {
+    s32 i;
+    u8 *p;
+
+    resetSongSubsystemCounter();
+    p = D_main_bss_80148C58;
+    for (i = 15; i >= 0; i--) {
+        p[i] = 0;
+    }
+    clearMusyXSequencerState();
+    initSongSequencerPools();
+    D_main_bss_8013ACF4 = 0;
+    resetMusyXEngineState(arg0);
+    clearStreamedVoiceFlags();
+    reset3DAudioLists();
+    gMusyXActiveFlag = 1;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", setDisplayMode);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", reapplyDisplayMode);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", shutdownMusyXEngine);
+extern void *volatile D_main_bss_8013AF14;
+void shutdownAudioEngine(void);
+void noopHandler_80099C44(void);
+void rs_free(void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxNoopStub);
+void shutdownMusyXEngine(void) {
+    if (gMusyXActiveFlag != 0) {
+        shutdownAudioEngine();
+        if (D_main_bss_8013AF14 != NULL) {
+            rs_free(D_main_bss_8013AF14);
+        }
+        noopHandler_80099C44();
+        gMusyXActiveFlag = 0;
+    }
+}
+
+void musyxNoopStub(void) {
+    if (gMusyXActiveFlag != 0) {
+        waitForMusyXAudioTaskDone();
+        if (D_main_bss_8013AF14 != NULL) {
+            rs_free(D_main_bss_8013AF14);
+        }
+        noopHandler_80099C44();
+        gMusyXActiveFlag = 0;
+    }
+}
 
 u8 isMusyXActive(void) {
     return gMusyXActiveFlag;
