@@ -229,33 +229,186 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableInsertEntry);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableRemoveEntry);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", binarySearchWithComparator);
+inline void *binarySearchWithComparator(void *arg0, u8 *arg1, u32 arg2, s32 arg3, s32 (*arg4)(void *, void *)) {
+    s32 lo;
+    s32 hi;
+    s32 mid;
+    s32 cmp;
+    u8 *entry;
+
+    if (arg2 != 0) {
+        lo = 1;
+        hi = arg2;
+        do {
+            mid = (lo + hi) >> 1;
+            entry = arg1 + arg3 * (mid - 1);
+            cmp = arg4(arg0, entry);
+            if (cmp == 0) {
+                return entry;
+            }
+            if (cmp < 0) {
+                hi = mid - 1;
+            } else {
+                lo = mid + 1;
+            }
+        } while (lo <= hi);
+    }
+    return NULL;
+}
 
 s32 func_main_80085CD8(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableLookupValue);
+struct UnkSequencerPair {
+    u16 unk0;
+    u16 unk2;
+};
+
+extern s32 D_main_bss_8013C44C;
+extern s32 D_main_bss_8013AF08;
+extern struct UnkSequencerPair D_main_bss_8013C480[];
+extern u32 D_main_bss_8013AC24;
+extern u16 D_main_bss_8013AC2C;
+extern u8 D_main_bss_8013AC28[];
+extern s32 D_main_bss_8013AC20;
+extern u8 D_main_bss_801420C0[];
+extern u8 **D_main_bss_8013AC30;
+
+u8 *factor5BucketedTableLookupValue(u16 arg0) {
+    u32 bucket = arg0 >> 6;
+    u8 **entry;
+
+    D_main_bss_8013AC24 = bucket;
+    if (D_main_bss_8013C480[bucket].unk0 != 0) {
+        D_main_bss_8013AC2C = arg0;
+        D_main_bss_8013AC20 = D_main_bss_8013C480[bucket].unk2;
+        entry = binarySearchWithComparator(D_main_bss_8013AC28, D_main_bss_801420C0 + D_main_bss_8013AC20 * 8, D_main_bss_8013C480[bucket].unk0, 8, (s32 (*)(void *, void *))func_main_80085CD8);
+        D_main_bss_8013AC30 = entry;
+        if (entry != NULL) {
+            return *entry;
+        }
+    }
+    return NULL;
+}
 
 s32 compareHalfwordAtOffset8(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 8) - *(u16 *)(arg1 + 8);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupWidePairRecord);
+struct UnkWidePairSource {
+    s32 unk0;
+    s32 unk4;
+    s32 unk8;
+    s32 unkC;
+};
+
+struct UnkWidePairEntry {
+    struct UnkWidePairSource *unk0;
+    s32 unk4;
+};
+
+struct UnkWidePairRecord {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    s32 unk0C;
+    s32 unk10;
+    s32 unk14;
+    u8 unk18;
+};
+
+extern u16 D_main_bss_8013AC48;
+extern u8 D_main_bss_8013AC40[];
+extern u8 D_main_bss_8013B048[];
+extern struct UnkWidePairEntry *D_main_bss_8013AC4C;
+extern struct UnkWidePairSource *D_main_bss_8013AC50;
+
+s32 factor5SortedTableLookupWidePairRecord(u16 arg0, struct UnkWidePairRecord *arg1) {
+    struct UnkWidePairEntry *entry;
+    struct UnkWidePairSource *src;
+
+    D_main_bss_8013AC48 = arg0;
+    entry = binarySearchWithComparator(D_main_bss_8013AC40, D_main_bss_8013B048, D_main_bss_8013C44C, 12, (s32 (*)(void *, void *))compareHalfwordAtOffset8);
+    D_main_bss_8013AC4C = entry;
+    if (entry == NULL) {
+        goto fail;
+    } else {
+        src = entry->unk0;
+        arg1->unk00 = src->unk0;
+        arg1->unk04 = entry->unk4;
+        arg1->unk08 = 0;
+        arg1->unk10 = src->unk8;
+        arg1->unk0C = src->unk4 & 0xFFFFFF;
+        D_main_bss_8013AC50 = src;
+        arg1->unk14 = src->unkC;
+        arg1->unk18 = ((u8 *)src)[4];
+    }
+    return 0;
+fail:
+    return -1;
+}
 
 s32 compareHalfwordAtOffset4_v2(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SecondSortedTableLookupValue);
+extern s32 D_main_bss_8013AF0C;
+extern s32 D_main_bss_8013C450;
+extern u16 D_main_bss_8013AC5C;
+extern u8 D_main_bss_8013AC58[];
+extern s32 *D_main_bss_8013AC60;
+extern u8 D_main_bss_80148C68[];
+extern u16 D_main_bss_8013AC6C;
+extern u8 D_main_bss_8013AC68[];
+extern s32 *D_main_bss_8013AC70;
+extern u8 D_main_bss_8013BC48[];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupValue);
+s32 factor5SecondSortedTableLookupValue(u16 arg0) {
+    s32 *entry;
+
+    D_main_bss_8013AC5C = arg0;
+    entry = binarySearchWithComparator(D_main_bss_8013AC58, D_main_bss_80148C68, D_main_bss_8013AF0C, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
+    D_main_bss_8013AC60 = entry;
+    if (entry != NULL) {
+        return *entry;
+    }
+    return 0;
+}
+
+s32 factor5SortedTableLookupValue(u16 arg0) {
+    s32 *entry;
+
+    D_main_bss_8013AC6C = arg0;
+    entry = binarySearchWithComparator(D_main_bss_8013AC68, D_main_bss_8013BC48, D_main_bss_8013C450, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
+    D_main_bss_8013AC70 = entry;
+    if (entry != NULL) {
+        return *entry;
+    }
+    return 0;
+}
 
 s32 compareHalfwordAtOffset4_v3(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupTaggedValue);
+extern u16 D_main_bss_8013AC7C;
+extern u8 D_main_bss_8013AC78[];
+extern u8 D_main_bss_80148450[];
+extern s32 *D_main_bss_8013AC80;
+
+s32 factor5SortedTableLookupTaggedValue(u16 arg0, u16 *arg1) {
+    s32 *entry;
+
+    D_main_bss_8013AC7C = arg0;
+    entry = binarySearchWithComparator(D_main_bss_8013AC78, D_main_bss_80148450, D_main_bss_8013AF08, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v3);
+    D_main_bss_8013AC80 = entry;
+    if (entry != NULL) {
+        *arg1 = ((u16 *)entry)[3];
+        return *D_main_bss_8013AC80;
+    }
+    return 0;
+}
 
 s32 cmpU16ByValue(u16 *arg0, u16 *arg1) {
     return *arg0 - *arg1;
@@ -468,8 +621,6 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubModulatorLoop);
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubRandomLoop);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosub);
-
-u8 *factor5BucketedTableLookupValue(u16);
 
 s32 soundMacroOpGosubAltReturnFrame(struct UnkSynthVoice *arg0, u16 *arg1) {
     u8 *table = factor5BucketedTableLookupValue(arg1[0]);
@@ -794,17 +945,7 @@ u8 anyAudioSlotActive(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
-struct UnkSequencerPair {
-    s16 unk0;
-    s16 unk2;
-};
-
-extern s32 D_main_bss_8013C44C;
-extern s32 D_main_bss_8013AF0C;
-extern s32 D_main_bss_8013C450;
-extern s32 D_main_bss_8013AF08;
 extern s32 D_main_bss_80148C50;
-extern struct UnkSequencerPair D_main_bss_8013C480[];
 
 void clearMusyXSequencerState(void) {
     s32 i;
