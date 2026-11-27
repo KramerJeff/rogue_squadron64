@@ -1,6 +1,8 @@
 #include "common.h"
 
 #include "main/6C310.h"
+#include "main/3F160.h"
+#include "main/47220.h"
 #include "mission_overlay/0C84A0.h"
 #include "mission_overlay/0EDD50.h"
 
@@ -20,7 +22,28 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealth);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealthPercentage);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", despawnEffectOnNamedDatItem);
+struct UnkNamedDatItem {
+    u8 pad0[6];
+    u16 unk6;
+};
+
+struct UnkDespawnEvent {
+    s32 unk00;
+    u8 pad04[0x14];
+    u8 unk18;
+    u8 pad19[7];
+};
+
+void despawnEffectOnNamedDatItem(char *arg0, s32 arg1) {
+    struct UnkDespawnEvent event;
+    struct UnkNamedDatItem *item = getLevelDatItemByName(arg0);
+
+    if (item != NULL && item->unk6 != 0xFFFF && arg1 >= 0 && arg1 < 3) {
+        event.unk18 = 8;
+        event.unk00 = arg1;
+        slotDispatcherIter(item->unk6, 9, (UNIDENTIFIED_TYPE *)&event);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", setLevelObjectTrackingScalar);
 

@@ -269,7 +269,40 @@ INCLUDE_ASM("asm/nonmatchings/main/56F50", lookupHmtMaterialByName);
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", getNpcContextFloatAt34);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", findModelChildNodeByName);
+struct UnkModelChildNode {
+    void *unk0;
+    u8 name[8];
+};
+
+struct UnkModelChildOwnerInner {
+    u8 pad00[0x2C];
+    struct UnkModelChildNode *unk2C;
+};
+
+struct UnkModelChildOwner {
+    struct UnkModelChildOwnerInner *unk0;
+};
+
+struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *arg0, u8 *arg1) {
+    struct UnkModelChildNode *node = arg0->unk0->unk2C;
+    u32 i;
+
+    if (node == NULL) {
+        return NULL;
+    }
+    while (node->unk0 != NULL) {
+        for (i = 0; i < 7; i++) {
+            if (node->name[i] != arg1[i]) {
+                break;
+            }
+            if (node->name[i] == 0) {
+                return node;
+            }
+        }
+        node++;
+    }
+    return NULL;
+}
 
 struct UnkMeshTreeInner {
     u8 pad00[0x10];

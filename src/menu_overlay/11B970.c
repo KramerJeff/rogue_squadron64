@@ -978,7 +978,25 @@ void shutdownSongAssetLoadWorker(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", tickSongAssetLoadWorker);
+struct UnkSongLoadRequest {
+    u8 pad00[0x14];
+    s32 unk14;
+    s32 unk18;
+    OSId unk1C;
+};
+
+void tickSongAssetLoadWorker(OSId *arg0) {
+    struct UnkSongLoadRequest *req;
+    u8 reply[0x18];
+
+    while (1) {
+        req = recvServiceMessage(*arg0);
+        ((s32 (*)(s32))parseLoadedSndSection)(req->unk14);
+        loadSongAssetByName(*arg0, req->unk18);
+        sendServiceMessage(*arg0, req->unk1C, (struct D_80111100_type *)reply, 0);
+        rs_free(req);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", fake_func_800C5898);
 

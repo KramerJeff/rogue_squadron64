@@ -6,7 +6,14 @@ INCLUDE_ASM("asm/nonmatchings/main/66660", buildPositionAndCallTransformHelper);
 
 INCLUDE_ASM("asm/nonmatchings/main/66660", projectModelBoundsToScreen);
 
-INCLUDE_ASM("asm/nonmatchings/main/66660", applyDatItemWorldOffset);
+void evalCubicSplineAtTime(void *, s32, f32 *);
+
+void applyDatItemWorldOffset(void *arg0, f32 *arg1, f32 *arg2) {
+    evalCubicSplineAtTime(arg0, 0, arg2);
+    arg2[0] += arg1[0];
+    arg2[1] += arg1[1];
+    arg2[2] += arg1[2];
+}
 
 struct UnkAnchorTransform {
     u8 pad00[8];

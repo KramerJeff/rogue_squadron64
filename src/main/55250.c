@@ -1,28 +1,38 @@
 #include "common.h"
 
 #include "main/55250.h"
+#include "main/02420.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", tickWrappingTimerAccumulatorList);
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", loadAssetIntoNewSlot);
 
-INCLUDE_ASM("asm/nonmatchings/main/55250", allocAnimationPhasePool);
+struct UnkPoolEntry {
+    u8 pad0[4];
+    s16 unk4;
+    u16 unk6;
+    u32 unk8;
+    u8 padC[4];
+};
+
+extern s32 D_main_bss_80137C80;
+extern struct UnkPoolEntry *D_main_bss_80137C84;
+
+void allocAnimationPhasePool(s32 arg0) {
+    s32 i;
+
+    D_main_bss_80137C80 = arg0;
+    D_main_bss_80137C84 = rs_malloc(arg0 * 28, 0);
+    for (i = 0; i < arg0; i++) {
+        D_main_bss_80137C84[i].unk6 = 0;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", freeAnimationPhasePool);
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", setPoolEntryPhaseAndMarkActive);
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", setPoolEntryPhase);
-
-struct UnkPoolEntry {
-    u8 pad0[4];
-    s16 unk4;
-    u8 pad6[2];
-    u32 unk8;
-    u8 padC[4];
-};
-
-extern struct UnkPoolEntry *D_main_bss_80137C84;
 
 u32 getPoolEntryFrameIndex(u16 arg0) {
     return (D_main_bss_80137C84[arg0].unk8 >> 8) % D_main_bss_80137C84[arg0].unk4;

@@ -444,7 +444,11 @@ f32 getLevelConfigFloatB(void) {
     return D_main_800A05D0[gGameSettings.currentLevel].unk20;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", copyLevelConfigColorTriple);
+void copyLevelConfigColorTriple(u8 *arg0) {
+    arg0[0] = D_main_800A05D0[gGameSettings.currentLevel].unk28.r;
+    arg0[1] = D_main_800A05D0[gGameSettings.currentLevel].unk28.g;
+    arg0[2] = D_main_800A05D0[gGameSettings.currentLevel].unk28.b;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6B8B0", copyLevelConfigPackedWord);
 

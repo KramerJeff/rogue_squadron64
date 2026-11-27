@@ -14,7 +14,22 @@ INCLUDE_ASM("asm/nonmatchings/main/97D20", registerSndSampleTable);
 
 INCLUDE_ASM("asm/nonmatchings/main/97D20", applySndMidiSetupRecords);
 
-INCLUDE_ASM("asm/nonmatchings/main/97D20", releaseSndMidiSetupRecords);
+struct UnkSndMidiSetupRecord {
+    u16 count;
+    u8 pad2[2];
+    u16 id;
+    u8 pad6[6];
+};
+
+void factor5SortedTableRemoveVoiceRecord(u16);
+
+void releaseSndMidiSetupRecords(struct UnkSndMidiSetupRecord *arg0) {
+    s32 i;
+
+    for (i = 0; i < arg0->count; i++) {
+        factor5SortedTableRemoveVoiceRecord(arg0[i].id);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/97D20", parseSndFiles);
 
