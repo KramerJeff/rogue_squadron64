@@ -3,6 +3,7 @@
 #include "main/98960.h"
 #include "main/84830.h"
 #include "main/8F970.h"
+#include "main/9A850.h"
 
 struct UnkStreamedVoice {
     u8 unk00;
@@ -70,6 +71,10 @@ INCLUDE_ASM("asm/nonmatchings/main/98960", compute3DSourceSpatialMix);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", applyVoice3DMixParams);
 
+struct Unk3DVecCopy {
+    f32 v[3];
+};
+
 struct Unk3DVec {
     f32 x;
     f32 y;
@@ -107,7 +112,78 @@ s32 updateActive3DAudioSource(struct Unk3DAudioSource *arg0, struct Unk3DVec *ar
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", isAudioVoiceActive);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEvent);
+struct Unk3DAudioNode {
+    struct Unk3DAudioNode *next;
+    struct Unk3DAudioNode *prev;
+    s32 unk8;
+    struct Unk3DVecCopy pos;
+    struct Unk3DVecCopy vel;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    s32 unk34;
+    s32 unk38;
+    u16 unk3C;
+    u16 unk3E;
+};
+
+extern struct Unk3DAudioNode *D_main_bss_80153414;
+extern struct Unk3DAudioNode D_main_bss_80152D20;
+extern f32 D_main_8003DEC4;
+void compute3DSourceSpatialMix(struct Unk3DAudioNode *, f32 *, f32 *, f32 *, f32 *, f32 *);
+void applyVoice3DMixParams(struct Unk3DAudioNode *, f32, f32, f32, f32, f32);
+
+s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, struct Unk3DVecCopy *arg2, f32 arg3, f32 arg4, s32 arg5, u16 arg6, u8 arg7, u8 arg8) {
+    struct Unk3DAudioNode *node;
+    s32 key;
+    f32 mix[5];
+    f32 gain1;
+    f32 gain2;
+
+    if (gMusyXActiveFlag != 0) {
+        key = arg6 | 0x80000000;
+        factor5MutexAcquire();
+        node = arg0;
+        if (node == NULL) {
+            node = &D_main_bss_80152D20;
+        }
+        gain1 = arg7 / D_main_8003DEC4;
+        gain2 = arg8 / D_main_8003DEC4;
+        node->unk8 = arg5;
+        node->pos = *arg1;
+        node->vel = *arg2;
+        node->unk24 = arg3;
+        node->unk3C = arg6;
+        node->unk30 = arg4;
+        node->unk38 = key;
+        node->unk28 = gain1;
+        node->unk2C = gain2;
+        if (arg0 == NULL) {
+            compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+            if (mix[0] != 0.0f) {
+                node->unk34 = ((s32 (*)(u16, u8, u8))bsearchFactor5TableByU16Key)(node->unk3C, 0x7F, 0x40);
+                if (node->unk34 != -1) {
+                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                    factor5MutexRelease();
+                    return node->unk34;
+                }
+            }
+        } else {
+            node->next = D_main_bss_80153414;
+            if (D_main_bss_80153414 != NULL) {
+                D_main_bss_80153414->prev = node;
+            }
+            node->unk34 = -1;
+            node->prev = NULL;
+            D_main_bss_80153414 = node;
+            node->unk3E = 0;
+            node->unk8 |= 0x30000;
+        }
+        factor5MutexRelease();
+    }
+    return -1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEventVariant);
 
@@ -132,16 +208,6 @@ s32 mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *arg0) {
     }
     return result;
 }
-
-struct Unk3DAudioNode {
-    struct Unk3DAudioNode *next;
-    struct Unk3DAudioNode *prev;
-    s32 unk8;
-    u8 padC[0x28];
-    s32 unk34;
-};
-
-extern struct Unk3DAudioNode *D_main_bss_80153414;
 
 void tickAndReap3DAudioVoices(void) {
     struct Unk3DAudioNode *node = D_main_bss_80153414;
@@ -169,9 +235,105 @@ void tickAndReap3DAudioVoices(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", setMusyX3DProperties);
+struct Unk3DListener {
+    struct Unk3DListener *next;
+    struct Unk3DListener *prev;
+    s32 unk8;
+    Vec3f pos;
+    Vec3f vel;
+    Vec3f up;
+    Vec3f right;
+    Vec3f back;
+    Mat4x3 unk48;
+    f32 unk78;
+    f32 unk7C;
+    f32 unk80;
+    f32 unk84;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", register3DAudioListenerNode);
+extern f32 D_main_8003DECC;
+extern f32 D_main_8003DED0;
+extern struct Unk3DListener *D_main_bss_80153418;
+
+s32 setMusyX3DProperties(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, u8 arg5) {
+    Mat4x3 m;
+
+    if (gMusyXActiveFlag == 0) {
+        goto fail;
+    } else {
+        factor5MutexAcquire();
+        *(struct Unk3DVecCopy *)arg0->pos = *(struct Unk3DVecCopy *)arg1;
+        *(struct Unk3DVecCopy *)arg0->vel = *(struct Unk3DVecCopy *)arg2;
+        *(struct Unk3DVecCopy *)arg0->up = *(struct Unk3DVecCopy *)arg3;
+        arg0->back[0] = -arg4[0];
+        arg0->back[1] = -arg4[1];
+        arg0->back[2] = -arg4[2];
+        crossProductVec3(arg0->right, arg0->back, arg0->up);
+        m[0][0] = arg0->right[0];
+        m[1][0] = arg0->right[1];
+        m[2][0] = arg0->right[2];
+        m[0][1] = arg0->back[0];
+        m[1][1] = arg0->back[1];
+        m[2][1] = arg0->back[2];
+        m[0][2] = arg0->up[0];
+        m[1][2] = arg0->up[1];
+        m[2][2] = arg0->up[2];
+        m[3][0] = arg0->pos[0];
+        m[3][1] = arg0->pos[1];
+        m[3][2] = arg0->pos[2];
+        invertOrientationMatrix(arg0->unk48, m);
+        arg0->unk84 = arg5 / D_main_8003DECC;
+        factor5MutexRelease();
+    }
+    return 1;
+fail:
+    return 0;
+}
+
+s32 register3DAudioListenerNode(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, f32 arg5, f32 arg6, f32 arg7, s32 arg8, u8 arg9) {
+    Mat4x3 m;
+
+    if (gMusyXActiveFlag == 0) {
+        goto fail;
+    } else {
+        factor5MutexAcquire();
+        arg0->next = D_main_bss_80153418;
+        if (D_main_bss_80153418 != NULL) {
+            D_main_bss_80153418->prev = arg0;
+        }
+        arg0->prev = NULL;
+        D_main_bss_80153418 = arg0;
+        *(struct Unk3DVecCopy *)arg0->pos = *(struct Unk3DVecCopy *)arg1;
+        *(struct Unk3DVecCopy *)arg0->vel = *(struct Unk3DVecCopy *)arg2;
+        *(struct Unk3DVecCopy *)arg0->up = *(struct Unk3DVecCopy *)arg3;
+        arg0->back[0] = -arg4[0];
+        arg0->back[1] = -arg4[1];
+        arg0->back[2] = -arg4[2];
+        arg0->unk78 = arg5;
+        arg0->unk7C = arg6;
+        arg0->unk80 = arg7;
+        crossProductVec3(arg0->right, arg0->back, arg0->up);
+        m[0][0] = arg0->right[0];
+        m[1][0] = arg0->right[1];
+        m[2][0] = arg0->right[2];
+        m[0][1] = arg0->back[0];
+        m[1][1] = arg0->back[1];
+        m[2][1] = arg0->back[2];
+        m[0][2] = arg0->up[0];
+        m[1][2] = arg0->up[1];
+        m[2][2] = arg0->up[2];
+        m[3][0] = arg0->pos[0];
+        m[3][1] = arg0->pos[1];
+        m[3][2] = arg0->pos[2];
+        invertOrientationMatrix(arg0->unk48, m);
+        arg0->unk8 = arg8;
+        arg0->unk84 = arg9 / D_main_8003DED0;
+        factor5MutexRelease();
+    }
+    return 1;
+fail:
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", unlinkMusyXListNode);
 
@@ -183,11 +345,10 @@ INCLUDE_ASM("asm/nonmatchings/main/98960", dispatchPrioritizedSoundQueue);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", update3DAudioFrame);
 
-extern s32 D_main_bss_80153418;
 
 void reset3DAudioLists(void) {
     D_main_bss_80153414 = NULL;
-    D_main_bss_80153418 = 0;
+    D_main_bss_80153418 = NULL;
 }
 
 void noopHandler_80099C44(void) {
