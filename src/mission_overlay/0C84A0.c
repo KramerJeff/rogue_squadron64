@@ -42,9 +42,74 @@ void spawnEffectOnNamedDatItem(u8 *arg0, f32 arg1, s32 arg2, f32 arg3) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", initActorTowardNamedDatItem);
+struct UnkTowardActor {
+    u8 pad000[0x4C];
+    f32 unk4C;
+    f32 unk50;
+    u8 pad054[0xBE];
+    u8 unk112;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", initAnchoredActorTowardNamedDatItem);
+u8 initActorAsType1(struct UnkTowardActor *, void *, f32, f32, f32, f32, f32);
+
+u8 initActorTowardNamedDatItem(char *arg0, char *arg1) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName(arg0);
+    void *target;
+    struct UnkTowardActor *actor;
+    f32 a;
+    f32 b;
+
+    if (item != NULL) {
+        if (item->unk6 == 0xFFFF) {
+            return 0;
+        }
+        target = getLevelDatItemByName(arg1);
+        if (target == NULL) {
+            return 0;
+        }
+        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->unk6)->unk10;
+        if (actor != NULL) {
+            if (actor->unk112 == 1) {
+                a = actor->unk4C;
+                b = actor->unk50;
+            } else {
+                a = b = 0.0f;
+            }
+            return initActorAsType1(actor, target, b, 0.0f, 0.0f, 0.0f, a);
+        }
+    }
+    return 0;
+}
+
+u8 initActorAsType1WithAnchor(struct UnkTowardActor *, void *, f32, f32, f32, f32, f32);
+
+s32 initAnchoredActorTowardNamedDatItem(u8 *arg0, u8 *arg1) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+    void *target;
+    struct UnkTowardActor *actor;
+    f32 a;
+    f32 b;
+
+    if (item != NULL) {
+        if (item->unk6 == 0xFFFF) {
+            return 0;
+        }
+        target = getLevelDatItemByName((char *)arg1);
+        if (target == NULL) {
+            return 0;
+        }
+        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->unk6)->unk10;
+        if (actor != NULL) {
+            if (actor->unk112 != 1) {
+                return 0;
+            }
+            a = actor->unk4C;
+            b = actor->unk50;
+            return initActorAsType1WithAnchor(actor, target, b, 0.0f, 0.0f, 0.0f, a);
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealth);
 
