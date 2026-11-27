@@ -66,9 +66,37 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", advanceSongRegion);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", updateSongTempoTickRate);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", getSongParamByHandle);
+static inline s32 findSongSlotByHandle(u32 handle) {
+    u32 i;
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", isSongHandleActive);
+    for (i = 0; i < 8; i++) {
+        if (D_main_bss_80149A00[i].unkEC1 == 0 && D_main_bss_80149A00[i].unk000 == (handle & 0x7FFFFFFF)) {
+            return i | (handle & 0x80000000);
+        }
+    }
+    return -1;
+}
+
+u16 getSongParamByHandle(u32 arg0) {
+    s32 slot;
+
+    if (gMusyXActiveFlag != 0) {
+        slot = findSongSlotByHandle(arg0);
+        if (slot != -1) {
+            if (slot >= 0) {
+                return D_main_bss_80149A00[slot].unkEC6;
+            }
+        }
+    }
+    return 0;
+}
+
+s32 isSongHandleActive(u32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        return findSongSlotByHandle(arg0) != -1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", stopSongByHandle);
 
@@ -147,7 +175,17 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", queueAudioVoiceCmdLocked);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", queueAudioVoiceCmd);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", getSongStateByteByHandle);
+u8 getSongStateByteByHandle(u32 arg0) {
+    s32 slot;
+
+    if (gMusyXActiveFlag != 0) {
+        slot = findSongSlotByHandle(arg0);
+        if (slot != -1) {
+            return D_main_bss_80149A00[slot].unkEC4;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongChannelParamByHandle);
 

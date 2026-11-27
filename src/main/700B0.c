@@ -151,7 +151,31 @@ INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnOrientedEffectIfBudgetOkAlt);
 
 INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnOrientedNpc);
 
-INCLUDE_ASM("asm/nonmatchings/main/700B0", gameStateByteGatedNpcHelper);
+struct UnkOrientedNpcTemplate {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+};
+
+s32 countDisplayListChunks(void);
+s32 orientedNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void gameStateByteGatedNpcHelper(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkOrientedNpcTemplate tmpl;
+
+    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+        tmpl.unk10 = arg4;
+        tmpl.unk00 = arg1;
+        tmpl.unk04 = arg2;
+        tmpl.unk08 = arg0;
+        tmpl.unk0C = arg3;
+        tmpl.unk14 = arg5;
+        spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnMultiEventNpcWrapper);
 
