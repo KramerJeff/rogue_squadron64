@@ -131,6 +131,15 @@ struct UnkTransformNode {
 
 void buildOrientationFromPosAndAngles(void *, struct UnkSceneVec3Words *, struct UnkSceneVec3Words *);
 
+static inline void registerSceneNodeInline(u8 *arg0, struct UnkSceneRegistrant *arg1) {
+    if (D_main_bss_80138260 == 1) {
+        D_main_bss_80138894->unk04 = (struct UnkCinematicNodeState *)arg1;
+    } else {
+        D_main_bss_80138D18[arg1->unkC].unk04 = (struct UnkCinematicNodeState *)arg1;
+    }
+    mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
+}
+
 void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1) {
     if (D_main_bss_80138260 == 1) {
         D_main_bss_80138894->unk04 = (struct UnkCinematicNodeState *)arg1;
@@ -234,7 +243,18 @@ void clearSceneNodeMotionFields(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", refreshAllSceneNodeInverseTransforms);
+void refreshAllSceneNodeInverseTransforms(void) {
+    struct UnkSceneNode *node;
+    s32 i;
+
+    destroyEffectObjectTypeNpcSlots();
+    for (i = 0; i < 1; i++) {
+        node = &D_main_bss_80138D18[i];
+        if (node->pad000[0] != 0) {
+            registerSceneNodeInline((u8 *)&node->unk08, (struct UnkSceneRegistrant *)node->unk04);
+        }
+    }
+}
 
 // The argument types for `arg0` and `arg1` are probably wrong, but this function is unused so who cares
 void computeAimAnglesFromPoints(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3) {

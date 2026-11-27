@@ -124,6 +124,35 @@ void orthonormalizeFrameAndSnapToZero(Mat4x3 arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/5A750", orthonormalizeFrameAndSnapToZero);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/5A750", isPointWithinBoundingBox);
+struct UnkBoundingBox {
+    u8 pad00[0x10];
+    f32 min[3];
+    u8 pad1C[0xC];
+    f32 size[3];
+};
+
+s32 isPointWithinBoundingBox(f32 *arg0, struct UnkBoundingBox *arg1, s32 arg2) {
+    if (arg0[0] < arg1->min[0]) {
+        return 0;
+    }
+    if (arg1->min[0] + arg1->size[0] < arg0[0]) {
+        return 0;
+    }
+    if (arg0[2] < arg1->min[2]) {
+        return 0;
+    }
+    if (arg1->min[2] + arg1->size[2] < arg0[2]) {
+        return 0;
+    }
+    if (arg2 == 0) {
+        if (arg0[1] < arg1->min[1]) {
+            return 0;
+        }
+        if (arg1->min[1] + arg1->size[1] < arg0[1]) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/5A750", fake_func_8005A11C);
