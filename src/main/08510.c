@@ -181,7 +181,6 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", drainMeshReleaseQueue);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", enqueueMeshForDeferredRelease);
 
-#if 0
 void recordDeferredDrawRefVariant(Gfx *arg0, s32 arg1, u32 arg2) {
     if (arg1 & 0x40000000) {
         if (D_main_bss_8011D094[0] >= 0x40) {
@@ -191,14 +190,9 @@ void recordDeferredDrawRefVariant(Gfx *arg0, s32 arg1, u32 arg2) {
         D_main_bss_8011D090[D_main_bss_8011D094[0]++] = SEGMENT_OFFSET(arg0) | (arg2 << 0x18);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", recordDeferredDrawRefVariant);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", commitMeshDrawBatchRefs);
 
-#if 0
-// Register allocation issues related to the inlining of `allocDLBlockToFillRectList`
 
 Gfx *emitAllocatedDLCommand(Gfx *arg0, u32 arg1) {
     if (arg0 >= D_main_bss_801163D4) {
@@ -211,9 +205,6 @@ Gfx *emitAllocatedDLCommand(Gfx *arg0, u32 arg1) {
     D_main_bss_8011A44C = allocDLBlockToFillRectList();
     return arg0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitAllocatedDLCommand);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
 
@@ -306,8 +297,6 @@ s32 initRenderStateArrays(void) {
     return 1;
 }
 
-#if 0
-// Register allocation issues related to the inlining of first `allocateDisplayListBuffer`
 s32 drawFrameProfilerBars(void) {
     beginFrameDLChunk();
     D_main_bss_8011DC58 = D_main_bss_8011DC50;
@@ -331,9 +320,6 @@ s32 drawFrameProfilerBars(void) {
     gSPEndDisplayList(D_main_bss_8011DC58++);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", drawFrameProfilerBars);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitCombinerStateAndPatch);
 
@@ -352,7 +338,6 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", bufferArbiterProducerScanWait);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", submitGfxFrame);
 
-#if 0
 void recordDeferredDrawRefA(u32 arg0, Gfx *arg1) {
     if (arg0 & 0x40000000) {
         if (D_main_bss_801163BC[0] >= 0x40U) {
@@ -362,11 +347,7 @@ void recordDeferredDrawRefA(u32 arg0, Gfx *arg1) {
         D_main_bss_801163B8[D_main_bss_801163BC[0]++] = arg1;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", recordDeferredDrawRefA);
-#endif
 
-#if 0
 void recordDeferredDrawRefB(u32 arg0) {
     if (arg0 & 0x40000000) {
         if (D_main_bss_801163BC[0] >= 0x40U) {
@@ -376,9 +357,6 @@ void recordDeferredDrawRefB(u32 arg0) {
         D_main_bss_801163B8[D_main_bss_801163BC[0]++] = NULL;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", recordDeferredDrawRefB);
-#endif
 
 #if 0
 // NOT MATCHING
@@ -412,7 +390,6 @@ void recordDeferredDrawRefD(u32 arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/08510", recordDeferredDrawRefD);
 #endif
 
-#if 0
 Gfx *reserveAndEmitDLEntry(Gfx *arg0, u32 arg1) {
     if (arg0 >= D_main_bss_801163D4) {
         gSPLine3D(arg0, 0, 0, 0);
@@ -424,9 +401,6 @@ Gfx *reserveAndEmitDLEntry(Gfx *arg0, u32 arg1) {
     D_main_bss_8011A43C = allocDLBlockToListB();
     return arg0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", reserveAndEmitDLEntry);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", reserveAlignedDLSpace);
 
