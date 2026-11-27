@@ -263,7 +263,21 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", stopVoiceByKey);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", silenceVoiceSlot);
+struct UnkVoiceSlotRecord {
+    u8 unk000;
+    u8 pad001[0x17B];
+};
+
+extern struct UnkVoiceSlotRecord D_main_bss_8013D939[];
+
+void silenceVoiceSlot(s32 arg0) {
+    if (arg0 != -1) {
+        if (isAudioSlotActive(arg0)) {
+            stopVoiceMarkRetrigger(arg0);
+        }
+        D_main_bss_8013D939[arg0].unk000 = 0;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", computeVoiceGlidePitch);
 
@@ -319,7 +333,18 @@ s32 applyVoiceCmdByHandleLocked(s32 arg0, u8 arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceKeyTransposeAcrossChain);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceKeyTransposeLocked);
+s32 spreadVoiceKeyTransposeAcrossChain(u32, u16);
+
+s32 spreadVoiceKeyTransposeLocked(u32 arg0, u16 arg1) {
+    s32 result = -1;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        result = spreadVoiceKeyTransposeAcrossChain(arg0, arg1);
+        factor5MutexRelease();
+    }
+    return result;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoicePanVolumeAcrossChain);
 
@@ -339,7 +364,18 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceParamPairLocked);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceByteParamAcrossChain);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceByteParamLocked);
+s32 spreadVoiceByteParamAcrossChain(u32, u8);
+
+s32 spreadVoiceByteParamLocked(u32 arg0, u8 arg1) {
+    s32 result = -1;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        result = spreadVoiceByteParamAcrossChain(arg0, arg1);
+        factor5MutexRelease();
+    }
+    return result;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceParamLockedVariant);
 

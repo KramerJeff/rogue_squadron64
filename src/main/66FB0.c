@@ -2,6 +2,9 @@
 
 #include "common_types.h"
 #include "main/66FB0.h"
+#include "common_variables.h"
+#include "main/02420.h"
+#include "main/84830.h"
 
 struct D_main_8009FCD4_type {
     u32 songId;
@@ -128,11 +131,21 @@ void teardownAudioListenerNode(void) {
     unlinkMusyXListNode(D_main_bss_80139A80);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", waitForAnyAudioSlot);
-
 extern s32 D_main_bss_80139B4C;
 extern s32 D_main_bss_80139B50;
 extern s32 D_main_bss_80139B54;
+
+void waitForAnyAudioSlot(void) {
+    tickMusyXIfActive();
+    while (!anyAudioSlotActive()) {
+    }
+    if (D_main_bss_80130B39 == 0) {
+        rs_free((void *)D_main_bss_80139B54);
+        rs_free((void *)D_main_bss_80139B50);
+        rs_free((void *)D_main_bss_80139B4C);
+    }
+}
+
 void parseSndFiles(s32, u16, void *, s32, s32);
 
 s32 parseLoadedSndSection(u16 arg0) {

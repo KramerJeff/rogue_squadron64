@@ -1,6 +1,8 @@
 #include "common.h"
 
 #include "main/98960.h"
+#include "main/84830.h"
+#include "main/8F970.h"
 
 struct UnkStreamedVoice {
     u8 unk00;
@@ -44,7 +46,25 @@ INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEventVariant);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", factor5RemoveListNode);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", mostlyMusyxFlagGatedHelper);
+struct UnkMusyxGatedObject {
+    u8 pad00[8];
+    u32 unk08;
+    u8 pad0C[0x28];
+    s32 unk34;
+};
+
+s32 mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *arg0) {
+    s32 result = -1;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        if (arg0->unk08 & 0x10000) {
+            result = arg0->unk34;
+        }
+        factor5MutexRelease();
+    }
+    return result;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", tickAndReap3DAudioVoices);
 

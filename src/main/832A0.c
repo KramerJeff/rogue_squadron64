@@ -4,11 +4,50 @@
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", findModelAnimKeyframeByPhase);
 
-INCLUDE_ASM("asm/nonmatchings/main/832A0", resetModelAnimSlotTable);
+struct UnkModelAnimSlot {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    u8 pad0C[4];
+    u8 unk10;
+    u8 pad11[3];
+};
+
+extern struct UnkModelAnimSlot gActiveModelAnimSlots[];
+
+s32 resetModelAnimSlotTable(void) {
+    u16 i;
+
+    for (i = 0; i < 32; i++) {
+        gActiveModelAnimSlots[i].unk00 = 0;
+        gActiveModelAnimSlots[i].unk04 = 0;
+        gActiveModelAnimSlots[i].unk08 = 0;
+        gActiveModelAnimSlots[i].unk10 = 0;
+    }
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", allocateModelAnimSlot);
 
-INCLUDE_ASM("asm/nonmatchings/main/832A0", appendAnimHandleAndDescendantsToBuffer);
+struct UnkAnimHandleNode {
+    struct UnkAnimHandleNode *unk00;
+    u8 pad04[8];
+    struct UnkAnimHandleNode *unk0C;
+    u8 pad10[0xC];
+    u8 unk1C[4];
+};
+
+extern u8 **D_main_bss_8013AC10;
+
+void appendAnimHandleAndDescendantsToBuffer(struct UnkAnimHandleNode *arg0) {
+    *D_main_bss_8013AC10++ = arg0->unk1C;
+    if (arg0->unk0C != NULL) {
+        appendAnimHandleAndDescendantsToBuffer(arg0->unk0C);
+    }
+    if (arg0->unk00 != NULL) {
+        appendAnimHandleAndDescendantsToBuffer(arg0->unk00);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", flattenAnimTreeAndAllocateSlot);
 
