@@ -30,7 +30,18 @@ INCLUDE_ASM("asm/nonmatchings/main/98960", streamSampleCountToByteSize);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", setVoiceVolumePanLocked);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", stopStreamedVoice);
+void silenceVoiceSlot(s32);
+
+void stopStreamedVoice(s32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        if (D_main_bss_80152A20[arg0].unk00 == 1) {
+            D_main_bss_80152A20[arg0].unk00 = 0;
+            silenceVoiceSlot(arg0);
+        }
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", compute3DSourceSpatialMix);
 
