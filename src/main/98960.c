@@ -69,11 +69,39 @@ void stopStreamedVoice(s32 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", compute3DSourceSpatialMix);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", applyVoice3DMixParams);
-
 struct Unk3DVecCopy {
     f32 v[3];
 };
+
+struct Unk3DAudioNode {
+    struct Unk3DAudioNode *next;
+    struct Unk3DAudioNode *prev;
+    s32 unk8;
+    struct Unk3DVecCopy pos;
+    struct Unk3DVecCopy vel;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    s32 unk34;
+    s32 unk38;
+    u16 unk3C;
+    u16 unk3E;
+    f32 unk40;
+};
+
+extern f32 D_main_8003DE90;
+extern f32 D_main_8003DE98;
+extern f32 D_main_8003DEA0;
+extern f32 D_main_8003DEA4;
+extern f32 D_main_8003DEAC;
+extern f32 D_main_8003DEB0;
+extern f32 D_main_8003DEB8;
+s32 spreadVoiceKeyTransposeAcrossChain(u32, u16);
+s32 spreadVoiceByteParamAcrossChain(u32, u8);
+
+INCLUDE_ASM("asm/nonmatchings/main/98960", applyVoice3DMixParams);
+
 
 struct Unk3DVec {
     f32 x;
@@ -110,22 +138,6 @@ s32 updateActive3DAudioSource(struct Unk3DAudioSource *arg0, struct Unk3DVec *ar
     return 0;
 }
 
-struct Unk3DAudioNode {
-    struct Unk3DAudioNode *next;
-    struct Unk3DAudioNode *prev;
-    s32 unk8;
-    struct Unk3DVecCopy pos;
-    struct Unk3DVecCopy vel;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    s32 unk34;
-    s32 unk38;
-    u16 unk3C;
-    u16 unk3E;
-    s32 unk40;
-};
 
 struct UnkActiveBits {
     u8 pad0[8];
@@ -453,7 +465,7 @@ void enqueueSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1) {
 extern struct UnkSpatialEntry D_main_bss_80152F00[];
 extern u8 D_main_bss_80153280;
 
-s32 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+u8 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     s32 i;
     struct UnkSpatialEntry *cur;
 
@@ -541,7 +553,92 @@ void dispatchPrioritizedSoundQueue(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", update3DAudioFrame);
+extern s32 D_main_bss_8015341C;
+extern f32 D_main_8003DEDC;
+extern f32 D_main_8003DEE0;
+s32 validateVoiceHandle(s32);
+
+void update3DAudioFrame(void) {
+    struct Unk3DAudioNode *node;
+    struct Unk3DAudioNode *next;
+    f32 mix[5];
+
+    D_main_bss_8015341C = 0;
+    D_main_bss_80152EF0 = 0;
+    D_main_bss_80153280 = 0;
+    D_main_bss_80153410 = 0;
+    for (node = D_main_bss_80153414; node != NULL; node = next) {
+        next = node->next;
+        D_main_bss_8015341C++;
+        if (node->unk8 & 0x40000) {
+            if (node->next != NULL) {
+                node->next->prev = node->prev;
+            }
+            if (node->prev != NULL) {
+                node->prev->next = node->next;
+            } else {
+                D_main_bss_80153414 = node->next;
+            }
+            node->unk8 = (u16)node->unk8;
+            if (node->unk34 != -1) {
+                flagVoiceChainForStop(node->unk34);
+            }
+        } else {
+            if (node->unk8 & 0x20001) {
+                compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+            }
+            if (!(node->unk8 & 0x80000)) {
+            if (node->unk8 & 0x20000) {
+                if (mix[0] == 0.0f && (node->unk8 & 4)) {
+                    node->unk8 = (node->unk8 | 0x80000) & ~0x20000;
+                } else if (node->unk8 & 1) {
+                    if (enqueueSpatialSoundInPriorityGroup(node, mix[0], mix[2], mix[3], mix[4], mix[1]) != 0) {
+                        continue;
+                    }
+                } else {
+                    node->unk34 = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
+                    if (node->unk34 == -1) {
+                        if (node->unk8 & 2) {
+                            continue;
+                        }
+                        node->unk8 = (node->unk8 | 0x40000) & ~0x20000;
+                    }
+                }
+            } else {
+                node->unk34 = validateVoiceHandle(node->unk34);
+                if (node->unk34 == -1) {
+                    if (node->unk8 & 2) {
+                        node->unk8 |= 0x20000;
+                    } else {
+                        node->unk8 |= 0x40000;
+                    }
+                }
+            }
+            if (*(volatile s32 *)&node->unk34 != -1) {
+                if (node->unk8 & 1) {
+                    enqueueSoundInPriorityGroup(node, mix[0]);
+                }
+                if (mix[0] == 0.0f && (node->unk8 & 4)) {
+                    node->unk8 |= 0x80000;
+                    flagVoiceChainForStop(node->unk34);
+                    node->unk34 = -1;
+                } else {
+                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                }
+            }
+            if (node->unk8 & 0x100000) {
+                node->unk40 += D_main_8003DEDC;
+                if (D_main_8003DEE0 <= node->unk40) {
+                    node->unk8 &= ~0x100000;
+                }
+            }
+            } else if (mix[0] != 0.0f) {
+                node->unk8 = (node->unk8 & ~0x80000) | 0x20000;
+            }
+        }
+    }
+    dispatchPrioritizedSoundQueue();
+}
 
 
 void reset3DAudioLists(void) {
