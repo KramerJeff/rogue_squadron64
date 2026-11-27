@@ -152,7 +152,7 @@ void setChannelByteParamAlt(u8 arg0, u8 arg1, s32 arg2) {
     }
 }
 
-u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
+inline u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
     if (arg1 != 0xFF) {
         return D_main_bss_801483D0[arg1][arg0];
     }
@@ -829,7 +829,19 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", queryVoicePlayPositionByHandle);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", findActiveVoiceByKeyPair);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", findVoiceForNote);
+s32 findActiveVoiceByKeyPair(u8, u8, u8);
+
+s32 findVoiceForNote(u8 arg0, u8 arg1, u8 arg2) {
+    s32 voice;
+
+    if (arg1 != 0xFF && getChannelByteParamAlt(arg1, arg2) != 0) {
+        voice = findActiveVoiceByKeyPair(arg0 & 0x7F, arg1, arg2);
+        if (voice != -1) {
+            return voice;
+        }
+    }
+    return -1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", startNoteOnVoice);
 
@@ -1030,7 +1042,22 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubModulatorLoop);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubRandomLoop);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosub);
+s32 soundMacroOpGosub(struct UnkSynthVoice *arg0, u16 *arg1) {
+    u8 *table = factor5BucketedTableLookupValue(arg1[0]);
+
+    if (table != NULL) {
+        arg0->unk08 = arg0->unk00;
+        arg0->unk0C = arg0->unk04;
+        arg0->unk00 = (s32)table;
+        arg0->unk04 = (s32)(table + arg1[3] * 8);
+        return 0;
+    }
+    arg0->unk00 = 0;
+    arg0->unk2E = 0;
+    freeSynthVoiceFromActiveList(arg0);
+    arg0->unk64 = -1;
+    return 1;
+}
 
 s32 soundMacroOpGosubAltReturnFrame(struct UnkSynthVoice *arg0, u16 *arg1) {
     u8 *table = factor5BucketedTableLookupValue(arg1[0]);
@@ -1243,7 +1270,25 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioChannel);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAllAudioChannels);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioSequencerFrame);
+extern s32 D_main_bss_8013ACC8;
+extern s32 D_main_bss_8013C448;
+extern s32 D_main_bss_8013C458;
+extern s32 D_main_bss_8013B03C;
+extern s32 D_main_bss_8013C454;
+extern s32 D_main_bss_80142038;
+extern s32 D_main_bss_801440C0;
+void tickAllAudioChannels(void);
+
+void tickAudioSequencerFrame(void) {
+    D_main_bss_8013C448 = 0;
+    D_main_bss_8013C458 = 0;
+    D_main_bss_8013B03C = 0;
+    D_main_bss_8013C454 = 0;
+    if (D_main_bss_80142038 != 0) {
+        D_main_bss_8013ACC8 = (D_main_bss_80142038 * 32000 / D_main_bss_801440C0) << 3;
+        tickAllAudioChannels();
+    }
+}
 
 void tickMusyXIfActive(void) {
     if (gMusyXActiveFlag != 0) {
