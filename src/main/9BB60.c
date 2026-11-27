@@ -8,7 +8,43 @@ INCLUDE_ASM("asm/nonmatchings/main/9BB60", allocAndConfigureNewVoice);
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoiceSlotSynced);
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoiceByHandle);
+struct UnkSpeechVoiceSlot {
+    u8 unk0;
+    u8 pad01[0x1B];
+    s32 unk1C;
+    u8 pad20[4];
+    s32 unk24;
+    u8 pad28[0x1200];
+};
+
+extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
+extern u8 speechFileLoaded;
+void stopVoiceSlotSynced(s32);
+
+static inline s32 findSpeechVoiceSlotByHandle(s32 handle) {
+    u32 i;
+
+    for (i = 0; i < 1; i++) {
+        if (D_main_bss_80154620[i].unk0 != 0 && D_main_bss_80154620[i].unk24 == handle) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+s32 stopVoiceByHandle(s32 arg0) {
+    s32 slot;
+
+    if (arg0 == -1 || !speechFileLoaded) {
+        return 0;
+    }
+    slot = findSpeechVoiceSlotByHandle(arg0);
+    if (slot == -1) {
+        return 0;
+    }
+    stopVoiceSlotSynced(slot);
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", isVoiceHandleActive);
 
@@ -21,13 +57,6 @@ INCLUDE_ASM("asm/nonmatchings/main/9BB60", getVoicePlaybackProgressByKey);
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", loadSpeechFile);
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", initMusyXVoiceTable);
-
-struct UnkSpeechVoiceSlot {
-    u8 unk0;
-    u8 pad1[0x1227];
-};
-
-extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
 
 void findFreeSpeechVoiceSlot(void) {
     s32 i;
@@ -43,7 +72,25 @@ void findFreeSpeechVoiceSlot(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", shutdownMusyXVoices);
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", accumulateVoiceSampleOffset);
+struct UnkSpeechVoiceStream {
+    u8 data[0x1228];
+};
+
+extern struct UnkSpeechVoiceStream D_main_80153420[];
+u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *, u32);
+
+s32 accumulateVoiceSampleOffset(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4) {
+    s32 total;
+    struct UnkSpeechVoiceStream *stream;
+
+    if (speechFileLoaded) {
+        stream = &D_main_80153420[arg4];
+        total = arg1 + arg3;
+        consumeVoiceSamples(stream, total);
+        D_main_bss_80154620[arg4].unk1C += total;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", dmaVoiceSampleAndSignal);
 
