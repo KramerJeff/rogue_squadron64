@@ -38,7 +38,21 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", triggerStageMusicForNamed
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", triggerStageAmbientForNamedDatItem);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", stopMusicAndResetAudio);
+extern u8 D_mission_overlay_8010C260;
+extern s32 D_mission_overlay_8010C140;
+extern s32 D_mission_overlay_8010C0E0;
+void tickSongSequenceLocked(s32);
+void freeAudioCacheEntry(s32);
+
+s32 stopMusicAndResetAudio(void) {
+    if (D_mission_overlay_8010C260 != 0) {
+        tickSongSequenceLocked(D_mission_overlay_8010C140);
+    }
+    tickSongSequenceLocked(D_mission_overlay_8010C0E0);
+    freeAudioCacheEntry(-1);
+    resetMusicSubsystemState(1);
+    return 1;
+}
 
 s32 preloadSceneSongsWrapper(void) {
     preloadSceneReferencedSongs();

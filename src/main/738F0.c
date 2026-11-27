@@ -1,5 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "common_types.h"
+#include "main/1D000.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", initWaterSprayParticles);
 
@@ -75,7 +77,29 @@ INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnGatedDistanceEffectPair);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnRandomParticleWithParent);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceFromCameraToPoint);
+struct UnkCameraView {
+    u8 pad00[0x24];
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+};
+
+struct UnkCameraObject {
+    u8 pad00[0x28];
+    struct UnkCameraView view;
+};
+
+extern struct UnkCameraObject *D_main_bss_80138D1C;
+
+f32 distanceFromCameraToPoint(Vec3f arg0) {
+    Vec3f delta;
+    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+
+    delta[0] = arg0[0] - view->unk24;
+    delta[1] = arg0[1] - view->unk28;
+    delta[2] = arg0[2] - view->unk2C;
+    return vec3Length(delta);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnEffectNpcWithRampedScale);
 

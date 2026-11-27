@@ -270,7 +270,19 @@ void resetSecondaryWeaponCount(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", getActiveHudInstanceTargetPosition);
+struct UnkHudVec3Words {
+    s32 v[3];
+};
+
+s32 getActiveHudInstanceTargetPosition(struct UnkHudVec3Words *arg0) {
+    struct hud_struct *hud = D_mission_overlay_8010CA30;
+
+    if (hud->secondaryWeapon == 4 && hud->secondaryWeaponState != 0 && hud->unk228 != 0) {
+        *arg0 = *(struct UnkHudVec3Words *)hud->unk21C;
+        return 1;
+    }
+    return 0;
+}
 
 s32 isHudSecondaryWeaponActive(void) {
     s32 var_a0;

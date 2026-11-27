@@ -180,6 +180,16 @@ INCLUDE_ASM("asm/nonmatchings/main/67690", stopAllSpeechSlots);
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", advanceSpeechRingAndStopHead);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", playSpeechClipGated);
+extern s32 D_8010CA20;
+extern u8 subtitleSlotsAvailable;
+void playSpeechClip(u32, s32, f32, s32);
+
+void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3) {
+    if (D_8010CA20 == 0) {
+        if (arg3 == 0 || subtitleSlotsAvailable == 16) {
+            playSpeechClip(arg0, arg1, arg2, (arg3 != 0) << 3);
+        }
+    }
+}
 
 INCLUDE_RODATA("asm/nonmatchings/main/67690", D_main_8003C7C4);

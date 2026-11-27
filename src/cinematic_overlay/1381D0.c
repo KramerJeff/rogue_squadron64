@@ -448,7 +448,25 @@ void noopHandler_800AEB30(void) {
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", freeCutsceneResources);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", resetCutsceneActionSlots);
+struct UnkCutsceneActionSlot {
+    s32 unk00;
+    u8 pad04[0xE];
+    u8 unk12;
+    u8 pad13;
+};
+
+extern struct UnkCutsceneActionSlot D_cinematic_overlay_800B0BC0[];
+void applyCutsceneSlotMaterialOverrides(void);
+
+void resetCutsceneActionSlots(void) {
+    u16 i;
+
+    for (i = 0; i < 16; i++) {
+        D_cinematic_overlay_800B0BC0[i].unk12 = 0;
+        D_cinematic_overlay_800B0BC0[i].unk00 = 0;
+    }
+    applyCutsceneSlotMaterialOverrides();
+}
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", scheduleCutsceneActionSlot);
 
