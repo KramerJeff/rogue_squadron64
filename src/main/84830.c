@@ -124,7 +124,7 @@ struct UnkTickVoice {
     u8 unk4F;
 };
 
-u32 getTrackVoiceTickBudget(struct UnkTickVoice *arg0) {
+inline u32 getTrackVoiceTickBudget(struct UnkTickVoice *arg0) {
     u32 *tbl = D_main_bss_8013ACD0;
     u32 *p;
 
@@ -1541,7 +1541,66 @@ s32 setChannelFlag24Bit80(struct UnkSynthVoice *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPanSweep);
+struct UnkMacroVoice {
+    u8 pad00[0x24];
+    u32 unk24;
+    u8 pad28[8];
+    u32 unk30;
+    u8 pad34[0x1B];
+    u8 unk4F;
+    u8 pad50[0x24];
+    u32 unk74;
+    u32 unk78;
+    u8 pad7C[4];
+    u8 unk80;
+    u8 unk81;
+    u8 pad82[0xA];
+    s32 unk8C;
+    u32 unk90;
+    u8 pad94[0x1C];
+    u32 unkB0;
+};
+
+static inline void scaleMacroTimeToTicks(struct UnkMacroVoice *arg0, u32 *time) {
+    *time = (*time * 32000 / getTrackVoiceTickBudget((struct UnkTickVoice *)arg0)) << 3;
+}
+
+s32 soundMacroOpSetPanSweep(struct UnkMacroVoice *arg0, u8 *arg1) {
+    u32 time;
+    u32 flag;
+    u32 word;
+    s8 depth;
+
+    if (arg1[0] & 3) {
+        arg0->unk24 |= 0x4000;
+    } else {
+        arg0->unk24 &= ~0x4000;
+    }
+    flag = *(u32 *)(arg1 + 4);
+    time = *(u16 *)(arg1 + 4);
+    if ((flag >> 8) & 1) {
+        time <<= 8;
+    } else {
+        scaleMacroTimeToTicks(arg0, &time);
+    }
+    if (time != 0) {
+        arg0->unk78 = time;
+        arg0->unk24 |= 0x2000;
+        word = *(u32 *)arg1;
+        arg0->unk81 = word >> 16;
+        depth = word >> 8;
+        if (depth < 0) {
+            arg0->unk80 = -depth;
+            arg0->unk74 = arg0->unk78 >> 1;
+        } else {
+            arg0->unk80 = depth;
+            arg0->unk74 = 0;
+        }
+    } else {
+        arg0->unk24 &= ~0x2000;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetProgramTableValue);
 
@@ -1654,11 +1713,77 @@ s32 soundMacroOpSetPitchRelativeToNote(struct UnkPitchVoice *arg0, u8 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateSoundMacroCurveTable);
+inline u32 evaluateSoundMacroCurveTable(u32 arg0, u8 arg1) {
+    u32 table;
+    u32 idx;
+    u32 frac;
+    u32 next;
+    u32 cur;
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetVoiceVolume);
+    if (arg1 != 0) {
+        table = factor5SecondSortedTableLookupValue(arg1);
+        if (table != 0) {
+            idx = arg0 >> 16;
+            frac = arg0 & 0xFFFF;
+            if (idx < 0x7F) {
+                next = *(u8 *)(idx + table + 1);
+                cur = *(u8 *)(idx + table);
+                arg0 = (cur << 16) + (next - cur) * frac;
+            } else {
+                arg0 = *(u8 *)(table + idx) << 16;
+            }
+        }
+    }
+    return arg0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroSetupVolumeRamp);
+struct UnkVolumeVoice {
+    u8 pad00[0x30];
+    u32 unk30;
+    u32 unk34;
+};
+
+s32 soundMacroSetVoiceVolume(struct UnkVolumeVoice *arg0, u8 *arg1) {
+    if (arg1[6] == 0) {
+        arg0->unk30 = (arg0->unk30 * arg1[2]) >> 7;
+    } else {
+        arg0->unk30 = (arg0->unk34 * arg1[2]) >> 7;
+    }
+    arg0->unk30 += arg1[1] << 16;
+    if (arg0->unk30 > 0x7F0000) {
+        arg0->unk30 = 0x7F0000;
+    }
+    arg0->unk30 = evaluateSoundMacroCurveTable(arg0->unk30, arg1[0]);
+    return 0;
+}
+
+s32 soundMacroSetupVolumeRamp(struct UnkMacroVoice *arg0, u8 *arg1) {
+    s32 pad[4];
+    s32 steps;
+    u32 target;
+    u32 word;
+
+    arg0->unkB0 = *(u16 *)(arg1 + 4);
+    if ((*(u32 *)(arg1 + 4) >> 8) & 1) {
+        arg0->unkB0 <<= 8;
+    } else {
+        scaleMacroTimeToTicks(arg0, &arg0->unkB0);
+    }
+    steps = arg0->unkB0 >> 8;
+    if (steps == 0) {
+        steps = 1;
+    }
+    target = ((arg0->unk30 * arg1[2]) >> 7) + (arg1[1] << 16);
+    word = *(u32 *)arg1;
+    if (target > 0x7F0000) {
+        target = 0x7F0000;
+    }
+    target = evaluateSoundMacroCurveTable(target, word >> 24);
+    arg0->unk8C = (s32)(target - arg0->unk30) / steps;
+    arg0->unk90 = target;
+    arg0->unk24 |= 0x10000;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroPlayRandomKeyNote);
 
