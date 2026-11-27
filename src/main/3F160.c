@@ -296,7 +296,29 @@ void allocNpcContextArrays(void) {
     D_main_bss_80130BC0 = NULL;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", destroyNpcContextArrays);
+void destroyNpcContextArrays(void) {
+    UNIDENTIFIED_TYPE *node;
+
+    while (gNpcNextOpenSlot < 191) {
+        destroyTransientNpcSlots();
+    }
+    node = D_main_bss_80130BC0;
+    while (node != NULL) {
+        D_main_bss_80130BC0 = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        rs_free(node);
+        node = D_main_bss_80130BC0;
+    }
+    node = D_main_bss_80130BC4;
+    while (node != NULL) {
+        D_main_bss_80130BC4 = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        rs_free(node);
+        node = D_main_bss_80130BC4;
+    }
+    rs_free(gNpcContextArrayPtrs);
+    rs_free(gNpcContextArray);
+    gNpcContextArrayPtrs = NULL;
+    gNpcContextArray = NULL;
+}
 
 u16 spawnNpcWithSubtype(npc_update arg0, void *arg1, u32 arg2, u8 arg3) {
     u16 var_a1;
