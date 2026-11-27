@@ -145,7 +145,15 @@ INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongChannelParamByHandle);
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", processSongByHandle);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", playSongIfMusyXActive);
+void processSongByHandle(s32, s32, s32);
+
+void playSongIfMusyXActive(s32 arg0, s32 arg1) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        processSongByHandle(arg0, arg1, 0);
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", isSongHandleFree);
 

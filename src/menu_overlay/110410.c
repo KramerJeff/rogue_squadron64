@@ -244,7 +244,16 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarLoadShadows);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", setByteAcrossEntryList);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", initCraftSelectVectors);
+struct UnkCraftVec3Words {
+    s32 v[3];
+};
+
+void initCraftSelectVectors(struct UnkCraftVec3Words *arg0, struct UnkCraftVec3Words *arg1) {
+    D_menu_overlay_800CD704 = 0.0f;
+    D_menu_overlay_800CD708 = 0.0f;
+    *(struct UnkCraftVec3Words *)D_menu_overlay_800CDA60 = *arg0;
+    *(struct UnkCraftVec3Words *)D_menu_overlay_800CDA70 = *arg1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarSetSecondaryWeaponDisplay);
 

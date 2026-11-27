@@ -627,7 +627,31 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", anyAudioSlotActive);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", clearMusyXSequencerState);
+struct UnkSequencerPair {
+    s16 unk0;
+    s16 unk2;
+};
+
+extern s32 D_main_bss_8013C44C;
+extern s32 D_main_bss_8013AF0C;
+extern s32 D_main_bss_8013C450;
+extern s32 D_main_bss_8013AF08;
+extern s32 D_main_bss_80148C50;
+extern struct UnkSequencerPair D_main_bss_8013C480[];
+
+void clearMusyXSequencerState(void) {
+    s32 i;
+
+    D_main_bss_8013C44C = 0;
+    D_main_bss_8013AF0C = 0;
+    D_main_bss_8013C450 = 0;
+    D_main_bss_8013AF08 = 0;
+    D_main_bss_80148C50 = 0;
+    for (i = 0; i < 0x200; i++) {
+        D_main_bss_8013C480[i].unk0 = 0;
+        D_main_bss_8013C480[i].unk2 = 0;
+    }
+}
 
 extern u8 D_main_bss_80140808[];
 

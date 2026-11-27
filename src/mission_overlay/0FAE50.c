@@ -72,9 +72,24 @@ void endMissionCleanup(void) {
     freeAllObjectContextPoolNodes();
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FAE50", requestSpeechResponseMode2);
+extern u8 D_main_bss_80130B14;
+s32 isSpeechBusyOrQueued(void);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FAE50", requestSpeechResponseMode1);
+void requestSpeechResponseMode2(void) {
+    if (D_mission_overlay_8010C9F0 == 0 && isSpeechBusyOrQueued()) {
+        D_main_bss_80130B14 = 2;
+        D_mission_overlay_8010C9E0 |= 1;
+        D_mission_overlay_8010C9F0 += 1;
+    }
+}
+
+void requestSpeechResponseMode1(void) {
+    if (D_mission_overlay_8010C9F0 == 0 && isSpeechBusyOrQueued()) {
+        D_main_bss_80130B14 = 1;
+        D_mission_overlay_8010C9E0 |= 1;
+        D_mission_overlay_8010C9F0 += 1;
+    }
+}
 
 void func_mission_overlay_800FBBA0(void) {
 }

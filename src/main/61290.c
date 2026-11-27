@@ -36,7 +36,27 @@ void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1) {
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61290", spawnRandomScaleColoredEffectAltVariant);
+s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+struct UnkColoredEffectTemplateF {
+    s32 unk0;
+    s32 unk4;
+    f32 unk8;
+    f32 unkC;
+    u8 unk10;
+    u8 pad11[7];
+};
+
+void spawnRandomScaleColoredEffectAltVariant(s32 arg0, f32 arg1) {
+    struct UnkColoredEffectTemplateF tmpl;
+
+    tmpl.unk0 = arg0;
+    tmpl.unk10 = 0;
+    tmpl.unk4 = 0;
+    tmpl.unk8 = arg1 * 0.4f;
+    tmpl.unkC = arg1 * 0.85f;
+    spawnNpcOfType(randomlyScaledColoredEffectNpcHandler, &tmpl, 1, 10);
+}
 
 struct UnkColoredEffectTemplate {
     s32 unk0;
@@ -46,8 +66,6 @@ struct UnkColoredEffectTemplate {
     u8 unk10;
     u8 pad11[7];
 };
-
-s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnRandomScaleColoredEffectFromCaller(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     struct UnkColoredEffectTemplate tmpl;

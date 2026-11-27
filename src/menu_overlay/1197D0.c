@@ -270,18 +270,30 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildScaledFormatTextElement
 struct UnkFormatMessage {
     u8 pad0[0xA];
     u16 unkA;
+    u8 padC[0x10];
+    u32 unk1C;
 };
 
-void buildFormatMessageGlyphBuffer(struct UnkFormatMessage *, u8 *, s32, s32);
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, u8 *, u16);
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *, u8 *);
+struct UnkFormatGlyphs {
+    u8 pad00[0x38];
+    void *unk38;
+    void *unk3C;
+    u8 pad40[0x2C];
+    void *unk6C;
+    void *unk70;
+    u8 pad74[4];
+};
+
+void buildFormatMessageGlyphBuffer(struct UnkFormatMessage *, struct UnkFormatGlyphs *, s32, s32);
+void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, struct UnkFormatGlyphs *, u16);
+void disposeFormatMsgQueueMember(struct UnkFormatMessage *, struct UnkFormatGlyphs *);
 
 void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32 arg2) {
-    u8 glyphs[0x78];
+    struct UnkFormatGlyphs glyphs;
 
-    buildFormatMessageGlyphBuffer(arg0, glyphs, arg1, arg2);
-    rasterizeFormatMessageGlyphs(arg0, glyphs, arg0->unkA);
-    disposeFormatMsgQueueMember(arg0, glyphs);
+    buildFormatMessageGlyphBuffer(arg0, &glyphs, arg1, arg2);
+    rasterizeFormatMessageGlyphs(arg0, &glyphs, arg0->unkA);
+    disposeFormatMsgQueueMember(arg0, &glyphs);
 }
 
 void decrementTextTextureRefcount(void) {
@@ -299,7 +311,16 @@ struct ui_element *getStructField0xC(struct some_texture_context *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", rasterizeFormatMessageGlyphs);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", disposeFormatMsgQueueMember);
+void freeJfifDecodeState(void *);
+
+void disposeFormatMsgQueueMember(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1) {
+    if (arg0->unk1C & 6) {
+        rs_free(arg1->unk3C);
+        freeJfifDecodeState(arg1->unk70);
+    }
+    rs_free(arg1->unk38);
+    freeJfifDecodeState(arg1->unk6C);
+}
 
 void initFormatMessageWorker(u8 arg0) {
     u32 temp_v0;
