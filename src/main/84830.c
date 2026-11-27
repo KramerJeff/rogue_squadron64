@@ -1159,7 +1159,9 @@ void shiftChannelStreamLeft8(u32 *arg0) {
     *arg0 <<= 8;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelTempoStepFromTable);
+void computeChannelTempoStepFromTable(u32 *arg0, struct UnkTickVoice *arg1) {
+    *arg0 = *arg0 * 32000 / getTrackVoiceTickBudget(arg1) << 3;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelWaitDuration);
 
