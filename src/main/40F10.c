@@ -59,7 +59,35 @@ void attachChildNpcByIndex(u16 arg0, void *arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", assignNpcTargetAndPosition);
+struct UnkTargetVec3Words {
+    s32 v[3];
+};
+
+struct UnkNpcTargetCtx {
+    u8 pad000[0x140];
+    u16 unk140;
+    u8 pad142[2];
+    struct UnkTargetVec3Words unk144;
+    u8 pad150[0xC];
+    f32 unk15C;
+};
+
+void assignNpcTargetAndPosition(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
+    struct UnkNpcTargetCtx *ctx = NULL;
+
+    if (arg0 != 0xFFFF && arg1 != 0xFFFF) {
+        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        if (ctx != NULL) {
+            if (ctx->unk140 == 0xFFFF) {
+                ctx->unk140 = findFreeNpcSlotByKey(arg0, arg1);
+            }
+            if (arg2 != NULL) {
+                ctx->unk144 = *arg2;
+            }
+            ctx->unk15C = arg3;
+        }
+    }
+}
 
 struct UnkNpcVec3Words {
     s32 v[3];

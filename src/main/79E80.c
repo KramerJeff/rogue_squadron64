@@ -38,6 +38,18 @@ u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMe
     return spawnNpcOfType(heavyMechSubEffectNpcHandler, arg0, 2, arg1->unk19 + 1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/79E80", setRandomFacingDirection);
+void buildRotationMatrixSlot0(f32 (*)[3], f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
+s16 rand(void);
+
+void setRandomFacingDirection(f32 *arg0, s16 arg1) {
+    f32 m[4][3];
+
+    buildRotationMatrixSlot0(m, rand() % arg1);
+    composeRotationMatrixSlot1(m, rand());
+    arg0[0] = -m[0][1];
+    arg0[1] = -m[1][1];
+    arg0[2] = -m[2][1];
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/79E80", fake_func_80079CD8);
