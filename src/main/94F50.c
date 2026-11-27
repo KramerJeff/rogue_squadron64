@@ -146,9 +146,19 @@ s32 setSongPauseStateByHandle(u32 arg0, u8 arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", applySongU16ParamCmd);
+void applySongU16ParamCmd(s32 arg0, u16 arg1) {
+    arg0 = findSongSlotByHandle(arg0);
 
-void applySongU16ParamCmd(s32, u16);
+    if (arg0 != -1) {
+        if (arg0 >= 0) {
+            D_main_bss_80149A00[arg0].unkEC2 = arg1;
+        } else {
+            arg0 &= 0x7FFFFFFF;
+            D_main_bss_80149A00[arg0].unkEEC = arg1;
+            D_main_bss_80149A00[arg0].unkEEE |= 0x20;
+        }
+    }
+}
 
 void applySongU16ParamCmdLocked(s32 arg0, u16 arg1) {
     if (gMusyXActiveFlag != 0) {
@@ -158,7 +168,17 @@ void applySongU16ParamCmdLocked(s32 arg0, u16 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", quiesceSongSlotCmd);
+void quiesceSongSlotCmd(s32 arg0) {
+    arg0 = findSongSlotByHandle(arg0);
+
+    if (arg0 != -1) {
+        if (arg0 >= 0) {
+            D_main_bss_80149A00[arg0].unkEC0 = 1;
+        } else {
+            D_main_bss_80149A00[arg0 & 0x7FFFFFFF].unkEEE &= ~8;
+        }
+    }
+}
 
 void quiesceSongSlotCmdLocked(s32 arg0) {
     if (gMusyXActiveFlag != 0) {
@@ -168,9 +188,21 @@ void quiesceSongSlotCmdLocked(s32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongParamPairCmd);
+void setSongParamPairCmd(s32 arg0, s32 arg1, s32 arg2) {
+    arg0 = findSongSlotByHandle(arg0);
 
-void setSongParamPairCmd(s32, s32, s32);
+    if (arg0 != -1) {
+        if (arg0 >= 0) {
+            D_main_bss_80149A00[arg0].unk110[0] = arg1;
+            D_main_bss_80149A00[arg0].unk110[1] = arg2;
+        } else {
+            arg0 &= 0x7FFFFFFF;
+            D_main_bss_80149A00[arg0].unkEE4 = arg1;
+            D_main_bss_80149A00[arg0].unkEE8 = arg2;
+            D_main_bss_80149A00[arg0].unkEEE |= 0x10;
+        }
+    }
+}
 
 void setSongParamPairCmdLocked(s32 arg0, s32 arg1, s32 arg2) {
     if (gMusyXActiveFlag != 0) {
