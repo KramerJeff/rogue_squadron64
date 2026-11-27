@@ -119,7 +119,31 @@ void scaleVec3ByRandomRange(Vec3f arg0, f32 arg1, f32 arg2) {
     arg0[2] *= temp_fv0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnDebris1Npc);
+struct UnkDebris1Template {
+    s32 unk00;
+    s32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    u8 pad14[4];
+};
+
+extern u8 D_main_bss_80130B63;
+u32 findLargestFreeHeapChunk(void);
+s32 npcDebris1Update(struct D_80130BB8_type *, u16, void *);
+
+void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
+    struct UnkDebris1Template tmpl;
+
+    if (D_main_bss_80130B63 != 0 || findLargestFreeHeapChunk() >= 15000) {
+        tmpl.unk00 = arg0;
+        tmpl.unk04 = arg1;
+        tmpl.unk10 = arg3;
+        tmpl.unk0C = arg2;
+        tmpl.unk08 = arg4;
+        spawnNpcOfType(npcDebris1Update, &tmpl, 1, 15);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnOrientedEffectIfBudgetOk);
 

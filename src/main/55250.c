@@ -8,7 +8,7 @@ INCLUDE_ASM("asm/nonmatchings/main/55250", tickWrappingTimerAccumulatorList);
 INCLUDE_ASM("asm/nonmatchings/main/55250", loadAssetIntoNewSlot);
 
 struct UnkPoolEntry {
-    u8 pad0[4];
+    void *unk0;
     s16 unk4;
     u16 unk6;
     u32 unk8;
@@ -28,7 +28,16 @@ void allocAnimationPhasePool(s32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/55250", freeAnimationPhasePool);
+void freeAnimationPhasePool(void) {
+    s32 i;
+
+    for (i = 0; i < D_main_bss_80137C80; i++) {
+        if (D_main_bss_80137C84[i].unk6 & 0x8000) {
+            rs_free(D_main_bss_80137C84[i].unk0);
+        }
+    }
+    rs_free(D_main_bss_80137C84);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", setPoolEntryPhaseAndMarkActive);
 

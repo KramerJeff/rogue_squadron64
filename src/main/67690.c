@@ -176,7 +176,24 @@ u8 isSpeechSlotActive(u8 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", stopSpeechSlotIfActive);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", stopAllSpeechSlots);
+extern s16 D_main_bss_80139BA8;
+void stopVoiceByHandle(s32);
+
+void stopAllSpeechSlots(void) {
+    s32 *handle;
+    u8 i;
+
+    for (i = 0; i < 8; i++) {
+        handle = &D_main_80139B80[i];
+        if (*handle != -1) {
+            if (isVoiceHandleActive(*handle)) {
+                stopVoiceByHandle(*handle);
+            }
+            *handle = -1;
+        }
+    }
+    D_main_bss_80139BA8 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", advanceSpeechRingAndStopHead);
 

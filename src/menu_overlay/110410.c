@@ -7,6 +7,7 @@
 
 #include "main/1EE30.h"
 #include "main/55AF0.h"
+#include "main/61FC0.h"
 #include "main/562A0.h"
 #include "main/64EA0.h"
 #include "main/66660.h"
@@ -255,10 +256,20 @@ void initCraftSelectVectors(struct UnkCraftVec3Words *arg0, struct UnkCraftVec3W
     *(struct UnkCraftVec3Words *)D_menu_overlay_800CDA70 = *arg1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarSetSecondaryWeaponDisplay);
-
 extern u8 D_menu_overlay_800CDA80;
 extern s32 D_menu_overlay_800CDA7C;
+extern struct rgba hangarWhiteColor;
+s32 startPlayerSlotAnimationChannelExt(s32, char *, s32, s32, s32, s32);
+
+void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1) {
+    char *str = hangarGenerateSecondaryWeaponString(arg0, arg1);
+
+    D_menu_overlay_800CDA7C = startPlayerSlotAnimationChannelExt(2, str, 0x10, 1, -0x100, 0x97);
+    setPlayerSlotEntryRGB(2, 1, &hangarWhiteColor);
+    setPlayerSlotEntryRGB(2, 2, &hangarWhiteColor);
+    D_menu_overlay_800CDA80 = arg1;
+}
+
 extern s32 D_menu_overlay_800CD6DC;
 void startPlayerSlotAnimationChannel(s32, char *);
 void advancePlayerAnimationPhase(s32, s32, f32);

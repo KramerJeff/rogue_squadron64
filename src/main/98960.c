@@ -6,7 +6,10 @@
 
 struct UnkStreamedVoice {
     u8 unk00;
-    u8 pad01[0x17];
+    u8 pad01[7];
+    s32 unk08;
+    s32 unk0C;
+    u8 pad10[8];
 };
 
 extern u8 D_main_bss_80141AD0;
@@ -22,7 +25,17 @@ void clearStreamedVoiceFlags(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", serviceStreamedVoices);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", flushStreamedVoiceBuffers);
+void copyFourHalfwordsWriteback(s32, s32);
+
+void flushStreamedVoiceBuffers(void) {
+    s32 i;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        if (D_main_bss_80152A20[i].unk00 == 1) {
+            copyFourHalfwordsWriteback(D_main_bss_80152A20[i].unk08, D_main_bss_80152A20[i].unk0C);
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", startStreamedSampleVoice);
 
