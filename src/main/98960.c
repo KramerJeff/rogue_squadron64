@@ -124,6 +124,7 @@ struct Unk3DAudioNode {
     s32 unk38;
     u16 unk3C;
     u16 unk3E;
+    s32 unk40;
 };
 
 struct UnkActiveBits {
@@ -389,11 +390,156 @@ s32 unlinkMusyXListNode(struct Unk3DListener *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", enqueueSoundInPriorityGroup);
+struct UnkPrioEntry {
+    struct UnkPrioEntry *next;
+    f32 prio;
+    struct Unk3DAudioNode *node;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", enqueueSpatialSoundInPriorityGroup);
+struct UnkSpatialEntry {
+    struct UnkSpatialEntry *next;
+    f32 prio;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    struct Unk3DAudioNode *node;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", dispatchPrioritizedSoundQueue);
+struct UnkPrioGroup {
+    s32 key;
+    struct UnkSpatialEntry *spatial;
+    struct UnkPrioEntry *head;
+};
+
+extern struct UnkPrioGroup D_main_bss_80152D70[];
+extern u8 D_main_bss_80152EF0;
+extern struct UnkPrioEntry D_main_bss_80153290[];
+extern u8 D_main_bss_80153410;
+
+void enqueueSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1) {
+    s32 i;
+    struct UnkPrioEntry *cur;
+    struct UnkPrioEntry *prev;
+
+    for (i = 0; i < D_main_bss_80152EF0; i++) {
+        if (arg0->unk38 == D_main_bss_80152D70[i].key) {
+            break;
+        }
+    }
+    if (i == D_main_bss_80152EF0) {
+        D_main_bss_80152D70[i].spatial = NULL;
+        D_main_bss_80152D70[i].head = NULL;
+        D_main_bss_80152EF0++;
+        D_main_bss_80152D70[i].key = arg0->unk38;
+    }
+    prev = NULL;
+    for (cur = D_main_bss_80152D70[i].head; cur != NULL; cur = cur->next) {
+        if (arg1 < cur->prio) {
+            break;
+        }
+        prev = cur;
+    }
+    if (prev == NULL) {
+        D_main_bss_80152D70[i].head = &D_main_bss_80153290[D_main_bss_80153410];
+    } else {
+        prev->next = &D_main_bss_80153290[D_main_bss_80153410];
+    }
+    D_main_bss_80153290[D_main_bss_80153410].next = cur;
+    D_main_bss_80153290[D_main_bss_80153410].node = arg0;
+    D_main_bss_80153290[D_main_bss_80153410++].prio = arg1;
+}
+
+extern struct UnkSpatialEntry D_main_bss_80152F00[];
+extern u8 D_main_bss_80153280;
+
+s32 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    s32 i;
+    struct UnkSpatialEntry *cur;
+
+    for (i = 0; i < D_main_bss_80152EF0; i++) {
+        if (arg0->unk38 == D_main_bss_80152D70[i].key) {
+            break;
+        }
+    }
+    if (i == D_main_bss_80152EF0) {
+        if (i == 32) {
+            return 0;
+        }
+        D_main_bss_80152D70[i].spatial = NULL;
+        D_main_bss_80152D70[i].head = NULL;
+        D_main_bss_80152EF0++;
+        D_main_bss_80152D70[i].key = arg0->unk38;
+    }
+    if (D_main_bss_80153280 == 32) {
+        return 0;
+    }
+    cur = D_main_bss_80152D70[i].spatial;
+    if (cur != NULL) {
+        while (cur->next != NULL) {
+            if (cur->prio < arg1) {
+                break;
+            }
+            cur = cur->next;
+        }
+        D_main_bss_80152F00[D_main_bss_80153280].next = cur->next;
+        cur->next = &D_main_bss_80152F00[D_main_bss_80153280];
+    } else {
+        D_main_bss_80152F00[D_main_bss_80153280].next = NULL;
+        D_main_bss_80152D70[i].spatial = &D_main_bss_80152F00[D_main_bss_80153280];
+    }
+    D_main_bss_80152F00[D_main_bss_80153280].node = arg0;
+    D_main_bss_80152F00[D_main_bss_80153280].unk14 = arg5;
+    D_main_bss_80152F00[D_main_bss_80153280].unk08 = arg2;
+    D_main_bss_80152F00[D_main_bss_80153280].unk0C = arg3;
+    D_main_bss_80152F00[D_main_bss_80153280].unk10 = arg4;
+    D_main_bss_80152F00[D_main_bss_80153280++].prio = arg1;
+    return 1;
+}
+
+s32 musyxNoteEventLockedDispatch(u16, u8, u8);
+extern f32 D_main_8003DED4;
+extern f32 D_main_8003DED8;
+
+void dispatchPrioritizedSoundQueue(void) {
+    s32 i;
+    struct UnkSpatialEntry *e;
+    struct Unk3DAudioNode *node;
+    f32 diff;
+
+    for (i = 0; i < D_main_bss_80152EF0; i++) {
+        for (e = D_main_bss_80152D70[i].spatial; e != NULL; e = e->next) {
+            if (D_main_bss_80152D70[i].head != NULL) {
+                diff = e->prio - D_main_bss_80152D70[i].head->prio;
+                if (diff <= D_main_8003DED4) {
+                    continue;
+                }
+                if (diff <= D_main_8003DED8) {
+                    if (++e->node->unk3E < 20) {
+                        continue;
+                    }
+                } else {
+                    e->node->unk3E = 0;
+                }
+            }
+            node = e->node;
+            node->unk34 = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
+            if (node->unk34 == -1) {
+                if (!(node->unk8 & 2)) {
+                    node->unk8 = (node->unk8 | 0x40000) & ~0x20000;
+                }
+                continue;
+            }
+            node->unk40 = 0;
+            node->unk8 |= 0x100000;
+            applyVoice3DMixParams(node, e->prio, e->unk08, e->unk0C, e->unk10, e->unk14);
+            node->unk8 &= ~0x20000;
+            if (D_main_bss_80152D70[i].head != NULL) {
+                D_main_bss_80152D70[i].head = D_main_bss_80152D70[i].head->next;
+            }
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", update3DAudioFrame);
 
