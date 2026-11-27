@@ -224,7 +224,17 @@ void playSongIfMusyXActive(s32 arg0, s32 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", isSongHandleFree);
+s32 isSongHandleFree(s32 *arg0) {
+    s32 handle = *arg0;
+    s32 result;
+
+    if (handle == -1) {
+        result = 1;
+    } else {
+        result = ((u32)handle >> 31) ^ 1;
+    }
+    return result;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", tickAllActiveSongs);
 

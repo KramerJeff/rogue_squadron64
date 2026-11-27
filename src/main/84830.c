@@ -119,7 +119,22 @@ void setTrackVoiceTickBudget(u32 arg0, u8 arg1) {
     D_main_bss_8013ACD0[arg1] = (arg0 * 0x600) / 240;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", getTrackVoiceTickBudget);
+struct UnkTickVoice {
+    u8 pad00[0x4F];
+    u8 unk4F;
+};
+
+u32 getTrackVoiceTickBudget(struct UnkTickVoice *arg0) {
+    u32 *tbl = D_main_bss_8013ACD0;
+    u32 *p;
+
+    if (arg0->unk4F != 0xFF) {
+        p = &tbl[arg0->unk4F];
+    } else {
+        p = &tbl[8];
+    }
+    return *p;
+}
 
 extern u8 D_main_bss_801440C8[][16][134];
 extern u8 D_main_bss_80140A10[][134];
@@ -1252,7 +1267,14 @@ s32 setChannelProgByteAt2E(struct UnkSynthVoice *arg0, u32 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStoreGlobalRegister);
+extern u8 D_main_bss_80148C58[16];
+
+s32 soundMacroOpStoreGlobalRegister(void *arg0, u8 *arg1) {
+    s32 pad[2];
+
+    D_main_bss_80148C58[arg1[2]] = *(u16 *)arg1;
+    return 0;
+}
 
 struct UnkSoundMacroVoice {
     u8 unk00[0x24];
