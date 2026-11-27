@@ -256,7 +256,30 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", setActiveRenderListPtr);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitColorFillRect);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setScreenColorOverlay);
+extern u8 D_main_bss_8011A88C;
+extern s16 D_main_bss_8011A880;
+extern s16 D_main_bss_8011A882;
+extern s16 D_main_bss_8011A884;
+extern u8 D_main_bss_8011A88D;
+extern u8 D_main_bss_8011A88E;
+extern u8 D_main_bss_8011A888;
+extern u8 D_main_bss_8011A889;
+extern u8 D_main_bss_8011A88A;
+extern u16 D_main_bss_8011A886;
+
+s32 setScreenColorOverlay(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6, u8 arg7) {
+    D_main_bss_8011A88C = 1;
+    D_main_bss_8011A880 = arg1;
+    D_main_bss_8011A882 = arg2;
+    D_main_bss_8011A884 = arg3;
+    D_main_bss_8011A88D = arg0;
+    D_main_bss_8011A88E = 0;
+    D_main_bss_8011A888 = arg5;
+    D_main_bss_8011A889 = arg6;
+    D_main_bss_8011A88A = arg7;
+    D_main_bss_8011A886 = arg4;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", disableScreenColorOverlay);
 
@@ -554,7 +577,27 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", advanceVideoFrame);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", initVideoBootWrapper);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", freeRenderSubsystemResources);
+extern void *D_main_bss_801163B4;
+extern void *D_main_bss_801143AC;
+extern void *D_main_bss_8010E8A8;
+extern void *D_main_bss_8010E8AC;
+void rs_free(void *);
+void selectAndApplyViMode(void);
+
+s32 freeRenderSubsystemResources(void) {
+    destroyTextureLUTs();
+    rs_free(D_main_bss_8011A444);
+    if (D_main_bss_801163B4 != NULL) {
+        rs_free(D_main_bss_801163B4);
+    }
+    if (D_main_bss_801143AC != NULL) {
+        rs_free(D_main_bss_801143AC);
+    }
+    rs_free(D_main_bss_8010E8A8);
+    rs_free(D_main_bss_8010E8AC);
+    selectAndApplyViMode();
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", fake_func_800186D8);
 

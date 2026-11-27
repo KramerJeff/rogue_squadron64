@@ -4,6 +4,7 @@
 
 #include "main/55AF0.h"
 #include "main/5D220.h"
+#include "main/3F160.h"
 
 u8 D_main_8009ECF0[] = {
     0x20,
@@ -78,9 +79,52 @@ INCLUDE_ASM("asm/nonmatchings/main/5D220", findNpcInScaledBoxRegionExcludingPair
 
 INCLUDE_ASM("asm/nonmatchings/main/5D220", freeEffectAssetBuffers);
 
-INCLUDE_ASM("asm/nonmatchings/main/5D220", spawnByteAnimDebrisDefault);
+struct UnkByteDebrisTemplate {
+    f32 unk00;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    s16 unk10;
+    u8 pad12[2];
+    s32 unk14;
+    u8 unk18;
+    u8 unk19;
+    u8 pad1A[2];
+    f32 unk1C;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/5D220", spawnByteAnimDebrisWithParam);
+extern s32 D_main_bss_80139740;
+s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void spawnByteAnimDebrisDefault(f32 *arg0) {
+    struct UnkByteDebrisTemplate tmpl;
+
+    tmpl.unk00 = arg0[0];
+    tmpl.unk04 = arg0[1] - 1.0f;
+    tmpl.unk08 = arg0[2];
+    tmpl.unk14 = D_main_bss_80139740;
+    tmpl.unk19 = 0x10;
+    tmpl.unk0C = 6.0f;
+    tmpl.unk18 = 0;
+    tmpl.unk10 = 0x300;
+    tmpl.unk1C = 20.0f;
+    spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+}
+
+void spawnByteAnimDebrisWithParam(f32 *arg0, u8 arg1) {
+    struct UnkByteDebrisTemplate tmpl;
+
+    tmpl.unk00 = arg0[0];
+    tmpl.unk04 = arg0[1] - 1.0f;
+    tmpl.unk08 = arg0[2];
+    tmpl.unk18 = arg1;
+    tmpl.unk14 = D_main_bss_80139740;
+    tmpl.unk19 = arg1 + 0x10;
+    tmpl.unk0C = 6.0f;
+    tmpl.unk10 = 0x300;
+    tmpl.unk1C = 20.0f;
+    spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+}
 
 #if 0
 // Text matches, cannot fully match due to the string literal being used in `loadWeaponsHobObjects` too

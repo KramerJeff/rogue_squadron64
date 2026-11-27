@@ -2,6 +2,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "main/1D000.h"
+#include "main/3F160.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", initWaterSprayParticles);
 
@@ -75,7 +76,29 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D2D4);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnGatedDistanceEffectPair);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnRandomParticleWithParent);
+struct UnkParentParticleTemplate {
+    f32 unk00;
+    f32 unk04;
+    s16 unk08;
+    u8 pad0A[6];
+};
+
+void spawnRandomScaleColoredEffectFromCaller(s32, f32, f32, s32);
+s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void spawnRandomParticleWithParent(s32 arg0, s16 arg1, f32 arg2, u8 arg3) {
+    struct UnkParentParticleTemplate tmpl;
+
+    if (arg0 != 0) {
+        spawnRandomScaleColoredEffectFromCaller(arg0, arg2, arg2 + arg2, 0);
+    }
+    if (arg3 != 0) {
+        tmpl.unk00 = 0.6f;
+        tmpl.unk08 = arg1;
+        tmpl.unk04 = arg2;
+        spawnNpcOfType(randomParticleWithParentNpcHandler, &tmpl, 4, 10);
+    }
+}
 
 struct UnkCameraView {
     u8 pad00[0x24];

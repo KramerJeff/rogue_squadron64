@@ -482,7 +482,49 @@ void buildHudAmmoReadout(void) {
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", readAccountForSelectionScreen);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", resetMaterialTextureEffectSlots);
+struct UnkMaterialTextureEffectSlot {
+    s32 unk00;
+    s16 unk04;
+    s16 unk06;
+    f32 unk08;
+    s32 unk0C;
+    u8 pad10[4];
+    u8 unk14;
+    u8 unk15;
+    u8 unk16;
+    u8 pad17;
+    s32 unk18;
+    f32 unk1C;
+    u8 unk20;
+    u8 unk21;
+    u8 pad22[0x1F];
+    u8 unk41;
+    u8 pad42[2];
+    s32 unk44;
+};
+
+extern struct UnkMaterialTextureEffectSlot D_menu_overlay_800CF180[];
+
+void resetMaterialTextureEffectSlots(void) {
+    u8 i;
+
+    for (i = 0; i < 3; i++) {
+        D_menu_overlay_800CF180[i].unk00 = 0;
+        D_menu_overlay_800CF180[i].unk04 = 0;
+        D_menu_overlay_800CF180[i].unk06 = 0;
+        D_menu_overlay_800CF180[i].unk08 = 1.0f;
+        D_menu_overlay_800CF180[i].unk0C = 0;
+        D_menu_overlay_800CF180[i].unk14 = 0;
+        D_menu_overlay_800CF180[i].unk16 = 0;
+        D_menu_overlay_800CF180[i].unk18 = 0;
+        D_menu_overlay_800CF180[i].unk20 = 0;
+        D_menu_overlay_800CF180[i].unk21 = 0;
+        D_menu_overlay_800CF180[i].unk41 = 3;
+        D_menu_overlay_800CF180[i].unk1C = 1.0f;
+        D_menu_overlay_800CF180[i].unk15 = 1;
+        D_menu_overlay_800CF180[i].unk44 = 0;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", setMaterialTextureByName);
 
