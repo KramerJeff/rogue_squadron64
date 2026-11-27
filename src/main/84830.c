@@ -453,13 +453,172 @@ s32 factor5SortedTableRemoveWidePair(u16 arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertVoiceRecord);
+struct UnkSortedVoiceEntry {
+    u16 key;
+    u16 unk2;
+    u8 unk4;
+    u8 unk5;
+    u8 unk6;
+    u8 unk7;
+    u8 unk8;
+    u8 unk9;
+    u8 padA[2];
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableRemoveVoiceRecord);
+extern s32 D_main_bss_80140800;
+extern struct UnkSortedVoiceEntry D_main_bss_8013CC80[];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableInsertEntry);
+s32 factor5SortedTableInsertVoiceRecord(u16 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6) {
+    s32 i;
+    s32 j;
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableRemoveEntry);
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_80140800; i++) {
+        if (D_main_bss_8013CC80[i].key >= arg0) {
+            break;
+        }
+    }
+    if (i < D_main_bss_80140800) {
+        if (D_main_bss_8013CC80[i].key != arg0) {
+            if (D_main_bss_80140800 >= 0x100) {
+                goto fail;
+            }
+            for (j = D_main_bss_80140800 - 1; j >= i; j--) {
+                D_main_bss_8013CC80[j + 1] = D_main_bss_8013CC80[j];
+            }
+            D_main_bss_80140800++;
+        }
+    } else {
+        if (D_main_bss_80140800 >= 0x100) {
+        fail:
+            factor5MutexRelease();
+            return 0;
+        }
+        D_main_bss_80140800++;
+    }
+    D_main_bss_8013CC80[i].key = arg0;
+    D_main_bss_8013CC80[i].unk2 = arg1;
+    D_main_bss_8013CC80[i].unk7 = arg2;
+    D_main_bss_8013CC80[i].unk6 = arg3;
+    D_main_bss_8013CC80[i].unk5 = arg4;
+    D_main_bss_8013CC80[i].unk4 = arg5;
+    D_main_bss_8013CC80[i].unk8 = arg6;
+    D_main_bss_8013CC80[i].unk9 = 0x1F;
+    factor5MutexRelease();
+    return 1;
+}
+
+s32 factor5SortedTableRemoveVoiceRecord(u16 arg0) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_80140800; i++) {
+        if (D_main_bss_8013CC80[i].key == arg0) {
+            break;
+        }
+    }
+    if (i != D_main_bss_80140800) {
+        for (j = i + 1; j < D_main_bss_80140800; j++) {
+            D_main_bss_8013CC80[j - 1] = D_main_bss_8013CC80[j];
+        }
+        D_main_bss_80140800--;
+        factor5MutexRelease();
+        return 1;
+    }
+    factor5MutexRelease();
+    return 0;
+}
+
+struct UnkSequencerPair {
+    u16 unk0;
+    u16 unk2;
+};
+
+extern struct UnkSequencerPair D_main_bss_8013C480[];
+extern struct UnkSortedValueEntry D_main_bss_801420C0[];
+extern s32 D_main_bss_80148C50;
+
+s32 factor5BucketedTableInsertEntry(u16 arg0, s32 arg1) {
+    u32 bucket;
+    s32 start;
+    s32 pos;
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    bucket = arg0 >> 6;
+    if (D_main_bss_8013C480[bucket].unk0 == 0) {
+        start = pos = D_main_bss_8013C480[bucket].unk2 = D_main_bss_80148C50;
+    } else {
+        start = D_main_bss_8013C480[bucket].unk2;
+        for (i = 0; i < D_main_bss_8013C480[bucket].unk0; i++) {
+            if (D_main_bss_801420C0[start + i].key >= arg0) {
+                break;
+            }
+        }
+        if (i < D_main_bss_8013C480[bucket].unk0) {
+            pos = start + i;
+            if (D_main_bss_801420C0[pos].key == arg0) {
+                goto fail;
+            }
+        } else {
+            pos = start + i;
+        }
+    }
+    if (D_main_bss_80148C50 >= 0x400) {
+        goto fail;
+    }
+    for (j = 0; j < 0x200; j++) {
+        if (start < D_main_bss_8013C480[j].unk2) {
+            D_main_bss_8013C480[j].unk2++;
+        }
+    }
+    for (i = D_main_bss_80148C50 - 1; i >= pos; i--) {
+        D_main_bss_801420C0[i + 1] = D_main_bss_801420C0[i];
+    }
+    D_main_bss_801420C0[pos].key = arg0;
+    D_main_bss_801420C0[pos].value = arg1;
+    D_main_bss_8013C480[bucket].unk0++;
+    D_main_bss_80148C50++;
+    factor5MutexRelease();
+    return 1;
+fail:
+    factor5MutexRelease();
+    return 0;
+}
+
+s32 factor5BucketedTableRemoveEntry(u16 arg0) {
+    u32 bucket;
+    s32 start;
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    bucket = arg0 >> 6;
+    if (D_main_bss_8013C480[bucket].unk0 != 0) {
+        start = D_main_bss_8013C480[bucket].unk2;
+        for (i = 0; i < D_main_bss_8013C480[bucket].unk0; i++) {
+            if (D_main_bss_801420C0[start + i].key == arg0) {
+                break;
+            }
+        }
+        if (i < D_main_bss_8013C480[bucket].unk0) {
+            for (i = start + i + 1; i < D_main_bss_80148C50; i++) {
+                D_main_bss_801420C0[i - 1] = D_main_bss_801420C0[i];
+            }
+            for (j = 0; j < 0x200; j++) {
+                if (start < D_main_bss_8013C480[j].unk2) {
+                    D_main_bss_8013C480[j].unk2--;
+                }
+            }
+            D_main_bss_8013C480[bucket].unk0--;
+            D_main_bss_80148C50--;
+        }
+    }
+    factor5MutexRelease();
+    return 0;
+}
 
 inline void *binarySearchWithComparator(void *arg0, u8 *arg1, u32 arg2, s32 arg3, s32 (*arg4)(void *, void *)) {
     s32 lo;
@@ -492,17 +651,10 @@ s32 func_main_80085CD8(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
 }
 
-struct UnkSequencerPair {
-    u16 unk0;
-    u16 unk2;
-};
-
-extern struct UnkSequencerPair D_main_bss_8013C480[];
 extern u32 D_main_bss_8013AC24;
 extern u16 D_main_bss_8013AC2C;
 extern u8 D_main_bss_8013AC28[];
 extern s32 D_main_bss_8013AC20;
-extern u8 D_main_bss_801420C0[];
 extern u8 **D_main_bss_8013AC30;
 
 u8 *factor5BucketedTableLookupValue(u16 arg0) {
@@ -513,7 +665,7 @@ u8 *factor5BucketedTableLookupValue(u16 arg0) {
     if (D_main_bss_8013C480[bucket].unk0 != 0) {
         D_main_bss_8013AC2C = arg0;
         D_main_bss_8013AC20 = D_main_bss_8013C480[bucket].unk2;
-        entry = binarySearchWithComparator(D_main_bss_8013AC28, D_main_bss_801420C0 + D_main_bss_8013AC20 * 8, D_main_bss_8013C480[bucket].unk0, 8, (s32 (*)(void *, void *))func_main_80085CD8);
+        entry = binarySearchWithComparator(D_main_bss_8013AC28, (u8 *)&D_main_bss_801420C0[D_main_bss_8013AC20], D_main_bss_8013C480[bucket].unk0, 8, (s32 (*)(void *, void *))func_main_80085CD8);
         D_main_bss_8013AC30 = entry;
         if (entry != NULL) {
             return *entry;
@@ -1169,7 +1321,6 @@ u8 anyAudioSlotActive(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
-extern s32 D_main_bss_80148C50;
 
 void clearMusyXSequencerState(void) {
     s32 i;
