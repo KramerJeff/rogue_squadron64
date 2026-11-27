@@ -139,7 +139,11 @@ enum Level getCurrentLevel(void) {
     return gCurrentLevel;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getSceneStatePtr);
+extern s32 D_main_bss_80137CE4;
+
+s32 getSceneStatePtr(void) {
+    return D_main_bss_80137CE4;
+}
 
 enum PlayerCraft getLocalPlayerVehicleId(void) {
     return getPlayerVehicleId(0);
@@ -248,9 +252,17 @@ f32 setObjectiveTimer(s32 timerIndex, f32 timerValue) {
     return blah;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getGlobalFloatGameState);
+extern f32 D_main_bss_80130BA4;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", getObjectiveGlobalFloat);
+f32 getGlobalFloatGameState(void) {
+    return D_main_bss_80130BA4;
+}
+
+extern f32 D_mission_overlay_8010C9E4;
+
+f32 getObjectiveGlobalFloat(void) {
+    return D_mission_overlay_8010C9E4;
+}
 
 extern u32 D_mission_overlay_8010C9E0;
 extern u32 D_mission_overlay_8010CA20;
@@ -270,7 +282,11 @@ void setHudEnableBit8(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", isLevelStateByteZero);
+extern u8 D_main_bss_80137CE0;
+
+s32 isLevelStateByteZero(void) {
+    return D_main_bss_80137CE0 == 0;
+}
 
 void setFriendliesSaved(s32 arg0) {
     if (arg0 < 0) {

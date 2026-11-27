@@ -312,9 +312,18 @@ void clearPendingChildNpc(struct UnkPendingChildOwner *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setObjectFlagBit4);
+struct UnkObjectFlags14 {
+    u8 pad00[0x14];
+    u16 unk14;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", clearObjectFlagBit4);
+void setObjectFlagBit4(struct UnkObjectFlags14 *arg0) {
+    arg0->unk14 |= 0x10;
+}
+
+void clearObjectFlagBit4(struct UnkObjectFlags14 *arg0) {
+    arg0->unk14 &= ~0x10;
+}
 
 void computeAnchorRelativePositionByDistanceRatio(Vec3f arg0, Mat4x3 arg1, f32 arg2, Vec3f arg3) {
     Vec3f sp10;

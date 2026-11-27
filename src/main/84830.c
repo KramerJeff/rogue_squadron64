@@ -231,25 +231,35 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableRemoveEntry);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", binarySearchWithComparator);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", func_main_80085CD8);
+s32 func_main_80085CD8(u8 *arg0, u8 *arg1) {
+    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5BucketedTableLookupValue);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", compareHalfwordAtOffset8);
+s32 compareHalfwordAtOffset8(u8 *arg0, u8 *arg1) {
+    return *(u16 *)(arg0 + 8) - *(u16 *)(arg1 + 8);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupWidePairRecord);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", compareHalfwordAtOffset4_v2);
+s32 compareHalfwordAtOffset4_v2(u8 *arg0, u8 *arg1) {
+    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SecondSortedTableLookupValue);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupValue);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", compareHalfwordAtOffset4_v3);
+s32 compareHalfwordAtOffset4_v3(u8 *arg0, u8 *arg1) {
+    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableLookupTaggedValue);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", cmpU16ByValue);
+s32 cmpU16ByValue(u16 *arg0, u16 *arg1) {
+    return *arg0 - *arg1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSortedInsertByU16);
 
@@ -393,7 +403,9 @@ s32 stopVoiceByHandleLocked(u32 arg0) {
     return var_s0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", shiftChannelStreamLeft8);
+void shiftChannelStreamLeft8(u32 *arg0) {
+    *arg0 <<= 8;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelTempoStepFromTable);
 
@@ -455,7 +467,11 @@ s32 soundMacroOpGosubAltReturnFrame(struct UnkSynthVoice *arg0, u16 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", clearChannelFieldsAt1Cand20);
+s32 clearChannelFieldsAt1Cand20(struct UnkSynthVoice *arg0) {
+    arg0->unk20 = NULL;
+    arg0->unk1C = NULL;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpLoopRandomCount);
 
@@ -465,7 +481,10 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOffByNote);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpAddPitchBend);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgHalfwordAt28);
+s32 setChannelProgHalfwordAt28(struct UnkSynthVoice *arg0, u16 *arg1) {
+    arg0->unk28 = arg1[0] << 16;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPitchBendGlide);
 
@@ -483,7 +502,10 @@ s32 soundMacroOpAddKeyByte(struct UnkSynthVoice *arg0, u16 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelProgByteAt2E);
+s32 setChannelProgByteAt2E(struct UnkSynthVoice *arg0, u32 *arg1) {
+    arg0->unk2E = arg1[0] >> 8;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStoreGlobalRegister);
 
@@ -522,7 +544,10 @@ s32 soundMacroOpKeyOff(struct UnkSoundMacroVoice *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelFlag24Bit80);
+s32 setChannelFlag24Bit80(struct UnkSynthVoice *arg0) {
+    arg0->unk24 |= 0x80;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPanSweep);
 
@@ -621,7 +646,11 @@ void setMusyXChannelSlotByte(s32 arg0, s32 arg1) {
     D_main_bss_80148C58[arg0 & 0xF] = arg1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setMusyXVoiceTickGate);
+extern u8 D_main_bss_801483C8;
+
+void setMusyXVoiceTickGate(u8 arg0) {
+    D_main_bss_801483C8 = arg0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchAudioCommand);
 

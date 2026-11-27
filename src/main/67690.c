@@ -140,7 +140,13 @@ s32 finalizeCurrentSpeechBuffer(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", initSpeechPlaybackState);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", clearSpeechActiveFlags);
+extern u8 D_main_bss_80139C8C;
+extern u8 D_main_bss_80139C8E;
+
+void clearSpeechActiveFlags(void) {
+    D_main_bss_80139C8C = 0;
+    D_main_bss_80139C8E = 0;
+}
 
 extern u8 D_main_bss_80139C8D;
 extern f32 D_main_bss_80139C7C;

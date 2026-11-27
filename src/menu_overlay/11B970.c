@@ -920,7 +920,20 @@ s16 getCraftStatIfThresholdMet(s16 arg0) {
     return var_a2;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", resetMenuSelectionGlobalState);
+struct UnkMenuSelectionState {
+    u8 unk0;
+    u8 unk1;
+    u8 pad2[2];
+    s32 unk4;
+};
+
+extern struct UnkMenuSelectionState D_menu_overlay_800CEF40;
+
+void resetMenuSelectionGlobalState(void) {
+    D_menu_overlay_800CEF40.unk0 = 0;
+    D_menu_overlay_800CEF40.unk1 = 0;
+    D_menu_overlay_800CEF40.unk4 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", spawnMenuListItemSprite);
 

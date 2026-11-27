@@ -361,9 +361,26 @@ s32 identityReturnArg(s32 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", getPlayerSlotAnimChannelCount);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", markStructInitializedOnce);
+struct UnkInitOnceStruct {
+    u8 pad000[0x30];
+    s32 unk030;
+    u8 pad034[0x420];
+    u8 unk454;
+    u8 unk455;
+    u8 unk456;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", isStructUninitialized);
+void markStructInitializedOnce(struct UnkInitOnceStruct *arg0) {
+    if (arg0->unk454 == 0) {
+        arg0->unk456 = 0;
+        arg0->unk454 = 1;
+        arg0->unk030 = 0;
+    }
+}
+
+s32 isStructUninitialized(struct UnkInitOnceStruct *arg0) {
+    return (*(u32 *)&arg0->unk454 & 0xFF00FF00) == 0;
+}
 
 u16 findCharEntryValueByKey(u16 arg0, u8 arg1) {
     s32 var_a2;

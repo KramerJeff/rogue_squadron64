@@ -2,7 +2,11 @@
 
 #include "main/97D20.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/97D20", resetSongSubsystemCounter);
+extern u16 D_main_bss_80152A10;
+
+void resetSongSubsystemCounter(void) {
+    D_main_bss_80152A10 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/97D20", bindMacroIdsToSoundGroup);
 

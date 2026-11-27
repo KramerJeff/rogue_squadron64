@@ -252,7 +252,12 @@ INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitFrameRdpInitDl);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setActiveRenderListPtr);
+extern void *D_main_bss_801142C4;
+
+s32 setActiveRenderListPtr(void *arg0) {
+    D_main_bss_801142C4 = arg0;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitColorFillRect);
 
@@ -281,11 +286,24 @@ s32 setScreenColorOverlay(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 a
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", disableScreenColorOverlay);
+s32 disableScreenColorOverlay(void) {
+    D_main_bss_8011A88C = 0;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", frameStartReset);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", clearStructPair2C30);
+struct UnkStructPair2C30 {
+    u8 pad00[0x2C];
+    s32 unk2C;
+    s32 unk30;
+};
+
+s32 clearStructPair2C30(struct meshdef1 *arg0) {
+    ((struct UnkStructPair2C30 *)arg0)->unk2C = 0;
+    ((struct UnkStructPair2C30 *)arg0)->unk30 = 0;
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", waitForPrevFrameDone);
 
@@ -537,11 +555,26 @@ s32 setFrameLevelStateBytes(s32 arg0, s32 arg1, s32 arg2) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteOne);
+extern u8 D_main_bss_8011A870;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteTwo);
+s32 setRenderStateFlagByteOne(s32 arg0) {
+    D_main_bss_8011A870 = arg0;
+    return 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderStateFlagByteThree);
+extern u8 D_main_bss_8011A871;
+
+s32 setRenderStateFlagByteTwo(s32 arg0) {
+    D_main_bss_8011A871 = arg0;
+    return 1;
+}
+
+extern u8 D_main_bss_8011A872;
+
+s32 setRenderStateFlagByteThree(s32 arg0) {
+    D_main_bss_8011A872 = arg0;
+    return 1;
+}
 
 extern f32 D_main_bss_8011A878;
 extern f32 D_main_bss_8011A87C;
@@ -562,14 +595,23 @@ s32 setViewStateTripletBytes(s32 arg0, s32 arg1, s32 arg2) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setMissionLevelInitByte);
+extern u8 D_main_bss_8011A898;
+
+s32 setMissionLevelInitByte(s8 arg0) {
+    D_main_bss_8011A898 = arg0;
+    return 1;
+}
 
 s32 resetMaterialPoolWrapper(void) {
     resetMaterialPool();
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setRenderViewScaleFloat);
+extern f32 D_main_bss_8011A840;
+
+void setRenderViewScaleFloat(f32 arg0) {
+    D_main_bss_8011A840 = arg0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
 

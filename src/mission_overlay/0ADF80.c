@@ -43,7 +43,11 @@ void freeEffectModelInstancePool(void) {
     rs_free(D_mission_overlay_8010B6E0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ADF80", getEffectModelPoolHandle);
+extern s32 D_mission_overlay_8010B738;
+
+s32 getEffectModelPoolHandle(void) {
+    return D_mission_overlay_8010B738;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ADF80", beginCameraViewTransition);
 

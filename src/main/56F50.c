@@ -268,7 +268,14 @@ INCLUDE_ASM("asm/nonmatchings/main/56F50", checkAndReturnByteFlagAsU8);
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", lookupHmtMaterialByName);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", getNpcContextFloatAt34);
+struct UnkFloatAt34 {
+    u8 pad00[0x34];
+    f32 unk34;
+};
+
+f32 getNpcContextFloatAt34(struct UnkFloatAt34 **arg0) {
+    return (*arg0)->unk34;
+}
 
 struct UnkModelChildNode {
     void *unk0;

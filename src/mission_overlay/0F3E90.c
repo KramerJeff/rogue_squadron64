@@ -34,7 +34,7 @@ struct UnkType1Actor {
     u8 unk106;
     s32 unk108;
     f32 unk10C;
-    u8 pad110[2];
+    u16 unk110;
     u8 unk112;
 };
 
@@ -143,7 +143,9 @@ s32 setType1ActorParams(struct UnkType1Actor *arg0, f32 arg1, u8 arg2, u8 arg3, 
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateObjectFlags110);
+void updateObjectFlags110(struct UnkType1Actor *arg0, s32 arg1, s32 arg2) {
+    arg0->unk110 = (arg0->unk110 | arg1) & ~arg2;
+}
 
 void resetType1FxFields(struct UnkType1Actor *arg0) {
     if (arg0->unk112 == 1) {
