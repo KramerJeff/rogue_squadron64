@@ -790,7 +790,12 @@ s32 cmpU16ByValue(u16 *arg0, u16 *arg1) {
     return *arg0 - *arg1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSortedInsertByU16);
+extern u16 D_main_bss_8013AC90;
+
+struct UnkSortedVoiceEntry *musyxSortedInsertByU16(u16 arg0) {
+    D_main_bss_8013AC90 = arg0;
+    return binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", freeSynthVoiceFromActiveList);
 
@@ -832,9 +837,38 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", applyNoteEventToGroup);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchSequencerNoteEvent);
 
+s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", musyxNoteEventLockedDispatch);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", bsearchFactor5TableByU16Key);
+static inline s32 startVoiceRecordNoteByKey(s16 key, u8 a, u8 b) {
+    struct UnkSortedVoiceEntry *entry;
+    s32 ret = -1;
+
+    D_main_bss_8013AC90 = key;
+    entry = binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
+    if (entry != NULL) {
+        if (a == 0xFF) {
+            a = entry->unk6;
+        }
+        if (b == 0xFF) {
+            b = entry->unk7;
+        }
+        ret = dispatchSequencerNoteEvent((entry->unk2 << 16) | (entry->unk5 << 8) | entry->unk4, entry->unk8 | 0x80, a, b, 0xFF, 0xFF, 0, 0xFF, entry->unk9, 0);
+    }
+    return ret;
+}
+
+s32 bsearchFactor5TableByU16Key(s16 arg0, u8 arg1, u8 arg2) {
+    s32 result = -1;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        result = startVoiceRecordNoteByKey(arg0, arg1, arg2);
+        factor5MutexRelease();
+    }
+    return result;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", validateVoiceHandle);
 
