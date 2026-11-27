@@ -1,4 +1,6 @@
 #include "common.h"
+#include "common_types.h"
+#include "main/08120.h"
 
 #include "mission_stats.h"
 
@@ -94,7 +96,23 @@ void requestSpeechResponseMode1(void) {
 void func_mission_overlay_800FBBA0(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FAE50", func_mission_overlay_800FBBA8);
+void broadcastSceneEventWithPayload(struct rgba *, f32);
+
+void func_mission_overlay_800FBBA8(f32 arg0) {
+    struct rgba color;
+
+    rs_memset((u8 *)&color, 0, 4);
+    color.a = 0xFF;
+    if (D_mission_overlay_8010C9EC > 0.5f) {
+        if (D_mission_overlay_8010C9EC - arg0 <= 0.5f) {
+            broadcastSceneEventWithPayload(&color, 2.0f);
+        }
+    }
+    D_mission_overlay_8010C9EC -= arg0;
+    if (D_mission_overlay_8010C9EC < 0.0f) {
+        D_mission_overlay_8010CA1C |= 0x40;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FAE50", func_mission_overlay_800FBC4C);
 

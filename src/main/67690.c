@@ -160,7 +160,36 @@ void endSpeechTimingWindow(void) {
     D_main_bss_80139C8D = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", getSpeechPlaybackElapsedTime);
+extern u8 D_main_80139C73;
+extern u16 D_main_bss_80139C74;
+extern s32 D_main_80139B80[];
+u8 isVoiceHandleActive(s32);
+f32 getVoicePlaybackProgressByKey(s32, f32 *);
+
+static inline u8 isSpeechSlotActiveInline(u8 arg0) {
+    s32 handle;
+
+    if (arg0 != 0) {
+        handle = D_main_80139B80[arg0 - 1];
+        if (handle == -1) {
+            return 0;
+        }
+        return isVoiceHandleActive(handle);
+    }
+    return 0;
+}
+
+s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
+    f32 total;
+
+    if (!isSpeechSlotActiveInline(D_main_80139C73)) {
+        return -1;
+    }
+    if (arg0 != NULL) {
+        *arg0 = total - getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
+    }
+    return D_main_bss_80139C74;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", isSpeechBusyOrQueued);
 

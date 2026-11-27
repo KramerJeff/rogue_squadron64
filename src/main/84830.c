@@ -736,7 +736,26 @@ void setAudioFaderState(u8 arg0, u8 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", anyAudioSlotActive);
+extern u8 D_main_bss_8013ACF4;
+extern u8 D_main_bss_80141AD0;
+
+u8 anyAudioSlotActive(void) {
+    u8 active = 0;
+    s32 i;
+
+    if (gMusyXActiveFlag != 0) {
+        D_main_bss_8013ACF4 = 1;
+        if (!(audioStubReturnZero() & 0xFF)) {
+            for (i = 0; i < D_main_bss_80141AD0; i++) {
+                active |= isAudioSlotActive(i);
+            }
+        } else {
+            active = 1;
+        }
+        D_main_bss_8013ACF4 = 0;
+    }
+    return active == 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", resetMusyXEngineState);
 
