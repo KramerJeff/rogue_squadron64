@@ -872,20 +872,20 @@ inline struct UnkSortedVoiceEntry *musyxSortedInsertByU16(u16 arg0) {
     return binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", freeSynthVoiceFromActiveList);
-
-INCLUDE_ASM("asm/nonmatchings/main/84830", allocVoiceHandleNode);
-
-INCLUDE_ASM("asm/nonmatchings/main/84830", resolveVoiceSlotByHandle);
-
-INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
+struct UnkVoiceListNode {
+    struct UnkVoiceListNode *next;
+    struct UnkVoiceListNode *prev;
+    u32 handle;
+    s32 slot;
+};
 
 struct UnkVoicePoolEntry {
     s32 unk00;
     u8 pad04[0xC];
     s32 unk10;
     s32 unk14;
-    u8 pad18[0xC];
+    struct UnkVoiceListNode *unk18;
+    u8 pad1C[8];
     u32 unk24;
     s32 unk28;
     u8 pad2C[2];
@@ -900,6 +900,55 @@ struct UnkVoicePoolEntry {
 };
 
 extern struct UnkVoicePoolEntry D_main_8013D880[];
+extern struct UnkVoiceListNode *D_main_bss_8013AF00;
+extern struct UnkVoiceListNode *D_main_bss_8013AF04;
+struct UnkSynthVoice;
+
+void freeSynthVoiceFromActiveList(struct UnkSynthVoice *arg0) {
+    struct UnkVoicePoolEntry *voice = (struct UnkVoicePoolEntry *)arg0;
+    struct UnkVoiceListNode *node;
+    struct UnkVoiceListNode *free;
+    s32 prev;
+
+    if (voice->unk64 != -1) {
+        prev = voice->unk14;
+        if (prev != -1) {
+            D_main_8013D880[prev & 0xFF].unk10 = voice->unk10;
+            if (voice->unk10 != -1) {
+                D_main_8013D880[voice->unk10 & 0xFF].unk14 = voice->unk14;
+            }
+        } else if (voice->unk10 != prev) {
+            voice->unk18->slot = voice->unk10;
+            D_main_8013D880[voice->unk10 & 0xFF].unk14 = prev;
+            D_main_8013D880[voice->unk10 & 0xFF].unk18 = voice->unk18;
+        } else {
+            if (voice->unk18->prev != NULL) {
+                voice->unk18->prev->next = voice->unk18->next;
+            } else {
+                D_main_bss_8013AF00 = voice->unk18->next;
+            }
+            node = voice->unk18;
+            if (node->next != NULL) {
+                node->next->prev = node->prev;
+                node = voice->unk18;
+            }
+            free = D_main_bss_8013AF04;
+            node->next = free;
+            if (free != NULL) {
+                free->prev = voice->unk18;
+            }
+            voice->unk18->prev = NULL;
+            D_main_bss_8013AF04 = voice->unk18;
+        }
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/main/84830", allocVoiceHandleNode);
+
+INCLUDE_ASM("asm/nonmatchings/main/84830", resolveVoiceSlotByHandle);
+
+INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
+
 struct UnkSynthVoice;
 s32 allocateSynthVoice(u8, u8, u16, s32);
 void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
@@ -1882,7 +1931,7 @@ void initSongSequencerPools(void);
 void clearStreamedVoiceFlags(void);
 void reset3DAudioLists(void);
 
-s32 initMusyXEngine(s32 arg0) {
+inline s32 initMusyXEngine(s32 arg0) {
     s32 i;
     u8 *p;
 
@@ -1901,9 +1950,46 @@ s32 initMusyXEngine(s32 arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setDisplayMode);
+extern u8 D_main_bss_8013B038;
+extern u8 D_main_bss_80141AD1;
+s32 initAudioSubsystem(s32 *, u8, u16, s32);
+s32 reapplyAudioConfig(s32 *, u8, u16, s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", reapplyDisplayMode);
+s32 setDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) {
+    s32 result;
+
+    gMusyXActiveFlag = 0;
+    if (arg1 < 0x21) {
+        D_main_bss_80141AD0 = arg1;
+    } else {
+        D_main_bss_80141AD0 = 0x20;
+    }
+    D_main_bss_8013B038 = arg3;
+    D_main_bss_80141AD1 = arg2;
+    result = initAudioSubsystem(&arg0, D_main_bss_80141AD0, arg4, arg5);
+    if (result == 0) {
+        result = initMusyXEngine(arg0);
+    }
+    return result;
+}
+
+s32 reapplyDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) {
+    s32 result;
+
+    gMusyXActiveFlag = 0;
+    if (arg1 < 0x21) {
+        D_main_bss_80141AD0 = arg1;
+    } else {
+        D_main_bss_80141AD0 = 0x20;
+    }
+    D_main_bss_8013B038 = arg3;
+    D_main_bss_80141AD1 = arg2;
+    result = reapplyAudioConfig(&arg0, D_main_bss_80141AD0, arg4, arg5);
+    if (result == 0) {
+        result = initMusyXEngine(arg0);
+    }
+    return result;
+}
 
 extern void *volatile D_main_bss_8013AF14;
 void shutdownAudioEngine(void);
