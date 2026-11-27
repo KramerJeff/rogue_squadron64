@@ -179,7 +179,28 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", initPlayerCraftMovementMo
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", tryPlaySpatialSoundWithGates);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", scheduleSceneFormatMessageTimed);
+extern u32 D_main_bss_80130B50;
+extern u32 D_mission_overlay_8010CA20;
+extern u8 D_mission_overlay_8010BBD0[][12];
+
+void scheduleSceneFormatMessageTimed(struct inner_player_struct *arg0, s32 arg1) {
+    if (D_main_bss_80130B50 & 0x60) {
+        return;
+    }
+    if (D_mission_overlay_8010CA20 != 0) {
+        return;
+    }
+    if (arg1 < arg0->unk1C4 && isRumbleSlotActive(((u8 *)&arg0->unk0B8)[3])) {
+        return;
+    }
+    if (arg0->unk1C0 != -1) {
+        stopRumbleEffect(arg0->unk1C0);
+    }
+    arg0->unk1C0 = startRumbleEffect(((u8 *)&arg0->unk0B8)[3], (UNIDENTIFIED_TYPE *)D_mission_overlay_8010BBD0[arg1]);
+    if (arg0->unk1C0 != -1) {
+        arg0->unk1C4 = arg1;
+    }
+}
 
 void cancelSceneQueueHandle(struct inner_player_struct *arg0) {
     if (arg0->unk1C0 != -1) {

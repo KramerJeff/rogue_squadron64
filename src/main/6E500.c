@@ -148,7 +148,36 @@ INCLUDE_ASM("asm/nonmatchings/main/6E500", serializeSettingsToSaveAndPersist);
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", setUnlockBitAndPersist);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", applyVolumeSettingsToMixer);
+void applyMusicOrSfxVolume(u8, u16, u8, u8);
+void setSpeechVolume(u8);
+void setMusyXVoiceTickGate(u8);
+
+void applyVolumeSettingsToMixer(void) {
+    struct GameSettings *gs = &gGameSettings;
+    u8 music;
+    u8 sfx;
+    u8 speech;
+
+    music = gs->musicVolume;
+    sfx = gs->soundFxVolume;
+    speech = gs->speechVolume;
+    gs->unlockAndSettingsFlags[1] &= ~2;
+    gs->unlockAndSettingsFlags[1] &= ~4;
+    gs->unlockAndSettingsFlags[1] &= ~8;
+    if (music == 0) {
+        gs->unlockAndSettingsFlags[1] |= 2;
+    }
+    if (sfx == 0) {
+        gs->unlockAndSettingsFlags[1] |= 4;
+    }
+    if (speech == 0) {
+        gs->unlockAndSettingsFlags[1] |= 8;
+    }
+    applyMusicOrSfxVolume(music, 0, 1, 0);
+    applyMusicOrSfxVolume(sfx, 0, 0, 1);
+    setSpeechVolume(speech);
+    setMusyXVoiceTickGate(((u8 *)gs)[0x13] & 0x80);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", resetGameSettingsAndMissionStats);
 

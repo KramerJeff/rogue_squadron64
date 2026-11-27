@@ -380,7 +380,36 @@ void tickTimedScreenFadeFloat(f32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", playExitSoundAndToggleScreenMeshes);
+struct UnkBridgeScene {
+    u8 pad00[0x44];
+    void *unk44;
+    u8 pad48[0x1C];
+    void *unk64;
+};
+
+extern s32 D_menu_overlay_800CDCE0;
+extern void *D_menu_overlay_800CDFB0;
+extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
+void queueAudioVoiceCmd(s32, s32, s32, s32);
+void setVoiceLineLoopFlag(void *);
+void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
+void releaseSceneObjectMeshTree(void *);
+s32 beginSceneRenderFrame(s32);
+void updateTextOverlayLookupEntry(struct some_ui_list_root *, u8 *, f32);
+
+void playExitSoundAndToggleScreenMeshes(void) {
+    queueAudioVoiceCmd(0, 400, D_menu_overlay_800CDCE0, 1);
+    playSimpleAudioCmd(0, 400, 0xFE);
+    if (D_menu_overlay_800CDFB0 != NULL) {
+        setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
+    }
+    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk44, NULL, 0x10000000, 0);
+    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk64, NULL, 0x10000000, 0);
+    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk44);
+    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk64);
+    beginSceneRenderFrame(1);
+    updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", fake_func_800B2628);
 
