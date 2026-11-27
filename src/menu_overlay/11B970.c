@@ -878,7 +878,36 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", playMenuElementTransitionAni
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", loadControllerModel);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", loadHelmetModel);
+struct UnkHelmetMatInner {
+    u8 pad0[0xC];
+    u32 unkC;
+};
+
+struct UnkHelmetMatData {
+    u8 pad0[8];
+    struct UnkHelmetMatInner *unk8;
+};
+
+struct UnkHelmetMat {
+    u8 pad0[0x10];
+    struct UnkHelmetMatData *unk10;
+};
+
+extern char D_menu_overlay_800A69F4[];
+extern char D_menu_overlay_800A6A0C[];
+extern char D_menu_overlay_800A6A14[];
+extern void *D_menu_overlay_800CF100;
+void load_hmt_and_hob(char *, Vec3f, u32, u32);
+void *walkMeshdef0List(char *);
+void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
+struct UnkHelmetMat *lookupHmtMaterialByName(void *, char *, s32 *);
+
+void loadHelmetModel(void) {
+    load_hmt_and_hob(D_menu_overlay_800A69F4, NULL, 0, 0);
+    D_menu_overlay_800CF100 = walkMeshdef0List(D_menu_overlay_800A6A0C);
+    applyFlagsToMeshTreeOrList(D_menu_overlay_800CF100, NULL, 0x60000, 0);
+    lookupHmtMaterialByName(D_menu_overlay_800CF100, D_menu_overlay_800A6A14, NULL)->unk10->unk8->unkC |= 0x800000;
+}
 
 struct UnkMenuElementInput {
     u8 pad00[0x95];

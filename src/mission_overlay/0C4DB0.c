@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/6C310.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", plotRadarBlipColumn);
 
@@ -69,9 +70,44 @@ void registerObjectAndResolveDatItem(struct UnkRegisteredObject *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", getAvailableShipsForLevel);
+struct UnkRadar {
+    u8 pad000[0x800];
+    u8 unk800[0x24];
+    u8 unk824[0x34];
+    u16 unk858;
+    u8 pad85A[2];
+    s16 unk85C;
+    s16 unk85E;
+    u8 pad860[0x558];
+    s16 unkDB8;
+    u8 padDBA[0xE];
+    s16 unkDC8;
+    u8 padDCA[2];
+    f32 unkDCC;
+};
+
+extern struct UnkRadar *gRadar;
+void plotRadarBlipColumn(struct UnkRadar *, s32);
+s32 findMatchingTextureRecursive(u16, void *, void *, s32);
+
+void getAvailableShipsForLevel(void) {
+    struct UnkRadar *radar = gRadar;
+    f32 *rec = getCraftRecordByIdx(0);
+    s32 i;
+
+    radar->unk85C = rec[0] * 0.5f;
+    radar->unk85E = rec[2] * 0.5f;
+    for (i = -16; i < 16; i++) {
+        plotRadarBlipColumn(radar, radar->unk85C + i);
+    }
+    radar->unkDB8 = 0;
+    findMatchingTextureRecursive(radar->unk858, radar->unk800, radar->unk824, 0);
+    radar->unkDC8 = -1;
+    radar->unkDCC = 0.0f;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", accumulateClampedFloatField);
+
 
 struct UnkDisplayItemState {
     u8 pad000[0xDD0];

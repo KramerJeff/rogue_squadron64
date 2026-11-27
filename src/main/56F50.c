@@ -212,26 +212,23 @@ void applyMeshdef1AnimColors(struct meshdef1 *arg0, Vec3f arg1) {
 INCLUDE_ASM("asm/nonmatchings/main/56F50", applyMeshdef1AnimColors);
 #endif
 
-#if 0
-// https://decomp.me/scratch/X81CI
 void freeAllHobFiles(void) {
-    s32 var_s2;
-    u16 var_v1;
+    s32 i;
+    s32 idx;
+    struct hobObjectListItem *item;
 
-    for (var_s2 = 0; var_s2 < 25; var_s2++) {
-        var_v1 = hobObjectHashMap[var_s2];
-        while (var_v1 != 0xFFFF) {
-            if (hobObjectListItems[var_v1].hob_file != NULL) {
-                rs_free(hobObjectListItems[var_v1].hob_file);
+    for (i = 0; i < 25; i++) {
+        idx = hobObjectHashMap[i];
+        while (idx != 0xFFFF) {
+            item = &hobObjectListItems[idx];
+            if (item->hob_file != NULL) {
+                rs_free(item->hob_file);
             }
-            var_v1 = hobObjectListItems[var_v1].nextIndex;
-            hobObjectHashMap[var_s2] = var_v1;
+            hobObjectHashMap[i] = item->nextIndex;
+            idx = hobObjectHashMap[i];
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/56F50", freeAllHobFiles);
-#endif
 
 struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entry *arg0, struct D_main_bss_801394E8_type *arg1) {
     struct D_main_bss_801394E8_type *var_s0;

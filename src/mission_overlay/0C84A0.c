@@ -13,8 +13,12 @@ f32 getScaledPlayerCraftSpeed(void) {
 }
 
 struct UnkNamedDatItem {
-    u8 pad0[6];
+    u8 pad0[2];
+    u8 unk2;
+    u8 pad3[3];
     u16 unk6;
+    u8 pad8[0x64];
+    s32 unk6C[1];
 };
 
 struct UnkSpawnEffectEvent {
@@ -111,7 +115,38 @@ s32 initAnchoredActorTowardNamedDatItem(u8 *arg0, u8 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealth);
+struct UnkHealthQuery {
+    u16 unk0;
+    s16 unk2;
+    s32 unk4;
+};
+
+extern s32 D_main_bss_80137CE4;
+s32 getNpcCurrentHealth(void *);
+
+s32 getDatItemHealth(u8 *arg0) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+    void *npc;
+    struct UnkHealthQuery query;
+
+    if (item != NULL) {
+        if (item->unk6 != 0xFFFF) {
+            npc = getNpcContextByIndex(item->unk6)->unk10;
+            if (npc != NULL) {
+                return getNpcCurrentHealth(npc);
+            }
+            query.unk0 = 0xFFFF;
+            query.unk2 = -1;
+            slotDispatcherIter(item->unk6, 11, (UNIDENTIFIED_TYPE *)&query);
+            if (query.unk2 != -1) {
+                return query.unk4;
+            }
+        } else if (item->unk2 == 0) {
+            return (D_main_bss_80137CE4 + (s32 *)item)[27];
+        }
+    }
+    return 0x7FFFFFFF;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealthPercentage);
 
