@@ -60,8 +60,6 @@ f32 getConfigFloatValue(void) {
     return D_mission_overlay_8010A200;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", findNamedEntryInCurrentObject);
-
 struct UnkMat4x3Copy {
     f32 m[4][3];
 };
@@ -72,6 +70,11 @@ struct UnkCurrentObject {
 };
 
 extern struct UnkCurrentObject **D_mission_overlay_8010C090;
+void *findModelChildNodeByName(void *, char *);
+
+void *findNamedEntryInCurrentObject(char *arg0) {
+    return findModelChildNodeByName(*D_mission_overlay_8010C090, arg0);
+}
 
 void copyCurrentObjectMatrix(struct UnkMat4x3Copy *arg0) {
     *arg0 = (*D_mission_overlay_8010C090)->unk28;

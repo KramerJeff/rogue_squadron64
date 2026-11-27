@@ -181,7 +181,12 @@ void spawnHudNpc(void) {
     D_mission_overlay_8010BFD0 = spawnNpcOfType(handleHUD, NULL, 4U, 0x64U);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", broadcastSceneShutdownAndCleanup);
+void getAvailableShipsForLevel(void);
+
+void broadcastSceneShutdownAndCleanup(void) {
+    slotDispatcherIter(D_mission_overlay_8010BFD0, 12, NULL);
+    getAvailableShipsForLevel();
+}
 
 void broadcastSceneEventWithPayload(struct rgba *arg0, s32 arg1) {
     D_mission_overlay_8010BFD8 = *arg0;

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/3F160.h"
 #include "mission_overlay/0DDED0.h"
 #include "mission_overlay/0EA6E0.h"
 #include "main/7CEA0.h"
@@ -55,6 +56,17 @@ s32 clearPendingAndDestroyChildNpc(void **arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", destroyObjectOwnedNpcSlot);
+struct UnkOwnedNpcObject {
+    u8 pad000[0x198];
+    u16 unk198;
+    u8 pad19A[0xA];
+    u8 unk1A4;
+};
+
+void destroyObjectOwnedNpcSlot(struct UnkOwnedNpcObject *arg0) {
+    if (arg0->unk1A4 != 0) {
+        destroyNpcSlotByIndex(arg0->unk198);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", fake_func_800EC6EC);

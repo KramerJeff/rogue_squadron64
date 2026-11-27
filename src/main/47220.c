@@ -14,7 +14,11 @@ INCLUDE_ASM("asm/nonmatchings/main/47220", parseDatItemSubtypes1To5);
 
 INCLUDE_ASM("asm/nonmatchings/main/47220", freeLevelDatBuffers);
 
-INCLUDE_ASM("asm/nonmatchings/main/47220", getLevelDatItemByName);
+extern struct dat_file_header *D_main_bss_801375D8;
+
+void *getLevelDatItemByName(char *arg0) {
+    return getDatItemByName(D_main_bss_801375D8, arg0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/47220", getDatItemByName);
 

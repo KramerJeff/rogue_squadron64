@@ -73,13 +73,17 @@ void *getCraftRecordByIdx(s32 arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/6C310", getCraftRecordByIdx);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", getPlayerCraftRecordByIdx);
+f32 *getPlayerCraftRecordByIdx(s32 arg0) {
+    return &gPlayers[arg0].inner.posX;
+}
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     return gPlayers[playerId].inner.vehicleId;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", getPlayerRecordTargetBuffer);
+u16 *getPlayerRecordTargetBuffer(s32 arg0) {
+    return gPlayers[arg0].inner.unk034;
+}
 
 u16 getPlayerField2(s32 arg0) {
     return gPlayers[arg0].unk002;

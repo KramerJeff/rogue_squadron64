@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_stats.h"
 
 #include "main/1D000.h"
 #include "mission_overlay/0F09E0.h"
@@ -361,9 +362,33 @@ void applyToObjectSubstructByFlag(u8 *arg0, f32 arg1, f32 arg2, s32 arg3) {
     tickObjectAnimSubstruct(arg0, sub, arg1, arg2);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setObjectSubstructF10IfReady);
+struct UnkAnimSubstruct {
+    u8 pad00[0x10];
+    f32 unk10;
+    u8 pad14[4];
+    s32 unk18;
+    u8 pad1C[0xF];
+    u8 unk2B;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setAnimSubstructValueIfActive);
+void setObjectSubstructF10IfReady(u8 *arg0, f32 arg1, s32 arg2) {
+    struct UnkAnimSubstruct *sub;
+
+    if (arg2 == 0) {
+        sub = (struct UnkAnimSubstruct *)(arg0 + 0x138);
+    } else {
+        sub = (struct UnkAnimSubstruct *)(arg0 + 0x164);
+    }
+    if (sub->unk18 != 0 && sub->unk2B != 0) {
+        sub->unk10 = arg1;
+    }
+}
+
+void setAnimSubstructValueIfActive(struct UnkAnimSubstruct *arg0, f32 arg1) {
+    if (arg0->unk18 != 0 && arg0->unk2B != 0) {
+        arg0->unk10 = arg1;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", generatePerpEmitDirectionWithJitter);
 
@@ -383,4 +408,8 @@ s32 returnZero_800F3258(void) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", tallyMidDetailObject);
+void tallyMidDetailObject(struct D_80130BB8_type *arg0) {
+    if (((arg0->unk14 & 0xFF) >> 6) == 2) {
+        missionStats.enemies_destroyed++;
+    }
+}

@@ -264,7 +264,13 @@ struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entr
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", setMeshInstanceLodAndRebuildNodes);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", checkAndReturnByteFlagAsU8);
+u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
+
+u8 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
+    f32 local[2];
+
+    return transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, local);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", lookupHmtMaterialByName);
 

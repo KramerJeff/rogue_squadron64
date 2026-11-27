@@ -134,7 +134,11 @@ void vec3ExtrapolateFirstOrder(f32 *arg0, s32 arg1, f32 *arg2, f32 arg3) {
     arg2[2] = arg0[2] - arg0[5] * arg3;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", buildNpcAnchoredCameraEffectTransformWrapper);
+void buildNpcAnchoredCameraEffectTransform(u16, void *, s32, f32);
+
+void buildNpcAnchoredCameraEffectTransformWrapper(u16 arg0, void *arg1, f32 arg2) {
+    buildNpcAnchoredCameraEffectTransform(arg0, arg1, 0, arg2);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnWaterSprayNpc);
 
@@ -142,7 +146,11 @@ INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnWaterSprayDebrisAndBurst);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnSpeedGatedTrailEffect);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", forwardToNpcGeneratorSpawn);
+void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
+    u8 transform[0x10];
+
+    buildNpcAnchoredCameraEffectTransform(arg0, transform, arg1, arg2);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", func_main_80077AF0);
 

@@ -243,7 +243,25 @@ void hangarLoadShadows(void) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarLoadShadows);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", setByteAcrossEntryList);
+struct UnkByteListEntry {
+    u8 pad00[0x27];
+    u8 unk27;
+};
+
+struct UnkByteList {
+    u8 pad00[8];
+    struct UnkByteListEntry *entries;
+    u32 count;
+};
+
+void setByteAcrossEntryList(struct UnkByteList *arg0, u8 arg1) {
+    struct UnkByteListEntry *entry = arg0->entries;
+    u32 i;
+
+    for (i = 0; i < arg0->count; entry++, i++) {
+        entry->unk27 = arg1;
+    }
+}
 
 struct UnkCraftVec3Words {
     s32 v[3];
