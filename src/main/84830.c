@@ -816,7 +816,7 @@ extern u16 D_main_bss_8013AC6C;
 extern u8 D_main_bss_8013AC68[];
 extern s32 *D_main_bss_8013AC70;
 
-s32 factor5SecondSortedTableLookupValue(u16 arg0) {
+inline s32 factor5SecondSortedTableLookupValue(u16 arg0) {
     s32 *entry;
 
     D_main_bss_8013AC5C = arg0;
@@ -867,7 +867,7 @@ s32 cmpU16ByValue(u16 *arg0, u16 *arg1) {
 
 extern u16 D_main_bss_8013AC90;
 
-struct UnkSortedVoiceEntry *musyxSortedInsertByU16(u16 arg0) {
+inline struct UnkSortedVoiceEntry *musyxSortedInsertByU16(u16 arg0) {
     D_main_bss_8013AC90 = arg0;
     return binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
 }
@@ -964,9 +964,7 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchSequencerNoteEvent);
 
 s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxNoteEventLockedDispatch);
-
-static inline s32 startVoiceRecordNoteByKey(s16 key, u8 a, u8 b) {
+inline s32 musyxNoteEventLockedDispatch(s16 key, u8 a, u8 b) {
     struct UnkSortedVoiceEntry *entry;
     s32 ret = -1;
 
@@ -984,12 +982,13 @@ static inline s32 startVoiceRecordNoteByKey(s16 key, u8 a, u8 b) {
     return ret;
 }
 
+
 s32 bsearchFactor5TableByU16Key(s16 arg0, u8 arg1, u8 arg2) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
         factor5MutexAcquire();
-        result = startVoiceRecordNoteByKey(arg0, arg1, arg2);
+        result = musyxNoteEventLockedDispatch(arg0, arg1, arg2);
         factor5MutexRelease();
     }
     return result;
@@ -997,7 +996,23 @@ s32 bsearchFactor5TableByU16Key(s16 arg0, u8 arg1, u8 arg2) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", validateVoiceHandle);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSetSequenceParamLocked);
+void musyxSetSequenceParamLocked(u16 arg0, u8 arg1) {
+    struct UnkSortedVoiceEntry *entry;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        entry = musyxSortedInsertByU16(arg0);
+        if (entry != NULL) {
+            if (arg1 != 0xFE) {
+                entry->unk9 = arg1;
+                setAudioFaderState(arg1, 3);
+            } else {
+                entry->unk9 = 0x1F;
+            }
+        }
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", musyxQuerySequenceLocked);
 
@@ -1489,7 +1504,29 @@ s32 soundMacroOpStartPitchEnvelope(struct UnkSynthVoice *arg0, u32 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSetVoiceAdsrFromTable);
+struct UnkAdsrVoice {
+    u8 pad00[0x24];
+    u32 unk24;
+    u8 pad28[0x3F];
+    u8 unk67;
+};
+
+void musyxStoreVoiceAdsrParams(u8, u16 *);
+
+s32 musyxSetVoiceAdsrFromTable(struct UnkAdsrVoice *arg0, u32 *arg1) {
+    u16 *src = (u16 *)factor5SecondSortedTableLookupValue(*arg1 >> 8);
+    u16 adsr[4];
+
+    if (src != NULL) {
+        adsr[0] = (src[0] >> 8) | (src[0] << 8);
+        adsr[1] = (src[1] >> 8) | (src[1] << 8);
+        adsr[2] = (src[2] >> 8) | (src[2] << 8);
+        adsr[3] = (src[3] >> 8) | (src[3] << 8);
+        musyxStoreVoiceAdsrParams(arg0->unk67, adsr);
+        arg0->unk24 |= 0x200;
+    }
+    return 0;
+}
 
 struct UnkVibratoVoice {
     u8 pad00[0x44];
