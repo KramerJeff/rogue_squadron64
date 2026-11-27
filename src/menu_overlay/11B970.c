@@ -903,7 +903,22 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", createMenuTextElement);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", allocMenuScreenState);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", freeMenuScreenState);
+struct UnkMenuScreenState {
+    u8 pad00[0x18];
+    void *unk18;
+    void *unk1C;
+    void *unk20[14];
+};
+
+void freeMenuScreenState(struct UnkMenuScreenState *arg0) {
+    u8 i;
+
+    rs_free(arg0->unk18);
+    rs_free(arg0->unk1C);
+    for (i = 2; i < 16; i++) {
+        rs_free(arg0->unk20[i - 2]);
+    }
+}
 
 #if 0
 // Close, something about the `if` statement at the bottom is being picky

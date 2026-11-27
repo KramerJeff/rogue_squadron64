@@ -16,8 +16,6 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", processPendingSoundCueReq
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", tickSongFadeTimer);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", pushActiveSoundDescriptor);
-
 struct UnkSoundDescriptorEntry {
     s32 unk0;
     u16 unk4;
@@ -39,6 +37,20 @@ struct UnkActiveSoundDescriptor {
 extern u8 D_mission_overlay_8010C310;
 extern struct UnkSoundDescriptorEntry D_mission_overlay_8010C320[];
 extern struct UnkActiveSoundDescriptor D_mission_overlay_8010C170;
+extern struct UnkActiveSoundDescriptor D_mission_overlay_8010C400;
+
+void pushActiveSoundDescriptor(void) {
+    struct UnkSoundDescriptorEntry *base = D_mission_overlay_8010C320;
+    struct UnkSoundDescriptorEntry *entry = &base[D_mission_overlay_8010C310];
+
+    entry->unk0 = D_mission_overlay_8010C400.unk0;
+    entry->unk4 = D_mission_overlay_8010C400.unk4;
+    entry->unk6 = D_mission_overlay_8010C400.unk6;
+    entry->unkA = D_mission_overlay_8010C400.unk8;
+    base[D_mission_overlay_8010C310].unk8 = D_mission_overlay_8010C400.unkA;
+    D_mission_overlay_8010C310++;
+}
+
 
 void popActiveSoundDescriptor(void) {
     struct UnkSoundDescriptorEntry *base = D_mission_overlay_8010C320;

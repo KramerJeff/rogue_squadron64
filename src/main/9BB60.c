@@ -22,7 +22,24 @@ INCLUDE_ASM("asm/nonmatchings/main/9BB60", loadSpeechFile);
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", initMusyXVoiceTable);
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", findFreeSpeechVoiceSlot);
+struct UnkSpeechVoiceSlot {
+    u8 unk0;
+    u8 pad1[0x1227];
+};
+
+extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
+
+void findFreeSpeechVoiceSlot(void) {
+    s32 i;
+
+    do {
+        for (i = 0; i < 1; i++) {
+            if (D_main_bss_80154620[i].unk0 != 0) {
+                break;
+            }
+        }
+    } while (i != 1);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", shutdownMusyXVoices);
 

@@ -141,7 +141,33 @@ void releaseMeshLinkedList(struct UnkMeshListOwner *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", freeModelViewerMeshChain);
+struct UnkModelViewerMesh {
+    struct UnkModelViewerMesh *next;
+    u8 pad04[0x58];
+    void *unk5C;
+};
+
+struct UnkModelViewer {
+    u8 pad00[0x10];
+    struct UnkModelViewerMesh *unk10;
+};
+
+extern void *D_menu_overlay_800D0110;
+
+void freeModelViewerMeshChain(struct UnkModelViewer *arg0) {
+    struct UnkModelViewerMesh *next = arg0->unk10;
+    struct UnkModelViewerMesh *node;
+
+    while (next != NULL) {
+        node = next;
+        next = node->next;
+        if (node->unk5C != NULL) {
+            rs_free(node->unk5C);
+        }
+        rs_free(node);
+    }
+    rs_free(D_menu_overlay_800D0110);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", releaseModelViewerModelAssets);
 

@@ -22,7 +22,27 @@ void resetObjectContextPool(void) {
     clearObjectPoolStateFlag();
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", freeAllObjectContextPoolNodes);
+struct UnkObjectContextNode {
+    u8 pad0[0xC];
+    struct UnkObjectContextNode *next;
+};
+
+void rs_free(void *);
+
+void freeAllObjectContextPoolNodes(void) {
+    struct UnkObjectContextNode *node;
+
+    while (D_mission_overlay_8010C0D0 != 0) {
+        node = (struct UnkObjectContextNode *)D_mission_overlay_8010C0D0;
+        D_mission_overlay_8010C0D0 = (s32)node->next;
+        rs_free(node);
+    }
+    while (D_mission_overlay_8010C0D4 != 0) {
+        node = (struct UnkObjectContextNode *)D_mission_overlay_8010C0D4;
+        D_mission_overlay_8010C0D4 = (s32)node->next;
+        rs_free(node);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", createAndInitObject);
 
