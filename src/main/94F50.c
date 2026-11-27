@@ -123,7 +123,6 @@ void tickSongSequenceLocked(s32 arg0) {
     }
 }
 
-#if 0
 void tickActiveSongs(void) {
     u32 var_s0;
 
@@ -131,9 +130,6 @@ void tickActiveSongs(void) {
         tickSongSequence(D_main_bss_80149A00[var_s0].unk000);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/94F50", tickActiveSongs);
-#endif
 
 s32 setSongPauseStateByHandle(u32 arg0, u8 arg1) {
     s32 slot;
@@ -186,7 +182,15 @@ void setSongParamPairCmdLocked(s32 arg0, s32 arg1, s32 arg2) {
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", queueAudioVoiceCmdLocked);
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", queueAudioVoiceCmd);
+void queueAudioVoiceCmdLocked(u8, u16, s32, u8);
+
+void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        queueAudioVoiceCmdLocked(arg0, arg1, arg2, arg3);
+        factor5MutexRelease();
+    }
+}
 
 u8 getSongStateByteByHandle(u32 arg0) {
     s32 slot;

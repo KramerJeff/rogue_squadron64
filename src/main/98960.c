@@ -110,8 +110,6 @@ s32 updateActive3DAudioSource(struct Unk3DAudioSource *arg0, struct Unk3DVec *ar
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", isAudioVoiceActive);
-
 struct Unk3DAudioNode {
     struct Unk3DAudioNode *next;
     struct Unk3DAudioNode *prev;
@@ -127,6 +125,24 @@ struct Unk3DAudioNode {
     u16 unk3C;
     u16 unk3E;
 };
+
+struct UnkActiveBits {
+    u8 pad0[8];
+    u16 pad8 : 15;
+    u16 active : 1;
+};
+
+u16 isAudioVoiceActive(struct Unk3DAudioNode *arg0) {
+    u16 result;
+
+    if (gMusyXActiveFlag == 0) {
+        result = 0;
+    } else {
+        result = ((struct UnkActiveBits *)arg0)->active;
+    }
+    return result;
+}
+
 
 extern struct Unk3DAudioNode *D_main_bss_80153414;
 extern struct Unk3DAudioNode D_main_bss_80152D20;
@@ -187,7 +203,28 @@ s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, str
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEventVariant);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", factor5RemoveListNode);
+s32 factor5RemoveListNode(struct factor5_list_node *node) {
+    struct Unk3DAudioNode *arg0 = (struct Unk3DAudioNode *)node;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        if (arg0->next != NULL) {
+            arg0->next->prev = arg0->prev;
+        }
+        if (arg0->prev != NULL) {
+            arg0->prev->next = arg0->next;
+        } else {
+            D_main_bss_80153414 = arg0->next;
+        }
+        arg0->unk8 = (u16)arg0->unk8;
+        if (arg0->unk34 != -1) {
+            flagVoiceChainForStop(arg0->unk34);
+        }
+        factor5MutexRelease();
+        return 1;
+    }
+    return 0;
+}
 
 struct UnkMusyxGatedObject {
     u8 pad00[8];
@@ -335,7 +372,22 @@ fail:
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", unlinkMusyXListNode);
+s32 unlinkMusyXListNode(struct Unk3DListener *arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        if (arg0->next != NULL) {
+            arg0->next->prev = arg0->prev;
+        }
+        if (arg0->prev != NULL) {
+            arg0->prev->next = arg0->next;
+        } else {
+            D_main_bss_80153418 = arg0->next;
+        }
+        factor5MutexRelease();
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", enqueueSoundInPriorityGroup);
 
