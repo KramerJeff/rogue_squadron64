@@ -16,6 +16,9 @@
 #include "main/08510.h"
 #include "main/192E0.h"
 #include "main/1D000.h"
+#include "main/1A410.h"
+#include "main/64EA0.h"
+#include "game_config.h"
 #include "main/3F160.h"
 #include "main/40F10.h"
 #include "main/42AF0.h"
@@ -586,10 +589,6 @@ s32 isCinematicActive(void) {
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicStageAdvancer);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicDeactivator);
-
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", getCinematicStateSubObject);
-
 struct UnkCinematicFadeInner {
     u8 pad00[0x2F];
     u8 unk2F;
@@ -599,6 +598,18 @@ struct UnkCinematicFade {
     u8 pad00[0xC];
     struct UnkCinematicFadeInner *unkC;
 };
+
+void cinematicDeactivator(struct some_ui_list_root *arg0) {
+    if (D_cinematic_overlay_800B0934 != NULL) {
+        removeLookupTableEntry(arg0, (struct ui_element_mk2 *)((struct UnkCinematicFade *)D_cinematic_overlay_800B0934)->unkC);
+        D_cinematic_overlay_800B0934 = NULL;
+        if (!(gBootConfig.unk2C.unk18 & 0x80)) {
+            requestViFeatureChange(8);
+        }
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", getCinematicStateSubObject);
 
 f32 cinematicInterpRatio(void) {
     f32 ratio = 1.0f;

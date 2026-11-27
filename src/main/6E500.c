@@ -175,7 +175,13 @@ void initializeNumLives(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", loadAccountDataIntoStruct);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", parseAccountDataBytes);
+void parseAccountDataBytes(struct account_data *arg0, u8 *arg1) {
+    u8 i;
+
+    for (i = 0; i < 0x13; i++) {
+        arg1[i] = (((u8 *)arg0 + (i >> 2))[6] >> ((i & 3) * 2)) & 3;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", packAccountProgressBits);
 

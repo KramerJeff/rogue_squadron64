@@ -188,7 +188,24 @@ void broadcastSceneEventWithPayload(struct rgba *arg0, s32 arg1) {
     slotDispatcherIter(D_mission_overlay_8010BFD0, 5, (UNIDENTIFIED_TYPE *)&arg1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", setRenderObjectTargetOrClear);
+struct UnkRenderTargetObject {
+    u8 pad00[0x20];
+    u32 unk20;
+    u8 pad24[4];
+    s32 unk28;
+    u8 pad2C[0x18];
+    struct rgba unk44;
+};
+
+void setRenderObjectTargetOrClear(struct UnkRenderTargetObject *arg0, u16 arg1, struct rgba *arg2) {
+    if (arg1 != 0xFFFF) {
+        arg0->unk28 = arg1 << 16;
+        arg0->unk20 &= ~0x100;
+        arg0->unk44 = *arg2;
+    } else {
+        arg0->unk20 |= 0x100;
+    }
+}
 
 f32 getPlayerHealthPercentage(s32 arg0) {
     if ((gPlayers[arg0].inner.currentHealth <= 0.0f)) {

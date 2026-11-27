@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/544B0.h"
+#include "main/02420.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/544B0", trackResourceListWithMappingTables);
 
@@ -12,7 +13,16 @@ INCLUDE_ASM("asm/nonmatchings/main/544B0", attachedMeshOverlayNpcHandler);
 
 INCLUDE_ASM("asm/nonmatchings/main/544B0", load_full_header_image);
 
-INCLUDE_ASM("asm/nonmatchings/main/544B0", allocAndSetupModelInstance);
+void dispatchOverlaySetupByParentAssetName(s32, void *, u16);
+
+void *allocAndSetupModelInstance(s32 arg0) {
+    void *inst = rs_malloc(0x34, 0);
+
+    if (inst != NULL) {
+        dispatchOverlaySetupByParentAssetName(arg0, inst, 0xFFFF);
+    }
+    return inst;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/544B0", randomizeListEntrySpacing);
 

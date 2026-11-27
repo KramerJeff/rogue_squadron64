@@ -379,6 +379,8 @@ struct UnkSynthVoice {
     u8 unk2E;
     u8 pad2F[0x35];
     s32 unk64;
+    u8 pad68[8];
+    s32 unk70;
 };
 
 void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
@@ -478,7 +480,13 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPanSweep);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetProgramTableValue);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartPitchEnvelope);
+s32 divideByMixerBaseFrequency(u16);
+
+s32 soundMacroOpStartPitchEnvelope(struct UnkSynthVoice *arg0, u32 *arg1) {
+    arg0->unk24 |= 0x100;
+    arg0->unk70 = divideByMixerBaseFrequency(arg1[0] >> 8) << 16;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSetVoiceAdsrFromTable);
 

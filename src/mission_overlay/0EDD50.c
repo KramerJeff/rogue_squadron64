@@ -47,7 +47,39 @@ s32 preloadSceneSongsWrapper(void) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", commitStagedSongAndPlay);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", stageSoundCueRequestByIdAndParam);
+struct UnkSoundCueRequest {
+    u8 pad0[4];
+    s16 unk4;
+    s16 unk6;
+    u8 unk8;
+    u8 pad9;
+    s16 unkA;
+    u8 unkC;
+    u8 unkD;
+    u8 unkE;
+    u8 unkF;
+    s16 unk10;
+    s16 unk12;
+};
+
+extern struct UnkSoundCueRequest D_mission_overlay_8010C200;
+extern u8 D_mission_overlay_8010C268;
+extern u8 D_mission_overlay_8010C262;
+
+void stageSoundCueRequestByIdAndParam(s32 arg0, s32 arg1) {
+    D_mission_overlay_8010C200.unkA = 1;
+    D_mission_overlay_8010C200.unk8 = 0x7F;
+    D_mission_overlay_8010C200.unk4 = arg0;
+    D_mission_overlay_8010C200.unk6 = arg1;
+    D_mission_overlay_8010C200.unkF = 0;
+    D_mission_overlay_8010C200.unk10 = 100;
+    D_mission_overlay_8010C200.unk12 = 100;
+    D_mission_overlay_8010C200.unkC = 0;
+    D_mission_overlay_8010C200.unkD = 0;
+    D_mission_overlay_8010C200.unkE = 0;
+    D_mission_overlay_8010C268 = 1;
+    D_mission_overlay_8010C262 = 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", initSoundCueRequest);
 

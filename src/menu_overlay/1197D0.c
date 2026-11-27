@@ -267,7 +267,22 @@ void buildLevelSelectTextTextures(f32 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildScaledFormatTextElement);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", processAndDisposeFormatMessage);
+struct UnkFormatMessage {
+    u8 pad0[0xA];
+    u16 unkA;
+};
+
+void buildFormatMessageGlyphBuffer(struct UnkFormatMessage *, u8 *, s32, s32);
+void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, u8 *, u16);
+void disposeFormatMsgQueueMember(struct UnkFormatMessage *, u8 *);
+
+void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32 arg2) {
+    u8 glyphs[0x78];
+
+    buildFormatMessageGlyphBuffer(arg0, glyphs, arg1, arg2);
+    rasterizeFormatMessageGlyphs(arg0, glyphs, arg0->unkA);
+    disposeFormatMsgQueueMember(arg0, glyphs);
+}
 
 void decrementTextTextureRefcount(void) {
     D_menu_overlay_800CC850--;

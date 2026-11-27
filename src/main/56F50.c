@@ -363,7 +363,22 @@ INCLUDE_ASM("asm/nonmatchings/main/56F50", readFirstNameTreeEntry);
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", readFirstNameTreeEntryFromNode);
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", enqueueMeshTypeForCleanup);
+struct UnkCleanupMesh {
+    u8 pad0[8];
+    u16 unk8;
+    u8 padA;
+    u8 unkB;
+};
+
+extern u16 D_main_bss_8013A490;
+extern u8 D_main_8013A498[];
+
+void enqueueMeshTypeForCleanup(struct UnkCleanupMesh *arg0) {
+    if (arg0->unkB != 0 && !(arg0->unk8 & 0x20)) {
+        D_main_8013A498[++D_main_bss_8013A490] = arg0->unkB;
+        arg0->unkB = 0;
+    }
+}
 
 void walkListAndUpdateFlagsAt0xC(struct meshdef1 *arg0, u32 arg1, u32 arg2) {
     if (arg0 != NULL) {
