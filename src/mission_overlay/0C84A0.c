@@ -12,7 +12,35 @@ f32 getScaledPlayerCraftSpeed(void) {
     return getCraftRecordByIdx(0)[1] * 4.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", spawnEffectOnNamedDatItem);
+struct UnkNamedDatItem {
+    u8 pad0[6];
+    u16 unk6;
+};
+
+struct UnkSpawnEffectEvent {
+    u8 pad00[4];
+    f32 unk04;
+    s32 unk08;
+    f32 unk0C;
+    u8 unk10;
+    u8 pad11[7];
+    u8 unk18;
+    u8 pad19[7];
+};
+
+void spawnEffectOnNamedDatItem(u8 *arg0, f32 arg1, s32 arg2, f32 arg3) {
+    struct UnkSpawnEffectEvent event;
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+
+    if (item != NULL && item->unk6 != 0xFFFF) {
+        event.unk18 = 5;
+        event.unk04 = arg1;
+        event.unk08 = 0;
+        event.unk0C = arg3;
+        event.unk10 = arg2;
+        slotDispatcherIter(item->unk6, 9, (UNIDENTIFIED_TYPE *)&event);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", initActorTowardNamedDatItem);
 
@@ -22,10 +50,6 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealth);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", getDatItemHealthPercentage);
 
-struct UnkNamedDatItem {
-    u8 pad0[6];
-    u16 unk6;
-};
 
 struct UnkDespawnEvent {
     s32 unk00;

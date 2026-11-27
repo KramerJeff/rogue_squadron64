@@ -30,10 +30,6 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", raycastTerrainAndNpcs);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorRenderDescriptorIfUninit);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorRenderDescriptorWithNpcVelocity);
-
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", setNpcHealth);
-
 struct UnkNpcHealth {
     u8 unk000[0x190];
     s32 unk190;
@@ -42,7 +38,59 @@ struct UnkNpcHealth {
     u8 unk1A7;
 };
 
+struct UnkNpcRenderSource {
+    u8 pad000[0x198];
+    u16 unk198;
+    u8 pad19A[0xD];
+    u8 unk1A7;
+};
+
+struct UnkRenderVec3Words {
+    s32 v[3];
+};
+
+struct UnkRenderDescriptor {
+    u8 pad00[0x10];
+    struct UnkRenderVec3Words unk10;
+    struct UnkRenderVec3Words unk1C;
+};
+
+struct UnkNpcHealthStats {
+    u8 pad00[0x54];
+    s32 unk54;
+};
+
 extern s32 D_main_bss_80137CE4;
+void computeBillboardFacingVector(void *, struct UnkRenderVec3Words *);
+
+void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *arg0, struct UnkRenderDescriptor *arg1) {
+    struct UnkRenderVec3Words facing;
+    struct UnkRenderVec3Words *pos;
+
+    if (arg0->unk1A7 == 0) {
+        pos = getNpcContextField8(arg0->unk198);
+        computeBillboardFacingVector(pos, &facing);
+        arg1->unk10 = *pos;
+        arg1->unk1C = facing;
+    }
+}
+
+s32 setNpcHealth(struct UnkNpcHealth *arg0, s32 *arg1, struct UnkNpcHealthStats *arg2) {
+    struct UnkNpcHealthStats *stats = arg2;
+
+    if (arg0->unk1A7 == 0) {
+        arg0->unk190 = (s32)arg1;
+        if (arg2->unk54 == 0x80000000) {
+            arg2->unk54 = arg1[D_main_bss_80137CE4];
+        }
+        arg0->unk194 = stats->unk54;
+    } else {
+        arg0->unk190 = arg1[D_main_bss_80137CE4];
+        arg0->unk194 = arg1[D_main_bss_80137CE4];
+    }
+    return arg1[D_main_bss_80137CE4];
+}
+
 
 s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
     if (arg0->unk1A7 != 0) {
@@ -215,7 +263,19 @@ s32 getObjectDetailLevel(struct UnkNpcDetail *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", initActorMotionParams);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", getObjectMeshTransformOrLocal);
+void zmemcpy(u8 *, u8 *, u32);
+void transformMeshPartIntoWorld(void *, u8 *);
+
+void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *arg0, u8 *arg1) {
+    struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
+
+    if (arg1 == NULL || ctx->unk0C == NULL) {
+        return ctx->unk08;
+    }
+    zmemcpy(arg1, (u8 *)ctx->unk08, 0x30);
+    transformMeshPartIntoWorld(ctx->unk0C, arg1);
+    return arg1;
+}
 
 struct UnkObjectNpcOwner {
     u8 unk000[0x130];
