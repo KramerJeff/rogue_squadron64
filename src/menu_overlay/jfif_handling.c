@@ -1,4 +1,6 @@
 #include "common.h"
+#include "PR/ultratypes.h"
+#include "main/02420.h"
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A76E0);
 
@@ -44,6 +46,20 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", buildDebrisMeshFromCe
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", cloneCellBufferWithAlloc);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", allocZeroedCellRecord);
+struct UnkJfifCellOwner {
+    u8 pad000[0xE];
+    u16 unkE;
+    u8 pad010[0x76C];
+    u8 *unk77C[16];
+};
+
+void allocZeroedCellRecord(struct UnkJfifCellOwner *arg0) {
+    u8 *buf = rs_malloc(0x800, arg0->unkE);
+    u8 i;
+
+    for (i = 0; i < 16; i++) {
+        arg0->unk77C[i] = buf + i * 0x80;
+    }
+}
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A78A8);

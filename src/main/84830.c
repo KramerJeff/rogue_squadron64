@@ -372,7 +372,9 @@ s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
 
 struct UnkSynthVoice {
     s32 unk00;
-    u8 pad04[0x20];
+    u8 pad04[0x18];
+    u8 *unk1C;
+    u8 *unk20;
     u32 unk24;
     s32 unk28;
     u8 pad2C[2];
@@ -405,7 +407,17 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubRandomLoop);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosub);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubAltReturnFrame);
+u8 *factor5BucketedTableLookupValue(u16);
+
+s32 soundMacroOpGosubAltReturnFrame(struct UnkSynthVoice *arg0, u16 *arg1) {
+    u8 *table = factor5BucketedTableLookupValue(arg1[0]);
+
+    if (table != NULL) {
+        arg0->unk1C = table;
+        arg0->unk20 = table + arg1[3] * 8;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", clearChannelFieldsAt1Cand20);
 

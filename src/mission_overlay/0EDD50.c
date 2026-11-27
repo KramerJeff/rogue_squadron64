@@ -18,7 +18,41 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", tickSongFadeTimer);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", pushActiveSoundDescriptor);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", popActiveSoundDescriptor);
+struct UnkSoundDescriptorEntry {
+    s32 unk0;
+    u16 unk4;
+    u16 unk6;
+    u16 unk8;
+    u8 unkA;
+    u8 padB[0x11];
+};
+
+struct UnkActiveSoundDescriptor {
+    s32 unk0;
+    u16 unk4;
+    u16 unk6;
+    u8 unk8;
+    u8 pad9;
+    u16 unkA;
+};
+
+extern u8 D_mission_overlay_8010C310;
+extern struct UnkSoundDescriptorEntry D_mission_overlay_8010C320[];
+extern struct UnkActiveSoundDescriptor D_mission_overlay_8010C170;
+
+void popActiveSoundDescriptor(void) {
+    struct UnkSoundDescriptorEntry *base = D_mission_overlay_8010C320;
+    struct UnkSoundDescriptorEntry *entry;
+
+    D_mission_overlay_8010C310--;
+    entry = &base[D_mission_overlay_8010C310];
+
+    D_mission_overlay_8010C170.unk0 = entry->unk0;
+    D_mission_overlay_8010C170.unk4 = entry->unk4;
+    D_mission_overlay_8010C170.unk6 = entry->unk6;
+    D_mission_overlay_8010C170.unk8 = entry->unkA;
+    D_mission_overlay_8010C170.unkA = entry->unk8;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", preloadSceneReferencedSongs);
 

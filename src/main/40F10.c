@@ -36,7 +36,25 @@ INCLUDE_ASM("asm/nonmatchings/main/40F10", attachChildNpcByIndex);
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", assignNpcTargetAndPosition);
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", setNpcForwardVectorByIndex);
+struct UnkNpcVec3Words {
+    s32 v[3];
+};
+
+struct UnkNpcForwardCtx {
+    u8 pad0[4];
+    struct UnkNpcVec3Words unk4;
+};
+
+void setNpcForwardVectorByIndex(u16 arg0, Vec3f arg1) {
+    struct UnkNpcForwardCtx *ctx = NULL;
+
+    if (arg0 != 0xFFFF) {
+        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        if (ctx != NULL) {
+            ctx->unk4 = *(struct UnkNpcVec3Words *)arg1;
+        }
+    }
+}
 
 void *resolveNpcContextByIndex(u16 arg0) {
     void *ctx = NULL;
