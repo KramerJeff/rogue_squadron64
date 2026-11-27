@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "hmp.h"
+#include "levels.h"
 
 #include "main/192E0.h"
 #include "main/1D000.h"
@@ -620,7 +621,25 @@ INCLUDE_ASM("asm/nonmatchings/main/42AF0", loadLevelAssets);
 
 INCLUDE_ASM("asm/nonmatchings/main/42AF0", computeGridLayerScrollOffset);
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", teardownAnimatedMapGridLayer);
+extern void *D_main_bss_80136E1C;
+void rs_free(void *);
+void teardownGridLayerWorker(void);
+void freeGridCellBuffers(void);
+
+void teardownAnimatedMapGridLayer(void) {
+    if (hmpFile != NULL) {
+        rs_free(D_main_bss_80136DC0.unk08);
+        rs_free(D_main_bss_80136DC0.tex_pointer);
+        rs_free(hmpFile);
+        hmpFile = NULL;
+    }
+    if (gCurrentLevel != 10) {
+        teardownGridLayerWorker();
+        freeGridCellBuffers();
+        rs_free(gDoublyLinkedNodePool12);
+        rs_free(D_main_bss_80136E1C);
+    }
+}
 
 void setGridLayerScrollX(f32 arg0) {
     D_main_bss_80130C50 = arg0;
