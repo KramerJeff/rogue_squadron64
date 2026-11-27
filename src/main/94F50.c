@@ -135,7 +135,20 @@ void tickActiveSongs(void) {
 INCLUDE_ASM("asm/nonmatchings/main/94F50", tickActiveSongs);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongPauseStateByHandle);
+s32 setSongPauseStateByHandle(u32 arg0, u8 arg1) {
+    s32 slot;
+
+    if (gMusyXActiveFlag != 0) {
+        slot = findSongSlotByHandle(arg0);
+        if (slot != -1) {
+            if (slot >= 0) {
+                D_main_bss_80149A00[slot].unkEC5 = arg1 == 0;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", applySongU16ParamCmd);
 
@@ -187,7 +200,17 @@ u8 getSongStateByteByHandle(u32 arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", setSongChannelParamByHandle);
+void setSongChannelParamByHandle(u32 arg0, u8 arg1, u8 arg2) {
+    s32 slot;
+
+    if (gMusyXActiveFlag != 0) {
+        slot = findSongSlotByHandle(arg0);
+        if (slot != -1) {
+            D_main_bss_80149A00[slot].unk528[arg1] = arg2;
+            setAudioFaderState(arg2, 2);
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/94F50", processSongByHandle);
 
