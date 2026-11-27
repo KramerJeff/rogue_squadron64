@@ -1395,16 +1395,22 @@ s32 soundMacroOpPortamentoStartWait(struct UnkSynthVoice *arg0, u8 *arg1) {
 }
 
 struct UnkSweepVoice {
-    u8 pad00[0x70];
+    u8 pad00[0x52];
+    u16 unk52;
+    u16 unk54;
+    u8 pad56[0xA];
+    s32 unk60;
+    u8 pad64[0xC];
     s32 unk70;
     u8 pad74[0x48];
     s8 unkBC;
+    u8 unkBD;
 };
 
 u16 scaleFixedPointByRatioA(u16);
 u16 scaleFixedPointByRatioB(u16);
 
-s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
+inline s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
     if (arg0->unkBC != 0) {
         if (arg0->unkBC > 0) {
             return (scaleFixedPointByRatioA(arg0->unk70) - arg0->unk70) * arg0->unkBC / 100;
@@ -1415,11 +1421,47 @@ s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartNoteAbsoluteSweep);
+s32 musyxComputeNotePlaybackRate(u8, s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartNoteRelativeSweep);
+s32 soundMacroOpStartNoteAbsoluteSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
+    u8 note = arg1[2];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartNoteTransposedSweep);
+    arg0->unk54 = note;
+    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(note, arg0->unk60);
+    arg0->unkBC = *(u16 *)arg1;
+    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
+    *(s32 *)arg1 = 4;
+    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+}
+
+s32 soundMacroOpStartNoteRelativeSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
+    u32 word = *(u32 *)arg1;
+    u16 base;
+
+    if ((word >> 24) == 0) {
+        base = arg0->unk54;
+    } else {
+        base = arg0->unk52;
+    }
+    base += (u8)(word >> 8);
+    arg0->unk54 = base;
+    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(((u8 *)&arg0->unk54)[1], arg0->unk60);
+    arg0->unkBC = *(u16 *)arg1;
+    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
+    *(s32 *)arg1 = 4;
+    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+}
+
+s32 soundMacroOpStartNoteTransposedSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
+    s32 note = arg0->unkBD + arg1[2];
+
+    arg0->unk54 = note;
+    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(note, arg0->unk60);
+    arg0->unkBC = *(u16 *)arg1;
+    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
+    *(s32 *)arg1 = 4;
+    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpPlaySampleKeymap);
 
