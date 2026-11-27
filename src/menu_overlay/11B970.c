@@ -810,7 +810,50 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", postLevelStatScreen);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuShipSelectScreen);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", initMenuScreenRenderContext);
+struct UnkMenuRenderCtx {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    s32 unk0C;
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    Mat4x3 unk2C;
+};
+
+extern struct UnkMenuRenderCtx D_menu_overlay_800CF090;
+extern u32 D_main_bss_8013889C;
+s32 setRenderStateFlagByteOne(s32);
+s32 selectRenderPresetByIndex(u8);
+s32 selectSecondaryPresetByIndex(u8);
+void clearVec4QuadStruct(Mat4x3);
+
+void initMenuScreenRenderContext(void) {
+    struct UnkMenuRenderCtx *ctx = &D_menu_overlay_800CF090;
+
+    ctx->unk04 = 0;
+    ctx->unk08 = 0;
+    ctx->unk0C = 0;
+    ctx->unk10 = 640;
+    ctx->unk14 = 300;
+    ctx->unk18 = 320;
+    ctx->unk1C = 150;
+    ctx->unk20 = 45.0f;
+    ctx->unk24 = 0.1171875f;
+    ctx->unk28 = 93.75f;
+    setRenderStateFlagByteOne(0);
+    selectRenderPresetByIndex(0);
+    selectSecondaryPresetByIndex(0);
+    clearVec4QuadStruct(ctx->unk2C);
+    D_menu_overlay_800CF078 = allocateSlotTable(0x40);
+    D_menu_overlay_800CF07C = allocateSlotTable(8);
+    D_main_bss_8013889C = 0;
+    initFormatMessageWorker(5);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuContentStateMachine);
 
@@ -1005,7 +1048,17 @@ void resetMenuSelectionGlobalState(void) {
     D_menu_overlay_800CEF40.unk4 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", spawnMenuListItemSprite);
+extern u8 *D_menu_overlay_800CFA68;
+u8 *createUiSpriteAt(struct some_texture_context *, s32, s32);
+void createHudSpritePair(void *, void *, void *, s32, s32, f32, s32);
+
+void spawnMenuListItemSprite(struct some_ui_list_root *arg0, u8 arg1) {
+    D_menu_overlay_800CFA68 = createUiSpriteAt(allocTextRenderTarget(0x80, 0x10), -0x40, 0x50);
+    insertLookupEntry(arg0, (struct ui_element_mk2 *)D_menu_overlay_800CFA68, arg1 - 1);
+    insertLookupEntry(arg0, (struct ui_element_mk2 *)(D_menu_overlay_800CFA68 + 0x30), arg1);
+    createHudSpritePair(arg0, D_menu_overlay_800CFA68 + 0x60, D_menu_overlay_800CFA68 + 0x30, 0x80, 0x10, 5.0f, arg1);
+    D_menu_overlay_800CFA68[0x74] = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", createUiSpriteAt);
 
