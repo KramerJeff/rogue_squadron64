@@ -7,6 +7,7 @@
 #include "mission_state.h"
 #include "medals.h"
 #include "save.h"
+#include "mission_stats.h"
 
 #include "main/03290.h"
 #include "main/08120.h"
@@ -163,7 +164,20 @@ s32 getAccountUnk51(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", createAccountProfile);
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", initPlayerMissionStateFromSettings);
+void initPlayerMissionStateFromSettings(void) {
+    u32 i;
+    u8 *state;
+
+    for (i = 0; i < 1; i++) {
+        state = (u8 *)&gMissionState + i;
+        state[2] = gGameSettings.secondaryWeapon;
+        state[3] = getSecondaryWeaponCount(gGameSettings.vehicleId, gGameSettings.secondaryWeapon);
+    }
+    gMissionState.completedObjectiveFlags = 0;
+    gMissionState.hiddenObjectiveFlags = 0;
+    gMissionState.numMissionObjectives = 0;
+    rs_memset((u8 *)&missionStats, 0, 0x10);
+}
 
 void initializeNumLives(void) {
     u8 var_v1;
@@ -173,7 +187,20 @@ void initializeNumLives(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", loadAccountDataIntoStruct);
+extern struct account_data D_main_bss_8013A550;
+
+struct account_data *loadAccountDataIntoStruct(u8 arg0) {
+    struct account_data *acc = &D_main_bss_8013A550;
+
+    rs_strcpy((u8 *)acc->name, (u8 *)gGameSettings.name);
+    acc->unk04 = gMissionState.playerRank;
+    acc->unk05 = gMissionState.maxUnlockedLevel;
+    acc->unk0C = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
+    acc->accountNumber = gMissionState.accountNumber;
+    packAccountProgressBits(acc, gMissionState.medalPerLevel);
+    copyAccountRecordAndMarkActive(acc, arg0);
+    return acc;
+}
 
 void parseAccountDataBytes(struct account_data *arg0, u8 *arg1) {
     u8 i;

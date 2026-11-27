@@ -258,7 +258,27 @@ u16 findActiveNpcInSlotChain(u16 arg0, struct findActiveNpcInSlotChain_arg1 *arg
     return 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", findFirstActiveNpcChildInChain);
+void *findFirstActiveNpcChildInChain(u16 arg0, struct findActiveNpcInSlotChain_arg1 *arg1) {
+    struct D_80130BB8_type *ctx;
+
+    while (arg0 != 0xFFFF) {
+        ctx = gNpcSlotList[arg0].unk00;
+        if (ctx != NULL && ctx->unk08 != NULL) {
+            if (arg1 != NULL) {
+                arg1->unk0 = arg0;
+                arg1->unk2 = gNpcSlotList[arg0].next_idx;
+                if (arg1->unk2 != 0xFFFF) {
+                    arg1->unk4 = gNpcSlotList[arg1->unk2].next_idx;
+                } else {
+                    arg1->unk4 = 0xFFFF;
+                }
+            }
+            return ctx->unk08;
+        }
+        arg0 = gNpcSlotList[arg0].next_idx;
+    }
+    return NULL;
+}
 
 void allocNpcContextArrays(void) {
     s32 var_a2;
