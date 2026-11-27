@@ -272,7 +272,60 @@ u8 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
     return transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, local);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", lookupHmtMaterialByName);
+struct UnkHmtMaterialName {
+    u8 name[9];
+    u8 index;
+};
+
+struct UnkHmtEntry {
+    s32 unk0;
+    s32 unk4;
+};
+
+struct UnkHmtEntryTable {
+    u8 pad0[8];
+    struct UnkHmtEntry entries[1];
+};
+
+struct UnkHmtMaterial {
+    u8 data[76];
+};
+
+struct UnkHmtOwnerInner {
+    u8 pad00[0x14];
+    struct UnkHmtEntryTable *unk14;
+    u8 pad18[0x10];
+    struct UnkHmtMaterialName *unk28;
+};
+
+struct UnkHmtOwner {
+    struct UnkHmtOwnerInner *unk0;
+    u8 pad4[8];
+    struct UnkHmtMaterial materials[1];
+};
+
+u8 *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
+    struct UnkHmtMaterialName *e = arg0->unk0->unk28;
+    s32 i;
+
+    if (e == NULL) {
+        return NULL;
+    }
+    for (; e->name[0] != 0; e++) {
+        for (i = 0; i < 9; i++) {
+            if (e->name[i] != arg1[i]) {
+                break;
+            }
+            if (e->name[i] == 0) {
+                if (arg2 != NULL) {
+                    *arg2 = arg0->unk0->unk14->entries[e->index].unk0;
+                }
+                return arg0->materials[e->index].data;
+            }
+        }
+    }
+    return NULL;
+}
 
 struct UnkFloatAt34 {
     u8 pad00[0x34];
@@ -402,10 +455,6 @@ void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *arg0, u32 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", findNameTreeEntryIndexByName);
-
-INCLUDE_ASM("asm/nonmatchings/main/56F50", findNameTreeEntryNodeByName);
-
 struct UnkNameTreeNode {
     u8 name[7];
     u8 count;
@@ -425,6 +474,48 @@ struct UnkNameTreeOwnerInner {
 struct UnkNameTreeOwner {
     struct UnkNameTreeOwnerInner *unk0;
 };
+
+u8 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
+    struct UnkNameTreeNode *node = arg0->unk0->unk30;
+    s32 idx = 0;
+    s32 i;
+
+    while (node->name[0] != 0) {
+        for (i = 0; i < 6; i++) {
+            if (node->name[i] != arg1[i] || node->name[i] == 0) {
+                break;
+            }
+        }
+        if (node->name[i] == arg1[i] && node->name[i] == 0) {
+            if (arg2 != NULL) {
+                *arg2 = idx;
+            }
+            return node->count;
+        }
+        idx++;
+        node = (struct UnkNameTreeNode *)((u8 *)node + node->count * 36 + 8);
+    }
+    return 0;
+}
+
+u8 *findNameTreeEntryNodeByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 arg2) {
+    struct UnkNameTreeNode *node = arg0->unk0->unk30;
+    s32 i;
+
+    while (node->name[0] != 0) {
+        for (i = 0; i < 6; i++) {
+            if (node->name[i] != arg1[i] || node->name[i] == 0) {
+                break;
+            }
+        }
+        if (node->name[i] == arg1[i] && node->name[i] == 0) {
+            return (u8 *)node + arg2 * 36 + 8;
+        }
+        node = (struct UnkNameTreeNode *)((u8 *)node + node->count * 36 + 8);
+    }
+    return NULL;
+}
+
 
 s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
     struct UnkNameTreeNode *node;
