@@ -5,6 +5,7 @@
 #include "common_variables.h"
 #include "main/02420.h"
 #include "main/84830.h"
+#include "main/1D000.h"
 
 struct D_main_8009FCD4_type {
     u32 songId;
@@ -118,13 +119,88 @@ u32 data_pad_66FB0 = 0x8FC20040;
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", loadSndFiles);
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", initAudioListenerFromCamera);
+struct UnkListenerSource {
+    u8 pad00[0x2C];
+    f32 unk2C;
+    f32 unk30;
+    u8 pad34[4];
+    f32 unk38;
+    f32 unk3C;
+    u8 pad40[4];
+    f32 unk44;
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+};
+
+extern struct UnkListenerSource *D_main_bss_80138D1C;
+extern Vec3f D_main_bss_80139B10;
+extern Vec3f D_main_bss_80139B58;
+extern u8 D_main_bss_80139A80[];
+extern Vec3f D_main_bss_80139B30;
+extern Vec3f D_main_bss_80139B40;
+s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
+
+void initAudioListenerFromCamera(void) {
+    struct UnkListenerSource *src = D_main_bss_80138D1C;
+
+    D_main_bss_80139B58[0] = src->unk4C;
+    D_main_bss_80139B58[1] = src->unk50;
+    D_main_bss_80139B58[2] = src->unk54;
+    D_main_bss_80139B30[0] = src->unk30;
+    D_main_bss_80139B30[1] = src->unk3C;
+    D_main_bss_80139B30[2] = src->unk48;
+    D_main_bss_80139B40[0] = -src->unk2C;
+    D_main_bss_80139B40[1] = -src->unk38;
+    D_main_bss_80139B40[2] = -src->unk44;
+    register3DAudioListenerNode(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B30, D_main_bss_80139B30, D_main_bss_80139B40, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/66FB0", loadSongAssetByName);
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", updateAudioListenerVelocity);
+struct UnkListenerVec {
+    f32 x;
+    f32 y;
+    f32 z;
+};
 
-extern u8 D_main_bss_80139A80[];
+extern Vec3f D_main_bss_80139B20;
+s32 setMusyX3DProperties(void *, f32 *, f32 *, f32 *, f32 *, u8);
+
+void updateAudioListenerVelocity(f32 arg0) {
+    struct UnkListenerSource *src = D_main_bss_80138D1C;
+    f32 len;
+    f32 scale;
+
+    D_main_bss_80139B58[0] = src->unk4C;
+    D_main_bss_80139B58[1] = src->unk50;
+    D_main_bss_80139B58[2] = src->unk54;
+    if (arg0 > 0.0f) {
+        D_main_bss_80139B20[0] = (D_main_bss_80139B58[0] - D_main_bss_80139B10[0]) / arg0;
+        D_main_bss_80139B20[1] = (D_main_bss_80139B58[1] - D_main_bss_80139B10[1]) / arg0;
+        D_main_bss_80139B20[2] = (D_main_bss_80139B58[2] - D_main_bss_80139B10[2]) / arg0;
+    } else {
+        D_main_bss_80139B20[0] = D_main_bss_80139B20[1] = D_main_bss_80139B20[2] = 0.0f;
+    }
+    len = vec3Length(D_main_bss_80139B20);
+    if (len > 37.5f) {
+        len /= 0.75f;
+        scale = 50.0f / len;
+        D_main_bss_80139B20[0] *= scale;
+        D_main_bss_80139B20[1] *= scale;
+        D_main_bss_80139B20[2] *= scale;
+    }
+    *(struct UnkListenerVec *)D_main_bss_80139B10 = *(struct UnkListenerVec *)D_main_bss_80139B58;
+    D_main_bss_80139B30[0] = src->unk30;
+    D_main_bss_80139B30[1] = src->unk3C;
+    D_main_bss_80139B30[2] = src->unk48;
+    D_main_bss_80139B40[0] = -src->unk2C;
+    D_main_bss_80139B40[1] = -src->unk38;
+    D_main_bss_80139B40[2] = -src->unk44;
+    setMusyX3DProperties(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B20, D_main_bss_80139B30, D_main_bss_80139B40, 0x7F);
+}
+
 void unlinkMusyXListNode(u8 *);
 
 void teardownAudioListenerNode(void) {
@@ -153,14 +229,33 @@ s32 parseLoadedSndSection(u16 arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", freeAudioCacheEntry);
-
 struct UnkAudioChannelEntry {
     s32 id;
     s32 channel;
 };
 
 extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
+
+void freeAudioCacheEntry(s32 arg0) {
+    s32 i;
+
+    if (arg0 == -1) {
+        for (i = 0; i < 16; i++) {
+            if (D_main_bss_80139A00[i].id != -1) {
+                rs_free((void *)D_main_bss_80139A00[i].channel);
+                D_main_bss_80139A00[i].id = -1;
+            }
+        }
+    } else {
+        for (i = 0; i < 16; i++) {
+            if (D_main_bss_80139A00[i].id == arg0) {
+                rs_free((void *)D_main_bss_80139A00[i].channel);
+                D_main_bss_80139A00[i].id = -1;
+            }
+        }
+    }
+}
+
 
 s32 findAudioChannelById(s32 arg0) {
     s32 i;
@@ -173,16 +268,6 @@ s32 findAudioChannelById(s32 arg0) {
     return 0;
 }
 
-struct UnkListenerSource {
-    u8 pad00[0x4C];
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-};
-
-extern struct UnkListenerSource *D_main_bss_80138D1C;
-extern Vec3f D_main_bss_80139B10;
-extern Vec3f D_main_bss_80139B58;
 
 void updateAudioListenerPosFromPlayer(void) {
     struct UnkListenerSource *src = D_main_bss_80138D1C;
