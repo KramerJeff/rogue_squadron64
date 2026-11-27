@@ -191,7 +191,15 @@ s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
     return D_main_bss_80139C74;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", isSpeechBusyOrQueued);
+extern u8 subtitleSlotTail;
+extern u8 subtitleSlotHead;
+
+s32 isSpeechBusyOrQueued(void) {
+    if (subtitleSlotTail == subtitleSlotHead && !isSpeechSlotActiveInline(D_main_80139C73)) {
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/67690", setSpeechVolume);
 
