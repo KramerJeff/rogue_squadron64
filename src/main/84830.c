@@ -86,7 +86,7 @@ void audioSeqFree(void *arg0) {
     rs_free(arg0);
 }
 
-u16 inlinedRand(void) {
+inline u16 inlinedRand(void) {
     u32 temp_lo;
 
     D_main_800A0F54 *= 0xA8351D63;
@@ -121,7 +121,16 @@ void setTrackVoiceTickBudget(u32 arg0, u8 arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", getTrackVoiceTickBudget);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", setChannelNoteCell);
+extern u8 D_main_bss_801440C8[][16][134];
+extern u8 D_main_bss_80140A10[][134];
+
+void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
+    if (arg2 != 0xFF) {
+        D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
+    } else {
+        D_main_bss_80140A10[arg1][arg0] = arg3 & 0x7F;
+    }
+}
 
 extern u8 D_main_bss_8013C460[];
 extern u8 D_main_bss_80142040[][16];
@@ -1005,7 +1014,13 @@ struct UnkSynthVoice {
     s32 unk28;
     u16 unk2C;
     u8 unk2E;
-    u8 pad2F[0x35];
+    u8 pad2F[1];
+    u16 unk30;
+    u8 pad32[0x1C];
+    u8 unk4E;
+    u8 pad4F[5];
+    u16 unk54;
+    u8 pad56[0xE];
     s32 unk64;
     u8 pad68[8];
     s32 unk70;
@@ -1034,11 +1049,34 @@ s32 soundMacroOpReturnFromGosub(struct UnkSynthVoice *arg0, u8 *arg1) {
     return 0;
 }
 
+static inline void jumpToMacroTable(struct UnkSynthVoice *arg0, u8 *arg1, u32 word) {
+    u8 *table;
+
+    table = factor5BucketedTableLookupValue(word >> 16);
+    if (table != NULL) {
+        arg0->unk00 = (s32)table;
+        arg0->unk04 = (s32)(table + *(u16 *)(arg1 + 6) * 8);
+    }
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubLoopCounterFiftyFour);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubLoopCounterThirty);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubModulatorLoop);
+s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
+    s32 pad[2];
+    u32 word;
+
+    if (arg0->unk4E != 0xFF) {
+        u8 level = (u32)evaluateVoiceModulatorRecord((u8 *)arg0, (u8 *)arg0 + 0x11A) >> 7;
+
+        word = *(u32 *)arg1;
+        if (level >= arg1[2]) {
+            jumpToMacroTable(arg0, arg1, word);
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubRandomLoop);
 
@@ -1187,11 +1225,82 @@ s32 soundMacroOpStartPitchEnvelope(struct UnkSynthVoice *arg0, u32 *arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", musyxSetVoiceAdsrFromTable);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartVibrato);
+struct UnkVibratoVoice {
+    u8 pad00[0x44];
+    s32 unk44[2];
+    u8 unk4C[2];
+    u8 pad4E[0x36];
+    s32 unk84[2];
+    u8 pad8C[0x20];
+    u8 unkAC[2];
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetVolumeRamp);
+u8 soundMacroOpStartVibrato(struct UnkVibratoVoice *arg0, u8 *arg1, s32 arg2) {
+    u8 rate;
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpSetPitchRelativeToNote);
+    arg0->unk44[arg2] = 0;
+    rate = *(u32 *)arg1 >> 8;
+    arg0->unkAC[arg2] = arg0->unk4C[arg2] = rate;
+    arg0->unk84[arg2] = divideByMixerBaseFrequency(*(u16 *)arg1) << 16;
+    *(u32 *)arg1 = 0;
+    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1);
+}
+
+struct UnkRampVoice {
+    u8 pad00[0x24];
+    u32 unk24;
+    u8 pad28[0x10];
+    s32 unk38;
+    s32 unk3C;
+    u8 pad40[0x64];
+    s32 unkA4;
+    s32 unkA8;
+};
+
+s32 soundMacroOpSetVolumeRamp(struct UnkRampVoice *arg0, u8 *arg1) {
+    u16 duration;
+    s32 start;
+    s32 delta;
+
+    arg0->unk24 |= 0x8000;
+    duration = *(u16 *)arg1;
+    arg0->unkA4 = duration << 8;
+    start = arg1[2] << 16;
+    delta = (s8)arg1[7] << 16;
+    arg0->unk38 = start;
+    arg0->unkA8 = delta + start;
+    if (arg0->unkA4 != 0) {
+        arg0->unk3C = (u32)delta / duration;
+    } else {
+        arg0->unk3C = delta;
+    }
+    return 0;
+}
+
+struct UnkPitchVoice {
+    u8 pad00[0x38];
+    s32 unk38;
+    u8 pad3C[0x18];
+    u16 unk54;
+};
+
+s32 soundMacroOpSetPitchRelativeToNote(struct UnkPitchVoice *arg0, u8 *arg1) {
+    s32 pad[2];
+    u32 word;
+    s32 pitch;
+
+    word = *(u32 *)arg1;
+    pitch = (arg0->unk54 - arg1[1]) << 16;
+    pitch = pitch * (s8)(word >> 8) / 128;
+    pitch += (word >> 24) << 16;
+    if (pitch < 0) {
+        pitch = 0;
+    } else if (pitch > 0x7F0000) {
+        pitch = 0x7F0000;
+    }
+    arg0->unk38 = pitch;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateSoundMacroCurveTable);
 
