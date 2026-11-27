@@ -172,7 +172,58 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", resetChannelStateRecord);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", getChannelControllerValue);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", initVoiceModulatorRecords);
+struct UnkVoiceModRecord {
+    u8 type;
+    u8 unk1;
+    u16 unk2;
+    u8 pad4[0xC];
+    u8 unk10;
+    u8 pad11;
+};
+
+struct UnkModVoice {
+    u8 pad00[0xC0];
+    struct UnkVoiceModRecord rec[9];
+};
+
+void initVoiceModulatorRecords(struct UnkModVoice *arg0) {
+    arg0->rec[0].type = 0x7;
+    arg0->rec[0].unk1 = 0;
+    arg0->rec[0].unk2 = 0x100;
+    arg0->rec[0].unk10 = 1;
+    arg0->rec[1].type = 0xA;
+    arg0->rec[1].unk1 = 0;
+    arg0->rec[1].unk2 = 0x100;
+    arg0->rec[1].unk10 = 1;
+    arg0->rec[2].type = 0x83;
+    arg0->rec[2].unk1 = 0;
+    arg0->rec[2].unk2 = 0x100;
+    arg0->rec[2].unk10 = 1;
+    arg0->rec[3].type = 0x80;
+    arg0->rec[3].unk1 = 0;
+    arg0->rec[3].unk2 = 0x100;
+    arg0->rec[3].unk10 = 1;
+    arg0->rec[5].type = 0x1;
+    arg0->rec[5].unk1 = 0;
+    arg0->rec[5].unk2 = 0x100;
+    arg0->rec[5].unk10 = 1;
+    arg0->rec[6].type = 0x40;
+    arg0->rec[6].unk1 = 0;
+    arg0->rec[6].unk2 = 0x100;
+    arg0->rec[6].unk10 = 1;
+    arg0->rec[7].type = 0x41;
+    arg0->rec[7].unk1 = 0;
+    arg0->rec[7].unk2 = 0x100;
+    arg0->rec[7].unk10 = 1;
+    arg0->rec[8].type = 0x5B;
+    arg0->rec[8].unk1 = 0;
+    arg0->rec[8].unk2 = 0x100;
+    arg0->rec[8].unk10 = 1;
+    arg0->rec[4].type = 0x84;
+    arg0->rec[4].unk1 = 0;
+    arg0->rec[4].unk2 = 0x100;
+    arg0->rec[4].unk10 = 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecord);
 
@@ -814,7 +865,41 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", resolveVoiceSlotByHandle);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", stopVoiceByKey);
+struct UnkVoicePoolEntry {
+    s32 unk00;
+    u8 pad04[0xC];
+    s32 unk10;
+    u8 pad14[0x10];
+    u32 unk24;
+    u8 pad28[6];
+    u8 unk2E;
+    u8 pad2F[0x35];
+    s32 unk64;
+    u8 pad68[0x51];
+    u8 unkB9;
+    u8 padBA[0xC2];
+};
+
+extern struct UnkVoicePoolEntry D_main_8013D880[];
+struct UnkSynthVoice;
+s32 allocateSynthVoice(u8, u8, u16, s32);
+void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
+
+s32 stopVoiceByKey(u8 arg0) {
+    s32 slot = allocateSynthVoice(arg0, 0xFF, 0xFFFF, 1);
+
+    if (slot != -1) {
+        D_main_8013D880[slot].unkB9 = 1;
+        freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&D_main_8013D880[slot]);
+        D_main_8013D880[slot].unk64 = -1;
+        if (isAudioSlotActive(slot)) {
+            stopVoiceMarkRetrigger(slot);
+        }
+        D_main_8013D880[slot].unk00 = 0;
+        D_main_8013D880[slot].unk2E = 0;
+    }
+    return slot;
+}
 
 struct UnkVoiceSlotRecord {
     u8 unk000;
@@ -1117,6 +1202,8 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpLoopRandomCount);
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOnNote);
 
+extern u8 D_main_bss_80141AD0;
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOffByNote);
 
 s32 soundMacroOpAddPitchBend(struct UnkSynthVoice *arg0, s16 *arg1) {
@@ -1189,7 +1276,26 @@ s32 soundMacroOpPortamentoStartWait(struct UnkSynthVoice *arg0, u8 *arg1) {
     return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", computeChannelPitchSweepStep);
+struct UnkSweepVoice {
+    u8 pad00[0x70];
+    s32 unk70;
+    u8 pad74[0x48];
+    s8 unkBC;
+};
+
+u16 scaleFixedPointByRatioA(u16);
+u16 scaleFixedPointByRatioB(u16);
+
+s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
+    if (arg0->unkBC != 0) {
+        if (arg0->unkBC > 0) {
+            return (scaleFixedPointByRatioA(arg0->unk70) - arg0->unk70) * arg0->unkBC / 100;
+        } else {
+            return (arg0->unk70 - scaleFixedPointByRatioB(arg0->unk70)) * arg0->unkBC / 100;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpStartNoteAbsoluteSweep);
 
@@ -1487,7 +1593,6 @@ void setAudioFaderState(u8 arg0, u8 arg1) {
 }
 
 extern u8 D_main_bss_8013ACF4;
-extern u8 D_main_bss_80141AD0;
 
 u8 anyAudioSlotActive(void) {
     u8 active = 0;
