@@ -7,10 +7,12 @@
 
 struct UnkStreamedVoice {
     u8 unk00;
-    u8 pad01[7];
-    s32 unk08;
-    s32 unk0C;
-    u8 pad10[8];
+    u8 pad01[3];
+    u8 (*unk04)(u16 *, u32, u16 *, u32, s32);
+    u16 *unk08;
+    u32 unk0C;
+    u32 unk10;
+    s32 unk14;
 };
 
 extern u8 D_main_bss_80141AD0;
@@ -24,9 +26,36 @@ void clearStreamedVoiceFlags(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", serviceStreamedVoices);
+u32 getVoiceUserField(s32);
+void writebackDCacheHalfwords(u16 *, u32);
 
-void copyFourHalfwordsWriteback(s32, s32);
+void serviceStreamedVoices(void) {
+    s32 i;
+    u32 cur;
+    u32 prev;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        if (D_main_bss_80152A20[i].unk00 == 1) {
+            cur = getVoiceUserField(i);
+            prev = D_main_bss_80152A20[i].unk10;
+            if (prev != cur) {
+                if (prev < cur) {
+                    if (D_main_bss_80152A20[i].unk04(D_main_bss_80152A20[i].unk08 + prev, cur - prev, NULL, 0, D_main_bss_80152A20[i].unk14)) {
+                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08 + D_main_bss_80152A20[i].unk10, cur - D_main_bss_80152A20[i].unk10);
+                    }
+                } else {
+                    if (D_main_bss_80152A20[i].unk04(D_main_bss_80152A20[i].unk08 + prev, D_main_bss_80152A20[i].unk0C - prev, D_main_bss_80152A20[i].unk08, cur, D_main_bss_80152A20[i].unk14)) {
+                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08 + D_main_bss_80152A20[i].unk10, D_main_bss_80152A20[i].unk0C - D_main_bss_80152A20[i].unk10);
+                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08, cur);
+                    }
+                }
+            }
+            D_main_bss_80152A20[i].unk10 = cur;
+        }
+    }
+}
+
+void copyFourHalfwordsWriteback(u16 *, u32);
 
 void flushStreamedVoiceBuffers(void) {
     s32 i;
