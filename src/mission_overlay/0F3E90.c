@@ -209,7 +209,51 @@ void resetType1FxFields(struct UnkType1Actor *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateType1AnimRamp);
+struct UnkType1RampTarget {
+    u8 pad00[0x24];
+    f32 unk24;
+};
+
+struct UnkType1Ramp {
+    u8 pad00[0x24];
+    struct UnkType1RampTarget *unk24;
+    u8 pad28[4];
+    f32 unk2C;
+    u8 pad30[0x18];
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    f32 unk58;
+    f32 unk5C;
+};
+
+void updateType1AnimRamp(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, u8 arg4) {
+    struct UnkType1Ramp *ramp;
+
+    if (arg0->unk112 == 1) {
+        ramp = (struct UnkType1Ramp *)&arg0->sub;
+        if (arg4 == 1) {
+            ramp->unk50 = ramp->unk48 * arg1;
+        } else {
+            ramp->unk50 = arg1;
+        }
+        if (ramp->unk50 < arg2) {
+            ramp->unk50 = arg2;
+        }
+        ramp->unk4C = ramp->unk48;
+        ramp->unk54 = ramp->unk50 - ramp->unk48;
+        if (ramp->unk54 != 0.0f) {
+            ramp->unk58 = 0.0f;
+            if (0.0f < arg3) {
+                ramp->unk5C = 1.0f / arg3;
+                return;
+            }
+            ramp->unk48 = ramp->unk50;
+            ramp->unk2C = ramp->unk50 / ramp->unk24->unk24;
+        }
+    }
+}
 
 f32 getActorCurrentValueByType(struct UnkType1Actor *arg0) {
     switch (arg0->unk112) {

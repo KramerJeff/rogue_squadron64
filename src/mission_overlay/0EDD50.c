@@ -105,7 +105,25 @@ s32 preloadSceneSongsWrapper(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", commitStagedSongAndPlay);
+struct UnkStagedSong {
+    s32 unk00;
+    u8 pad04[0x20];
+};
+
+extern struct UnkStagedSong D_mission_overlay_8010C1A0;
+extern u8 D_mission_overlay_8010C424;
+void tickActiveSongSlots(void);
+
+s32 commitStagedSongAndPlay(void) {
+    if (D_mission_overlay_8010C424 == 0) {
+        return 0;
+    }
+    *(struct UnkStagedSong *)&D_mission_overlay_8010C140 = D_mission_overlay_8010C1A0;
+    *(struct UnkStagedSong *)&D_mission_overlay_8010C400 = D_mission_overlay_8010C1A0;
+    tickActiveSongSlots();
+    D_mission_overlay_8010C1A0.unk00 = D_mission_overlay_8010C0E0;
+    return 1;
+}
 
 struct UnkSoundCueRequest {
     u8 pad0[4];
