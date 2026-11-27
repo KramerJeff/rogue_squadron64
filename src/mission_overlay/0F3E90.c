@@ -1,17 +1,28 @@
 #include "common.h"
+#include "main/3F160.h"
 
 #include "level_objectives.h"
 #include "mission_overlay/0F3E90.h"
 
+struct UnkType1Vec3 {
+    s32 v[3];
+};
+
 struct UnkType1Sub {
-    u8 pad00[0x18];
+    struct UnkType1Vec3 unk00;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
     s32 unk18;
     f32 unk1C;
     f32 unk20;
     f32 unk24;
     f32 unk28;
     f32 unk2C;
-    u8 pad30[8];
+    s32 unk30;
+    u8 unk34;
+    u8 unk35;
+    u8 pad36[2];
     f32 unk38;
     u8 pad3C[0xC];
     f32 unk48;
@@ -36,6 +47,8 @@ struct UnkType1Actor {
     f32 unk10C;
     u16 unk110;
     u8 unk112;
+    u8 pad113[0x85];
+    u16 unk198;
 };
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", resolveScriptedNameTokenList);
@@ -95,7 +108,27 @@ f32 setType1ActorField40(struct UnkType1Actor *arg0, f32 arg1) {
     return old;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType2);
+s32 initActorAsType2(struct UnkType1Actor *arg0, s32 arg1, f32 arg2, f32 arg3) {
+    struct UnkType1Sub *sub = &arg0->sub;
+    f32 zero;
+
+    arg0->unk112 = 2;
+    sub->unk00 = *(struct UnkType1Vec3 *)((u8 *)getNpcContextField8(arg0->unk198) + 0xC);
+    sub->unk18 = 0;
+    zero = *(f32 *)&sub->unk18;
+    sub->unk10 = arg3;
+    sub->unk0C = arg3;
+    sub->unk14 = arg2;
+    sub->unk30 = arg1;
+    sub->unk35 = 0;
+    sub->unk34 = 0;
+    sub->unk28 = zero;
+    sub->unk24 = zero;
+    sub->unk20 = zero;
+    sub->unk1C = zero;
+    sub->unk2C = zero;
+    return 1;
+}
 
 s32 setType2ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkType1Sub *sub;
@@ -113,7 +146,27 @@ s32 setType2ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 ar
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", initActorAsType3);
+s32 initActorAsType3(struct UnkType1Actor *arg0, s32 arg1, f32 arg2, f32 arg3) {
+    struct UnkType1Sub *sub = &arg0->sub;
+    f32 zero;
+
+    arg0->unk112 = 3;
+    sub->unk00 = *(struct UnkType1Vec3 *)((u8 *)getNpcContextField8(arg0->unk198) + 0xC);
+    sub->unk18 = 0;
+    zero = *(f32 *)&sub->unk18;
+    sub->unk10 = arg3;
+    sub->unk0C = arg3;
+    sub->unk14 = arg2;
+    sub->unk30 = arg1;
+    sub->unk35 = 0;
+    sub->unk34 = 0;
+    sub->unk28 = zero;
+    sub->unk24 = zero;
+    sub->unk20 = zero;
+    sub->unk1C = zero;
+    sub->unk2C = zero;
+    return 1;
+}
 
 s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkType1Sub *sub;

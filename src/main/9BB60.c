@@ -7,11 +7,11 @@ INCLUDE_ASM("asm/nonmatchings/main/9BB60", findVoiceSlotByAge);
 
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", allocAndConfigureNewVoice);
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoiceSlotSynced);
-
 struct UnkSpeechVoiceSlot {
     u8 unk0;
-    u8 pad01[0x1B];
+    u8 pad01[0x17];
+    u8 unk18;
+    u8 pad19[3];
     s32 unk1C;
     u8 pad20[4];
     s32 unk24;
@@ -21,6 +21,29 @@ struct UnkSpeechVoiceSlot {
 extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
 extern u8 speechFileLoaded;
 void stopVoiceSlotSynced(s32);
+
+struct UnkSpeechVoiceStream {
+    u8 data[0x1228];
+};
+
+extern struct UnkSpeechVoiceStream D_main_80153420[];
+extern OSMesgQueue D_main_bss_80154650;
+extern OSMesg D_main_bss_80154668[];
+extern s32 D_main_bss_80154648;
+extern void *D_main_bss_80154674;
+extern void *speechSampleOffsets;
+extern u8 speechSampleOffsetsLoaded;
+void stopVoice(u8 *);
+void serviceVoicePoolFrame(void);
+s32 registerSiCallback(void (*)(void));
+void findAndZeroTableSlotMatching(void (*)(void));
+void initMusyXVoiceSlot(struct UnkSpeechVoiceStream *, s32, s32, s32, s32);
+s32 streamSampleCountToByteSize(s32);
+void *rs_malloc(u32, u16);
+void rs_free(void *);
+
+INCLUDE_ASM("asm/nonmatchings/main/9BB60", stopVoiceSlotSynced);
+
 
 static inline s32 findSpeechVoiceSlotByHandle(s32 handle) {
     u32 i;
@@ -71,13 +94,28 @@ void findFreeSpeechVoiceSlot(void) {
     } while (i != 1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", shutdownMusyXVoices);
+void shutdownMusyXVoices(void) {
+    s32 i;
+    s32 j;
 
-struct UnkSpeechVoiceStream {
-    u8 data[0x1228];
-};
+    for (i = 0; i < 1; i++) {
+        stopVoiceSlotSynced(i);
+    }
+    do {
+        for (j = 0; j < 1; j++) {
+            if (D_main_bss_80154620[j].unk0 != 0) {
+                break;
+            }
+        }
+    } while (j != 1);
+    speechFileLoaded = 0;
+    findAndZeroTableSlotMatching(serviceVoicePoolFrame);
+    if (speechSampleOffsets != NULL && speechSampleOffsetsLoaded) {
+        rs_free(speechSampleOffsets);
+    }
+    rs_free(D_main_bss_80154674);
+}
 
-extern struct UnkSpeechVoiceStream D_main_80153420[];
 u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *, u32);
 
 s32 accumulateVoiceSampleOffset(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4) {
