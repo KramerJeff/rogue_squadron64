@@ -97,18 +97,13 @@ s32 countDisplayListChunks(void) {
     return blah;
 }
 
-#if 0
-// https://decomp.me/scratch/d5Kij
-// Register allocation issues
-// Also, something about the inlining of heapFreeListInsert causes the stack popping
-// to occur in the `jr ra` delay slot, which is weird to see for a file compiled with
-// GCC 2.7.2. Outside of this file, I've only seen that when using GCC 2.8.1
 struct DisplayListBuffer *reclaimDisplayListChunk(void) {
     struct DisplayListBuffer *temp_a0;
 
     temp_a0 = D_main_bss_801163B0;
     if (D_main_bss_801163B0 == NULL) {
-        heapFreeListInsert(findAndUnlinkSmallestEntry());
+        temp_a0 = findAndUnlinkSmallestEntry();
+        heapFreeListInsert(temp_a0);
         temp_a0 = D_main_bss_801163B0;
     }
     D_main_bss_801163B0 = D_main_bss_801163B0->next;
@@ -117,12 +112,7 @@ struct DisplayListBuffer *reclaimDisplayListChunk(void) {
     }
     return temp_a0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", reclaimDisplayListChunk);
-#endif
 
-#if 0
-// Register allocation issues related to the inlining of `reclaimDisplayListChunk`
 Gfx *allocateDisplayListBuffer(void) {
     struct DisplayListBuffer *temp_v1;
 
@@ -138,12 +128,7 @@ Gfx *allocateDisplayListBuffer(void) {
     D_main_bss_801163D4 = &temp_v1->displayList[0x1F];
     return temp_v1->displayList;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", allocateDisplayListBuffer);
-#endif
 
-#if 0
-// Register allocation issues related to the inlining of `reclaimDisplayListChunk`
 Gfx *allocDLBlockToFillRectList(void) {
     struct DisplayListBuffer *temp_a1;
 
@@ -155,12 +140,7 @@ Gfx *allocDLBlockToFillRectList(void) {
     *D_main_bss_8011A4C4 = temp_a1;
     return temp_a1->displayList;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", allocDLBlockToFillRectList);
-#endif
 
-#if 0
-// Register allocation issues related to the inlining of `reclaimDisplayListChunk`
 Gfx *allocDLBlockToListB(void) {
     struct DisplayListBuffer *temp_a1;
 
@@ -172,12 +152,7 @@ Gfx *allocDLBlockToListB(void) {
     *D_main_bss_8011A4AC = temp_a1;
     return temp_a1->displayList;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", allocDLBlockToListB);
-#endif
 
-#if 0
-// Register allocation issues related to the inlining of `reclaimDisplayListChunk`
 Gfx *allocDLBlockToListC(void) {
     struct DisplayListBuffer *temp_a1;
 
@@ -189,12 +164,7 @@ Gfx *allocDLBlockToListC(void) {
     *D_main_bss_8011A4B8 = temp_a1;
     return temp_a1->displayList;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", allocDLBlockToListC);
-#endif
 
-#if 0
-// Register allocation issues related to the inlining of `reclaimDisplayListChunk`
 Gfx *allocDLBlockToListD(void) {
     struct DisplayListBuffer *temp_a1;
 
@@ -206,9 +176,6 @@ Gfx *allocDLBlockToListD(void) {
     *D_main_bss_8011A4BC = temp_a1;
     return temp_a1->displayList;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08510", allocDLBlockToListD);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", drainMeshReleaseQueue);
 
