@@ -169,7 +169,34 @@ void freeModelViewerMeshChain(struct UnkModelViewer *arg0) {
     rs_free(D_menu_overlay_800D0110);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", releaseModelViewerModelAssets);
+struct UnkModelViewerModel {
+    u8 pad00[4];
+    void *unk04;
+    u8 pad08[0x28];
+};
+
+struct UnkModelViewerCraft {
+    void *unk00;
+    u8 pad04[0x8C];
+};
+
+extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
+extern struct UnkModelViewerCraft D_menu_overlay_800D0120[];
+extern u8 gPostIntroCrawlNumCraft[];
+void releaseMeshAsset(void *);
+
+void releaseModelViewerModelAssets(u8 arg0) {
+    u8 i;
+
+    for (i = 0; i < 2; i++) {
+        if (D_menu_overlay_800D00B0[i].unk04 != NULL) {
+            releaseMeshAsset(D_menu_overlay_800D00B0[i].unk04);
+        }
+    }
+    for (i = 0; i < gPostIntroCrawlNumCraft[arg0]; i++) {
+        releaseMeshAsset(D_menu_overlay_800D0120[i].unk00);
+    }
+}
 
 Mat4x3 *setModelViewerObjectTransform(f32 arg0) {
     initVec4TripletFromArgs(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
