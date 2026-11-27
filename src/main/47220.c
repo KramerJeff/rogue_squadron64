@@ -12,12 +12,26 @@ INCLUDE_ASM("asm/nonmatchings/main/47220", updateActiveGridCellState);
 
 INCLUDE_ASM("asm/nonmatchings/main/47220", parseDatItemSubtypes1To5);
 
-INCLUDE_ASM("asm/nonmatchings/main/47220", freeLevelDatBuffers);
+struct UnkLevelDat {
+    struct dat_file_header *unk00;
+    u8 pad04[0x18];
+    void *unk1C;
+};
 
-extern struct dat_file_header *D_main_bss_801375D8;
+extern struct UnkLevelDat D_main_bss_801375D8;
+extern void *D_main_bss_801375D0;
+void rs_free(void *);
+
+void freeLevelDatBuffers(void) {
+    rs_free(D_main_bss_801375D0);
+    D_main_bss_801375D0 = NULL;
+    rs_free(D_main_bss_801375D8.unk00);
+    rs_free(D_main_bss_801375D8.unk1C);
+}
+
 
 void *getLevelDatItemByName(char *arg0) {
-    return getDatItemByName(D_main_bss_801375D8, arg0);
+    return getDatItemByName(D_main_bss_801375D8.unk00, arg0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/47220", getDatItemByName);

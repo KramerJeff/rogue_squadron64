@@ -908,7 +908,26 @@ struct UnkCraftPreviewEffect *allocCraftPreviewEffectObject(void) {
     return obj;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", initCraftPreviewEffectWithRandom);
+struct UnkCraftPreviewState {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    u8 unk0C;
+    u8 pad0D[3];
+    s32 unk10;
+};
+
+u16 rand(void);
+void playerTieInterceptorMainUpdate(struct UnkCraftPreviewState *);
+
+void initCraftPreviewEffectWithRandom(struct UnkCraftPreviewState *arg0, s32 arg1, s32 arg2, s32 arg3) {
+    arg0->unk0C = rand() & 1;
+    arg0->unk00 = 0;
+    arg0->unk04 = arg2;
+    arg0->unk08 = arg3;
+    arg0->unk10 = 0xCDCD;
+    playerTieInterceptorMainUpdate(arg0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", initMenuElementScrollAnimParams);
 

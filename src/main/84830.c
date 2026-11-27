@@ -420,7 +420,10 @@ s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
 
 struct UnkSynthVoice {
     s32 unk00;
-    u8 pad04[0x18];
+    s32 unk04;
+    s32 unk08;
+    s32 unk0C;
+    u8 pad10[0xC];
     u8 *unk1C;
     u8 *unk20;
     u32 unk24;
@@ -443,7 +446,18 @@ s32 soundMacroOpStopVoice(struct UnkSynthVoice *arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpReturnFromGosub);
+s32 soundMacroOpReturnFromGosub(struct UnkSynthVoice *arg0, u8 *arg1) {
+    if (arg1[2] == 0 || arg0->unk08 == 0) {
+        arg0->unk00 = 0;
+        arg0->unk2E = 0;
+        freeSynthVoiceFromActiveList(arg0);
+        arg0->unk64 = -1;
+        return 1;
+    }
+    arg0->unk00 = arg0->unk08;
+    arg0->unk04 = arg0->unk0C;
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubLoopCounterFiftyFour);
 

@@ -174,9 +174,38 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", spawnNpcAnchoredEffectSlo
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", load_model_animation);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", reset_model_animations);
+struct UnkModelAnimation {
+    void *unk00;
+    u8 pad04[0x20];
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", reset_and_free_model_animations);
+extern struct UnkModelAnimation D_mission_overlay_8010C4A0[];
+s32 resetModelAnimSlotTable(void);
+
+s32 reset_model_animations(void) {
+    s32 i;
+
+    resetModelAnimSlotTable();
+    for (i = 15; i >= 0; i--) {
+        D_mission_overlay_8010C4A0[i].unk00 = NULL;
+    }
+    return 1;
+}
+
+void rs_free(void *);
+
+s32 reset_and_free_model_animations(void) {
+    s32 i;
+
+    for (i = 0; i < 16; i++) {
+        if (D_mission_overlay_8010C4A0[i].unk00 != NULL) {
+            rs_free(D_mission_overlay_8010C4A0[i].unk00);
+        }
+        D_mission_overlay_8010C4A0[i].unk00 = NULL;
+    }
+    resetModelAnimSlotTable();
+    return 1;
+}
 
 #if 0
 // The major mismatch with this is that the original code accesses a bunch of information

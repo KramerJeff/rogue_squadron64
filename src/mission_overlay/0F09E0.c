@@ -100,7 +100,13 @@ s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
     return ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", dealDamageToNpc);
+void dealDamageToNpc(struct UnkNpcHealth *arg0, s32 arg1) {
+    if (arg0->unk1A7 == 0) {
+        ((s32 *)arg0->unk190)[D_main_bss_80137CE4] -= arg1;
+    } else {
+        arg0->unk190 -= arg1;
+    }
+}
 
 s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
     if (arg0->unk1A7 != 0) {

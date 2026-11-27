@@ -1,4 +1,5 @@
 #include "common.h"
+#include "player.h"
 
 #include "main/1D000.h"
 #include "main/4D900.h"
@@ -53,7 +54,12 @@ INCLUDE_ASM("asm/nonmatchings/main/4D900", deactivateEffectObject);
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", refreshEffectObjectCamerasAndState);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", dispatchEffectObjectBehavior);
+extern s32 D_main_8009EB98[];
+void updateEffectObjectTransformPieces(s32, s32, s32, f32, s32);
+
+void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2) {
+    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
+}
 
 struct UnkCinematicNodeState {
     u16 unk0;
