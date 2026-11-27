@@ -37,21 +37,145 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanUpdateEngineAud
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanUpdate);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanState2);
+struct UnkWingmanCtx {
+    u8 pad00[0x24];
+    f32 unk24[3];
+    void *unk30;
+    u8 pad34[0x1F];
+    u8 unk53;
+    u8 pad54[0xA];
+    u8 unk5E;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanState3);
+struct UnkWingmanOwner {
+    u8 pad0[4];
+    struct UnkWingmanCtx *unk4;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanState4);
+extern char D_mission_overlay_800A781C[];
+extern char D_mission_overlay_800A7820[];
+void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
+u8 npcWingmanStateEffectShared(struct UnkWingmanCtx *, u8 *, f32, u8);
+void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanState5);
+s32 npcWingmanState2(struct UnkWingmanOwner *arg0) {
+    struct UnkWingmanCtx *ctx = arg0->unk4;
+    char *name = NULL;
+    u8 buf[0x30];
+
+    switch (ctx->unk5E) {
+        case 0:
+            name = D_mission_overlay_800A781C;
+            break;
+        case 1:
+            name = D_mission_overlay_800A7820;
+            break;
+    }
+    ctx->unk5E ^= 1;
+    lookupHmtTextureByName(ctx->unk30, name, 0, buf, 0, 0);
+    if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
+        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    }
+    return 0;
+}
+
+extern char D_mission_overlay_800A7844[];
+
+s32 npcWingmanState3(struct UnkWingmanOwner *arg0) {
+    struct UnkWingmanCtx *ctx = arg0->unk4;
+    char *name = NULL;
+    s32 idx = 0;
+    u8 buf[0x30];
+
+    switch (ctx->unk5E) {
+        case 0:
+            name = D_mission_overlay_800A7844;
+            break;
+        case 1:
+            name = D_mission_overlay_800A7844;
+            idx = 1;
+            break;
+    }
+    ctx->unk5E ^= 1;
+    lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
+    if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
+        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    }
+    return 0;
+}
+
+extern char D_mission_overlay_800A7848[];
+
+s32 npcWingmanState4(struct UnkWingmanOwner *arg0) {
+    struct UnkWingmanCtx *ctx = arg0->unk4;
+    u8 buf[0x30];
+    u8 hit;
+
+    lookupHmtTextureByName(ctx->unk30, D_mission_overlay_800A7848, 0, buf, 0, 0);
+    hit = npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
+    lookupHmtTextureByName(ctx->unk30, D_mission_overlay_800A7848, 1, buf, 0, 0);
+    hit |= npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
+    if (hit == 1) {
+        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    }
+    return 0;
+}
+
+extern char D_mission_overlay_800A784C[];
+
+s32 npcWingmanState5(struct UnkWingmanOwner *arg0) {
+    struct UnkWingmanCtx *ctx = arg0->unk4;
+    char *name = NULL;
+    u8 buf[0x30];
+    u8 hit;
+
+    switch (ctx->unk5E) {
+        case 0:
+            name = D_mission_overlay_800A7844;
+            break;
+        case 1:
+            name = D_mission_overlay_800A784C;
+            break;
+    }
+    ctx->unk5E ^= 1;
+    lookupHmtTextureByName(ctx->unk30, name, 0, buf, 0, 0);
+    hit = npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
+    lookupHmtTextureByName(ctx->unk30, name, 1, buf, 0, 0);
+    hit |= npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
+    if (hit == 1) {
+        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
+    }
+    return 0;
+}
 
 s32 npcWingmanStateNoop(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcWingmanState6);
+s32 npcWingmanState6(struct UnkWingmanOwner *arg0) {
+    struct UnkWingmanCtx *ctx = arg0->unk4;
+    char *name = NULL;
+    s32 idx = 0;
+    u8 buf[0x30];
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0D8450", D_mission_overlay_800A7B00);
+    switch (ctx->unk5E) {
+        case 0:
+            name = D_mission_overlay_800A7844;
+            break;
+        case 1:
+            name = D_mission_overlay_800A7844;
+            idx = 1;
+            break;
+    }
+    ctx->unk5E ^= 1;
+    lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
+    if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
+        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+    }
+    return 0;
+}
+
+const u32 D_mission_overlay_800A7B04[] = { 0x10600001, 0x00000000, 0x8FC2001C };
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0D8450", npcTieVariantTickEffects);
 
