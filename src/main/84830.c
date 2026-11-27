@@ -205,21 +205,253 @@ u16 evaluateVoiceModulatorRecordEight(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x150);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertValue);
+struct UnkSortedValueEntry {
+    s32 value;
+    u16 key;
+    u16 pad;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableRemoveValue);
+extern s32 D_main_bss_8013AF0C;
+extern s32 D_main_bss_8013C450;
+extern struct UnkSortedValueEntry D_main_bss_80148C68[];
+extern struct UnkSortedValueEntry D_main_bss_8013BC48[];
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertTaggedValue);
+s32 factor5SortedTableInsertValue(u16 arg0, s32 arg1) {
+    s32 i;
+    s32 j;
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableRemoveTaggedValue);
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013C450; i++) {
+        if (D_main_bss_8013BC48[i].key >= arg0) {
+            break;
+        }
+    }
+    if (i < D_main_bss_8013C450) {
+        if (D_main_bss_8013BC48[i].key == arg0 || D_main_bss_8013C450 >= 0x100) {
+            goto fail;
+        }
+        for (j = D_main_bss_8013C450 - 1; j >= i; j--) {
+            D_main_bss_8013BC48[j + 1] = D_main_bss_8013BC48[j];
+        }
+        D_main_bss_8013C450++;
+    } else {
+        if (D_main_bss_8013C450 >= 0x100) {
+        fail:
+            factor5MutexRelease();
+            return 0;
+        }
+        D_main_bss_8013C450++;
+    }
+    D_main_bss_8013BC48[i].key = arg0;
+    D_main_bss_8013BC48[i].value = arg1;
+    factor5MutexRelease();
+    return 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SecondSortedTableInsertValue);
+s32 factor5SortedTableRemoveValue(u16 arg0) {
+    s32 i;
+    s32 j;
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SecondSortedTableRemoveValue);
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013C450; i++) {
+        if (D_main_bss_8013BC48[i].key == arg0) {
+            break;
+        }
+    }
+    if (i != D_main_bss_8013C450) {
+        for (j = i + 1; j < D_main_bss_8013C450; j++) {
+            D_main_bss_8013BC48[j - 1] = D_main_bss_8013BC48[j];
+        }
+        D_main_bss_8013C450--;
+        factor5MutexRelease();
+        return 1;
+    }
+    factor5MutexRelease();
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertWidePair);
+struct UnkSortedTaggedEntry {
+    s32 value;
+    u16 key;
+    u16 tag;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableRemoveWidePair);
+extern s32 D_main_bss_8013AF08;
+extern struct UnkSortedTaggedEntry D_main_bss_80148450[];
+
+s32 factor5SortedTableInsertTaggedValue(u16 arg0, s32 arg1, u16 arg2) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013AF08; i++) {
+        if (D_main_bss_80148450[i].key >= arg0) {
+            break;
+        }
+    }
+    if (i < D_main_bss_8013AF08) {
+        if (D_main_bss_80148450[i].key == arg0 || D_main_bss_8013AF08 >= 0x100) {
+            goto fail;
+        }
+        for (j = D_main_bss_8013AF08 - 1; j >= i; j--) {
+            D_main_bss_80148450[j + 1] = D_main_bss_80148450[j];
+        }
+        D_main_bss_8013AF08++;
+    } else {
+        if (D_main_bss_8013AF08 >= 0x100) {
+        fail:
+            factor5MutexRelease();
+            return 0;
+        }
+        D_main_bss_8013AF08++;
+    }
+    D_main_bss_80148450[i].key = arg0;
+    D_main_bss_80148450[i].value = arg1;
+    D_main_bss_80148450[i].tag = arg2;
+    factor5MutexRelease();
+    return 1;
+}
+
+s32 factor5SortedTableRemoveTaggedValue(u16 arg0) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013AF08; i++) {
+        if (D_main_bss_80148450[i].key == arg0) {
+            break;
+        }
+    }
+    if (i != D_main_bss_8013AF08) {
+        for (j = i + 1; j < D_main_bss_8013AF08; j++) {
+            D_main_bss_80148450[j - 1] = D_main_bss_80148450[j];
+        }
+        D_main_bss_8013AF08--;
+        factor5MutexRelease();
+        return 1;
+    }
+    factor5MutexRelease();
+    return 0;
+}
+
+s32 factor5SecondSortedTableInsertValue(u16 arg0, s32 arg1) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013AF0C; i++) {
+        if (D_main_bss_80148C68[i].key >= arg0) {
+            break;
+        }
+    }
+    if (i < D_main_bss_8013AF0C) {
+        if (D_main_bss_80148C68[i].key == arg0 || D_main_bss_8013AF0C >= 0x100) {
+            goto fail;
+        }
+        for (j = D_main_bss_8013AF0C - 1; j >= i; j--) {
+            D_main_bss_80148C68[j + 1] = D_main_bss_80148C68[j];
+        }
+        D_main_bss_8013AF0C++;
+    } else {
+        if (D_main_bss_8013AF0C >= 0x100) {
+        fail:
+            factor5MutexRelease();
+            return 0;
+        }
+        D_main_bss_8013AF0C++;
+    }
+    D_main_bss_80148C68[i].key = arg0;
+    D_main_bss_80148C68[i].value = arg1;
+    factor5MutexRelease();
+    return 1;
+}
+
+s32 factor5SecondSortedTableRemoveValue(u16 arg0) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013AF0C; i++) {
+        if (D_main_bss_80148C68[i].key == arg0) {
+            break;
+        }
+    }
+    if (i != D_main_bss_8013AF0C) {
+        for (j = i + 1; j < D_main_bss_8013AF0C; j++) {
+            D_main_bss_80148C68[j - 1] = D_main_bss_80148C68[j];
+        }
+        D_main_bss_8013AF0C--;
+        factor5MutexRelease();
+        return 1;
+    }
+    factor5MutexRelease();
+    return 0;
+}
+
+struct UnkSortedWideEntry {
+    s32 unk0;
+    s32 unk4;
+    u16 key;
+    u16 pad;
+};
+
+extern s32 D_main_bss_8013C44C;
+extern struct UnkSortedWideEntry D_main_bss_8013B048[];
+
+s32 factor5SortedTableInsertWidePair(u16 arg0, s32 arg1, s32 arg2) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013C44C; i++) {
+        if (D_main_bss_8013B048[i].key >= arg0) {
+            break;
+        }
+    }
+    if (i < D_main_bss_8013C44C) {
+        if (D_main_bss_8013B048[i].key == arg0 || D_main_bss_8013C44C >= 0x100) {
+            goto fail;
+        }
+        for (j = D_main_bss_8013C44C - 1; j >= i; j--) {
+            D_main_bss_8013B048[j + 1] = D_main_bss_8013B048[j];
+        }
+        D_main_bss_8013C44C++;
+    } else {
+        if (D_main_bss_8013C44C >= 0x100) {
+        fail:
+            factor5MutexRelease();
+            return 0;
+        }
+        D_main_bss_8013C44C++;
+    }
+    D_main_bss_8013B048[i].key = arg0;
+    D_main_bss_8013B048[i].unk0 = arg1;
+    D_main_bss_8013B048[i].unk4 = arg2;
+    factor5MutexRelease();
+    return 1;
+}
+
+s32 factor5SortedTableRemoveWidePair(u16 arg0) {
+    s32 i;
+    s32 j;
+
+    factor5MutexAcquire();
+    for (i = 0; i < D_main_bss_8013C44C; i++) {
+        if (D_main_bss_8013B048[i].key == arg0) {
+            break;
+        }
+    }
+    if (i != D_main_bss_8013C44C) {
+        for (j = i + 1; j < D_main_bss_8013C44C; j++) {
+            D_main_bss_8013B048[j - 1] = D_main_bss_8013B048[j];
+        }
+        D_main_bss_8013C44C--;
+        factor5MutexRelease();
+        return 1;
+    }
+    factor5MutexRelease();
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", factor5SortedTableInsertVoiceRecord);
 
@@ -265,8 +497,6 @@ struct UnkSequencerPair {
     u16 unk2;
 };
 
-extern s32 D_main_bss_8013C44C;
-extern s32 D_main_bss_8013AF08;
 extern struct UnkSequencerPair D_main_bss_8013C480[];
 extern u32 D_main_bss_8013AC24;
 extern u16 D_main_bss_8013AC2C;
@@ -320,7 +550,6 @@ struct UnkWidePairRecord {
 
 extern u16 D_main_bss_8013AC48;
 extern u8 D_main_bss_8013AC40[];
-extern u8 D_main_bss_8013B048[];
 extern struct UnkWidePairEntry *D_main_bss_8013AC4C;
 extern struct UnkWidePairSource *D_main_bss_8013AC50;
 
@@ -329,7 +558,7 @@ s32 factor5SortedTableLookupWidePairRecord(u16 arg0, struct UnkWidePairRecord *a
     struct UnkWidePairSource *src;
 
     D_main_bss_8013AC48 = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC40, D_main_bss_8013B048, D_main_bss_8013C44C, 12, (s32 (*)(void *, void *))compareHalfwordAtOffset8);
+    entry = binarySearchWithComparator(D_main_bss_8013AC40, (u8 *)D_main_bss_8013B048, D_main_bss_8013C44C, 12, (s32 (*)(void *, void *))compareHalfwordAtOffset8);
     D_main_bss_8013AC4C = entry;
     if (entry == NULL) {
         goto fail;
@@ -353,22 +582,18 @@ s32 compareHalfwordAtOffset4_v2(u8 *arg0, u8 *arg1) {
     return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
 }
 
-extern s32 D_main_bss_8013AF0C;
-extern s32 D_main_bss_8013C450;
 extern u16 D_main_bss_8013AC5C;
 extern u8 D_main_bss_8013AC58[];
 extern s32 *D_main_bss_8013AC60;
-extern u8 D_main_bss_80148C68[];
 extern u16 D_main_bss_8013AC6C;
 extern u8 D_main_bss_8013AC68[];
 extern s32 *D_main_bss_8013AC70;
-extern u8 D_main_bss_8013BC48[];
 
 s32 factor5SecondSortedTableLookupValue(u16 arg0) {
     s32 *entry;
 
     D_main_bss_8013AC5C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC58, D_main_bss_80148C68, D_main_bss_8013AF0C, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
+    entry = binarySearchWithComparator(D_main_bss_8013AC58, (u8 *)D_main_bss_80148C68, D_main_bss_8013AF0C, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
     D_main_bss_8013AC60 = entry;
     if (entry != NULL) {
         return *entry;
@@ -380,7 +605,7 @@ s32 factor5SortedTableLookupValue(u16 arg0) {
     s32 *entry;
 
     D_main_bss_8013AC6C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC68, D_main_bss_8013BC48, D_main_bss_8013C450, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
+    entry = binarySearchWithComparator(D_main_bss_8013AC68, (u8 *)D_main_bss_8013BC48, D_main_bss_8013C450, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
     D_main_bss_8013AC70 = entry;
     if (entry != NULL) {
         return *entry;
@@ -394,14 +619,13 @@ s32 compareHalfwordAtOffset4_v3(u8 *arg0, u8 *arg1) {
 
 extern u16 D_main_bss_8013AC7C;
 extern u8 D_main_bss_8013AC78[];
-extern u8 D_main_bss_80148450[];
 extern s32 *D_main_bss_8013AC80;
 
 s32 factor5SortedTableLookupTaggedValue(u16 arg0, u16 *arg1) {
     s32 *entry;
 
     D_main_bss_8013AC7C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC78, D_main_bss_80148450, D_main_bss_8013AF08, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v3);
+    entry = binarySearchWithComparator(D_main_bss_8013AC78, (u8 *)D_main_bss_80148450, D_main_bss_8013AF08, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v3);
     D_main_bss_8013AC80 = entry;
     if (entry != NULL) {
         *arg1 = ((u16 *)entry)[3];
