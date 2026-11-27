@@ -429,15 +429,14 @@ void copyMorphTargetVertices(struct some_texture_context *arg0, struct some_text
     }
 }
 
-#if 0
-// Text matching, have not check if rodata works yet
-// Appends "alplha" to the end of arg0, placing the combined result in D_menu_overlay_800CE6B0
+extern char strMenuAlpha[];
+
 char *buildPrefixedAssetName(char *arg0) {
     s32 temp_s3;
     char *temp_v0;
     u32 var_s1;
 
-    temp_v0 = "alpha";
+    temp_v0 = strMenuAlpha;
     rs_strcpy(D_menu_overlay_800CE6B0, arg0);
     temp_s3 = strlen(D_menu_overlay_800CE6B0);
     for (var_s1 = 0; var_s1 < strlen(temp_v0) + 1; var_s1++) {
@@ -445,9 +444,6 @@ char *buildPrefixedAssetName(char *arg0) {
     }
     return D_menu_overlay_800CE6B0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildPrefixedAssetName);
-#endif
 
 struct UnkReticleBounds {
     u8 pad0[4];

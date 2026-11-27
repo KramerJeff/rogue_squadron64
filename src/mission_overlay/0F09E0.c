@@ -426,7 +426,31 @@ s32 setEffectIntensity(struct UnkEffectIntensity *arg0, s32 arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", triggerCueWithSlotEffect);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", copyPipeDelimitedField);
+s32 copyPipeDelimitedField(char *arg0, s32 arg1, char *arg2) {
+    s32 count = 0;
+
+    arg0++;
+    while (*arg0 != 0) {
+        if (*arg0 == '|') {
+            arg0++;
+            count++;
+        } else if (arg0[1] == 0) {
+            count++;
+        }
+        if (count == arg1) {
+            while (*arg0 != 0 && *arg0 != '|') {
+                *arg2++ = *arg0++;
+            }
+            *arg2 = 0;
+            if (*arg0 != 0) {
+                return arg1 + 1;
+            }
+            return 0;
+        }
+        arg0++;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", copyRandomPipeDelimitedField);
 
