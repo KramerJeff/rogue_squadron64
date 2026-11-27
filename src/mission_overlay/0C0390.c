@@ -220,7 +220,32 @@ f32 getPlayerHealthPercentage(s32 arg0) {
     } 
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", probeNumberedAssetFilename);
+extern s32 D_main_bss_80137CFC;
+u8 *rs_strcpy(u8 *, u8 *);
+s32 get_manifest_entry_type(u32, u8 *);
+
+s32 probeNumberedAssetFilename(u8 *arg0, u8 *arg1, s32 arg2) {
+    u8 *p;
+    u8 saved;
+    s32 i;
+
+    if (arg1 != NULL) {
+        rs_strcpy(arg0, arg1);
+    }
+    p = arg0;
+    for (i = 0; arg0[i] != 0; i++) {
+        if (arg0[i] == '/') {
+            p = &arg0[i + 1];
+        }
+    }
+    saved = *p;
+    *p = arg2 + '0';
+    if (get_manifest_entry_type(D_main_bss_80137CFC, arg0) != 1) {
+        *p = saved;
+        return 0;
+    }
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", fake_func_800C41AC);
 

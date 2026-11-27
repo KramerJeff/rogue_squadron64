@@ -257,8 +257,33 @@ f32 getWeaponChargeLevel(void) {
     return D_mission_overlay_8010B7A0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", advancePitchTowardTarget);
+struct UnkPitchState {
+    u8 pad00[0xB4];
+    u16 unkB4;
+    u8 padB6[0xA];
+    f32 unkC0;
+    f32 unkC4;
+};
+
+extern s32 D_main_bss_80137CE4;
+extern u8 D_mission_overlay_801096B8;
+
+void advancePitchTowardTarget(struct UnkPitchState *arg0, f32 arg1) {
+    if (!(arg0->unkC0 <= 0.0f) && D_main_bss_80137CE4 != 3 && arg0->unkC0 != arg0->unkC4 && D_mission_overlay_801096B8 != 0) {
+        switch (arg0->unkB4) {
+            case 0:
+            case 1:
+            case 5:
+            case 8:
+                arg0->unkC0 += arg0->unkC4 / 180.0f * arg1;
+                if (arg0->unkC0 > arg0->unkC4) {
+                    arg0->unkC0 = arg0->unkC4;
+                }
+                break;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", fake_func_800B42BC);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0AEFF0", D_mission_overlay_800A5810);
+const u32 D_mission_overlay_800A5814[] = { 0x27BD0008, 0x03E00008, 0x00000000 };
