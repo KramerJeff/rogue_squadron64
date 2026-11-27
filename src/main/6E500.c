@@ -179,7 +179,32 @@ void applyVolumeSettingsToMixer(void) {
     setMusyXVoiceTickGate(((u8 *)gs)[0x13] & 0x80);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", resetGameSettingsAndMissionStats);
+u32 getUsableRdramSize(void);
+
+void resetGameSettingsAndMissionStats(void) {
+    u8 i;
+
+    rs_memset((u8 *)&gGameSettings, 0, 0x30);
+    rs_memset((u8 *)&gMissionState, 0, 0x28);
+    rs_memset((u8 *)&missionStats, 0, 0x10);
+    gGameSettings.unlockAndSettingsFlags[1] = 0x10;
+    *(u8 *)&gGameSettings.unk2C = 0;
+    for (i = 0; i < 1; i++) {
+        gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
+    }
+    gGameSettings.unk23 = getUsableRdramSize() > 0x400000;
+    gGameSettings.unlockAndSettingsFlags[1] &= ~1;
+    if (gGameSettings.unk23) {
+        gGameSettings.unlockAndSettingsFlags[1] |= 1;
+    }
+    gGameSettings.musicVolume   = 0x7F;
+    gGameSettings.soundFxVolume = 0x7F;
+    gGameSettings.speechVolume  = 0x7F;
+    GAME_SETTING_UNSET(1, GAME_SETTINGS_MONO_STEREO);
+    GAME_SETTING_UNSET(1, GAME_SETTINGS_MUTE_SFX);
+    GAME_SETTING_UNSET(1, GAME_SETTINGS_MUTE_SPEECH);
+    GAME_SETTING_SET(1, GAME_SETTINGS_DISABLE_SUBTITLES);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/6E500", generateUnlockString);
 
