@@ -159,7 +159,7 @@ commit only that file and its report, and run the full build, the ROM hash compa
 `check_func.py --snapshot` only when no worker is running. Two extra checks for depth results:
 
 - Read the diff of anything that matched after a long struggle. Reject inline assembly other than the `sqrtfAsm`
-  helper, and reject a "match" that works by defining symbols or data in an `__asm__` block to dodge a relocation
+  and `fabsfAsm` helpers, and reject a "match" that works by defining symbols or data in an `__asm__` block to dodge a relocation
   or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
 - A draft that got worse (higher score than before, or no longer compiles when switched on) should be reverted to
   the committed version. `git diff` on the file shows it; workers are told never to leave one worse.

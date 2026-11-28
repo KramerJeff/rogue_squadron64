@@ -46,9 +46,9 @@ Rules that keep this safe:
   built into the ROM, or worse, snapshotted as the reference that every later check compares against.
 - Workers edit only their own `.c` file and their report. Headers, `Makefile`, `roguesquadron.yaml`,
   `provisional.ld`, symbol files and tools are the orchestrator's, changed only when drained.
-- The only inline assembly allowed inside a C function is the one-line `sqrtfAsm` helper described in the worker
-  brief. It is already used in `src/mission_overlay/0F09E0.c` and `src/main/4A300.c`; whether to keep it is an open
-  question for the repo owner.
+- The only inline assembly allowed inside a C function is the two one-line helpers described in the worker brief,
+  `sqrtfAsm` and `fabsfAsm`. The repo owner approved `fabsfAsm` on 2026-11-28 (first used in
+  `src/mission_overlay/0AEFF0.c`).
 
 ### Environment on Machine B
 
