@@ -62,3 +62,52 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
 - Reading the same field through a different pointer expression (`((f32 *)&s->a)[2]`) defeats CSE and brings back a
   load the target repeats.
 - `u16 f2 = flags; global |= x; flags = (f2 & m) | y;` gives the target's interleaved load/store order.
+
+## Depth pass
+
+Assigned: loadPlayerStartPosition, computeCraftSelectTurnFromInput, updateSplineCraftTransform,
+spawnSceneDebrisAndEffectCluster, tickCinematicObjectStateMachine. File ends at `OBJECT MATCH`.
+
+### Matched
+- **loadPlayerStartPosition** (230). The first `item->margin` read is `*(volatile f32 *)&item->margin`, the second
+  a plain `item->margin` into the `margin` local. A volatile load is never recorded by CSE, so the second load
+  survives, and the scheduler still hoists both loads above the stores. (Reading the second through
+  `((f32 *)&item->rangeMin)[2]`, or the first through that cast, changed nothing: CSE does not look at MEM_IN_STRUCT.)
+- **updateSplineCraftTransform** (359). The ternary `unk014 += arg1 * (unk014 < 0 ? 0.5f : 0.25f)` is really
+  `if (unk014 < 0) unk014 += arg1 * 0.5f; else unk014 += arg1 * 0.25f;`. The store then sits in each arm, CSE is
+  flushed at the join label, and the clamp reloads unk014. jump2 crossjumps the two identical
+  `mul.s/add.s/swc1` tails back into one, which is why the target looks like a ternary. A volatile read does NOT
+  work here: CSE forwards the stored value into a following volatile load of the same address.
+
+### Still drafts
+- **tickCinematicObjectStateMachine**, score 172 -> 2. Two source changes made jump2 crossjump the duplicated
+  inlined tails exactly as in the target (text and .rodata sizes now right):
+  - case 0/8 ends `goto clear;` and case 1 ends `clear: D_mission_overlay_801096B8 = 0; return 0;`;
+  - cases 2 and 5 do `if (inline(...)) goto end;` with `end: return 0;` after the `playRandomCutsceneVoiceLine`
+    call. A bare `goto` (no `v0 = 0` insn before the jump) is what lets case 2's tail match case 5's.
+  - `newHp = hp - (shielded ? 0.0f : arg1)` as a second variable fixed the hp FPR swap.
+  Left: the incoming `mtc1 a1,$f6` is scheduled after `move s1,a0` instead of before `addiu sp`. Tried
+  declaration order, statement order, an if/else for the ternary (worse, 35); one 900 s permuter run found nothing
+  better than base.
+- **computeCraftSelectTurnFromInput**, score 4, unchanged in C. See the fabsf finding below: with an asm abs.s it
+  matches. Plain-C tries: splitting the fabsf into its own statement (11), `0.0f < dist`, do-while(0) around the
+  tilt (15), manual `if (t < 0) t = -t` (13), static inline wrappers (4, 31). One 900 s permuter run: nothing
+  better than base.
+- **spawnSceneDebrisAndEffectCluster**, score 39 -> 36 (INCLUDE_RODATA D_800A55C0 must still be deleted when
+  enabling). Writing the health store as `*(f32 *)((u8 *)arg0 + 0xC0) = 0.0f` (a non-struct MEM, so it now
+  conflicts with the D_main_bss_80130B50 load in the inline and stays above it) fixed that diff. Everything left
+  is fabsf scheduling: loop `i++` going into the rand() delay slot and abs.s sinking below the next literal
+  load. Loop shape (do-while, i++ moved), args inlined into the call, split statements: no change.
+
+### Finding for the orchestrator: fabsf was probably an inline-asm abs.s
+The remaining diffs in computeCraftSelectTurnFromInput and spawnSceneDebrisAndEffectCluster are all explained if
+the original's fabsf was a volatile inline-asm `abs.s`, exactly like the sqrtfAsm case. A volatile asm is a
+scheduling barrier and reorg's stop_search_p refuses to move across it. As an experiment only (reverted, not in
+the file):
+`static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
+- computeCraftSelectTurnFromInput: MATCH (non-volatile asm: score 6).
+- spawnSceneDebrisAndEffectCluster: 36 -> 17. Loop scheduling now right; what is left is FPR allocation around the
+  asm (an extra $f26 save).
+Several other drafts carry the same "abs.s scheduled late / i++ into rand delay slot" note: 0CFB20 (score 38),
+0E5080 (45), 0E0790 (4), 0F09E0 (2), main/738F0 (5), menu_overlay/110410 (67). If the orchestrator approves a
+second allowed helper (`fabsfAsm`, same shape as sqrtfAsm), those are worth retrying with it.
