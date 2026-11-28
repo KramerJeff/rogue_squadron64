@@ -311,17 +311,13 @@ f32 *getObjectMeshTransformOrLocal(void *, u8 *);
 s16 getObjectNpcTypeId(void *);
 s32 slotDispatcherIter(u16, s32, void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcTexturedEffectUpdateWithSlotChain);
-
-#if 0
-// NON_MATCHING: score 1 - first early return emits move v0,s3 (cse of done=0) where target has move v0,zero
 s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
     struct SlotChainCtx_7CEA0 *ctx = arg0->unk4;
     struct SlotChainTmpl_7CEA0 *tmpl;
     u8 buf[0x30];
     struct SlotChainEvent_7CEA0 ev;
     f32 t;
-    s32 done;
+    char done; /* needed to match: char, not s32 */
     u16 slot;
     f32 *m;
     f32 f;
@@ -366,7 +362,6 @@ s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
     }
     return done;
 }
-#endif
 
 struct AimCtx_7CEA0 {
     u8 pad00[0x38];

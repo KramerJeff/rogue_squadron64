@@ -334,7 +334,6 @@ struct asset_load {
 
 #define LOAD_REQ(ev) ((struct asset_req *)&(ev)->msg->source)
 
-extern char zlib_version[];
 s32 inflateInit_(z_stream *, const char *, s32);
 s32 inflate(z_stream *, s32);
 s32 inflateEnd(z_stream *);
@@ -349,10 +348,9 @@ __asm__(".section .rodata\n"
         ".word 0x2F000000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/04080", processAssetLoadStep);
+// 0x80000474: "f5" and then the bytes "to create" (no terminator) up to the end of this file's rodata.
+static const char zlib_version[12] = "f5\0to create";
 
-#if 0
-// NON_MATCHING: score 17 - regalloc: missing copy (subu v0; move v1,v0) for skip-outDone in the 0x2000 skip path, rest identical
 s32 processAssetLoadStep(u8 *arg0) {
     u32 n;
     struct D_80110A80_entry *tbl;
@@ -529,13 +527,13 @@ s32 processAssetLoadStep(u8 *arg0) {
     if ((u8)pollDmaSlotStep(ev->slot) != 1) {
         return 0;
     }
-    f = (ev->flags & 0x7FFF) | 0x2000;
+    n = 0x7FFF; /* needed to match: mask through n */
+    f = (ev->flags & n) | 0x2000;
 set_flags:
     ev->flags = f;
 done:
     return 0;
 }
-#endif
 
 s32 processAssetLoadStep(u8 *);
 

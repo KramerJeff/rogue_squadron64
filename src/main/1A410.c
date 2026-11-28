@@ -447,19 +447,17 @@ void setPostSwapPendingFlags(void) {
     D_main_bss_8011A8C9 = 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", waitForPostSwapAck);
-
-#if 0
-// NON_MATCHING: score 4 - regalloc: s0/s1 swapped between the q pointer and the hoisted constant 1
 void waitForPostSwapAck(void) {
     u8 *q;
+    s32 one; /* needed to match: one shared pseudo for the constant 1 */
     u8 *p = &D_main_bss_8011A8C9;
 
     if (*p != 0) {
         if (D_main_bss_8011A8C8 != 0) {
-            q = p - 1;
+            one = 1;
+            q = p - one;
             do {
-                D_main_80037808 = 1;
+                D_main_80037808 = one;
                 osRecvMesg(&D_main_bss_80128CF0, NULL, 1);
                 D_main_80037808 = 0;
                 osYieldThread();
@@ -468,7 +466,6 @@ void waitForPostSwapAck(void) {
         D_main_bss_8011A8C9 = 0;
     }
 }
-#endif
 
 void clearPostSwapPendingFlags(void) {
     D_main_bss_8011A8C8 = 0;

@@ -688,24 +688,24 @@ struct TextOverlayDims {
     s32 unk14;
 };
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", updateTextOverlayLookupEntry);
-
-#if 0
-// NON_MATCHING: score 29 - scheduling/regalloc only: target stores D_860/D_85C early, loads arg2*30 literal before 0.5 (rodata order), a1/a3 vs t1/a1; insensitive to statement order, volatile, inline helper
 void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOverlayDims *arg1, f32 arg2) {
     struct ui_element *temp_s0;
+    f32 halfY;
+    f32 scaleX;
 
     if (D_menu_overlay_800CC85C == NULL) {
         temp_s0 = D_menu_overlay_800CC864->unk0C;
-        temp_s0->width_scale = (f32) arg1->unk10 * 0.015625f;
+        scaleX = 0.015625f; /* needed to match: literal through a local */
+        temp_s0->width_scale = (f32) arg1->unk10 * scaleX;
         D_menu_overlay_800CC860 = 0;
         D_menu_overlay_800CC85C = D_menu_overlay_800CC864;
         temp_s0->height_scale = (f32) arg1->unk14 * 0.0625f;
         temp_s0->xpos = -((f32) arg1->unk10 * 0.5f);
         D_menu_overlay_800CE6F4 = arg2 * 30.0f;
+        halfY = (f32) arg1->unk14 * 0.5f; /* needed to match: computed before the -100 store */
         temp_s0->zero = -100.0f;
         temp_s0->flags |= 0x02400003;
-        temp_s0->ypos = -((f32) arg1->unk14 * 0.5f);
+        temp_s0->ypos = -halfY;
         insertLookupEntry(arg0, (struct ui_element_mk2 *) temp_s0, 0U);
         setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
     }
@@ -713,7 +713,6 @@ void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOve
         beginSceneRenderFrame(8);
     }
 }
-#endif
 
 // arg1 is unused, so its exact type is honestly immaterial
 // Based on the usage of this fuction arg1 a `???`

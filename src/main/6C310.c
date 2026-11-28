@@ -317,22 +317,20 @@ void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, stru
     g[7][1] = wrapAngleToCyclicRange(pos[0] + g[7][0], pos[2] + g[7][2], D_main_bss_80138058, NULL) - pos[1];
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", allocateAndInitCraftNpcContext);
-
-#if 0
-// NON_MATCHING: score 8 - rodata-blocked (2.0f/1.0f/0.5f = D_main_8003C97C/80/84); also addiu a0,s1,0x6C scheduled 3 insns early
 struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     struct CraftNpcCtx *ctx;
     u16 *tbl;
     u16 tex;
+    s32 zero;
 
     ctx = rs_malloc(sizeof(struct CraftNpcCtx), 0);
     loadCraftShadowTextures(type & 0xF);
     tbl = D_main_bss_8013A528;
     tex = tbl[type & 0xF];
+    zero = ctx->unk24 = ctx->unk28 = ctx->unk2C = 0; /* needed to match: chain stored before unk80 */
     ctx->unk80 = 9;
     ctx->unk8C = &ctx->unkC8;
-    ctx->unk20 = ctx->unk24 = ctx->unk28 = ctx->unk2C = 0;
+    ctx->unk20 = zero;
     ctx->unk30 = &ctx->unk6C;
     ctx->unk34 = 0;
     ctx->unk6C = ctx->unk70 = 0;
@@ -362,7 +360,6 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     ctx->unk10 = 0.5f;
     return ctx;
 }
-#endif
 
 void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBasis *path, struct CraftNpcCtx *ctx) {
     f32 pos[3];

@@ -217,20 +217,20 @@ static inline s32 findSpeechVoiceSlotByHandleView(s32 handle) {
     return -1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", isVoiceHandleActive);
-
-#if 0
-// NON_MATCHING: score 16 - regalloc: target copies handle a0->a1 and uses a0 for loop index/result; same shape as getVoicePlaybackProgressByKey
 u8 isVoiceHandleActive(s32 handle) {
     if (speechFileLoaded) {
-        handle = findSpeechVoiceSlotByHandleView(handle);
+        /* needed to match: both arms make the same call, which moves handle out of a0 */
+        if (speechFileLoaded) {
+            handle = findSpeechVoiceSlotByHandleView(handle);
+        } else {
+            handle = findSpeechVoiceSlotByHandleView(handle);
+        }
         if (handle != -1) {
             return D_speechSlotsVol[handle].unk0 != 0;
         }
     }
     return 0;
 }
-#endif
 
 extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154621[];
 extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154622[];
