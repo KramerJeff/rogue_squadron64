@@ -15,10 +15,7 @@
 #include "main/67690.h"
 #include "main/6C310.h"
 #include "main/84830.h"
-// the header declares extractTextBeforeFmtChar as returning void; it returns the buffer (see menu_overlay/115E00.c)
-#define extractTextBeforeFmtChar extractTextBeforeFmtChar_hdr
 #include "menu_overlay/110410.h"
-#undef extractTextBeforeFmtChar
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/12CA40.h"
 
