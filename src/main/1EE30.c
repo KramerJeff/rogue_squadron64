@@ -6,7 +6,28 @@
 #include "main/01720.h"
 #include "main/02420.h"
 #include "main/08510.h"
+// 1EE30.h declares findMatchingTextureRecursive as returning void, but it returns u16
+#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr
 #include "main/1EE30.h"
+#undef findMatchingTextureRecursive
+
+struct TexBytes4 {
+    u8 b[4];
+};
+
+struct TextureDescriptor {
+    u16 id;                  /* 0x00 */
+    u8  ownsData;            /* 0x02 */
+    u8  pad03;               /* 0x03 */
+    u16 format;              /* 0x04 */
+    struct TexBytes4 unk06;  /* 0x06 */
+    u8  pad0A[2];            /* 0x0A */
+    u32 size;                /* 0x0C */
+    u8 *data;                /* 0x10 */
+}; // size 0x14
+
+u16 *packTlutEntriesRgba5551(u16 *, u16, u8 *, s16, u8 *);
+u8 *parseImageFile(u8 *, u16, u16, u16, u8, u8 *, void *);
 
 u16 D_main_bss_80128EF0;
 u16 bass_pad0_1EE30;
@@ -41,13 +62,141 @@ void destroyTextureLUTs(void) {
     rs_free(D_main_bss_80128EFC);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", packTlutEntriesRgba5551);
+u16 *packTlutEntriesRgba5551(u16 *dst, u16 flags, u8 *src, s16 count, u8 *trans) {
+    s16 i;
+    u8 r, g, b;
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", allocTextureTlutBlock);
+    if (flags & 0x8000) {
+        for (i = 0; i < count; i++, dst++, src += 4) {
+            if (src[3] != 0) {
+                *dst = GPACK_RGBA5551(src[0], src[1], src[2], 1);
+            } else {
+                *dst = GPACK_RGBA5551(src[0], src[1], src[2], 0);
+            }
+        }
+    } else if (flags & 0x4000) {
+        r = trans[0];
+        g = trans[1];
+        b = trans[2];
+        for (i = 0; i < count; i++, dst++, src += 3) {
+            if (r != src[0] || g != src[1] || b != src[2]) {
+                *dst = GPACK_RGBA5551(src[0], src[1], src[2], 1);
+            } else {
+                *dst = GPACK_RGBA5551(src[0], src[1], src[2], 0);
+            }
+        }
+    } else {
+        for (i = 0; i < count; i++, dst++, src += 3) {
+            *dst = GPACK_RGBA5551(src[0], src[1], src[2], 1);
+        }
+    }
+    return dst;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", freeTextureTlutBlock);
+inline u16 allocTextureTlutBlock(u16 slot, u8 *src, u16 flags, u8 *trans) {
+    u16 size;
+
+    switch (flags & 0xF) {
+        case 0:
+            size = 0x10;
+            break;
+        case 1:
+            size = 0x100;
+            break;
+        default:
+            return 0xFFFF;
+    }
+    if (((u32)src & 0xFF000000) != 0x80000000) {
+        return (u32)src;
+    }
+    if (slot == 0xFFFF) {
+        for (slot = 0; slot < D_main_bss_80128F04; slot++) {
+            if (D_main_bss_80128EFC[slot] == NULL) {
+                break;
+            }
+        }
+        if (slot == D_main_bss_80128F04) {
+            return 0xFFFF;
+        }
+        D_main_bss_8011A7D0 -= size * 2;
+        D_main_bss_80128EFC[slot] = (u16 *)D_main_bss_8011A7D0;
+        packTlutEntriesRgba5551((u16 *)D_main_bss_8011A7D0, flags, src, size, trans);
+    } else {
+        packTlutEntriesRgba5551(D_main_bss_80128EFC[slot], flags, src, size, trans);
+    }
+    return slot;
+}
+
+void freeTextureTlutBlock(u16 arg0, u16 arg1) {
+    u32 size;
+    u16 *base;
+    u32 *src;
+    u32 *dst;
+    u16 i;
+
+    size = 0x100;
+    if ((arg1 & 0x3F) == 1) {
+        size = 0x10;
+    }
+    base = D_main_bss_80128EFC[arg0];
+    src = (u32 *)base;
+    dst = (u32 *)(base + size);
+    while ((u8 *)src != D_main_bss_8011A7D0) {
+        src--;
+        dst--;
+        *dst = *src;
+    }
+    D_main_bss_80128EFC[arg0] = NULL;
+    D_main_bss_8011A7D0 += size * 2;
+    for (i = 0; i < D_main_bss_80128F04; i++) {
+        if (D_main_bss_80128EFC[i] != NULL && D_main_bss_80128EFC[i] < base) {
+            D_main_bss_80128EFC[i] += size;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/1EE30", freeTextureDataSlot);
+#if 0
+// NON_MATCHING: score 6 - regalloc in word-copy loop: target keeps data in a1 and copies dst->v1, n->a1 (tests n); here data lands in a3 and blez tests len
+void freeTextureDataSlot(u16 arg0) {
+    s32 len;
+    u32 *data;
+    u32 *src;
+    u32 *dst;
+    s32 n;
+    s32 i;
+    u16 tlut;
+
+    unlinkTextureMaterialList(arg0);
+    src = (u32 *)(D_main_bss_80128F08[arg0].texture_data + D_main_bss_80128F08[arg0].texture_size);
+    data = (u32 *)D_main_bss_80128F08[arg0].texture_data;
+    len = D_main_bss_8011A7D8 - (u8 *)src;
+    D_main_bss_80128F08[arg0].unk00 = 0;
+    if (len != 0) {
+        n = len;
+        dst = data;
+        while (n > 0) {
+            *dst++ = *src++;
+            n -= 4;
+        }
+    }
+    D_main_bss_8011A7D8 = D_main_bss_80128F08[arg0].texture_data + len;
+    for (i = 0; i < D_main_bss_80128EF0; i++) {
+        if (D_main_bss_80128F08[i].unk00 != 0 && D_main_bss_80128F08[i].texture_data > D_main_bss_80128F08[arg0].texture_data) {
+            D_main_bss_80128F08[i].texture_data -= D_main_bss_80128F08[arg0].texture_size;
+        }
+    }
+    tlut = D_main_bss_80128F08[arg0].unk0E;
+    if (tlut != 0xFFFF) {
+        for (i = 0; i < D_main_bss_80128EF0; i++) {
+            if (D_main_bss_80128F08[i].unk00 != 0 && D_main_bss_80128F08[i].unk0E == tlut) {
+                return;
+            }
+        }
+        freeTextureTlutBlock(tlut, D_main_bss_80128F08[i].unk00);
+    }
+}
+#endif
 
 u16 decodeRdpFormatFlags(u16 arg0) {
     u32 ret;
@@ -161,11 +310,161 @@ u16 decodeRdpSizeFlags(u16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/1EE30", parseImageFile);
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", loadTextureToMemory);
+u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt, u8 one, u8 lod, u16 slot,
+                        struct rgba *trans, char *name) {
+    u8 *dst;
+    s32 i;
+    u8 *next;
+
+    if (slot == 0xFFFF) {
+        for (i = 0; i < D_main_bss_80128EF0; i++) {
+            if (D_main_bss_80128F08[i].unk00 != 0 &&
+                rs_strncmp(D_main_bss_80128F08[i].texture_name, (u8 *)name, 16) == 0) {
+                return i;
+            }
+        }
+        for (i = 0; i < D_main_bss_80128EF0; i++) {
+            if (D_main_bss_80128F08[i].unk00 == 0) {
+                break;
+            }
+        }
+        dst = D_main_bss_8011A7D8;
+    } else {
+        i = slot;
+        dst = D_main_bss_80128F08[slot].texture_data;
+    }
+    if (i != D_main_bss_80128EF0) {
+    rs_strncpy(D_main_bss_80128F08[i].texture_name, (u8 *)name, 16);
+    D_main_bss_80128F08[i].unk02 = one;
+    D_main_bss_80128F08[i].unk00 = decodeRdpSizeFlags(fmt);
+    D_main_bss_80128F08[i].width = width;
+    D_main_bss_80128F08[i].height = height;
+    D_main_bss_80128F08[i].texture_data = dst;
+    D_main_bss_80128F08[i].unk03 = lod;
+    if (trans != NULL) {
+        *(struct TexBytes4 *)&D_main_bss_80128F08[i].unk04 = *(struct TexBytes4 *)trans;
+    }
+    next = parseImageFile(dst, fmt, width, height, one, pixels, trans);
+    if (fmt & 0x800) {
+        next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
+    } else if (fmt & 0x400) {
+        next = parseImageFile(next, 5, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
+    }
+    dst = (u8 *)(((u32)next + 15) & ~15);
+    if (fmt & 0x20) {
+        switch (fmt & 0xF) {
+            case 0:
+                dst += 0x20;
+                break;
+            case 1:
+                dst += 0x200;
+                break;
+        }
+    }
+    D_main_bss_80128F08[i].texture_size = dst - D_main_bss_80128F08[i].texture_data;
+    if (slot == 0xFFFF) {
+        D_main_bss_8011A7D8 = dst;
+        D_main_bss_80128F08[i].unk0E = allocTextureTlutBlock(0xFFFF, plte, fmt, (u8 *)trans);
+    } else {
+        allocTextureTlutBlock(D_main_bss_80128F08[i].unk0E, plte, fmt, (u8 *)trans);
+    }
+    return i;
+    }
+    return 0xFFFF;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/1EE30", loadTextureTile);
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", emitMaterialRenderStateDL);
+extern Gfx *D_main_bss_801163D4;
+extern u8 D_main_bss_801143A8;
+extern u8 D_main_bss_8011A908;
+extern u8 D_main_80038860[];
+extern Gfx D_main_80037860[];
+Gfx *loadTextureTile(Gfx *, struct D_main_bss_80128F08 *, u8, u8, s32, u16 *, u8 **);
+
+#define CHECK_DL_SPACE(g)                   \
+    if ((g) >= D_main_bss_801163D4) {       \
+        gSPLine3D((g), 0, 0, 0);            \
+        (g) = allocateDisplayListBuffer();  \
+    }
+
+Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
+    struct D_main_bss_80128F08 *tex;
+    u32 mode;
+    u16 tmem;
+    u8 *data;
+    u8 rm;
+
+    tex = &D_main_bss_80128F08[idx];
+    tmem = 0;
+    data = tex->texture_data;
+    gfx = loadTextureTile(gfx, tex, 0, 0, 1, &tmem, &data);
+    if (tex->unk00 & 0x1C00) {
+        gfx = loadTextureTile(gfx, tex, tex->unk03, 1, 0, &tmem, &data);
+    }
+    CHECK_DL_SPACE(gfx);
+    if (tex->unk02 >= 2) {
+        gDPSetTextureLOD(gfx++, G_TL_LOD);
+        mode = 4;
+    } else {
+        gDPSetTextureLOD(gfx++, G_TL_TILE);
+        mode = 0;
+    }
+    if (key & 1) {
+        mode |= 1;
+    }
+    if (tex->unk00 & 0xA000) {
+        mode |= 2;
+    }
+    if (tex->unk00 & 0xC00) {
+        mode |= 0x12;
+    }
+    if (key & 2) {
+        mode |= 8;
+    }
+    if (key & 4) {
+        mode |= 0x100;
+    }
+    CHECK_DL_SPACE(gfx);
+    if (tex->unk00 & 0x4000) {
+        gDPSetAlphaCompare(gfx++, G_AC_THRESHOLD);
+        D_main_bss_801143A8 = 1;
+        mode |= 0x40;
+    } else {
+        gDPSetAlphaCompare(gfx++, G_AC_NONE);
+        D_main_bss_801143A8 = 0;
+    }
+    *out = rm = D_main_80038860[mode & 0x7F];
+    if (D_main_bss_8011A908 & 0x80) {
+        mode |= 0x80;
+    } else {
+        D_main_bss_8011A908 = rm;
+        if ((rm & 0x7F) != 2) {
+            if (tex->unk00 & 0x1C00) {
+                mode |= 0x80;
+                D_main_bss_8011A908 = 2;
+                *out = 2;
+            }
+        } else {
+            mode |= 0x80;
+        }
+    }
+    CHECK_DL_SPACE(gfx);
+    *gfx++ = D_main_80037860[(u16)mode];
+    CHECK_DL_SPACE(gfx);
+    gSPTexture(gfx++, 0, 0, tex->unk02 - 1, 0, G_ON);
+    if (gfx + 2 >= D_main_bss_801163D4) {
+        gSPLine3D(gfx, 0, 0, 0);
+        gfx = allocateDisplayListBuffer();
+    }
+    gfx->words.w0 = 0x03820000;
+    gfx->words.w1 = 0;
+    ((u32 *)gfx)[2] = ((((u32)((tex->width - 1) << 9)) >> 16) << 16) | (((u32)((tex->height - 1) << 9)) >> 16);
+    ((u32 *)gfx)[3] = ((((u32)((tex->width - 1) << 9)) >> 16) << 16) | (((u32)((tex->height - 1) << 9)) >> 16);
+    ((u32 *)gfx)[4] = (((tex->width - 1) << 9) << 16) | (((tex->height - 1) << 9) & 0xFFFF);
+    ((u32 *)gfx)[5] = (((tex->width - 1) << 9) << 16) | (((tex->height - 1) << 9) & 0xFFFF);
+    return gfx + 3;
+}
 
 void resetMaterialPool(void) {
     u32 var_a0;
@@ -269,7 +568,26 @@ void tickTextureMaterialExpiry(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", resetMaterialExpiryById);
+extern struct DisplayListBuffer **D_main_bss_801163FC;
+extern struct DisplayListBuffer *D_main_bss_801163C8[];
+extern u8 D_main_bss_8011A899;
+
+inline struct MaterialPoolEntry *resetMaterialExpiryById(u16 arg0, u32 arg1) {
+    struct MaterialPoolEntry *var_v1;
+
+    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A899]) {
+        for (var_v1 = D_main_bss_80128F00[arg0]; var_v1 != NULL; var_v1 = var_v1->next) {
+            if (var_v1->unk10 == (arg1 & 7)) {
+                if ((((var_v1->unk0C & 0x7F) == 2) && (D_main_bss_8011A908 & 0x80)) ||
+                    ((var_v1->unk0C == var_v1->unk0E) && !(D_main_bss_8011A908 & 0x80))) {
+                    var_v1->unk08 = 0;
+                    return var_v1;
+                }
+            }
+        }
+    }
+    return NULL;
+}
 
 struct DisplayListBuffer *findAndUnlinkSmallestEntry(void) {
     u32 var_a3;
@@ -307,7 +625,7 @@ struct DisplayListBuffer *findAndUnlinkSmallestEntry(void) {
     }
 }
 
-struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 arg0) {
+inline struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 arg0) {
     struct MaterialPoolEntry *temp_a1;
 
     temp_a1 = D_main_bss_80128EF8;
@@ -325,9 +643,78 @@ struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 arg0) {
     return temp_a1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", allocOrEvictMaterialNode);
+extern struct DisplayListBuffer **D_main_bss_8011A7DC;
+extern struct DisplayListBuffer *D_main_bss_8011A7E0[];
+Gfx *emitMaterialRenderStateDL(Gfx *, u16, u32, u8 *);
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", findOrCreateMaterial);
+Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
+    struct DisplayListBuffer *tail;
+    u8 state;
+    struct MaterialPoolEntry *node;
+    Gfx *savedEnd;
+    Gfx *dl;
+    Gfx *g;
+    u32 *w;
+
+    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A899]) {
+        node = popMaterialNodeIntoBucket(id);
+        if (node == NULL) {
+            struct DisplayListBuffer *evicted = findAndUnlinkSmallestEntry();
+            if (evicted != NULL) {
+                heapFreeListInsert(evicted);
+                node = popMaterialNodeIntoBucket(id);
+            }
+        }
+        if (node != NULL) {
+            savedEnd = D_main_bss_801163D4;
+            D_main_bss_801163FC = &node->unk14;
+            node->unk14 = NULL;
+            D_main_bss_8011A7DC = &tail;
+            dl = allocateDisplayListBuffer();
+            g = emitMaterialRenderStateDL(dl, id, key, &node->unk0E);
+            if (g >= D_main_bss_801163D4) {
+                gSPLine3D(g, 0, 0, 0);
+                g = allocateDisplayListBuffer();
+            }
+            w = (u32 *)g;
+            *w++ = 0xB8000000;
+            *w = 0;
+            D_main_bss_801163D4 = savedEnd;
+            D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+            D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+            node->unk0C = D_main_bss_8011A908;
+            node->unk0D = D_main_bss_801143A8;
+            node->unk08 = 0;
+            node->unk0A = id;
+            node->unk10 = key & 7;
+            if (gfx >= D_main_bss_801163D4) {
+                gSPLine3D(gfx, 0, 0, 0);
+                gfx = allocateDisplayListBuffer();
+            }
+            gSPDisplayList(gfx++, dl - 1);
+            return gfx;
+        }
+    }
+    return emitMaterialRenderStateDL(gfx, id, key, &state);
+}
+
+Gfx *findOrCreateMaterial(Gfx *gfx, u16 id, u32 key) {
+    struct MaterialPoolEntry *mat;
+
+    mat = resetMaterialExpiryById(id, key);
+    if (mat == NULL) {
+        gfx = allocOrEvictMaterialNode(gfx, id, key);
+    } else {
+        if (gfx >= D_main_bss_801163D4) {
+            gSPLine3D(gfx, 0, 0, 0);
+            gfx = allocateDisplayListBuffer();
+        }
+        gSPDisplayList(gfx++, (Gfx *)mat->unk14 - 1);
+        D_main_bss_8011A908 = mat->unk0C;
+        D_main_bss_801143A8 = mat->unk0D;
+    }
+    return gfx;
+}
 
 u16 getTextureLUTFieldAt8(u16 arg0) {
     return D_main_bss_80128F08[arg0].width;
@@ -337,11 +724,11 @@ u16 getTextureLUTFieldAtA(u16 arg0) {
     return D_main_bss_80128F08[arg0].height;
 }
 
-#if 0
 s32 releaseTextureLutEntry(u16 arg0) {
     u16 var_a1;
     u16 temp_a0_2;
     u16 temp_v0_2;
+    s32 ret;
 
     if (arg0 != 0) {
         temp_v0_2 = D_main_bss_8011A444[arg0].material_type;
@@ -353,15 +740,17 @@ s32 releaseTextureLutEntry(u16 arg0) {
                     if (!((D_main_bss_8011A444[var_a1].material_type == 0) || (D_main_bss_8011A444[var_a1].D_80128F08_index != temp_a0_2))) return 1;
                 }
                 freeTextureDataSlot(temp_a0_2);
+                return 1;
             }
-            return 1;
+            ret = 1;
+        } else {
+            ret = 0;
         }
+    } else {
+        ret = 0;
     }
-    return 0;
+    return ret;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", releaseTextureLutEntry);
-#endif
 
 s32 initTextureMaterialPools(void) {
     s32 var_v1;
@@ -404,7 +793,53 @@ s32 getTextureDimsBySlot(u16 arg0, u16 *arg1, u16 *arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", parseHmtMaterials);
+struct MaterialParams {
+    f32 misc_float;
+    f32 one;
+    u32 zero;
+    u8  alwaysa;
+    u8  pad[3];
+}; // size 0x10
+
+extern f32 D_main_800009F0; // 1.0f in this file's .rodata
+extern struct MaterialParams *D_main_bss_801163B4;
+extern u8 *D_main_bss_801143AC;
+u16 loadTextureToMemory(void *, void *, u16, u16, u16, u8, u8, u16, struct rgba *, char *);
+
+u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3, u8 arg4) {
+    u16 texIndex;
+
+    if ((slot != D_main_bss_8011A8B4) & (slot != 0xFFFF)) {
+        if (arg3 != 0) {
+            mat->misc_float = D_main_800009F0;
+            mat->one = D_main_800009F0;
+            mat->zero = 0;
+            mat->alwaysa = 0;
+            mat->material_type = 2;
+        }
+        if (tex != NULL) {
+            texIndex = loadTextureToMemory(tex->pixel_offsets, tex->plte_offset, tex->width, tex->height,
+                                           tex->flags_type, tex->one, tex->bit_depth,
+                                           arg4 ? D_main_bss_8011A444[slot].D_80128F08_index : 0xFFFF,
+                                           &tex->transparency_color, tex->texture_name_offset);
+            if (texIndex == 0xFFFF) {
+                return 0xFFFF;
+            }
+            mat->texture_index = texIndex;
+            mat->material_type |= 1;
+        }
+        if (D_main_bss_801163B4 != NULL) {
+            D_main_bss_801163B4[slot] = *(struct MaterialParams *)&mat->misc_float;
+        }
+        if (D_main_bss_801143AC != NULL) {
+            rs_strncpy(D_main_bss_801143AC + slot * 16, (u8 *)mat->material_name, 16);
+        }
+        D_main_bss_8011A444[slot].material_type = mat->material_type;
+        D_main_bss_8011A444[slot].D_80128F08_index = mat->texture_index;
+        return slot;
+    }
+    return 0xFFFF;
+}
 
 u16 registerHmtTextureInTable(struct material_entry *arg0, struct texture_entry *arg1, u8 arg2) {
     s32 var_a0;
@@ -417,17 +852,157 @@ u16 registerHmtTextureInTable(struct material_entry *arg0, struct texture_entry 
     return parseHmtMaterials(var_a0, arg0, arg1, arg2, 0U);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", findMatchingTextureRecursive);
+struct TexDims {
+    s16 width;
+    s16 height;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", findTextureByName);
+u16 findMatchingTextureRecursive(u16 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3) {
+    struct TexDims dims;
+    u16 type;
+    u16 w, h;
+    u32 fmt;
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", copyTextureDescriptorWithData);
+    type = D_main_bss_8011A444[slot].material_type;
+    if (type == 0) {
+        return 0xFFFF;
+    }
+    if (type & 1) {
+        if (tex != NULL) {
+            w = D_main_bss_80128F08[D_main_bss_8011A444[slot].D_80128F08_index].width;
+            h = D_main_bss_80128F08[D_main_bss_8011A444[slot].D_80128F08_index].height;
+            dims.width = w;
+            dims.height = h;
+            if (dims.width == (s16)tex->width && dims.height == (s16)tex->height) {
+                fmt = tex->flags_type;
+                if (fmt == decodeRdpFormatFlags(D_main_bss_80128F08[D_main_bss_8011A444[slot].D_80128F08_index].unk00)) {
+                    return parseHmtMaterials(slot, mat, tex, arg3, 1);
+                }
+            }
+        }
+    } else if (tex == NULL) {
+        return parseHmtMaterials(slot, mat, tex, arg3, 0);
+    }
+    if ((u8)releaseTextureLutEntry(slot) == 0) {
+        return 0xFFFF;
+    }
+    return parseHmtMaterials(slot, mat, tex, arg3, 0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", fillTextureDescriptorNoCopy);
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", loadAndDecodeTexture);
+u16 findTextureByName(char *arg0) {
+    u16 i;
+    u16 type;
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", uploadTextureDescriptorData);
+    for (i = 0; i < D_main_bss_8011A8B4; i++) {
+        type = D_main_bss_8011A444[i].material_type;
+        if (type != 0) {
+            if (D_main_bss_801143AC != NULL) {
+                if (type & 2) {
+                    if (rs_strncmp(D_main_bss_801143AC + i * 16, (u8 *)arg0, 16) == 0) {
+                        return i;
+                    }
+                } else {
+                    if (rs_strncmp(D_main_bss_80128F08[D_main_bss_8011A444[i].D_80128F08_index].texture_name, (u8 *)arg0, 16) == 0) {
+                        return i;
+                    }
+                }
+            } else if (type & 1) {
+                if (rs_strncmp(D_main_bss_80128F08[D_main_bss_8011A444[i].D_80128F08_index].texture_name, (u8 *)arg0, 16) == 0) {
+                    return i;
+                }
+            }
+        }
+    }
+    return 0xFFFF;
+}
+
+s32 copyTextureDescriptorWithData(u16 arg0, struct TextureDescriptor *arg1, u8 **arg2) {
+    u16 idx;
+
+    if (D_main_bss_8011A444[arg0].material_type & 1) {
+        idx = D_main_bss_8011A444[arg0].D_80128F08_index;
+        arg1->id = arg0;
+        arg1->size = D_main_bss_80128F08[idx].texture_size;
+        arg1->data = D_main_bss_80128F08[idx].texture_data;
+        arg1->unk06 = *(struct TexBytes4 *)&D_main_bss_80128F08[idx].unk04;
+        arg1->format = decodeRdpFormatFlags(D_main_bss_80128F08[idx].unk00);
+        if (*arg2 == NULL) {
+            *arg2 = rs_malloc(arg1->size, 0);
+            if (*arg2 == NULL) {
+                return 0;
+            }
+            arg1->ownsData = 1;
+        } else {
+            arg1->ownsData = 0;
+        }
+        memcpy(arg2, arg1->data, arg1->size);
+        return 1;
+    }
+    return 0;
+}
+
+s32 fillTextureDescriptorNoCopy(u16 arg0, struct TextureDescriptor *arg1) {
+    u16 idx;
+
+    if (D_main_bss_8011A444[arg0].material_type & 1) {
+        idx = D_main_bss_8011A444[arg0].D_80128F08_index;
+        arg1->id = arg0;
+        arg1->size = D_main_bss_80128F08[idx].texture_size;
+        arg1->data = D_main_bss_80128F08[idx].texture_data;
+        arg1->unk06 = *(struct TexBytes4 *)&D_main_bss_80128F08[idx].unk04;
+        arg1->format = decodeRdpFormatFlags(D_main_bss_80128F08[idx].unk00);
+        arg1->ownsData = 0;
+        return 1;
+    }
+    return 0;
+}
+
+
+s32 loadAndDecodeTexture(struct TextureDescriptor *desc, u8 **buf, u8 *arg2, u8 *pal) {
+    u16 fmt;
+    s16 idx;
+    u16 width;
+    u16 height;
+    u8 lod;
+    u8 *next;
+    u8 *data;
+
+    if (*buf == NULL) {
+        *buf = rs_malloc(desc->size, 0);
+        if (*buf == NULL) {
+            return 0;
+        }
+        desc->ownsData = 1;
+    } else {
+        desc->ownsData = 0;
+    }
+    idx = D_main_bss_8011A444[desc->id].D_80128F08_index;
+    data = *buf;
+    fmt = desc->format;
+    lod = D_main_bss_80128F08[idx].unk03;
+    width = D_main_bss_80128F08[idx].width;
+    height = D_main_bss_80128F08[idx].height;
+    next = parseImageFile(data, fmt, width, height, D_main_bss_80128F08[idx].unk02, arg2, &desc->unk06);
+    if (fmt & 0x800) {
+        parseImageFile(next, 4, width >> lod, height >> lod, 1, arg2 + 4, NULL);
+    } else if (fmt & 0x400) {
+        parseImageFile(next, 5, width >> lod, height >> lod, 1, arg2 + 4, NULL);
+    }
+    allocTextureTlutBlock(D_main_bss_80128F08[idx].unk0E, pal, desc->format, (u8 *)&desc->unk06);
+    return 1;
+}
+
+s32 uploadTextureDescriptorData(struct TextureDescriptor *arg0, u8 *arg1) {
+    if (D_main_bss_8011A444[arg0->id].material_type & 1) {
+        memcpy(arg0->data, arg1, arg0->size);
+        if (arg0->ownsData & 1) {
+            rs_free(arg1);
+        }
+        return 1;
+    }
+    return 0;
+}
 
 u8 *getTextureDataByMaterialId(u16 arg0) {
     return D_main_bss_80128F08[D_main_bss_8011A444[arg0].D_80128F08_index].texture_data;
@@ -453,11 +1028,48 @@ u16 getTextureAttrBySlot(u16 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", texPackTlutAtAllocSlot);
+u16 texPackTlutAtAllocSlot(u8 *src, u8 fmt, u8 alpha, u8 *trans) {
+    u16 flags;
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", texPackTlutSlotOrAlloc);
+    flags = fmt != 0x10;
+    if (trans != NULL) {
+        flags |= 0x4000;
+    }
+    if (alpha != 0) {
+        flags |= 0x8000;
+    }
+    return allocTextureTlutBlock(0xFFFF, src, flags, trans);
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", texPackTlutAtIndex);
+u16 texPackTlutSlotOrAlloc(u16 slot, u8 *src, u8 fmt, u8 alpha, u8 *trans) {
+    u16 flags;
+
+    flags = fmt != 0x10;
+    if (trans != NULL) {
+        flags |= 0x4000;
+    }
+    if (alpha != 0) {
+        flags |= 0x8000;
+    }
+    return allocTextureTlutBlock(slot, src, flags, trans);
+}
+
+s32 texPackTlutAtIndex(u16 arg0, u8 *arg1, u8 arg2, u8 arg3, u8 arg4, u8 *arg5) {
+    u8 *src;
+    u16 flags;
+    u16 t;
+
+    t = (arg5 != NULL) ? 0x4000 : 0;
+    flags = t;
+    if (arg4 != 0) {
+        src = arg1 + arg2 * 4;
+        flags = t | 0x8000;
+    } else {
+        src = arg1 + arg2 * 3;
+    }
+    packTlutEntriesRgba5551(&D_main_bss_80128EFC[arg0][arg2], flags, src, arg3, arg5);
+    return 1;
+}
 
 s32 unpackTlutToRgbaBytes(u16 arg0, u8 *arg1, u8 arg2, u8 arg3, u8 arg4) {
     s32 var_a2;

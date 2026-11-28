@@ -5,7 +5,41 @@
 
 INCLUDE_ASM("asm/nonmatchings/main/79E80", heavyMechSubEffectNpcHandler);
 
-INCLUDE_ASM("asm/nonmatchings/main/79E80", concatChildTransformAlongChain);
+struct UnkChainNode {
+    u8 pad00[8];
+    struct UnkChainNode *next;
+    u8 pad0C[0x10];
+    f32 mtx[12];
+};
+void zmemcpy(u8 *, u8 *, u32);
+void mat3x4Multiply(f32 *, f32 *, f32 *);
+
+void concatChildTransformAlongChain(struct UnkChainNode *arg0, f32 *arg1) {
+    f32 tmp[2][12];
+    f32 *base;
+    s32 n = 0;
+    f32 *src;
+    f32 *dst;
+    f32 *prev;
+
+    if (arg0->next == NULL) {
+        zmemcpy((u8 *)arg1, (u8 *)arg0->mtx, 0x30);
+        return;
+    }
+    src = arg0->mtx;
+    for (arg0 = arg0->next; arg0 != NULL; arg0 = arg0->next) {
+        base = tmp[0];
+        dst = arg1;
+        prev = src;
+        if (arg0->next != NULL) {
+            n++;
+            src = base + ((n & 1) * 12);
+            dst = src;
+        }
+        mat3x4Multiply(arg0->mtx, prev, dst);
+        src = dst;
+    }
+}
 
 void loadSfxAsset(void);
 void initWaterSprayParticles(void);

@@ -1,6 +1,8 @@
 PYTHON := python3
 
-LDSCRIPT := roguesquadron.ld
+# provisional.ld is the hand-maintained linker script. roguesquadron.ld is regenerated
+# by splat on every split and loses the hand-added overlay symbols (e.g. *_BASEROM_START).
+LDSCRIPT := provisional.ld
 
 TOOLSDIR := ./tools
 
@@ -11,6 +13,7 @@ CPP     := $(CROSS)cpp
 OBJCOPY := $(CROSS)objcopy
 
 WIBO := ./tools/wibo-x86_64
+WIBO_VERSION := 1.2.0
 MODERNASN := $(PYTHON) $(TOOLSDIR)/modern-asn64.py $(AS)
 
 INCLUDE_DIRS := -I ./include/ -I ./ultralib/include/
@@ -33,7 +36,7 @@ ASM_FILES := $(foreach dir,$(ASM_DIRS),$(wildcard $(dir)/*.s))
 BIN_FILES := $(shell find assets -type f -name "*.bin" -not -path "assets/main*")
 O_FILES   := $(ASM_FILES:%.s=build/%.o) $(BIN_FILES:%.bin=build/%.o) $(C_FILES:%.c=build/%.o)
 
-BUILD_DIRS := $(C_DIRS:%=build/%) $(ASM_DIRS:%=build/%)
+BUILD_DIRS := $(C_DIRS:%=build/%) $(ASM_DIRS:%=build/%) $(sort $(patsubst %/,build/%,$(dir $(BIN_FILES))))
 
 SYMBOL_FILES := undefined_funcs_auto.txt undefined_syms_auto.txt symbol_files/cinematic_overlay.txt symbol_files/libultra.txt symbol_files/main_overlay.txt symbol_files/menu_overlay.txt symbol_files/mission_overlay.txt symbol_files/zlib.txt
 
@@ -50,14 +53,19 @@ $(BUILD_DIRS):
 
 $(GCC281SN):
 	mkdir -p "$(@D)"
-	wget "https://github.com/marijnvdwerf/sn64/releases/download/1%2C0%2C0%2C2/cc1n64.exe" -P "$(@D)"
-	chmod +x "$@"
+	wget --no-use-server-timestamps "https://github.com/marijnvdwerf/sn64/releases/download/1%2C0%2C0%2C2/cc1n64.exe" -P "$(@D)"
+	chmod +x "$@" 2>/dev/null || test -x "$@"
 
 $(GCC272SN0001):
 	mkdir -p "$(@D)"
-	wget "https://github.com/decompme/compilers/releases/download/compilers/n64_sn272_0001.tar.gz" -P "$(@D)"
-	tar xzf "$(@D)/n64_sn272_0001.tar.gz" -C "$(@D)"
-	chmod +x "$@"
+	wget --no-use-server-timestamps "https://github.com/decompme/compilers/releases/download/compilers/n64_sn272_0001.tar.gz" -P "$(@D)"
+	# -m/--no-same-permissions/--no-overwrite-dir: WSL's /mnt/c often refuses utime/chmod
+	tar xzf "$(@D)/n64_sn272_0001.tar.gz" -m --no-same-permissions --no-overwrite-dir -C "$(@D)"
+	chmod +x "$@" 2>/dev/null || test -x "$@"
+
+$(WIBO):
+	wget --no-use-server-timestamps "https://github.com/decompals/wibo/releases/download/$(WIBO_VERSION)/wibo-x86_64" -O "$@"
+	chmod +x "$@" 2>/dev/null || test -x "$@"
 
 build/src/main/01850.s: N64CC = $(GCC272SN0001)
 build/src/main/02420.s: N64CC = $(GCC272SN0001)
@@ -89,7 +97,7 @@ build/src/zlib/%.s: OPTFLAGS = -O3
 build/src/%.i: src/%.c | $(BUILD_DIRS)
 	$(CPP) $(INCLUDE_DIRS) $(DEFINES) $(CPPFLAGS) $< -o $@
 
-build/src/%.s: build/src/%.i | $(BUILD_DIRS) $(GCC281SN) $(GCC272SN0001)
+build/src/%.s: build/src/%.i | $(BUILD_DIRS) $(GCC281SN) $(GCC272SN0001) $(WIBO)
 	$(WIBO) $(N64CC) $(CFLAGS) $< -o $@
 
 build/src/%.o: build/src/%.s | $(BUILD_DIRS)
@@ -98,7 +106,7 @@ build/src/%.o: build/src/%.s | $(BUILD_DIRS)
 build/%.o: %.s | $(BUILD_DIRS)
 	$(AS) $(ASFLAGS) -o $@ $<
 
-build/%.o: %.bin
+build/%.o: %.bin | $(BUILD_DIRS)
 	$(LD) -r -b binary -o $@ $<
 
 clean:

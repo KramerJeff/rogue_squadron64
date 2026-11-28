@@ -68,3 +68,5 @@ void resetTextureAnimSlots(void) {
 INCLUDE_ASM("asm/nonmatchings/main/55250", registerTextureAnimSlot);
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", tickTextureAnimSlots);
+
+INCLUDE_RODATA("asm/nonmatchings/main/55250", D_main_8003AD14);

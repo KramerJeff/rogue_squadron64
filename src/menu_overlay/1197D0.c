@@ -9,7 +9,10 @@
 #include "main/08120.h"
 #include "main/bss_80130BD0.h"
 #include "main/1A410.h"
+#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr
 #include "main/1EE30.h"
+#undef findMatchingTextureRecursive
+u16 findMatchingTextureRecursive(u16, struct material_entry *, struct texture_entry *, u8);
 #include "main/64EA0.h"
 #include "main/66660.h"
 #include "menu_overlay/1197D0.h"
@@ -39,13 +42,171 @@ u32 data_junk_1197D0[] = {
     0x27C30080,
 };
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C20);
+struct UnkFormatMessage {
+    u8 pad0[0x8];
+    u16 unk8;
+    u16 unkA;
+    struct ui_element *unkC;
+    u8 pad10[0x4];
+    u16 *unk14;
+    u8 pad18[0x4];
+    u32 unk1C;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C2C);
+struct FormatGlyphImage {
+    u8 pad00[0x3C];
+    u16 unk3C;
+    u16 unk3E;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C34);
+struct UnkFormatGlyphs {
+    char unk0[8];
+    char unk8[8];
+    s32 unk10;
+    struct material_entry mat;   /* 0x14 */
+    struct texture_entry tex;    /* 0x38 */
+    struct FormatGlyphImage *unk6C;
+    void *unk70;
+    u8 pad74[4];
+};
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildFormatMessageGlyphBuffer);
+struct FormatMsgReq {
+    u8 pad00[0x14];
+    struct some_texture_context *unk14;
+    char unk18[0x40];
+    OSId unk58;
+    u32 unk5C;
+}; // size 0x60
+
+struct FormatMsgReply {
+    u8 pad00[0x14];
+    u32 unk14;
+}; // size 0x18
+
+void buildFormatMessageGlyphBuffer(struct some_texture_context *, struct UnkFormatGlyphs *, char *, OSId);
+void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, struct UnkFormatGlyphs *, u16);
+void disposeFormatMsgQueueMember(struct UnkFormatMessage *, struct UnkFormatGlyphs *);
+int sprintf(char *, const char *, ...);
+void buildDebrisMeshFromCells(void *, void *);
+void freeJfifDecodeState(void *);
+extern char D_menu_overlay_800A5C40[];
+
+struct JfifLoadParams {
+    u16 width;      /* 0x00 */
+    u16 height;     /* 0x02 */
+    u16 flags;      /* 0x04 */
+    u16 pad06;
+    s32 format;     /* 0x08 */
+    s32 unkC;       /* 0x0C */
+    u8 pad10[0x18];
+    u16 unk28;      /* 0x28 */
+    u16 unk2A;      /* 0x2A */
+    u8 pad2C[4];
+}; // size 0x30
+
+struct FormatGlyphImage *loadJfifAsset(char *, struct JfifLoadParams *, u8 *, OSId);
+char *buildPrefixedAssetName(char *);
+
+void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3) {
+    char path[0x30];
+    struct JfifLoadParams params;
+    u8 err[8];
+    struct ui_element *elem;
+    s32 size;
+    s32 size2;
+    s32 pix;
+    u16 h;
+    u32 i;
+
+    params.width = arg0->width;
+    params.height = arg0->height;
+    params.unk28 = arg0->unk34;
+    params.unk2A = arg0->unk36;
+    params.format = arg0->unk10->flags_type.as_u16;
+    params.unkC = 0;
+    params.flags = 0x50;
+    if ((u16)arg0->unk34 != 0 && (u16)arg0->unk36 != 0) {
+        params.flags = 0xD0;
+    }
+    sprintf(path, "backdrop/%s", arg2);
+    arg1->unk6C = loadJfifAsset(path, &params, err, arg3);
+    if (arg0->unk10->image_pixel_width == 0) {
+        arg0->unk10->image_pixel_width = arg1->unk6C->unk3C;
+        arg0->unk10->image_pixel_height = arg1->unk6C->unk3E;
+        switch (arg0->unk10->flags_type.as_u16) {
+            case 2:
+                arg0->unk04 = 4;
+                break;
+            case 3:
+                arg0->unk04 = 8;
+                break;
+            case 4:
+                arg0->unk04 = 1;
+                break;
+            case 5:
+                arg0->unk04 = 2;
+                break;
+        }
+        arg0->unk08 = (((arg0->unk10->image_pixel_width + arg0->width) - 1) / arg0->width) * (((arg0->unk10->image_pixel_height + arg0->height) - 1) / arg0->height);
+        arg0->unk14 = rs_malloc(arg0->unk08 * 2, 0U);
+        for (i = 0; i < arg0->unk08; i++) {
+            arg0->unk14[i] = 0xFFFF;
+        }
+        if (arg0->unk0C == NULL) {
+            arg0->unk0C = rs_malloc(sizeof(struct ui_element), 0U);
+            rs_memset(arg0->unk0C, 0U, sizeof(struct ui_element));
+        }
+        elem = arg0->unk0C;
+        elem->texture_id_pointer = rs_malloc(arg0->unk08 * 2, 0U);
+        elem->texture_count = arg1->unk6C->unk3C / arg0->width;
+        h = arg1->unk6C->unk3E / arg0->height;
+        elem->width_scale = 1.0f;
+        elem->height_scale = 1.0f;
+        elem->rgba.r = 0xFF;
+        elem->rgba.g = 0xFF;
+        elem->rgba.b = 0xFF;
+        elem->rgba.a = 0xFF;
+        elem->unknown0A = h;
+    }
+    strcpy(arg1->unk0, "P____");
+    strcpy(arg1->unk8, "Q_____");
+    arg1->unk0[1] = arg0->unk18 + 'A';
+    arg1->unk8[1] = arg0->unk18 + 'A';
+    rs_memset(&arg1->mat, 0U, sizeof(struct material_entry));
+    rs_memset(&arg1->tex, 0U, sizeof(struct texture_entry));
+    rs_strcpy(arg1->mat.material_name, arg1->unk0);
+    arg1->tex.texture_name_offset = arg1->unk8;
+    arg1->tex.width = arg0->width;
+    arg1->tex.height = arg0->height;
+    arg1->tex.one = 1;
+    arg1->tex.flags_type = arg0->unk10->flags_type.as_u16;
+    if (arg0->unk1C & 6) {
+        if (arg0->unk1C & 2) {
+            arg1->tex.flags_type |= 0x800;
+            params.format = 4;
+        }
+        if (arg0->unk1C & 4) {
+            arg1->tex.flags_type |= 0x400;
+            params.format = 5;
+        }
+        params.width = arg0->width >> 1;
+        params.height = arg0->height >> 1;
+        arg1->tex.bit_depth = 1;
+        arg1->unk70 = loadJfifAsset(buildPrefixedAssetName(path), &params, err, arg3);
+    }
+    size = arg0->width * arg0->height;
+    pix = (size * arg0->unk04) / 2;
+    if (arg0->unk1C & 6) {
+        size2 = size / 4;
+    } else {
+        size2 = 0;
+    }
+    arg1->tex.pixel_offsets[0] = rs_malloc(pix, 0U);
+    if (arg0->unk1C & 6) {
+        arg1->tex.pixel_offsets[1] = rs_malloc(size2, 0U);
+    }
+    arg1->unk10 = 0;
+}
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C40);
 
@@ -110,10 +271,115 @@ struct some_texture_context *allocFormatTextElement(struct some_texture_context 
     return why;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", loadNamedTextureDescriptor);
+void zmemcpy(u8 *, u8 *, u32);
 
-#if 0
-// .text matches, rodata shenanigans are putting damper on a proper match
+struct some_texture_context *loadNamedTextureDescriptor(char *arg0, u16 arg1, u16 arg2, u8 arg3) {
+    char name1[8];
+    char name2[8];
+    char path[0x40];
+    struct texture_entry tex;
+    struct material_entry mat;
+    struct some_texture_context *ctx;
+    struct ui_element *elem;
+    u8 *src;
+    u16 flags;
+    s32 fmt;
+    u16 id;
+    u16 h;
+    u32 offs;
+    u32 i;
+    s32 palette;
+    u32 row;
+    u32 per_row;
+
+    ctx = rs_malloc(sizeof(struct some_texture_context), 0U);
+    rs_memset(ctx, 0U, sizeof(struct some_texture_context));
+    sprintf(path, "backdrop/%s", arg0);
+    ctx->unk10 = load_asset(path);
+    ctx->unk1C = 0;
+    ctx->width = arg1;
+    ctx->height = arg2;
+    ctx->unk04 = 2;
+    ctx->unk18 = D_menu_overlay_800CC850++;
+    palette = 0x100;
+    if (!(ctx->unk10->flags_type.as_u16 & 0xF)) {
+        ctx->unk04 = 1;
+        palette = 0x10;
+    }
+    if ((ctx->unk10->flags_type.as_u16 & 0xF) == 2) {
+        ctx->unk04 = 4;
+    }
+    if ((ctx->unk10->flags_type.as_u16 & 0xF) == 3) {
+        ctx->unk04 = 8;
+    }
+    ctx->unk08 = ((ctx->unk10->image_pixel_width + ctx->width) - 1) / ctx->width;
+    ctx->unk08 *= ((ctx->unk10->image_pixel_height + ctx->height) - 1) / ctx->height;
+    ctx->unk14 = rs_malloc(ctx->unk08 * 2, 0U);
+    for (i = 0; i < ctx->unk08; i++) {
+        ctx->unk14[i] = 0xFFFF;
+    }
+    elem = rs_malloc(sizeof(struct ui_element), 0U);
+    ctx->unk0C = elem;
+    rs_memset(elem, 0U, sizeof(struct ui_element));
+    ctx->unk0C->texture_id_pointer = rs_malloc(ctx->unk08 * 2, 0U);
+    strcpy(name1, "P____");
+    strcpy(name2, "Q_____");
+    name1[1] = ctx->unk18 + 'A';
+    name2[1] = ctx->unk18 + 'A';
+    rs_memset(&mat, 0U, sizeof(struct material_entry));
+    rs_memset(&tex, 0U, sizeof(struct texture_entry));
+    rs_strcpy(mat.material_name, name1);
+    tex.texture_name_offset = name2;
+    tex.width = ctx->width;
+    tex.height = ctx->height;
+    tex.one = 1;
+    flags = ctx->unk10->flags_type.as_u16;
+    if (arg3) {
+        flags |= 0x2000;
+    }
+    tex.flags_type = flags;
+    tex.plte_offset = (u8 *)ctx->unk10 + 0xC;
+    tex.pixel_offsets[0] = rs_malloc((ctx->width * ctx->height * ctx->unk04) / 2, 0U);
+    src = (u8 *)ctx->unk10 + 0xC + ((ctx->unk10->flags_type.as_u16 & 0x8000) ? palette * 4 : palette * 3);
+    fmt = ctx->unk10->flags_type.as_u16 & 0xF;
+    if ((fmt == 4 || fmt == 5) || (u16)fmt == 2 || (u16)fmt == 3) {
+        src = (u8 *)ctx->unk10 + 0xC;
+    }
+    for (i = 0; i < ctx->unk08; i++) {
+        sprintf(mat.material_name + 2, D_menu_overlay_800A5C40, i);
+        sprintf(tex.texture_name_offset + 2, D_menu_overlay_800A5C40, i);
+        per_row = ctx->unk10->image_pixel_width / ctx->width;
+        offs = (i % per_row) * ctx->width;
+        offs += (i / per_row) * ctx->height * ctx->unk10->image_pixel_width;
+        offs *= ctx->unk04;
+        offs >>= 1;
+        for (row = 0; row < ctx->height; row++) {
+            zmemcpy((u8 *)tex.pixel_offsets[0] + ((row * ctx->width * ctx->unk04) >> 1),
+                    src + (offs + ((row * ctx->unk10->image_pixel_width * ctx->unk04) >> 1)),
+                    (ctx->width * ctx->unk04) / 2);
+        }
+        id = registerHmtTextureInTable(&mat, &tex, 1U);
+        ctx->unk14[i] = elem->texture_id_pointer[i] = id;
+    }
+    rs_free(tex.pixel_offsets[0]);
+    elem->texture_count = ctx->unk10->image_pixel_width / ctx->width;
+    h = ctx->unk10->image_pixel_height / ctx->height;
+    elem->width_scale = 1.0f;
+    elem->height_scale = 1.0f;
+    elem->rgba.r = 0xFF;
+    elem->rgba.g = 0xFF;
+    elem->rgba.b = 0xFF;
+    elem->rgba.a = 0xFF;
+    elem->unknown0A = h;
+    rs_free(ctx->unk10);
+    ctx->unk10 = NULL;
+    return ctx;
+}
+
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", strMenuAlpha);
+
+
+
 struct some_texture_context *allocTextRenderTarget(s16 arg0, s16 arg1) {
     struct material_entry sp10 = {
         .material_type = 1,
@@ -180,19 +446,48 @@ struct some_texture_context *allocTextRenderTarget(s16 arg0, s16 arg1) {
     temp_v0->unk18 = D_menu_overlay_800CC850++;
     return temp_v0;
 }
-#else
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", strMenuAlpha);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C58);
+void tickFormatMessageWorker(OSId *arg0) {
+    struct FormatMsgReply reply;
+    struct UnkFormatGlyphs glyphs;
+    struct FormatMsgReq *msg;
+    struct some_texture_context *ctx;
+    u16 *entry;
+    u32 i;
+    u32 j;
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", strMenuP);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5C7C);
-
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", allocTextRenderTarget);
-#endif
-
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", tickFormatMessageWorker);
+    while (1) {
+        i = 0;
+        msg = recvServiceMessage(*arg0);
+        buildFormatMessageGlyphBuffer(msg->unk14, &glyphs, msg->unk18, *arg0);
+        for (; i < msg->unk14->unk08; i++) {
+            ctx = msg->unk14;
+            for (j = 0; j < 1; j++) {
+                sprintf(glyphs.mat.material_name + 2, D_menu_overlay_800A5C40, glyphs.unk10);
+                sprintf(glyphs.tex.texture_name_offset + 2, D_menu_overlay_800A5C40, glyphs.unk10);
+                buildDebrisMeshFromCells(glyphs.unk6C, glyphs.tex.pixel_offsets[0]);
+                if (ctx->unk1C & 6) {
+                    buildDebrisMeshFromCells(glyphs.unk70, glyphs.tex.pixel_offsets[1]);
+                }
+                entry = (u16 *)(glyphs.unk10 * 2 + (s32)ctx->unk14);
+                *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&glyphs.mat, &glyphs.tex, 0U)
+                                            : findMatchingTextureRecursive(*entry, &glyphs.mat, &glyphs.tex, 0);
+                ctx->unk0C->texture_id_pointer[glyphs.unk10] = ctx->unk14[glyphs.unk10];
+                glyphs.unk10++;
+            }
+            yieldThreadRet1(*arg0);
+        }
+        if (msg->unk14->unk1C & 6) {
+            rs_free(glyphs.tex.pixel_offsets[1]);
+            freeJfifDecodeState(glyphs.unk70);
+        }
+        rs_free(glyphs.tex.pixel_offsets[0]);
+        freeJfifDecodeState(glyphs.unk6C);
+        reply.unk14 = msg->unk5C;
+        sendServiceMessage(*arg0, msg->unk58, (struct D_80111100_type *)&reply, 0);
+        rs_free(msg);
+    }
+}
 
 void buildLevelSelectTextTextures(f32 arg0) {
     // u8 sp10[0x40][8];
@@ -265,33 +560,37 @@ void buildLevelSelectTextTextures(f32 arg0) {
     D_menu_overlay_800CE6F2 = registerHmtTextureInTable(&sp638, &sp698, 1U);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", buildScaledFormatTextElement);
+struct some_texture_context *buildScaledFormatTextElement(s32 arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
+    struct UnkFormatGlyphs glyphs;
+    struct some_texture_context *ctx;
+    struct ui_element *elem;
+    u16 h;
+    u32 i;
 
-struct UnkFormatMessage {
-    u8 pad0[0xA];
-    u16 unkA;
-    u8 padC[0x10];
-    u32 unk1C;
-};
-
-struct UnkFormatGlyphs {
-    u8 pad00[0x38];
-    void *unk38;
-    void *unk3C;
-    u8 pad40[0x2C];
-    void *unk6C;
-    void *unk70;
-    u8 pad74[4];
-};
-
-void buildFormatMessageGlyphBuffer(struct UnkFormatMessage *, struct UnkFormatGlyphs *, s32, s32);
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, struct UnkFormatGlyphs *, u16);
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *, struct UnkFormatGlyphs *);
+    ctx = ((struct some_texture_context *(*)(s32, s32, s32, u32))spawnProjectileObject)(arg1, arg2, arg3, arg4);
+    buildFormatMessageGlyphBuffer(ctx, &glyphs, (char *)arg0, arg5);
+    rasterizeFormatMessageGlyphs((struct UnkFormatMessage *)ctx, &glyphs, ((struct UnkFormatMessage *)ctx)->unkA);
+    elem = ctx->unk0C;
+    elem->texture_count = glyphs.unk6C->unk3C / arg2;
+    h = glyphs.unk6C->unk3E / arg3;
+    elem->width_scale = 1.0f;
+    elem->height_scale = 1.0f;
+    elem->rgba.r = 0xFF;
+    elem->rgba.g = 0xFF;
+    elem->rgba.b = 0xFF;
+    elem->rgba.a = 0xFF;
+    elem->unknown0A = h;
+    for (i = 0; i < ctx->unk08; i++) {
+        elem->texture_id_pointer[i] = ctx->unk14[i];
+    }
+    disposeFormatMsgQueueMember((struct UnkFormatMessage *)ctx, &glyphs);
+    return ctx;
+}
 
 void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32 arg2) {
     struct UnkFormatGlyphs glyphs;
 
-    buildFormatMessageGlyphBuffer(arg0, &glyphs, arg1, arg2);
+    buildFormatMessageGlyphBuffer((struct some_texture_context *)arg0, &glyphs, (char *)arg1, arg2);
     rasterizeFormatMessageGlyphs(arg0, &glyphs, arg0->unkA);
     disposeFormatMsgQueueMember(arg0, &glyphs);
 }
@@ -309,16 +608,33 @@ struct ui_element *getStructField0xC(struct some_texture_context *arg0) {
     return arg0->unk0C;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", rasterizeFormatMessageGlyphs);
 
-void freeJfifDecodeState(void *);
+void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1, u16 arg2) {
+    u16 *entry;
+    u32 i;
+
+    for (i = 0; i < arg2; i++) {
+        sprintf(arg1->mat.material_name + 2, D_menu_overlay_800A5C40, arg1->unk10);
+        sprintf(arg1->tex.texture_name_offset + 2, D_menu_overlay_800A5C40, arg1->unk10);
+        buildDebrisMeshFromCells(arg1->unk6C, arg1->tex.pixel_offsets[0]);
+        if (arg0->unk1C & 6) {
+            buildDebrisMeshFromCells(arg1->unk70, arg1->tex.pixel_offsets[1]);
+        }
+        entry = (u16 *)(arg1->unk10 * 2 + (s32)arg0->unk14);
+        *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&arg1->mat, &arg1->tex, 0U)
+                                    : findMatchingTextureRecursive(*entry, &arg1->mat, &arg1->tex, 0);
+        arg0->unkC->texture_id_pointer[arg1->unk10] = arg0->unk14[arg1->unk10];
+        arg1->unk10++;
+    }
+}
+
 
 void disposeFormatMsgQueueMember(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1) {
     if (arg0->unk1C & 6) {
-        rs_free(arg1->unk3C);
+        rs_free(arg1->tex.pixel_offsets[1]);
         freeJfifDecodeState(arg1->unk70);
     }
-    rs_free(arg1->unk38);
+    rs_free(arg1->tex.pixel_offsets[0]);
     freeJfifDecodeState(arg1->unk6C);
 }
 
@@ -334,7 +650,19 @@ void shutdownFormatMessageWorker(void) {
     unregisterServiceWorker(D_menu_overlay_800CC858);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", enqueueFormatMessage);
+u8 enqueueFormatMessage(struct some_texture_context *arg0, char *arg1) {
+    struct FormatMsgReq *msg;
+
+    msg = rs_malloc(sizeof(struct FormatMsgReq), 0U);
+    rs_memset(msg, 0U, sizeof(struct FormatMsgReq));
+    msg->unk14 = arg0;
+    msg->unk58 = D_main_bss_80138920;
+    msg->unk5C = D_menu_overlay_800CC854;
+    rs_strcpy(msg->unk18, arg1);
+    sendServiceMessage(D_main_bss_80138920, D_menu_overlay_800CC858, (struct D_80111100_type *)msg, 0);
+    D_menu_overlay_800CC854++;
+    return msg->unk5C;
+}
 
 struct UnkServiceByteMsg {
     u8 pad00[0x17];
@@ -354,7 +682,38 @@ void initTextTextureTarget(void) {
     D_menu_overlay_800CC864 = allocTextRenderTarget(0x40, 0x10);
 }
 
+struct TextOverlayDims {
+    u8 pad00[0x10];
+    s32 unk10;
+    s32 unk14;
+};
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", updateTextOverlayLookupEntry);
+
+#if 0
+// NON_MATCHING: score 29 - scheduling/regalloc only: target stores D_860/D_85C early, loads arg2*30 literal before 0.5 (rodata order), a1/a3 vs t1/a1; insensitive to statement order, volatile, inline helper
+void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOverlayDims *arg1, f32 arg2) {
+    struct ui_element *temp_s0;
+
+    if (D_menu_overlay_800CC85C == NULL) {
+        temp_s0 = D_menu_overlay_800CC864->unk0C;
+        temp_s0->width_scale = (f32) arg1->unk10 * 0.015625f;
+        D_menu_overlay_800CC860 = 0;
+        D_menu_overlay_800CC85C = D_menu_overlay_800CC864;
+        temp_s0->height_scale = (f32) arg1->unk14 * 0.0625f;
+        temp_s0->xpos = -((f32) arg1->unk10 * 0.5f);
+        D_menu_overlay_800CE6F4 = arg2 * 30.0f;
+        temp_s0->zero = -100.0f;
+        temp_s0->flags |= 0x02400003;
+        temp_s0->ypos = -((f32) arg1->unk14 * 0.5f);
+        insertLookupEntry(arg0, (struct ui_element_mk2 *) temp_s0, 0U);
+        setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
+    }
+    if (!(gBootConfig.unk2C.unk18 & 0x80)) {
+        beginSceneRenderFrame(8);
+    }
+}
+#endif
 
 // arg1 is unused, so its exact type is honestly immaterial
 // Based on the usage of this fuction arg1 a `???`
@@ -459,25 +818,101 @@ struct UnkReticleMesh {
     u8 unk20[1];
 };
 
-void createHudSpritePair(void *, void *, s32, s32, s32, s32, s32);
+struct HudSpritePair;
+void createHudSpritePair(void *, struct HudSpritePair *, s32, s32, s32, f32, u8);
+typedef void (*createHudSpritePair_raw)(void *, void *, s32, s32, s32, s32, s32);
 
 void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, s32 arg2, u8 arg3) {
     struct UnkReticleBounds *bounds = arg1->unk10;
     s32 c = arg1->unkC;
 
-    createHudSpritePair(arg0, arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
+    ((createHudSpritePair_raw)createHudSpritePair)(arg0, arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
 }
 
-void layoutHudSpriteScreenRect(s32, s32, s32);
+void layoutHudSpriteScreenRect(struct some_ui_list_root *, struct some_ui_list_root *, struct HudSpritePair *, f32);
+typedef void (*layoutHudSpriteScreenRect_raw)(s32, s32, s32);
 
 void positionHudSpriteOffset(s32 arg0, s32 arg1, s32 arg2) {
-    layoutHudSpriteScreenRect(arg0, arg1, arg2 + 0x20);
+    ((layoutHudSpriteScreenRect_raw)layoutHudSpriteScreenRect)(arg0, arg1, arg2 + 0x20);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", createHudSpritePair);
+struct HudSpritePair {
+    struct ui_element *unk0;
+    struct ui_element *unk4;
+    struct ui_element *unk8;
+    f32 unkC;
+    u16 unk10;
+    u16 unk12;
+};
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", layoutHudSpriteScreenRect);
+void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, s32 arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6) {
+    struct ui_element *a;
+    struct ui_element *b;
+
+    a = rs_malloc(sizeof(struct ui_element), 0U);
+    arg1->unk0 = a;
+    b = rs_malloc(sizeof(struct ui_element), 0U);
+    arg1->unk4 = b;
+    rs_memset(a, 0U, sizeof(struct ui_element));
+    rs_memset(b, 0U, sizeof(struct ui_element));
+    arg1->unk8 = (struct ui_element *)arg2;
+    arg1->unk10 = arg3;
+    arg1->unkC = arg5;
+    arg1->unk12 = arg4;
+    a->texture_id_pointer = &D_menu_overlay_800CE6F0;
+    b->texture_id_pointer = &D_menu_overlay_800CE6F2;
+    b->unknown0A = 1;
+    b->texture_count = 1;
+    a->unknown0A = 1;
+    a->texture_count = 1;
+    b->flags = 0x23;
+    a->flags = 0x23;
+    insertLookupEntry((struct some_ui_list_root *)arg0, (struct ui_element_mk2 *)a, arg6);
+    insertLookupEntry((struct some_ui_list_root *)arg0, (struct ui_element_mk2 *)b, arg6);
+}
+
+
+
+void layoutHudSpriteScreenRect(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, struct HudSpritePair *arg2, f32 arg3) {
+    struct ui_element *a;
+    struct ui_element *b;
+    struct ui_element *ref;
+    u8 alpha;
+    u8 field;
+    u32 var_v0;
+
+    a = arg2->unk0;
+    b = arg2->unk4;
+    ref = arg2->unk8;
+    a->width_scale = ((f32) arg2->unk10 + arg2->unkC) * 0.015625f;
+    a->height_scale = arg2->unkC * 0.125f * 1.25f;
+    b->width_scale = arg2->unkC * 0.125f;
+    b->height_scale = ((f32) arg2->unk12 + (arg2->unkC * 0.0f * 0.5f)) * 0.015625f;
+    a->width_scale *= ref->width_scale;
+    b->width_scale *= ref->width_scale;
+    a->height_scale *= ref->height_scale;
+    b->height_scale *= ref->height_scale;
+    a->xpos = ref->xpos + arg3;
+    a->ypos = ref->ypos + arg3 + ((f32) arg2->unk12 * ref->height_scale);
+    b->xpos = ref->xpos + arg3 + ((f32) arg2->unk10 * ref->width_scale);
+    b->ypos = ref->ypos + arg3;
+    alpha = ref->rgba.a;
+    b->rgba.a = alpha;
+    a->rgba.a = alpha;
+    if (alpha) {
+        var_v0 = getLookupEntryField5(arg0, (struct ui_element_mk2 *)ref);
+    } else {
+        var_v0 = 0;
+    }
+    field = var_v0;
+    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)a, field);
+    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)b, field);
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/1197D0", fake_func_800B47C4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/1197D0", D_menu_overlay_800A5DC0);
+const u32 rodata_junk_1197D0[] = {
+    0x4602003E,
+    0x00000000,
+    0x45000003,
+};

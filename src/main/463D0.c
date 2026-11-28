@@ -14,4 +14,6 @@ INCLUDE_ASM("asm/nonmatchings/main/463D0", populateCraftSelectGrid);
 
 INCLUDE_ASM("asm/nonmatchings/main/463D0", loadGridCellTilesByDistance);
 
+INCLUDE_RODATA("asm/nonmatchings/main/463D0", D_main_8003A604);
+
 INCLUDE_ASM("asm/nonmatchings/main/463D0", fake_func_8004661C);

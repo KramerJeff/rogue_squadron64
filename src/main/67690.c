@@ -110,19 +110,299 @@ char *D_main_800A05C8[] = {
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 u32 data_pad_67690 = 0x10400019;
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", initSpeechSubsystem);
+extern s32 D_main_80139B80[];
+extern u8 subtitleSlotHead;
+extern u8 subtitleSlotTail;
+extern u8 subtitleSlotsAvailable;
+extern u8 D_main_80139C73;
+extern f32 D_main_bss_80139C78;
+extern f32 D_main_bss_80139C7C;
+extern u8 D_main_bss_80139C8C;
+extern u8 D_main_bss_80139C8E;
+u8 isVoiceHandleActive(s32);
+void stopVoiceByHandle(s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", enqueueSpeechClip);
+static inline void stopSpeechHandleInline(u8 idx) {
+    s32 *base = D_main_80139B80;
+    s32 *handle = &base[idx];
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", applySpeechVolumeScalar);
+    if (*handle != -1) {
+        if (isVoiceHandleActive(*handle)) {
+            stopVoiceByHandle(*handle);
+        }
+        *handle = -1;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", playSpeechClip);
+static inline void stopSpeechSlotInline(u8 slot) {
+    if ((u8)(slot - 1) < 8) {
+        stopSpeechHandleInline(slot - 1);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", queueSpeechClipWithPriority);
+static inline void resetSpeechStateInline(void) {
+    subtitleSlotTail = 0;
+    subtitleSlotHead = 0;
+    subtitleSlotsAvailable = 16;
+    D_main_80139C73 = 0;
+    D_main_bss_80139C78 = 0.0f;
+    D_main_bss_80139C7C = 0.0f;
+}
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", tickSpeechSubsystem);
+extern f32 D_main_bss_80139C80;
+extern f32 D_main_bss_80139C84;
+extern f32 D_main_bss_80139C88;
+extern void *D_main_bss_80139B74;
+extern void *D_main_bss_80139B70;
+extern s16 D_main_bss_80139BA8;
+extern u8 D_main_bss_80139C8D;
+extern u8 D_main_bss_80139C8F;
+void initMusyXVoiceTable(void);
+void *load_asset(char *);
+s32 loadSpeechFile(void *, OSId);
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", resetSpeechSubsystem);
+static inline void clearSpeechHandlesInline(void) {
+    s32 i;
+
+    for (i = 0; i < 8; i++) {
+        D_main_80139B80[i] = -1;
+    }
+}
+
+u8 initSpeechSubsystem(u8 mode, u8 volume) {
+    void *asset;
+    u8 ret;
+
+    initMusyXVoiceTable();
+    resetSpeechStateInline();
+    D_main_bss_80139C80 = D_main_bss_80139C84 = volume / 127.0f;
+    D_main_bss_80139C88 = 1.0f;
+    if (mode == 0) {
+        asset = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, D_main_800A05C8[0], 1);
+        D_main_bss_80139B70 = asset;
+        D_main_bss_80139B74 = NULL;
+        ret = loadSpeechFile(asset, D_main_bss_80138920);
+    } else {
+        asset = load_asset(D_main_800A05C8[mode]);
+        D_main_bss_80139B74 = asset;
+        ret = loadSpeechFile(asset, D_main_bss_80138920);
+    }
+    clearSpeechHandlesInline();
+    D_main_bss_80139BA8 = 0;
+    D_main_bss_80139C8F = 0;
+    D_main_bss_80139C8C = 0;
+    D_main_bss_80139C8D = 0;
+    D_main_bss_80139C8E = 0;
+    return ret;
+}
+
+extern union {
+    s16 count;
+    u8 b[2];
+} D_main_bss_80139BA8_u __asm__("D_main_bss_80139BA8");
+extern u8 D_main_80139BA0[];
+s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6);
+
+u8 enqueueSpeechClip(u32 clip, u8 vol) {
+    s32 handle;
+
+    if (clip < 0x2F4) {
+        D_main_bss_80139BA8_u.count = (D_main_bss_80139BA8_u.count + 1) % 8;
+        stopSpeechHandleInline(D_main_bss_80139BA8_u.b[1]);
+        handle = allocAndConfigureNewVoice((s16)voiceIdtoTextIdMap[clip], 0, 0xFF,
+                                           (u8)(D_main_bss_80139C84 * vol), 0x40, 0, 0);
+        if (handle != -1) {
+            s32 *base = D_main_80139B80;
+            s16 idx = D_main_bss_80139BA8_u.count;
+
+            base[idx] = handle;
+            D_main_80139BA0[idx] = vol;
+            return D_main_bss_80139BA8_u.b[1] + 1;
+        }
+    }
+    return 0;
+}
+
+extern u8 D_main_80139BA0[];
+extern f32 D_main_bss_80139C80;
+extern f32 D_main_bss_80139C84;
+extern f32 D_main_bss_80139C88;
+s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 arg3, u8 arg4);
+
+static inline u8 isSpeechSlotActiveInline2(u8 arg0) {
+    s32 handle;
+
+    if (arg0 != 0) {
+        handle = D_main_80139B80[arg0 - 1];
+        if (handle == -1) {
+            return 0;
+        }
+        return isVoiceHandleActive(handle);
+    }
+    return 0;
+}
+
+static inline void setSpeechSlotMixInline(u8 slot, u8 vol) {
+    s32 *base = D_main_80139B80;
+    s32 idx = slot - 1;
+    s32 *handle = &base[idx];
+
+    if (*handle != -1) {
+        setVoiceMixByKey(*handle, vol, 0x40, 0, 0);
+    }
+}
+
+void applySpeechVolumeScalar(f32 scalar) {
+    u8 i;
+
+    D_main_bss_80139C88 = scalar;
+    D_main_bss_80139C84 = D_main_bss_80139C80 * scalar;
+    for (i = 1; i < 9; i++) {
+        if (isSpeechSlotActiveInline2(i) == 1) {
+            setSpeechSlotMixInline(i, D_main_80139BA0[i - 1] * D_main_bss_80139C84);
+        }
+    }
+}
+
+typedef struct SubtitleSlot {
+    /* 0x0 */ f32 time;
+    /* 0x4 */ u16 clip;
+    /* 0x6 */ u16 flags;
+    /* 0x8 */ u8 arg1;
+    /* 0x9 */ u8 pad9[3];
+} SubtitleSlot; // size 0xC
+
+extern SubtitleSlot subtitleSlots[16];
+extern s32 D_main_bss_80130B50;
+
+void playSpeechClip(s32 clip, u8 arg1, f32 time, u16 flags) {
+    SubtitleSlot *slot;
+    SubtitleSlot *base;
+
+    if (clip < 0x2F4 && D_main_bss_80139C8E == 0 && (D_main_bss_80139C8C == 0 || (flags & 0x40)) &&
+        (subtitleSlotsAvailable == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8) && clip != 0x28C) {
+        if (flags & 0x10) {
+            stopSpeechSlotInline(D_main_80139C73);
+            resetSpeechStateInline();
+        }
+        if (subtitleSlotsAvailable != 0) {
+            if (subtitleSlotsAvailable == 16) {
+                if (time < 0.5f && D_main_bss_80139C8F == 0 && (flags & 6)) {
+                    time = 0.5f;
+                }
+                D_main_bss_80139C78 = time;
+            }
+            base = subtitleSlots;
+            slot = &base[subtitleSlotTail];
+            slot->arg1 = arg1;
+            slot->clip = clip;
+            slot->flags = flags;
+            base[subtitleSlotTail].time = time;
+            subtitleSlotTail = (subtitleSlotTail + 1) % 16;
+            subtitleSlotsAvailable--;
+        }
+        if (flags & 0x20) {
+            D_main_bss_80139C8C = 1;
+        }
+    }
+}
+
+void queueSpeechClipWithPriority(u32 clip, u8 arg1, f32 time, u16 flags) {
+    s32 head;
+
+    if (D_main_bss_80139C8E == 0 && (D_main_bss_80139C8C == 0 || (flags & 0x40)) &&
+        (subtitleSlotsAvailable == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8)) {
+        if (flags & 0x10) {
+            stopSpeechSlotInline(D_main_80139C73);
+            resetSpeechStateInline();
+        }
+        if (subtitleSlotsAvailable != 0) {
+            head = (subtitleSlotHead + 15) % 16;
+            if (time < 0.5f && D_main_bss_80139C8F == 0 && (flags & 6)) {
+                time = 0.5f;
+            }
+            D_main_bss_80139C78 = time;
+            subtitleSlots[head].clip = clip;
+            subtitleSlots[head].flags = flags;
+            subtitleSlots[head].arg1 = arg1;
+            subtitleSlots[head].time = time;
+            subtitleSlotHead = head;
+            subtitleSlotsAvailable--;
+        }
+        if (flags & 0x20) {
+            D_main_bss_80139C8C = 1;
+        }
+    }
+}
+
+extern u16 D_main_bss_80139C74;
+void setActiveVoiceLine(u16, u32);
+void clearActiveVoiceLine(void);
+void setAudioFaderRampLocked(u8, u16, u8);
+
+void tickSpeechSubsystem(f32 dt) {
+    SubtitleSlot *slot;
+
+    if (subtitleSlotTail != subtitleSlotHead || subtitleSlotsAvailable != 16) {
+        if (!isSpeechSlotActiveInline2(D_main_80139C73)) {
+            if (D_main_bss_80139C8D == 0 ||
+                (D_main_bss_80139C7C <= 0.0f && (subtitleSlots[subtitleSlotHead].flags & 0x80))) {
+                if (D_main_bss_80139C78 <= 0.0f) {
+                    D_main_80139C73 = enqueueSpeechClip(subtitleSlots[subtitleSlotHead].clip,
+                                                        subtitleSlots[subtitleSlotHead].arg1);
+                    slot = &subtitleSlots[subtitleSlotHead];
+                    D_main_bss_80139C74 = slot->clip;
+                    if ((slot->flags & 1) && !(D_main_bss_80130B50 & 0x10)) {
+                        setActiveVoiceLine(voiceIdtoTextIdMap[slot->clip], D_main_80139B80[D_main_80139C73 - 1]);
+                    }
+                    subtitleSlotHead = (subtitleSlotHead + 1) % 16;
+                    subtitleSlotsAvailable++;
+                    if (subtitleSlotTail != subtitleSlotHead) {
+                        D_main_bss_80139C78 = subtitleSlots[subtitleSlotHead].time;
+                    } else {
+                        D_main_bss_80139C78 = 0.0f;
+                    }
+                } else if (D_main_bss_80139C8F == 0 && (subtitleSlots[subtitleSlotHead].flags & 6)) {
+                    D_main_bss_80139C78 -= dt;
+                    if (D_main_bss_80139C78 < 0.5f) {
+                        setAudioFaderRampLocked(0x46, 0x258, 0xFD);
+                        setAudioFaderRampLocked(0x5A, 0x258, 0xFE);
+                        D_main_bss_80139C8F = 1;
+                    }
+                } else {
+                    D_main_bss_80139C78 -= dt;
+                    if (D_main_bss_80139C78 < 0.0f) {
+                        D_main_bss_80139C78 = 0.0f;
+                    }
+                }
+            }
+        }
+    } else if (D_main_bss_80139C8F != 0 && !isSpeechSlotActiveInline2(D_main_80139C73)) {
+        D_main_bss_80139C78 += dt;
+        if (D_main_bss_80139C78 >= 0.25f) {
+            setAudioFaderRampLocked(0x7F, 0x12C, 0xFF);
+            D_main_bss_80139C8F = 0;
+        }
+    }
+    if (D_main_bss_80139C7C > 0.0f) {
+        D_main_bss_80139C7C -= dt + dt;
+        if (D_main_bss_80139C7C < 0.0f) {
+            D_main_bss_80139C7C = 0.0f;
+            stopSpeechSlotInline(D_main_80139C73);
+            clearActiveVoiceLine();
+        }
+        if (isSpeechSlotActiveInline2(D_main_80139C73)) {
+            setSpeechSlotMixInline(D_main_80139C73,
+                                   D_main_80139BA0[D_main_80139C73 - 1] * D_main_bss_80139C84 * D_main_bss_80139C7C);
+        }
+    }
+}
+
+void resetSpeechSubsystem(void) {
+    stopSpeechSlotInline(D_main_80139C73);
+    resetSpeechStateInline();
+    D_main_bss_80139C8E = 1;
+}
 
 extern void *D_main_bss_80139B74;
 extern void *D_main_bss_80139B70;
@@ -138,7 +418,14 @@ s32 finalizeCurrentSpeechBuffer(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", initSpeechPlaybackState);
+void initSpeechPlaybackState(void) {
+    u8 saved = D_main_80139C73;
+
+    resetSpeechStateInline();
+    D_main_bss_80139C8C = 1;
+    D_main_80139C73 = saved;
+    D_main_bss_80139C7C = 1.0f;
+}
 
 extern u8 D_main_bss_80139C8C;
 extern u8 D_main_bss_80139C8E;
@@ -225,10 +512,11 @@ u8 isSpeechSlotActive(u8 arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", stopSpeechSlotIfActive);
+void stopSpeechSlotIfActive(u8 slot) {
+    stopSpeechSlotInline(slot);
+}
 
 extern s16 D_main_bss_80139BA8;
-void stopVoiceByHandle(s32);
 
 void stopAllSpeechSlots(void) {
     s32 *handle;
@@ -246,11 +534,18 @@ void stopAllSpeechSlots(void) {
     D_main_bss_80139BA8 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/67690", advanceSpeechRingAndStopHead);
+extern u8 D_main_bss_80139BA9;
+
+void advanceSpeechRingAndStopHead(void) {
+    stopSpeechHandleInline(D_main_bss_80139BA9);
+    if (--D_main_bss_80139BA8 < 0) {
+        D_main_bss_80139BA8 += 8;
+    }
+}
 
 extern s32 D_8010CA20;
 extern u8 subtitleSlotsAvailable;
-void playSpeechClip(u32, s32, f32, s32);
+void playSpeechClip(s32, u8, f32, u16);
 
 void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3) {
     if (D_8010CA20 == 0) {
