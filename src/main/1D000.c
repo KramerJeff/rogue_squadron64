@@ -217,13 +217,9 @@ void buildRotationMatrixSlot2(Mat4x3 arg0, f32 arg1) {
     arg0[2][2] = 1.0f;
 }
 
-#if 0
 f32 vec3Length(Vec3f arg0) {
     return sqrtf((arg0[0] * arg0[0]) + (arg0[1] * arg0[1]) + (arg0[2] * arg0[2]));
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1D000", vec3Length);
-#endif
 
 #if 0
 void normalize_vector(Vec3f arg0) {

@@ -185,9 +185,7 @@ const u16 bridgeSecondaryWeaponTextIds[] = {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarGenerateSecondaryWeaponString);
 #endif
 
-#if 0
 // The type of this variable is unknown, but also doesn't matter to this function
-// The .text section of this function is fine as-is
 extern u8 D_menu_overlay_800CD670;
 void gracefulMenuShutdown(void) {
     s32 var_v0;
@@ -201,9 +199,6 @@ void gracefulMenuShutdown(void) {
     for (var_v0 = 7; var_v0 >= 0; var_v0--) {}
     finalizeCurrentSpeechBuffer();
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", gracefulMenuShutdown);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", extractTextBeforeFmtChar);
 

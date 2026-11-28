@@ -81,5 +81,23 @@ class UnsignedRemainderTest(unittest.TestCase):
         )
 
 
+class DelaySlotReorderTest(unittest.TestCase):
+    def test_multu_in_delay_slot_moves_before_branch(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tbeq\t$2,$0,L\n\tmultu\t$3,$4\n"))
+        self.assertEqual(output, ["multu $3,$4", "beq $2,$0,L", "nop"])
+
+    def test_sqrt_s_in_return_delay_slot_moves_before_jump(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tj\t$31\n\tsqrt.s\t$f0,$f0\n"))
+        self.assertEqual(output, ["sqrt.s $f0,$f0", "j $31", "nop"])
+
+    def test_sqrt_s_outside_delay_slot_is_unchanged(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tsqrt.s\t$f0,$f0\n\tj\t$31\n\tnop\n"))
+        self.assertEqual(output, ["sqrt.s $f0,$f0", "j $31", "nop"])
+
+    def test_jr_counts_as_a_branch(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tjr\t$2\n\tmultu\t$3,$4\n"))
+        self.assertEqual(output, ["multu $3,$4", "jr $2", "nop"])
+
+
 if __name__ == "__main__":
     unittest.main()

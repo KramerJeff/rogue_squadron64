@@ -50,8 +50,18 @@ branch_mnemonics: Set[str] = {
     "blez", "blezl", # <= 0
     "bltz", "bltzal", "bltzall", "bltzl", # < 0
     "bne", "bnel", # !=
-    "j", "jal", "jalr", "jr" # unconditional absolute jumps
+    "j", "jal", "jalr", "jr", # unconditional absolute jumps
     "blt", "ble", "bgt", "bge" # pseudo instructions
+}
+
+# Multiplies that write HI/LO. SN64 moves these out of a noreorder delay slot.
+hilo_multiply_mnemonics: Set[str] = {
+    "mult", "multu"
+}
+
+# Non-multiply cop1 operations that SN64 also moves out of a noreorder delay slot
+cop1_long_latency_mnemonics: Set[str] = {
+    "sqrt.s"
 }
 
 cop1_branch_mnemonics: Set[str] = {
@@ -352,7 +362,7 @@ with open(input_filename, mode="r") as input_file:
             elif identifier in ["mflo", "mfhi"]:
                 mfhilo_delay_count = 3 # Set to 3 so it becomes 2 after the decrement
                 mfhilo_delay_location = len(preprocessed) + 1
-            elif identifier == "mult":
+            elif identifier in hilo_multiply_mnemonics:
                 # SN64 reorders delay slot mult instructions in noreorder to prevent mulmul bugs if the branch target starts with a multiply
                 # However, it doesn't do it needs to insert nops after a mfhi/mflo
                 if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
@@ -376,6 +386,11 @@ with open(input_filename, mode="r") as input_file:
                 if prev_mul:
                     line = "\tnop\n" + line
                 new_prev_mul = True
+            elif identifier in cop1_long_latency_mnemonics:
+                # SN64 also moves these out of a noreorder delay slot, leaving a nop behind
+                if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
+                    preprocessed.insert(len(preprocessed) - 1, line)
+                    line = "\tnop\n"
 
             # This isn't great as it doesn't account for macros correctly, but it should be fine for the subset of inputs actually used
             if mfhilo_delay_count > 0:
