@@ -11,6 +11,10 @@ file, never `make` / `splat` / git, file must end at `OBJECT MATCH`, no sub-agen
 repo), the draft format, the rodata bookkeeping and the list of matching tricks. This brief only says what is
 different.
 
+**Never run `python`, `python3`, `py` or `pip` on the Windows side**, not even `python3 --version` with its errors
+hidden. Windows has only the Microsoft Store stub, and running it opens the Store's Python install page on the
+user's screen. Run every Python command inside WSL.
+
 ## What is different from the breadth pass
 
 - You work on the functions named in your message, in the order given, and nothing else in the file.
