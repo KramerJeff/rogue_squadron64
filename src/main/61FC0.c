@@ -27,8 +27,6 @@ u16 D_main_bss_80139980[6];
 int sprintf(char *, const char *, ...);
 extern struct material_entry D_main_8003B6BC;
 extern struct texture_entry D_main_8003B6E4;
-extern char D_main_8003B718[]; /* "_mm%ld" */
-extern char D_main_8003B720[]; /* "fonts/%s%s" */
 
 static inline void buildCharLookupTable(u8 arg0) {
     struct someFontThing *font;
@@ -102,10 +100,6 @@ INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B6E0);
 
 INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B6E4);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", loadCharTextureSet);
-
-#if 0
-// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
 void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
     char sp18[0x40];
     struct material_entry mat;
@@ -136,9 +130,9 @@ void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
     for (i = 0; i < font->unk01D; i++) {
         suffix[0] = 0;
         if (i != 0) {
-            sprintf(suffix, D_main_8003B718, i);
+            sprintf(suffix, "_mm%ld", i);
         }
-        sprintf(sp18, D_main_8003B720, font->fontName, suffix);
+        sprintf(sp18, "fonts/%s%s", font->fontName, suffix);
         size = get_asset_size_extra(-1, sp18);
         if (size == -1) {
             break;
@@ -235,7 +229,6 @@ void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
     font->unk0F0 = rs_malloc((arg3 * sizeof(u16)) * arg2, 0);
     font->unk102 = font->unk01F;
 }
-#endif
 
 extern char *D_main_8009ED70[];
 extern char D_main_8003B6E0[]; /* "___" */
@@ -598,10 +591,6 @@ struct AnimPhaseState *startPlayerSlotAnimationChannelExt(u16 arg0, char *arg1, 
     return temp_v0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannel);
-
-#if 0
-// NON_MATCHING: score 4 - .text identical; only float-literal relocs differ: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
 u8 startPlayerSlotAnimationChannel(struct AnimPhaseState *arg0, char *arg1) {
     arg0->unk0 = 1 - arg0->unk0;
     setPlayerSlotAnimationFlagInline(arg0->unk8, arg1, arg0->unk0 + arg0->unk9, arg0->unkA, arg0->unkC);
@@ -613,13 +602,8 @@ u8 startPlayerSlotAnimationChannel(struct AnimPhaseState *arg0, char *arg1) {
     arg0->unk10 = arg1;
     return arg0->unk0 + arg0->unk9;
 }
-#endif
 
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", advancePlayerAnimationPhase);
-
-#if 0
-// NON_MATCHING: score 12 - .text identical; only float-literal relocs differ: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
 void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2) {
     if (arg0->unk1 != 0) {
         arg0->unk4 += (f32)(arg0->unk1 * arg0->unkE) * arg2 * 30.0f;
@@ -636,16 +620,11 @@ void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2
     activateAnimationKeyframe(arg0->unk8, arg0->unk9, arg1 * (255.0f - arg0->unk4));
     activateAnimationKeyframe(arg0->unk8, arg0->unk9 + 1, arg1 * arg0->unk4);
 }
-#endif
 
 extern char D_main_8003B764[]; /* "" */
 
 INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B764);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", initPlayerSlotAnimationChannelFull);
-
-#if 0
-// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
 struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, u16 arg3, u16 arg4, s8 arg5, f32 arg6) {
     struct someFontThing *temp_s7;
     struct AnimChannelFull *temp_v0;
@@ -680,7 +659,6 @@ struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u1
     setPlayerSlotAnimationFlagInline(temp_v0->unk3C, D_main_8003B764, temp_v0->unk3D, temp_v0->unk40, temp_v0->unk42);
     return temp_v0;
 }
-#endif
 
 void startPlayerSlotAnimationChannelFlagged(struct AnimChannelFull *arg0, char *arg1, s8 arg2) {
     struct ui_element_mk2 *temp_s0;

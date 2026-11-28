@@ -380,10 +380,6 @@ void serviceVoicePoolFrame(void) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", getVoicePlaybackProgressByKey);
-
-#if 0
-// NON_MATCHING: score 4 - rodata-blocked, .text identical (u32->f32 2^32 constants must come from D_main_8003DF10/18)
 f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     f32 progress;
 
@@ -403,7 +399,6 @@ f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     }
     return 0.0f;
 }
-#endif
 
 struct D_80111100_type;
 u8 setupAssetDma(OSId, struct D_80111100_type *, void *, u32, u32, void *);

@@ -100,10 +100,6 @@ extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern u16 D_main_bss_80139596;
 void getGridCellFromWorldPos(DebrisData *, u16 *);
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", emitGridCellTileStrip);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked, .text identical (256.0f literal is D_main_8003A820 in asm rodata segment main/3B420)
 void emitGridCellTileStrip(GridCell *cell, struct hmp_context *ctx) {
     s32 idx;
     s8 *c;
@@ -178,12 +174,7 @@ void emitGridCellTileStrip(GridCell *cell, struct hmp_context *ctx) {
 
     cell->flags = (cell->flags & ~3) | 2;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", emitGridCellTileStripAdjacent);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked, .text identical (256.0f literal is D_main_8003A824 in asm rodata segment main/3B420)
 void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
     s32 idx;
     s8 *c;
@@ -266,7 +257,6 @@ void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
 
     cell->flags = (cell->flags & ~3) | 1;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/4A300", emitGridCellTileStripDiagonal);
 
@@ -635,10 +625,6 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
 #endif
 
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", unpackGridVertexBytes);
-
-#if 0
-// NON_MATCHING: score 18 - rodata-blocked, .text identical (float literals live in the asm rodata segment main/3B420)
 void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u8 *base, f32 x, f32 y, f32 z) {
     struct light_object *light;
     f32 r, g, b;
@@ -698,7 +684,6 @@ void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u
         out[2] = (u32)b;
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/4A300", buildGridCellMesh);
 
@@ -839,10 +824,6 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", byteAnimatedDebrisNpcHandler);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked, .text identical (0.5f literal is D_main_8003A8B4 in asm rodata segment main/3B420)
 s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, s32 arg1, DebrisMsg *arg) {
     s32 msg = arg1 & 0xFFFF;
     DebrisData *data;
@@ -970,7 +951,6 @@ s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, s32 arg1, DebrisMs
     }
     return 1;
 }
-#endif
 
 void buildGridCellMeshNoLabel(GridCell *arg0) {
     GridCell *cell;
@@ -1001,6 +981,11 @@ void buildGridCellMeshNoLabel(GridCell *arg0) {
     arg0->unk48 = cell->unk54;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/4A300", D_main_8003A8B4);
 
 INCLUDE_ASM("asm/nonmatchings/main/4A300", fake_func_8004CCF8);
+
+// The two words after this file's last float literal: garbage the original linker left in the alignment padding.
+__asm__(".section .rodata\n"
+        ".word 0x2E020010\n"
+        ".word 0x1440FFFA\n"
+        ".section .text\n");

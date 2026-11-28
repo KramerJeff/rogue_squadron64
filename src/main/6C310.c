@@ -270,10 +270,6 @@ __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", applyCentripetalBankingToNpcCorners);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked, .text identical (0.5f is D_main_8003C978)
 void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasis *basis, f32 arg3, f32 arg4) {
     f32 side[3];
     f32 w;
@@ -320,7 +316,6 @@ void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, stru
     g[5][1] = wrapAngleToCyclicRange(pos[0] + g[5][0], pos[2] + g[5][2], D_main_bss_80138058, NULL) - pos[1];
     g[7][1] = wrapAngleToCyclicRange(pos[0] + g[7][0], pos[2] + g[7][2], D_main_bss_80138058, NULL) - pos[1];
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", allocateAndInitCraftNpcContext);
 
@@ -369,10 +364,6 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", advanceNpcOnCurvedPath);
-
-#if 0
-// NON_MATCHING: score 12 - rodata-blocked, .text identical (D_main_8003C988..C99C: 2^31 x4, 1.0f, 0.5f)
 void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBasis *path, struct CraftNpcCtx *ctx) {
     f32 pos[3];
     f32 delta[3];
@@ -474,12 +465,7 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
         ((struct CraftNode *)&ctx->unk20)->prev = NULL;
     }
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", splineWalkerCraftNpcHandler);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked, .text identical (100.0f is D_main_8003C9A0); volatiles needed for scheduling
 s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct SplineWalkerState *state = (struct SplineWalkerState *)self->unk04;
     struct SplineWalkerArgs *args = arg;
@@ -515,12 +501,7 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
     }
     return 1;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", stubNpcHandler);
-
-#if 0
-// NON_MATCHING: score 6 - rodata-blocked, .text identical (1.0f/100.0f/0.5f are D_main_8003C9A4/A8/AC)
 s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct StubMarkerState *state = (struct StubMarkerState *)self->unk04;
     struct StubMarkerArgs *args = arg;
@@ -574,7 +555,6 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     }
     return 1;
 }
-#endif
 
 void clearTrackedNpcSlots(void) {
     s32 i;
