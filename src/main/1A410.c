@@ -30,6 +30,16 @@ extern u8 D_main_bss_8011A89E;
 extern u32 D_main_bss_80128D30;
 extern u64 *D_main_bss_8011A4C0;
 extern u8 D_main_80128CE0;
+/* The arbiter variables 0x80128E98..0x80128ED8 are one struct in the original, which splat split into
+   per-address symbols.  A field access through a struct-typed alias goes through memory_address (a
+   separate address pseudo, as the original's arb.field did), and addressing fields as constant offsets
+   from one symbol lets cse derive them from one register the way the target does. */
+extern struct { u8 v; } D_EAD_s __asm__("D_main_bss_80128EAD");
+extern struct { u8 eae; u8 eaf; } D_EAE_s __asm__("D_main_bss_80128EAE");
+#define ARB_COUNT (D_EAD_s.v)
+#define ARB_STATE(i) (((u8 *)&D_EAD_s)[(i) - 3])
+#define ARB_EA4(i) (((s16 *)((u8 *)&D_EAD_s - 9))[i])
+#define ARB_ECC(i) (((u32 *)((u8 *)&D_EAD_s + 0x1F))[i])
 // local copy of libultra's OSTask_t (PR/sptask.h is not in include/)
 typedef struct {
     u32 type;
@@ -70,7 +80,100 @@ void signalFrameSyncMesgNonblock(void) {
     osSendMesg(&D_main_bss_80128D10, NULL, 0);
 }
 
+extern OSMesgQueue D_main_bss_80114388;
+extern OSMesg D_main_bss_8011A4CC;
+extern OSMesg D_main_bss_80128D08;
+extern struct { u16 v[3]; } D_EA4_s __asm__("D_main_bss_80128EA4");
+extern struct { u32 v; } D_ECC_s __asm__("D_main_bss_80128ECC");
+extern volatile u8 D_D2C_vi __asm__("D_main_bss_80128D2C");
+
 INCLUDE_ASM("asm/nonmatchings/main/1A410", viRetraceHandlerThread);
+
+#if 0
+// NON_MATCHING: score 2 - sched only: target computes the E98 index (sll v0,a1,2) before the EAA[best]=4 store; do-while fences, volatile, index temps and two permuter runs did not fix it
+void viRetraceHandlerThread(void) {
+    s32 i;
+    s32 j;
+    s32 best;
+    u32 now;
+    u16 age;
+    void (**cb)(void);
+
+    osCreateMesgQueue(&D_main_bss_80114388, &D_main_bss_8011A4CC, 1);
+    osViSetEvent(&D_main_bss_80114388, NULL, 1);
+    osCreateMesgQueue(&D_main_bss_80128CF0, &D_main_bss_80128D08, 1);
+    while (1) {
+        osRecvMesg(&D_main_bss_80114388, NULL, 1);
+        D_D2C_vi = osViGetCurrentField();
+        now = osGetTime();
+        applyPendingViChanges();
+        osRecvMesg(&D_main_bss_80128D10, NULL, 1);
+        D_main_bss_80128ED8 = now;
+        D_EAE_s.eae++;
+        i = 0;
+        if (i < ((u8 *)&D_EAE_s)[-1]) {
+            do {
+                if (((u8 *)&D_ECC_s - 0x22)[i] == 4) {
+                    for (j = 0; j < D_main_bss_80128EAD; j++) {
+                        if (D_main_bss_80128EAA[j] == 5) {
+                            D_main_bss_80128EAA[j] = 0;
+                            *(u32 *)((u8 *)&D_EAE_s + 6) = (u32)osGetTime() - *(u32 *)((u8 *)&D_EAE_s + 2);
+                            *(u32 *)((u8 *)&D_EAE_s + 0xE) = D_main_bss_80128EC0[i];
+                            *(u32 *)((u8 *)&D_EAE_s + 0xA) = (&D_ECC_s)[i].v;
+                            break;
+                        }
+                    }
+                    ((u8 *)&D_ECC_s - 0x22)[i] = 5;
+                    D_EAE_s.eae = 0;
+                    *(u32 *)((u8 *)&D_EAE_s + 2) = osGetTime();
+                }
+                i++;
+            } while (i < D_main_bss_80128EAD);
+        }
+        best = -1;
+        i = 0;
+        if (i < D_main_bss_80128EAD) {
+            do {
+                if (D_main_bss_80128EAA[i] == 3) {
+                    age = ++D_EA4_s.v[i];
+                    if (best == -1 || D_EA4_s.v[best] < age) {
+                        best = i;
+                    }
+                }
+                i++;
+            } while (i < ((u8 *)&D_EA4_s)[9]);
+        }
+        if (best != -1) {
+            for (j = 0; j < D_EAD_s.v; j++) {
+                if (D_main_bss_80128EAA[j] == 5) {
+                    if (D_EAE_s.eae < D_EAE_s.eaf - 1) {
+                        goto skip;
+                    }
+                    break;
+                }
+            }
+            do {
+                D_main_bss_80128EAA[best] = 4;
+            } while (0);
+            osViSwapBuffer((void *)D_main_bss_80128E98[best]);
+        }
+    skip:
+        postSwapRdpReset();
+        osSendMesg(&D_main_bss_80128D10, NULL, 0);
+        if ((u8)D_main_80037808 != 0) {
+            osSendMesg(&D_main_bss_80128CF0, NULL, 1);
+        }
+        osYieldThread();
+        cb = D_main_bss_8011A8A4;
+        for (i = 0; i < 4; i++) {
+            if (*cb != NULL) {
+                (*cb)();
+            }
+            cb++;
+        }
+    }
+}
+#endif
 
 void yieldCurrentThread(void) {
     osYieldThread();
@@ -80,7 +183,133 @@ s32 getInactiveBufferIndex(void) {
     return D_main_bss_80128D2C ^ 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", spTaskSchedulerThread);
+typedef struct {
+    u8 type;
+    RsOSTask *task;
+} RsSpMsg;
+extern OSMesg D_main_8011A8D0;
+extern OSMesg D_main_bss_80114384;
+extern OSMesg D_main_bss_80128C68;
+extern u8 D_main_bss_80128C70;
+extern u32 D_main_bss_80128C78;
+extern RsOSTask *D_main_bss_80128D38;
+extern RsOSTask *D_main_bss_80128D3C;
+extern RsOSTask *D_main_bss_80128D40;
+extern u8 D_main_bss_80128D44;
+extern volatile struct {
+    u8 busy;
+    u8 dp;
+    u8 b89E;
+    u8 yield;
+    u8 audio;
+} D_89C_s __asm__("D_main_bss_8011A89C");
+extern volatile u8 D_89C_v __asm__("D_main_bss_8011A89C");
+extern volatile u8 D_89F_v __asm__("D_main_bss_8011A89F");
+extern volatile u8 D_8A0_v __asm__("D_main_bss_8011A8A0");
+u32 getTimeLow32(void);
+void osSpTaskLoad(RsOSTask *tp);
+void osSpTaskStartGo(RsOSTask *tp);
+void osSpTaskYield(void);
+u32 osSpTaskYielded(RsOSTask *tp);
+void spTaskSchedulerThread(void) {
+    RsSpMsg *msg;
+    u8 *evt;
+    u32 r;
+
+    evt = &D_main_bss_80128C70;
+    *evt = 0x81;
+    osCreateMesgQueue(&D_main_8011A420, &D_main_8011A8D0, 8);
+    osSetEventMesg(OS_EVENT_SP, &D_main_8011A420, (OSMesg)evt);
+    osCreateMesgQueue(&D_main_bss_8011A818, &D_main_bss_80114384, 1);
+    osCreateMesgQueue(&D_main_bss_8011A800, &D_main_bss_80128C68, 1);
+    D_main_bss_80128D3C = NULL;
+    D_main_bss_80128D44 = 0;
+    D_main_bss_80128D40 = NULL;
+    D_8A0_v = 0;
+    D_main_bss_80128D34 = -1;
+    while (1) {
+        osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
+        switch (msg->type) {
+            case 1:
+                if (D_89C_s.busy == 0 && D_89C_s.audio == 0) {
+                    D_main_bss_80128D44 = 1;
+                    D_main_bss_80128D38 = msg->task;
+                    D_89C_s.busy = 1;
+                    D_main_bss_80128C78 = getTimeLow32();
+                    osSpTaskLoad(D_main_bss_80128D38);
+                    osSpTaskStartGo(D_main_bss_80128D38);
+                    D_main_bss_80128D30 = osGetTime();
+                } else {
+                    D_main_bss_80128D3C = msg->task;
+                }
+                break;
+            case 2:
+                if (D_89C_s.audio == 0) {
+                    D_89C_s.audio = 1;
+                    if (D_89C_s.busy != 0) {
+                        osSpTaskYield();
+                        D_main_bss_80128D40 = msg->task;
+                    } else {
+                        D_89F_v = 2;
+                        D_89C_s.busy = 1;
+                        osSpTaskLoad(msg->task);
+                        osSpTaskStartGo(msg->task);
+                    }
+                }
+                break;
+            case 0x81:
+                if (D_main_bss_80128D40 != NULL) {
+                    do {
+                        r = osSpTaskYielded(&gspTask);
+                    } while (r >= 2);
+                    osSpTaskLoad(D_main_bss_80128D40);
+                    osSpTaskStartGo(D_main_bss_80128D40);
+                    D_main_bss_80128D40 = NULL;
+                    if (r == 0) {
+                        D_89F_v = 0;
+                    } else {
+                        D_89F_v = 1;
+                    }
+                    break;
+                }
+                if (D_89C_s.yield == 1) {
+                    D_8A0_v = 0;
+                    osSendMesg(&D_main_bss_8011A800, NULL, 1);
+                    osSpTaskLoad(D_main_bss_80128D38);
+                    osSpTaskStartGo(D_main_bss_80128D38);
+                    D_89C_s.yield = 0;
+                    break;
+                }
+                if (D_89C_s.yield == 0) {
+                    if (D_main_bss_80128D44 != 0) {
+                        D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
+                        D_main_bss_80128D44 = 0;
+                        osSendMesg(&D_main_bss_8011A818, NULL, 0);
+                    }
+                    if (D_89C_s.audio != 0) {
+                        D_89C_s.audio = 0;
+                        osSendMesg(&D_main_bss_8011A800, NULL, 0);
+                    }
+                } else {
+                    D_8A0_v = 0;
+                    osSendMesg(&D_main_bss_8011A800, NULL, 0);
+                    D_89C_s.yield = 0;
+                }
+                if (D_main_bss_80128D3C != NULL) {
+                    D_main_bss_80128D38 = D_main_bss_80128D3C;
+                    D_main_bss_80128D3C = NULL;
+                    D_main_bss_80128C78 = getTimeLow32();
+                    osSpTaskLoad(D_main_bss_80128D38);
+                    osSpTaskStartGo(D_main_bss_80128D38);
+                    D_main_bss_80128D44 = 1;
+                    D_main_bss_80128D30 = osGetTime();
+                } else {
+                    D_89C_v = 0;
+                }
+                break;
+        }
+    }
+}
 
 void yieldFromSpThread(void) {
     osYieldThread();
@@ -268,56 +497,47 @@ void readBufferSwapState(s32 *arg0, s32 *arg1, s32 *arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", bufferArbiterProducerMark);
-
-#if 0
-// NON_MATCHING: score 51 - struct-in-disguise: pointer givs right, but -1 compare (xor/sltu/negu/and), inner-loop count pointers and outer loop condition differ
 void bufferArbiterProducerMark(void) {
-    u8 *cnt;
-    u8 *e;
-    u8 *st;
-    s16 *ea4;
-    u32 *ecc;
     s32 i;
     s32 j;
     u32 t;
 
     osRecvMesg(&D_main_bss_80128D10, NULL, 1);
-    cnt = &D_main_bss_80128EAD;
-    for (i = 0; i < *cnt; i++) {
-        st = cnt - 3;
-        ea4 = (s16 *)(cnt - 9);
-        ecc = (u32 *)(cnt + 0x1F);
-        if (st[i] == 2) {
-            t = D_main_bss_80128D34;
-            ecc[i] = t & -(t != (u32)-1);
-            for (j = 0; j < ((u8 *)ecc)[-0x1F]; j++) {
+    for (i = 0; i < ARB_COUNT; i++) {
+        if (ARB_STATE(i) == 2) {
+            /* needed to match: D34 read twice, so the store-flag form is made after cse */
+            t = (D_main_bss_80128D34 == (u32)-1) ? 0 : D_main_bss_80128D34;
+            ARB_ECC(i) = t;
+            for (j = 0; j < ARB_COUNT; j++) {
                 if (D_main_bss_80128EAA[j] == 4) {
-                    st[i] = 3;
-                    ea4[i] = 0;
+                    ARB_STATE(i) = 3;
+                    ARB_EA4(i) = 0;
                     goto end;
                 }
             }
-            e = &D_main_bss_80128EAE;
-            for (j = 0; j < D_main_bss_80128EAD; j++) {
-                if (D_main_bss_80128EAA[j] == 5) {
-                    if (e[0] < e[1] - 1) {
-                        st[i] = 3;
-                        ea4[i] = 0;
-                        goto end;
+            /* needed to match: plain-symbol guard, loop test addressed off EAE (gives a1 = a0 - 1) */
+            j = 0;
+            if (j < D_main_bss_80128EAD) {
+                do {
+                    if (D_main_bss_80128EAA[j] == 5) {
+                        if (D_EAE_s.eae < D_EAE_s.eaf - 1) {
+                            ARB_STATE(i) = 3;
+                            ARB_EA4(i) = 0;
+                            goto end;
+                        }
+                        break;
                     }
-                    break;
-                }
+                    j++;
+                } while (j < ((u8 *)&D_EAE_s)[-1]);
             }
             osViSwapBuffer((void *)D_main_bss_80128E98[i]);
-            st[i] = 4;
+            ARB_STATE(i) = 4;
             break;
         }
     }
 end:
     osSendMesg(&D_main_bss_80128D10, NULL, 0);
 }
-#endif
 
 inline void waitOnVideoQueue(void) {
     D_main_80037808 = 1;
@@ -326,25 +546,24 @@ inline void waitOnVideoQueue(void) {
     osYieldThread();
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", bufferArbiterMarkSlotReady);
-
-#if 0
-// NON_MATCHING: score 6 - missing 'move a1,v1' copy of the count pointer before the giv init (original was struct-based)
 void bufferArbiterMarkSlotReady(void) {
     u8 *cnt = &D_main_bss_80128EAD;
     u8 *arr;
     s32 i;
 
-    for (i = 0; i < *cnt; i++) {
-        arr = cnt;
-        arr -= 3;
-        if (arr[i] == 1) {
-            arr[i] = 2;
-            return;
-        }
+    i = 0;
+    if (i < *cnt) {
+        u8 *p = cnt;
+        do {
+            arr = p - 3;
+            if (arr[i] == 1) {
+                arr[i] = 2;
+                return;
+            }
+            i++;
+        } while (i < *p);
     }
 }
-#endif
 
 s32 bufferArbiterAllocSlot(u8 mode) {
     s32 i;
@@ -386,15 +605,12 @@ out:
     return ret;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", acquireFreeBufferSlot);
-
-#if 0
-// NON_MATCHING: score 3 - target reloads D_main_bss_80128EAD into a0 after the loop guard; ours reuses v0 (move a0,v0)
+/* needed to match: the struct-typed alias D_EAD_s keeps cse2 from reusing the loop guard's load of the count */
 s32 acquireFreeBufferSlot(void) {
     s32 i;
 
     while (1) {
-        for (i = 0; i < D_main_bss_80128EAD; i++) {
+        for (i = 0; i < D_EAD_s.v; i++) {
             if (D_main_bss_80128EAA[i] == 0) {
                 return D_main_bss_80128E98[i];
             }
@@ -402,45 +618,41 @@ s32 acquireFreeBufferSlot(void) {
         waitOnVideoQueue();
     }
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", postSwapRdpReset);
-
-#if 0
-// NON_MATCHING: score 37 - target keeps &gspTask.t.data_ptr in s0 and derives &gspTask as s0-0x30; ours folds to absolute addresses, store order differs
+/* needed to match: the flag, the frame index and the 89D/89E flags are volatile in the original; the
+   volatile references keep reorg from filling the beqz/jal delay slots and keep the flag store ahead of
+   the frame index load.  The data_ptr store must come first so cse derives &gspTask as (&data_ptr - 0x30). */
+extern volatile u8 D_89E_v __asm__("D_main_bss_8011A89E");
+extern volatile u8 D_89D_v __asm__("D_main_bss_8011A89D");
+extern volatile u8 D_D2C_v __asm__("D_main_bss_80128D2C");
 void postSwapRdpReset(void) {
-    u8 *flag = &D_main_bss_8011A8C8;
+    volatile u8 *flag = &D_main_bss_8011A8C8;
     s32 slot;
-    RsOSTask *task;
-    u64 **dp;
     u8 *msg;
 
     if (*flag != 0) {
         slot = bufferArbiterAllocSlot(1);
         if (slot != 0) {
             *flag = 0;
-            emitCombinerStateAndPatch(slot, D_main_bss_80128D2C ^ 1);
+            emitCombinerStateAndPatch(slot, D_D2C_v ^ 1);
             computeFrameDeltaTime();
             osWritebackDCacheAll();
-            task = &gspTask;
-            task->t.ucode_boot = (u64 *)rspbootTextStart;
-            task->t.ucode_boot_size = findModelAnimKeyframeByPhase - rspbootTextStart;
-            dp = &task->t.data_ptr;
-            *dp = D_main_bss_8011A4C0 - 1;
-            task->t.data_size = 0;
-            task->t.ucode = (u64 *)D_main_800377C0;
-            task->t.ucode_data = (u64 *)D_main_800377C4;
+            gspTask.t.data_ptr = D_main_bss_8011A4C0 - 1;
+            gspTask.t.data_size = 0;
+            gspTask.t.ucode_boot = (u64 *)rspbootTextStart;
+            gspTask.t.ucode_boot_size = findModelAnimKeyframeByPhase - rspbootTextStart;
+            gspTask.t.ucode = (u64 *)D_main_800377C0;
+            gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);
             msg = &D_main_80128CE0;
-            D_main_bss_8011A89E = 1;
-            D_main_bss_8011A89D = 1;
+            D_89E_v = 1;
+            D_89D_v = 1;
             *msg = 1;
-            D_main_bss_80128CE4 = task;
+            D_main_bss_80128CE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
         }
     }
 }
-#endif
 
 void setPostSwapPendingFlags(void) {
     D_main_bss_8011A8C8 = 1;
