@@ -571,10 +571,6 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", transformLimbStrideAnchorsLocal);
-#if 0
-// NON_MATCHING: score 36 (with -ffast-math; without it sqrtf gets a NaN check + libcall) - sched: the p1-p0
-// loads/sub are hoisted above the sqrt.s and the squares get f0/f2/f4 instead of f0/f4/f2
 struct UnkLimbModel {
     u8 pad00[0x5C];
     Vec3f unk5C;
@@ -587,12 +583,13 @@ struct UnkLimbObject {
     Mat4x3 unk28;
 };
 
-float sqrtf(float);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
 static inline f32 len3Inline(f32 x, f32 y, f32 z) {
-    return sqrtf(x * x + y * y + z * z);
+    return sqrtfAsm(x * x + y * y + z * z);
 }
 
 void transformLimbStrideAnchorsLocal(u16 arg0, Vec3f arg1, Vec3f arg2) {
@@ -621,13 +618,63 @@ void transformLimbStrideAnchorsLocal(u16 arg0, Vec3f arg1, Vec3f arg2) {
         transformVec3ByMat34(inv, arg2, arg2);
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", randomParticleWithParentNpcHandler);
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D15C);
+void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
+void vec3Cross(Vec3f, Vec3f, Vec3f);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", buildRandomCameraFacingOrientation);
+void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3, s32 arg4, u8 arg5) {
+    Mat4x3 frame;
+    Vec4f q0;
+    Vec4f q1;
+    Vec4f q2;
+    Vec3f side;
+    f32 len;
+
+    extractOrthonormalFrameFromStruct(frame, (f32 (*)[3])&D_main_bss_80138D1C->view);
+    if (arg5 == 0) {
+        if (arg3 == 0) {
+            quatFromAxisAngle(q0, frame[2], arg4);
+        } else {
+            quatFromAxisAngle(q1, frame[2], arg4 + (s16)rand() % arg3);
+            quatFromAxisAngle(q2, frame[1], (s16)rand());
+            quatMultiply(q2, q1, q0);
+        }
+        rotateVec3ByQuat(q0, frame[1], arg1);
+    } else if (arg3 == 0) {
+        Vec3f up = { 0.0f, 1.0f, 0.0f };
+        Vec3f fwd;
+
+        vec3Cross(side, frame[2], frame[1]);
+        vec3Cross(fwd, up, frame[1]);
+        len = vec3Length(fwd);
+        if (len > 0.00001f) {
+            fwd[0] /= len;
+            fwd[1] /= len;
+            fwd[2] /= len;
+            vec3Cross(up, frame[1], fwd);
+            normalize_vector(up);
+            quatFromAxisAngle(q0, frame[1], -sinfApprox(vec3Dot(side, up)) * 57.29578f);
+            rotateVec3ByQuat(q0, frame[2], fwd);
+        }
+        vec3Cross(side, fwd, frame[1]);
+        if (vec3Length(side) > 0.00001f) {
+            quatFromAxisAngleSafe(q0, side, arg4);
+            rotateVec3ByQuat(q0, fwd, arg1);
+        }
+    } else {
+        quatFromAxisAngle(q1, frame[1], arg4 + (s16)rand() % arg3);
+        quatFromAxisAngle(q2, frame[2], (s16)rand());
+        quatMultiply(q2, q1, q0);
+        rotateVec3ByQuat(q0, frame[2], arg1);
+    }
+    if (arg0 != NULL) {
+        arg0[0] = arg1[0] * arg2;
+        arg0[1] = arg1[1] * arg2;
+        arg0[2] = arg1[2] * arg2;
+    }
+}
 
 struct UnkDebrisTemplate {
     Vec3f pos;
@@ -664,7 +711,167 @@ void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", heavyRandomBurstNpcHandler);
+struct UnkHeavyBurstState {
+    struct UnkHeavyBurstState *next;
+    struct UnkHeavyBurstState *prev;
+    s16 unk08;
+    s16 unk0A;
+    s16 unk0C;
+    u8 pad0E[2];
+    u16 unk10;
+    u16 unk12;
+    u8 pad14[8];
+    s32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    s16 unk28;
+    s16 unk2A;
+    struct UnkColor4 color;
+    Vec3f pos;
+    f32 unk3C;
+    f32 unk40;
+    f32 unk44;
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    f32 unk58;
+    f32 unk5C;
+    f32 unk60;
+    f32 unk64;
+};
+
+struct UnkHeavyBurstArgs {
+    f32 *pos;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+};
+
+struct UnkHeavyBurstList {
+    u8 pad00[0x20];
+    struct UnkHeavyBurstState *head;
+};
+
+struct UnkHeavyBurstVis {
+    void *unk00;
+    u8 pad04[0x14];
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    u8 pad24[0x24];
+    struct UnkHeavyBurstList *unk48;
+};
+
+extern u16 D_main_bss_80139574;
+f32 cosf(f32);
+u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
+
+s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+    struct UnkHeavyBurstState *s = self->unk04;
+    struct UnkHeavyBurstArgs *args;
+    struct UnkHeavyBurstVis *vis;
+    struct UnkCameraView *view;
+    Vec3f d;
+    f32 dt;
+    f32 scale;
+
+    switch (msg) {
+        case 1:
+            args = arg;
+            s->unk10 = 0x301;
+            s->color.r = 0xFF;
+            s->color.g = 0xFF;
+            s->color.b = 0xFF;
+            s->color.a = 0xFF;
+            s->unk0C = 0;
+            s->unk0A = 0;
+            s->unk08 = 0;
+            s->unk2A = 0;
+            s->unk28 = 0;
+            s->unk1C = 0;
+            s->unk3C = args->unk04;
+            s->unk44 = args->unk10;
+            s->unk12 = *(u16 *)(D_main_bss_80130C08 + 0x20);
+            s->unk20 = 0.001f;
+            s->unk24 = 0.001f;
+            *(struct UnkVec3Struct *)s->pos = *(struct UnkVec3Struct *)args->pos;
+            s->unk60 = 0.0f;
+            s->unk40 = args->unk0C;
+            s->unk58 = 1.0f;
+            s->unk5C = 1.0f;
+            s->unk54 = args->unk08 - args->unk04;
+            s->unk50 = args->unk1C;
+            s->unk48 = args->unk14;
+            s->unk4C = args->unk18;
+            s->unk64 = args->unk20;
+            if (s->unk64 == 0.0f) {
+                s->unk64 = 0.033333335f;
+            }
+            popNpcSlotFromTail(D_main_bss_80139574, self);
+            return 1;
+        case 2:
+            break;
+        case 3:
+            dt = *(f32 *)arg;
+            s->unk60 += s->unk40 * dt;
+            if (s->unk60 < 1.0f) {
+                s->unk58 = s->unk3C + (1.0f - cosf(s->unk60 * 3.1415927f * 0.5f)) * s->unk54 * (s->unk44 * 3.0f) *
+                                          s->unk48;
+                s->unk5C = s->unk3C + (1.0f - cosf(s->unk60 * 3.1415927f * 0.5f)) * s->unk54 * (s->unk44 * 0.25f) *
+                                          s->unk4C;
+                s->unk20 = s->unk58;
+                if (s->unk20 < 0.001f) {
+                    s->unk20 = 0.001f;
+                }
+                s->unk24 = s->unk5C;
+                if (s->unk24 < 0.001f) {
+                    s->unk24 = 0.001f;
+                }
+                if (s->unk60 > s->unk64) {
+                    s->color.a = (1.0f - s->unk60) * (1.0f / s->unk64) * 255.0f;
+                }
+                if (s->unk50 > 0.0f) {
+                    view = &D_main_bss_80138D1C->view;
+                    d[0] = view->unk24 - s->pos[0];
+                    d[1] = view->unk28 - s->pos[1];
+                    d[2] = view->unk2C - s->pos[2];
+                    s->pos[0] += d[0] * s->unk50 * dt;
+                    s->pos[1] += d[1] * s->unk50 * dt;
+                    s->pos[2] += d[2] * s->unk50 * dt;
+                }
+            } else {
+                destroyNpcSlotByIndex(self->unk16);
+                return 1;
+            }
+            break;
+        case 4:
+            vis = arg;
+            // needed to match: a no-op branch here stops cse-skip-blocks from folding vis back into arg
+            if (vis == NULL) {
+                vis = NULL;
+            }
+            if (transformVec3ToNpcLocalWithScale(vis->unk00, 0, s->pos, (s->unk5C < s->unk58) ? s->unk58 : s->unk5C,
+                                                 NULL)) {
+                s->unk08 = (s->pos[0] - vis->unk18) * 256.0f;
+                s->unk0A = (s->pos[1] - vis->unk1C) * 256.0f;
+                s->unk0C = (s->pos[2] - vis->unk20) * 256.0f;
+                s->next = vis->unk48->head;
+                if (s->next != NULL) {
+                    s->next->prev = s;
+                }
+                s->prev = NULL;
+                ((struct UnkHeavyBurstVis *)arg)->unk48->head = s;
+            }
+            break;
+    }
+    return 1;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", buildNpcAnchoredCameraEffectTransform);
 
@@ -1091,11 +1298,76 @@ void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", func_main_80077AF0);
 
+struct UnkDebrisBurstOwner {
+    u8 pad000[0x104];
+    u16 unk104[2];
+    u16 unk108[2];
+    Vec3f unk10C[2];
+    u8 unk124;
+};
+
+void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
+void scaleVec3ByRandomRange(Vec3f, f32, f32);
+float fabsf(float);
+void destroyNpcSlotByIndex(u16);
+
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D448);
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D454);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDebrisBurstFromTemplate);
+
+#if 0
+// NON_MATCHING: score 5 - enabling needs the two INCLUDE_RODATA lines above deleted; left: the 1.0f load sits before the 2nd abs.s, the 3rd term's mul.s lands in f0 not f2, and the if-block base[0] load uses 0(s1) not 268(s0)
+void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
+    f32 *base;
+    Vec3f pos;
+    Vec3f dir;
+    struct Struct3f up = { 0.0f, 1.0f, 0.0f };
+    struct UnkColor4 color = { 0xFF, 0xFF, 0xFF, 0x80 };
+    f32 a;
+    f32 b;
+    f32 c;
+    f32 t;
+    u8 i;
+
+    for (i = 0; i < 12; i++) {
+        composeRandomRotationMatrix(pos, dir, 1.5f, 120, 0, 0);
+        base = (f32 *)(arg1 * 12 + (s32)arg0 + 0x10C);
+        pos[0] = base[0] + pos[0];
+        pos[1] = base[1] + pos[1];
+        pos[2] = base[2] + pos[2];
+        scaleVec3ByRandomRange(dir, 2.0f, 4.0f);
+        t = ((rand() & 0x7F) - 64.0f) / 12.8f;
+        do {
+            a = fabsf(t) + 12.0f;
+            t = ((rand() & 0x7F) - 64.0f) * 0.0078125f;
+            b = (fabsf(t) + 1.0f) * 3.0f + 6.0f;
+            c = ((rand() & 0x7F) - 64.0f) / 320.0f;
+            do {
+                c = (fabsf(c) + 0.6f) * 1.5f;
+                spawnDebris1Npc(pos, dir, a, b, c);
+            } while (0);
+        } while (0);
+        if (i & 1) {
+            composeRandomRotationMatrix(pos, dir, 5.0f, 120, 0, 0);
+            scaleVec3ByRandomRange(pos, 0.25f, 1.5f);
+            pos[0] = base[0] + pos[0];
+            pos[1] = base[1] + pos[1];
+            pos[2] = base[2] + pos[2];
+            spawnNpcType0xAFromTemplate(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
+        }
+    }
+    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    destroyNpcSlotByIndex(arg0->unk108[arg1]);
+    arg0->unk108[arg1] = 0xFFFF;
+    arg0->unk104[arg1] = 0xFFFF;
+    arg0->unk124++;
+}
+#endif
 
 struct UnkSpawnedNpcStats {
     u8 pad00[0x6C];
