@@ -19,6 +19,7 @@ import argparse
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -45,6 +46,7 @@ def main():
     ap.add_argument("--no-prune", action="store_true", help="keep the whole file in base.c")
     ap.add_argument("--run", type=int, metavar="SECONDS", help="run the permuter for this long")
     ap.add_argument("-j", type=int, default=2, help="permuter threads (default 2)")
+    ap.add_argument("--stop-on-zero", action="store_true", help="stop as soon as a score-0 candidate is found")
     args = ap.parse_args()
 
     os.chdir(ROOT)
@@ -64,6 +66,9 @@ def main():
 
     out = os.path.join(RUNS, args.func)
     os.makedirs(out, exist_ok=True)
+    for d in os.listdir(out):  # candidates from an earlier run would be mistaken for new ones
+        if d.startswith("output-"):
+            shutil.rmtree(os.path.join(out, d))
 
     cpp = CPP + ["-P", "-DPERMUTER"] + ["-D" + d for d in args.defines] + [args.source or src]
     r = subprocess.run(cpp, text=True, capture_output=True)
@@ -105,7 +110,10 @@ python3 tools/modern-asn64.py mips-linux-gnu-as {' '.join(ASFLAGS)} "$OUTPUT.s" 
         f'func_name = "{args.func}"\ncompiler_type = "gcc"\n')
     print(f"permuter directory: {out}  (gcc{cc}sn {opt} {' '.join(extra)})".rstrip())
 
-    cmd = [VENV_PY, os.path.join(PERMUTER, "permuter.py"), "-j", str(args.j), out]
+    cmd = [VENV_PY, os.path.join(PERMUTER, "permuter.py"), "-j", str(args.j)]
+    if args.stop_on_zero:
+        cmd.append("--stop-on-zero")
+    cmd.append(out)
     if not args.run:
         print("run it with: " + " ".join(shlex.quote(c) for c in cmd))
         return 0
