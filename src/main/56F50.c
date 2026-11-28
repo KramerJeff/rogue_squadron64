@@ -44,22 +44,16 @@ extern s32 D_main_bss_80139554;
 extern u16 D_main_bss_8013A490;
 extern u8 D_main_8013A498[];
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", initNpcBookkeepingTables);
-
-#if 0
-// NON_MATCHING: score 2 - scheduling: li a0,24 lands before move v1,v0 (0xFFFF copy) ahead of the hash map loop
 void initNpcBookkeepingTables(void) {
-    u8 *p;
     s32 i;
 
     for (i = 0; i < 0x60; i++) {
         hobObjectListItems[i].nextIndex = i + 1;
     }
     D_main_bss_80139494 = 0xFFFF;
-    i = 24;
-    do {
+    for (i = 0; i < 25; i++) {
         hobObjectHashMap[i] = 0xFFFF;
-    } while (--i >= 0);
+    }
     for (i = 0; i < 0x80; i++) {
         D_main_8013A498[i] = i + 1;
     }
@@ -68,16 +62,12 @@ void initNpcBookkeepingTables(void) {
     D_main_bss_801394E4 = 0;
     D_main_bss_801394E2 = 0;
     D_main_bss_801394E8 = rs_malloc(0x4380, 0);
-    i = 0x5F;
-    p = &D_main_801394F0[i];
-    for (; i >= 0; i--) {
-        *p-- = i;
+    for (i = 0; i < 0x60; i++) {
+        D_main_801394F0[i] = i;
     }
-    i = 0x60;
-    D_main_bss_80139550 = i;
+    D_main_bss_80139550 = 0x60;
     D_main_bss_80139554 = 0;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/56F50", load_hmt_and_hob);
 
@@ -109,10 +99,6 @@ u8 isHobObjectLoaded(char *arg0) {
     return idx != 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", walkMeshdef0List);
-
-#if 0
-// NON_MATCHING: score 4 - inner meshdef1 loop: target schedules m+=92 before the *offs load and loads the 4 into t2 (same pattern as the LOD rebuild drafts)
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     struct D_main_bss_801394E8_type *inst;
     struct meshdef0_prelude *p0;
@@ -127,6 +113,7 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     u8 *e;
     s32 i;
     s32 idx;
+    s32 four;
 
     p = name;
     i = 0;
@@ -167,6 +154,7 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
             m[idx].unk0C = 4;
             clearStructPair2C30(&m[idx]);
         }
+        four = 4; // needed to match: a call-crossing pseudo that gets no register, so reload rematerializes 4 in t2
         for (i = 0; i < p0->meshdef0_count; i++) {
             flags = p0->ents[i].flags;
             if (flags & 0x3F000000) {
@@ -204,9 +192,10 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
                 m->next_meshdef1_pointer = tmp;
                 m->prev_meshdef1_pointer = prev;
                 prev = m;
-                m->unk08 = *offs++;
-                m->unk0C = 4;
+                m->unk08 = *offs;
+                m->unk0C = four;
                 m++;
+                offs++;
                 if (*offs != 0) {
                     goto loop;
                 }
@@ -219,7 +208,6 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     }
     return NULL;
 }
-#endif
 
 struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *name) {
     struct D_main_bss_801394E8_type *inst;
@@ -469,8 +457,9 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
             m->next_meshdef1_pointer = tmp;
             m->prev_meshdef1_pointer = prev;
             prev = m;
-            m->unk08 = *offs++;
-            m++;
+            m->unk08 = *offs;
+            m++; // m++ before offs++ puts m += 92 ahead of the *offs load, as in the target
+            offs++;
             if (*offs != 0) {
                 goto loop;
             }
@@ -478,7 +467,8 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
             n->meshdef1_pointer = NULL;
         }
     }
-    arg0->unk0A = arg1;
+    count = arg1; // reusing count raises its allocation priority (score 26 -> 23)
+    arg0->unk0A = count;
 }
 
 extern u8 D_main_bss_80130B39;
@@ -486,7 +476,7 @@ extern u8 D_main_bss_80130B39;
 INCLUDE_ASM("asm/nonmatchings/main/56F50", addNpcToVisibilityBucket);
 
 #if 0
-// NON_MATCHING: score 28 - only the inlined LOD rebuild differs (same regalloc/scheduling issue as setMeshInstanceLodAndRebuildNodes)
+// NON_MATCHING: score 23 - only the inlined rebuildMeshInstanceNodesInline block differs: count/offs/prev/giv/n registers rotated (same as setMeshInstanceLodAndRebuildNodes)
 s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3) {
     struct object_entry *e;
     struct meshdef0_inner *head;
@@ -586,7 +576,7 @@ check:
 INCLUDE_ASM("asm/nonmatchings/main/56F50", selectMeshLodAndSubmitForRender);
 
 #if 0
-// NON_MATCHING: score 36 - only the inlined LOD rebuild differs (same regalloc/scheduling issue as setMeshInstanceLodAndRebuildNodes)
+// NON_MATCHING: score 23 - only the inlined rebuildMeshInstanceNodesInline block differs: count/offs/prev/giv/n registers rotated (same as setMeshInstanceLodAndRebuildNodes)
 s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3, f32 arg4) {
     struct object_entry *e;
     struct meshdef0_inner *head;
@@ -883,9 +873,7 @@ void meshdef0_offset_convert(struct meshdef0 *arg0, u32 arg1, u32 arg2, u32 arg3
     }
 }
 
-#if 0
-// https://decomp.me/scratch/cBIpL
-// For some reason there's some extraneous temp juggling occuring in the target assembly, no idea why could be triggering it
+// The v0 -> t1/t0 copies come from testing the loaded field before assigning it to the loop variable.
 
 #define clamp(x,y,floattmp,u8tmp) do { \
     floattmp = x * y;                  \
@@ -908,45 +896,44 @@ void applyMeshdef1AnimColors(struct meshdef1 *arg0, Vec3f arg1) {
     struct facegroup *var_t1;
 
     while (arg0 != NULL) {
-        var_t1 = arg0->facegroup_pointer;
-        while (var_t1 != NULL) {
-            var_t0 = var_t1->face_offset;
-            if (var_t0 != NULL) {
-                for (var_t2 = 0; var_t2 < var_t1->face_count; var_t2++) {
-                    temp_a2 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0xC) & 0x3F)*4;
-                    if (var_t0->flags & 0x10) {
-                        clamp(temp_a2[0].r, arg1[0], temp, why);
-                        clamp(temp_a2[0].g, arg1[1], temp, why);
-                        clamp(temp_a2[0].b, arg1[2], temp, why);
-                        clamp(temp_a2[1].r, arg1[0], temp, why);
-                        clamp(temp_a2[1].g, arg1[1], temp, why);
-                        clamp(temp_a2[1].b, arg1[2], temp, why);
-                        clamp(temp_a2[2].r, arg1[0], temp, why);
-                        clamp(temp_a2[2].g, arg1[1], temp, why);
-                        clamp(temp_a2[2].b, arg1[2], temp, why);
-                        if (var_t0->flags & 8) {
-                            clamp(temp_a2[3].r, arg1[0], temp, why);
-                            clamp(temp_a2[3].g, arg1[1], temp, why);
-                            clamp(temp_a2[3].b, arg1[2], temp, why);
+        if (arg0->facegroup_pointer != NULL) {
+            var_t1 = arg0->facegroup_pointer;
+            do {
+                if (var_t1->face_offset != NULL) {
+                    var_t0 = var_t1->face_offset;
+                    for (var_t2 = 0; var_t2 < var_t1->face_count; var_t2++) {
+                        temp_a2 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0xC) & 0x3F)*4;
+                        if (var_t0->flags & 0x10) {
+                            clamp(temp_a2[0].r, arg1[0], temp, why);
+                            clamp(temp_a2[0].g, arg1[1], temp, why);
+                            clamp(temp_a2[0].b, arg1[2], temp, why);
+                            clamp(temp_a2[1].r, arg1[0], temp, why);
+                            clamp(temp_a2[1].g, arg1[1], temp, why);
+                            clamp(temp_a2[1].b, arg1[2], temp, why);
+                            clamp(temp_a2[2].r, arg1[0], temp, why);
+                            clamp(temp_a2[2].g, arg1[1], temp, why);
+                            clamp(temp_a2[2].b, arg1[2], temp, why);
+                            if (var_t0->flags & 8) {
+                                clamp(temp_a2[3].r, arg1[0], temp, why);
+                                clamp(temp_a2[3].g, arg1[1], temp, why);
+                                clamp(temp_a2[3].b, arg1[2], temp, why);
+                            }
+                        } else {
+                            clamp(temp_a2[0].r, arg1[0], temp, why);
+                            clamp(temp_a2[0].g, arg1[1], temp, why);
+                            clamp(temp_a2[0].b, arg1[2], temp, why);
                         }
-                    } else {
-                        clamp(temp_a2[0].r, arg1[0], temp, why);
-                        clamp(temp_a2[0].g, arg1[1], temp, why);
-                        clamp(temp_a2[0].b, arg1[2], temp, why);
+                        var_t0 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0x16) & 0xFC);
                     }
-                    var_t0 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0x16) & 0xFC);
                 }
-            }
-            var_t1 = var_t1->next_facegroup;
+                var_t1 = var_t1->next_facegroup;
+            } while (var_t1 != NULL);
         }
         arg0 = arg0->next_meshdef1_pointer;
     }
 }
 
 #undef clamp
-#else
-INCLUDE_ASM("asm/nonmatchings/main/56F50", applyMeshdef1AnimColors);
-#endif
 
 void freeAllHobFiles(void) {
     s32 i;
@@ -998,49 +985,9 @@ struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entr
 INCLUDE_ASM("asm/nonmatchings/main/56F50", setMeshInstanceLodAndRebuildNodes);
 
 #if 0
-// NON_MATCHING: score 28 - regalloc only (offs/count/i/n/prev registers rotated) plus m+=92 scheduled after the *offs load; goto inner loop is what hoists the &m->unk08 pointer
+// NON_MATCHING: score 23 - regalloc only in the shared rebuild block: target gives count v1 then offs/prev/giv(&m->unk08)/n, ours gives offs v1 and count third; scheduling is fixed
 void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
-    void *tmp;
-    u32 *offs;
-    struct meshdef1 *m;
-    struct meshdef1 *prev;
-    struct meshdef0_inner *n;
-    s32 i;
-    s32 count;
-
-    tmp = arg0->object_entry->meshdef1_prelude_offsets[arg1];
-    if (tmp == NULL) {
-        return;
-    }
-    if (arg0->object_entry->meshdef0_prelude_offset->meshdef1_count < ((struct meshdef1_prelude *)tmp)->meshdef1_count) {
-        return;
-    }
-    offs = ((struct meshdef1_prelude *)tmp)->meshdef1_offsets_mostly;
-    count = arg0->object_entry->meshdef0_prelude_offset->meshdef0_count;
-    m = (struct meshdef1 *)&arg0->meshdef0[count];
-    n = arg0->meshdef0;
-    for (i = 0; i < count; i++, n++, offs++) {
-        prev = NULL;
-        if (*offs != 0) {
-            n->meshdef1_pointer = m;
-        loop:
-            tmp = NULL;
-            if (offs[1] != 0) {
-                tmp = m + 1;
-            }
-            m->next_meshdef1_pointer = tmp;
-            m->prev_meshdef1_pointer = prev;
-            prev = m;
-            m->unk08 = *offs++;
-            m++;
-            if (*offs != 0) {
-                goto loop;
-            }
-        } else {
-            n->meshdef1_pointer = NULL;
-        }
-    }
-    arg0->unk0A = arg1;
+    rebuildMeshInstanceNodesInline(arg0, arg1);
 }
 #endif
 
