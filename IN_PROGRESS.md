@@ -14,3 +14,9 @@ Still open, with permuter score: getDatItemByName 5, cueMenuScreenAudioB 10, npc
 | cueMenuScreenAudioB | src/menu_overlay/11B970.c | A | 2026-11-27 |
 | npcRadarDishInit | src/mission_overlay/0D8450.c | A | 2026-11-27 |
 | deactivateEffectObject | src/main/4D900.c | A | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/main/84830.c | B (Claude fan-out) | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/main/1EE30.c | B (Claude fan-out) | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/main/738F0.c | B (Claude fan-out) | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/cinematic_overlay/1381D0.c | B (Claude fan-out) | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/menu_overlay/jfif_handling.c | B (Claude fan-out) | 2026-11-27 |
+| (all INCLUDE_ASM functions, pilot fan-out) | src/mission_overlay/0CC9A0.c | B (Claude fan-out) | 2026-11-27 |
