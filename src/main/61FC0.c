@@ -5,8 +5,14 @@
 #include "font.h"
 #include "main/02420.h"
 #include "main/08120.h"
+#include "main/04080.h"
+#include "main/192E0.h"
 #include "main/1EE30.h"
+#include "main/bss_80130BD0.h"
+#define resolvePlayerAnimChannelKeyValue resolvePlayerAnimChannelKeyValue_hdr
 #include "main/61FC0.h"
+#undef resolvePlayerAnimChannelKeyValue
+s16 resolvePlayerAnimChannelKeyValue(u16, u16); /* header says u16; asm returns sign-extended */
 #include "main/64EA0.h"
 
 s8  D_main_bss_80139960;
@@ -18,35 +24,189 @@ s16 (*D_main_bss_80139968)(s16);
 u16 D_main_bss_80139970[6];
 u16 D_main_bss_80139980[6];
 
+int sprintf(char *, const char *, ...);
+extern struct material_entry D_main_8003B6BC;
+extern struct texture_entry D_main_8003B6E4;
+extern char D_main_8003B718[]; /* "_mm%ld" */
+extern char D_main_8003B720[]; /* "fonts/%s%s" */
+
+static inline void buildCharLookupTable(u8 arg0) {
+    struct someFontThing *font;
+    u32 c;
+    u32 i;
+    u8 v;
+
+    font = D_main_8009FC10[arg0];
+    font->unk020 = rs_malloc(0x100, 0);
+    for (c = 0; c < 0x100; c++) {
+        v = 0xFF;
+        if (c - 1 < 6) {
+            v = 0;
+        } else {
+            for (i = 0; i < font->symbolCount; i++) {
+                if (font->symbolList[i] == c) {
+                    v = i;
+                    break;
+                }
+            }
+        }
+        font->unk020[c] = v;
+    }
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", loadCharTextureSet);
 
 #if 0
-// Needs the rest of the RODATA in this file to fully match
-// But the .text section matches
+// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
+void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
+    char sp18[0x40];
+    struct material_entry mat;
+    struct texture_entry tex;
+    void *bufs[8];
+    char suffix[8];
+    u8 n;
+    s32 size;
+    struct someFontThing *font;
+    u32 i;
+    u32 k;
+    u32 div;
+    void *handle;
+    u16 w;
+    u16 r;
+    struct ui_element_mk2 *e;
+
+    n = 0;
+    mat = D_main_8003B6BC;
+    tex = D_main_8003B6E4;
+    font = D_main_8009FC10[arg1];
+    buildCharLookupTable(arg1);
+    font->unk028 = rs_malloc(font->symbolCount * 2, 0);
+    font->unk024 = rs_malloc(font->symbolCount * 2, 0);
+    for (i = 0; i < 8; i++) {
+        bufs[i] = NULL;
+    }
+    for (i = 0; i < font->unk01D; i++) {
+        suffix[0] = 0;
+        if (i != 0) {
+            sprintf(suffix, D_main_8003B718, i);
+        }
+        sprintf(sp18, D_main_8003B720, font->fontName, suffix);
+        size = get_asset_size_extra(-1, sp18);
+        if (size == -1) {
+            break;
+        }
+        if (size == 0) {
+            break;
+        }
+        bufs[i] = rs_malloc(size, 0);
+        handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, sp18, 0);
+        setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, bufs[i]);
+        teardownAssetDma(D_main_bss_80138920, handle);
+        n = i + 1;
+    }
+    tex.transparency_color.r = ((struct partial_image_header *)bufs[0])->transparency_color.r;
+    tex.transparency_color.g = ((struct partial_image_header *)bufs[0])->transparency_color.g;
+    tex.transparency_color.b = ((struct partial_image_header *)bufs[0])->transparency_color.b;
+    tex.height = font->unk006;
+    tex.texture_name_offset[0] = font->unk0F8;
+    mat.material_name[0] = font->unk0F8;
+    for (i = 0; i < font->symbolCount; i++) {
+        mat.material_name[1] = font->symbolList[i];
+        tex.texture_name_offset[1] = font->symbolList[i];
+        for (k = 0; k < n; k++) {
+            div = 1U << k;
+            tex.pixel_offsets[k] = (u8 *)bufs[k] + sizeof(struct partial_image_header) +
+                (((((u16)font->unk002 / div) + 1) >> 1) * (u16)font->unk004 / div) * i;
+        }
+        if (n == 1 && arg1 != 3) {
+            w = font->unk018[i];
+            if (arg1 == 0 || arg1 == 5) {
+                w += 3;
+                if ((u16)font->unk002 < w) {
+                    w = font->unk002;
+                }
+            }
+            w = (w + 1) & 0xFFFE;
+            for (r = 0; r < (u16)font->unk006; r++) {
+                zmemcpy((u8 *)tex.pixel_offsets[0] + (r * w) / 2, (u8 *)tex.pixel_offsets[0] + (r * (u16)font->unk002) / 2, w / 2);
+            }
+            tex.width = w;
+        } else {
+            tex.width = font->unk002;
+        }
+        tex.one = n;
+        if (font->unk01F == 1) {
+            mat.material_name[2] = 'S';
+            tex.texture_name_offset[2] = 'S';
+            tex.flags_type = 0x4004;
+            font->unk028[i] = registerHmtTextureInTable(&mat, &tex, 0);
+        } else {
+            font->unk028[i] = 0xFFFF;
+        }
+        if (font->unk01E == 1) {
+            mat.material_name[2] = 'A';
+            tex.texture_name_offset[2] = 'A';
+            tex.flags_type = 0x2004;
+            font->unk024[i] = registerHmtTextureInTable(&mat, &tex, 0);
+        } else {
+            font->unk024[i] = 0xFFFF;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        if (bufs[i] != NULL) {
+            rs_free(bufs[i]);
+            bufs[i] = NULL;
+        }
+    }
+    for (i = 0; i < 0x14; i++) {
+        font->unk084[i] = 1;
+        font->unk034[i] = NULL;
+    }
+    for (i = 0; i < arg2; i++) {
+        font->unk034[i] = rs_malloc(sizeof(struct ui_element), 0);
+    }
+    for (i = 0; i < arg2; i++) {
+        e = font->unk034[i];
+        rs_memset((u8 *)e, 0, sizeof(struct ui_element));
+        e->unknown0A = 1;
+        e->texture_count = 1;
+        e->width_scale = 1.0f;
+        e->height_scale = 1.0f;
+        e->flags = 0x12;
+        e->rgba.r = 0xFF;
+        e->rgba.g = 0xFF;
+        e->rgba.b = 0xFF;
+        e->rgba.a = 0xFF;
+    }
+    font->unk02C = arg2;
+    font->unk030 = 0;
+    font->unk0F4 = (struct some_ui_list_root *)arg0;
+    font->unk0FC = NULL;
+    *(u16 *)&font->unk0E8 = arg3;
+    font->unk0EC = rs_malloc((arg3 * sizeof(struct xy_offset)) * arg2, 0);
+    font->unk0F0 = rs_malloc((arg3 * sizeof(u16)) * arg2, 0);
+    font->unk102 = font->unk01F;
+}
+#endif
+
 extern char *D_main_8009ED70[];
+extern char D_main_8003B6E0[]; /* "___" */
+extern char D_main_8003B730[]; /* "fonts/%s" */
+
 void loadFontAsset(u8 arg0) {
     char sp10[0x40];
-    struct material_entry sp50 = {
-        .material_type = 1,
-        .texture_index = 0,
-        .misc_float    = 1.0f,
-        .one           = 1.0f,
-        .zero          = 0,
-        .alwaysa       = 0,
-        .pad           = {0, 0, 0},
-        .material_name = "___"
-    };
+    struct material_entry sp50;
     struct texture_entry sp78;
-    u16 temp_v0_2;
     u32 var_s2;
     struct partial_image_header *temp_v0;
 
-    rs_memset(&sp78, 0U, 0x34U);
-    sp78.texture_name_offset = "___";
+    sp50 = D_main_8003B6BC;
+    rs_memset((u8 *)&sp78, 0U, 0x34U);
+    sp78.texture_name_offset = D_main_8003B6E0;
     sp78.one = 1;
     for (var_s2 = 0; var_s2 < 6; var_s2++) {
-        sprintf(sp10, "fonts/%s", D_main_8009ED70[var_s2]);
-        temp_v0 = load_asset(&sp10);
+        sprintf(sp10, D_main_8003B730, D_main_8009ED70[var_s2]);
+        temp_v0 = load_asset(sp10);
         sp78.transparency_color.r = temp_v0->transparency_color.r;
         sp78.transparency_color.g = temp_v0->transparency_color.g;
         sp78.transparency_color.b = temp_v0->transparency_color.b;
@@ -57,7 +217,7 @@ void loadFontAsset(u8 arg0) {
         sp50.material_name[0] = 'X';
         sp50.material_name[1] = '0' + var_s2;
         sp50.material_name[2] = 'A';
-        sp78.pixel_offsets[0] = (u32)temp_v0 + sizeof(struct partial_image_header);
+        sp78.pixel_offsets[0] = (u8 *)temp_v0 + sizeof(struct partial_image_header);
         sp78.texture_name_offset[2] = 'A';
         sp78.flags_type = 0x8002;
         D_main_bss_80139980[var_s2] = registerHmtTextureInTable(&sp50, &sp78, 0U);
@@ -72,9 +232,6 @@ void loadFontAsset(u8 arg0) {
         rs_free(temp_v0);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", loadFontAsset);
-#endif
 
 void activateAnimationKeyframe(u16 arg0, u16 arg1, u8 arg2) {
     u32 temp_s0;
@@ -139,8 +296,10 @@ void activateAnimationKeyframe(u16 arg0, u16 arg1, u8 arg2) {
     }
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
+
 #if 0
-// Decently close, bunch of instruction ordering issue down near the floating point math at the bottom.
+// NON_MATCHING: score 56 - float literals need the 3C010 rodata in this file; also FP/temp regalloc differs (midx f6 vs f4, a1 vs v0)
 void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
     s16 var_s2;
@@ -158,69 +317,344 @@ void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     temp_s1 = temp_s6->unk034[arg1];
     for (var_s2 = 0; var_s2 < temp_s1->texture_count; var_s2++) {
         temp_a0 = temp_s1->xy_offset_pointer[var_s2].x + resolvePlayerAnimChannelKeyValue(arg0, temp_s1->texture_id_pointer[var_s2]);
-        if (var_s3 < temp_a0) {
+        if (temp_a0 > var_s3) {
             var_s3 = temp_a0;
         }
         if (temp_s1->xy_offset_pointer[var_s2].x < var_s4) {
             var_s4 = temp_s1->xy_offset_pointer[var_s2].x;
         }
     }
+    midx = (var_s3 - var_s4) * 0.5f;
     temp_ft1 = 1.0f - arg2;
+    midy = temp_ft1 * (f32)((temp_s1->xy_offset_pointer[temp_s1->texture_count - 1].y + (u16)temp_s6->unk006) - temp_s1->xy_offset_pointer[0].y);
     temp_s1->width_scale = arg2;
     temp_s1->height_scale = arg2;
-    midx = (var_s3 - var_s4) * 0.5f;
-    midy = temp_ft1 * (((temp_s1->xy_offset_pointer[temp_s1->texture_count - 1].y + temp_s6->unk006) - temp_s1->xy_offset_pointer[0].y) * 0.5f);
     temp_s1->xpos = temp_s6->unk098[arg1].x + (temp_ft1 * (midx + var_s4));
-    temp_s1->ypos = temp_s6->unk098[arg1].y + midy;
+    temp_s1->ypos = temp_s6->unk098[arg1].y + midy * 0.5f;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 #endif
+
+extern s8 D_main_8009ED88[];
+extern struct xy_offset D_main_8009ED90[];
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", measurePlayerSlotTextLayout);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannelExt);
+#if 0
+// NON_MATCHING: score 73 - logic and layout match; regalloc differs (font s0 vs s1, str s2 vs s0, x a1 vs a2) plus glyph-path andi/tail-merge
+void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
+    struct someFontThing *font;
+    struct xy_offset *pos;
+    u32 count;
+    u16 *ids;
+    s16 y;
+    u8 tab;
+    struct xy_offset *posBase;
+    u16 *idsBase;
+    u16 *tbl;
+    s16 x;
+    u8 c;
+    s32 i;
+    s16 j;
+    s16 k;
+    s16 w;
+
+    tab = 0;
+    y = 0;
+    count = 0;
+    font = D_main_8009FC10[arg0];
+    idsBase = arg1->texture_id_pointer;
+    posBase = arg1->xy_offset_pointer;
+    x = invokeMenuOverlayHeaderCallback(0);
+    ids = idsBase;
+    pos = posBase;
+    while (1) {
+        c = *arg3++;
+        switch (c) {
+            case 0:
+                goto end;
+            case ' ':
+                x += (s8)font->unk01C + (font->unk002 + font->unk008);
+                continue;
+            case '\t':
+                if (font->unk0FC != NULL) {
+                    x = ((s16 *)font->unk0FC)[tab];
+                    if (tab < *(s16 *)&font->unk100 - 1) {
+                        tab++;
+                    }
+                }
+                continue;
+            case '~':
+                y++;
+                x = invokeMenuOverlayHeaderCallback(y);
+                tab = 0;
+                continue;
+            case '\n':
+                tab = 0;
+                y += font->unk004 + font->unk00A;
+                x = invokeMenuOverlayHeaderCallback(y);
+                continue;
+        }
+        if (c >= 0x20) {
+            c = font->unk020[c];
+            if (c == 0xFF) {
+                x += font->unk002 + font->unk008;
+                continue;
+            }
+            tbl = (font->unk102 != 0) ? font->unk028 : font->unk024;
+            *ids = tbl[c];
+            pos->x = x;
+            pos->y = y;
+            x += ((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : font->unk018[c]) + font->unk008;
+        } else if (c >= 7) {
+            x += font->unk002 + font->unk008;
+            continue;
+        } else {
+            *ids = D_main_bss_80139970[c - 1];
+            pos->x = x + D_main_8009ED90[c - 1].x;
+            pos->y = y + D_main_8009ED90[c - 1].y;
+            x += D_main_8009ED88[c - 1] + font->unk008;
+        }
+        pos++;
+        ids++;
+        count++;
+        if ((D_main_bss_80139960 & 4) && D_main_bss_80139964 < x) {
+            do {
+                arg3--;
+                c = *arg3;
+                if (font->unk020[c] != 0xFF) {
+                    pos--;
+                    ids--;
+                    count--;
+                }
+            } while (c != ' ');
+            *arg3 = '\n';
+        }
+    }
+end:
+    arg1->texture_count = count;
+    arg1->xpos = arg4;
+    arg1->ypos = arg5;
+    if (D_main_bss_80139960 & 0x12) {
+        for (i = 0; i < count; i = j) {
+            for (j = i; j < count;) {
+                if (j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
+                    break;
+                }
+            }
+            w = posBase[j - 1].x + resolvePlayerAnimChannelKeyValue(arg0, idsBase[j - 1]);
+            for (k = i; k < j; k++) {
+                posBase[k].x += (D_main_bss_80139960 & 2) ? (D_main_bss_80139962 - w) / 2 : D_main_bss_80139962 - w;
+            }
+        }
+    }
+}
+#endif
+
+void measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
+
+/* Body of setPlayerSlotAnimationFlag, which is defined later but inlined into the
+   startPlayerSlotAnimationChannel* functions. */
+static inline struct ui_element_mk2 *setPlayerSlotAnimationFlagInline(u16 arg0, char *arg1, u16 arg2, s16 arg3, s16 arg4) {
+    struct someFontThing *temp_s0;
+    struct ui_element_mk2 *temp_s1;
+
+    temp_s0 = D_main_8009FC10[arg0];
+    temp_s0->unk030 |= 1 << arg2;
+    temp_s0->unk084[arg2] = temp_s0->unk01F;
+    temp_s1 = temp_s0->unk034[arg2];
+    temp_s1->xy_offset_pointer = (struct xy_offset *)temp_s0->unk0EC + *(u16 *)&temp_s0->unk0E8 * arg2;
+    temp_s1->texture_id_pointer = (u16 *)temp_s0->unk0F0 + *(u16 *)&temp_s0->unk0E8 * arg2;
+    measurePlayerSlotTextLayout(arg0, temp_s1, *(u16 *)&temp_s0->unk0E8, arg1, arg3, arg4);
+    if (temp_s0->unk0F4 != NULL) {
+        setLookupEntryField5ByKey(temp_s0->unk0F4, temp_s0->unk034[arg2], temp_s1->texture_count != 0);
+    }
+    if (temp_s0->unk01F == 0) {
+        temp_s1->flags |= 1;
+    }
+    temp_s0->unk098[arg2].x = arg3;
+    temp_s0->unk098[arg2].y = arg4;
+    return temp_s0->unk034[arg2];
+}
+
+/* 0x18-byte two-channel cross-fade state (startPlayerSlotAnimationChannelExt) */
+struct AnimPhaseState {
+    u8 unk0;
+    s8 unk1;
+    u8 pad2[2];
+    f32 unk4;
+    u8 unk8;
+    u8 unk9;
+    u16 unkA;
+    u16 unkC;
+    u8 unkE;
+    u8 padF;
+    char *unk10;
+    struct some_ui_list_root *unk14;
+};
+
+/* 0x458-byte animated channel (initPlayerSlotAnimationChannelFull) */
+struct AnimChannelFull {
+    struct ui_element elem;            /* 0x000 */
+    s32 unk30;                         /* 0x030 */
+    s32 unk34;                         /* 0x034 */
+    f32 unk38;                         /* 0x038 */
+    u8 unk3C;                          /* 0x03C */
+    u8 unk3D;                          /* 0x03D */
+    u8 pad3E[2];                       /* 0x03E */
+    u16 unk40;                         /* 0x040 */
+    u16 unk42;                         /* 0x042 */
+    u16 unk44;                         /* 0x044 */
+    s8 unk46;                          /* 0x046 */
+    s8 unk47;                          /* 0x047 */
+    s8 unk48;                          /* 0x048 */
+    u8 pad49[0x44C - 0x49];            /* 0x049 */
+    struct ui_element_mk2 *unk44C;     /* 0x44C */
+    struct some_ui_list_root *unk450;  /* 0x450 */
+    u8 unk454;                         /* 0x454 */
+    u8 unk455;                         /* 0x455 */
+    u8 unk456;                         /* 0x456 */
+};
+
+void advancePlayerAnimationPhase(struct AnimPhaseState *, f32, f32);
+
+struct AnimPhaseState *startPlayerSlotAnimationChannelExt(u16 arg0, char *arg1, u16 arg2, u16 arg3, s16 arg4, s16 arg5) {
+    struct someFontThing *temp_s2;
+    struct AnimPhaseState *temp_v0;
+
+    temp_s2 = D_main_8009FC10[arg0];
+    setPlayerSlotAnimationFlagInline(arg0, arg1, arg3, arg4, arg5);
+    setPlayerSlotAnimationFlagInline(arg0, arg1, arg3 + 1, arg4, arg5);
+    temp_v0 = rs_malloc(sizeof(struct AnimPhaseState), 0);
+    temp_v0->unk0 = 0;
+    temp_v0->unk1 = 0;
+    temp_v0->unk4 = 0;
+    temp_v0->unk8 = arg0;
+    temp_v0->unk9 = arg3;
+    temp_v0->unkA = arg4;
+    temp_v0->unkC = arg5;
+    temp_v0->unkE = arg2;
+    temp_v0->unk10 = arg1;
+    temp_v0->unk14 = temp_s2->unk0F4;
+    advancePlayerAnimationPhase(temp_v0, 1.0f, 0.0f);
+    return temp_v0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannel);
 
+#if 0
+// NON_MATCHING: score 4 - .text identical; only float-literal relocs differ: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
+u8 startPlayerSlotAnimationChannel(struct AnimPhaseState *arg0, char *arg1) {
+    arg0->unk0 = 1 - arg0->unk0;
+    setPlayerSlotAnimationFlagInline(arg0->unk8, arg1, arg0->unk0 + arg0->unk9, arg0->unkA, arg0->unkC);
+    setPlayerSlotAnimationFlagInline(arg0->unk8, arg0->unk10, arg0->unk9 - (arg0->unk0 - 1), arg0->unkA, arg0->unkC);
+    if (arg0->unk1 != 0) {
+        arg0->unk4 = (arg0->unk1 != -1) ? 255.0f : 0.0f;
+    }
+    arg0->unk1 = (arg0->unk4 == 255.0f) ? -1 : 1;
+    arg0->unk10 = arg1;
+    return arg0->unk0 + arg0->unk9;
+}
+#endif
+
+
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", advancePlayerAnimationPhase);
+
+#if 0
+// NON_MATCHING: score 12 - .text identical; only float-literal relocs differ: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
+void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2) {
+    if (arg0->unk1 != 0) {
+        arg0->unk4 += (f32)(arg0->unk1 * arg0->unkE) * arg2 * 30.0f;
+        if (arg0->unk4 < 0.0f || 255.0f < arg0->unk4) {
+            arg0->unk1 = 0;
+            if (arg0->unk4 < 0.0f) {
+                arg0->unk4 = 0.0f;
+            }
+            if (255.0f < arg0->unk4) {
+                arg0->unk4 = 255.0f;
+            }
+        }
+    }
+    activateAnimationKeyframe(arg0->unk8, arg0->unk9, arg1 * (255.0f - arg0->unk4));
+    activateAnimationKeyframe(arg0->unk8, arg0->unk9 + 1, arg1 * arg0->unk4);
+}
+#endif
+
+extern char D_main_8003B764[]; /* "" */
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", initPlayerSlotAnimationChannelFull);
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannelFlagged);
+#if 0
+// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
+struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, u16 arg3, u16 arg4, s8 arg5, f32 arg6) {
+    struct someFontThing *temp_s7;
+    struct AnimChannelFull *temp_v0;
+
+    temp_s7 = D_main_8009FC10[arg0];
+    temp_v0 = rs_malloc(sizeof(struct AnimChannelFull), 0);
+    rs_memset((u8 *)temp_v0, 0, sizeof(struct AnimChannelFull));
+    temp_v0->unk3C = arg0;
+    temp_v0->unk3D = arg2;
+    temp_v0->unk40 = arg3;
+    temp_v0->unk46 = arg1;
+    temp_v0->unk42 = arg4;
+    temp_v0->unk48 = arg5;
+    temp_v0->unk38 = arg6;
+    temp_v0->unk450 = temp_s7->unk0F4;
+    temp_v0->unk44C = buildPlayerCraftAssetTemplate(temp_s7->unk002, temp_s7->unk006);
+    temp_v0->unk44C->rgba.a = 0;
+    temp_v0->elem.flags = 0x12;
+    temp_v0->elem.texture_count = 1;
+    temp_v0->elem.unknown0A = 1;
+    temp_v0->elem.width_scale = 1.0f;
+    temp_v0->elem.height_scale = 1.0f;
+    if (temp_s7->unk01F == 0) {
+        temp_v0->elem.flags |= 1;
+    }
+    if (temp_s7->unk0F4 != NULL) {
+        insertLookupEntry(temp_s7->unk0F4, (struct ui_element_mk2 *)temp_v0, 10);
+        insertLookupEntry(temp_s7->unk0F4, temp_v0->unk44C, 10);
+        setLookupEntryField5ByKey(temp_s7->unk0F4, (struct ui_element_mk2 *)temp_v0, 0);
+        setLookupEntryField5ByKey(temp_s7->unk0F4, temp_v0->unk44C, 0);
+    }
+    setPlayerSlotAnimationFlagInline(temp_v0->unk3C, D_main_8003B764, temp_v0->unk3D, temp_v0->unk40, temp_v0->unk42);
+    return temp_v0;
+}
+#endif
+
+void startPlayerSlotAnimationChannelFlagged(struct AnimChannelFull *arg0, char *arg1, s8 arg2) {
+    struct ui_element_mk2 *temp_s0;
+
+    if (arg0->unk454 == 0) {
+        arg0->unk30 = 0;
+        arg0->unk34 = 0;
+        arg0->unk47 = arg2;
+        arg0->unk455 = 0;
+        setPlayerSlotAnimationFlagInline(arg0->unk3C, arg1, arg0->unk3D, arg0->unk40, arg0->unk42);
+        temp_s0 = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
+        setLookupEntryField5ByKey(arg0->unk450, temp_s0, 0);
+        arg0->unk44 = temp_s0->texture_count;
+        arg0->unk456 = 1;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannelLooping);
 
+extern struct material_entry D_main_8003B7C8;
+extern struct texture_entry D_main_8003B7F4;
+
+INCLUDE_ASM("asm/nonmatchings/main/61FC0", buildPlayerCraftAssetTemplate);
+
 #if 0
-// The .text section matches just fine
-// Probably can't fully match this anyway due to the .rodata struct initialization stuff
+// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
 struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16 arg0, s16 arg1) {
-    struct material_entry sp10 = {
-        .material_type = 1,
-        .texture_index = 0,
-        .misc_float    = 1.0f,
-        .one           = 1.0f,
-        .zero          = 0,
-        .alwaysa       = 0,
-        .pad           = {0, 0, 0},
-        .material_name = "___"
-    };
-    struct texture_entry sp38 = {
-        .pixel_offsets       = {NULL, NULL, NULL, NULL, NULL, NULL, NULL},
-        .plte_offset         = NULL,
-        .texture_name_offset = "ZA_fnt",
-        .width               = 0,
-        .height              = 0,
-        .one                 = 1,
-        .bit_depth           = 0,
-        .flags_type          = 5,
-        .transparency_color  = {0, 0, 0, 0},
-    };
-    u32 temp_lo;
+    struct material_entry sp10;
+    struct texture_entry sp38;
     struct ui_element_mk2 *temp_v0;
 
+    sp10 = D_main_8003B7C8;
+    sp38 = D_main_8003B7F4;
     temp_v0 = rs_malloc(sizeof(struct ui_element_mk2), 0U);
-    rs_memset(temp_v0, 0U, sizeof(struct ui_element_mk2));
+    rs_memset((u8 *)temp_v0, 0U, sizeof(struct ui_element_mk2));
     sp38.width = arg0;
     sp38.height = arg1;
     sp38.pixel_offsets[0] = rs_malloc(arg0 * arg1, 0U);
@@ -238,11 +672,31 @@ struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16 arg0, s16 arg1) {
     temp_v0->zero = 0.0f;
     return temp_v0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", buildPlayerCraftAssetTemplate);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", resolvePlayerAnimChannelKeyValue);
+extern s8 D_main_8009ED88[];
+
+s16 resolvePlayerAnimChannelKeyValue(u16 arg0, u16 arg1) {
+    u16 var_a2;
+    u16 var_a0;
+    struct someFontThing *temp_a0;
+
+    temp_a0 = D_main_8009FC10[arg0];
+    for (var_a2 = 0; var_a2 < temp_a0->symbolCount; var_a2++) {
+        if (temp_a0->unk024[var_a2] == arg1 || temp_a0->unk028[var_a2] == arg1) {
+            if (*(u8 *)&temp_a0->unk014 != 0) {
+                return temp_a0->unk002;
+            }
+            return temp_a0->unk018[var_a2];
+        }
+    }
+    for (var_a0 = 0; var_a0 < 6; var_a0++) {
+        if (D_main_bss_80139970[var_a0] == arg1) {
+            return D_main_8009ED88[var_a0];
+        }
+    }
+    return 0;
+}
 
 void initAllPlayerSlots(void) {
     u32 var_a0;
@@ -300,7 +754,28 @@ void resetPlayerSlotAllChannels(u16 arg0, u8 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", setPlayerSlotAnimationFlag);
+
+struct ui_element *setPlayerSlotAnimationFlag(u16 arg0, char *arg1, u16 arg2, s16 arg3, s16 arg4) {
+    struct someFontThing *temp_s0;
+    struct ui_element_mk2 *temp_s1;
+
+    temp_s0 = D_main_8009FC10[arg0];
+    temp_s0->unk030 |= 1 << arg2;
+    temp_s0->unk084[arg2] = temp_s0->unk01F;
+    temp_s1 = temp_s0->unk034[arg2];
+    temp_s1->xy_offset_pointer = (struct xy_offset *)temp_s0->unk0EC + *(u16 *)&temp_s0->unk0E8 * arg2;
+    temp_s1->texture_id_pointer = (u16 *)temp_s0->unk0F0 + *(u16 *)&temp_s0->unk0E8 * arg2;
+    measurePlayerSlotTextLayout(arg0, temp_s1, *(u16 *)&temp_s0->unk0E8, arg1, arg3, arg4);
+    if (temp_s0->unk0F4 != NULL) {
+        setLookupEntryField5ByKey(temp_s0->unk0F4, temp_s0->unk034[arg2], temp_s1->texture_count != 0);
+    }
+    if (temp_s0->unk01F == 0) {
+        temp_s1->flags |= 1;
+    }
+    temp_s0->unk098[arg2].x = arg3;
+    temp_s0->unk098[arg2].y = arg4;
+    return (struct ui_element *)temp_s0->unk034[arg2];
+}
 
 void setMenuOverlayHeaderState(s8 arg0, s16 arg1, s16 arg2) {
     D_main_bss_80139960 = arg0;
