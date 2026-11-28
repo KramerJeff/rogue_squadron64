@@ -82,13 +82,16 @@ class Elf:
                     self.symbols.append({"name": cstr(strs, name), "value": value, "size": size,
                                          "bind": info >> 4, "type": info & 0xF, "shndx": shndx})
         self.relocs = {}  # section name -> {offset: (type, symbol index)}
+        self.reloc_order = {}  # section name -> [(offset, type, symbol index)] in table order
         for s in self.sections:
             if s["type"] == 9:  # SHT_REL
                 target = self.sections[s["info"]]["name"]
                 table = self.relocs.setdefault(target, {})
+                order = self.reloc_order.setdefault(target, [])
                 for off in range(s["offset"], s["offset"] + s["size"], 8):
                     r_off, r_info = struct.unpack_from(">II", d, off)
                     table[r_off] = (r_info & 0xFF, r_info >> 8)
+                    order.append((r_off, r_info & 0xFF, r_info >> 8))
             elif s["type"] == 4:
                 raise SystemExit(f"{path}: RELA sections are not supported")
 
@@ -134,27 +137,28 @@ class Elf:
         relocs = self.relocs.get(section, {})
         funcs = self.functions()
         words = list(struct.unpack_from(f">{len(data) // 4}I", data))
+        # A HI16 takes the low half of its addend from the next LO16 against the same
+        # symbol in relocation-table order (the linker's rule), not the next by offset:
+        # the compiler may schedule a %hi away from its %lo, with other pairs in between.
+        order = self.reloc_order.get(section, [])
         addend = {}
-        pending_hi = []
-        for off in sorted(relocs):
-            rtype, _ = relocs[off]
+        for i, (off, rtype, symidx) in enumerate(order):
             w = words[off // 4]
             if rtype == R_MIPS_26:
                 addend[off] = (w & 0x03FFFFFF) << 2
             elif rtype == R_MIPS_32:
                 addend[off] = w
-            elif rtype == R_MIPS_HI16:
-                pending_hi.append(off)
             elif rtype == R_MIPS_LO16:
-                lo = sext16(w & 0xFFFF)
-                addend[off] = lo
-                for h in pending_hi:
-                    addend[h] = ((words[h // 4] & 0xFFFF) << 16) + lo
-                pending_hi = []
+                addend[off] = sext16(w & 0xFFFF)
+            elif rtype == R_MIPS_HI16:
+                lo = 0
+                for off2, rtype2, symidx2 in order[i + 1:]:
+                    if rtype2 == R_MIPS_LO16 and symidx2 == symidx:
+                        lo = sext16(words[off2 // 4] & 0xFFFF)
+                        break
+                addend[off] = ((w & 0xFFFF) << 16) + lo
             else:
                 addend[off] = 0
-        for h in pending_hi:
-            addend[h] = (words[h // 4] & 0xFFFF) << 16
         masked, targets = [], []
         for i, w in enumerate(words):
             off = i * 4
