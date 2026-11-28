@@ -101,7 +101,7 @@ extern f32 D_menu_overlay_800CDB0C;
 extern void *D_menu_overlay_800CDFB0;
 void *mallocVoiceLineStruct(void *, f32, s32);
 void setVoiceLineLoopFlag(void *);
-s32 startPlayerSlotAnimationChannelLooping(void *, f32);
+u8 startPlayerSlotAnimationChannelLooping(void *, f32);
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
