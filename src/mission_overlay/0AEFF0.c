@@ -343,10 +343,6 @@ play:
     D_mission_overlay_801096B0 = 5.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", integrateCraftVelocityAndCollide);
-
-#if 0
-// NON_MATCHING: score 1 - code is byte-identical; only diff is the target .s writing lw v0,0xB50(v0) as a literal (unpaired %hi) where C emits a %lo reloc, so the final ROM bytes match
 void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1) {
     f32 speed;
 
@@ -365,7 +361,6 @@ void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1
     }
     INNER_VEL(arg0)[0] = INNER_VEL(arg0)[1] = INNER_VEL(arg0)[2] = 0.0f;
 }
-#endif
 
 extern u32 D_mission_overlay_8010CA20;
 

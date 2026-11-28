@@ -650,14 +650,9 @@ u32 load_naboo_starfighter(u32 key) {
     return ret;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", getCraftRecordByIdx);
-
-#if 0
-// NON_MATCHING: score 2 - .text identical; target reloc is D_main_bss_80137DBC+0 (splat name for gPlayers+4), C gives gPlayers+4
 f32 *getCraftRecordByIdx(s32 arg0) {
     return &gPlayers[arg0].inner.posX;
 }
-#endif
 
 f32 *getPlayerCraftRecordByIdx(s32 arg0) {
     return &gPlayers[arg0].inner.posX;

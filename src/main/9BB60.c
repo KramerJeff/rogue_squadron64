@@ -294,7 +294,6 @@ extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154639[];
 extern u32 D_main_bss_8015466C;
 extern u32 D_main_bss_80154678;
 extern u32 D_main_bss_80154680;
-extern const f32 D_main_8003DF00;
 s32 accumulateVoiceSampleOffset(s32, s32, s32, s32, s32);
 void advanceVoiceStateToPlaying(u8 *);
 void serviceStreamingVoice(u8 *);
@@ -314,10 +313,6 @@ struct UnkVoicePoolStreamFull {
 extern struct UnkVoicePoolStreamFull D_main_80153420_full[] __asm__("D_main_80153420");
 #define VOICE_POOL D_main_80153420_full
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", serviceVoicePoolFrame);
-
-#if 0
-// NON_MATCHING: score 4 - rodata-blocked, .text identical (u32->f32 constant D_main_8003DF08; loop base reloc D_main_80153420+0x1218 vs D_main_bss_80154638)
 void serviceVoicePoolFrame(void) {
     s32 i;
     struct UnkVoicePoolStream *v;
@@ -338,7 +333,7 @@ void serviceVoicePoolFrame(void) {
         switch (D_speechSlotsVol[i].unk0) {
             case 1:
                 if (VOICE_POOL[i].unk11DD == 2) {
-                    progress = ((f32)D_main_bss_801545C0[i].v * D_main_8003DF00) / (f32)VOICE_POOL[i].unk1208;
+                    progress = ((f32)D_main_bss_801545C0[i].v * 160.0f) / (f32)VOICE_POOL[i].unk1208;
                     D_main_bss_8015463C[i].v = 0;
                     D_speechSlotsVol[i].unk0 = 2;
                     D_main_bss_80154640[i].v = progress;
@@ -378,7 +373,6 @@ void serviceVoicePoolFrame(void) {
     D_main_bss_80154678 = now - D_main_bss_8015466C;
     unlockSpeechQueue();
 }
-#endif
 
 f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     f32 progress;

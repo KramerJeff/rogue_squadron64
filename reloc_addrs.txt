@@ -30,3 +30,12 @@ rom:0x24F58 reloc:MIPS_LO16 symbol:D_main_bss_80128F28 addend:+0x4
 
 rom:0x25138 reloc:MIPS_HI16 symbol:D_main_bss_80128F28 addend:+0x4
 rom:0x25140 reloc:MIPS_LO16 symbol:D_main_bss_80128F28 addend:+0x4
+
+rom:0x6D504 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0x6D508 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+
+rom:0xAFA34 reloc:MIPS_HI16 symbol:D_main_bss_80130B50
+rom:0xAFA38 reloc:MIPS_LO16 symbol:D_main_bss_80130B50
+
+rom:0x9C20C reloc:MIPS_HI16 symbol:D_main_80153420 addend:+0x1218
+rom:0x9C210 reloc:MIPS_LO16 symbol:D_main_80153420 addend:+0x1218
