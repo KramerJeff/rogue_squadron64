@@ -3,6 +3,91 @@
 #include "common_types.h"
 #include "main/1D000.h"
 #include "main/3F160.h"
+#include "textures.h"
+
+struct UnkColor4 {
+    u8 r, g, b, a;
+};
+
+struct UnkWaterSprayTemplate2 {
+    f32 *unk00;
+    f32 *unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    u16 unk1C;
+    s16 unk1E;
+    Vec3f unk20;
+};
+
+struct UnkCameraView {
+    u8 pad00[0x8];
+    f32 unk08;
+    u8 pad0C[0x8];
+    f32 unk14;
+    u8 pad18[0x8];
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+};
+
+struct UnkCameraObject {
+    u8 pad00[0x28];
+    struct UnkCameraView view;
+};
+
+extern struct UnkCameraObject *D_main_bss_80138D1C;
+extern u8 D_main_bss_80138058[];
+
+u16 rand(void);
+void spawnOrientedNpc(s32, f32 *, s32, struct UnkColor4 *, f32, f32, f32, f32);
+f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
+u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
+
+struct UnkSprayParticleSlot {
+    u8 pad00[0xC];
+    s32 unk0C;
+    f32 unk10;
+    s32 unk14;
+    u8 pad18[8];
+    u8 unk20;
+    u8 pad21[0xF];
+}; // size = 0x30
+
+struct UnkMeshRootInner {
+    u8 pad00[8];
+    void *unk08;
+};
+
+struct UnkMeshRoot {
+    u8 pad00[0x1C];
+    struct UnkMeshRootInner *unk1C;
+};
+
+extern f32 D_main_bss_8013A8B0;
+extern s32 D_main_bss_8013A8B4;
+extern f32 D_main_bss_8013A8B8;
+extern struct UnkSprayParticleSlot D_main_bss_8013A8C0;
+extern struct UnkSprayParticleSlot D_main_bss_8013A8F0;
+extern struct UnkSprayParticleSlot D_main_bss_8013A920;
+extern u8 D_main_bss_8013A944;
+
+char *strcpy(char *, const char *);
+void load_hmt_and_hob(char *, s32, s32, s32);
+struct UnkMeshRoot *walkMeshdef0List(char *);
+u16 findTextureByName(char *);
+s32 releaseTextureLutEntry(u16);
+void *load_asset(char *);
+void full_header_image_offset_convert(struct texture_entry *, u32);
+u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
+void rs_free(void *);
+void setMaterialFlagByIdInMeshTree(void *, u16, u16);
+void releaseMeshAsset(void *);
+u16 loadAssetIntoNewSlot(char *, char *);
+void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", initWaterSprayParticles);
 
@@ -20,29 +105,527 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF40);
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF44);
 
+#if 0
+// NON_MATCHING: score 1 - matches .text, blocked on rodata: the "wtrspray" literal (D_main_8003CF04) is also
+// referenced by name from npcWaterSprayUpdate (still asm). Enabling this and adding
+//   __asm__(".globl D_main_8003CF04\nD_main_8003CF04 = $LC1\n");
+// after the function makes the object identical except for check_func's HI16/LO16 pairing artifact.
+void initWaterSprayParticles(void) {
+    struct material_entry mat;
+    struct UnkMeshRoot *mesh;
+    u16 texId;
+    struct full_image_header *img;
+    u16 matId;
+
+    D_main_bss_8013A8B0 = 0.0f;
+    D_main_bss_8013A8C0.unk20 = 0;
+    D_main_bss_8013A8C0.unk0C = 0;
+    D_main_bss_8013A8C0.unk14 = 0;
+    D_main_bss_8013A8F0.unk20 = 0;
+    D_main_bss_8013A8F0.unk0C = 0;
+    D_main_bss_8013A8F0.unk14 = 0;
+    D_main_bss_8013A920.unk20 = 0;
+    D_main_bss_8013A920.unk0C = 0;
+    D_main_bss_8013A920.unk14 = 0;
+    D_main_bss_8013A8C0.unk10 = 2.0f;
+    D_main_bss_8013A8F0.unk10 = 1.5f;
+    D_main_bss_8013A920.unk10 = 0.5f;
+    load_hmt_and_hob("gnrc_stuff/wtrspray", 0, 0, 0);
+    mesh = walkMeshdef0List("wtrspray");
+    texId = findTextureByName("waterwhite_1");
+    releaseTextureLutEntry(texId);
+    img = load_asset("gnrc_stuff/wtrspray_ANM");
+    mat.material_type = 1;
+    mat.zero = 0;
+    mat.alwaysa = 1;
+    mat.misc_float = 1.0f;
+    mat.one = 1.0f;
+    strcpy(mat.material_name, "waterwhite_1");
+    full_header_image_offset_convert(&img->ent, (u32)&img->ent);
+    matId = registerHmtTextureInTable(&mat, &img->ent, 0);
+    rs_free(img);
+    setMaterialFlagByIdInMeshTree(mesh->unk1C->unk08, texId, matId);
+    releaseMeshAsset(mesh);
+    setPoolEntryPhaseAndMarkActive(loadAssetIntoNewSlot("waterwhite_1", "gnrc_stuff/wtrspray_ANM"), 12.0f, 0);
+    D_main_bss_8013A944 = 1;
+    D_main_bss_8013A8B4 = 0;
+    D_main_bss_8013A8B8 = 0.0f;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/738F0", npcWaterSprayUpdate);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDestructionEffectBurst);
+struct UnkVec3Struct {
+    f32 x, y, z;
+};
+
+struct UnkBurstVariantTemplate {
+    f32 unk00;
+    struct UnkVec3Struct pos;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    f32 unk34;
+    f32 unk38;
+    s16 unk3C;
+    s16 unk3E;
+    f32 unk40;
+    f32 unk44;
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    f32 unk58;
+    f32 unk5C;
+    s32 unk60;
+    s32 unk64;
+    s32 unk68;
+    u8 unk6C;
+    u8 unk6D;
+    s16 unk6E;
+    s16 unk70;
+    s16 unk72;
+    s16 unk74;
+    s32 unk78;
+    s16 unk7C;
+};
+
+extern s32 gCurrentLevel;
+extern s32 D_main_bss_80130C04;
+extern s32 D_main_bss_80130C08;
+f32 distanceFromCameraToPoint(Vec3f);
+u16 spawnRandomBurstNpcVariantWrapper(struct UnkBurstVariantTemplate *);
+void attachChildNpcByIndex(u16, void *);
+
+void assignNpcTargetAndPosition(u16, u16, s32, f32);
+
+u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkBurstVariantTemplate tmpl;
+    u16 idx;
+    f32 a;
+    f32 b;
+
+    a = arg3 * 0.5f;
+    b = arg3 * 3.0f * 0.5f;
+    tmpl.unk00 = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)arg0;
+    tmpl.unk14 = -arg4;
+    tmpl.unk10 = 0.0f;
+    tmpl.unk18 = 0.0f;
+    tmpl.unk1C = 0.0f;
+    tmpl.unk20 = 0.0f;
+    tmpl.unk24 = 0.0f;
+    tmpl.unk28 = 1.0f;
+    tmpl.unk2C = 1.0f;
+    tmpl.unk30 = 0.0f;
+    tmpl.unk34 = 0.0f;
+    tmpl.unk38 = arg2 * 0.1f * 0.25f;
+    tmpl.unk3C = 0;
+    tmpl.unk3E = 0;
+    tmpl.unk40 = arg2 * 4.0f;
+    tmpl.unk44 = 0.0f;
+    tmpl.unk48 = 0.0f;
+    tmpl.unk4C = arg2 / arg4;
+    tmpl.unk50 = 0.0f;
+    tmpl.unk54 = 0.8f;
+    tmpl.unk58 = 1.0f;
+    tmpl.unk5C = 0.0f;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x18;
+    tmpl.unk6C = 2;
+    tmpl.unk68 = D_main_bss_80130C04;
+    tmpl.unk6D = 0x10;
+    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
+    tmpl.unk74 = (u32)(tmpl.unk40 * arg5);
+    tmpl.unk78 = 0x09000000;
+    tmpl.unk7C = 3;
+    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
+    if (arg1 != 0xFFFF) {
+        assignNpcTargetAndPosition(idx, arg1, 0, 0);
+    }
+    return idx;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDistanceScaledDebrisBurst);
+#if 0
+// NON_MATCHING: score 32 - FP scheduling: target hoists li.s 0.5 / li 4 to the top and orders template stores as 3C,3E,38,10,14,...; .lit4 order differs
+u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
+    struct UnkBurstVariantTemplate tmpl;
+    u16 idx;
+    f32 a;
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDirectionalDebrisBurst);
+    arg1 *= distanceFromCameraToPoint(arg0) / 4.5f;
+    a = arg1 * 0.5f;
+    arg1 = arg1 * 3.0f * 0.5f;
+    tmpl.unk00 = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)arg0;
+    tmpl.unk14 = -arg2;
+    tmpl.unk10 = 0.0f;
+    tmpl.unk18 = 0.0f;
+    tmpl.unk1C = 0.0f;
+    tmpl.unk20 = 0.0f;
+    tmpl.unk24 = 0.0f;
+    tmpl.unk30 = 0.0f;
+    tmpl.unk34 = 0.0f;
+    tmpl.unk3C = 30;
+    tmpl.unk3E = 30;
+    tmpl.unk44 = 0.0f;
+    tmpl.unk48 = 0.0f;
+    tmpl.unk4C = 0.5f;
+    tmpl.unk50 = 0.0f;
+    tmpl.unk54 = 0.05f;
+    tmpl.unk5C = 0.0f;
+    tmpl.unk28 = 1.0f;
+    tmpl.unk2C = 1.0f;
+    tmpl.unk58 = 1.0f;
+    tmpl.unk40 = 60.0f;
+    tmpl.unk38 = 0.025f;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
+    tmpl.unk6C = 1;
+    if (gCurrentLevel == 4) {
+        tmpl.unk68 = D_main_bss_80130C04 + 0xC0;
+    } else {
+        tmpl.unk68 = D_main_bss_80130C04 + 0x80;
+    }
+    tmpl.unk6D = 0x10;
+    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(arg1 * 256.0f + 1.0f);
+    tmpl.unk74 = 20;
+    tmpl.unk78 = 0x09000000;
+    tmpl.unk7C = 3;
+    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
+    attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
+    return idx;
+}
+#endif
+
+extern u8 D_main_bss_80139870[];
+
+u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkBurstVariantTemplate tmpl;
+    u16 idx;
+    f32 a;
+    f32 b;
+
+    if (arg1 == 0xFFFF) {
+        return 0xFFFF;
+    }
+    a = arg3 * 0.5f;
+    b = arg3 * 3.0f * 0.5f;
+    if (arg4 == 0.0f) {
+        arg4 = 1.0f;
+    }
+    tmpl.unk00 = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)arg0;
+    tmpl.unk14 = -0.0001f;
+    tmpl.unk10 = 0.0f;
+    tmpl.unk18 = 0.0f;
+    tmpl.unk1C = 0.0f;
+    tmpl.unk20 = 0.0f;
+    tmpl.unk24 = 0.0f;
+    tmpl.unk28 = 1.0f;
+    tmpl.unk2C = 1.0f;
+    tmpl.unk30 = 0.0f;
+    tmpl.unk34 = 0.0f;
+    tmpl.unk38 = arg2 * 0.1f * 0.25f;
+    tmpl.unk3C = 0;
+    tmpl.unk3E = 0;
+    tmpl.unk40 = arg2 * 4.0f;
+    tmpl.unk44 = 0.0f;
+    tmpl.unk48 = 0.0f;
+    tmpl.unk4C = arg2 / arg4;
+    tmpl.unk50 = 0.0f;
+    tmpl.unk54 = 0.8f;
+    tmpl.unk58 = 1.0f;
+    tmpl.unk5C = 0.0f;
+    tmpl.unk64 = (s32)D_main_bss_80139870;
+    tmpl.unk6C = 0x14;
+    tmpl.unk6E = 0x1400;
+    tmpl.unk68 = 0;
+    tmpl.unk6D = 0;
+    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
+    tmpl.unk74 = (u32)(tmpl.unk40 * arg5);
+    tmpl.unk78 = 0x09000000;
+    tmpl.unk7C = 0x1B;
+    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
+    if (arg1 != 0xFFFF) {
+        assignNpcTargetAndPosition(idx, arg1, 0, 0);
+    }
+    return idx;
+}
+
+f32 vec3Dot(Vec3f, Vec3f);
+
+static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
+    Vec3f delta;
+    Vec3f fwd;
+    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+
+    delta[0] = pos[0] - view->unk24;
+    delta[1] = pos[1] - view->unk28;
+    delta[2] = pos[2] - view->unk2C;
+    fwd[0] = view->unk08;
+    fwd[1] = view->unk14;
+    fwd[2] = view->unk20;
+    *outDist = vec3Length(delta);
+    if (*outDist > 0.0f && vec3Dot(fwd, delta) / *outDist > 0.173648f) {
+        return 1;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceAndDopplerNpcHelper);
+#if 0
+// NON_MATCHING: score 22 - camera-cone inline + control flow match; remaining: sched order of the template literal loads (li.s 0.025/5.0/120) and .lit4 order
+u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
+    struct UnkBurstVariantTemplate tmpl;
+    f32 dist;
+    s32 count;
+    u16 idx;
+    f32 b;
+
+    if (!isPointInCameraCone(arg0, &dist)) {
+        return 0xFFFF;
+    }
+    count = 20;
+    if (dist > 6.0f) {
+        count = 120.0f / dist;
+        if (count <= 0) {
+            count = 1;
+        }
+    }
+    arg1 *= dist / 4.5f;
+    tmpl.unk00 = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)arg0;
+    tmpl.unk3C = 360;
+    tmpl.unk3E = 360;
+    tmpl.unk14 = -arg2;
+    tmpl.unk10 = 0;
+    tmpl.unk18 = 0;
+    tmpl.unk1C = 0;
+    tmpl.unk20 = 0;
+    tmpl.unk24 = 0;
+    tmpl.unk28 = 1.0f;
+    tmpl.unk2C = 1.0f;
+    tmpl.unk30 = 0;
+    tmpl.unk34 = 0;
+    tmpl.unk40 = 120.0f;
+    tmpl.unk38 = 0.025f;
+    tmpl.unk44 = 0;
+    tmpl.unk48 = 0;
+    tmpl.unk4C = 1.0f;
+    tmpl.unk50 = 0;
+    tmpl.unk54 = 0;
+    tmpl.unk58 = 1.0f;
+    tmpl.unk5C = 0;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
+    tmpl.unk6C = 1;
+    tmpl.unk68 = D_main_bss_80130C04 + 0x100;
+    tmpl.unk6D = 0x10;
+    b = arg1 * 0.0005f;
+    tmpl.unk70 = (u32)(arg1 * 3.0f * 0.5f * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
+    tmpl.unk78 = 0x09000000;
+    tmpl.unk74 = count;
+    tmpl.unk7C = 11;
+    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
+    attachChildNpcByIndex(idx, &D_main_bss_8013A920);
+    return idx;
+}
+#endif
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D088);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", explosionEffectNpcHandler);
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D0C8);
+struct UnkExplosionTemplate {
+    f32 *pos;
+    struct UnkColor4 *color0;
+    struct UnkColor4 *color1;
+    f32 scale;
+    u16 unk10;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D0CC);
+s32 explosionEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", triggerDistanceScaledExplosion);
+void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
+    struct UnkExplosionTemplate tmpl;
+    struct UnkColor4 color0 = { 0x80, 0x30, 0x30, 0xFF };
+    struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
+    Vec3f pos;
+    Vec3f delta;
+    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    f32 dist;
+    s32 count;
+    s32 i;
+
+    delta[0] = arg0[0] - view->unk24;
+    delta[1] = arg0[1] - view->unk28;
+    delta[2] = arg0[2] - view->unk2C;
+    dist = vec3Length(delta) / 2.5f;
+    arg1 *= dist;
+    if (dist > 0.0f) {
+        count = 7.0f / dist;
+    } else {
+        count = 1;
+    }
+    if (count > 7) {
+        count = 7;
+    }
+    pos[0] = arg0[0];
+    pos[2] = arg0[2];
+    pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+    tmpl.pos = pos;
+    tmpl.unk10 = 0xFFFF;
+    tmpl.color0 = &color0;
+    tmpl.color1 = &color1;
+    for (i = 0; i < count; i++) {
+        tmpl.scale = arg1 + ((rand() & 0x7F) - 64.0f) / 1280.0f;
+        if (tmpl.scale <= 0.0f) {
+            tmpl.scale = 0.001f;
+        }
+        spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
+    }
+    spawnOrientedNpc(0x8002, pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
+    distanceAndDopplerNpcHelper(pos, 0.1f, 0.4f);
+}
+
+extern f32 D_main_bss_80130BA4;
+extern f32 D_main_bss_80136FA8;
+extern u8 D_main_bss_801398C0[];
+extern u8 D_main_bss_80139920[];
+s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
+u16 spawnDestructionEffectBurst(f32 *, u16, f32, f32, f32, f32);
+u16 spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
+void spawnMinimalRandomNpc(f32 *, f32, void *);
+u16 getPlayerField2(s32);
+void spawnStubMarkerNpc(f32, f32, f32, f32, s32);
+void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
+s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
+
+static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate) {
+    struct UnkWaterSprayTemplate2 tmpl;
+
+    if (D_main_bss_8013A944 != 0) {
+        tmpl.unk1C = 0xFFFF;
+        tmpl.unk1E = type;
+        tmpl.unk04 = anchor;
+        tmpl.unk20[0] = x;
+        tmpl.unk20[2] = x;
+        tmpl.unk20[1] = y;
+        tmpl.unk00 = tmpl.unk20;
+        tmpl.unk18 = unk18;
+        tmpl.unk10 = 1.0f / rate;
+        tmpl.unk0C = range - x;
+        spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", triggerObjectDestructionEffects);
+#if 0
+// NON_MATCHING: score 1 - only diff: inside the inlined water-spray template, sh s0 to tmpl.unk1E is addressed 70(sp) instead of 30(a1); arg0 struct-cast needed for the stub-marker loads (MEM_IN_STRUCT aliasing)
+s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
+    Vec3f pos;
+    s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
+
+    if (v == 0) {
+        spawnMinimalRandomNpc(arg0, 0.5f, D_main_bss_80139920);
+        if (arg2 == getPlayerField2(0)) {
+            if (D_main_bss_8013A8B0 + 0.1f < D_main_bss_80130BA4) {
+                D_main_bss_8013A8B0 = D_main_bss_80130BA4;
+                spawnStubMarkerNpc(((struct UnkVec3Struct *)arg0)->x, ((struct UnkVec3Struct *)arg0)->z, 0.08f,
+                                   0.08f, 12);
+            }
+            v = (s16)((s16)rand() % 100);
+            if (v < 2) {
+                pos[0] = arg1[0];
+                pos[1] = -1.0f;
+                pos[2] = arg1[2];
+                spawnDebris1Npc(arg0, pos, 20.0f, 0.5f, 0.1f);
+            } else if (v < 10) {
+                spawnDestructionEffectBurst(arg0, 0xFFFF, 1.2f, 0.25f, 0.8f, 0.5f);
+            }
+            if (gCurrentLevel == 13 && arg0[1] >= 10.0f) {
+                triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
+            }
+        }
+        return 0;
+    }
+    if (v == 1) {
+        pos[0] = arg0[0];
+        pos[2] = arg0[2];
+        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
+        if (gCurrentLevel != 13) {
+            spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
+            spawnMinimalRandomNpc(pos, 0.5f, D_main_bss_801398C0);
+            spawnWaterSprayInline(pos, v, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
+        } else if (arg2 == getPlayerField2(0)) {
+            triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
+        }
+        return 1;
+    }
+    return 0;
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", transformLimbStrideAnchorsLocal);
+#if 0
+// NON_MATCHING: score 36 (with -ffast-math; without it sqrtf gets a NaN check + libcall) - sched: the p1-p0
+// loads/sub are hoisted above the sqrt.s and the squares get f0/f2/f4 instead of f0/f4/f2
+struct UnkLimbModel {
+    u8 pad00[0x5C];
+    Vec3f unk5C;
+    Vec3f unk68;
+};
+
+struct UnkLimbObject {
+    struct UnkLimbModel *unk00;
+    u8 pad04[0x24];
+    Mat4x3 unk28;
+};
+
+float sqrtf(float);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
+
+static inline f32 len3Inline(f32 x, f32 y, f32 z) {
+    return sqrtf(x * x + y * y + z * z);
+}
+
+void transformLimbStrideAnchorsLocal(u16 arg0, Vec3f arg1, Vec3f arg2) {
+    Mat4x3 inv;
+    Mat4x3 mtx;
+    Vec3f a;
+    Vec3f b;
+    struct UnkLimbObject *obj = (struct UnkLimbObject *)getNpcContextByIndex(arg0)->unk0C;
+    f32 (*m)[3] = obj->unk28;
+    struct UnkLimbModel *model = obj->unk00;
+    f32 *p0 = model->unk5C;
+    f32 *p1;
+
+    transformVec3ByMat34(m, p0, a);
+    p1 = model->unk68;
+    transformVec3ByMat34(m, p1, b);
+    arg1[0] = (p1[0] - p0[0]) * len3Inline(m[0][0], m[1][0], m[2][0]);
+    arg1[1] = (p1[1] - p0[1]) * len3Inline(m[0][1], m[1][1], m[2][1]);
+    arg1[2] = (p1[2] - p0[2]) * len3Inline(m[0][2], m[1][2], m[2][2]);
+    if (arg2 != NULL) {
+        arg2[0] = a[0] + (b[0] - a[0]) * 0.5f;
+        arg2[1] = a[1] + (b[1] - a[1]) * 0.5f;
+        arg2[2] = a[2] + (b[2] - a[2]) * 0.5f;
+        mat34CrossRowsAndCopyPos(mtx, getNpcContextField8(arg0), 1.0f);
+        mat3x3InverseInto(inv, mtx);
+        transformVec3ByMat34(inv, arg2, arg2);
+    }
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", randomParticleWithParentNpcHandler);
 
@@ -50,17 +633,130 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D15C);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", buildRandomCameraFacingOrientation);
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D170);
+struct UnkDebrisTemplate {
+    Vec3f pos;
+    f32 unk0C;
+    s16 unk10;
+    s32 unk14;
+    u8 unk18;
+    u8 unk19;
+    f32 unk1C;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnScaledOrientedEffectTriple);
+extern s32 D_main_bss_80139740;
+s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
+    struct UnkColor4 color = { 0xE7, 0xFA, 0xFF, 0xFF };
+    struct UnkDebrisTemplate tmpl;
+    f32 y;
+
+    spawnOrientedNpc(3, arg0, 0, &color, arg1 * 0.1f, arg1 * 0.7f, arg1 * 0.7f, arg1 * 0.37f);
+    spawnOrientedNpc(1, arg0, 0, &color, arg1 * 0.15f, arg1 * 1.5f, arg1 * 0.5f, arg1 * 0.7f);
+    y = wrapAngleToCyclicRange(arg0[0], arg0[2], D_main_bss_80138058, 0) - 2.0f;
+    if (y < arg0[1]) {
+        tmpl.pos[0] = arg0[0];
+        tmpl.pos[1] = y;
+        tmpl.pos[2] = arg0[2];
+        tmpl.unk14 = D_main_bss_80139740;
+        tmpl.unk0C = 4.0f;
+        tmpl.unk18 = 0x30;
+        tmpl.unk19 = 0x40;
+        tmpl.unk10 = 0x300;
+        tmpl.unk1C = 30.0f;
+        spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", heavyRandomBurstNpcHandler);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", buildNpcAnchoredCameraEffectTransform);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", computeWalkerLimbStrideTargets);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
+void transformLimbStrideAnchorsLocal(u16, Vec3f, Vec3f);
+
+void computeWalkerLimbStrideTargets(u16 arg0, Vec3f arg1, Vec3f arg2, Vec3f arg3, f32 arg4) {
+    Vec3f stride;
+    Vec3f anchor;
+    Vec3f tmp;
+    Mat4x3 mtx;
+
+    mat34CrossRowsAndCopyPos(mtx, getNpcContextField8(arg0), 1.0f);
+    transformLimbStrideAnchorsLocal(arg0, stride, anchor);
+    tmp[0] = anchor[0] - stride[0] * 0.5f * arg4;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
+    tmp[2] = anchor[2] - stride[2] * 0.5f * arg4;
+    transformVec3ByMat34(mtx, tmp, arg1);
+    tmp[0] = anchor[0] + stride[0] * 0.5f * arg4;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
+    tmp[2] = anchor[2] - stride[2] * 0.5f * arg4;
+    transformVec3ByMat34(mtx, tmp, tmp);
+    arg2[0] = tmp[0] - arg1[0];
+    arg2[1] = tmp[1] - arg1[1];
+    arg2[2] = tmp[2] - arg1[2];
+    tmp[0] = anchor[0] - stride[0] * 0.5f * arg4;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
+    tmp[2] = anchor[2] + stride[2] * 0.5f * arg4;
+    transformVec3ByMat34(mtx, tmp, tmp);
+    arg3[0] = tmp[0] - arg1[0];
+    arg3[1] = tmp[1] - arg1[1];
+    arg3[2] = tmp[2] - arg1[2];
+}
+
+struct UnkMotionNpc {
+    u8 pad00[4];
+    u16 unk04;
+    u8 pad06[2];
+    f32 *unk08;
+};
+
+extern s32 D_8010CA20;
+void spawnRandomScaleColoredEffectFromCaller(s32, f32, f32, s32);
+void spawnNpcType0xAFromTemplate(f32 *, f32);
+
+static inline void extrapolateInline(f32 *src, s32 unused, f32 *dst, f32 t) {
+    dst[0] = src[0] - src[3] * t;
+    dst[1] = src[1] - src[4] * t;
+    dst[2] = src[2] - src[5] * t;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", extrapolateNpcPositionForCurrentMode);
+#if 0
+// NON_MATCHING: score 19 - target frame is 16 bytes bigger (0x40 vs 0x30: an extra unused 16-byte local slot) and element 0 of the extrapolation is scheduled first; jump table + rodata OK
+void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
+    struct UnkVec3Struct pos;
+    f32 *src = arg0->unk08;
+    f32 scale;
+
+    if (src != NULL) {
+        if (D_8010CA20 == 0) {
+            extrapolateInline(src, 0, (f32 *)&pos, 0.2f);
+        } else {
+            pos = *(struct UnkVec3Struct *)src;
+        }
+        switch (arg0->unk04) {
+            case 8:
+            case 9:
+                break;
+            case 12:
+                spawnRandomScaleColoredEffectFromCaller((s32)&pos, 0.4f, 0.8f, 0);
+                break;
+            case 10:
+            case 11:
+            case 13:
+            case 14:
+                spawnNpcType0xAFromTemplate((f32 *)&pos, 0.6f);
+                break;
+            default:
+                scale = 0.2f;
+                distanceAndDopplerNpcHelper((f32 *)&pos, 0.05f, scale);
+                spawnNpcType0xAFromTemplate((f32 *)&pos, scale);
+                break;
+        }
+    }
+}
+#endif
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D220);
 
@@ -68,13 +764,167 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D224);
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", npcPowerGeneratorHandleDestruction);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDirectionalDebrisBurstAnchored);
+u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3, f32 arg4, s32 arg5) {
+    struct UnkBurstVariantTemplate tmpl;
+    u16 idx;
+    f32 a;
+    f32 b;
+
+    tmpl.unk00 = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)arg1;
+    tmpl.unk14 = -arg4;
+    tmpl.unk10 = 0.0f;
+    tmpl.unk18 = 0.0f;
+    tmpl.unk1C = 0.0f;
+    tmpl.unk20 = 0.0f;
+    tmpl.unk24 = 0.0f;
+    tmpl.unk28 = 1.0f;
+    tmpl.unk2C = 1.0f;
+    tmpl.unk30 = 0.0f;
+    tmpl.unk34 = 0.0f;
+    tmpl.unk38 = 0.025f;
+    tmpl.unk3C = 30;
+    tmpl.unk3E = 30;
+    tmpl.unk40 = 10.0f;
+    tmpl.unk44 = 0.0f;
+    tmpl.unk48 = 0.0f;
+    tmpl.unk4C = 0.5f;
+    tmpl.unk50 = 0.0f;
+    tmpl.unk54 = 0.05f;
+    tmpl.unk58 = 1.0f;
+    tmpl.unk5C = 0.0f;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
+    tmpl.unk6C = 1;
+    a = arg3 * 0.5f;
+    b = arg3 * 3.0f * 0.5f;
+    if (arg5 == 0) {
+        s32 v;
+
+        if (gCurrentLevel == 4) {
+            v = D_main_bss_80130C04 + 0xC0;
+        } else {
+            v = D_main_bss_80130C04 + 0x80;
+        }
+        tmpl.unk68 = v;
+        tmpl.unk6D = 0x10;
+    } else {
+        tmpl.unk68 = arg5;
+        tmpl.unk6D = 0x10;
+    }
+    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
+    tmpl.unk74 = 5;
+    tmpl.unk78 = 0x09000000;
+    tmpl.unk7C = 3;
+    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
+    attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
+    assignNpcTargetAndPosition(idx, arg0, arg2, 0);
+    return idx;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", npcWakeUpdate);
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D2D4);
 
+struct UnkTrailSource {
+    u8 pad00[0x24];
+    Vec3f unk24;
+};
+
+struct UnkTrailTemplate {
+    struct UnkTrailSource *unk00;
+    s32 unk04;
+    void *unk08;
+    void *unk0C;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    s16 unk2C;
+};
+
+extern u8 D_main_800A0D70[];
+s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
+extern struct UnkColor4 D_main_8003D224;
+extern struct UnkColor4 D_main_8003D2D4;
+
 INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnGatedDistanceEffectPair);
+#if 0
+// NON_MATCHING: score 14 - only the npcWakeUpdate template block differs: target loads arg6 (sp+0xD8) early and li.s 1.0 late (FP regs f6/f4 swapped); explosion half matches
+void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+                                  f32 arg6, s32 arg7, f32 arg8) {
+    struct UnkTrailTemplate tmpl;
+    struct UnkExplosionTemplate etmpl;
+    struct UnkColor4 color0;
+    struct UnkColor4 color1;
+    Vec3f pos;
+    Vec3f delta;
+    struct UnkCameraView *view;
+    f32 dist;
+    f32 scale;
+    s32 count;
+    s32 i;
+
+    if (D_main_bss_8013A944 != 0 && !(D_main_bss_80130BA4 < D_main_bss_8013A8B8)) {
+        D_main_bss_8013A8B8 = D_main_bss_80130BA4 + 0.13333334f;
+        if (arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
+            if (isTerrainCellBlockedAtWorldXz(((f32 *)arg1)[0], ((f32 *)arg1)[2], D_main_bss_80138058) == 0) {
+                tmpl.unk08 = tmpl.unk0C = D_main_bss_80139920;
+            } else {
+                tmpl.unk08 = D_main_800A0D70;
+                tmpl.unk0C = NULL;
+            }
+            tmpl.unk00 = arg1;
+            tmpl.unk14 = arg5;
+            tmpl.unk18 = arg3;
+            tmpl.unk2C = arg0;
+            tmpl.unk1C = arg4;
+            tmpl.unk04 = arg7;
+            tmpl.unk10 = arg2 * 0.5f;
+            tmpl.unk28 = 0.3f;
+            tmpl.unk20 = 1.0f / arg6;
+            tmpl.unk24 = arg8;
+            spawnNpcOfType(npcWakeUpdate, &tmpl, 2, 15);
+        }
+        if (gCurrentLevel == 13) {
+            color0 = D_main_8003D2D4;
+            view = &D_main_bss_80138D1C->view;
+            color1 = D_main_8003D224;
+            delta[0] = ((f32 *)arg1)[0] - view->unk24;
+            delta[1] = ((f32 *)arg1)[1] - view->unk28;
+            delta[2] = ((f32 *)arg1)[2] - view->unk2C;
+            dist = vec3Length(delta) / 2.5f;
+            scale = dist * 0.05f;
+            if (dist > 0.0f) {
+                count = 7.0f / dist;
+            } else {
+                count = 1;
+            }
+            if (count > 7) {
+                count = 7;
+            }
+            pos[0] = ((f32 *)arg1)[0];
+            pos[2] = ((f32 *)arg1)[2];
+            pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+            etmpl.pos = pos;
+            etmpl.unk10 = 0xFFFF;
+            etmpl.color0 = &color0;
+            etmpl.color1 = &color1;
+            for (i = 0; i < count; i++) {
+                etmpl.scale = scale + ((rand() & 0x7F) - 64.0f) / 1280.0f;
+                if (etmpl.scale <= 0.0f) {
+                    etmpl.scale = 0.001f;
+                }
+                spawnNpcOfType(explosionEffectNpcHandler, &etmpl, 1, 10);
+            }
+            distanceAndDopplerNpcHelper(pos, 0.1f, 0.5f);
+        }
+    }
+}
+#endif
 
 struct UnkParentParticleTemplate {
     f32 unk00;
@@ -100,20 +950,6 @@ void spawnRandomParticleWithParent(s32 arg0, s16 arg1, f32 arg2, u8 arg3) {
     }
 }
 
-struct UnkCameraView {
-    u8 pad00[0x24];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-};
-
-struct UnkCameraObject {
-    u8 pad00[0x28];
-    struct UnkCameraView view;
-};
-
-extern struct UnkCameraObject *D_main_bss_80138D1C;
-
 f32 distanceFromCameraToPoint(Vec3f arg0) {
     Vec3f delta;
     struct UnkCameraView *view = &D_main_bss_80138D1C->view;
@@ -124,9 +960,49 @@ f32 distanceFromCameraToPoint(Vec3f arg0) {
     return vec3Length(delta);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnEffectNpcWithRampedScale);
+struct UnkBurstTemplate {
+    s32 unk00;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    s16 unk24;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnEffectNpcWithRampedScaleExt);
+s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *, u16, void *);
+
+static inline u16 spawnEffectNpcWithRampedScaleInline(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+                                                      f32 arg6, f32 arg7, f32 arg8, f32 arg9) {
+    struct UnkBurstTemplate tmpl;
+
+    tmpl.unk00 = arg0;
+    tmpl.unk0C = 1.0f;
+    if (arg9 > 0.0f) {
+        tmpl.unk0C = 1.0f / arg9;
+    }
+    tmpl.unk04 = arg2;
+    tmpl.unk08 = arg3;
+    tmpl.unk10 = arg4;
+    tmpl.unk14 = arg5;
+    tmpl.unk18 = arg6;
+    tmpl.unk1C = arg7;
+    tmpl.unk20 = arg8;
+    tmpl.unk24 = arg1;
+    return spawnNpcOfType(heavyRandomBurstNpcHandler, &tmpl, 1, 100);
+}
+
+u16 spawnEffectNpcWithRampedScale(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4) {
+    return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
+}
+
+u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
+                                     f32 arg7, f32 arg8, f32 arg9) {
+    return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+}
 
 void vec3ExtrapolateFirstOrder(f32 *arg0, s32 arg1, f32 *arg2, f32 arg3) {
     arg2[0] = arg0[0] - arg0[3] * arg3;
@@ -140,11 +1016,80 @@ void buildNpcAnchoredCameraEffectTransformWrapper(u16 arg0, void *arg1, f32 arg2
     buildNpcAnchoredCameraEffectTransform(arg0, arg1, 0, arg2);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnWaterSprayNpc);
+struct UnkWaterSprayTemplate {
+    s32 unk00;
+    u8 pad04[0x18];
+    u16 unk1C;
+    u16 unk1E;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnWaterSprayDebrisAndBurst);
+extern u8 D_main_bss_8013A944;
+s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnSpeedGatedTrailEffect);
+s32 spawnWaterSprayNpc(u16 arg0, s32 arg1) {
+    struct UnkWaterSprayTemplate tmpl;
+    s32 ret;
+
+    if (D_main_bss_8013A944 == 0) {
+        ret = 0xFFFF;
+    } else {
+        tmpl.unk1C = arg0;
+        tmpl.unk00 = arg1;
+        tmpl.unk1E = 0;
+        ret = spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, getNpcContextByIndex(arg0)->unk19 + 1);
+    }
+    return ret;
+}
+
+
+extern f32 D_main_bss_80136FA8;
+u16 spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
+void spawnOrientedEffectIfBudgetOkAlt(f32 *, s32, s32, f32, f32, f32);
+
+void spawnWaterSprayDebrisAndBurst(f32 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+    struct UnkWaterSprayTemplate2 tmpl;
+
+    if (D_main_bss_8013A944 != 0) {
+        tmpl.unk1C = 0xFFFF;
+        tmpl.unk20[1] = arg3;
+        tmpl.unk1E = 2;
+        tmpl.unk04 = arg0;
+        tmpl.unk20[0] = arg1;
+        tmpl.unk20[2] = arg1;
+        tmpl.unk00 = tmpl.unk20;
+        tmpl.unk18 = arg4;
+        tmpl.unk10 = 1.0f / arg5;
+        tmpl.unk0C = arg2 - arg1;
+        spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
+        spawnDistanceScaledDebrisBurst(arg0, arg2 * 0.75f, arg4 * 0.4f);
+        tmpl.unk20[0] = arg0[0];
+        tmpl.unk20[1] = (arg0[1] - D_main_bss_80136FA8) - 0.05f;
+        tmpl.unk20[2] = arg0[2];
+        spawnOrientedEffectIfBudgetOkAlt(tmpl.unk20, 0, 0, arg1 * 0.3f, arg2 * 0.6f, arg5 * 2.2f);
+    }
+}
+
+
+void spawnSpeedGatedTrailEffect(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+                                f32 arg6, s32 arg7, f32 arg8) {
+    if (D_main_bss_8013A944 != 0 && arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
+        struct UnkTrailTemplate tmpl;
+
+        tmpl.unk00 = arg1;
+        tmpl.unk14 = arg5;
+        tmpl.unk18 = arg3;
+        tmpl.unk2C = arg0;
+        tmpl.unk0C = 0;
+        tmpl.unk1C = arg4;
+        tmpl.unk04 = arg7;
+        tmpl.unk08 = D_main_800A0D70;
+        tmpl.unk10 = arg2 * 0.5f;
+        tmpl.unk20 = 1.0f / arg6;
+        tmpl.unk24 = arg8;
+        tmpl.unk28 = 0.3f;
+        spawnNpcOfType(npcWakeUpdate, &tmpl, 2, 15);
+    }
+}
 
 void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
     u8 transform[0x10];
