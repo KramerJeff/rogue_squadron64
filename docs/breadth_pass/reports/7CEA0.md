@@ -47,3 +47,71 @@ npcWordDevastatorUpdate (1129), attachedAudioVisualEmitterNpcHandler (1218) - ov
 - Constant float literal order in .rodata follows final instruction order: when it is off, the fix is scheduling
   (statement order / temporaries), e.g. assigning a template field through a temp after a call.
 - Sparse switch with <5 cases compiles to compare tree; target with a table needs an explicit empty `case 0:`.
+
+## Depth pass
+
+Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 16 functions in C.
+
+### File-level changes
+- `struct HmtTex_7CEA0`: the two padding blocks are now `f32 unk0C[3]` / `f32 unk24[3]` (same layout;
+  spawnNamedTexturedEmitterNpc still matches).
+- `struct NpcCtx19_7CEA0` (local `getNpcContextByIndex` return type) gained `void *unk0C` at 0xC.
+- Forward declarations of `npcVortexUpdate` / `npcShieldGeneratorUpdate` are now full prototypes
+  `s32 f(struct VortexSelf_7CEA0 *, u16, void *)` (a u16 parameter conflicts with a K&R `()` declaration);
+  `npcSpawnInitMarkActive` forward declaration is `void` to agree with its definition.
+- New local types for the NPC handlers: `Vortex{Node,MeshDef,Mesh,State,Self,Event,Kill,FieldCtx}_7CEA0`,
+  `ShieldState_7CEA0`, `ShieldDamageMsg_7CEA0`, `VacuumSeg_7CEA0`, `VacuumCtx_7CEA0`, local prototypes for their
+  callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 D_main_bss_80139560[]`
+  (gActiveSlots, indexed [14] and [6]).
+
+### npcVortexUpdate (394) - MATCHED
+NPC message handler (1 init, 2 free, 3 update, 4 draw, 5 kill, 9 event), every case `break`, one `return 1` at the
+end plus the self-destroy `return 1` in case 3. Scheduling fixes: `s->unk99 = 0` after the unk44 product, unk52
+stored right after unk9C, event stores in the order unk18, unk00, unk02, and `if ((node.next = **head) != NULL)`.
+
+### npcShieldGeneratorUpdate (475) - new draft, score 13
+- Destruction test is `switch (s->unk7C) { case 0: break; case 1: ... return 1; }` (target beqz + bne).
+- Cases 1, 2, the explosion and the destroyObjectOwnedNpcSlot path `return 1` (target puts `li v0,1` in the jump
+  delay slot); separate pointers for getNpcContextField8 in case 1 (q) and case 3 (p) fix a case-1 s0/s1 swap.
+- Debris rand terms in the 738F0/0CFB20 shape: `t = ...; do { a = fabsf(t) + 12.0f; t = ...; b = ...; t = ...;
+  do { c = fabsf(t) + 0.2f; spawnDebris1Npc(...); i++; } while (0); } while (0);` puts the pre-abs temps in $f0, and
+  `i++` inside the inner block (for header without increment) gives i=s0, pos=s3, vel=s1 like the target.
+- Left: gcc's reorg forward-fills the first rand() delay slot with `addiu s0,s0,1` (seen in cc1's .s with --keep;
+  -fno-schedule-insns changes nothing). The target leaves that slot a nop. One nop short, so later branches and
+  the jump table in .rodata are off by 4. Tried while/for/do forms and five i++ positions. Permuter 900 s from
+  base 160: nothing.
+- Likely fix, not applied: reorg's forward scan stops at an asm insn, so the newly allowed `fabsfAsm` helper
+  (volatile `abs.s`) in place of `fabsf` would keep `i++` out of that slot. My attempt to add it was refused by
+  this session's permission classifier, so it is untested.
+
+### spawnWorldDevastatorVacuumDebris (493 in queue, 451 compiled) - new draft, score 137
+Complete: timer at +0x2B8, `"vacu"` + `(s16)rand() % 7 + '0'` (3 and 6 map to 0), four 0x24-byte segments at
++0x228, two BurstTemplate_7CEA0 bursts with `(u32)` float conversions (unk74 converts tmpl.unk40 read back),
+attachChildNpcByIndex twice per burst. Left: sched1 sinks the second rand() chain (andi..abs) below the template
+constant loads in both bursts, where the target keeps it right after the call; this also swaps 64.0/42.67 between
+f22/f20 and reorders literals. Tried: `t` temp (144), splitting `*0.3f` (same), handler store moved last (158),
+do-while(0) around the template stores (139-157). The same fabsfAsm helper may pin the chain (volatile asm)
+and is the next thing to try.
+
+### spawnDatDrivenAudioVisualEmitters - improved, score 26 -> 15
+- `pav = &av;` at the loop top, passed to spawnNpcOfType: loop.c then hoists sp+0x28 into s2 (26 -> 21).
+- `rate = ...; do { av.unk34 = ...; } while (0);` keeps the rate store first and lets its lwc1 rise above the
+  prologue (21 -> 15). `f32 rate[1]` and `volatile` did not.
+- Left: target also hoists only `lui %hi(attachedAudioVisualEmitterNpcHandler)` into s3. A function-pointer local
+  hoists the whole address; an inline spawn wrapper, a do-while around the spawn and a smaller loop do not hoist it.
+
+### npcSpawnInitTimedEffect - unchanged, score 3
+Target needs the ctx->unk34 load to die at the a2 argument with a separate long-lived copy made before the call;
+cse always keeps the load canonical. Tried copy before the call, declaration swaps, loads moved before the
+do-while (11), a second do-while after the call (3). Permuter 900 s, base 20: nothing.
+
+### npcQuatOrientedMultiPhaseUpdate - unchanged, score 26
+The &tmp address temp is local to each join block, so local-alloc gives it s0 before global alloc places p; the
+target has it in s1. Tried p = q inside/after the slerp call (wrong semantics / 35), separate p per case (26 or
+worse), long-lived `t = &tmp` (45), a `qp = q` pointer at top or per case, an inline rotate+copy helper (its
+&tmp argument is substituted as a constant). Permuter 900 s: 530 -> 300 only via an uninitialised variable, not
+usable.
+
+### For the orchestrator
+- fabsfAsm: worth trying in shield and vacuum (see above); I could not add it here.
+- The rand-spread idiom is also open in 0CFB20 and 0E5080; the `t` + nested do-while shape fixed its registers here.
