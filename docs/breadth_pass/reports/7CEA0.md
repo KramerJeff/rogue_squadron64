@@ -115,3 +115,11 @@ usable.
 ### For the orchestrator
 - fabsfAsm: worth trying in shield and vacuum (see above); I could not add it here.
 - The rand-spread idiom is also open in 0CFB20 and 0E5080; the `t` + nested do-while shape fixed its registers here.
+
+### fabsfAsm follow-up (orchestrator, 2026-11-28)
+After the repo owner approved the `fabsfAsm` helper, it was applied in this file:
+- **npcShieldGeneratorUpdate** MATCHES with `fabsfAsm` for its three fabsf calls (the do/while(0) shape from the
+  depth pass kept as is). The volatile asm stops reorg from moving `i++` into the first rand() delay slot.
+- **spawnWorldDevastatorVacuumDebris** draft now uses `fabsfAsm`: score 137 -> 107. Nothing differs before +0x2DC;
+  the second burst still loads D_main_bss_80130C04/C08 and the handler address in a different order, and its 0.3f
+  literal lands after the u32-to-f32 0x4F000000 in .rodata.

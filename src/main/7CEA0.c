@@ -1288,12 +1288,13 @@ struct VacuumCtx_7CEA0 {
 
 extern void *D_main_bss_80130C04;
 f32 fabsf(f32);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 void attachChildNpcByIndex(u16, void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnWorldDevastatorVacuumDebris);
 
 #if 0
-// NON_MATCHING: score 137 - sched1 sinks the 2nd rand() chain below the template constant loads in both bursts (target keeps it right after the call); 64.0/42.67 regs f22/f20 swapped as a result
+// NON_MATCHING: score 107 - with fabsfAsm (was 137) nothing differs before +0x2DC; from there the second burst loads D_main_bss_80130C04/C08 and the handler %hi/%lo in a different order, and its 0.3f literal lands after the u32-to-f32 0x4F000000 in .rodata
 void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
     struct HmtTex_7CEA0 tex;
     f32 pos[3];
@@ -1353,8 +1354,8 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         arg0->seg[3].unk1C = -35.0f;
         arg0->seg[3].unk20 = 1;
 
-        a = (fabsf(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f) * 0.7f;
-        b = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f;
+        a = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f) * 0.7f;
+        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f;
         b *= 0.3f;
         tmpl.unk00 = 5.0f;
         tmpl.pos = *(Vec3s_7CEA0 *)pos;
@@ -1393,7 +1394,7 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         attachChildNpcByIndex(slot, &arg0->seg[0]);
         attachChildNpcByIndex(slot, &arg0->seg[1]);
 
-        a = (fabsf(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 0.6f) * 0.7f;
+        a = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 0.6f) * 0.7f;
         b = 0.1f;
         tmpl.unk00 = 5.0f;
         tmpl.pos = *(Vec3s_7CEA0 *)pos;
@@ -1635,10 +1636,6 @@ void unregisterAndFreeNpcSlot(u16, void *);
 void setObjectFlagBit4(void *);
 s32 dispatchSlotAction5IfActive(void *, void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcShieldGeneratorUpdate);
-
-#if 0
-// NON_MATCHING: score 13 - reorg fills the first rand() delay slot with i++ (target: nop, i++ just before jal spawnDebris1Npc), so one nop short; everything else matches
 s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
     f32 m[4][3];
     f32 inv[4][3];
@@ -1717,12 +1714,12 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                     scaleVec3ByRandomRange(vel, 1.5f, 3.0f);
                     t = ((rand() & 0x7F) - 64.0f) / 12.8f;
                     do {
-                        a = fabsf(t) + 12.0f;
+                        a = fabsfAsm(t) + 12.0f;
                         t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
-                        b = fabsf(t) + 1.5f;
+                        b = fabsfAsm(t) + 1.5f;
                         t = ((rand() & 0x7F) - 64.0f) / 320.0f;
                         do {
-                            c = fabsf(t) + 0.2f;
+                            c = fabsfAsm(t) + 0.2f;
                             spawnDebris1Npc(pos, vel, a, b, c);
                             i++;
                         } while (0);
@@ -1776,7 +1773,6 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
     }
     return 1;
 }
-#endif
 
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
     f32 spray[3];
