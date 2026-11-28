@@ -238,11 +238,9 @@ s32 flattenAnimTreeAndAllocateSlot(s32, s32);
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", tickAtAtAudioAndWeaponState);
-#if 0
-// NON_MATCHING: score 7 - FPU regalloc in the unkF0 update: target puts unk84 in f4 and the quotient in f0, ours unk84 in f0
 void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     f32 u;
+    f32 ten;
     f32 t;
     clearModelAnimChannelEntry(actor->unk7C);
     releaseModelAnimSlot(actor->unk78);
@@ -253,12 +251,13 @@ void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.8f, 0, 0x60, 0x7F, 0x7F);
     actor->unk6D = 0;
     initActorRenderDescriptorWithNpcVelocity(actor->unk38, actor->unk34);
+    ten = 10.0f;
     actor->unk84 = 1.0f / (actor->unk84 * actor->unk88);
     actor->unk78 = flattenAnimTreeAndAllocateSlot(actor->unk30->unk18, actor->unk70[actor->unk6F]);
     actor->unk7C = markModelAnimChannelEntryActive(actor->unk78, 0);
     setModelAnimSlotCycleDuration(actor->unk78, actor->unk84);
     if (actor->unk6F == 0) {
-        actor->unkF0 += 10.0f / actor->unk84;
+        actor->unkF0 += ten / actor->unk84;
         if (actor->unkF0 > 1.0f) {
             actor->unkE7 = 0;
             actor->unkF0 = actor->unk80;
@@ -267,7 +266,6 @@ void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     }
     actor->unk90 = 0;
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0CC9A0", D_mission_overlay_800A6DCC);
 

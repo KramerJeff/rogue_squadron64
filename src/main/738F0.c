@@ -851,9 +851,6 @@ s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
 extern struct UnkColor4 D_main_8003D224;
 extern struct UnkColor4 D_main_8003D2D4;
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnGatedDistanceEffectPair);
-#if 0
-// NON_MATCHING: score 14 - only the npcWakeUpdate template block differs: target loads arg6 (sp+0xD8) early and li.s 1.0 late (FP regs f6/f4 swapped); explosion half matches
 void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                   f32 arg6, s32 arg7, f32 arg8) {
     struct UnkTrailTemplate tmpl;
@@ -884,9 +881,9 @@ void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg
             tmpl.unk1C = arg4;
             tmpl.unk04 = arg7;
             tmpl.unk10 = arg2 * 0.5f;
-            tmpl.unk28 = 0.3f;
             tmpl.unk20 = 1.0f / arg6;
             tmpl.unk24 = arg8;
+            tmpl.unk28 = 0.3f;
             spawnNpcOfType(npcWakeUpdate, &tmpl, 2, 15);
         }
         if (gCurrentLevel == 13) {
@@ -924,7 +921,6 @@ void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg
         }
     }
 }
-#endif
 
 struct UnkParentParticleTemplate {
     f32 unk00;

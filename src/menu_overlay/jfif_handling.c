@@ -470,9 +470,6 @@ s32 parseJfifDQTMarker(JfifState *s) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", parseJfifDHTMarker);
-#if 0
-// NON_MATCHING: score 6 - regalloc: (i & 0xF) and its copy id swap a1/a3, class temp v0 vs v1
 s32 parseJfifDHTMarker(JfifState *s) {
     u16 len;
     u16 total;
@@ -487,9 +484,9 @@ s32 parseJfifDHTMarker(JfifState *s) {
     s->ptr += 2;
     do {
         i = *s->ptr++;
-        bits = s->ptr;
         id = i & 0xF;
         class = i >> 4;
+        bits = s->ptr;
         if (class >= 2 || id >= 2) {
             return 0xD;
         }
@@ -518,11 +515,7 @@ s32 parseJfifDHTMarker(JfifState *s) {
     } while (len != 0);
     return 0;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", paserJfifSOSMarker);
-#if 0
-// NON_MATCHING: score 12 - regalloc: component byte c in a2 instead of v1, so dc/ac land in v1/v0 instead of v0/v1
 s32 paserJfifSOSMarker(JfifState *s) {
     u8 n;
     u8 i;
@@ -531,7 +524,6 @@ s32 paserJfifSOSMarker(JfifState *s) {
     u8 se;
     u8 a;
     u8 err;
-    u8 dc;
     u8 ac;
     u16 rows;
     u16 q;
@@ -549,10 +541,9 @@ s32 paserJfifSOSMarker(JfifState *s) {
         }
         c = *s->ptr++;
         ac = c & 0xF;
-        dc = c >> 4;
-        s->comp[i].dcTable = dc;
+        s->comp[i].dcTable = c >> 4;
         s->comp[i].acTable = ac;
-        if (!((s->huffMask >> dc) & 1)) {
+        if (!((s->huffMask >> (c >> 4)) & 1)) {
             return 0xF;
         }
         if (!((s->huffMask >> (ac + 1)) & 1)) {
@@ -582,7 +573,6 @@ s32 paserJfifSOSMarker(JfifState *s) {
     }
     return 0;
 }
-#endif
 
 s32 rebuildDebrisCellGeometry(JfifState *s) {
     u8 mx;
@@ -743,13 +733,11 @@ void emitDebrisCellFaces(JfifState *s, u8 ci, s16 *block, s32 x, s32 y) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", computeCellGridIndices);
-#if 0
-// NON_MATCHING: score 10 - regalloc: heightBlocks quotient chain uses v1 (tied to the product) instead of a0, so c->v loads into a0
 s32 computeCellGridIndices(JfifState *s) {
     u32 ci;
     s32 n;
     s32 hb;
+    s32 mcuW;
     JfifComponent *c;
 
     s->mcusPerRow = (s->width + (s->maxH * 8 - 1)) / (s->maxH * 8);
@@ -761,9 +749,10 @@ s32 computeCellGridIndices(JfifState *s) {
         hb = (s->height * c->v + (s->maxV * 8 - 1)) / (s->maxV * 8);
         c->mcuW = c->h;
         c->mcuH = c->v;
+        mcuW = c->mcuW;
         n = c->mcuW * c->mcuH;
         c->mcuBlocks = n;
-        c->mcuPixW = c->mcuW * 8;
+        c->mcuPixW = mcuW * 8;
         c->heightBlocks = hb;
         if (s->blocksInMcu + n > 16) {
             return 0x11;
@@ -775,7 +764,6 @@ s32 computeCellGridIndices(JfifState *s) {
     }
     return 0;
 }
-#endif
 
 void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
     s32 t;

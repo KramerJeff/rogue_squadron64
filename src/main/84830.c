@@ -1359,10 +1359,6 @@ void musyxSetSequenceParamLocked(u16 arg0, u8 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", musyxQuerySequenceLocked);
-
-#if 0
-// NON_MATCHING: score 6 - loop opt hoists the loop-exit -1 into t3; target rematerialises li v0,-1 every iteration
 s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
     s32 result = -1;
     u32 idx;
@@ -1376,7 +1372,12 @@ s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                // Permuter fake match: the duplicated branch stops the loop-exit -1 being hoisted.
+                if (D_main_bss_8013D8E4) {
+                    setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                } else {
+                    setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                }
             } else {
                 setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
             }
@@ -1387,7 +1388,6 @@ s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
     }
     return result;
 }
-#endif
 
 s32 setVoiceParamByHandle(s32 arg0, u8 arg1) {
     s32 ret = -1;
@@ -1587,10 +1587,6 @@ s32 spreadVoiceByteParamLocked(u32 arg0, u8 arg1) {
     return result;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", spreadVoiceParamLockedVariant);
-
-#if 0
-// NON_MATCHING: score 6 - loop opt hoists the loop-exit -1 into t3; target rematerialises li v0,-1 every iteration
 s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
     s32 result = -1;
     u32 idx;
@@ -1604,7 +1600,12 @@ s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                // Permuter fake match: the duplicated branch stops the loop-exit -1 being hoisted.
+                if (D_main_bss_8013D8A4) {
+                    setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                } else {
+                    setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+                }
             } else {
                 setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
             }
@@ -1615,7 +1616,6 @@ s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
     }
     return result;
 }
-#endif
 
 s32 flagVoiceChainForStop(u32 arg0) {
     s32 ret = -1;
@@ -1782,32 +1782,33 @@ static inline void gosubIfLevelAtLeast(struct UnkSynthVoice *arg0, u8 *arg1, u16
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubLoopCounterFiftyFour);
-
-#if 0
-// NON_MATCHING: score 11 - regalloc: voice/cmd args land in s1/s0, target has s0/s1
 s32 soundMacroOpGosubLoopCounterFiftyFour(struct UnkSynthVoice *arg0, u8 *arg1) {
     s32 pad[2];
 
-    gosubIfLevelAtLeast(arg0, arg1, arg0->unk54);
-    return 0;
+    // Permuter fake match: the duplicated branch is what puts arg0/arg1 in s0/s1.
+    if (arg0) {
+        gosubIfLevelAtLeast(arg0, arg1, arg0->unk54);
+        return 0;
+        do { } while (0);
+    } else {
+        gosubIfLevelAtLeast(arg0, arg1, arg0->unk54);
+        return 0;
+    }
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubLoopCounterThirty);
-
-#if 0
-// NON_MATCHING: score 11 - regalloc: voice/cmd args land in s1/s0, target has s0/s1
 s32 soundMacroOpGosubLoopCounterThirty(struct UnkSynthVoice *arg0, u8 *arg1) {
     s32 pad[2];
-    u32 word = *(u32 *)arg1;
 
-    if (arg1[2] <= arg0->unk30) {
-        jumpToMacroTable(arg0, arg1, word);
+    // Permuter fake match, as in soundMacroOpGosubLoopCounterFiftyFour.
+    if (arg0) {
+        gosubIfLevelAtLeast(arg0, arg1, arg0->unk30);
+        return 0;
+        do { } while (0);
+    } else {
+        gosubIfLevelAtLeast(arg0, arg1, arg0->unk30);
+        return 0;
     }
-    return 0;
 }
-#endif
 
 s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
     s32 pad[2];
