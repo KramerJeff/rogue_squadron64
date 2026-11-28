@@ -8,7 +8,7 @@ u16  inlinedRand(void);
 s16  lookupSineFromAngleTable(s32);
 void tickMusyXIfActive(void);
 void stopAllSynthVoices(u8);
-void dispatchAudioCommand(u8, u16, u8, u8, u8);
+void dispatchAudioCommand(u8, u16, u8, u8, s32);
 void playSimpleAudioCmd(u8, u16, u8);
 void applyMusicOrSfxVolume(u8, u16, u8, u8);
 u32  isAudioFaderRampActive(u8);

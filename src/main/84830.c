@@ -1,9 +1,7 @@
 #include "common.h"
 
 #include "main/02420.h"
-#define dispatchAudioCommand dispatchAudioCommand_hdr
 #include "main/84830.h"
-#undef dispatchAudioCommand
 #include "main/8F970.h"
 
 u8  gMusyXActiveFlag  = 0;

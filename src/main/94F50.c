@@ -489,7 +489,7 @@ void queueAudioVoiceCmdLocked(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
     arg2 = findSongSlotByHandleAlt(arg2);
     if (arg2 != -1) {
         if (arg2 >= 0) {
-            ((void (*)(u8, u16, u8, u8, s32)) dispatchAudioCommand)(arg0, arg1, D_main_bss_8014A8C4[arg2].v, arg3, handle);
+            dispatchAudioCommand(arg0, arg1, D_main_bss_8014A8C4[arg2].v, arg3, handle);
             for (i = 0; i < 0x40; i++) {
                 if (D_main_bss_80149F28[arg2].v[i] != D_main_bss_8014A8C4[arg2].v) {
                     dispatchAudioCommand(arg0, arg1, D_main_bss_80149F28[arg2].v[i], 0, 0);
