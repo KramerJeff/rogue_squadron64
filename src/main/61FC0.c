@@ -351,7 +351,7 @@ __asm__(".section .rodata\n"
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 
 #if 0
-// NON_MATCHING: score 56 - float literals need the 3C010 rodata in this file; also FP/temp regalloc differs (midx f6 vs f4, a1 vs v0)
+// NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (the dead midx store keeps 0.5f ahead of 1.0f in .rodata)
 void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
     s16 var_s2;
@@ -381,18 +381,29 @@ void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     midy = temp_ft1 * (f32)((temp_s1->xy_offset_pointer[temp_s1->texture_count - 1].y + (u16)temp_s6->unk006) - temp_s1->xy_offset_pointer[0].y);
     temp_s1->width_scale = arg2;
     temp_s1->height_scale = arg2;
-    temp_s1->xpos = temp_s6->unk098[arg1].x + (temp_ft1 * (midx + var_s4));
-    temp_s1->ypos = temp_s6->unk098[arg1].y + midy * 0.5f;
+    temp_s1->xpos = temp_s6->unk098[arg1].x + (temp_ft1 * ((var_s3 - var_s4) * 0.5f + var_s4));
+    temp_s1->ypos = midy * 0.5f + temp_s6->unk098[arg1].y;
 }
 #endif
 
 extern s8 D_main_8009ED88[];
 extern struct xy_offset D_main_8009ED90[];
 
+/* Printable-glyph path of measurePlayerSlotTextLayout, inlined there (only its draft uses it for now). */
+static inline s32 placeFontGlyph(struct someFontThing *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, u8 c) {
+    u16 *tbl;
+
+    tbl = (font->unk102 != 0) ? font->unk028 : font->unk024;
+    *ids = tbl[c];
+    pos->x = x;
+    pos->y = y;
+    return x + (((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : (c + font->unk018)[0]) + font->unk008);
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", measurePlayerSlotTextLayout);
 
 #if 0
-// NON_MATCHING: score 73 - logic and layout match; regalloc differs (font s0 vs s1, str s2 vs s0, x a1 vs a2) plus glyph-path andi/tail-merge
+// NON_MATCHING: score 64 - regalloc: target zero-extends the glyph index into a new reg before the 0xFF test and copies ids (a3), so x is a2 there; font/str/pos s1/s0/s2 vs s0/s2/s1; target reloads font->unk020 in the back-off loop
 void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
     struct someFontThing *font;
     struct xy_offset *pos;
@@ -452,11 +463,7 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
                 x += font->unk002 + font->unk008;
                 continue;
             }
-            tbl = (font->unk102 != 0) ? font->unk028 : font->unk024;
-            *ids = tbl[c];
-            pos->x = x;
-            pos->y = y;
-            x += ((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : font->unk018[c]) + font->unk008;
+            x = placeFontGlyph(font, ids, pos, x, y, c);
         } else if (c >= 7) {
             x += font->unk002 + font->unk008;
             continue;
@@ -469,7 +476,7 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
         pos++;
         ids++;
         count++;
-        if ((D_main_bss_80139960 & 4) && D_main_bss_80139964 < x) {
+        if ((D_main_bss_80139960 & 4) && x > D_main_bss_80139964) {
             do {
                 arg3--;
                 c = *arg3;
@@ -547,19 +554,21 @@ struct AnimPhaseState {
 /* 0x458-byte animated channel (initPlayerSlotAnimationChannelFull) */
 struct AnimChannelFull {
     struct ui_element elem;            /* 0x000 */
-    s32 unk30;                         /* 0x030 */
-    s32 unk34;                         /* 0x034 */
-    f32 unk38;                         /* 0x038 */
-    u8 unk3C;                          /* 0x03C */
-    u8 unk3D;                          /* 0x03D */
-    u8 pad3E[2];                       /* 0x03E */
+    f32 unk30;                         /* 0x030 reveal / scroll timer */
+    f32 unk34;                         /* 0x034 cursor blink timer */
+    f32 unk38;                         /* 0x038 scale */
+    u8 unk3C;                          /* 0x03C font slot */
+    u8 unk3D;                          /* 0x03D channel */
+    u16 unk3E;                         /* 0x03E glyphs revealed */
     u16 unk40;                         /* 0x040 */
     u16 unk42;                         /* 0x042 */
-    u16 unk44;                         /* 0x044 */
-    s8 unk46;                          /* 0x046 */
-    s8 unk47;                          /* 0x047 */
-    s8 unk48;                          /* 0x048 */
-    u8 pad49[0x44C - 0x49];            /* 0x049 */
+    s16 unk44;                         /* 0x044 glyph count */
+    u8 unk46;                          /* 0x046 glyphs per second */
+    u8 unk47;                          /* 0x047 */
+    u8 unk48;                          /* 0x048 alpha */
+    u8 pad49;                          /* 0x049 */
+    struct xy_offset unk4A[256];       /* 0x04A */
+    u8 pad44A[2];                      /* 0x44A */
     struct ui_element_mk2 *unk44C;     /* 0x44C */
     struct some_ui_list_root *unk450;  /* 0x450 */
     u8 unk454;                         /* 0x454 */
@@ -676,15 +685,168 @@ void startPlayerSlotAnimationChannelFlagged(struct AnimChannelFull *arg0, char *
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", startPlayerSlotAnimationChannelLooping);
+/* Scales a colour channel and saturates it at 255 (inlined six times below). */
+static inline u8 clampColor255(u8 c, f32 s) {
+    f32 f = c * s;
+    u8 v = 255;
+
+    if (!(255.0f < f)) {
+        v = f;
+    }
+    return v;
+}
+
+u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1) {
+    struct ui_element_mk2 *cursor;
+    struct ui_element_mk2 *src;
+    struct ui_element *e;
+    struct someFontThing *font;
+    u8 ret;
+    u16 i;
+    u16 n;
+    u16 y0;
+    s8 alpha;
+    f32 k;
+    f32 ox;
+    f32 oy;
+
+    cursor = arg0->unk44C;
+    ret = 0;
+    if (arg0->unk454 != 0) {
+        if (arg0->unk30 == 0.0f) {
+            ret = 3;
+        }
+        arg0->unk30 += arg1;
+        if (!(0.05f < arg0->unk30)) {
+            goto end;
+        }
+        arg0->unk30 = 0.0f;
+        src = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
+        y0 = src->xy_offset_pointer[0].y;
+        i = 0;
+        if (ret != 3) {
+            ret = 4;
+        }
+        while (src->xy_offset_pointer[i].y == y0) {
+            i++;
+            if (src->texture_count == i) {
+                arg0->unk454 = 0;
+                if (arg0->unk450 != NULL) {
+                    setLookupEntryField5ByKey(arg0->unk450, D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D], 0);
+                    setLookupEntryField5ByKey(arg0->unk450, cursor, 0);
+                    setLookupEntryField5ByKey(arg0->unk450, (struct ui_element_mk2 *)arg0, 0);
+                }
+                return 5;
+            }
+        }
+        src->texture_id_pointer += i;
+        src->xy_offset_pointer += i;
+        src->texture_count -= i;
+        y0 = src->xy_offset_pointer[0].y;
+        i = 0;
+        while (src->xy_offset_pointer[i].y == y0) {
+            if (src->texture_count == i) {
+                do { } while (0); /* needed to match (found by the permuter): loop 2 register choice */
+                goto end;
+            }
+            i++;
+        }
+        n = i;
+        e = &arg0->elem;
+    } else {
+        if (arg0->unk456 == 0) {
+            goto end;
+        }
+        src = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
+        if (arg0->unk30 == 0.0f) {
+            ret = 1;
+        }
+        arg0->unk30 += arg1;
+        arg0->unk3E = arg0->unk30 * arg0->unk46;
+        if (arg0->unk3E == 0) {
+            arg0->unk3E = 1;
+        }
+        if (arg0->unk3E > arg0->unk44) {
+            arg0->unk3E = arg0->unk44;
+        }
+        n = src->texture_count = arg0->unk3E;
+        e = &arg0->elem;
+        if (arg0->unk47 < n) {
+            n = arg0->unk47;
+        }
+    }
+    font = D_main_8009FC10[arg0->unk3C];
+    k = arg0->unk38 - 1.0f;
+    ox = ((u16)font->unk002 * k) / (arg0->unk38 + arg0->unk38);
+    oy = ((u16)font->unk006 * k) / (arg0->unk38 + arg0->unk38);
+    for (i = 0; i < n; i++) {
+        if (arg0->unk454 == 0) {
+            arg0->unk4A[i].x = (src->xy_offset_pointer[src->texture_count - n + i].x - ox) / arg0->unk38 + 0.5f;
+            arg0->unk4A[i].y = (src->xy_offset_pointer[src->texture_count - n + i].y - oy) / arg0->unk38 + 0.5f;
+        } else {
+            arg0->unk4A[i].x = (src->xy_offset_pointer[i].x - ox) / arg0->unk38 + 0.5f;
+            arg0->unk4A[i].y = (src->xy_offset_pointer[i].y - oy) / arg0->unk38 + 0.5f;
+        }
+    }
+    e->xy_offset_pointer = arg0->unk4A;
+    e->texture_count = n;
+    e->texture_id_pointer = (arg0->unk454 != 0) ? src->texture_id_pointer : src->texture_id_pointer + (src->texture_count - n);
+    e->xpos = src->xpos;
+    e->ypos = src->ypos;
+    e->rgba.r = clampColor255(src->rgba.r, 1.2f);
+    e->rgba.g = clampColor255(src->rgba.g, 1.2f);
+    e->rgba.b = clampColor255(src->rgba.b, 1.2f);
+    e->rgba.a = arg0->unk48;
+    e->width_scale = arg0->unk38;
+    e->height_scale = arg0->unk38;
+    cursor->xpos = src->xpos + src->xy_offset_pointer[src->texture_count - 1].x;
+    cursor->ypos = src->ypos + src->xy_offset_pointer[src->texture_count - 1].y;
+    cursor->rgba.r = clampColor255(src->rgba.r, 1.8f);
+    cursor->rgba.g = clampColor255(src->rgba.g, 1.8f);
+    cursor->rgba.b = clampColor255(src->rgba.b, 1.8f);
+    alpha = 0;
+    if (arg0->unk454 == 0) {
+        alpha = 0x80;
+    }
+    cursor->rgba.a = alpha;
+    if (arg0->unk450 != NULL) {
+        setLookupEntryField5ByKey(arg0->unk450, cursor, cursor->rgba.a != 0);
+        setLookupEntryField5ByKey(arg0->unk450, (struct ui_element_mk2 *)arg0, e->texture_count != 0);
+        setLookupEntryField5ByKey(arg0->unk450, src, arg0->unk3E != 0);
+    }
+    if (arg0->unk454 == 0 && arg0->unk3E == arg0->unk44) {
+        if (arg0->unk450 != NULL) {
+            setLookupEntryField5ByKey(arg0->unk450, cursor, 0);
+        }
+        if (arg0->unk455 == 0) {
+            arg0->unk455 = 1;
+            ret = 2;
+        }
+        if (arg0->unk47 != 0) {
+            arg0->unk34 += arg1;
+            if (0.033333335f < arg0->unk34) {
+                arg0->unk34 = 0.0f;
+                arg0->unk47--;
+            }
+        } else {
+            arg0->unk456 = 0;
+        }
+    }
+end:
+    return ret;
+}
 
 extern struct material_entry D_main_8003B7C8;
 extern struct texture_entry D_main_8003B7F4;
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", buildPlayerCraftAssetTemplate);
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7C8);
 
-#if 0
-// NON_MATCHING: score 2 - .text identical; only the 1.0f literal reloc differs: needs this file to own the 3C010 rodata (yaml rodata -> .rodata)
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strZAFnt);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7EC);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7F4);
+
 struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16 arg0, s16 arg1) {
     struct material_entry sp10;
     struct texture_entry sp38;
@@ -711,7 +873,6 @@ struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16 arg0, s16 arg1) {
     temp_v0->zero = 0.0f;
     return temp_v0;
 }
-#endif
 
 extern s8 D_main_8009ED88[];
 
@@ -984,14 +1145,9 @@ s16 invokeMenuOverlayHeaderCallback(s16 arg0) {
     return var_v0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7C8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strZAFnt);
-
-INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7EC);
-
-INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7F4);
-
-INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B828);
-
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", fake_func_80064294);
+
+/* alignment padding after the last literal (D_main_8003B828) */
+__asm__(".section .rodata\n"
+        ".word 0x19C00016\n"
+        ".section .text\n");
