@@ -866,10 +866,6 @@ void buildGridCellMesh(GridCell *cell) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", getGridCellFromWorldPos);
-
-#if 0
-// NON_MATCHING: score 7 - cc1 output identical to target; tools/modern-asn64.py wrongly inserts a nop between mult and the following mul.s
 void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
     struct hmp_related_linked_list *node;
     struct hmp_tile *tile;
@@ -1001,7 +997,6 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
         gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = 0xFFFF;
     }
 }
-#endif
 
 s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, s32 arg1, DebrisMsg *arg) {
     s32 msg = arg1 & 0xFFFF;

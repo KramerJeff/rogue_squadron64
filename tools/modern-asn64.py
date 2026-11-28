@@ -112,6 +112,8 @@ with open(input_filename, mode="r") as input_file:
     mfhilo_delay_count: int = 0
     mfhilo_delay_location: int = 0
     prev_mul: bool = False
+    # Whether the previous instruction was a cop1 multiply (mul.s/mul.d) rather than mult/multu
+    prev_fmul: bool = False
     comm_symbols: List[Tuple] = []
     lcomm_symbols: List[Tuple] = []
     # Holds the branch target string if the current instruction is a delay slot
@@ -134,6 +136,7 @@ with open(input_filename, mode="r") as input_file:
         identifier: str = tokens[0]
         operands: List[str]
         new_prev_mul: bool = False
+        new_prev_fmul: bool = False
         is_branch: bool = False
         is_instruction: bool = False
 
@@ -383,9 +386,12 @@ with open(input_filename, mode="r") as input_file:
                 if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
                     preprocessed.insert(len(preprocessed) - 1, line)
                     line = "\tnop\n"
-                if prev_mul:
+                # The mulmul nop goes only between two cop1 multiplies: mult followed directly by mul.s gets
+                # none (getGridCellFromWorldPos in main/4A300)
+                if prev_fmul:
                     line = "\tnop\n" + line
                 new_prev_mul = True
+                new_prev_fmul = True
             elif identifier in cop1_long_latency_mnemonics:
                 # SN64 also moves these out of a noreorder delay slot, leaving a nop behind
                 if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
@@ -397,6 +403,7 @@ with open(input_filename, mode="r") as input_file:
                 mfhilo_delay_count -= 1
             
             prev_mul = new_prev_mul
+            prev_fmul = new_prev_fmul
             delay_slot = is_branch
             prev_instruction_index = line_index
 
