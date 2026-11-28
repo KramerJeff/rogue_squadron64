@@ -10,3 +10,4 @@ output_pngs/**
 __pycache__/**
 tools/compilers*
 venv/**
+tools/__pycache__/
