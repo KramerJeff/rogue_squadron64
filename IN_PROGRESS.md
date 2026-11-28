@@ -1,6 +1,6 @@
 # Functions in progress
 
-Machine A is running the permuter on the four below, about 90 minutes each, from 2026-11-27 at about 6:39 PM EST until about 12:40 AM EST. Do not work on them or their files elsewhere.
+Machine A is running the permuter on the four below, restarted on 2026-11-28 at about 8:37 AM EST, until about 2:05 PM EST. Do not work on them or their files elsewhere.
 
 Earlier: Machine A's overnight permuter run ended on 2026-11-27 at 5:44 PM EST.
 
