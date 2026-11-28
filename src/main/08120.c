@@ -202,22 +202,17 @@ s32 rs_strncasecmp(u8 *arg0, u8 *arg1, s32 arg2) {
     return 0;
 }
 
-#if 0
 u8 rs_tolower(u8 arg0) {
     u8 diff;
-    u32 blah;
 
     diff = arg0 - 0x41;
     if (diff < 0x1A) {
-        blah = arg0 + 0x20;
+        arg0 = arg0 + 0x20;
     } else {
-        blah = arg0;
+        arg0 = arg0;
     }
-    return blah;
+    return arg0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08120", rs_tolower);
-#endif
 
 void rs_memset(u8 *dest, u8 value, u32 size) {
     u32 var_v1;
