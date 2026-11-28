@@ -243,6 +243,24 @@ s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, str
     return -1;
 }
 
+// TODO: D_main_8003DEC0 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DEC0\n"
+        "D_main_8003DEC0:\n"
+        ".word 0x42FE0000\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DEC4 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DEC4\n"
+        "D_main_8003DEC4:\n"
+        ".word 0x42FE0000\n"
+        ".section .text\n");
+
 INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEventVariant);
 
 s32 factor5RemoveListNode(struct factor5_list_node *node) {
@@ -677,5 +695,52 @@ void reset3DAudioLists(void) {
 
 void noopHandler_80099C44(void) {
 }
+
+// TODO: D_main_8003DECC is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DECC\n"
+        "D_main_8003DECC:\n"
+        ".word 0x42FE0000\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DED0 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DED0\n"
+        "D_main_8003DED0:\n"
+        ".word 0x42FE0000\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DED4 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DED4\n"
+        "D_main_8003DED4:\n"
+        ".word 0x3DA3D70A\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DED8 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DED8\n"
+        "D_main_8003DED8:\n"
+        ".word 0x3E19999A\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DEDC is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DEDC\n"
+        "D_main_8003DEDC:\n"
+        ".word 0x3E99999A\n"
+        ".section .text\n");
+
+INCLUDE_RODATA("asm/nonmatchings/main/98960", D_main_8003DEE0);
 
 INCLUDE_ASM("asm/nonmatchings/main/98960", fake_func_80099C4C);

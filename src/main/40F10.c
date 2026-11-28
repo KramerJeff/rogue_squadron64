@@ -121,4 +121,6 @@ void *resolveNpcContextByIndex(u16 arg0) {
     return NULL;
 }
 
+INCLUDE_RODATA("asm/nonmatchings/main/40F10", D_main_8003A4C4);
+
 INCLUDE_ASM("asm/nonmatchings/main/40F10", fake_func_80041EEC);

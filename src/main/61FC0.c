@@ -54,6 +54,54 @@ static inline void buildCharLookupTable(u8 arg0) {
     }
 }
 
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B410);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B414);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strMGold);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strMSilver);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strMBronze);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strYellowBnt);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strItalic35);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B450);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strNormal10);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B494);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B4DC);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strStarwars50);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B520);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strSubtitle8);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B594);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strSubtitle20);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B5E0);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strHatten13);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B624);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strCredits);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B664);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B6BC);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B6E0);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B6E4);
+
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", loadCharTextureSet);
 
 #if 0
@@ -295,6 +343,17 @@ void activateAnimationKeyframe(u16 arg0, u16 arg1, u8 arg2) {
         }
     }
 }
+
+// TODO: D_main_8003B730 ("fonts/%s") is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003B730\n"
+        "D_main_8003B730:\n"
+        ".word 0x666F6E74\n"
+        ".word 0x732F2573\n"
+        ".word 0x00000000\n"
+        ".section .text\n");
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 
@@ -580,6 +639,8 @@ void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2
 #endif
 
 extern char D_main_8003B764[]; /* "" */
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B764);
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", initPlayerSlotAnimationChannelFull);
 
@@ -944,5 +1005,15 @@ s16 invokeMenuOverlayHeaderCallback(s16 arg0) {
     }
     return var_v0;
 }
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7C8);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", strZAFnt);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7EC);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B7F4);
+
+INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B828);
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", fake_func_80064294);

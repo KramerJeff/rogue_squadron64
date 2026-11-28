@@ -498,4 +498,6 @@ void dpInterruptHandlerThread(void) {
     }
 }
 
+INCLUDE_RODATA("asm/nonmatchings/main/1A410", D_main_80000808);
+
 INCLUDE_ASM("asm/nonmatchings/main/1A410", fake_func_8001C3FC);

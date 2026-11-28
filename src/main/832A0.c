@@ -97,6 +97,8 @@ static inline s16 isAnimSlotActive(u32 slot) {
 
 void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase);
 
+INCLUDE_RODATA("asm/nonmatchings/main/832A0", D_main_8003DB10);
+
 INCLUDE_ASM("asm/nonmatchings/main/832A0", findModelAnimKeyframeByPhase);
 
 #if 0
@@ -432,6 +434,33 @@ void slerpQuaternions(Vec4f, Vec4f, f32, Vec4f);
 extern const f32 D_main_8003DB24;
 extern const f32 D_main_8003DB28;
 extern f32 D_main_8003DB2C;
+
+// TODO: D_main_8003DB18 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DB18\n"
+        "D_main_8003DB18:\n"
+        ".word 0x3F800000\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DB1C is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DB1C\n"
+        "D_main_8003DB1C:\n"
+        ".word 0x3F800000\n"
+        ".section .text\n");
+
+// TODO: D_main_8003DB20 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003DB20\n"
+        "D_main_8003DB20:\n"
+        ".word 0x3B800000\n"
+        ".section .text\n");
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", parseModelAnimType2Entry);
 

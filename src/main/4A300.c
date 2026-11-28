@@ -1001,4 +1001,6 @@ void buildGridCellMeshNoLabel(GridCell *arg0) {
     arg0->unk48 = cell->unk54;
 }
 
+INCLUDE_RODATA("asm/nonmatchings/main/4A300", D_main_8003A8B4);
+
 INCLUDE_ASM("asm/nonmatchings/main/4A300", fake_func_8004CCF8);

@@ -256,6 +256,20 @@ void loadCraftShadowTextures(s32 idx) {
     }
 }
 
+// TODO: D_main_8003C960 ("pl_crafts/shadows_TM") is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003C960\n"
+        "D_main_8003C960:\n"
+        ".word 0x706C5F63\n"
+        ".word 0x72616674\n"
+        ".word 0x732F7368\n"
+        ".word 0x61646F77\n"
+        ".word 0x735F544D\n"
+        ".word 0x00000000\n"
+        ".section .text\n");
+
 INCLUDE_ASM("asm/nonmatchings/main/6C310", applyCentripetalBankingToNpcCorners);
 
 #if 0
@@ -681,6 +695,22 @@ u16 getPlayerField2(s32 arg0) {
     return gPlayers[arg0].unk002;
 }
 
+// TODO: D_main_8003C9B0 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_8003C9B0\n"
+        "D_main_8003C9B0:\n"
+        ".word 0x706C5F63\n"
+        ".word 0x72616674\n"
+        ".word 0x732F6B6F\n"
+        ".word 0x656C7363\n"
+        ".word 0x685F484D\n"
+        ".word 0x54008005\n"
+        ".word 0x45010004\n"
+        ".word 0x00000000\n"
+        ".section .text\n");
+
 INCLUDE_ASM("asm/nonmatchings/main/6C310", attachDebrisModelVariant);
 
 #if 0
@@ -744,5 +774,7 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
 #endif
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);
+
+INCLUDE_RODATA("asm/nonmatchings/main/6C310", D_main_8003CAE4);
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", fake_func_8006D8FC);

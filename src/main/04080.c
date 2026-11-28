@@ -340,6 +340,15 @@ s32 inflate(z_stream *, s32);
 s32 inflateEnd(z_stream *);
 void *memcpy(void *, const void *, u32);
 
+// TODO: D_main_80000470 is only used by C code in this file, through an extern.
+// It should become a literal or const there; until then its bytes are emitted here.
+__asm__(".section .rodata\n"
+        ".align 2\n"
+        ".globl D_main_80000470\n"
+        "D_main_80000470:\n"
+        ".word 0x2F000000\n"
+        ".section .text\n");
+
 INCLUDE_ASM("asm/nonmatchings/main/04080", processAssetLoadStep);
 
 #if 0
