@@ -1,0 +1,156 @@
+# CLAUDE.md
+
+Matching decompilation of **Star Wars: Rogue Squadron (N64, USA 1.0)**. The goal is C that compiles to a ROM
+byte-identical to the original: sha1 `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`. The full build matches today, so
+every change must keep it matching.
+
+`README.md` is the original author's notes from before the build worked. Its setup steps are out of date; use this
+file instead. The README is still the best overview of the zlib version question and the acknowledgements.
+
+## Environment (Windows checkout, tools in WSL)
+
+The checkout is `C:\Users\jeffk\projects\rogue_squadron64`. Read and edit files with the normal file tools. Every
+build tool (make, python3, mips binutils, splat, m2c, the permuter) runs in WSL `Ubuntu-24.04` against
+`/mnt/c/Users/jeffk/projects/rogue_squadron64`. From the Bash tool:
+
+```
+MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 bash -c "cd /mnt/c/Users/jeffk/projects/rogue_squadron64 && <command>" < /dev/null
+```
+
+- Without `MSYS_NO_PATHCONV=1`, Git Bash rewrites `/mnt/c/...` into `C:/Program Files/Git/mnt/c/...`. Without
+  `< /dev/null`, wsl can hang waiting on stdin.
+- `$variables` and shell loops inside `bash -c "..."` get expanded or dropped. Keep the command literal, or put
+  anything non-trivial in a script in the scratchpad and run that.
+- Windows has no Python (only the Store stub). Run every `python3` in WSL.
+- Run git **on the Windows side only**. Inside WSL, git fails with "dubious ownership" because `/mnt/c` is mounted
+  as uid 0. Scripts that revert with `git checkout` inside WSL silently do nothing.
+- `chmod`/`utime` fail on `/mnt/c`. `sed -i` prints "preserving permissions" warnings but still writes.
+- The repo and its submodules use `core.autocrlf=false`. Keep LF line endings: `permute_drafts.py` does not
+  recognise drafts with CRLF.
+
+## Setup on a fresh checkout
+
+1. Put the original ROM at the root as `rogue_squadron.z64`. Never commit it. `.gitignore` does not cover it
+   (this checkout ignores it through `.git/info/exclude`), so on a new clone, check `git status` before `git add`.
+2. `git submodule update --init` (`ultralib`, `tools/asm-processor`). The `.gitmodules` URLs are SSH. On a machine
+   without a GitHub SSH key, set HTTPS URLs locally rather than editing `.gitmodules`.
+3. Split, in WSL: `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`. splat is pinned to `<0.50`
+   (0.41.1); 0.50's overlay vram-overlap check rejects this yaml. Install it in a venv in the WSL home: pip fails
+   inside `/mnt/c`. Install m2c in the same venv: `m2c_func.py` runs `~/venvs/rogue_squadron64/bin/m2c`.
+   `asm/` and `assets/` are generated and not in git, so re-split after pulling any change to the
+   yaml, symbol files or `reloc_addrs.txt`.
+4. splat rewrites two tracked files. Restore them straight after every split:
+   `git checkout -- roguesquadron.ld undefined_syms_auto.txt`
+5. Build, check the hash, then create the reference objects that `check_func.py` compares against (next section).
+
+## Build and verify
+
+```
+make -j10 && sha1sum build/tyler.z64       # must print ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
+python3 tools/check_func.py --snapshot     # refresh build/ref/, ONLY right after the hash matched
+bash tools/check_all.sh                    # every src/**/*.c against build/ref; expect "0 failing"
+```
+
+- The ROM is `build/tyler.z64`; `build/tyler.elf.map` is its map. The first `make` downloads the compilers
+  (`tools/compilers/`) and `tools/wibo-x86_64` (it runs the Windows `cc1n64.exe`).
+- The build links with **`provisional.ld`**, which is maintained by hand. `roguesquadron.ld` is splat's output and
+  lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` overlay symbols.
+- Pipeline per C file: `mips-linux-gnu-cpp`, then SN `cc1n64` under wibo, then `tools/modern-asn64.py` (emulates
+  the asn64 assembler's reordering) and `mips-linux-gnu-as`.
+- After changing `tools/modern-asn64.py`, run `python3 tools/test_modern_asn64.py`, then the full build and hash.
+- Compiler: SN gcc 2.8.1 at `-O2` by default. Some files are pinned in the `Makefile` to gcc 2.7.2 (`GCC272SN0001`),
+  some also to `-O3`, `-ffast-math` or `-fno-delayed-branch`. One file uses one setting for all of its functions;
+  never change a file's compiler to fix a single function.
+- `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
+  someone is mid-edit, makes every later check meaningless.
+
+## Layout
+
+- `src/<segment>/<ROM offset>.c`: segments are `main`, `zlib`, `menu_overlay`, `mission_overlay` and
+  `cinematic_overlay`. The three overlays share one vram region (`800A5130_overlay`). A few files have descriptive
+  names (`jfif_handling.c`, `intro_crawl_handling.c`, `level_objective_handling/`).
+- `include/<segment>/<file>.h`: per-file prototypes. Game-wide types and globals are in `include/*.h`.
+  `include/common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`; add `#include "PR/ultratypes.h"` etc. yourself.
+- `asm/nonmatchings/<segment>/<file>/<func>.s`: the target assembly of every function not yet in C. It is named by
+  the `INCLUDE_ASM("asm/nonmatchings/<segment>/<file>", func)` line.
+- `roguesquadron.yaml`: the splat config. `symbol_files/*.txt` holds names and addresses (one file per segment,
+  plus `ignored_symbols.txt`), and `reloc_addrs.txt` holds relocation overrides. Fix a wrong symbol or an unpaired
+  `%lo` here, then re-split; never edit `asm/` by hand.
+- `docs/`: notes on file formats (`hob_files`, `hmp_files`, `dat_files`, `snd_files`...) and game systems
+  (`npc_stuff`, `hud_stuff`, `dma_slots`...). Check here before guessing a struct layout.
+- `docs/breadth_pass/`, `docs/depth_pass/`: how the multi-agent matching passes are run (see below).
+
+## Matching a function
+
+Tools (run in WSL; each takes the C file path first):
+
+| Command | What it does |
+|---|---|
+| `python3 tools/match_queue.py [file.c]` | files with functions left, or one file's functions smallest first |
+| `python3 tools/m2c_func.py <file.c> <func>` | m2c first draft, using the file's own types as context |
+| `python3 tools/check_func.py <file.c> [func ...]` | compiles in a temp dir (never touches `build/`), prints `MATCH` / `asm` / `DIFF score=N` per function, a diff for each function named, `PROBLEM:` lines, then `OBJECT MATCH` or `OBJECT DIFFERS`. `-d` diffs every mismatch; `--cc 272\|281`, `--opt O2\|O3`, `--cflags=...` and `<func> --try-compilers` are for experiments |
+| `python3 tools/depth_queue.py [--drafts\|--by-file]` | near-miss drafts by score, and undrafted functions of 201-800 instructions |
+| `python3 tools/try_enable_drafts.py <file.c>\|--all` | switches on every draft that now matches; keeps it only if the file stays `OBJECT MATCH` |
+| `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | decomp-permuter on one function (needs `~/decomp-permuter`); works in `~/permuter_runs/<func>/` |
+| `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | the permuter batch: permutes every `NON_MATCHING` draft (`--only`, `--seed`, `--list`). Changes nothing in the repo; carry a score-0 candidate back by hand and confirm with `check_func.py` |
+| `python3 tools/permuter_best.py <func> [--diff]` | best permuter candidate for a function |
+
+The loop is: replace the function's `INCLUDE_ASM` line in place with C (keep the function order), run
+`check_func.py <file> <func>`, iterate. A file is done for the session only when `check_func.py <file>` ends in
+`OBJECT MATCH`. Never claim a match that the tool did not print.
+
+Rules:
+
+- **A near-miss that will not match** goes back to `INCLUDE_ASM`, with the draft beneath it in exactly this shape.
+  The tools parse it, so use one comment line and no nested `#if`:
+  ```c
+  INCLUDE_ASM("asm/nonmatchings/main/XXXXX", someFunction);
+
+  #if 0
+  // NON_MATCHING: score N - <what still differs>
+  void someFunction(void) { ... }
+  #endif
+  ```
+- **Rodata:** every file owns its rodata. Write real literals (`0.5f`, `"fonts/%s"`) and a real `switch`, and
+  delete the `INCLUDE_RODATA` line the compiler now emits for you. Keep the line and use `extern` only when a
+  function still in assembly also references that symbol. `check_func.py` reports a `.rodata` size problem when
+  this is wrong.
+- **No inline assembly in code**, except the one `sqrtfAsm` helper (`sqrt.s` without a NaN check) described in
+  the breadth worker brief. Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
+  symbol-file or yaml fix.
+- Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
+  alignment padding.
+- If a shared header declaration is wrong, prefer fixing the header and re-checking every file that includes it
+  (`bash tools/check_all.sh`). Several are known wrong; they are listed in `docs/breadth_pass/HANDOFF.md`
+  ("Header declarations that are wrong"), and those workarounds are noted in the per-file reports.
+- Before working on a file, read `docs/breadth_pass/reports/<file>.md` if it exists. It lists what was tried, the
+  local structs, and what is blocked outside the file.
+
+The matching tricks that have worked here (register allocation, scheduling, inlines, `do { } while (0)`, gcc 2.7.2
+`MEM_IN_STRUCT` aliasing, rodata padding words) are in `docs/breadth_pass/WORKER_BRIEF.md` and
+`docs/depth_pass/WORKER_BRIEF.md`. Read them before a long matching session. The depth hand-off also lists what is
+known *not* to work.
+
+## Coordination: two machines and agent workers
+
+- **`IN_PROGRESS.md` reserves files for another machine.** Check its table before touching any source file, and
+  add a row before starting long work on one. Remove the row (and any "Machine B has taken every other file"
+  paragraph) when the work is done.
+- Large matching passes are run by an orchestrating session that hands one file to each worker agent. The
+  procedure, prompt templates, queue and costs are in `docs/breadth_pass/HANDOFF.md` and
+  `docs/depth_pass/HANDOFF.md`. Their "where things stand" numbers are a snapshot from 2026-11-28; get live counts
+  from `match_queue.py` / `depth_queue.py`.
+- While any worker is editing: never run `make`, `splat`, `check_func.py --snapshot`, `try_enable_drafts.py` or the
+  permuter batch. Headers, `Makefile`, yaml, linker scripts, symbol files and tools belong to the orchestrator, and
+  change only when no worker is running.
+- Scratch files and helper scripts go in the session scratchpad (or `~/rs64_work/` in WSL), never in the repo.
+
+## Git
+
+- Default branch is `master`. Work on a branch; push or open a PR only when asked.
+- Before committing a source file, `check_func.py <file>` must end in `OBJECT MATCH`. After changes outside `src/`
+  (headers, yaml, symbols, linker script, Makefile), run the full build and hash check as well.
+- Commit one file's matching work at a time, together with its report:
+  `git add src/main/XXXXX.c docs/breadth_pass/reports/XXXXX.md`.
+- Message style (see `git log`): `Match N <what they do> functions in <segment>/<file>`, e.g.
+  `Match 9 NPC query and cue dispatch functions in main/5D220`.
