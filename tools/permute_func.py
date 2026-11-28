@@ -43,6 +43,8 @@ def main():
     ap.add_argument("--cflags", default=None, help="extra cc1 flags; write --cflags=-ffast-math")
     ap.add_argument("--source", help="read the C from this file instead (e.g. a scratch copy with the draft "
                                      "enabled); src still decides the compiler flags and the target asm")
+    ap.add_argument("--base", help="use this already preprocessed file as base.c (e.g. source.c from an "
+                                   "earlier candidate), to continue from where a previous run got to")
     ap.add_argument("--no-prune", action="store_true", help="keep the whole file in base.c")
     ap.add_argument("--run", type=int, metavar="SECONDS", help="run the permuter for this long")
     ap.add_argument("-j", type=int, default=2, help="permuter threads (default 2)")
@@ -70,15 +72,18 @@ def main():
         if d.startswith("output-"):
             shutil.rmtree(os.path.join(out, d))
 
-    cpp = CPP + ["-P", "-DPERMUTER"] + ["-D" + d for d in args.defines] + [args.source or src]
-    r = subprocess.run(cpp, text=True, capture_output=True)
-    if r.returncode:
-        sys.exit("cpp failed:\n" + r.stderr)
-    source = "\n".join(l for l in r.stdout.splitlines() if l.strip() != ";")
+    if args.base:
+        source = open(args.base, errors="replace").read()
+    else:
+        cpp = CPP + ["-P", "-DPERMUTER"] + ["-D" + d for d in args.defines] + [args.source or src]
+        r = subprocess.run(cpp, text=True, capture_output=True)
+        if r.returncode:
+            sys.exit("cpp failed:\n" + r.stderr)
+        source = "\n".join(l for l in r.stdout.splitlines() if l.strip() != ";")
     if not re.search(r"\b" + re.escape(args.func) + r"\s*\([^;{]*\)\s*\{", source):
         sys.exit(f"{args.func} is not compiled as C in {src}; swap the draft in first (or pass -D)")
 
-    if not args.no_prune:
+    if not args.no_prune and not args.base:
         sys.path.insert(0, PERMUTER)
         from src import ast_util  # type: ignore
         ast = ast_util.parse_c(source, from_import=True)

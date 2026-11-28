@@ -348,10 +348,6 @@ void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1) {
     clearStructPair2C30(&D_cinematic_overlay_800B0A50);
 }
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicSlotBatchDispatch);
-
-#if 0
-// NON_MATCHING: score 2 - scheduling: target issues lui %hi(D_cinematic_overlay_800B0AB0) before lw v1,0(s2)
 void cinematicSlotBatchDispatch(struct CinematicListNode **arg0) {
     struct CinematicListNode *node;
     struct CinematicListNode *head;
@@ -363,16 +359,18 @@ void cinematicSlotBatchDispatch(struct CinematicListNode **arg0) {
     slotDispatcherIter(D_main_bss_80139560[10], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
     slotDispatcherIter(D_main_bss_80139560[7], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
     slotDispatcherIter(D_main_bss_80130BA2, 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    node = &D_cinematic_overlay_800B0AB0;
-    head = *arg0;
-    node->next = head;
-    if (head != NULL) {
-        head->prev = node;
-    }
-    node->prev = NULL;
-    *arg0 = node;
+    // Probably a list-insert macro in the original: the do/while (0) wrapper is needed to match.
+    do {
+        node = &D_cinematic_overlay_800B0AB0;
+        head = *arg0;
+        node->next = head;
+        if (head != NULL) {
+            head->prev = node;
+        }
+        node->prev = NULL;
+        *arg0 = node;
+    } while (0);
 }
-#endif
 
 struct YwingMesh {
     u8 pad00[0xC];
@@ -405,10 +403,6 @@ s32 setRenderStateFlagByteThree(s32);
 void linkHudNodeAndComputeScreenPos(struct CinematicRenderCtx *);
 void setupCameraMatrices(struct CinematicRenderCtx *);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", slotEffectHandlerDispatch);
-
-#if 0
-// NON_MATCHING: score 6 - last block scheduling: target keeps the D_0B18 reload after the arg0->unk00 = NULL store (aliasing) and move a0,s1 in the jal delay slot
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     void **p;
     void *saved;
@@ -469,17 +463,21 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         setRenderStateFlagByteTwo(1);
         setActiveRenderListPtr(NULL);
         arg0->unk00 = NULL;
-        ((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk0C = NULL;
-        ((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk10 = NULL;
+        // Probably macros in the original: both do/while (0) wrappers are needed to match.
+        do {
+            ((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk0C = NULL;
+            ((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk10 = NULL;
+        } while (0);
         arg0->unk00 = &((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk0C;
-        setupCameraMatrices(arg0);
-        setRenderStateFlagByteThree(1);
-        setRenderStateFlagByteOne(0);
+        do {
+            setupCameraMatrices(arg0);
+            setRenderStateFlagByteThree(1);
+            setRenderStateFlagByteOne(0);
+        } while (0);
         arg0->unk24 = saved24;
         arg0->unk28 = saved28;
     }
 }
-#endif
 
 struct CinematicVec3 {
     f32 x;
@@ -680,10 +678,6 @@ s32 loadSongAssetByName(OSId, s32);
 s32 parseLoadedSndSection(u16);
 void playSimpleAudioCmd(u8, u16, u8);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", initCutsceneAudioChannels);
-
-#if 0
-// NON_MATCHING: score 9 - regalloc only: in the first inlined id lookup the result/loop-counter pair gets a1/a0 instead of a0/a1 (everything else identical)
 void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
     struct cuts_0058_flags *e;
     u32 id;
@@ -729,7 +723,9 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
                             break;
                         }
                     }
-                    if (ret == id) {
+                    // Permuter: reusing r for the comparison result fixes the a0/a1 choice in the first lookup.
+                    r = ret == id;
+                    if (r) {
                         ((struct cuts_file_flags *)arg0)->unk0058[j].unk08.w |= 0x10000;
                     }
                 }
@@ -756,7 +752,6 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
         }
     }
 }
-#endif
 
 typedef struct {
     Mat4x3 m;
@@ -1458,33 +1453,30 @@ extern s32 D_main_bss_80130B50;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", computeCutsceneScreenScale);
-
-#if 0
-// NON_MATCHING: score 21 - rodata OK; FP regalloc in the first block (width/height read-back gets an extra mov.s, target reuses $f4) and sltiu placement
 f32 computeCutsceneScreenScale(u32 frame) {
     struct ui_element_mk2 *e;
     f32 w;
     f32 h;
     f32 v;
     f32 ret;
-    u8 vis;
+    void *sub;
 
     e = getCinematicStateSubObject(D_cinematic_overlay_800B0B0C);
-    vis = frame >= 996;
     e->width_scale = D_cinematic_overlay_800B09B2 * 0.34f / 240.0f;
     e->height_scale = D_cinematic_overlay_800B09B6 * 0.48f / 240.0f;
     e->flags |= 0x02400001;
     e->xpos = e->width_scale * -256.0f;
     e->ypos = e->height_scale * -48.0f + 5.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, vis);
-    e = getCinematicStateSubObject(D_cinematic_overlay_800B0B08);
+    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, frame >= 996);
+    // Permuter: going through a void * temporary here (and only here) fixes the register choice.
+    sub = getCinematicStateSubObject(D_cinematic_overlay_800B0B08);
+    e = sub;
     e->width_scale = D_cinematic_overlay_800B09B2 * 0.38f / 240.0f;
     e->height_scale = D_cinematic_overlay_800B09B6 * 0.47f / 240.0f;
     e->flags |= 0x02400001;
     e->xpos = e->width_scale * -96.0f;
     e->ypos = e->height_scale * -128.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, vis);
+    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, frame >= 996);
     e = getCinematicStateSubObject(D_cinematic_overlay_800B0B04);
     e->width_scale = D_cinematic_overlay_800B09B2 * 0.28f / 240.0f;
     e->height_scale = D_cinematic_overlay_800B09B6 * 0.37f / 240.0f;
@@ -1525,7 +1517,6 @@ f32 computeCutsceneScreenScale(u32 frame) {
     }
     return ret;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", tickCutsceneCameraFromTimeline);
 

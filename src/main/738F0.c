@@ -528,9 +528,6 @@ static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", triggerObjectDestructionEffects);
-#if 0
-// NON_MATCHING: score 1 - only diff: inside the inlined water-spray template, sh s0 to tmpl.unk1E is addressed 70(sp) instead of 30(a1); arg0 struct-cast needed for the stub-marker loads (MEM_IN_STRUCT aliasing)
 s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
     Vec3f pos;
     s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
@@ -565,7 +562,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
         if (gCurrentLevel != 13) {
             spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
             spawnMinimalRandomNpc(pos, 0.5f, D_main_bss_801398C0);
-            spawnWaterSprayInline(pos, v, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
+            spawnWaterSprayInline(pos, 1, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
         } else if (arg2 == getPlayerField2(0)) {
             triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
         }
@@ -573,7 +570,6 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
     }
     return 0;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", transformLimbStrideAnchorsLocal);
 #if 0

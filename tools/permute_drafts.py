@@ -4,6 +4,7 @@
     python3 tools/permute_drafts.py src/main/84830.c src/main/1EE30.c
     python3 tools/permute_drafts.py --time 600 --parallel 6 -j 2      # every file in src/
     python3 tools/permute_drafts.py --only funcA,funcB src/main/84830.c
+    python3 tools/permute_drafts.py --seed --time 2400               # continue from the best candidates
 
 A draft is the block the matching workers leave behind:
 
@@ -17,6 +18,9 @@ For each draft this writes a scratch copy of the file with the draft enabled,
 hands it to tools/permute_func.py, and at the end prints one line per function
 with the permuter's base score and the best score it reached. Nothing in the
 repository is modified; candidates are in ~/permuter_runs/<func>/output-*/.
+With --seed, a function that already has candidates from an earlier run starts
+from the best of them (kept as ~/permuter_runs/<func>/seed.c) instead of from
+the draft, so "base" in the report is then that candidate's score.
 A score-0 candidate still has to be carried back into the source by hand and
 confirmed with tools/check_func.py (the permuter only scores .text).
 """
@@ -25,6 +29,7 @@ import concurrent.futures
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,14 +56,33 @@ def find_drafts(src):
     return out
 
 
-def run_one(src, func, enabled, seconds, threads, scratch):
+def best_candidate(func):
+    """Path of the lowest-scoring source.c left by an earlier run, or None."""
+    run = os.path.join(RUNS, func)
+    found = []
+    for d in os.listdir(run) if os.path.isdir(run) else []:
+        m = re.fullmatch(r"output-(\d+)-(\d+)", d)
+        if m and os.path.exists(os.path.join(run, d, "source.c")):
+            found.append((int(m.group(1)), int(m.group(2)), os.path.join(run, d, "source.c")))
+    return min(found)[2] if found else None
+
+
+def run_one(src, func, enabled, seconds, threads, scratch, seed):
     path = os.path.join(scratch, func + ".c")
     open(path, "w").write(enabled)
     os.makedirs(os.path.join(RUNS, func), exist_ok=True)
+    start = ["--source", path]
+    if seed:
+        kept = os.path.join(RUNS, func, "seed.c")
+        best = best_candidate(func)
+        if best:  # permute_func.py clears the output-* directories, so keep a copy
+            shutil.copyfile(best, kept)
+        if os.path.exists(kept):
+            start = ["--base", kept]
     log = os.path.join(RUNS, func, "run.log")
     with open(log, "w") as f:
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "permute_func.py"), src, func,
-                        "--source", path, "--run", str(seconds), "-j", str(threads), "--stop-on-zero"],
+                        *start, "--run", str(seconds), "-j", str(threads), "--stop-on-zero"],
                        stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=ROOT)
     text = open(log, errors="replace").read().replace("\r", "\n")
     base = re.search(r"base score = (\d+)", text)
@@ -77,6 +101,7 @@ def main():
     ap.add_argument("-j", type=int, default=2, help="permuter threads per function (default 2)")
     ap.add_argument("--only", help="comma-separated function names to restrict to")
     ap.add_argument("--skip", help="comma-separated function names to leave out")
+    ap.add_argument("--seed", action="store_true", help="start from the best candidate of an earlier run")
     ap.add_argument("--list", action="store_true", help="only list the drafts found")
     args = ap.parse_args()
     os.chdir(ROOT)
@@ -97,7 +122,7 @@ def main():
     results = []
     with tempfile.TemporaryDirectory(prefix="drafts_") as scratch:
         with concurrent.futures.ThreadPoolExecutor(args.parallel) as pool:
-            futs = {pool.submit(run_one, src, func, enabled, args.time, args.j, scratch): (src, func)
+            futs = {pool.submit(run_one, src, func, enabled, args.time, args.j, scratch, args.seed): (src, func)
                     for src, func, _note, enabled in jobs}
             for fut in concurrent.futures.as_completed(futs):
                 src, func = futs[fut]
