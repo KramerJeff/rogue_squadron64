@@ -95,10 +95,6 @@ s32 rasterizeEdgeXSpansDescending(Vec3f arg0, Vec3f arg1, s32 arg2) {
     return arg2;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", scanConvertTriangleToSpanTable);
-
-#if 0
-// NON_MATCHING: score 68 - FPU regalloc in the span loops (v in $f2 not $f4, n[1] not reloaded for the 3rd div) and swap-loop load order
 void scanConvertTriangleToSpanTable(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3) {
     Vec3f e1;
     Vec3f e2;
@@ -112,11 +108,10 @@ void scanConvertTriangleToSpanTable(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3
     s32 x;
     s32 end;
     s32 start;
-    s16 *lo;
-    s16 *hi;
     s32 lim;
+    s32 i;
 
-    while (arg1[2] < arg0[2] || arg2[2] < arg0[2]) {
+    while (arg0[2] > arg1[2] || arg0[2] > arg2[2]) {
         t = arg0;
         arg0 = arg1;
         arg1 = arg2;
@@ -158,45 +153,41 @@ void scanConvertTriangleToSpanTable(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3
     start = arg0[2];
     end = start + count;
     if (n[1] > 0.0f) {
-        for (y = start, hi = D_main_bss_80130D10, lo = D_main_bss_80130C70; y <= end; y++, hi++, lo++) {
-            for (x = *lo, lim = *hi; x <= lim; x++) {
+        for (y = start, i = 0; y <= end; y++, i++) {
+            for (x = D_main_bss_80130C70[i], lim = D_main_bss_80130D10[i]; x <= lim; x++) {
                 v = -d / n[1];
-                v -= (n[0] * (n[0] > 0.0f ? x + 1 : x)) / n[1];
-                v -= (n[2] * (n[2] > 0.0f ? y + 1 : y)) / n[1];
+                v -= n[0] > 0.0f ? (n[0] * (x + 1)) / n[1] : (n[0] * x) / n[1];
+                v -= n[2] > 0.0f ? (n[2] * (y + 1)) / n[1] : (n[2] * y) / n[1];
                 v = (s32) (v * arg3);
                 if (v > 127.0f) {
                     r = 127.0f;
+                } else if (v < -128.0f) {
+                    r = -128.0f;
                 } else {
                     r = v;
-                    if (r < -128.0f) {
-                        r = -128.0f;
-                    }
                 }
                 D_main_bss_80131DB0[y][x] = r;
             }
         }
     } else {
-        for (y = start, hi = D_main_bss_80130D10, lo = D_main_bss_80130C70; y <= end; y++, hi++, lo++) {
-            for (x = *lo, lim = *hi; x <= lim; x++) {
+        for (y = start, i = 0; y <= end; y++, i++) {
+            for (x = D_main_bss_80130C70[i], lim = D_main_bss_80130D10[i]; x <= lim; x++) {
                 v = -d / n[1];
-                v -= (n[0] * (n[0] > 0.0f ? x + 1 : x)) / n[1];
-                v -= (n[2] * (n[2] > 0.0f ? y + 1 : y)) / n[1];
+                v -= n[0] > 0.0f ? (n[0] * (x + 1)) / n[1] : (n[0] * x) / n[1];
+                v -= n[2] > 0.0f ? (n[2] * (y + 1)) / n[1] : (n[2] * y) / n[1];
                 v = (s32) (v * arg3);
                 if (v > 127.0f) {
                     r = 127.0f;
+                } else if (v < -128.0f) {
+                    r = -128.0f;
                 } else {
                     r = v;
-                    if (r < -128.0f) {
-                        r = -128.0f;
-                    }
                 }
                 D_main_bss_80130DB0[y][x] = r;
             }
         }
     }
 }
-#endif
-
 extern s32 D_main_bss_80132DB0;
 extern s32 D_main_bss_80132DB4;
 extern s32 D_main_bss_80132DB8;
@@ -303,13 +294,13 @@ void buildGridCellMesh(struct GridMesh *);
 
 extern void *D_main_bss_80136E1C;
 extern u16 D_main_bss_80130C4C;
-struct GridMesh *getGridCellValueAt(s32, s32, s32, s32);
+struct GridMesh *getGridCellValueAt(s32, s32, s32);
 void processGridCellByDistance(struct GridMesh *, f32);
 
 INCLUDE_ASM("asm/nonmatchings/main/42AF0", streamTerrainGridCellsByDistance);
 
 #if 0
-// NON_MATCHING: score 241 - first draft: structure right, regalloc of the caller-saved t-regs (first/last/count/clip) and tile-pointer recompute blocks differ
+// NON_MATCHING: score 1 - instructions and registers identical; only the unpaired %lo at 80042EC8 (lw v1,0x2DB0(t4)) differs, needs a reloc_addrs.txt LO16 entry for rom 0x43AC8
 struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     u16 *base;
     s32 wd;
@@ -329,6 +320,7 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     s32 x;
     s32 row;
     s32 r;
+    s32 idx;
     f32 dx;
     f32 dz;
     f32 d;
@@ -340,16 +332,18 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     w = D_main_bss_80132DB4;
     h = D_main_bss_80132DBC;
     dz = ((f32) D_main_bss_80132DB8 - arg0[0][2]) + 0.5f;
-    base = D_main_bss_80136DC0.tile_indices;
     wd = D_main_bss_80136DC0.width;
+    base = D_main_bss_80136DC0.tile_indices;
     if (D_main_bss_80132DB0 < 0) {
         tile = base;
         clip = 1;
-    } else if (D_main_bss_80132DB0 < wd) {
-        tile = base + D_main_bss_80132DB0;
-    } else {
-        tile = base + wd - 1;
+    } else if (D_main_bss_80132DB0 >= wd) {
+        tile = base;
+        tile += wd - 1;
         clip = 1;
+    } else {
+        tile = base;
+        tile += D_main_bss_80132DB0;
     }
     if (D_main_bss_80132DB8 >= D_main_bss_80136DC0.height) {
         clip = 1;
@@ -368,23 +362,24 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     for (row = 0; row < h; row++) {
         dx = ((f32) D_main_bss_80132DB0 - arg0[0][0]) + 0.5f;
         for (x = 0; x < w; x++) {
-            hi = &D_main_bss_80130DB0[row][x];
-            if (*hi == -0x80 && D_main_bss_80131DB0[row][x] == *hi) {
+            idx = x + row * 64;
+            hi = &D_main_bss_80130DB0[0][idx];
+            if (*hi == -0x80 && D_main_bss_80131DB0[0][idx] == *hi) {
                 goto empty;
             }
             t = &D_main_bss_80136DC0.tiles[*tile & 0x1FFF];
-            if (*hi < t->min_height || t->max_height < *(lo = &D_main_bss_80131DB0[row][x])) {
-                D_main_bss_80131DB0[row][x] = 0x7F;
+            if (*hi < t->min_height || t->max_height < *(lo = &D_main_bss_80131DB0[0][idx])) {
+                D_main_bss_80131DB0[0][idx] = 0x7F;
                 *hi = 0x7F;
-                goto empty;
+                D_main_bss_80132DC0[row][x] = NULL;
+                goto next;
             }
             node = &((struct GridNode *) D_main_bss_80136E1C)[count];
             count++;
             if (count >= D_main_bss_80130C4C) {
                 break;
             }
-            node->mesh = getGridCellValueAt(x + D_main_bss_80132DB0, row + D_main_bss_80132DB8, 1, count);
-            if (node->mesh != NULL) {
+            if ((node->mesh = getGridCellValueAt(x + D_main_bss_80132DB0, row + D_main_bss_80132DB8, 1)) != NULL) {
                 node->col = x;
                 node->row = row;
                 node->dist = (dx * dx) + (dz * dz);
@@ -394,14 +389,15 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
                 count--;
                 *lo = 0x7E;
                 *hi = 0x7E;
-                goto empty;
+                D_main_bss_80132DC0[row][x] = NULL;
+                goto next;
             }
             D_main_bss_80132DC0[row][x] = node;
             face = &node->mesh->face;
             face->posX = (((f32) (x + D_main_bss_80132DB0) * 2.0f + D_main_bss_80136DC0.unk20[0]) - arg1[0]) * 512.0f * 0.5f;
+            face->posZ = (((f32) (row + D_main_bss_80132DB8) * 2.0f + D_main_bss_80136DC0.unk2C[0]) - arg1[2]) * 512.0f * 0.5f;
             face->posY = 0;
             face->lod[0] = 0;
-            face->posZ = (((f32) (row + D_main_bss_80132DB8) * 2.0f + D_main_bss_80136DC0.unk2C[0]) - arg1[2]) * 512.0f * 0.5f;
             if (last == NULL) {
                 first = node;
                 first->prev = NULL;
@@ -409,9 +405,13 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
             } else {
                 d = node->dist;
                 if (last->dist < d) {
-                    while ((v = last->next) != NULL && !(d <= v->dist)) {
-                        last = v;
+                    while (last->next != NULL) {
+                        if (d <= last->next->dist) {
+                            break;
+                        }
+                        last = last->next;
                     }
+                    v = last->next;
                     node->next = v;
                     if (v != NULL) {
                         v->prev = node;
@@ -421,9 +421,13 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
                     node->prev = last;
                     last->next = node;
                 } else {
-                    while ((v = last->prev) != NULL && !(v->dist <= d)) {
-                        last = v;
+                    while (last->prev != NULL) {
+                        if (last->prev->dist <= d) {
+                            break;
+                        }
+                        last = last->prev;
                     }
+                    v = last->prev;
                     node->prev = v;
                     if (v != NULL) {
                         v->next = node;
@@ -447,10 +451,10 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
         } else {
             if (D_main_bss_80132DB0 < 0) {
                 tile = D_main_bss_80136DC0.tile_indices;
-            } else if (D_main_bss_80132DB0 < D_main_bss_80136DC0.width) {
-                tile = D_main_bss_80136DC0.tile_indices + D_main_bss_80132DB0;
+            } else if (D_main_bss_80132DB0 >= D_main_bss_80136DC0.width) {
+                tile = D_main_bss_80136DC0.tile_indices + (D_main_bss_80136DC0.width - 1);
             } else {
-                tile = D_main_bss_80136DC0.tile_indices + D_main_bss_80136DC0.width - 1;
+                tile = D_main_bss_80136DC0.tile_indices + D_main_bss_80132DB0;
             }
             r = D_main_bss_80132DB8 + row;
             if (r + 1 >= D_main_bss_80136DC0.height) {
@@ -466,10 +470,6 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
 #endif
 
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", buildGridCellMeshForFace);
-
-#if 0
-// NON_MATCHING: score 21 - loop 2 hoists lui of D_main_bss_80132DBC/DB4 (target reloads them), which shifts the arg0 spill reload reg t1->t3
 s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
     struct GridFace *found;
     struct GridNode *node;
@@ -600,10 +600,16 @@ s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
         if (face->lod[0] == 0) {
             row = node->row;
             lod = node->col;
-            if ((row > 0 && (g = D_main_bss_80132DC0[row - 1][lod]) != NULL && g->mesh->face.lod[0] == 2) ||
-                (row < D_main_bss_80132DBC - 1 && (g = D_main_bss_80132DC0[row + 1][lod]) != NULL && g->mesh->face.lod[0] == 2) ||
-                (lod > 0 && (g = D_main_bss_80132DC0[row][lod - 1]) != NULL && g->mesh->face.lod[0] == 2) ||
-                (lod < D_main_bss_80132DB4 - 1 && (g = D_main_bss_80132DC0[row][lod + 1]) != NULL && g->mesh->face.lod[0] == 2)) {
+            if (row > 0 && (g = D_main_bss_80132DC0[row - 1][lod]) != NULL && g->mesh->face.lod[0] == 2) {
+                face->lod[0] = face->lod[1] = face->lod[2] = face->lod[3] = face->lod[4] = 1;
+                face->blend[0] = face->blend[1] = face->blend[2] = face->blend[3] = face->blend[4] = 0;
+            } else if (row < D_main_bss_80132DBC - 1 && (g = D_main_bss_80132DC0[row + 1][lod]) != NULL && g->mesh->face.lod[0] == 2) {
+                face->lod[0] = face->lod[1] = face->lod[2] = face->lod[3] = face->lod[4] = 1;
+                face->blend[0] = face->blend[1] = face->blend[2] = face->blend[3] = face->blend[4] = 0;
+            } else if (lod > 0 && (g = D_main_bss_80132DC0[row][lod - 1]) != NULL && g->mesh->face.lod[0] == 2) {
+                face->lod[0] = face->lod[1] = face->lod[2] = face->lod[3] = face->lod[4] = 1;
+                face->blend[0] = face->blend[1] = face->blend[2] = face->blend[3] = face->blend[4] = 0;
+            } else if (lod < D_main_bss_80132DB4 - 1 && (g = D_main_bss_80132DC0[row][lod + 1]) != NULL && g->mesh->face.lod[0] == 2) {
                 face->lod[0] = face->lod[1] = face->lod[2] = face->lod[3] = face->lod[4] = 1;
                 face->blend[0] = face->blend[1] = face->blend[2] = face->blend[3] = face->blend[4] = 0;
             }
@@ -637,7 +643,6 @@ s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
     arg0->mesh->face.next = NULL;
     return cost;
 }
-#endif
 
 struct Mat4x3Box {
     Mat4x3 m;
@@ -658,10 +663,6 @@ extern u32 D_main_bss_8013889C;
 extern f32 D_main_8009DEAC;
 extern f32 D_main_8009DEB0;
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", buildVisibleTerrainGridAroundCamera);
-
-#if 0
-// NON_MATCHING: score 6 - regalloc: fov*pi product tied into $f20 instead of $f8 (and trunc scratch $f8 vs $f10)
 s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     struct Mat4x3Box m;
     Vec3f v;
@@ -687,7 +688,8 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     D_main_bss_80137A50 = idx;
     v[0] = x;
     v[1] = -3.0f;
-    v[2] = 3.0f / (sinf(a) / cosf(a));
+    a = sinf(a) / cosf(a);
+    v[2] = 3.0f / a;
     a = sinf(((90.0f - fov) * 3.1415927f) / 180.0f);
     D_main_8009DEB0 = (D_main_8009DEAC * D_main_bss_80130C50) / a;
     normalize_vector(v);
@@ -716,7 +718,6 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     buildGridCellMeshForFace(cell, (struct GridFace **) arg1);
     return *(s32 *) ((u8 *) cell + 0x14) + 0x20;
 }
-#endif
 
 void markLowLodCellsInGrid(f32 arg0, f32 arg1, f32 arg2, f32 arg3) {
     s32 var_a0;
@@ -854,10 +855,6 @@ extern f32 D_main_bss_80136FBC;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", cutsceneActorNpcHandler);
-
-#if 0
-// NON_MATCHING: score 4 - scheduling only: sw cell to unk6C lands after addiu s0,s2,0x1C instead of first in the branch
 s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
     struct CutsceneActorArg *arg2;
     void *cell;
@@ -956,7 +953,7 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
             s->unk10C[2] = *(f32 *) (D_main_bss_80138D18.cam + 0x48);
             normalize_vector(s->unk10C);
             if (cell != NULL) {
-                s->unk6C = cell;
+                *(void **) ((u8 *) s + 0x6C) = cell; // needed to match: a non-struct store keeps it ahead of the D_main_bss_80136DD0 load
                 m = s->mtx;
                 initVec4TripletFromArgs(m, 1.0f, D_main_bss_80136DD0 * 0.0625f, 1.0f);
                 addVec3At0x24(m, pos[0], pos[1], pos[2]);
@@ -977,333 +974,152 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
     }
     return 1;
 }
-#endif
 
-#if 0
-// This funtion is VERY WIP, choosing to move on for now, needs to be revisited
-// The first for-loop is decently accurate, I think.
+extern struct hmp_tile *D_main_bss_80136DC4;
+void rs_free(void *);
+
 void computeGridTileEdgeAdjacencyMasks(void) {
-    u8 temp_a2;
-    s32 temp_a2_2;
-    s32 temp_a2_3;
-    s32 temp_a2_4;
-    s32 temp_a2_5;
-    s32 temp_t0_7;
-    s32 temp_t0_8;
-    s32 temp_v0_2;
-    s32 var_a0;
-    s32 var_a0_2;
-    s32 var_a0_3;
-    s32 var_a0_4;
-    s32 var_a0_5;
-    s32 var_a0_6;
-    s32 var_a0_7;
-    s32 var_a1;
-    s32 var_t2;
-    s32 var_v0;
-    s32 var_v0_2;
-    s32 var_v0_3;
-    s32 var_v0_4;
-    s32 var_v0_5;
-    s32 var_v0_6;
-    s32 var_v0_7;
-    s32 var_v1;
-    s32 var_v1_2;
-    s32 var_v1_3;
-    s32 var_v1_4;
-    s32 var_v1_5;
-    s8 temp_a0;
-    s8 temp_a1;
-    s8 temp_a1_2;
-    s8 temp_a2_6;
-    s8 temp_t0;
-    s8 temp_t0_2;
-    s8 temp_t0_3;
-    s8 temp_t0_4;
-    s8 temp_t0_5;
-    s8 temp_t0_6;
-    s8 temp_t1_2;
-    s8 temp_v1_11;
-    u16 *var_a3;
-    u32 temp_v1;
-    u32 temp_v0_3;
-    u32 temp_v1_10;
-    u32 temp_v1_6;
-    u32 temp_v1_7;
-    u32 temp_v1_8;
-    u32 temp_v1_9;
-    u8 *temp_v0;
-    u8 temp_t1;
-    u8 temp_v1_5;
-    u32 var_t1;
-    void *var_a3_2;
+    u8 *masks;
+    u16 *p;
+    s32 x;
+    s32 y;
+    s32 i;
+    s32 m;
+    u16 v;
+    u8 flags;
+    struct hmp_tile *t;
+    s32 a;
+    s32 d;
+    s32 b;
+    s32 c;
 
-    temp_v0 = rs_malloc(hmpFile->tile_count, 0U);
-    rs_memset(temp_v0, 0xFFU, hmpFile->tile_count);
-    for (var_a1 = 0; var_a1 < D_main_bss_80136DC0.height; var_a1++) {
-        for (var_a0 = 0; var_a0 < D_main_bss_80136DC0.width; var_a0++) {
-            var_t1 = temp_v0[D_main_bss_80136DC0.tile_indices[var_a1 + var_a0] & 0x1FFF];
-            if (var_a0 > 0) {
-                temp_v1 = D_main_bss_80136DC0.tile_indices[(var_a1 * D_main_bss_80136DC0.width) + var_a0 - 1];
-                if (!(temp_v1 & 0xC000)) {
-                    var_t1 &= ~0x10;
+    masks = rs_malloc(hmpFile->tile_count, 0);
+    rs_memset(masks, 0xFF, hmpFile->tile_count);
+    p = D_main_bss_80136DC0.tile_indices;
+    for (y = 0; y < D_main_bss_80136DC0.height; y++) {
+        for (x = 0; x < D_main_bss_80136DC0.width; x++, p++) {
+            m = masks[*p & 0x1FFF];
+            if (x > 0) {
+                v = D_main_bss_80136DC0.tile_indices[y * D_main_bss_80136DC0.width + x - 1];
+                if (!(v & 0xC000)) {
+                    m &= ~0x10;
                 }
-                if (!(temp_v1 & 0x8000)) {
-                    var_t1 &= ~1;
-                }
-            }
-            if (var_a0 < (D_main_bss_80136DC0.width - 1)) {
-                temp_v1 = D_main_bss_80136DC0.tile_indices[(var_a1 * D_main_bss_80136DC0.width) + var_a0 + 1];
-                if (!(temp_v1 & 0xC000)) {
-                    var_t1 &= ~0x20;
-                }
-                if (!(temp_v1 & 0x8000)) {
-                    var_t1 &= ~2;
+                if (!(v & 0x8000)) {
+                    m &= ~1;
                 }
             }
-            if (var_a1 > 0) {
-                temp_v1 = D_main_bss_80136DC0.tile_indices[var_a0 + ((var_a1 - 1) * D_main_bss_80136DC0.width)];
-                if (!(temp_v1 & 0xC000)) {
-                    var_t1 &= ~0x40;
+            if (x < D_main_bss_80136DC0.width - 1) {
+                v = D_main_bss_80136DC0.tile_indices[y * D_main_bss_80136DC0.width + x + 1];
+                if (!(v & 0xC000)) {
+                    m &= ~0x20;
                 }
-                if (!(temp_v1 & 0x8000)) {
-                    var_t1 &= ~4;
-                }
-            }
-            if (var_a1 < (D_main_bss_80136DC0.height - 1)) {
-                temp_v1 = D_main_bss_80136DC0.tile_indices[var_a0 + ((var_a1 + 1) * D_main_bss_80136DC0.width)];
-                if (!(temp_v1 & 0xC000)) {
-                    var_t1 &= ~0x80;
-                }
-                if (!(temp_v1 & 0x8000)) {
-                    var_t1 &= ~0x80;
+                if (!(v & 0x8000)) {
+                    m &= ~2;
                 }
             }
-            temp_v0[D_main_bss_80136DC0.tile_indices[var_a1 + var_a0] & 0x1FFF] = var_t1;
+            if (y > 0) {
+                v = D_main_bss_80136DC0.tile_indices[x + (y - 1) * D_main_bss_80136DC0.width];
+                if (!(v & 0xC000)) {
+                    m &= ~0x40;
+                }
+                if (!(v & 0x8000)) {
+                    m &= ~4;
+                }
+            }
+            if (y < D_main_bss_80136DC0.height - 1) {
+                v = D_main_bss_80136DC0.tile_indices[x + (y + 1) * D_main_bss_80136DC0.width];
+                if (!(v & 0xC000)) {
+                    m &= ~0x80;
+                }
+                if (!(v & 0x8000)) {
+                    m &= ~0x80;
+                }
+            }
+            masks[*p & 0x1FFF] = m;
         }
     }
-    for (var_t2 = 0; var_t2 < hmpFile->tile_count; var_t2++) {
-        temp_v1_5 = D_main_bss_80136DC0.tiles[var_t2].flags;
-        var_t1 = temp_v0[var_t2];
-        if (temp_v1_5 & 0x18) continue;
-        if (temp_v1_5 & 2) {
-            if (var_t1 & 0x40) {
-                temp_v1_6 = D_main_bss_80136DC0.tiles[var_t2].height_values[4] - D_main_bss_80136DC0.tiles[var_t2].height_values[2];
-                D_main_bss_80136DC0.tiles[var_t2].height_values[1] = D_main_bss_80136DC0.tiles[var_t2].height_values[0] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[2] - D_main_bss_80136DC0.tiles[var_t2].height_values[0]) / 2);
-                D_main_bss_80136DC0.tiles[var_t2].height_values[3] = D_main_bss_80136DC0.tiles[var_t2].height_values[2] + ((temp_v1_6 + (temp_v1_6 >> 0x1F)) / 2);
+    for (i = 0, t = D_main_bss_80136DC4; i < hmpFile->tile_count; i++, t++) {
+        flags = t->flags;
+        m = masks[i];
+        if (flags & 0x18) {
+            continue;
+        }
+        if (flags & 2) {
+            if (m & 0x40) {
+                t->height_values[1] = t->height_values[0] + (t->height_values[2] - t->height_values[0]) / 2;
+                t->height_values[3] = t->height_values[2] + (t->height_values[4] - t->height_values[2]) / 2;
             }
-            if (var_t1 & 0x10) {
-                temp_v1_6 = D_main_bss_80136DC0.tiles[var_t2].height_values[2] - D_main_bss_80136DC0.tiles[var_t2].height_values[10];
-                D_main_bss_80136DC0.tiles[var_t2].height_values[5] = D_main_bss_80136DC0.tiles[var_t2].height_values[0] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[10] - D_main_bss_80136DC0.tiles[var_t2].height_values[0]) / 2);
-                D_main_bss_80136DC0.tiles[var_t2].height_values[15] = D_main_bss_80136DC0.tiles[var_t2].height_values[10] + ((temp_v1_6 + (temp_v1_6 >> 0x1F)) / 2);
+            if (m & 0x10) {
+                t->height_values[5] = t->height_values[0] + (t->height_values[10] - t->height_values[0]) / 2;
+                t->height_values[15] = t->height_values[10] + (t->height_values[20] - t->height_values[10]) / 2;
             }
-            if (var_t1 & 0x20) {
-                temp_v1_6 = D_main_bss_80136DC0.tiles[var_t2].height_values[24] - D_main_bss_80136DC0.tiles[var_t2].height_values[14];
-                D_main_bss_80136DC0.tiles[var_t2].height_values[9] = D_main_bss_80136DC0.tiles[var_t2].height_values[4] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[14] - D_main_bss_80136DC0.tiles[var_t2].height_values[4]) / 2);
-                D_main_bss_80136DC0.tiles[var_t2].height_values[19] = D_main_bss_80136DC0.tiles[var_t2].height_values[14] + ((temp_v1_6 + (temp_v1_6 >> 0x1F)) / 2);
+            if (m & 0x20) {
+                t->height_values[9] = t->height_values[4] + (t->height_values[14] - t->height_values[4]) / 2;
+                t->height_values[19] = t->height_values[14] + (t->height_values[24] - t->height_values[14]) / 2;
             }
-            if (var_t1 & 0x80) {
-                temp_v1_6 = D_main_bss_80136DC0.tiles[var_t2].height_values[24] - D_main_bss_80136DC0.tiles[var_t2].height_values[22];
-                D_main_bss_80136DC0.tiles[var_t2].height_values[21] = D_main_bss_80136DC0.tiles[var_t2].height_values[20] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[22] - D_main_bss_80136DC0.tiles[var_t2].height_values[20]) / 2);
-                D_main_bss_80136DC0.tiles[var_t2].height_values[23] = D_main_bss_80136DC0.tiles[var_t2].height_values[22] + ((temp_v1_6 + (temp_v1_6 >> 0x1F)) / 2);
+            if (m & 0x80) {
+                t->height_values[21] = t->height_values[20] + (t->height_values[22] - t->height_values[20]) / 2;
+                t->height_values[23] = t->height_values[22] + (t->height_values[24] - t->height_values[22]) / 2;
             }
-            D_main_bss_80136DC0.tiles[var_t2].height_values[6]  = D_main_bss_80136DC0.tiles[var_t2].height_values[0]  + ((D_main_bss_80136DC0.tiles[var_t2].height_values[12] - D_main_bss_80136DC0.tiles[var_t2].height_values[0])  / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[7]  = D_main_bss_80136DC0.tiles[var_t2].height_values[2]  + ((D_main_bss_80136DC0.tiles[var_t2].height_values[12] - D_main_bss_80136DC0.tiles[var_t2].height_values[2])  / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[8]  = D_main_bss_80136DC0.tiles[var_t2].height_values[2]  + ((D_main_bss_80136DC0.tiles[var_t2].height_values[14] - D_main_bss_80136DC0.tiles[var_t2].height_values[2])  / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[11] = D_main_bss_80136DC0.tiles[var_t2].height_values[10] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[12] - D_main_bss_80136DC0.tiles[var_t2].height_values[10]) / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[13] = D_main_bss_80136DC0.tiles[var_t2].height_values[12] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[14] - D_main_bss_80136DC0.tiles[var_t2].height_values[12]) / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[16] = D_main_bss_80136DC0.tiles[var_t2].height_values[10] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[22] - D_main_bss_80136DC0.tiles[var_t2].height_values[10]) / 2);
-            D_main_bss_80136DC0.tiles[var_t2].height_values[17] = D_main_bss_80136DC0.tiles[var_t2].height_values[12] + ((D_main_bss_80136DC0.tiles[var_t2].height_values[22] - D_main_bss_80136DC0.tiles[var_t2].height_values[12]) / 2);
-            temp_v1_6 = D_main_bss_80136DC0.tiles[var_t2].height_values[24] - D_main_bss_80136DC0.tiles[var_t2].height_values[22];
-            D_main_bss_80136DC0.tiles[var_t2].height_values[18] = D_main_bss_80136DC0.tiles[var_t2].height_values[12] + ((temp_v1_6 + (temp_v1_6 >> 0x1F)) / 2);
-        } else if (temp_v1_5 & 1) {
-            if (var_t1 & 4) {
-                temp_a2 = D_main_bss_80136DC0.tiles[var_t2].height_values[4] - D_main_bss_80136DC0.tiles[var_t2].height_values[0];
-                if (temp_a2 < 0) {
-                    var_a0_2 = temp_a2 + 3;
-                } else {
-                    var_a0_2 = temp_a2;
-                }
-                var_v1 = temp_a2 * 3;
-                D_main_bss_80136DC0.tiles[var_t2].height_values[1] = (D_main_bss_80136DC0.tiles[var_t2].height_values[0] + (var_a0_2 >> 2));
-                D_main_bss_80136DC0.tiles[var_t2].height_values[2] = (D_main_bss_80136DC0.tiles[var_t2].height_values[0] + (temp_a2 / 2));
-                if (var_v1 < 0) {
-                    var_v1 += 3;
-                }
-                D_main_bss_80136DC0.tiles[var_t2].height_values[3] = (D_main_bss_80136DC0.tiles[var_t2].height_values[0] + (var_v1 >> 2));
+            t->height_values[6] = t->height_values[0] + (t->height_values[12] - t->height_values[0]) / 2;
+            t->height_values[7] = t->height_values[2] + (t->height_values[12] - t->height_values[2]) / 2;
+            t->height_values[8] = t->height_values[2] + (t->height_values[14] - t->height_values[2]) / 2;
+            t->height_values[11] = t->height_values[10] + (t->height_values[12] - t->height_values[10]) / 2;
+            t->height_values[13] = t->height_values[12] + (t->height_values[14] - t->height_values[12]) / 2;
+            t->height_values[16] = t->height_values[10] + (t->height_values[22] - t->height_values[10]) / 2;
+            t->height_values[17] = t->height_values[12] + (t->height_values[22] - t->height_values[12]) / 2;
+            t->height_values[18] = t->height_values[12] + (t->height_values[24] - t->height_values[12]) / 2;
+        } else if (flags & 1) {
+            if (m & 4) {
+                a = t->height_values[0];
+                d = t->height_values[4] - a;
+                t->height_values[1] = a + d / 4;
+                t->height_values[2] = a + d / 2;
+                t->height_values[3] = a + (d * 3) / 4;
             }
-            if (var_t1 & 2) {
-                temp_a2 = D_main_bss_80136DC0.tiles[var_t2].height_values[24] - D_main_bss_80136DC0.tiles[var_t2].height_values[4];
-                if (temp_a2 < 0) {
-                    var_a0_2 = temp_a2 + 3;
-                } else {
-                    var_a0_2 = temp_a2;
-                }
-                var_v1 = temp_a2 * 3;
-                D_main_bss_80136DC0.tiles[var_t2].height_values[9] = (D_main_bss_80136DC0.tiles[var_t2].height_values[4] + (var_a0_2 >> 2));
-                D_main_bss_80136DC0.tiles[var_t2].height_values[14] = (D_main_bss_80136DC0.tiles[var_t2].height_values[4] + (temp_a2 / 2));
-                if (var_v1 < 0) {
-                    var_v1 += 3;
-                }
-                D_main_bss_80136DC0.tiles[var_t2].height_values[19] = (D_main_bss_80136DC0.tiles[var_t2].height_values[4] + (var_v1 >> 2));
+            if (m & 2) {
+                a = t->height_values[4];
+                d = t->height_values[24] - a;
+                t->height_values[9] = a + d / 4;
+                t->height_values[14] = a + d / 2;
+                t->height_values[19] = a + (d * 3) / 4;
             }
+            if (m & 1) {
+                a = t->height_values[0];
+                d = t->height_values[20] - a;
+                t->height_values[5] = a + d / 4;
+                t->height_values[10] = a + d / 2;
+                t->height_values[15] = a + (d * 3) / 4;
+            }
+            if (m & 8) {
+                a = t->height_values[20];
+                d = t->height_values[24] - a;
+                t->height_values[21] = a + d / 4;
+                t->height_values[22] = a + d / 2;
+                t->height_values[23] = a + (d * 3) / 4;
+            }
+            a = t->height_values[0];
+            d = t->height_values[24] - a;
+            t->height_values[6] = a + d / 4;
+            t->height_values[12] = a + d / 2;
+            t->height_values[18] = a + (d * 3) / 4;
+            b = (t->height_values[24] - t->height_values[4]) / 4 + t->height_values[4];
+            a = t->height_values[6];
+            d = b - a;
+            t->height_values[7] = a + d / 3;
+            t->height_values[8] = a + (d * 2) / 3;
+            t->height_values[13] = t->height_values[12] + (((t->height_values[24] - t->height_values[4]) / 2 + t->height_values[4]) - t->height_values[12]) / 2;
+            c = t->height_values[18];
+            a = ((t->height_values[20] - t->height_values[0]) * 3) / 4 + t->height_values[0];
+            d = c - a;
+            t->height_values[16] = a + d / 3;
+            t->height_values[17] = a + (d * 2) / 3;
+            a = (t->height_values[20] - t->height_values[0]) / 2 + t->height_values[0];
+            t->height_values[11] = a + (t->height_values[12] - a) / 2;
         }
     }
-    // var_t2 = 0;
-    // if (hmpFile->tile_count != 0) {
-    //     var_a3_2 = D_main_bss_80136DC4 + 0x10;
-    //     do {
-    //         temp_v1_5 = var_a3_2->unk-E;
-    //         temp_t1 = temp_v0[var_t2];
-    //         if (!(temp_v1_5 & 0x18)) {
-    //             if (temp_v1_5 & 2) {
-    //                 var_v0_2 = temp_t1 & 0x10;
-    //                 if (temp_t1 & 0x40) {
-    //                     temp_v1_6 = var_a3_2->unk-7 - var_a3_2->unk-9;
-    //                     var_a3_2->unk-A = (s8) ((u8) var_a3_2->unk-B + ((s32) (var_a3_2->unk-9 - var_a3_2->unk-B) / 2));
-    //                     var_a3_2->unk-8 = (s8) ((u8) var_a3_2->unk-9 + ((s32) (temp_v1_6 + (temp_v1_6 >> 0x1F)) >> 1));
-    //                     var_v0_2 = temp_t1 & 0x10;
-    //                 }
-    //                 var_v0_3 = temp_t1 & 0x20;
-    //                 if (var_v0_2 != 0) {
-    //                     temp_v1_7 = var_a3_2->unk9 - var_a3_2->unk-1;
-    //                     var_a3_2->unk-6 = (s8) ((u8) var_a3_2->unk-B + ((s32) (var_a3_2->unk-1 - var_a3_2->unk-B) / 2));
-    //                     var_a3_2->unk4 = (s8) ((u8) var_a3_2->unk-1 + ((s32) (temp_v1_7 + (temp_v1_7 >> 0x1F)) >> 1));
-    //                     var_v0_3 = temp_t1 & 0x20;
-    //                 }
-    //                 var_v0_4 = temp_t1 & 0x80;
-    //                 if (var_v0_3 != 0) {
-    //                     temp_v1_8 = var_a3_2->unkD - var_a3_2->unk3;
-    //                     var_a3_2->unk-2 = (s8) ((u8) var_a3_2->unk-7 + ((s32) (var_a3_2->unk3 - var_a3_2->unk-7) / 2));
-    //                     var_a3_2->unk8 = (s8) ((u8) var_a3_2->unk3 + ((s32) (temp_v1_8 + (temp_v1_8 >> 0x1F)) >> 1));
-    //                     var_v0_4 = temp_t1 & 0x80;
-    //                 }
-    //                 if (var_v0_4 != 0) {
-    //                     temp_v1_9 = var_a3_2->unkD - var_a3_2->unkB;
-    //                     var_a3_2->unkA = (s8) ((u8) var_a3_2->unk9 + ((s32) (var_a3_2->unkB - var_a3_2->unk9) / 2));
-    //                     var_a3_2->unkC = (s8) ((u8) var_a3_2->unkB + ((s32) (temp_v1_9 + (temp_v1_9 >> 0x1F)) >> 1));
-    //                 }
-    //                 temp_a1 = var_a3_2->unk-9;
-    //                 var_a3_2->unk-5 = (s8) ((u8) var_a3_2->unk-B + ((s32) (var_a3_2->unk1 - var_a3_2->unk-B) / 2));
-    //                 var_a3_2->unk-4 = (s8) ((u8) var_a3_2->unk-9 + ((s32) (var_a3_2->unk1 - temp_a1) / 2));
-    //                 var_a3_2->unk-3 = (s8) ((u8) var_a3_2->unk-9 + ((s32) (var_a3_2->unk3 - temp_a1) / 2));
-    //                 var_a3_2->unk0 = (s8) ((u8) var_a3_2->unk-1 + ((s32) (var_a3_2->unk1 - var_a3_2->unk-1) / 2));
-    //                 var_a3_2->unk2 = (s8) ((u8) var_a3_2->unk1 + ((s32) (var_a3_2->unk3 - var_a3_2->unk1) / 2));
-    //                 var_a3_2->unk5 = (s8) ((u8) var_a3_2->unk-1 + ((s32) (var_a3_2->unkB - var_a3_2->unk-1) / 2));
-    //                 temp_v1_10 = var_a3_2->unkD - var_a3_2->unk1;
-    //                 var_a3_2->unk6 = (s8) ((u8) var_a3_2->unk1 + ((s32) (var_a3_2->unkB - var_a3_2->unk1) / 2));
-    //                 var_a3_2->unk7 = (s8) ((u8) var_a3_2->unk1 + ((s32) (temp_v1_10 + (temp_v1_10 >> 0x1F)) >> 1));
-    //             } else if (temp_v1_5 & 1) {
-    //                 var_v0_5 = temp_t1 & 2;
-    //                 if (temp_t1 & 4) {
-    //                     temp_t0 = var_a3_2->unk-B;
-    //                     temp_a2 = var_a3_2->unk-7 - temp_t0;
-    //                     var_a0_2 = temp_a2;
-    //                     if (temp_a2 < 0) {
-    //                         var_a0_2 = temp_a2 + 3;
-    //                     }
-    //                     var_v1 = temp_a2 * 3;
-    //                     var_a3_2->unk-A = (s8) (temp_t0 + (var_a0_2 >> 2));
-    //                     var_a3_2->unk-9 = (s8) (temp_t0 + (temp_a2 / 2));
-    //                     if (var_v1 < 0) {
-    //                         var_v1 += 3;
-    //                     }
-    //                     var_a3_2->unk-8 = (s8) (temp_t0 + (var_v1 >> 2));
-    //                     var_v0_5 = temp_t1 & 2;
-    //                 }
-    //                 var_v0_6 = temp_t1 & 1;
-    //                 if (var_v0_5 != 0) {
-    //                     temp_t0_2 = var_a3_2->unk-7;
-    //                     temp_a2_2 = var_a3_2->unkD - temp_t0_2;
-    //                     var_a0_3 = temp_a2_2;
-    //                     if (temp_a2_2 < 0) {
-    //                         var_a0_3 = temp_a2_2 + 3;
-    //                     }
-    //                     var_v1_2 = temp_a2_2 * 3;
-    //                     var_a3_2->unk-2 = (s8) (temp_t0_2 + (var_a0_3 >> 2));
-    //                     var_a3_2->unk3 = (s8) (temp_t0_2 + (temp_a2_2 / 2));
-    //                     if (var_v1_2 < 0) {
-    //                         var_v1_2 += 3;
-    //                     }
-    //                     var_a3_2->unk8 = (s8) (temp_t0_2 + (var_v1_2 >> 2));
-    //                     var_v0_6 = temp_t1 & 1;
-    //                 }
-    //                 var_v0_7 = temp_t1 & 8;
-    //                 if (var_v0_6 != 0) {
-    //                     temp_t0_3 = var_a3_2->unk-B;
-    //                     temp_a2_3 = var_a3_2->unk9 - temp_t0_3;
-    //                     var_a0_4 = temp_a2_3;
-    //                     if (temp_a2_3 < 0) {
-    //                         var_a0_4 = temp_a2_3 + 3;
-    //                     }
-    //                     var_v1_3 = temp_a2_3 * 3;
-    //                     var_a3_2->unk-6 = (s8) (temp_t0_3 + (var_a0_4 >> 2));
-    //                     var_a3_2->unk-1 = (s8) (temp_t0_3 + (temp_a2_3 / 2));
-    //                     if (var_v1_3 < 0) {
-    //                         var_v1_3 += 3;
-    //                     }
-    //                     var_a3_2->unk4 = (s8) (temp_t0_3 + (var_v1_3 >> 2));
-    //                     var_v0_7 = temp_t1 & 8;
-    //                 }
-    //                 if (var_v0_7 != 0) {
-    //                     temp_t0_4 = var_a3_2->unk9;
-    //                     temp_a2_4 = var_a3_2->unkD - temp_t0_4;
-    //                     var_a0_5 = temp_a2_4;
-    //                     if (temp_a2_4 < 0) {
-    //                         var_a0_5 = temp_a2_4 + 3;
-    //                     }
-    //                     var_v1_4 = temp_a2_4 * 3;
-    //                     var_a3_2->unkA = (s8) (temp_t0_4 + (var_a0_5 >> 2));
-    //                     var_a3_2->unkB = (s8) (temp_t0_4 + (temp_a2_4 / 2));
-    //                     if (var_v1_4 < 0) {
-    //                         var_v1_4 += 3;
-    //                     }
-    //                     var_a3_2->unkC = (s8) (temp_t0_4 + (var_v1_4 >> 2));
-    //                 }
-    //                 temp_t0_5 = var_a3_2->unk-B;
-    //                 temp_a2_5 = var_a3_2->unkD - temp_t0_5;
-    //                 var_a0_6 = temp_a2_5;
-    //                 if (temp_a2_5 < 0) {
-    //                     var_a0_6 = temp_a2_5 + 3;
-    //                 }
-    //                 var_v1_5 = temp_a2_5 * 3;
-    //                 var_a3_2->unk-5 = (s8) (temp_t0_5 + (var_a0_6 >> 2));
-    //                 var_a3_2->unk1 = (s8) (temp_t0_5 + (temp_a2_5 / 2));
-    //                 if (var_v1_5 < 0) {
-    //                     var_v1_5 += 3;
-    //                 }
-    //                 temp_a0 = var_a3_2->unk-7;
-    //                 var_a3_2->unk7 = (s8) (temp_t0_5 + (var_v1_5 >> 2));
-    //                 temp_v0_2 = ((s32) (var_a3_2->unkD - temp_a0) / 4) + temp_a0;
-    //                 temp_t0_6 = var_a3_2->unk-5;
-    //                 temp_t1_2 = var_a3_2->unk-B;
-    //                 temp_a1_2 = var_a3_2->unk-7;
-    //                 var_a0_7 = (var_a3_2->unk9 - temp_t1_2) * 3;
-    //                 temp_v0_3 = (((s32) (var_a3_2->unkD - temp_a1_2) / 2) + temp_a1_2) - var_a3_2->unk1;
-    //                 var_a3_2->unk2 = (s8) ((u8) var_a3_2->unk1 + ((s32) (temp_v0_3 + (temp_v0_3 >> 0x1F)) >> 1));
-    //                 var_a3_2->unk-4 = (s8) (temp_t0_6 + ((temp_v0_2 - temp_t0_6) / 3));
-    //                 temp_v1_11 = var_a3_2->unk7;
-    //                 var_a3_2->unk-3 = (s8) (temp_t0_6 + (((temp_v0_2 - temp_t0_6) * 2) / 3));
-    //                 if (var_a0_7 < 0) {
-    //                     var_a0_7 += 3;
-    //                 }
-    //                 temp_t0_7 = (var_a0_7 >> 2) + temp_t1_2;
-    //                 temp_a2_6 = var_a3_2->unk-B;
-    //                 var_a3_2->unk5 = (s8) (temp_t0_7 + ((temp_v1_11 - temp_t0_7) / 3));
-    //                 temp_t0_8 = ((s32) (var_a3_2->unk9 - temp_a2_6) / 2) + temp_a2_6;
-    //                 var_a3_2->unk6 = (s8) (temp_t0_7 + (((temp_v1_11 - temp_t0_7) * 2) / 3));
-    //                 var_a3_2->unk0 = (s8) (temp_t0_8 + ((s32) (var_a3_2->unk1 - temp_t0_8) / 2));
-    //             }
-    //         }
-    //         var_t2 += 1;
-    //         var_a3_2 += 0x1E;
-    //     } while (var_t2 < (s32) hmpFile->tile_count);
-    // }
-    rs_free(temp_v0);
+    rs_free(masks);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", computeGridTileEdgeAdjacencyMasks);
-#endif
 
 void allocAndInitGridCellArray(s32);
 void copyLevelConfigColorTriple(u8 *);
