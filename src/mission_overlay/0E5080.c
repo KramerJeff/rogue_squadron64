@@ -298,10 +298,38 @@ void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
 #define SPL_DEF (D_mission_overlay_8010AFF0[actor->unk99])
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E5080", tickCraftSplineOrientationVariant);
+static inline f32 craftSignedYaw(SplVec3 *v) {
+    SplVec3 cross;
+    SplVec3 ref;
+    SplVec3 cur;
+    f32 angle;
 
-#if 0
-// NON_MATCHING: score 171 - block-2 locals sit 0x10 higher than target (frame 0x1F0 vs 0x1D8, extra hoisted &dir2), 57.29f/0.0f in f26/f24 swapped; control flow and calls match
+    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &v->x) /
+                                 (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&v->x))) *
+            57.29578f;
+    ref = D_mission_overlay_8010AF6C;
+    ref.y = 0.0f;
+    cur = *v;
+    cur.y = 0.0f;
+    vec3Cross(&cross.x, &ref.x, &cur.x);
+    if (0.0f <= cross.y) {
+        return angle;
+    }
+    return -angle;
+}
+
+static inline f32 craftSignedPitch(SplVec3 *v) {
+    f32 angle;
+
+    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &v->x) /
+                                 (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&v->x))) *
+            57.29578f;
+    if (v->y <= 0.0f) {
+        return angle;
+    }
+    return -angle;
+}
+
 void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
     CraftMat m;
     CraftMat inv;
@@ -313,7 +341,7 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
     u8 ok;
     f32 angle;
     f32 limit;
-    f32 b;
+    f32 result;
 
     for (i = 0; i < 2; i++) {
         mat34CrossRowsAndCopyPos(&m, actor, 1.0f);
@@ -349,7 +377,6 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
         if (ok == 1) {
             SplVec3 axis;
             f32 quat[4];
-            SplVec3 cross;
 
             computeAnchorRelativePositionByDistanceRatio(actor, getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
                                                          D_mission_overlay_8010AFB0[actor->unk99].val[i], &rel.x);
@@ -374,35 +401,15 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
                 axis.y = 0.0f;
                 axis.x = dir.x;
                 axis.z = dir.z;
-                angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &axis.x) /
-                                             (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&axis.x))) *
-                        57.29578f;
-                {
-                    SplVec3 refFlat;
-                    SplVec3 curFlat;
-
-                refFlat = D_mission_overlay_8010AF6C;
-                refFlat.y = 0.0f;
-                curFlat = axis;
-                curFlat.y = 0.0f;
-                vec3Cross(&cross.x, &refFlat.x, &curFlat.x);
-                }
-                if (!(0.0f <= cross.y)) {
-                    angle = -angle;
-                }
+                angle = craftSignedYaw(&axis);
                 buildRotationMatrixSlot1(&m, -angle + SPL_DEF.unk30[i]);
                 transformVec3ByMat34(&m, &dir.x, &axis.x);
                 axis.x = 0.0f;
                 actor->unk74[i] = angle + SPL_DEF.unk30[i];
-                b = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &axis.x) /
-                                         (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&axis.x))) *
-                    57.29578f;
-                if (!(axis.y <= 0.0f)) {
-                    b = -b;
-                }
-                actor->unk7C[i] = b + SPL_DEF.unk30[i];
+                result = craftSignedPitch(&axis);
+                actor->unk7C[i] = result + SPL_DEF.unk30[i];
                 if (SPL_DEF.unk30[i] == 0.0f) {
-                    if (SPL_DEF.unk38[i] < actor->unk74[i]) {
+                    if (actor->unk74[i] > SPL_DEF.unk38[i]) {
                         actor->unk74[i] = SPL_DEF.unk38[i];
                     } else if (actor->unk74[i] < SPL_DEF.unk40[i]) {
                         actor->unk74[i] = SPL_DEF.unk40[i];
@@ -431,60 +438,37 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
             }
         } else {
             CraftMat m2;
-            SplVec3 dir2;
-            SplVec3 out;
+            SplVec3 rotated;
+            SplVec3 tvec;
             SplVec3 flat;
             f32 quat2[4];
-            SplVec3 cross2;
 
             buildRotationMatrixSlot0(&m2, actor->unk7C[i]);
             composeRotationMatrixSlot1(&m2, actor->unk74[i]);
-            transformVec3ByMat34(&m2, &D_mission_overlay_8010AF6C.x, &out.x);
-            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &out.x)) * 57.29578f;
+            transformVec3ByMat34(&m2, &D_mission_overlay_8010AF6C.x, &tvec.x);
+            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &tvec.x)) * 57.29578f;
             if (angle > 0.001f) {
                 limit = actor->unk9C * (dt * 30.0f);
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&flat.x, &out.x, &D_mission_overlay_8010AF6C.x);
+                vec3Cross(&flat.x, &tvec.x, &D_mission_overlay_8010AF6C.x);
                 normalize_vector(&flat.x);
                 quatFromAxisAngle(quat2, &flat.x, angle);
-                rotateVec3ByQuat(quat2, &out.x, &dir2.x);
+                rotateVec3ByQuat(quat2, &tvec.x, &rotated.x);
                 flat.y = 0.0f;
-                flat.x = dir2.x;
-                flat.z = dir2.z;
-                angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &flat.x) /
-                                             (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&flat.x))) *
-                        57.29578f;
-                {
-                    SplVec3 refFlat2;
-                    SplVec3 curFlat2;
-
-                refFlat2 = D_mission_overlay_8010AF6C;
-                refFlat2.y = 0.0f;
-                curFlat2 = flat;
-                curFlat2.y = 0.0f;
-                vec3Cross(&cross2.x, &refFlat2.x, &curFlat2.x);
-                }
-                if (!(0.0f <= cross2.y)) {
-                    angle = -angle;
-                }
+                flat.x = rotated.x;
+                flat.z = rotated.z;
+                angle = craftSignedYaw(&flat);
                 buildRotationMatrixSlot1(&m2, -angle);
-                transformVec3ByMat34(&m2, &dir2.x, &flat.x);
+                transformVec3ByMat34(&m2, &rotated.x, &flat.x);
                 flat.x = 0.0f;
                 actor->unk74[i] = angle;
-                b = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &flat.x) /
-                                         (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&flat.x))) *
-                    57.29578f;
-                if (!(flat.y <= 0.0f)) {
-                    b = -b;
-                }
-                actor->unk7C[i] = b;
+                actor->unk7C[i] = craftSignedPitch(&flat);
             }
         }
     }
 }
-#endif
 
 #undef SPL_POS
 #undef SPL_DEF
@@ -578,10 +562,8 @@ void scaleVec3ByRandomRange(CraftVec3 *, f32, f32);
 void spawnDebris1Npc(CraftVec3 *, CraftVec3 *, f32, f32, f32);
 void spawnWaterSprayDebrisAndBurst(struct CraftActor *, f32, f32, f32, f32, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E5080", npcWaterCraftHandleDestruction);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-#if 0
-// NON_MATCHING: score 45 - regalloc: rand-spread temps land in $f2 instead of $f0 (abs.s scheduled late), at.z add operands swapped, loop i++ scheduled into rand delay slot
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     CraftVec3 at;
     CraftVec3 dir;
@@ -614,16 +596,16 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
             composeRandomRotationMatrix(&at, &dir, actor->unk6C * 0.5f, 0x3C, 0, 0);
             at.x += pos.x;
             at.y += pos.y;
-            at.z = pos.z + at.z;
+            at.z += pos.z;
             scaleVec3ByRandomRange(&dir, 2.0f, 3.0f);
             t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-            a = fabsf(t);
+            a = fabsfAsm(t);
             a += 12.0f;
             t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
-            b = fabsf(t);
+            b = fabsfAsm(t);
             b += 1.0f;
             t = ((rand() & 0x7F) - 64.0f) / 320.0f;
-            c = fabsf(t);
+            c = fabsfAsm(t);
             c += 0.2f;
             spawnDebris1Npc(&at, &dir, a, b, c);
         }
@@ -649,16 +631,16 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
             composeRandomRotationMatrix(&at, &dir, actor->unk6C * 0.5f, 0x3C, 0, 0);
             at.x += pos.x;
             at.y += pos.y;
-            at.z = pos.z + at.z;
+            at.z += pos.z;
             scaleVec3ByRandomRange(&dir, 2.0f, 3.0f);
             t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-            a = fabsf(t);
+            a = fabsfAsm(t);
             a += 12.0f;
             t = ((rand() & 0x7F) - 64.0f) * 0.03125f;
-            b = fabsf(t);
+            b = fabsfAsm(t);
             b += 2.5f;
             t = ((rand() & 0x7F) - 64.0f) / 320.0f;
-            c = fabsf(t);
+            c = fabsfAsm(t);
             c += 0.2f;
             spawnDebris1Npc(&at, &dir, a, b, c);
         }
@@ -666,7 +648,6 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         break;
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E5080", npcWaterCraftUpdate);
 
