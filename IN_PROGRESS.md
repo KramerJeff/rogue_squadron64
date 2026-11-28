@@ -1,5 +1,7 @@
 # Functions in progress
 
+Machine B (branch match-fanout) started a breadth pass on 2026-11-28 at about 5:00 AM EST: agents are working through every source file that still has INCLUDE_ASM functions, except the four files in the table below. Until this paragraph is removed, treat every other file as taken by Machine B.
+
 Machine A is running the permuter on the four below, about 90 minutes each, from 2026-11-27 at about 6:39 PM EST until about 12:40 AM EST. Do not work on them or their files elsewhere.
 
 Earlier: Machine A's overnight permuter run ended on 2026-11-27 at 5:44 PM EST.
