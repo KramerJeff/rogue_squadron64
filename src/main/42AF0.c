@@ -297,10 +297,6 @@ extern u16 D_main_bss_80130C4C;
 struct GridMesh *getGridCellValueAt(s32, s32, s32);
 void processGridCellByDistance(struct GridMesh *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", streamTerrainGridCellsByDistance);
-
-#if 0
-// NON_MATCHING: score 1 - instructions and registers identical; only the unpaired %lo at 80042EC8 (lw v1,0x2DB0(t4)) differs, needs a reloc_addrs.txt LO16 entry for rom 0x43AC8
 struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     u16 *base;
     s32 wd;
@@ -467,7 +463,6 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     }
     return first;
 }
-#endif
 
 
 s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
