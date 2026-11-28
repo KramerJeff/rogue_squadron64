@@ -242,7 +242,7 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *, struct UnkAnimTick *, f3
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", tickObjectAnimSubstruct);
 
 #if 0
-// NON_MATCHING: score 2 - scheduling: lwc1 of unk0C is hoisted above abs.s in the final jitter add
+// NON_MATCHING: score 2 - regalloc: abs.s result tied to the div.s register (target abs.s $f2,$f0; lwc1 $f0; add.s $f0,$f0,$f2)
 void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f32 arg2, f32 arg3) {
     f32 t;
 
@@ -278,7 +278,7 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
         }
         sub->unk0C = sub->unk00 / sub->unk1C;
         if (sub->unk08 != 0.0f) {
-            t = fabsf(((rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08));
+            do { t = fabsf(((rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08)); } while (0);
             sub->unk0C = t + sub->unk0C;
         }
     } else {
@@ -294,6 +294,7 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
 void zmemcpy(u8 *, u8 *, u32);
 void transformMeshPartIntoWorld(void *, u8 *);
 void computeAnchorRelativePositionByDistanceRatio(Vec3f, Mat4x3, f32, Vec3f);
+void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 static inline void *getObjectMeshTransformOrLocalInline(void *arg0, u8 *arg1) {
     struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
@@ -323,10 +324,6 @@ static inline f32 computeTurnVectorTowardTargetInline(Mat4x3 arg0, Vec3f arg1, s
     return temp_fs0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", resolveNpcAttachmentPos);
-
-#if 0
-// NON_MATCHING: score 8 - scheduling: the 0.1f literal load is hoisted above the axis struct copy, so the mov.s misses the bc1t delay slot
 void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
     Mat4x3 m;
     struct Struct3f v;
@@ -335,6 +332,7 @@ void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
     computeAnchorRelativePositionByDistanceRatio(arg1[0], getObjectMeshTransformOrLocalInline(arg0, (u8 *)m), arg2, (f32 *)&v);
     *(struct Struct3f *)m[0] = v;
     angle = computeTurnVectorTowardTargetInline(arg1, m[0], &v);
+    do {} while (0); // needed to match: keeps the 0.1f literal load below the axis struct copy
     if (fabsf(angle) > 0.1f) {
         Vec4f q;
 
@@ -348,7 +346,6 @@ void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
         rotateVec3ByQuat(q, arg1[2], arg1[2]);
     }
 }
-#endif
 
 static inline void swapFloatKeyWithValue(f32 *keys, u16 *vals, s32 i, s32 j) {
     f32 tk;
@@ -423,10 +420,6 @@ static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     return 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", gatherAndSortNearbyNpcViewPoints);
-
-#if 0
-// NON_MATCHING: score 3 - regalloc: the lhu of set->count kept across the loop head lands in a1 instead of v1
 s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet *set) {
     s32 idx;
 
@@ -447,7 +440,12 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
         set->unk14 = hit.scale;
         }
     }
-    idx = findNextViewPointHit(set, findActiveNpcInSlotChain(arg1, &set->iter));
+    {
+        // needed to match: going through a void * temporary moves set->count's register from a1 to v1
+        void *t = (void *)findNextViewPointHit(set, findActiveNpcInSlotChain(arg1, &set->iter));
+
+        idx = (s32)t;
+    }
     while (set->count < 8 && idx != 0xFFFF) {
         set->dists[set->count] = set->curDist;
         set->ids[set->count] = idx;
@@ -487,7 +485,6 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
     }
     return set->count;
 }
-#endif
 
 struct UnkAimCone {
     f32 pos[3];
@@ -722,22 +719,18 @@ struct UnkRayHit {
     u8 pad20[8];
 };
 
-extern u8 D_mission_overlay_8010B340[];
+struct UnkNpcGroupEnt { u8 grp; u8 kind; };
+extern struct UnkNpcGroupEnt D_mission_overlay_8010B340[];
 void sampleTerrainSurfaceAtWorldXz(f32, f32, void *, struct UnkRayHit *);
 f32 projectPointOntoObjectSphereHit(void *, f32 *, f32 *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", raycastTerrainAndNpcs);
-
-#if 0
-// NON_MATCHING: score 18 - regalloc: flags is loaded straight into s1 (target: v0 then copied to s1), group-table pointer set up earlier, first inner loop bottom test inverted
 f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist,
-                          struct UnkARVec3 *outNormal, u32 flags, u8 *outFlags) {
+                          struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags) {
     struct UnkRayHit hit;
     struct findActiveNpcInSlotChain_arg1 iter;
-    u32 f = flags;
     f32 ray[3];
     struct D_80130BB8_type *ctx;
-    u8 *grp;
+    s32 i;
     u16 idx;
     f32 d;
 
@@ -749,7 +742,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     ray[0] = dir[0] * len;
     ray[1] = dir[1] * len;
     ray[2] = dir[2] * len;
-    if ((f & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (struct UnkViewHit *)&hit)) {
+    if ((flags & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (struct UnkViewHit *)&hit)) {
         ray[0] = hit.pos[0] - origin[0];
         ray[1] = hit.pos[1] - origin[1];
         ray[2] = hit.pos[2] - origin[2];
@@ -765,13 +758,10 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
             return len;
         }
     }
-    if (f & 2) {
-        for (grp = D_mission_overlay_8010B340; grp[0] != 0xFF; grp += 2) {
-            if (grp[1] == 0) {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[grp[0]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
-                    if (idx == self) {
-                        break;
-                    }
+    if (flags & 2) {
+        for (i = 0; D_mission_overlay_8010B340[i].grp != 0xFF; i++) {
+            if (D_mission_overlay_8010B340[i].kind == 0) {
+                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
                     ctx = getNpcContextByIndex(idx);
                     if (ctx->unk0C != 0 && findSegmentObjectSphereHit((void *)ctx->unk0C, origin, ray, (struct UnkViewHit *)&hit) && hit.dist < len) {
                         len = hit.dist;
@@ -783,7 +773,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
                     }
                 }
             } else {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[grp[0]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
                     if (idx == self) {
                         break;
                     }
@@ -805,7 +795,6 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     }
     return len;
 }
-#endif
 
 struct UnkActorRenderOwner {
     u8 pad000[0x198];
@@ -1026,10 +1015,6 @@ s32 computeTurnAxisTowardTarget(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3, UNI
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", computeTurnVectorTowardTarget);
-
-#if 0
-// NON_MATCHING: score 6 - regalloc: the *arg2 = sp20 struct copy uses v1/a3/t0 instead of v0/v1/a3
 f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2, f32 *arg3) {
     Vec3f sp10;
     struct Struct3f sp20;
@@ -1046,12 +1031,7 @@ f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2
     *arg2 = sp20;
     return temp_fs0;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", computeTurnVectorAndDistanceToTarget);
-
-#if 0
-// NON_MATCHING: score 6 - regalloc: the *arg2 = sp20 struct copy uses v1/t0/t1 instead of v0/v1/t0
 f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2, f32 *arg3) {
     Vec3f sp10;
     struct Struct3f sp20;
@@ -1069,7 +1049,6 @@ f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3
     *arg2 = sp20;
     return temp_fs0;
 }
-#endif
 
 struct UnkTriggerVolume {
     u8 active;
