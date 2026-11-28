@@ -4,6 +4,8 @@
 #include "level_objectives.h"
 #include "mission_overlay/0F3E90.h"
 
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
 struct UnkType1Vec3 {
     s32 v[3];
 };
@@ -119,11 +121,8 @@ static inline u8 getScriptObjectiveBoolean(struct UnkScriptOwner *owner, s32 idx
     return returnZero_800F3258(owner, idx);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", resolveScriptedNameTokenList);
-
-#if 0
-// NON_MATCHING: score 31 - regalloc: arg1/str swapped (s1/s2); case 3 idx<=0 branch becomes blezl instead of blez+separate tok++ block
-s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptActor *arg1) {
+s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptActor *actor) {
+    struct UnkScriptActor *arg1 = actor; // needed to match: the copy puts arg1 in s1 and str in s2
     char *str;
     char buf[0x40];
     s32 i;
@@ -132,7 +131,7 @@ s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptAc
     struct UnkScriptLevelItem *item;
 
     tok = ((struct UnkScriptTokenBlock *)arg1->unk24)->tokens;
-    for (i = 0; i < 8; tok++, i++) {
+    for (i = 0; i < 8; i++) {
         str = arg1->unk24 + tok->strOffset;
         switch (tok->type) {
             case 1:
@@ -142,14 +141,14 @@ s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptAc
                 goto end;
             case 2:
                 if (getScriptObjectiveBoolean(arg0, (s32)tok->a) != (s32)tok->b) {
-                    continue;
+                    break;
                 }
                 goto copy;
             case 3:
                 idx = (s32)tok->a;
                 if (idx > 0) {
                     if (gObjectiveCounts[idx - 1] < (s32)tok->b) {
-                        continue;
+                        break;
                     }
                     goto copy;
                 }
@@ -183,12 +182,12 @@ s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptAc
                 arg1->unk28 = arg1->unk24;
                 return 1;
         }
+        tok++;
     }
 end:
     arg1->unk28 = arg1->unk24;
     return 1;
 }
-#endif
 
 struct UnkVec3f {
     f32 v[3];
@@ -257,10 +256,6 @@ void slerpQuaternions(Vec4f, Vec4f, f32, Vec4f);
 void quatFromCardinalAxis(f32 *, u8, f32);
 
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", computeRandomizedOrientationFrame);
-
-#if 0
-// NON_MATCHING: score 38 - target=unk64 copy (mov.s) missing, f0/f2 regalloc around fabsf spreads, 10.0f/120.0f literal order+regs in the unkA0 block
 void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
     struct UnkVec4f q;
     struct UnkVec3f rot;
@@ -279,8 +274,9 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     if (s->unk60 == 0.0f && s->unk64 == 0.0f && s->unk68 == 0.0f) {
         goto reset;
     }
-    target = s->unk64;
-    if (target == 0.0f) {
+    if (s->unk64 != 0.0f) { // needed to match: gives the target=unk64 mov.s copy
+        target = s->unk64;
+    } else {
         target = s->unk60;
     }
     if (s->unk68 != target) {
@@ -308,7 +304,11 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     s->unk88 -= dt;
     if (s->unk88 <= 0.0f) {
         s->unk88 = 120.0f;
-        r = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 160.0f) + 0.1f;
+        {
+            f32 x = ((f32)(rand() & 0x7F) - 64.0f) / 160.0f;
+            f32 k = 0.1f; // needed to match: 0.1f loaded before the abs.s
+            r = fabsfAsm(x) + k;
+        }
         if (0.0f < s->unk90) {
             s->unk84 -= r;
             if (s->unk84 < 0.0f) {
@@ -322,7 +322,7 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
         }
         s->unk8C = 0.0f;
         s->unk94 = s->unk80;
-        s->unk90 = s->unk84 - s->unk80;
+        s->unk90 = s->unk84 - s->unk94; // needed to match: re-read of unk94 orders the loads
     }
     if (s->unk80 != s->unk84) {
         s->unk8C += s->unk74 * (s->unk48 * 0.25f);
@@ -337,22 +337,24 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     }
     s->unkA0 -= dt;
     if (s->unkA0 <= 0.0f) {
-        ang = 10.0f;
-        s->unkA0 = 120.0f;
-        if (s->unkA8 < 0.0f) {
-            ang = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + ang;
-        } else {
-            ang = -(fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + ang);
+        {
+            f32 k = 10.0f; // needed to match: 10.0f loaded after the 120.0f
+            s->unkA0 = 120.0f;
+            if (s->unkA8 < 0.0f) {
+                ang = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + k;
+            } else {
+                ang = -(fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + k);
+            }
         }
         ang *= s->unk48 * 0.25f;
         s->unk9C = floatModulo(s->unk98 + ang + 360.0f, 360.0f);
         s->unkA4 = 0.0f;
         s->unkAC = s->unk98;
-        diff = fabsf(s->unk9C - s->unk98);
+        diff = fabsfAsm(s->unk9C - s->unkAC); // needed to match: unkAC, not unk98
         if (180.0f < diff) {
             diff = 360.0f - diff;
         }
-        t = floatModulo(s->unk98 + diff, 360.0f);
+        t = floatModulo(s->unkAC + diff, 360.0f);
         if (t < s->unk9C - 1.0f || s->unk9C + 1.0f < t) {
             diff = -diff;
         }
@@ -372,9 +374,8 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     s->unk98 = floatModulo(s->unk98, 360.0f);
     off.v[0] = 0.0f;
     off.v[1] = cosf(s->unk80 * 3.1415927f) * s->unk68 * 0.25f;
-    t = s->unk14 * (s->unk7C * (s->unk48 * 0.25f));
-    if (t < 90.0f) {
-        off.v[1] *= cosf(t * 0.017453292f);
+    if (s->unk14 * (s->unk7C * (s->unk48 * 0.25f)) < 90.0f) {
+        off.v[1] *= cosf(s->unk14 * (s->unk7C * (s->unk48 * 0.25f)) * 0.017453292f);
     } else {
         off.v[1] = 0.0f;
     }
@@ -419,7 +420,6 @@ reset:
     s->unkB4 = 0.0f;
     s->unkB8 = 0.0f;
 }
-#endif
 
 union UnkWord {
     s32 i;
@@ -531,10 +531,6 @@ static inline void applyScaleCmd(struct UnkEffectActor *arg0, struct UnkEffectCm
     arg0->unk78 = c1->p[2].f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", updateNpcEffectIntensity);
-
-#if 0
-// NON_MATCHING: score 26 - only the shared slotDispatcherIter tail differs: target sets a0/a1 in cases 0x1A/0x20 and jumps to the jal; goto lands before the arg setup
 s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
     struct UnkEffectEvent ev;
     u8 *str;
@@ -562,7 +558,8 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
             ev.u0C = cmd->p[3].f;
             ev.u10 = cmd->p[4].f;
             ev.u14 = cmd->p[5].f;
-            goto dispatch;
+            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
+            return 0;
         case 0x1B:
             applyRampCmd(arg0, cmd);
             break;
@@ -592,7 +589,8 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
             ev.kind = 4;
             ev.u0.i = cmd->p[3].i;
             ev.u4.f = cmd->p[4].f;
-            goto dispatch;
+            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
+            return 0;
         case 0x22:
             if (arg0->unk110 & 0x20) {
                 return 0;
@@ -617,9 +615,8 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
             if (ev.u0.f == 0.0f && ev.u8_.b.a == 0 && ev.u8_.b.b == 0) {
                 return 0;
             }
-        dispatch:
             slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
-            return 0;
+            break; // needed to match: break (not return 0) keeps this copy of the call as the cross-jump target
         case 0x23:
             if (cmd->p[0].i != 0) {
                 arg0->unkFC = 1.0f / cmd->p[1].f;
@@ -636,7 +633,6 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
     }
     return 0;
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0F3E90", D_mission_overlay_800A8BB8);
 
@@ -667,10 +663,6 @@ struct UnkType2Sub {
 };
 
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType2Effect);
-
-#if 0
-// NON_MATCHING: score 19 - regalloc only: f0/f2 swapped in the d[] (pos+vel-target) and rand()/fabsf spread expressions
 void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     struct UnkType2Sub *s = (struct UnkType2Sub *)&arg0->sub;
     struct UnkNpcFrame *ctx;
@@ -682,11 +674,15 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     f32 ang;
     f32 maxTurn;
     f32 r;
+    f32 t;
 
     ctx = getNpcContextField8(arg0->unk198);
-    d[0] = ctx->vel.v[0] + ctx->pos.v[0] - s->target->pos.v[0];
-    d[1] = ctx->vel.v[1] + ctx->pos.v[1] - s->target->pos.v[1];
-    d[2] = ctx->vel.v[2] + ctx->pos.v[2] - s->target->pos.v[2];
+    t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
+    d[0] = ctx->pos.v[0] + t - s->target->pos.v[0];
+    t = ctx->vel.v[1];
+    d[1] = ctx->pos.v[1] + t - s->target->pos.v[1];
+    t = ctx->vel.v[2];
+    d[2] = ctx->pos.v[2] + t - s->target->pos.v[2];
     len = vec3Length(d);
     if (len == 0.0f) {
         len = 1.0f;
@@ -723,8 +719,8 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
         if (s->unk24 != 0.0f) {
             s->unk18 -= arg1;
             if (s->unk34 == 0 && s->unk18 <= 0.0f) {
-                s->unk18 = fabsf(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28)) + s->unk24;
-                ang = fabsf(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20)) + s->unk1C;
+                s->unk18 = s->unk24 + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28));
+                ang = s->unk1C + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20));
                 if (rand() & 1) {
                     r = ang;
                 } else {
@@ -772,12 +768,7 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
         ctx->pos.v[1] = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType3Effect);
-
-#if 0
-// NON_MATCHING: score 17 - regalloc only (same as executeActorType2Effect): f0/f2 swapped in d[] and the rand()/fabsf spread expressions
 void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
     struct UnkType2Sub *s = (struct UnkType2Sub *)&arg0->sub;
     struct UnkNpcFrame *ctx;
@@ -790,11 +781,15 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
     f32 maxTurn;
     f32 r;
     s32 code;
+    f32 t;
 
     ctx = getNpcContextField8(arg0->unk198);
-    d[0] = ctx->vel.v[0] + ctx->pos.v[0] - s->target->pos.v[0];
-    d[1] = ctx->vel.v[1] + ctx->pos.v[1] - s->target->pos.v[1];
-    d[2] = ctx->vel.v[2] + ctx->pos.v[2] - s->target->pos.v[2];
+    t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
+    d[0] = ctx->pos.v[0] + t - s->target->pos.v[0];
+    t = ctx->vel.v[1];
+    d[1] = ctx->pos.v[1] + t - s->target->pos.v[1];
+    t = ctx->vel.v[2];
+    d[2] = ctx->pos.v[2] + t - s->target->pos.v[2];
     e.v[0] = ctx->pos.v[0] - (s->target->pos.v[0] + s->target->size.v[0] * 0.5f);
     e.v[1] = ctx->pos.v[1] - (s->target->pos.v[1] + s->target->size.v[1] * 0.5f);
     e.v[2] = ctx->pos.v[2] - (s->target->pos.v[2] + s->target->size.v[2] * 0.5f);
@@ -874,8 +869,8 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
         if (s->unk24 != 0.0f) {
             s->unk18 -= arg1;
             if (s->unk34 == 0 && s->unk18 <= 0.0f) {
-                s->unk18 = fabsf(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28)) + s->unk24;
-                ang = fabsf(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20)) + s->unk1C;
+                s->unk18 = s->unk24 + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28));
+                ang = s->unk1C + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20));
                 if (rand() & 1) {
                     r = ang;
                 } else {
@@ -923,7 +918,6 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
         ctx->pos.v[1] = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
-#endif
 
 struct UnkType4Item {
     u8 pad00[2];
@@ -1165,7 +1159,172 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
     }
 }
 
+struct UnkProcEffectSub {
+    u8 pad00[0xF0];
+    u16 unkF0;
+};
+
+struct UnkProcEffectActor {
+    u8 pad000[8];
+    struct UnkProcEffectSub sub;
+    u8 pad0FA[0x16];
+    u16 unk110;
+    u8 pad112[0x86];
+    u16 unk198;
+};
+
+f32 raycastTerrainAndNpcs(f32 *, f32 *, u16, u16 *, f32, f32, f32 *, f32 *, u8, u8 *);
+void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
+void mat3x3InverseInto(Mat4x3, Mat4x3);
+void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
+void quatMultiply(Vec4f, Vec4f, Vec4f);
+void buildSineWaveEffectGeometryA(s32, f32 *, f32, struct UnkEffectGrid *);
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", renderNpcAnchoredProceduralEffect);
+
+#if 0
+// NON_MATCHING: score 51 - regalloc only, in the i<3 loop: flags/dist givs (target s4/s5) vs hoisted &dir/&axis (s6/s7) swapped, i/normals giv s3/s0; one 900 s permuter pass found nothing
+void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
+    Mat4x3 m;
+    Mat4x3 inv;
+    Vec4f q1;
+    Vec4f q2;
+    Vec4f qA;
+    Vec4f q3;
+    Vec3f normals[3];
+    Vec3f dir;
+    Vec3f axis;
+    struct UnkNpcFrame f;
+    struct UnkNpcFrame *fr;
+    struct UnkNpcFrame *ctx;
+    f32 dist[3];
+    u8 flags[3];
+    u16 idx;
+    struct UnkProcEffectSub *p;
+    struct UnkEffectGrid *g;
+    u8 init;
+    u8 mode;
+    s32 i;
+    f32 d;
+
+    init = 0;
+    p = &arg0->sub;
+    g = (struct UnkEffectGrid *)((u8 *)arg0 + 0x50);
+    ctx = getNpcContextField8(arg0->unk198);
+    fr = &f;
+    *fr = *ctx;
+    mat34CrossRowsAndCopyPos(m, (f32(*)[3])fr, 1.0f);
+    mat3x3InverseInto(inv, m);
+    rs_memset(g->cells[0], 0xFF, 0x15);
+    if (!(arg0->unk110 & 0x40)) {
+        mode = 1;
+        g->cells[3][1] = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, arg0->unk198, &idx, g->scale, 0.0f, &dist[0],
+                                               normals[0], mode, &flags[0]) *
+                         (255.0f / g->scale);
+        quatFromAxisAngle(q1, fr->up.v, g->unk00 * -0.6666667f);
+        rotateVec3ByQuat(q1, fr->fwd.v, dir);
+        g->cells[1][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[1],
+                                               normals[1], mode, &flags[1]) *
+                         (255.0f / g->scale);
+        quatFromAxisAngle(q2, fr->up.v, g->unk00 * 0.6666667f);
+        rotateVec3ByQuat(q2, fr->fwd.v, dir);
+        g->cells[5][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[2],
+                                               normals[2], mode, &flags[2]) *
+                         (255.0f / g->scale);
+        for (i = 0; i < 3; i++) {
+            if (flags[i] & 1) {
+                rotateVec3ByMat3x3(inv, normals[i], normals[i]);
+                buildSineWaveEffectGeometryA(i, normals[i], dist[i], g);
+            } else {
+                switch (i) {
+                    case 0:
+                        if (!init) {
+                            init = 1;
+                            vec3Cross(axis, fr->up.v, fr->fwd.v);
+                            quatFromAxisAngle(qA, axis, -g->unk04);
+                        }
+                        rotateVec3ByQuat(qA, fr->fwd.v, dir);
+                        g->cells[3][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                         (255.0f / g->scale);
+                        break;
+                    case 1:
+                        if (!init) {
+                            init = 1;
+                            vec3Cross(axis, fr->up.v, fr->fwd.v);
+                            quatFromAxisAngle(qA, axis, -g->unk04);
+                        }
+                        quatMultiply(q1, qA, q3);
+                        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+                        g->cells[1][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                         (255.0f / g->scale);
+                        break;
+                    case 2:
+                        if (!init) {
+                            init = 1;
+                            vec3Cross(axis, fr->up.v, fr->fwd.v);
+                            quatFromAxisAngle(qA, axis, -g->unk04);
+                        }
+                        quatMultiply(q2, qA, q3);
+                        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+                        g->cells[5][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                         (255.0f / g->scale);
+                        break;
+                    default:
+                        continue;
+                }
+                if (flags[i] & 1) {
+                    rotateVec3ByMat3x3(inv, normals[i], normals[i]);
+                    buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                }
+            }
+        }
+    }
+    if (!(arg0->unk110 & 0x80)) {
+        if (!init) {
+            vec3Cross(axis, fr->up.v, fr->fwd.v);
+        }
+        d = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, arg0->unk198, &idx, (f32)g->cells[3][1] * (g->scale / 255.0f),
+                                  0.0f, NULL, NULL, 2, flags);
+        if (flags[0] & 2) {
+            g->cells[3][1] = d * (255.0f / g->scale);
+            p->unkF0 = idx;
+        } else {
+            p->unkF0 = 0xFFFF;
+        }
+        quatFromAxisAngle(q3, axis, g->unk04);
+        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[3][0] * (g->scale / 255.0f), 0.0f,
+                                  NULL, NULL, 2, flags);
+        if (flags[0] & 2) {
+            g->cells[3][0] = d * (255.0f / g->scale);
+        }
+        quatFromAxisAngle(q3, axis, -g->unk04);
+        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[3][2] * (g->scale / 255.0f), 0.0f,
+                                  NULL, NULL, 2, flags);
+        if (flags[0] & 2) {
+            g->cells[3][2] = d * (255.0f / g->scale);
+        }
+        quatFromAxisAngle(q3, fr->up.v, g->unk00 * -0.33333334f);
+        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[2][1] * (g->scale / 255.0f), 0.0f,
+                                  NULL, NULL, 2, flags);
+        if (flags[0] & 2) {
+            g->cells[2][1] = d * (255.0f / g->scale);
+        }
+        quatFromAxisAngle(q3, fr->up.v, g->unk00 * 0.33333334f);
+        rotateVec3ByQuat(q3, fr->fwd.v, dir);
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[4][1] * (g->scale / 255.0f), 0.0f,
+                                  NULL, NULL, 2, flags);
+        if (flags[0] & 2) {
+            g->cells[4][1] = d * (255.0f / g->scale);
+        }
+    }
+}
+#endif
 
 
 struct UnkEffectGridOwner {
