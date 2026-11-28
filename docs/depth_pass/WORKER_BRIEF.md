@@ -1,0 +1,147 @@
+# Depth worker brief: hard functions in Star Wars: Rogue Squadron (N64, USA 1.0)
+
+You are a worker in the depth pass of a matching decompilation. A breadth pass has already taken the easy
+functions. You are given ONE source file and a short list of named functions in it: near-miss drafts that an
+earlier worker could not finish, and mid-sized functions (201 to 800 instructions) nobody has drafted. Your job is
+to get each one to compile to byte-identical machine code, spending real effort per function.
+
+**First read `docs/breadth_pass/WORKER_BRIEF.md`.** Everything in it applies here: the environment and how to call
+the tools through WSL, `check_func.py` / `m2c_func.py` / `match_queue.py`, the hard rules (edit only your `.c`
+file, never `make` / `splat` / git, file must end at `OBJECT MATCH`, no sub-agents, scratch files outside the
+repo), the draft format, the rodata bookkeeping and the list of matching tricks. This brief only says what is
+different.
+
+## What is different from the breadth pass
+
+- You work on the functions named in your message, in the order given, and nothing else in the file.
+- Functions up to 800 instructions are in scope.
+- There is no "dozen attempts" limit. Stay on a function while you are still learning something from each
+  attempt; move on when three or four consecutive attempts that were each a different idea change nothing.
+- You may run the permuter, within the limits below.
+- Before anything else read the file's earlier report, `docs/breadth_pass/reports/<file>.md`, if there is one. It
+  says what was already tried on each draft, which local structs exist and what is blocked on something outside
+  the file. Do not repeat what it lists as tried.
+
+## Working on a near-miss draft
+
+A draft is the `#if 0 // NON_MATCHING: score N - why` block under an `INCLUDE_ASM` line.
+
+1. Switch it on (remove the `INCLUDE_ASM` line and the `#if 0` / comment / `#endif` wrapper) and run
+   `check_func.py <file> <func>`. Confirm you see the score and the difference the comment describes. If the draft
+   needs an `INCLUDE_RODATA` line removed to be enabled, its comment or the report says so.
+2. Decide which kind of difference it is, because each kind has its own moves:
+   - **Only relocation names or a `.rodata` PROBLEM differ, instructions identical.** Usually not solvable inside
+     the file (a symbol that splat named differently, an ignored symbol, an unpaired `%lo` in the target `.s`).
+     Check the rodata bookkeeping section of the breadth brief first: an `extern` that should now be a literal IS
+     yours to fix. Otherwise restore the draft, say exactly what the orchestrator must change, and move on.
+   - **Same instructions, two registers swapped (regalloc).** See "Register allocation" below.
+   - **Same instructions in a different order (scheduling).** See "Scheduling" below.
+   - **An instruction more or fewer.** A real difference in the C: a missing or extra temporary, a load the target
+     repeats where yours reuses a register (or the reverse), a different type width, a `move` because a value has
+     two names in the target. Fix these before touching anything else; regalloc and scheduling often fall into
+     place once the instruction count is right.
+3. If it does not match, put the wrapper back with the BEST version you reached, and update the comment: new
+   score, and one line that says what still differs and what you ruled out. Never leave a draft worse than you
+   found it. Keep a copy of the best version in your scratch folder while you experiment.
+
+## Working on a function nobody has drafted (201 to 800 instructions)
+
+Size is what makes these hard; work in stages and keep the function compiling at every stage.
+
+1. Read the whole `.s` once. Note the frame size, which `s` registers are saved, the calls it makes, and any block
+   that looks like something you have seen in a neighbouring function (an inlined helper, a repeated macro).
+2. Get the types right before the logic. Look at how matched callers pass the arguments, and at the structs the
+   file and its report already declare. A wrong struct costs far more attempts than it takes to check.
+3. Take the m2c draft and make it compile. Then make the frame match: frame size and saved registers are decided by
+   the set of locals and by what lives across calls. A frame bigger than yours usually means an unused local, a
+   local array or struct, or an inlined function with its own stack slots.
+4. Then match top to bottom, one basic block at a time, using `check_func.py <file> <func>` after each change. Do
+   not chase a register difference at the bottom while the top still has an extra instruction; early differences
+   cascade.
+5. If the function contains a block identical to a small function elsewhere in the file, call that function
+   through an `inline` copy instead of writing the block out (see the inline notes in the breadth brief).
+6. When only regalloc or scheduling differences are left, treat it as a near-miss draft (above).
+
+If you run out of road, leave it as a draft in the standard format. A complete, compiling draft of a 500-instruction
+function with a score under about 100 is a useful result; an abandoned half-translation is not, so do not leave one.
+
+## Register allocation
+
+What decides which pseudo-register gets which hard register in these compilers (gcc 2.7.2 / 2.8.1 global
+allocation): pseudos are allocated in priority order, and priority grows with the number of references and shrinks
+with the length of the live range; ties go to the pseudo created first. So to swap two registers, change one of
+those three things for one of the two values:
+
+- **Creation order:** the order of declarations, and the order in which temporaries first appear in the function.
+- **Reference count:** reuse an existing variable for a second purpose (more references), or split one variable into
+  two (fewer). `r = a == b; if (r)` with an already-existing `r` has flipped a pair this way.
+- **Live range:** assign a value later or earlier, or stop using a variable sooner by copying it to a new one.
+- **A copy through another type:** `void *t = call(); p = t;` creates a second pseudo that is tied to the first; that
+  alone has fixed register choices.
+- Arguments arrive in `a0`-`a3`; whether the compiler copies one into a saved register, and which, depends on
+  whether it is still used after the first call. Using the parameter itself versus a local copy changes this.
+- If a value sits in `v0`/`v1` in the target but in an `a` or `t` register in yours (or the reverse), look at
+  whether it crosses a call or is the result of one; a temporary that holds a call result starts life in `v0`.
+
+## Scheduling
+
+The scheduler orders instructions inside a basic block by dependency depth, and breaks ties by original order. So:
+
+- Reorder independent C statements (stores into a struct, argument evaluation, initialisers) to change the
+  tie-break. Write stores in the order the target has them.
+- A load that the target does early: read it into a local at the top of the block. A load the target does late:
+  use the expression in place instead of a local.
+- A block boundary stops movement. Wrapping a few statements in `do { ... } while (0);` has been the fix several
+  times, as has moving a statement into or out of an `if`.
+- What goes into a branch delay slot is whatever the compiler could move from just above the branch (or from the
+  target block). Changing which statement is last before the `if`, or the `if`/`else` orientation, changes it.
+- Float constants: the order of literal loads follows the order in which the expressions are evaluated, and the
+  literals appear in `.rodata` in that order too. A hoisted literal (loaded once before a loop or before several
+  uses) usually means a named local such as `f32 half = 0.5f;` or, as one worker found, a `do {} while (0)` block.
+- Target reloads a global after a store where yours keeps it in a register: the compiler thought the store might
+  alias it. Make it so: access one of them through a pointer or struct of a different shape (in gcc 2.7.2 files a
+  struct-typed alias `extern struct { u8 v; } D_x_s __asm__("D_x");` changes exactly this), or declare the global
+  `volatile` through an alias if the target reloads it every time.
+- Target keeps a value in a register where yours reloads: use a local.
+
+## The permuter
+
+`decomp-permuter` randomly rewrites the C and keeps candidates that score better. It is good at register swaps and
+sometimes finds a statement reorder; it does not fix a wrong type, a missing instruction or rodata.
+
+- Use it only when the function is complete, compiles, and what is left is regalloc or scheduling (a
+  `check_func.py` score of roughly 30 or less).
+- The function must be compiled as C in your file when you start it (draft switched on):
+  `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero`
+  It works in `~/permuter_runs/<func>/` in WSL and changes nothing in the repo. Run it in the background and keep
+  working on your next function meanwhile.
+- Limits, because other workers share this machine: one run at a time, `-j 2`, at most 15 minutes per run and four
+  runs per function.
+- Look at the result with `python3 tools/permuter_best.py <func>` (prints the function from the best candidate;
+  `--diff` prints its diff against the run's base). The permuter's score is on a different scale from
+  `check_func.py`: 5 per register difference, about 100 per inserted or deleted instruction.
+- A score-0 candidate is not a match until `check_func.py` says so (the permuter only compares `.text`). Carry the
+  change into your file by hand. Then minimise it: candidates usually carry several edits and only one or two
+  matter, and an edit from an earlier candidate can even be what keeps the next one from matching. Try the edits one
+  at a time, keep only what is needed, and add a short comment on any line that looks odd but is required
+  (`// needed to match: ...`). Do not paste the permuter's reformatted function over yours.
+- If a draft's note or the report says it has already been through two permuter passes, do not run it again
+  unless you have changed the function's structure.
+
+## What to hand back
+
+1. Append a `## Depth pass` section to `docs/breadth_pass/reports/<file>.md` (create the file if there is none):
+   for each function what you tried, what moved the score and what did not, and anything the orchestrator has to
+   change outside the file.
+2. Final message, under 30 lines, exact, one line per assigned function:
+   ```
+   FILE: src/...
+   MATCHED: name (insns)
+   IMPROVED: name score A -> B - what still differs
+   UNCHANGED: name score A - what was tried in one phrase
+   NEW DRAFT: name (insns) score B - what still differs
+   BLOCKED: name - what must change outside this file
+   NEEDS ORCHESTRATOR: none | one line each
+   FINAL CHECK: <the last two lines of check_func.py output for the whole file>
+   ```
+   Do not claim a match that `check_func.py` did not print.
