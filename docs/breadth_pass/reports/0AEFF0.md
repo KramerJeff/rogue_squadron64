@@ -111,3 +111,6 @@ the file):
 Several other drafts carry the same "abs.s scheduled late / i++ into rand delay slot" note: 0CFB20 (score 38),
 0E5080 (45), 0E0790 (4), 0F09E0 (2), main/738F0 (5), menu_overlay/110410 (67). If the orchestrator approves a
 second allowed helper (`fabsfAsm`, same shape as sqrtfAsm), those are worth retrying with it.
+
+Approved by the repo owner on 2026-11-28. `fabsfAsm` is now defined in this file: computeCraftSelectTurnFromInput
+MATCHES with it, and the spawnSceneDebrisAndEffectCluster draft uses it (score 17, confirmed with check_func.py).

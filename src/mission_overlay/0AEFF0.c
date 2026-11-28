@@ -197,10 +197,8 @@ extern f32 D_mission_overlay_8010B798;
 extern f32 D_mission_overlay_8010B79C;
 void clampVec3ToUnitIfLongerThan(Vec3f);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", computeCraftSelectTurnFromInput);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-#if 0
-// NON_MATCHING: score 4 - scheduling only: abs.s sinks into the bc1f delay slot; matches if fabsf is a volatile asm abs.s (see report), plain-C forms and a permuter run did not help
 void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1) {
     Vec3f a;
     struct UnkVec3f b;
@@ -232,7 +230,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     b.x = 0.0f;
     b.y = -1.0f;
     b.z = 0.0f;
-    tilt = fabsf(sinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
+    tilt = fabsfAsm(sinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
         INNER_FLAGS180(arg0) |= 2;
         a[0] = D_main_bss_80137CE8[0] - pos[0];
@@ -257,7 +255,6 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
         INNER_FLAGS180(arg0) &= ~2;
     }
 }
-#endif
 
 void populateCutsceneSubtitleTextIds(void) {
     s32 var_v1;
@@ -615,7 +612,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0AEFF0", D_mission_overlay_800A
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", spawnSceneDebrisAndEffectCluster);
 
 #if 0
-// NON_MATCHING: score 36 - (delete the INCLUDE_RODATA D_800A55C0 line above when enabling) fabsf scheduling: loop i++ in the rand delay slot, abs.s after the next literal load; asm abs.s gets 17 (see report)
+// NON_MATCHING: score 17 - (delete the INCLUDE_RODATA D_800A55C0 line above when enabling) with fabsfAsm the loop scheduling is right; left: FPR allocation around the asm (an extra $f26 save, 3 extra insns)
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1) {
     Vec3f d;
     Vec3f dir;
@@ -700,7 +697,7 @@ skip:
         spawnOrientedNpc(0x8001, &arg0->posX, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
         n = (s16)((s16)rand() % 3) + 2;
         for (i = 0; i < n; i++) {
-            a = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f);
+            a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f);
             spawnNpcType0xAFromTemplate(&arg0->posX, a);
         }
     }
@@ -708,9 +705,9 @@ skip:
     for (i = 0; i < n; i++) {
         composeRandomRotationMatrix(rot, dir, 2.0f, 60, 0, 0);
         scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
-        a = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
-        b = fabsf(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
-        spawnDebris1Npc(&arg0->posX, dir, a, b, fabsf(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+        a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
+        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
+        spawnDebris1Npc(&arg0->posX, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
     }
 }
 #endif
