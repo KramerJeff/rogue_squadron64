@@ -62,7 +62,8 @@ def main():
         print(f"{len(funcs)} functions, {sum(f[1] for f in funcs)} instructions")
         return
     makefile = open("Makefile").read()
-    reserved = open("IN_PROGRESS.md").read() if os.path.exists("IN_PROGRESS.md") else ""
+    # only the table rows reserve a file; the prose above the table also mentions files that are free again
+    reserved = "\n".join(l for l in open("IN_PROGRESS.md") if l.startswith("|")) if os.path.exists("IN_PROGRESS.md") else ""
     rows = []
     for src in sorted(glob.glob("src/**/*.c", recursive=True)):
         funcs, text = remaining(src)
