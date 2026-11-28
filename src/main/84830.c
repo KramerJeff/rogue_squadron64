@@ -1,7 +1,9 @@
 #include "common.h"
 
 #include "main/02420.h"
+#define dispatchAudioCommand dispatchAudioCommand_hdr
 #include "main/84830.h"
+#undef dispatchAudioCommand
 #include "main/8F970.h"
 
 u8  gMusyXActiveFlag  = 0;
@@ -1194,10 +1196,116 @@ s32 resolveVoiceSlotByHandle(s32 arg0) {
     return -1;
 }
 
+extern u8 D_main_bss_8013ACF4_nv __asm__("D_main_bss_8013ACF4");
+extern u8 D_main_bss_80141AD0;
+extern u8 D_main_bss_80141AD1;
+extern u8 D_main_bss_8013B038;
+extern struct UnkPoolWord D_main_bss_8013D8A8[]; /* +0x28 */
+extern struct UnkPoolByte D_main_bss_8013D8AE[]; /* +0x2E */
+extern struct UnkPoolByte D_main_bss_8013D8D0[]; /* +0x50 */
+extern struct UnkPoolHalf D_main_bss_8013D936[]; /* +0xB6 */
+extern struct UnkPoolByte D_main_bss_8013D939_b[] __asm__("D_main_bss_8013D939"); /* +0xB9 */
+
+static inline s32 isVoiceLowerPriority(s32 a, s32 b) {
+    if (D_main_bss_8013D8AE[a].unk00 != D_main_bss_8013D8AE[b].unk00) {
+        return D_main_bss_8013D8AE[a].unk00 < D_main_bss_8013D8AE[b].unk00;
+    }
+    return (u32)D_main_bss_8013D8A8[a].unk00 < (u32)D_main_bss_8013D8A8[b].unk00;
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
+#if 0
+// NON_MATCHING: score 102 - regalloc throughout (loop index/offset t0/t1 and arg0/bound t8/t9 swapped), block 1 branches the other way, early return -1 not merged (+2 insns)
+s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
+    s32 limit;
+    s32 keyCount;
+    s32 groupCount;
+    s32 keyBest;
+    s32 groupBest;
+    s32 i;
+    s32 best;
+
+    if (D_main_bss_8013ACF4_nv != 0) {
+        return -1;
+    }
+    if (arg3) {
+        limit = D_main_bss_8013B038;
+    } else {
+        limit = D_main_bss_80141AD1;
+    }
+    if (arg1 < D_main_bss_80141AD0) {
+        goto search;
+    }
+    if (limit < D_main_bss_80141AD0) {
+    search:
+        keyCount = 0;
+        groupCount = 0;
+        keyBest = -1;
+        groupBest = -1;
+        for (i = 0; i < D_main_bss_80141AD0; i++) {
+            if (D_main_bss_8013D939_b[i].unk00 != 0) {
+                continue;
+            }
+            if (D_main_8013D880[i].unk00 == 0) {
+                continue;
+            }
+            if (D_main_bss_8013D8D0[i].unk00 == arg3) {
+                groupCount++;
+                if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                    if (groupBest == -1 || isVoiceLowerPriority(i, groupBest)) {
+                        groupBest = i;
+                    }
+                }
+            }
+            if (D_main_bss_8013D936[i].unk00 == arg2) {
+                keyCount++;
+                if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                    if (keyBest == -1 || isVoiceLowerPriority(i, keyBest)) {
+                        keyBest = i;
+                    }
+                }
+            }
+        }
+        if (keyCount >= arg1) {
+            if (keyBest != -1) {
+                if (arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
+                    return keyBest;
+                }
+            }
+            return -1;
+        }
+        if (groupCount >= limit) {
+            if (groupBest != -1 && arg0 >= D_main_bss_8013D8AE[groupBest].unk00) {
+                return groupBest;
+            }
+            return -1;
+        }
+    }
+    best = -1;
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        if (D_main_bss_8013D8A4[i].unk00 & 1) {
+            continue;
+        }
+        if (D_main_bss_8013D939_b[i].unk00 != 0) {
+            continue;
+        }
+        if (best == -1 || D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[best].unk00 ||
+            (D_main_bss_8013D8AE[i].unk00 == D_main_bss_8013D8AE[best].unk00 &&
+             (u32)D_main_bss_8013D8A8[i].unk00 < (u32)D_main_bss_8013D8A8[best].unk00)) {
+            best = i;
+        }
+    }
+    if (best != -1 && arg0 >= D_main_bss_8013D8AE[best].unk00) {
+        return best;
+    }
+    return -1;
+}
+#endif
+
+s32 allocateSynthVoice(u8, u8, u16, u8);
+
 struct UnkSynthVoice;
-s32 allocateSynthVoice(u8, u8, u16, s32);
 void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
 
 s32 stopVoiceByKey(u8 arg0) {
@@ -1280,7 +1388,126 @@ u16 queryVoicePlayPositionByHandle(s32 arg0) {
     return 0;
 }
 
+extern struct UnkPoolByte D_main_bss_8013D8CE[]; /* +0x4E */
+extern struct UnkPoolHalf D_main_bss_8013D8D4[]; /* +0x54 */
+extern struct UnkPoolByte D_main_bss_8013D8D5[]; /* +0x55 */
+extern struct UnkPoolWord D_main_bss_8013D8E0[]; /* +0x60 */
+extern struct UnkPoolWord D_main_bss_8013D8F0[]; /* +0x70 */
+extern struct UnkPoolWord D_main_bss_8013D894[]; /* +0x14 */
+extern struct UnkPoolWord D_main_bss_8013D914[]; /* +0x94 */
+extern struct UnkPoolWord D_main_bss_8013D91C[]; /* +0x9C */
+extern struct UnkPoolByte D_main_bss_8013D93D[]; /* +0xBD */
+s32 musyxComputeNotePlaybackRate(u8, s32);
+
+/* Inline copy of allocVoiceHandleNode, which the original inlines here. */
+static inline u32 allocVoiceHandleNodeInline(struct UnkVoicePoolEntry *arg0) {
+    u32 handle;
+    struct UnkVoiceListNode *node;
+    struct UnkVoiceListNode *prev;
+    struct UnkVoiceListNode *new;
+
+    handle = nextVoiceHandle();
+    prev = NULL;
+    for (node = D_main_bss_8013AF00; node != NULL; node = node->next) {
+        if (handle < node->handle) {
+            break;
+        }
+        if (node->handle == handle) {
+            handle = nextVoiceHandle();
+        }
+        prev = node;
+    }
+    new = D_main_bss_8013AF04;
+    if (new == NULL) {
+        return -1;
+    }
+    D_main_bss_8013AF04 = new->next;
+    if (D_main_bss_8013AF04 != NULL) {
+        D_main_bss_8013AF04->prev = NULL;
+    }
+    if (prev == NULL) {
+        D_main_bss_8013AF00 = new;
+    } else {
+        prev->next = new;
+    }
+    new->prev = prev;
+    new->next = node;
+    if (node != NULL) {
+        node->prev = new;
+    }
+    new->handle = handle;
+    new->slot = arg0->unk64;
+    arg0->unk18 = new;
+    return handle;
+}
+
+/* Volatile aliases: needed to match, they keep the target order of accesses to neighbouring pool fields */
+extern volatile struct UnkPoolByte D_main_bss_8013D8D5_v[] __asm__("D_main_bss_8013D8D5");
+extern volatile struct UnkPoolHalf D_main_bss_8013D8D4_v[] __asm__("D_main_bss_8013D8D4");
+extern volatile struct UnkPoolWord D_main_bss_8013D890_v[] __asm__("D_main_bss_8013D890");
+extern volatile struct UnkPoolWord D_main_bss_8013D894_v[] __asm__("D_main_bss_8013D894");
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", findActiveVoiceByKeyPair);
+
+#if 0
+// NON_MATCHING: score 4 - regalloc only: old key (lhu D8D4) lands in v1 and the masked new key in v0, target has them the other way round
+s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
+    s32 handle = -1;
+    u32 i;
+    struct UnkVoicePoolEntry *voice;
+    s32 prev;
+    u32 pitch;
+    s32 oldKey;
+    u32 flags;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        voice = &D_main_8013D880[i];
+        if (D_main_bss_8013D8CE[i].unk00 != arg1) {
+            continue;
+        }
+        if (D_main_bss_8013D8CF[i].unk00 != arg2) {
+            continue;
+        }
+        flags = D_main_bss_8013D8A4[i].unk00;
+        if (!(flags & 0x10)) {
+            continue;
+        }
+        if (flags & 8) {
+            if (!(flags & 0x4000000)) {
+                continue;
+            }
+        }
+        if (!isAudioSlotActive(i)) {
+            continue;
+        }
+        pitch = computeVoiceGlidePitchInline((struct UnkGlideVoice *)voice);
+        oldKey = D_main_bss_8013D8D4_v[i].unk00;
+        D_main_bss_8013D8D4_v[i].unk00 = arg0;
+        D_main_bss_8013D91C[i].unk00 = pitch;
+        D_main_bss_8013D914[i].unk00 = 0;
+        D_main_bss_8013D93D[i].unk00 = oldKey;
+        D_main_bss_8013D8F0[i].unk00 = musyxComputeNotePlaybackRate(D_main_bss_8013D8D5_v[i].unk00, D_main_bss_8013D8E0[i].unk00) << 16;
+        freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&D_main_8013D880[i]);
+        if (handle == -1) {
+            D_main_bss_8013D890[i].unk00 = -1;
+            D_main_bss_8013D894[i].unk00 = -1;
+            handle = allocVoiceHandleNodeInline(&D_main_8013D880[i]);
+        } else {
+            D_main_bss_8013D890_v[prev & 0xFF].unk00 = D_main_bss_8013D8E4[i].unk00;
+            D_main_bss_8013D894_v[i].unk00 = prev;
+        }
+        prev = D_main_bss_8013D8E4[i].unk00;
+    }
+    if (handle != -1) {
+        if (D_main_bss_8013D8CF[i].unk00 != 0xFF) {
+            D_main_bss_80142040[D_main_bss_8013D8CF[i].unk00][arg1] = arg0;
+        } else {
+            D_main_bss_8013C460[arg1] = arg0;
+        }
+    }
+    return handle;
+}
+#endif
 
 s32 findActiveVoiceByKeyPair(u8, u8, u8);
 
@@ -2212,12 +2439,12 @@ fail:
     return -1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpPlaySampleKeymap);
+/* Scalar view of D_main_bss_8013ACA0: needed to match, the call argument must not alias the voice stores (and must not be CSEd into s0). */
+extern u32 D_main_bss_8013ACA0_u __asm__("D_main_bss_8013ACA0");
 
-#if 0
-// NON_MATCHING: score 20 - third arg to musyxInitVoiceFromSample becomes branchless sltiu (target branches); &D_main_bss_8013ACA0 CSEd into s0 across the call
 s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
     s32 flag;
+    u8 slot;
 
     if (lookupSampleRecordInline(*(u32 *)arg1 >> 8) == 0) {
         if (arg1[0] == 0) {
@@ -2228,17 +2455,19 @@ s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
         if (D_main_bss_8013ACA8.v >= D_main_bss_8013ACAC.v) {
             D_main_bss_8013ACA8.v = D_main_bss_8013ACAC.v - 1;
         }
+        slot = arg0->unk67;
+        // needed to match: two calls (merged by cross-jumping) give the target's branchy third argument
         if (!(arg0->unk24 & 0x200)) {
-            flag = 1;
+            musyxInitVoiceFromSample(slot, (u8 *)&D_main_bss_8013ACA8 - 8, 1);
         } else {
-            flag = 0;
+            musyxInitVoiceFromSample(slot, (u8 *)&D_main_bss_8013ACA8 - 8, 0);
         }
-        musyxInitVoiceFromSample(arg0->unk67, (u8 *)&D_main_bss_8013ACA8 - 8, flag);
-        arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, *(u32 *)&D_main_bss_8013ACA0) << 16;
-        arg0->unk60 = *(u32 *)&D_main_bss_8013ACA0;
+        arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, D_main_bss_8013ACA0_u) << 16;
+        arg0->unk60 = D_main_bss_8013ACA0.v;
+        arg0->unk5C = D_main_bss_8013ACA4.v;
         arg0->unk24 |= 0x20;
-        arg0->unk5C = *(u32 *)&D_main_bss_8013ACA4;
-        if (!(arg0->unk24 & 0x100)) {
+        flag = arg0->unk24 & 0x100;
+        if (!flag) {
             ((struct UnkSweepVoice *)arg0)->unk70 = (u16)musyxComputeNotePlaybackRate(((u8 *)&((struct UnkSweepVoice *)arg0)->unk54)[1], ((struct UnkSweepVoice *)arg0)->unk60);
             ((struct UnkSweepVoice *)arg0)->unk70 = (((struct UnkSweepVoice *)arg0)->unk70 + computeChannelPitchSweepStep((struct UnkSweepVoice *)arg0)) << 16;
             *(s32 *)arg1 = 4;
@@ -2247,7 +2476,6 @@ s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
     }
     return 0;
 }
-#endif
 
 void musyxStartVoiceRelease(u8, s32);
 
@@ -2600,21 +2828,380 @@ s32 soundMacroSetFlagBitTremolo(struct UnkSoundMacroVoice *arg0) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroPushEffectEvent);
+struct UnkEffectEvent {
+    u8 type;
+    u8 value;
+    s16 amount;
+};
+
+struct UnkEffectQueue {
+    struct UnkEffectEvent events[4];
+    u8 count;
+};
+
+struct UnkEffectVoice {
+    u8 pad00[0x24];
+    u32 unk24;
+    u8 pad28[0x98];
+    struct UnkEffectQueue queues[9];
+};
+
+inline void soundMacroPushEffectEvent(struct UnkEffectQueue *arg0, u8 *arg1) {
+    u8 count = arg0->count;
+    u32 type;
+    struct UnkEffectEvent *ev;
+
+    if (count < 4) {
+        arg0->count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler40);
 
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler40(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 20) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x100000;
+        arg0->queues[0].count = 0;
+    }
+    count = arg0->queues[0].count;
+    if (count < 4) {
+        arg0->queues[0].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[0].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler41);
+
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler41(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 21) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x200000;
+        arg0->queues[1].count = 0;
+    }
+    count = arg0->queues[1].count;
+    if (count < 4) {
+        arg0->queues[1].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[1].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler42);
 
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler42(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 22) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x400000;
+        arg0->queues[3].count = 0;
+    }
+    count = arg0->queues[3].count;
+    if (count < 4) {
+        arg0->queues[3].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[3].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler43);
+
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler43(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 23) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x800000;
+        arg0->queues[5].count = 0;
+    }
+    count = arg0->queues[5].count;
+    if (count < 4) {
+        arg0->queues[5].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[5].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler44);
 
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler44(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 25) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x2000000;
+        arg0->queues[6].count = 0;
+    }
+    count = arg0->queues[6].count;
+    if (count < 4) {
+        arg0->queues[6].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[6].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler45);
 
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler45(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 25) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x2000000;
+        arg0->queues[7].count = 0;
+    }
+    count = arg0->queues[7].count;
+    if (count < 4) {
+        arg0->queues[7].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[7].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", seqCmdHandler46);
+
+#if 0
+// NON_MATCHING: score 9 - regalloc: voice lands in a3 (target moves it to a2) and voice+queue offset is added at the end instead of in the count-test delay slot
+s32 seqCmdHandler46(struct UnkEffectVoice *arg0, u8 *arg1) {
+    struct UnkEffectEvent *ev;
+    u8 count;
+    u32 type;
+
+    if ((((arg0->unk24 >> 24) ^ 1) & 1) | (arg1[7] == 0)) {
+        arg0->unk24 |= 0x1000000;
+        arg0->queues[8].count = 0;
+    }
+    count = arg0->queues[8].count;
+    if (count < 4) {
+        arg0->queues[8].count = count + 1;
+        type = *(u32 *)arg1 >> 8;
+        switch (type & 0xFF) {
+            case 0x80:
+                type = 0x80;
+                break;
+            case 0x81:
+                type = 0x82;
+                break;
+            case 0x82:
+                type = 0xA0;
+                break;
+            case 0x83:
+                type = 0xA1;
+                break;
+            case 0x84:
+                type = 0x83;
+                break;
+            case 0x85:
+                type = 0x84;
+                break;
+        }
+        ev = &arg0->queues[8].events[count];
+        ev->type = type;
+        ev->value = *(u32 *)(arg1 + 4);
+        ev->amount = (*(s16 *)arg1 << 8) / 100;
+    }
+    return 0;
+}
+#endif
 
 struct UnkPlaybackVoice {
     u8 pad00[0x4E];
@@ -2819,29 +3406,6 @@ void setMusyXVoiceTickGate(u8 arg0) {
     D_main_bss_801483C8 = arg0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchAudioCommand);
-
-void playSimpleAudioCmd(u8 arg0, u16 arg1, u8 arg2) {
-    if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        dispatchAudioCommand(arg0, arg1, arg2, 0U, 0U);
-        factor5MutexRelease();
-    }
-}
-
-void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
-    if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (arg2) {
-            dispatchAudioCommand(arg0, arg1, 0x15U, 0U, 0U);
-        }
-        if (arg3) {
-            dispatchAudioCommand(arg0, arg1, 0x16U, 0U, 0U);
-        }
-        factor5MutexRelease();
-    }
-}
-
 struct UnkAudioFader {
     u8 unk00;
     u8 unk01[0x27];
@@ -2865,6 +3429,93 @@ extern struct UnkFaderWordB D_main_bss_80141B18[];
 extern struct UnkFaderWordB D_main_bss_80141B1C[];
 extern struct UnkFaderWordB D_main_bss_80141B30[];
 extern struct UnkAudioFaderWord D_main_bss_80141B20[];
+
+extern struct UnkFaderWordB D_main_bss_80141B28[];
+extern struct UnkAudioFader D_main_bss_80141B2D[];
+
+/* Ramp A of one fader (the counterpart of setFaderRampEntry). Passing &time keeps it in a stack slot. */
+static inline void setFaderRampA(u32 idx, u8 vol, u32 *time, u16 dur) {
+    s32 step; // needed to match: the -1 store comes after the division
+
+    D_main_bss_80141B1C[idx].unk00 = vol << 16;
+    D_main_bss_80141B24[idx].unk00 = *time;
+    step = (D_main_bss_80141B1C[idx].unk00 - D_main_bss_80141B18[idx].unk00) / dur;
+    D_main_bss_80141B28[idx].unk00 = -1;
+    D_main_bss_80141B20[idx].unk00 = step;
+}
+
+void dispatchAudioCommand(u8 arg0, u16 arg1, u8 arg2, u8 arg3, s32 arg4) {
+    u32 i;
+    u32 time;
+    u8 type;
+
+    if (arg1 == 0) {
+        arg1++;
+    }
+    time = arg1 << 8;
+    switch (arg2) {
+        case 0xFF:
+            for (i = 0; i < 0x20; i++) {
+                if (D_main_bss_80141B2C[i].unk00 < 2) {
+                    setFaderRampA(i, arg0, &time, arg1);
+                }
+            }
+            break;
+        case 0xFC:
+            for (i = 0; i < 0x20; i++) {
+                if ((u32)(D_main_bss_80141B2C[i].unk00 - 2) < 2) {
+                    setFaderRampA(i, arg0, &time, arg1);
+                }
+            }
+            break;
+        case 0xFA:
+            type = 2;
+            goto setType;
+        case 0xFB:
+            type = 3;
+            goto setType;
+        case 0xFD:
+            type = 0;
+            goto setType;
+        case 0xFE:
+            type = 1;
+        setType:
+            for (i = 0; i < 0x20; i++) {
+                if (D_main_bss_80141B2C[i].unk00 == type) {
+                    setFaderRampA(i, arg0, &time, arg1);
+                }
+            }
+            break;
+        default:
+            D_main_bss_80141B1C[arg2].unk00 = arg0 << 16;
+            D_main_bss_80141B24[arg2].unk00 = time;
+            D_main_bss_80141B2D[arg2].unk00 = arg3;
+            D_main_bss_80141B28[arg2].unk00 = arg4;
+            D_main_bss_80141B20[arg2].unk00 = (D_main_bss_80141B1C[arg2].unk00 - D_main_bss_80141B18[arg2].unk00) / arg1;
+            break;
+    }
+}
+
+void playSimpleAudioCmd(u8 arg0, u16 arg1, u8 arg2) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        dispatchAudioCommand(arg0, arg1, arg2, 0U, 0U);
+        factor5MutexRelease();
+    }
+}
+
+void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        if (arg2) {
+            dispatchAudioCommand(arg0, arg1, 0x15U, 0U, 0U);
+        }
+        if (arg3) {
+            dispatchAudioCommand(arg0, arg1, 0x16U, 0U, 0U);
+        }
+        factor5MutexRelease();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", isAudioFaderRampActive);
 
