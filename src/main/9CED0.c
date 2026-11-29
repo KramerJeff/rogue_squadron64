@@ -17,10 +17,6 @@ void applyVoiceDelayFilter(s32, s16, s16, void *);
 
 void computeVoicePanCoefficients(s32 arg0, s16 *arg1, s32 arg2, s32 arg3);
 
-INCLUDE_ASM("asm/nonmatchings/main/9CED0", computeVoicePanCoefficients);
-
-#if 0
-// NON_MATCHING: score 48 - matches exactly with --cc 272; gcc 2.8.1 schedules the loads and the epilogue differently
 void computeVoicePanCoefficients(s32 arg0, s16 *arg1, s32 arg2, s32 arg3) {
     VoicePanState *st = (VoicePanState *)arg0;
     const VoicePanBlock *in = (const VoicePanBlock *)arg1;
@@ -38,12 +34,7 @@ void computeVoicePanCoefficients(s32 arg0, s16 *arg1, s32 arg2, s32 arg3) {
     renderVoiceAudioBlock(arg0, arg2, arg3);
     st->cur ^= 1;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/9CED0", updateVoiceChannelParams);
-
-#if 0
-// NON_MATCHING: score 24 - matches exactly with --cc 272; gcc 2.8.1 differs in saved registers, call delay slots and epilogue
 inline void updateVoiceChannelParams(s32 arg0, s16 *arg1, s16 *arg2, s16 *arg3, s16 *arg4, s16 *arg5, u8 *arg6, s32 arg7) {
     u8 buf[0x50];
     s32 i;
@@ -54,12 +45,7 @@ inline void updateVoiceChannelParams(s32 arg0, s16 *arg1, s16 *arg2, s16 *arg3, 
     }
     computeVoicePanCoefficients(arg0, arg1, arg0, arg7);
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/9CED0", updateVoiceChannelParamsLarge);
-
-#if 0
-// NON_MATCHING: score 244 - matches exactly with --cc 272 when updateVoiceChannelParams above is also enabled (it is inlined here)
 s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
     s16 LARc[8], Nc[4], Mc[4], bc[4], xmaxc[4], xmc[13 * 4];
     u8 *p;
@@ -95,7 +81,6 @@ s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
     updateVoiceChannelParams(S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, s);
     return 0;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/9CED0", decodeAndFillVoiceBlock);
 
