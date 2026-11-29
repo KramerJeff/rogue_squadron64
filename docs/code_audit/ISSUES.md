@@ -43,7 +43,6 @@ done.
 | U5 | `tryPlaySpatialSoundWithGates`, `src/mission_overlay/0AEFF0.c:1125` | `scale` is set by a `switch` on `unk0B4` that covers 0 to 8 only, then used at `:1171-1179`. | Possible: only for a value above 8. |
 | U6 | `decodeRdpFormatFlags` and `decodeRdpSizeFlags`, `src/main/1EE30.c` (about `:200-316`) | `ret` is unset for a format or size the `switch` does not list, then flag bits are OR-ed into it and it is returned. | Possible: only for unlisted values. |
 | U7 | `src/main/67690.c:476-478` | `getVoicePlaybackProgressByKey` (`9BB60.c:377`) returns early without writing `*out`; the caller then uses `total`. | Possible: the caller first checks that the speech slot is active. |
-| U8 | `src/main/9BB60.c:697` | `if (w \|\| avail)` reads two locals that can be unset. Both branches return `n`. | **Already fixed on `origin/master`** by commit `6752ab0` (not on the audited branch). Merge it; do not redo it. |
 
 ## 2. Reads and writes outside an object
 
