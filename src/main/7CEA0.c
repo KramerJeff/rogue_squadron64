@@ -66,7 +66,9 @@ void lookupHmtTextureByName(void *, char *, s32, u8 *, void *, s32);
 void setObjectSubstructF10IfReady(void *, f32, s32);
 u8 stepAndTickProgressChannel(void *, u8 *, f32, s32, f32 *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 struct TexEffTmpl_7CEA0 {
     u8 pad00[0x60];
@@ -196,7 +198,7 @@ s32 npcTexturedEffectUpdate(struct NpcTexEffectOwner *arg0) {
                                  D_main_800A0D9C[ctx->unkA4].unk24, t0);
         triggerCueWithSlotEffect(ctx->unk38, 2, buf1, D_main_800A0D9C[ctx->unkA4].unk18, 0,
                                  D_main_800A0D9C[ctx->unkA4].unk24, t1);
-        play3DSoundEvent(0, ctx, ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->unk98 = 0;
     }
     return 0;
@@ -219,7 +221,7 @@ s32 npcTexturedEffectUpdateVariant(struct NpcTexEffectOwner *arg0) {
                                  D_main_800A0D9C[ctx->unkA4].unk24, t0);
         triggerCueWithSlotEffect(ctx->unk38, 2, buf1, D_main_800A0D9C[ctx->unkA4].unk18, 0,
                                  D_main_800A0D9C[ctx->unkA4].unk24, t1);
-        play3DSoundEvent(0, ctx, ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->unk98 = 0;
     }
     return 0;
@@ -239,7 +241,7 @@ s32 npcTexturedEffectUpdateConditional(struct NpcTexEffectOwner *arg0, s32 arg1)
     if (stepAndTickProgressChannel(ctx->unk38, buf, 0.5f, 0, &t) == 1) {
         triggerCueWithSlotEffect(ctx->unk38, 2, buf, D_main_800A0D9C[ctx->unkA4].unk18, 0,
                                  D_main_800A0D9C[ctx->unkA4].unk24, t);
-        play3DSoundEvent(0, ctx, ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->unk98 = 0;
     }
     return 0;
@@ -259,7 +261,7 @@ s32 npcTexturedEffectUpdateConditionalAlt(struct NpcTexEffectOwner *arg0, s32 ar
     if (stepAndTickProgressChannel(ctx->unk38, buf, 0.5f, 0, &t) == 1) {
         triggerCueWithSlotEffect(ctx->unk38, 2, buf, D_main_800A0D9C[ctx->unkA4].unk18, 0,
                                  D_main_800A0D9C[ctx->unkA4].unk24, t);
-        play3DSoundEvent(0, ctx, ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->unk98 = 0;
     }
     return 0;
@@ -357,7 +359,7 @@ s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
         ev.unk18 = ctx->unk34->unkB8;
         slotDispatcherIter(slot, 0xA, &ev);
     }
-    play3DSoundEvent(0, ctx, ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
     if (--ctx->unkA0 == 0) {
         done = 1;
     }
@@ -480,7 +482,7 @@ struct WalkerObj_7CEA0 {
     u16 unk198;
 };
 
-void zmemcpy(void *, void *, u32);
+void zmemcpy(u8 *, u8 *, u32);
 
 struct DatEmitterTmpl_7CEA0 {
     u8 pad00[0x28];
@@ -601,7 +603,7 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
             arg0->unk1B6[(s16)arg0->unk1B4++] = slot;
         }
     }
-    zmemcpy(sh.unk34, arg0->unk34->unkBC, 0x10);
+    zmemcpy((u8 *)sh.unk34, (u8 *)arg0->unk34->unkBC, 0x10);
     sh.unk30 = arg0->unk34->unk28;
     sh.unk44 = arg0->unk38->unk198;
     lookupHmtTextureByName(arg0->unk30, "shld", 0, sh.unk00, 0, 0);
@@ -1071,12 +1073,12 @@ struct WalkerEvent_7CEA0 {
     s32 unk8;
 };
 
-void zmemcpy(void *, void *, u32);
+void zmemcpy(u8 *, u8 *, u32);
 void destroyNpcSlotByIndex(u16);
 s32 slotDispatcherIter(u16, s32, void *);
 
 static inline void walkerStepSound(struct WalkerCtx_7CEA0 *a, s32 id) {
-    play3DSoundEvent(0, a, a->unk24, 25.0f, 0.8f, 0, id, 0x7F, 0x64);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)a, (struct Unk3DVecCopy *)a->unk24, 25.0f, 0.8f, 0, id, 0x7F, 0x64);
 }
 
 void npcWalkerUpdate(struct WalkerCtx_7CEA0 *arg0, f32 arg1) {
@@ -1084,7 +1086,7 @@ void npcWalkerUpdate(struct WalkerCtx_7CEA0 *arg0, f32 arg1) {
     s32 i;
     f32 g;
 
-    zmemcpy(arg0, arg0->unk1F8, 0x30);
+    zmemcpy((u8 *)arg0, (u8 *)arg0->unk1F8, 0x30);
     arg0->unk24[1] += arg1 * 0.7f;
     arg0->unk00[0] += arg0->unk24[0] * arg1;
     arg0->unk00[1] += arg0->unk24[1] * arg1;
@@ -1116,7 +1118,7 @@ void npcWalkerUpdate(struct WalkerCtx_7CEA0 *arg0, f32 arg1) {
         walkerStepSound(arg0, 0x75);
         walkerStepSound(arg0, 0x77);
     }
-    zmemcpy(arg0->unk1F8, arg0, 0x30);
+    zmemcpy((u8 *)arg0->unk1F8, (u8 *)arg0, 0x30);
 }
 
 struct OrientedEffectFrame {
@@ -1755,12 +1757,12 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                 if (obj->timer <= 0.0f) {
                     if (--obj->count <= 0) {
                         spawnNpcType0xAFromTemplate((f32 *)obj, obj->radius * 5.0f);
-                        play3DSoundEvent(0, obj, (f32 *)&obj->vel, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
                         destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
                         return 1;
                     }
                     obj->timer = (s16)((s16)rand() % 3) * 0.033333335f;
-                    play3DSoundEvent(0, obj, (f32 *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                     tmp.pos[0] = obj->pos.x + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
                     tmp.pos[1] = obj->pos.y - fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f)));
                     tmp.pos[2] = obj->pos.z + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
@@ -1820,7 +1822,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
             u8 *hit = arg2;
             if (getNpcCurrentHealth(obj->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(arg2);
-                play3DSoundEvent(0, obj, (f32 *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                 if (dealDamageToNpc(obj->obj, *(u16 *)(arg2 + 6)) <= 0) {
                     obj->state = 1;
                     obj->count = 3;
@@ -2069,7 +2071,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                 spawnOrientedNpc(2, (f32 *)s, 0, 0, s->unk3C * 25.0f, s->unk3C * 30.0f, 1.0f, 1.0f);
                 spawnOrientedNpc(3, (f32 *)s, 0, 0, s->unk3C * 22.0f, s->unk3C * 34.0f, 1.0f, 0.8f);
                 spawnNpcType0xAFromTemplate((f32 *)s, s->unk38 * 4.0f);
-                play3DSoundEvent(0, s, s->tex.unk24, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.unk24, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
                 destroyNpcSlotByIndex(arg0->unk16);
                 return 1;
             }
@@ -2086,7 +2088,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
             msg = arg2;
             if (msg->unk04 != 7 || getNpcCurrentHealth(s->unk34) >= 0) {
                 extrapolateNpcPositionForCurrentMode(msg);
-                play3DSoundEvent(0, s, s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 if (dealDamageToNpc(s->unk34, msg->unk06) <= 0) {
                     s->unk7C = 1;
                     unregisterAndFreeNpcSlot(s->unk78, arg0);
@@ -2237,7 +2239,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             if (((struct VortexKill_7CEA0 *)arg2)->unk08 != 0) {
                 spawnRandomScaleColoredEffectAltVariant(((struct VortexKill_7CEA0 *)arg2)->unk08, 0.4f);
             }
-            play3DSoundEvent(0, s, s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
             if (((struct VortexKill_7CEA0 *)arg2)->unk00 != 0xFFFF) {
                 destroyNpcSlotByIndex(((struct VortexKill_7CEA0 *)arg2)->unk00);
             }

@@ -6,6 +6,7 @@
 #include "main/192E0.h"
 #include "main/1D000.h"
 #include "main/3F160.h"
+#include "mission_overlay/0C70B0.h"
 
 void *findNamedEntryInCurrentObject(char *arg0);
 void findHudElementExtremes(void *, void *, s32);
@@ -86,15 +87,15 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", tickHangarDisplayItemAnim
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", hangarVehicleDisplayNpcHandler);
 
-void applyNpcPositionDrift(u8 *obj, f32 *dir) {
-    f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[*(s32 *)(obj + 0xB8)].inner.unk28A)->unk04;
+void applyNpcPositionDrift(struct inner_player_struct *player, f32 *dir, f32 scale) {
+    f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->unk04;
 
-    if (vec3Dot(dir, (f32 *)(obj + 0x10)) > 0.0f) {
+    if (vec3Dot(dir, &player->unk010) > 0.0f) {
         npc[2] -= 0.005f;
     } else {
         npc[2] += 0.005f;
     }
-    if ((dir[1] > 0.0f && *(f32 *)(obj + 0x20) > 0.0f) || (dir[1] < 0.0f && *(f32 *)(obj + 0x20) < 0.0f)) {
+    if ((dir[1] > 0.0f && player->unk020 > 0.0f) || (dir[1] < 0.0f && player->unk020 < 0.0f)) {
         npc[3] += 0.005f;
     } else {
         npc[3] -= 0.005f;

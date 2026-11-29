@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 
 #include "PR/ultratypes.h"
 
@@ -76,7 +77,6 @@ void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
 void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
 u8 tickProgressChannel(void *, u8 *, s32, f32 *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
 s32 setNpcHealth(void *, s32 *, struct CraftTmpl *);
 void setObjectDetailLevel(void *, s32);
 struct UnkActorMotion;
@@ -157,7 +157,7 @@ s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0) {
                                      D_mission_overlay_8010AFB0[actor->unk99].val[0], progress0);
             triggerCueWithSlotEffect(actor->unk38, 2, buf1, D_mission_overlay_8010AFB0[actor->unk99].pos[0], 0,
                                      D_mission_overlay_8010AFB0[actor->unk99].val[0], progress1);
-            play3DSoundEvent(0, actor, actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
         }
     }
     return 0;
@@ -180,7 +180,7 @@ s32 playAttachmentMaterialSoundSimpleB(struct CraftOwner *arg0) {
         actor->unkA4[1] = 0.0f;
         triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010AFBC[actor->unk99].pos, 1,
                                  ((f32 *)D_mission_overlay_8010AFBC)[actor->unk99 * 8 + 4], progress);
-        play3DSoundEvent(0, actor, actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
@@ -208,7 +208,7 @@ s32 playDualTextureAttachmentCueC(struct CraftOwner *arg0) {
                                      D_mission_overlay_8010AFB0[actor->unk99].val[0], progress0);
             triggerCueWithSlotEffect(actor->unk38, 2, buf1, D_mission_overlay_8010AFB0[actor->unk99].pos[1], 0,
                                      D_mission_overlay_8010AFB0[actor->unk99].val[1], progress1);
-            play3DSoundEvent(0, actor, actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
         }
     }
     return 0;
@@ -586,10 +586,10 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         spawnByteAnimDebrisDefault(actor);
         switch (actor->unk99) {
         case 0:
-            play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
         n = (s16)((s16)rand() % 3) + 4;
@@ -619,10 +619,10 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         spawnByteAnimDebrisDefault(actor);
         switch (actor->unk99) {
         case 0:
-            play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 0.75f, s * 1.2f, 1.0f, 0.6f);

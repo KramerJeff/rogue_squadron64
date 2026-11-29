@@ -473,7 +473,9 @@ s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
         return -1;
     }
     if (arg0 != NULL) {
-        *arg0 = total - getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
+        f32 progress = getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
+
+        *arg0 = total - progress;
     }
     return D_main_bss_80139C74;
 }

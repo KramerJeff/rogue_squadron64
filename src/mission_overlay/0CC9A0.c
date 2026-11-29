@@ -167,7 +167,9 @@ void setObjectSubstructF10IfReady(void *, f32, s32);
 u8 tickProgressChannel(void *, u8 *, s32, s32);
 s16 getObjectNpcTypeId(void *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1) {
     struct UnkSpawnActor *actor = arg0->unk4;
@@ -189,7 +191,7 @@ s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1) {
         event.unk10 = 10.0f;
         slotDispatcherIter(triggerCueWithSlotEffect(actor->unk38, 5, buf, D_mission_overlay_8010A624, hit, 10.0f, -1.0f),
                            0xA, (UNIDENTIFIED_TYPE *)&event);
-        play3DSoundEvent(0, actor, actor->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
@@ -436,7 +438,7 @@ void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     t = actor->unk84 * actor->unk88;
     actor->unk88 = 0.1012200043f / actor->unk54;
     actor->unk84 = 1.0f / t;
-    play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.8f, 0, 0x60, 0x7F, 0x7F);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.8f, 0, 0x60, 0x7F, 0x7F);
     actor->unk6D = 0;
     initActorRenderDescriptorWithNpcVelocity(actor->unk38, actor->unk34);
     ten = 10.0f;
@@ -551,7 +553,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         spawnEffectNpcWithRampedScale(&pos, 0xFFFF, s * 10.0f, s * 30.0f, 0.5f);
         spawnNpcType0xAFromTemplate(&pos, actor->unk50 * 4.0f);
         spawnByteAnimDebrisDefault(actor);
-        play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         if (D_main_bss_80130B63 != 0) {
             n = 80;
         spawn:
@@ -591,7 +593,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
         pos = *(struct AtAtVec3 *)tex.pos;
         s = actor->unk54 * 23.7107296f;
-        play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         i = 0;
         pos.y -= 0.5f;
         spawnNpcType0xAFromTemplate(&pos, s * 3.0f);

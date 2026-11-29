@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/02420.h"
 
 #include "secondary_weapons.h"
 #include "crafts.h"

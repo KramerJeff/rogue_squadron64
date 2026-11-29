@@ -14,3 +14,24 @@ Matched `triggerFalconEngineEffect` (92), `spawnFalconEngineParticles` (138), `p
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+`D_main_bss_80137DBC` is gone from the C: every use is now `gPlayers[i].inner` with the real `struct inner_player_struct` (the local views of it are deleted), and the store that indexed before the array is `gPlayers[i].unk002`. The only differences left are relocation names (same address).
+
+`reloc_addrs.txt` lines needed (check_func shows a name-only DIFF until they are added):
+
+```
+rom:0xBB628 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBB644 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC21C reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC238 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC4E8 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC4EC reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC64C reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC650 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC6B8 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC6BC reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC740 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC744 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0xBC788 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
+rom:0xBC78C reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+```

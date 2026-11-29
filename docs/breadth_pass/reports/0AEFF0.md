@@ -127,3 +127,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+`include/player.h` now types 0x178-0x1BF (`unk180` is a union of `u32 word` / `u16 flags`, plus `unk184`, `unk18C`, `unk198[3]`, `unk1BC`); the `INNER_*` cast macros and `u32 unk178[]` casts are gone. `applyNpcPositionDrift` is now defined with the 3 parameters this file passes (the third is unused), declared in `mission_overlay/0C70B0.h`. Object match.
+
+Not changed (C before 9543262): in `tryPlaySpatialSoundWithGates`, `scale` is unset if `unk0B4 > 8`. All craft ids 0-8 are listed, so valid inputs do not reach it. The target's jump-table range check skips the assignment; adding `default:` to the first case scores 1.

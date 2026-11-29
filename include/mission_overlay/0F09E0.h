@@ -18,6 +18,8 @@ struct UnkActorMotion;
 void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
 void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 void applyToObjectSubstructByFlag(u8 *, f32, f32, s32);
+struct UnkAnimSubFull;
+void initAnimSubstructFromParams(struct UnkAnimSubFull *, f32, f32, f32, f32, void *, f32, f32, f32);
 struct UnkEffectIntensity;
 s32  setEffectIntensity(struct UnkEffectIntensity *, f32);
 

@@ -414,7 +414,8 @@ void destroyNpcSlotChain(u16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
 
-/* Message passed to spawnChildNpcWithTransform. Each variant fills only some fields; the rest are left as stack garbage. */
+/* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
+ * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */
 struct InheritedSpawnMsg {
     s16 type;       /* 0x00 */
     s16 parentSlot; /* 0x02 */
@@ -458,6 +459,12 @@ static inline u16 spawnNpcOfTypeInline(npc_update arg0, void *arg1, u32 arg2, u8
     return temp_s0->unk16;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantA);
+
+#if 0
+// NON_MATCHING: score 3 - extra stores that initialise the msg fields the original leaves unset
+/* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
+ * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantA(s16 arg0, s32 arg1) {
     struct InheritedSpawnMsg msg;
     f32 dt;
@@ -467,6 +474,8 @@ u16 spawnInheritedNpcVariantA(s16 arg0, s32 arg1) {
     msg.type = 2;
     msg.unk08 = arg1;
     msg.unk14 = 0;
+    msg.unk0C = 0;
+    msg.unk10 = 0;
     msg.unk04 = NULL;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
     if (ret != 0xFFFF) {
@@ -475,7 +484,14 @@ u16 spawnInheritedNpcVariantA(s16 arg0, s32 arg1) {
     }
     return ret;
 }
+#endif
 
+INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantB);
+
+#if 0
+// NON_MATCHING: score 4 - extra stores that initialise the msg fields the original leaves unset
+/* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
+ * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
     struct InheritedSpawnMsg msg;
     f32 dt;
@@ -485,6 +501,9 @@ u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
     msg.type = 0;
     msg.unk04 = (void *)arg1;
     msg.unk14 = 0;
+    msg.unk08 = 0;
+    msg.unk0C = 0;
+    msg.unk10 = 0;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
     if (ret != 0xFFFF) {
         dt = 0.033333335f;
@@ -492,6 +511,7 @@ u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
     }
     return ret;
 }
+#endif
 
 u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     struct InheritedSpawnMsg msg;

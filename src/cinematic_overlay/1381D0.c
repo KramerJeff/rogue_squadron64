@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "common_types.h"
 
 #include "PR/os.h"
@@ -1288,7 +1289,6 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
 
 extern struct CinematicVec3 D_cinematic_overlay_800B1A40;
 extern u8 D_cinematic_overlay_800B1A50[];
-s32 play3DSoundEvent(void *, f32 *, u8 *, f32, f32, s32, s32, s32, s32);
 s32 play3DSoundEventVariant(void *, f32 *, u8 *, f32, f32, s32, s32, s32, s32, s32);
 s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
 
@@ -1307,31 +1307,31 @@ void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
         gCutsceneEntries[i].unk0BC[0x44] = 0;
         switch (gCutsceneEntries[i].unk002) {
             case 0:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 15, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 15, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 4:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.0f, 15, 19, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.0f, 15, 19, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 1:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 18, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 18, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 2:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.5f, 15, 14, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.5f, 15, 14, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 3:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 17, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 17, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 5:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 12.0f, 0.6f, 15, 46, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 12.0f, 0.6f, 15, 46, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 6:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.7f, 15, 111, 90, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.7f, 15, 111, 90, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 110;
                 break;
             case 7:

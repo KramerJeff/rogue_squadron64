@@ -80,7 +80,9 @@ f32 normalize_vector(f32 *);
 extern void generatePerpEmitDirectionWithJitter(s32, void *, s32);
 extern u8 tickProgressChannel(s32, void *, s32, f32 *);
 extern void triggerCueWithSlotEffect(s32, s32, void *, void *, s32, f32, f32);
-extern void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 s32 spawnProbeDroidGroundImpactEffect(void *arg0) {
     f32 up[3] = { 0.0f, 1.0f, 0.0f };
@@ -110,7 +112,7 @@ s32 spawnProbeDroidGroundImpactEffect(void *arg0) {
     r = tickProgressChannel(probe->obj, &frame, 0, &spB8);
     if (r == 1) {
         triggerCueWithSlotEffect(probe->obj, 3, &frame, 0, r, 10.0f, spB8);
-        play3DSoundEvent(0, probe, &probe->vel, 20.0f, 0.5f, 0, 0x1D, 0x73, 0);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 20.0f, 0.5f, 0, 0x1D, 0x73, 0);
     }
     return 0;
 }
@@ -464,7 +466,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                     sp28.v.y = p[1] - probe->pos.y;
                     sp28.v.z = p[2] - probe->pos.z;
                     if (vec3Length(&sp28.v.x) <= 10.0f) {
-                        play3DSoundEvent(0, probe, &probe->vel, 10.0f, 0.2f, 0, 0x1C, 0x78, 0x50);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 10.0f, 0.2f, 0, 0x1C, 0x78, 0x50);
                     }
                 }
             }
@@ -499,7 +501,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             }
             spawnNpcType0xAFromTemplate(probe, probe->radius * 4.0f);
             spawnByteAnimDebrisDefault(probe);
-            play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
         case 5:
@@ -518,7 +520,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             }
             spawnWaterSprayDebrisAndBurst(probe, 0.05f, 0.8f, 0.8f, 1.0f, 1.0f);
             spawnByteAnimDebrisDefault(probe);
-            play3DSoundEvent(0, probe, &probe->vel, 20.0f, 0.4f, 0, 0x73, 0x7D, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 20.0f, 0.4f, 0, 0x73, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
         }
@@ -572,7 +574,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 normalize_vector(probe->axis);
                 probe->spin = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
                 spawnNpcType0xAFromTemplate(probe, 0.5f);
-                play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
                 {
                     s32 *h = (s32 *)(D_main_bss_80137CE4 * 4 + (s32)probe->rec);
                     if (h[0x6C / 4] > 0) {
@@ -605,7 +607,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         m = arg2;
         if (getNpcCurrentHealth(probe->obj) > 0) {
             extrapolateNpcPositionForCurrentMode(m);
-            play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(m + 6)) <= 0) {
                 if (*(u8 **)(m + 8) != NULL) {
                     probe->vel.x = *(f32 *)(*(u8 **)(m + 8) + 0xC) * 1.5f;
@@ -638,24 +640,24 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                         probe->vel.y *= 1.5f;
                         probe->vel.z *= 1.5f;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         break;
                     case 2:
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         spawnDestructionEffectBurst(probe, *(u16 *)(arg0 + 0x16), 1.5f, 0.7f, 1.2f, 1.0f);
                         break;
                     case 3:
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         spawnDirectionalDebrisBurst(probe, *(u16 *)(arg0 + 0x16), 1.5f, 0.4f, 1.2f, 1.0f);
                         break;
                     }
                 } else {
                     probe->state = 2;
-                    play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                 }
                 unregisterAndFreeNpcSlot(probe->slot8C, arg0);
                 unregisterAndFreeNpcSlot(probe->slot92, arg0);

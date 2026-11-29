@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "PR/ultratypes.h"
 #include "main/1D000.h"
 #include "main/56F50.h"
@@ -54,7 +55,6 @@ void lookupHmtTextureByName(s32, char *, s32, void *, void *, s32);
 void generatePerpEmitDirectionWithJitter(s32, void *, s32);
 u8 tickProgressChannel(s32, void *, s32, f32 *);
 s32 triggerCueWithSlotEffect(s32, s32, void *, void *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 s32 getObjectMeshTransformOrLocal();
 s16 getObjectNpcTypeId(s32);
 s32 slotDispatcherIter(u16, s32, void *);
@@ -131,7 +131,7 @@ s32 playNpcStateChangeEffect(u8 *arg0) {
             triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
             triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
             *(s32 *)(npc + 0x7C) = 0;
-            play3DSoundEvent(0, npc, npc + 0x24, 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         }
     }
     return 0;
@@ -174,7 +174,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         }
         triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
         triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
-        play3DSoundEvent(0, npc, npc + 0x24, 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
         if (*(f32 *)(getObjectMeshTransformOrLocal(*(s32 *)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
@@ -229,7 +229,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
             }
         }
         if ((u16)idA != 0xFFFF || (u16)idB != 0xFFFF) {
-            play3DSoundEvent(0, npc, npc + 0x24, 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
         }
     }
     return 0;
@@ -300,7 +300,7 @@ s32 playNpcAmbientEffect(u8 *arg0) {
     state = tickProgressChannel(*(s32 *)(npc + 0x38), emit, 0, &progress);
     if (state == 1) {
         triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0, emit, D_mission_overlay_8010A5AC, state, 10.0f, progress);
-        play3DSoundEvent(0, npc, npc + 0x24, 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
     }
     return 0;
 }

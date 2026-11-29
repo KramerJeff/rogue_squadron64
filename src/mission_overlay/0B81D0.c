@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "player.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B81D0", D_mission_overlay_800A5B20);
 
@@ -16,15 +17,6 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B81D0", spawnTexturedExplosionBur
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B81D0", playerYwingUpdate);
 
 typedef struct {
-    s32 unk0;
-    u8 pad4[0xB2];
-    u16 unkB6;
-    u8 padB8[0xB4];
-    f32 unk16C;
-    u8 pad170[0x130];
-} EffectCueSrc;
-
-typedef struct {
     u8 pad0[4];
     struct {
         u8 pad0[4];
@@ -37,7 +29,6 @@ typedef struct {
     f32 x, y, z;
 } EffectCueVec;
 
-extern EffectCueSrc D_main_bss_80137DBC[];
 extern EffectCueMeta D_main_bss_80138D18[];
 extern char D_mission_overlay_800A5B9C[];
 extern u8 D_mission_overlay_801098B0[];
@@ -53,16 +44,16 @@ void emitTexturedEffectCue(s32 *arg0, s32 arg1, EffectCueVec *arg2) {
         u8 pad[0x20];
     } sp20;
     s32 s2;
-    EffectCueSrc *s1;
+    struct inner_player_struct *s1;
     char *name = D_mission_overlay_800A5B9C;
 
     s2 = arg1 & 1;
-    s1 = &D_main_bss_80137DBC[*arg0];
-    lookupHmtTextureByName(s1->unk0, name, s2, &sp20.v, 0, 0);
+    s1 = &gPlayers[*arg0].inner;
+    lookupHmtTextureByName((s32)s1->object, name, s2, &sp20.v, 0, 0);
     if (D_main_bss_80138D18[*arg0].unk4->unk4 == 3) {
         accumulateVectorInObjectFrame(&sp20.v, &D_mission_overlay_801098E4[s2], s1);
     }
-    dispatchCueByCategory(0, s1->unkB6, &sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->unk16C);
+    dispatchCueByCategory(0, s1->unk0B6, &sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
     *arg2 = sp20.v;
 }
 

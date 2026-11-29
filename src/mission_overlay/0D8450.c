@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/02420.h"
 #include "mission_overlay/0F09E0.h"
 #include "mission_overlay/0F3E90.h"
 
@@ -99,7 +100,9 @@ extern char D_mission_overlay_800A7820[];
 extern char D_mission_overlay_800A7824[];
 void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
 u8 npcWingmanStateEffectShared(void *, u8 *, f32, u8);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 s32 npcWingmanState0(void *arg0) {
     u8 sp28[0x30];
@@ -138,9 +141,9 @@ s32 npcWingmanState0(void *arg0) {
         r = npcWingmanStateEffectShared(npc, sp28, 0.0f, npc[0x53]) & 0xFF;
         if (r == 1) {
             if (npc[0x53] == r) {
-                play3DSoundEvent(0, npc, (f32 *)(npc + 0x24), 20.0f, 0.2f, 0, 0x34, 0x78, 0x3C);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 20.0f, 0.2f, 0, 0x34, 0x78, 0x3C);
             } else {
-                play3DSoundEvent(0, npc, (f32 *)(npc + 0x24), 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
             }
         }
     }
@@ -538,7 +541,6 @@ struct D_80130BB8_type;
 u16 spawnNpcOfType(s32 (*)(struct D_80130BB8_type *, u16, void *), void *, u32, u8);
 s32 allocateAndInitCraftNpcContext(f32, f32, s32);
 void factor5RemoveListNode(void *);
-void rs_free(s32);
 void initActorRenderDescriptorIfUninit(s32, s32, void *, s32, void *);
 void clearPendingAndDestroyChildNpc(void *);
 void releaseMeshAsset(void *);
@@ -704,7 +706,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             }
         }
         if (s0->ctx != 0) {
-            rs_free(s0->ctx);
+            rs_free((void *)s0->ctx);
         }
         initActorRenderDescriptorIfUninit(s0->obj, 0, s0->rec, 0, s0->rec + 0x70);
         clearPendingAndDestroyChildNpc(&s0->obj);
@@ -782,7 +784,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             }
         }
         s0->fF4 = 1;
-        play3DSoundEvent(0, s0, s0->vel, 14.0f, 0.4f, 0, 0x3E, 0x7E, 0x5A);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 14.0f, 0.4f, 0, 0x3E, 0x7E, 0x5A);
         return 1;
     case 5:
         {
@@ -790,7 +792,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
         if (getNpcCurrentHealth(s0->obj) > 0) {
             extrapolateNpcPositionForCurrentMode(arg2);
             if (s0->fF4 == 0) {
-                play3DSoundEvent(0, s0, s0->vel, 14.0f, 0.4f, 0, 0x1B, 0x7E, 0x5A);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 14.0f, 0.4f, 0, 0x1B, 0x7E, 0x5A);
             }
             s0->fF4 = 0;
             if (*(u16 *)arg2 != 0xFFFF && *(u16 *)(arg2 + 2) != (u16)getPlayerField2(0)) {
@@ -837,10 +839,10 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             if (*(s32 *)arg2 == 2 && s0->type == 0) {
                 if ((s32)*(f32 *)(arg2 + 4) == 0) {
                     s0->fEC = -1.0f;
-                    play3DSoundEvent(0, s0, s0->vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
                 } else {
                     s0->fEC = 1.0f;
-                    play3DSoundEvent(0, s0, s0->vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
                 }
             }
             return 1;
@@ -918,7 +920,7 @@ s32 npcWingmanState2(struct UnkWingmanOwner *arg0) {
     ctx->unk5E ^= 1;
     lookupHmtTextureByName(ctx->unk30, name, 0, buf, 0, 0);
     if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
-        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
     }
     return 0;
 }
@@ -943,7 +945,7 @@ s32 npcWingmanState3(struct UnkWingmanOwner *arg0) {
     ctx->unk5E ^= 1;
     lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
     if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
-        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
     }
     return 0;
 }
@@ -960,7 +962,7 @@ s32 npcWingmanState4(struct UnkWingmanOwner *arg0) {
     lookupHmtTextureByName(ctx->unk30, D_mission_overlay_800A7848, 1, buf, 0, 0);
     hit |= npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
     if (hit == 1) {
-        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
     }
     return 0;
 }
@@ -987,7 +989,7 @@ s32 npcWingmanState5(struct UnkWingmanOwner *arg0) {
     lookupHmtTextureByName(ctx->unk30, name, 1, buf, 0, 0);
     hit |= npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53);
     if (hit == 1) {
-        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     }
     return 0;
 }
@@ -1014,7 +1016,7 @@ s32 npcWingmanState6(struct UnkWingmanOwner *arg0) {
     ctx->unk5E ^= 1;
     lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
     if (npcWingmanStateEffectShared(ctx, buf, 0.0f, ctx->unk53) == 1) {
-        play3DSoundEvent(0, ctx, ctx->unk24, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
     }
     return 0;
 }
@@ -1124,7 +1126,7 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
                 msg.kind = 6;
                 msg.val = *(f32 *)(arg0 + 0xB4);
                 slotDispatcherIter(h, 0xA, &msg);
-                play3DSoundEvent(0, arg0, (f32 *)(arg0 + 0x24), 14.0f, 0.8f, 0, 0x30, 0x6E, 0x3C);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)(arg0 + 0x24), 14.0f, 0.8f, 0, 0x30, 0x6E, 0x3C);
                 if (--*(s16 *)(arg0 + 0xB8) > 0) {
                     return;
                 }
@@ -1366,7 +1368,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             factor5RemoveListNode(s1->audio);
         }
         if (s1->ctx != 0) {
-            rs_free(s1->ctx);
+            rs_free((void *)s1->ctx);
         }
         clearPendingAndDestroyChildNpc(&s1->obj);
         releaseMeshAsset(s1->mesh);
@@ -1403,7 +1405,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             spawnOrientedEffectIfBudgetOk(s1, 0, 0, 1.0f, 1.0f);
             spawnNpcType0xAFromTemplate(s1, s1->radius * 4.0f);
             spawnByteAnimDebrisDefault(s1);
-            play3DSoundEvent(0, s1, s1->vel, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
         case 5:
         destroy:
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
@@ -1424,7 +1426,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             }
             spawnWaterSprayDebrisAndBurst(s1, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
             spawnByteAnimDebrisDefault(s1);
-            play3DSoundEvent(0, s1, s1->vel, 20.0f, 0.8f, 0, 0x73, 0x7F, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 20.0f, 0.8f, 0, 0x73, 0x7F, 0x50);
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
         }
@@ -1480,9 +1482,9 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         if (getNpcCurrentHealth(s1->obj) > 0) {
             extrapolateNpcPositionForCurrentMode(arg2);
             if (s1->kind != 4) {
-                play3DSoundEvent(0, s1, s1->vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x5A);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x5A);
             } else {
-                play3DSoundEvent(0, s1, s1->vel, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
             }
             if (getObjectDetailLevel(s1->obj) == 1 && D_main_bss_80130B39 == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);

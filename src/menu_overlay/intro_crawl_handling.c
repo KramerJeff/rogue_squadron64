@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "common_variables.h"
 
 #include "main/08120.h"
@@ -128,7 +129,6 @@ extern u8 D_menu_overlay_800D0020[];
 void playSimpleAudioCmd(u8, u16, u8);
 s32 findAudioChannelById(s32);
 s32 playSongById(s32, s32, s32, s32);
-void play3DSoundEvent(void *, void *, void *, f32, f32, s32, s32, s32, s32);
 void play3DSoundEventVariant(void *, void *, void *, f32, f32, s32, s32, s32, s32, s32);
 void register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, s32);
 
@@ -181,23 +181,23 @@ void runModelViewerSoundDemo(u8 craft) {
         }
         switch (name[0]) {
         case 'a':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.3f, 15, 15, 0, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x78;
             break;
         case 'x':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x78;
             break;
         case 's':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x5A;
             break;
         case 'v':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x64;
             break;
         case 'y':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x64;
             break;
         case 't':
@@ -205,11 +205,11 @@ void runModelViewerSoundDemo(u8 craft) {
             D_menu_overlay_800D0120[i].unk4C = 0x7F;
             break;
         case 'f':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x78;
             break;
         case 'k':
-            play3DSoundEvent(D_menu_overlay_800D0120[i].unk08, pos, vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
+            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
             D_menu_overlay_800D0120[i].unk4C = 0x6E;
             break;
         }

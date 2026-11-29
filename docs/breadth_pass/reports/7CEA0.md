@@ -144,3 +144,5 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+`play3DSoundEvent` is declared as defined in `main/98960.c` (header, or a matching local prototype where `main/98960.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `zmemcpy` has a matching prototype. Object match.

@@ -320,7 +320,8 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, void *arg1, void *arg2, f32 *a
         } else {
             rotateVec3ByQuat(sp40, d + 0x10, (f32 *)(s + 0x10));
         }
-        /* Only the x term is NULL-checked; y and z read arg1 either way (as in the target). */
+        /* Only the x term is NULL-checked, as in the target. The only caller (randomBurstNpcHandlerVariant)
+         * passes &s->f150, so arg1 is never NULL. */
         if (arg1 != 0) {
             *(f32 *)(s + 0x10) = *(f32 *)(s + 0x10) + ((f32 *)arg1)[0];
         }

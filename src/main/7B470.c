@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "common_types.h"
 
 #include "PR/gu.h"
@@ -163,10 +164,13 @@ extern u8 D_main_800A0D88[];
 extern void *D_main_bss_8013A970;
 
 u8 *walkMeshdef0List(s32);
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 s32 checkAndReturnByteFlagAsU8(void *, void *, void *, f32);
 void transformMeshVerticesForNpc(void *);
 
+INCLUDE_ASM("asm/nonmatchings/main/7B470", heavyAttachedAudioEmitterNpcHandler);
+
+#if 0
+// NON_MATCHING: score 99 - the original passes three unset matrix values on, which valid C cannot reproduce
 s32 heavyAttachedAudioEmitterNpcHandler(u8 *npc, u16 msg, u8 *arg) {
     Mat4x3 m28;
     Mat4x3 inv58;
@@ -219,7 +223,13 @@ s32 heavyAttachedAudioEmitterNpcHandler(u8 *npc, u16 msg, u8 *arg) {
         rel[0] = *(f32 *)(d + 8) - *(f32 *)(ctx + 0);
         rel[1] = *(f32 *)(d + 0xC) - *(f32 *)(ctx + 4);
         rel[2] = *(f32 *)(d + 0x10) - *(f32 *)(ctx + 8);
-        /* mm[9..11] is never written but is passed on as the position row below, as in the original */
+        /*
+         * Original bug: mm[9..11] is never written (sp+0xBC..0xC7), yet mat34CrossRowsAndCopyPos copies it into
+         * the position row of the matrix at d+0x148. Zeroed here; the intended value is not known.
+         */
+        mm[9] = 0.0f;
+        mm[10] = 0.0f;
+        mm[11] = 0.0f;
         transformVec3ByMat34(inv58, rel, &mm[0]);
         transformVec3ByMat34(inv58, (void *)(d + 0x14), &mm[3]);
         transformVec3ByMat34(inv58, (void *)(d + 0x20), &mm[6]);
@@ -297,7 +307,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(u8 *npc, u16 msg, u8 *arg) {
                     break;
                 }
                 spawnRandomScaleColoredEffectFromCaller(*(void **)(a + 8), 0.2f, 1.4f, col);
-                play3DSoundEvent(0, d + 8, d + 0x2C, 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)(d + 8), (struct Unk3DVecCopy *)(d + 0x2C), 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 base = d + 0x38;
                 for (i = 0; i < 4; i++) {
                     if (*(u16 *)(base + i * 0x3C + 0x28) == 0) {
@@ -351,6 +361,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(u8 *npc, u16 msg, u8 *arg) {
     }
     return 1;
 }
+#endif
 
 /* "shield_PAL" plus the garbage byte the target has in the string's alignment padding */
 const char D_main_8003D624[12] = "shield_PAL\0" "0";

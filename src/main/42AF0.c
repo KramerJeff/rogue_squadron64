@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/02420.h"
+#include "main/08510.h"
 
 #include "hmp.h"
 #include "levels.h"
@@ -828,7 +830,6 @@ struct CameraHolder {
     u8 *cam;
 };
 
-void clearStructPair2C30(void *);
 s32 getLevelCutsceneActorCallbackPrimary(void);
 s32 getLevelCutsceneActorCallbackSecondary(void);
 u8 isCameraTransitionIdle(void);
@@ -879,7 +880,7 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
             s->unk6C = 0;
             s->unk74 = 0;
             s->unk70 = 0;
-            clearStructPair2C30(&s->unk4C);
+            clearStructPair2C30((struct meshdef1 *)&s->unk4C);
             s->unkA8 = 0;
             s->unkAC = &s->unk4C;
             s->unkB0 = 0;
@@ -890,7 +891,7 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
             s->unkC8 = 0;
             s->unkD0 = 0;
             s->unkCC = 0;
-            clearStructPair2C30(&s->unkA8);
+            clearStructPair2C30((struct meshdef1 *)&s->unkA8);
             s->unk0C = 0;
             s->unk08 = 0;
             s->prev = NULL;

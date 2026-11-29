@@ -2,6 +2,7 @@
 
 #include "main/5FA70.h"
 #include "main/3F160.h"
+#include "main/192E0.h"
 
 f32 constMinusSinfApprox(f32);
 f32 vec3Dot(f32 *, f32 *);
@@ -88,11 +89,11 @@ typedef struct {
     TrailVec3 dir;           /* 0x0C */
     f32 range;               /* 0x18 */
     f32 width;               /* 0x1C */
-    s32 zero;                /* 0x20 */
+    f32 minRange;            /* 0x20 */
     TrailTargetTypes *types; /* 0x24 */
     u16 self;                /* 0x28 */
     s8 one;                  /* 0x2A */
-    u16 hits[7];             /* 0x2C */
+    u16 hits[32];            /* 0x2C: acquireNpcTargetsInAimCone writes up to 32 ids */
 } TrailAimQuery;
 
 typedef struct {
@@ -119,7 +120,6 @@ typedef struct {
 } TrailTargetQuery;
 
 extern s32 acquireNpcTargetsInAimCone(TrailAimQuery *);
-extern void zmemcpy(void *, void *, s32);
 extern s32 dispatchCueByCategory(s32, u16, TrailCue *, void *, s32, f32, f32);
 extern u8 D_main_8009ED60[];
 
@@ -139,7 +139,7 @@ static inline s32 findTrailPuffTargets(TrailPuffObj *obj, u16 *hits, TrailTarget
     query->aim.dir = obj->dir;
     query->aim.range = 35.0f;
     query->aim.width = 35.0f;
-    query->aim.zero = 0;
+    query->aim.minRange = 0.0f;
     query->aim.types = &query->types;
     query->aim.self = 0xFFFF;
     query->aim.one = 1;
@@ -151,7 +151,7 @@ static inline s32 findTrailPuffTargets(TrailPuffObj *obj, u16 *hits, TrailTarget
             aim->hits[n] = aim->hits[i];
         }
     }
-    zmemcpy(hits, query->aim.hits, 0xE);
+    zmemcpy((u8 *)hits, (u8 *)query->aim.hits, 0xE);
     return n;
 }
 
@@ -168,7 +168,7 @@ s32 emitTrailPuffAndCue(TrailPuffObj *arg0) {
             f32 q1[4];
             f32 q2[4];
             f32 cr[3];
-            u8 unused8C[0x1C];
+            u8 unused8C[0x1C]; /* frame space the code never touches */
         } emit;
     } u;
     TrailCue cue;

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/192E0.h"
 
 #include "player.h"
 
@@ -132,7 +133,6 @@ extern volatile u16 D_main_bss_80139574;
 
 extern u8 D_main_800A09C0[];
 
-void zmemcpy(void *, void *, u32);
 
 struct DebrisMeshObj {
     u8 pad0[0x34];
@@ -335,7 +335,7 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     ctx->unkC8 = ctx->unkCC = 0;
     ctx->unkD0 = ctx->quads;
     ctx->unkD4 = 4;
-    zmemcpy(ctx->quads, D_main_800A09C0, sizeof(ctx->quads));
+    zmemcpy((u8 *)ctx->quads, (u8 *)D_main_800A09C0, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == tbl[5] || tex == tbl[12]) {
         ctx->quads[0].u1C = ctx->quads[0].u20 = ctx->quads[1].u14 = ctx->quads[1].u18 =

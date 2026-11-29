@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/02420.h"
 
 #include "cheat_codes.h"
 #include "game_settings.h"

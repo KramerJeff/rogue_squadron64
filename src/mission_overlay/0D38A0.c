@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/98960.h"
+#include "main/192E0.h"
 
 #include "PR/ultratypes.h"
 #include "mission_overlay/0F09E0.h"
@@ -45,7 +47,6 @@ void setObjectSubstructF10IfReady(u8 *, f32, s32);
 void resolveNpcAttachmentPos(u8 *, void *, f32, f32);
 u8 tickProgressChannel(u8 *, void *, s32, f32 *);
 u16 triggerCueWithSlotEffect(u8 *, s32, void *, void *, u8, f32, f32);
-s32 play3DSoundEvent(void *, void *, void *, f32, f32, s32, u16, u8, u8);
 
 s32 npcTickEffectChannelA(ShuttleActorRef *arg0, s32 arg1);
 s32 npcTickEffectChannelB(ShuttleActorRef *arg0, s32 arg1);
@@ -117,7 +118,7 @@ s32 npcTickEffectChannelA(ShuttleActorRef *arg0, s32 arg1) {
         return 0;
     }
     triggerCueWithSlotEffect(npc->object, 2, buf, D_mission_overlay_8010A850, result, 10.0f, progress);
-    play3DSoundEvent(0, npc, npc->pos, 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)npc->pos, 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
     return 0;
 }
 
@@ -161,7 +162,7 @@ s32 npcTickEffectChannelB(ShuttleActorRef *arg0, s32 arg1) {
         return 0;
     }
     triggerCueWithSlotEffect(npc->object, 2, buf, D_mission_overlay_8010A85C, result, 10.0f, progress);
-    play3DSoundEvent(0, npc, npc->pos, 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)npc->pos, 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
     return 0;
 }
 
@@ -199,12 +200,11 @@ s32 npcTickEffectChannelWithSlotDispatch(ShuttleActorRef *arg0) {
     event.unk10 = -1.0f;
     event.npcTypeId = getObjectNpcTypeId(npc->object);
     slotDispatcherIter(cue, 0xA, &event);
-    play3DSoundEvent(0, npc, npc->pos, 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)npc->pos, 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
     return 0;
 }
 
 u16 rand(void);
-void zmemcpy(void *, void *, u32);
 void spawnNpcType0xAFromTemplate(void *, f32);
 void gameStateByteGatedNpcHelper(s32, void *, s32, f32, f32, f32);
 void spawnDestructionEffectBurst(void *, u16, f32, f32, f32, f32);
@@ -234,7 +234,7 @@ void npcShuttleHandleDestruction(u8 *npc, s32 arg1, s32 arg2, s32 damageType) {
     case 0:
         spawnNpcType0xAFromTemplate(npc, *(f32 *)(npc + 0x4C) * 4.0f);
         *(s16 *)(npc + 0x5E) = 4;
-        zmemcpy(transform, npc, 0x30);
+        zmemcpy((u8 *)transform, (u8 *)npc, 0x30);
         if (npc[0xC5] == 0) {
             transform[9] = *(f32 *)(npc + 0x4C);
             transform[10] = *(f32 *)(npc + 0x4C);

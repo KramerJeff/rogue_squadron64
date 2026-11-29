@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
 #include "main/47220.h"
@@ -15,7 +16,6 @@ u8 addNpcToVisibilityBucket(s32, void *, void *, f32);
 void walkDatTreeAndVisitChildren(void *, void *, void *);
 void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
 void extrapolateNpcPositionForCurrentMode(void *);
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 u16 getPlayerField2(s32);
 void playSpeechClip(s32, s32, f32, s32);
 extern u16 D_main_bss_80139560[];
@@ -139,7 +139,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *ar
                 datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x7C), *(s32 *)(r + 0x80), *(s32 *)(r + 0x74), *(s32 *)(r + 0x78), *(s32 *)(r + 0x84), *(s32 *)(r + 0x88));
             } else {
                 extrapolateNpcPositionForCurrentMode(msg);
-                play3DSoundEvent(0, (u8 *)s1 + 4, (u8 *)s1 + 0x28, 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)((u8 *)s1 + 4), (struct Unk3DVecCopy *)((u8 *)s1 + 0x28), 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(u16 *)s1->rec == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerField2(0) && s1->b3D == 0) {
                     s1->b3D = 1;
                     playSpeechClip(0x15B, 0x73, 0, 8);

@@ -228,7 +228,9 @@ void createAndInitObject(u8 **, s32, void *, void (*)(struct UnkChildNpcOwner *)
 void *getLevelDatItemByName(u8 *);
 void updateObjectFlags110(void *, s32, s32);
 void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 struct PhasedCurveCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 void factor5RemoveListNode(void *);
 void rs_free(void *);
@@ -391,19 +393,19 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
             runDestructionPhaseSequence(o);
             switch (o->phase) {
             case 0:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 1:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
                 break;
             case 2:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                 break;
             case 3:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 4:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
                 break;
             }
             destroyNpcSlotByIndex(npc->h16);
@@ -432,15 +434,15 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
             extrapolateNpcPositionForCurrentMode(hit);
             switch (o->phase) {
             case 1:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                 break;
             case 3:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             case 0:
             case 2:
             case 4:
-                play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->unk24, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->h6) <= 0) {

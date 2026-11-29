@@ -8,3 +8,7 @@ Matched `sampleRgbBoxFilter2x2AtSubpixel` (92) and `downscaleImageHalfResBoxFilt
 - `INCLUDE_RODATA` for `D_main_8003D4F4` is gone (the compiler emits the 1.0f); its two padding words are `const u32 rodata_pad_7ACF0[]`.
 - Local type: `HalfImg` (data at 0x00, width/height at 0x28/0x2A, format at 0x2E). `main/56F50.c` declares the function as `void (struct texture_entry *)`; the definition returns s32.
 - Matching artifact: in `downscaleImageHalfResBoxFilter`, `x`/`xi` and `y`/`yi` are separate counters, `ystep` is an `s32`, and `x`/`y` are stepped with truncation to integer (defined behaviour).
+
+## Legitimacy fixes
+
+`downscaleImageHalfResBoxFilter` is back to asm with a draft (score 1). Original bug: with `fmt & 0x8000` the branch at 0x7AEE8 lands on the `img->w` / `img->h` stores, which read `$fp` and `0x26($sp)` before they are set. The draft stores only after downscaling. Tried: stores inside the block (3), computing `w2`/`h2` before the test (16), an `else` copy (42), early return (1, used). `rs_malloc`, `rs_free` and `zmemcpy` come from their headers. Object match.

@@ -31,3 +31,5 @@ Externs: D_mission_overlay_8010AA00 (f32, which is &D_8010A9F4.val), D_mission_o
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.

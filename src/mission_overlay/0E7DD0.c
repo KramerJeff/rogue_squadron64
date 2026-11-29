@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 
 #include "PR/ultratypes.h"
 
@@ -36,7 +37,6 @@ void *getObjectMeshTransformOrLocal(s32, void *);
 void resolveNpcAttachmentPos(s32, AttachMtx *, f32, f32);
 u8 tickProgressChannel(s32, AttachMtx *, s32, f32 *);
 void triggerCueWithSlotEffect(s32, s32, AttachMtx *, void *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 void setNpcHealth(s32, void *, void *);
 void setObjectDetailLevel(s32, s32);
 s32 playAttachmentCueNoTexture(void *arg0);
@@ -163,7 +163,7 @@ s32 playAttachmentCueNoTexture(void *arg0) {
     r = tickProgressChannel(*(s32 *)(npc + 0x38), &mtx, 0, &progress);
     if (r == 1) {
         triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 6, &mtx, D_mission_overlay_8010B0BC, r, 10.0f, progress);
-        play3DSoundEvent(0, npc, npc + 0x24, 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/08510.h"
 
 #include "main/04030.h"
 #include "main/1D000.h"
@@ -842,7 +843,6 @@ void load_hmt_and_hob(char *, s32, s32, s32);
 u8 isHobObjectLoaded(char *);
 void *walkMeshdef0List(char *);
 
-s32 clearStructPair2C30(void *);
 
 void loadSfxAsset(void) {
     struct UnkSfxQuad *q;
@@ -869,7 +869,7 @@ void loadSfxAsset(void) {
     D_main_8013A670.unk6C = &D_main_8013A670.unkA8;
     D_main_8013A670.unk70 = 0;
     D_main_8013A670.unk74 = 0;
-    clearStructPair2C30(&D_main_8013A670.unk4C);
+    clearStructPair2C30((struct meshdef1 *)&D_main_8013A670.unk4C);
     D_main_8013A670.unkAC = 0;
     D_main_8013A670.unkA8 = 0;
     D_main_8013A670.unkB0 = D_main_8013A670.quads;

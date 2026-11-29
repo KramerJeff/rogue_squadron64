@@ -12,6 +12,7 @@
 #include "main/98960.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0BF800.h"
+#include "mission_overlay/0C70B0.h"
 #include "main/6C310.h"
 
 // Interim BSS externs
@@ -132,8 +133,6 @@ f32 vec3Length(Vec3f);
 void playSpeechClip(u32, s32, f32, s32);
 u16 rand(void);
 
-#define INNER_VEL(p) ((f32 *)&(p)->unk178[8])
-#define INNER_FLAGS180(p) (*(u16 *)&(p)->unk178[2])
 
 static inline void scheduleSceneFormatMessageTimedInline(struct inner_player_struct *arg0, s32 arg1) {
     if (D_main_bss_80130B50 & 0x60) {
@@ -233,7 +232,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     b.z = 0.0f;
     tilt = fabsfAsm(sinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
-        INNER_FLAGS180(arg0) |= 2;
+        arg0->unk180.flags |= 2;
         a[0] = D_main_bss_80137CE8[0] - pos[0];
         a[1] = D_main_bss_80137CE8[1] - pos[1];
         a[2] = D_main_bss_80137CE8[2] - pos[2];
@@ -253,7 +252,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
             }
         }
     } else {
-        INNER_FLAGS180(arg0) &= ~2;
+        arg0->unk180.flags &= ~2;
     }
 }
 
@@ -344,11 +343,11 @@ play:
 void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1) {
     f32 speed;
 
-    arg0->posX += INNER_VEL(arg0)[0] * arg1;
-    arg0->posY += INNER_VEL(arg0)[1] * arg1;
-    arg0->posZ += INNER_VEL(arg0)[2] * arg1;
-    if (INNER_VEL(arg0)[0] != 0.0f || INNER_VEL(arg0)[1] != 0.0f || INNER_VEL(arg0)[2] != 0.0f) {
-        speed = vec3Length(INNER_VEL(arg0));
+    arg0->posX += arg0->unk198[0] * arg1;
+    arg0->posY += arg0->unk198[1] * arg1;
+    arg0->posZ += arg0->unk198[2] * arg1;
+    if (arg0->unk198[0] != 0.0f || arg0->unk198[1] != 0.0f || arg0->unk198[2] != 0.0f) {
+        speed = vec3Length(arg0->unk198);
         if (speed < 10.0f) {
             scheduleSceneFormatMessageTimedInline(arg0, 3);
         } else if (speed < 20.0f) {
@@ -357,7 +356,7 @@ void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1
             scheduleSceneFormatMessageTimedInline(arg0, 1);
         }
     }
-    INNER_VEL(arg0)[0] = INNER_VEL(arg0)[1] = INNER_VEL(arg0)[2] = 0.0f;
+    arg0->unk198[0] = arg0->unk198[1] = arg0->unk198[2] = 0.0f;
 }
 
 extern u32 D_mission_overlay_8010CA20;
@@ -522,7 +521,6 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
 }
 
 
-#define INNER_TIMER184(p) (*(f32 *)&(p)->unk178[3])
 
 struct UnkPlayerVec2A0 {
     struct UnkVec3f v;
@@ -638,11 +636,11 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     if (ground[1] <= arg0->posY) {
         arg0->posY = ground[1] - 0.125f;
     }
-    f2 = INNER_FLAGS180(arg0);
+    f2 = arg0->unk180.flags;
     D_mission_overlay_8010CA1C |= 0x100;
-    INNER_FLAGS180(arg0) = (f2 & 0xFFF6) | 0x190;
+    arg0->unk180.flags = (f2 & 0xFFF6) | 0x190;
     arg0->unk02C = 0.0f;
-    INNER_TIMER184(arg0) = 0.5f;
+    arg0->unk184 = 0.5f;
     setObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
     arg0->unk0CC[29] = 0.0f;
     tgt = D_main_bss_80138D18[arg0->unk0B8].unk4;
@@ -732,9 +730,9 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
     }
     resetHudInstancesAndUnbindNpcs();
     triggerPlayerVehicleSpecialSlotEffect();
-    f2 = INNER_FLAGS180(arg0);
+    f2 = arg0->unk180.flags;
     D_mission_overlay_8010CA1C |= 0x100;
-    INNER_FLAGS180(arg0) = (f2 & 0xFFFE) | 8;
+    arg0->unk180.flags = (f2 & 0xFFFE) | 8;
     if ((f32)(rand() & 0x3F) * 0.015625f < 0.5f) {
         arg0->unk0CC[29] = -60.0f;
     } else {
@@ -746,7 +744,7 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
         r = 2;
     }
     playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? r + 0x116 : r + 0x1FE, 0x73, 0.0f, 0x30);
-    *(f32 *)&arg0->unk178[5] = 6.0f;
+    arg0->unk18C = 6.0f;
     spawnScatteredDebrisParticles(arg0);
     npc = spawnDestructionDebris(arg0->unk0B6, &arg0->posX, 1.0f, 20.0f, 3.0f);
     if (npc != 0xFFFF) {
@@ -760,7 +758,6 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
     }
 }
 
-#define INNER_F18C(p) (*(f32 *)&(p)->unk178[5])
 
 void integrateCraftVelocityAndCollide(struct inner_player_struct *, f32);
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *, u8);
@@ -799,10 +796,10 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
     mtx->m[11] = arg0->posZ;
     computeAngleToTargetFromTransform((void *)mtx, angles, arg0->unk0CC);
     extractOrthonormalFrameFromStruct((void *)&arg0->posX, (void *)mtx);
-    if (INNER_F18C(arg0) > 0.0f) {
-        INNER_F18C(arg0) -= arg1;
-        if (INNER_F18C(arg0) < 0.0f) {
-            INNER_F18C(arg0) = 0.0f;
+    if (arg0->unk18C > 0.0f) {
+        arg0->unk18C -= arg1;
+        if (arg0->unk18C < 0.0f) {
+            arg0->unk18C = 0.0f;
             spawnSceneDebrisAndEffectCluster(arg0, 0);
         }
     }
@@ -872,17 +869,17 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
     Vec4f q;
     f32 ground[10];
 
-    INNER_TIMER184(arg0) -= arg1;
+    arg0->unk184 -= arg1;
     mtx = &D_main_bss_8013800C[arg0->unk0B8];
-    if (INNER_TIMER184(arg0) <= 0.0f) {
-        flags = INNER_FLAGS180(arg0) | 0x100;
-        INNER_FLAGS180(arg0) = flags;
+    if (arg0->unk184 <= 0.0f) {
+        flags = arg0->unk180.flags | 0x100;
+        arg0->unk180.flags = flags;
         if (*(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0) & 0x20) {
             return;
         }
-        INNER_FLAGS180(arg0) = (flags & 0xFFE6) | 0x20;
+        arg0->unk180.flags = (flags & 0xFFE6) | 0x20;
         arg0->currentHealth = 0.0f;
-        INNER_TIMER184(arg0) = 20.0f;
+        arg0->unk184 = 20.0f;
         orthonormalizeFrame((void *)&arg0->posX);
         wrapAngleToCyclicRange(arg0->posX, arg0->posZ, D_main_bss_80138058, (s32)ground);
         if (ground[1] <= arg0->posY) {
@@ -1057,11 +1054,11 @@ void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
     D_mission_overlay_801096B8 = 1;
     if (!(((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 0x40)) {
         arg0->unk1C8 = 2;
-        *(f32 *)&arg0->unk178[3] = 0.0f;
+        arg0->unk184 = 0.0f;
         arg0->fire_mode = 0;
         arg0->unk1CC = 0xFFFF;
     } else {
-        *(f32 *)&arg0->unk178[3] = 2.0f;
+        arg0->unk184 = 2.0f;
     }
     destroySceneNpcsAndUnlinkInline(arg0);
     arg0->unk1CC = allocateNpcSlot(NULL);
@@ -1075,15 +1072,15 @@ void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
         shield = 1.0f;
     }
     arg0->advancedShieldTimer = shield;
-    arg0->unk178[4] = 0;
-    arg0->unk178[5] = 0;
-    arg0->unk178[1] = 0;
+    arg0->unk188 = 0;
+    arg0->unk18C = 0.0f;
+    arg0->unk17C = 0;
     dispatchEffectObjectBehavior(arg0->unk0B8, arg0->unk0B4, &arg0->posX);
     D_mission_overlay_8010BC6C = 0;
     D_mission_overlay_8010BC70 = 0;
-    arg0->unk178[10] = 0;
-    arg0->unk178[9] = 0;
-    arg0->unk178[8] = 0;
+    arg0->unk198[2] = 0.0f;
+    arg0->unk198[1] = 0.0f;
+    arg0->unk198[0] = 0.0f;
     D_mission_overlay_8010CA1C &= ~0x100;
     applyCraftCapabilityFlags(arg0);
     populateCutsceneSubtitleTextIds();
@@ -1098,7 +1095,7 @@ void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
     }
     initPlayerCraftTrailBuffers(arg0);
     D_mission_overlay_801096B9 = 0;
-    *(u8 *)&arg0->unk178[0x11] = 0;
+    arg0->unk1BC = 0;
 }
 
 struct UnkSpatialSoundArg {
@@ -1122,7 +1119,6 @@ void vec3ExtrapolateFirstOrder(f32 *, s32, f32 *, f32);
 void spawnNpcType0xAFromTemplate(f32 *, f32);
 void spawnRandomParticleWithParent(f32 *, u16, f32, u8);
 u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
-void applyNpcPositionDrift(struct inner_player_struct *, f32 *, f32);
 void func_mission_overlay_800EFD64();
 s32 slotDispatcherIter(u16, s32, void *);
 

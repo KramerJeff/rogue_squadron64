@@ -37,7 +37,9 @@ extern void lookupHmtTextureByName(s32, char *, s32, void *, s32, s32);
 extern void resolveNpcAttachmentPos(s32, TickMtx *, f32, f32);
 extern u8 tickProgressChannel(s32, TickMtx *, s32, f32 *);
 extern u16 triggerCueWithSlotEffect(s32, s32, TickMtx *, void *, s32, f32, f32);
-extern void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 extern void slotDispatcherIter(s32, s32, s16 *);
 extern u8 D_mission_overlay_8010A890[];
 extern u8 D_mission_overlay_8010A89C[];
@@ -64,7 +66,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
             p.h58 = 2;
             *(s32 *)(npc + 0xF8) = 0;
             slotDispatcherIter(triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, &mtx, D_mission_overlay_8010A890, r, 10.0f, prog), 0xA, (s16 *)&p);
-            play3DSoundEvent(0, npc, npc + 0x24, 10.0f, 0.3f, 0, 0xD, 0x7D, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 10.0f, 0.3f, 0, 0xD, 0x7D, 0x28);
         }
     } else {
         lookupHmtTextureByName(*(s32 *)(npc + 0x30), "b", 0, &mtx, 0, 0);
@@ -75,7 +77,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
         r = tickProgressChannel(*(s32 *)(npc + 0x38), &mtx, 1, &prog);
         if (r == 1) {
             triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, &mtx, D_mission_overlay_8010A89C, r, 10.0f, prog);
-            play3DSoundEvent(0, npc, npc + 0x24, 10.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 10.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
         }
     }
     return 0;
@@ -466,7 +468,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             spawnSplineWalkerCraft(n, *(f32 *)(n + 0x50) * 8.0f, *(f32 *)(n + 0x50) * 10.0f, 0xC);
             spawnNpcType0xAFromTemplate(n, *(f32 *)(n + 0x4C) * 5.0f);
             spawnByteAnimDebrisDefault(n);
-            play3DSoundEvent(0, n, n + 0x24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)n, (struct Unk3DVecCopy *)(n + 0x24), 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             }
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
@@ -544,7 +546,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         u8 *q = arg2;
         if (getNpcCurrentHealth(*(s32 *)(n + 0x38)) > 0) {
             extrapolateNpcPositionForCurrentMode(arg2);
-            play3DSoundEvent(0, n, n + 0x24, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)n, (struct Unk3DVecCopy *)(n + 0x24), 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
             if (getObjectDetailLevel(*(s32 *)(n + 0x38)) == 1 && D_main_bss_80130B39 == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }

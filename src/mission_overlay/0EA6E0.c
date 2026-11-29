@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "PR/ultratypes.h"
 
 #include "mission_overlay/0EA6E0.h"
@@ -51,7 +52,6 @@ extern f32 D_mission_overlay_8010B19C[];
 extern u8 D_mission_overlay_8010B1AC[];
 extern f32 D_mission_overlay_8010B1B0[];
 extern u8 D_mission_overlay_8010B1B8[];
-s32 play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 
 void playStateGatedDestroySound(AtPt *o, f32 dt, u8 arg2) {
     f32 *tbl;
@@ -84,9 +84,9 @@ void playStateGatedDestroySound(AtPt *o, f32 dt, u8 arg2) {
     }
     if (arg2 == 0 && o->unk74 <= t) {
         if (flags[(s16)o->unk78++] == 0) {
-            play3DSoundEvent(0, o, o->vel, 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)o->vel, 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
         } else {
-            play3DSoundEvent(0, o, o->vel, 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)o->vel, 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
         }
         o->unk74 = tbl[(s16)o->unk78];
     }
@@ -127,7 +127,7 @@ s32 spawnObjectImpactEffectWithSound(u8 *arg0, s32 arg1) {
         sp58.c = 5.0f;
         sp58.d = *(f32 *)(obj->rec + D_main_bss_80137CE4 * 4 + 0xD8);
         slotDispatcherIter(triggerCueWithSlotEffect(obj->obj, 4, sp28, D_mission_overlay_8010B178, result, 10.0f, -1.0f), 0xA, (void *)&sp58);
-        play3DSoundEvent(0, obj, obj->vel, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)obj->vel, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }

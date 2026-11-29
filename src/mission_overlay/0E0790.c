@@ -126,7 +126,9 @@ void setObjectSubstructF10IfReady(void *, f32, s32);
 void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
 u8 tickProgressChannel(void *, u8 *, void *, f32 *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 s16 getObjectNpcTypeId(void *);
 s32 slotDispatcherIter(u16, s32, void *);
 
@@ -146,7 +148,6 @@ extern s32 D_mission_overlay_8010C0B0;
 extern s32 D_mission_overlay_8010C0B4;
 s32 setNpcHealth(void *, s32 *, struct CraftTemplate *);
 void setObjectDetailLevel(void *, s32);
-void initAnimSubstructFromParams(void *, f32, f32, f32, f32, void *, f32, f32, f32);
 s32 playAttachmentMaterialSoundVariantA(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentMaterialSoundVariantB(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0);
@@ -188,7 +189,7 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
         initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playAttachmentMaterialSoundVariantB, 1, D_mission_overlay_8010ABA0[actor->unkB2].val[1],
                                 15.0f, 0);
-        initAnimSubstructFromParams(state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
+        initAnimSubstructFromParams((struct UnkAnimSubFull *)state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
                                     playAttachmentCueWithSlotIter, D_mission_overlay_8010ABA0[actor->unkB2].val[2],
                                     50.0f, 0);
         actor->unkFC = 3;
@@ -206,7 +207,7 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
         initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playDualTextureAttachmentCueMode1, kind, D_mission_overlay_8010ABA0[actor->unkB2].val[1],
                                 15.0f, 0);
-        initAnimSubstructFromParams(state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
+        initAnimSubstructFromParams((struct UnkAnimSubFull *)state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
                                     playAttachmentMaterialSoundSimple, D_mission_overlay_8010ABA0[actor->unkB2].val[2],
                                     50.0f, 0);
         break;
@@ -241,7 +242,7 @@ s32 playAttachmentMaterialSoundVariantA(struct AttachOwner *arg0, s32 arg1) {
     if (tickProgressChannel(actor->unk38, buf, 0, &progress) == 1) {
         triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010ABA0[actor->unkB2].pos[0], 0,
                                  D_mission_overlay_8010ABA0[actor->unkB2].val[0], progress);
-        play3DSoundEvent(0, actor, actor->unk24, 15.0f, 0.31f, 0, 0x1D, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 15.0f, 0.31f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
 }
@@ -267,7 +268,7 @@ s32 playAttachmentMaterialSoundVariantB(struct AttachOwner *arg0, s32 arg1) {
     if (tickProgressChannel(actor->unk38, buf, (void *)1, &progress) == 1) {
         triggerCueWithSlotEffect(actor->unk38, 2, buf, ATTACH_CUE_DEFS_B[actor->unkB2].pos[1], 0,
                                  ATTACH_CUE_DEFS_B[actor->unkB2].val[1], progress);
-        play3DSoundEvent(0, actor, actor->unk24, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
     return 0;
 }
@@ -299,7 +300,7 @@ s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0) {
         if (slot != 0xFFFF) {
             slotDispatcherIter(slot, 0xA, &event);
         }
-        play3DSoundEvent(0, actor, actor->unk24, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
     }
     return 0;
 }
@@ -343,7 +344,7 @@ s32 playDualTextureAttachmentCue(struct AttachOwner *arg0, s32 arg1, s32 mode) {
                                  D_mission_overlay_8010ABA0[actor->unkB2].val[mode], progress0);
         triggerCueWithSlotEffect(actor->unk38, 2, buf1, D_mission_overlay_8010ABA0[actor->unkB2].pos[mode], 0,
                                  D_mission_overlay_8010ABA0[actor->unkB2].val[mode], progress1);
-        play3DSoundEvent(0, actor, actor->unk24, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
     return 0;
 }
@@ -372,7 +373,7 @@ s32 playAttachmentMaterialSoundSimple(struct AttachOwner *arg0) {
     if (hit == 1) {
         triggerCueWithSlotEffect(actor->unk38, 0xB, buf, NULL, 0, D_mission_overlay_8010ABA0[actor->unkB2].val[2],
                                  progress);
-        play3DSoundEvent(0, actor, actor->unk24, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
     }
     return 0;
 }

@@ -36,7 +36,21 @@ struct inner_player_struct {
     f32 unk160[0x03];                 /* 0x160 */
     f32 blasterDamageMultiplier;      /* 0x16C */
     f32 unk170[0x02];                 /* 0x170 */
-    u32 unk178[0x12];                 /* 0x178 */
+    u32 unk178;                       /* 0x178: secondary weapon */
+    u32 unk17C;                       /* 0x17C */
+    union {                           /* 0x180 */
+        u32 word;
+        u16 flags;                    /* upper half of word */
+    } unk180;
+    f32 unk184;                       /* 0x184: timer */
+    u32 unk188;                       /* 0x188 */
+    f32 unk18C;                       /* 0x18C */
+    u32 unk190;                       /* 0x190 */
+    u32 unk194;                       /* 0x194 */
+    f32 unk198[3];                    /* 0x198: pushback velocity */
+    u32 unk1A4[(0x1BC - 0x1A4) / 4];  /* 0x1A4 */
+    u8  unk1BC;                       /* 0x1BC */
+    u8  unk1BD[3];                    /* 0x1BD */
     s32 unk1C0;                       /* 0x1C0 */
     s32 unk1C4;                       /* 0x1C4 */
     s32 unk1C8;                       /* 0x1C8 */

@@ -71,7 +71,9 @@ void lookupHmtTextureByName(void *, char *, s32, u8 *, void *, s32);
 void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
 u8 tickProgressChannel(void *, u8 *, s32, f32 *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0DDED0", D_mission_overlay_800A7DE0);
 
@@ -150,7 +152,7 @@ s32 npcTickEffectChannelC(struct NpcOwner *arg0, s32 arg1) {
         actor->unkDC[0] = 0.0f;
         triggerCueWithSlotEffect(actor->unk38, 0, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
                                  D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, actor, actor->unk24, 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
@@ -172,7 +174,7 @@ s32 npcTickEffectChannelD(struct NpcOwner *arg0, s32 arg1) {
         actor->unkDC[0] = 0.0f;
         triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
                                  D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, actor, actor->unk24, 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
@@ -200,7 +202,7 @@ s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1) {
                                  D_mission_overlay_8010A9F4.val, progress);
         triggerCueWithSlotEffect(actor->unk38, 0, buf1, D_mission_overlay_8010A9F4.pos, 0,
                                  D_mission_overlay_8010A9F4.val, progress);
-        play3DSoundEvent(0, actor, actor->unk24, 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
@@ -222,7 +224,7 @@ s32 playAttachmentMaterialFadeSound(struct NpcOwner *arg0, s32 arg1) {
         actor->unkDC[0] = 0.0f;
         triggerCueWithSlotEffect(actor->unk38, 0, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
                                  D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, actor, actor->unk24, 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
     }
     return 0;
 }

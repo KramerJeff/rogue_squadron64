@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 
 #include "main/bss_80139020.h"
 
@@ -313,7 +314,6 @@ extern u16 D_80139738_arr[] __asm__("D_main_bss_80139738");
 extern u8 D_main_bss_80138058[];
 void rs_memset(void *, u8, u32);
 void spawnScaledOrientedEffectTriple(f32 *, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
 void spawnWaterSprayDebrisAndBurst(f32 *, f32, f32, f32, f32, f32);
@@ -408,9 +408,9 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
             rs_memset(v, 0, 0xC);
             spawnScaledOrientedEffectTriple((f32 *)&s->pos, 1.0f);
             if (s->kind == 8) {
-                play3DSoundEvent(0, &s->pos, v, 24.0f, 0.4f, 0, 0x21, 0x78, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)&s->pos, (struct Unk3DVecCopy *)v, 24.0f, 0.4f, 0, 0x21, 0x78, 0x50);
             } else {
-                play3DSoundEvent(0, &s->pos, v, 24.0f, 0.4f, 0, 0x6E, 0x78, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)&s->pos, (struct Unk3DVecCopy *)v, 24.0f, 0.4f, 0, 0x6E, 0x78, 0x50);
             }
             return 1;
         }

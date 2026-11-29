@@ -25,3 +25,5 @@ Notes:
 ## Legitimacy fixes
 
 `runModelViewerSoundDemo` is back to INCLUDE_ASM. The target sets `m = 0` in the delay slot of the `beqz` at 800CAEC4 and reads through it at 800CB23C when the craft count is 0 (the table holds 3,4,4,4, so valid input does not reach it). The draft returns instead; score 3, the added test. Six forms tried.
+
+Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
