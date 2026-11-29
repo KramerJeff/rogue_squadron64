@@ -226,7 +226,7 @@ void binPolygonIntoTerrainGrid(Vec3f *arg0) {
             maxZ = p[2];
         }
         p += 3;
-    } while ((s32) p < (s32) arg0[5]);
+    } while ((s32) p < (s32) (arg0 + 5));
     t = minX < 0.0f;
     x0 = (s32) minX - t;
     D_main_bss_80132DB0 = x0;
