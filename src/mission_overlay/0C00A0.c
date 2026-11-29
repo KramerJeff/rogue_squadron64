@@ -1,4 +1,5 @@
 #include "common.h"
+#include "player.h"
 #include "PR/ultratypes.h"
 
 #include "main/3F160.h"
@@ -44,9 +45,7 @@ typedef struct {
 
 extern Emitter3DDesc D_mission_overlay_80109B00[];
 extern s32 D_main_bss_80130B58[];
-extern u16 D_main_bss_80137F3C;
 extern u16 D_main_bss_80139598;
-s32 updateActive3DAudioSource(void *, void *, void *, u8);
 s32 mostlyMusyxFlagGatedHelper(void *);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -97,7 +96,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, Em
         if (t == NULL) {
             goto destroy;
         }
-        if (id == (u16)getPlayerField2(0) && (D_main_bss_80137F3C & 0x100)) {
+        if (id == (u16)getPlayerField2(0) && (D_main_bss_80137F3C.flags & 0x100)) {
             updateActive3DAudioSource(c->source, t, &t->x, 0);
             return 1;
         }

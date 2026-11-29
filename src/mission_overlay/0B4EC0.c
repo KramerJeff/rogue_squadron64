@@ -17,6 +17,7 @@
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
 #include "mission_overlay/0B64C0.h"
+#include "main/6C310.h"
 
 u32 D_mission_overlay_8010BC80[4];
 f32 D_mission_overlay_8010BC90[4];
@@ -61,7 +62,6 @@ extern union ControllerSettings D_mission_overlay_8010BE18[4];
 extern XwCell D_main_bss_80138D18[];
 
 void playerXwingFireBlaster(void *, u32, void *);
-u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, void *, u8, void *, s32);
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 void playXwingEngineSound(XwState *e, f32 dt) {
@@ -156,12 +156,7 @@ extern u32 D_mission_overlay_8010CA1C;
 void *walkMeshdef0List(char *);
 void playerXwingInit(void *, s32, s32);
 void playWeaponFireSound(void *, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(void *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();

@@ -20,6 +20,14 @@
 #include "main/82E70.h"
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/11B970.h"
+#include "main/04030.h"
+#include "main/3F160.h"
+#include "main/56F50.h"
+#include "main/08510.h"
+#include "main/67690.h"
+#include "main/40F10.h"
+#include "main/55250.h"
+#include "main/66660.h"
 
 // Interim BSS externs
 extern struct some_ui_list_root *D_menu_overlay_800CF078;
@@ -74,9 +82,7 @@ extern char D_menu_overlay_800A69F4[];
 extern char D_menu_overlay_800A6A0C[];
 extern char D_menu_overlay_800A6A14[];
 extern void *D_menu_overlay_800CF100;
-void load_hmt_and_hob(char *, Vec3f, u32, u32);
 void *walkMeshdef0List(char *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
 struct UnkHelmetMat *lookupHmtMaterialByName(void *, char *, s32 *);
 
 struct UnkMenuViewPos {
@@ -659,8 +665,6 @@ void resetMaterialTextureEffectSlots(void) {
     }
 }
 
-s32 pollServiceMessageByte(u8 *);
-u8 enqueueFormatMessage(s32, void *);
 extern char D_menu_overlay_800A6678[];
 extern char D_menu_overlay_800CF1A1[];
 extern s8 D_menu_overlay_800CF162;
@@ -777,7 +781,6 @@ extern f32 D_menu_overlay_800CF164;
 extern f32 D_menu_overlay_800CF168;
 extern f32 D_menu_overlay_800CF16C;
 extern s8 D_menu_overlay_800CF162;
-f32 quadraticEaseInOut(f32);
 
 void easeAnimationKeyframe(struct UnkMenuView *arg0, f32 arg1) {
     f32 temp_fs0;
@@ -2161,7 +2164,6 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuRandomBackdropScreen)
 extern struct UnkHelmetMatInner *D_menu_overlay_800CFE20[];
 extern u16 D_menu_overlay_800CFA6C;
 extern void *D_menu_overlay_800CF0FC;
-void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 
 void loadMenuSceneModelAndMaterials(void) {
     char buf[12];
@@ -2316,10 +2318,6 @@ struct UnkMenuRenderCtx {
 };
 
 extern struct UnkMenuRenderCtx D_menu_overlay_800CF090;
-s32 setRenderStateFlagByteOne(s32);
-s32 selectRenderPresetByIndex(u8);
-s32 selectSecondaryPresetByIndex(u8);
-void clearVec4QuadStruct(Mat4x3);
 
 void initMenuScreenRenderContext(void) {
     struct UnkMenuRenderCtx *ctx = &D_menu_overlay_800CF090;
@@ -2356,9 +2354,6 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", transformSceneMeshVertices);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuModelViewerScreen);
 
-void setRenderStateFlagByteThree(s32);
-void setRenderStateFlagByteTwo(s32);
-void setFrameLevelStateBytes(s32, s32, s32);
 extern f32 D_menu_overlay_800CF074;
 
 void initMenuScreenCameraViewport(void) {
@@ -2419,14 +2414,8 @@ void updateMenuItemAnimationState(void) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", menuSubtype02Handler);
 
 extern u8 D_main_bss_80130B62;
-void initNpcBookkeepingTables(void);
-u8 initSpeechSubsystem(u8, u8);
-void allocAnimationPhasePool(s32);
 u16 load_full_header_image(char *);
-void initNpcSlotList(void);
-void allocNpcContextArrays(void);
 void allocAllInitialNpcSlots(void);
-void allocAndInitParticlePool(void);
 
 void initInteractiveSceneContext(void) {
     D_menu_overlay_800CF090.unk10 = 0x200;
@@ -2646,7 +2635,6 @@ struct UnkCraftPreviewState {
     s32 unk10;
 };
 
-u16 rand(void);
 void playerTieInterceptorMainUpdate(struct UnkCraftPreviewState *);
 
 void initCraftPreviewEffectWithRandom(struct UnkCraftPreviewState *arg0, s32 arg1, s32 arg2, s32 arg3) {
@@ -2721,7 +2709,6 @@ void resetMenuSelectionGlobalState(void) {
 
 extern u8 *D_menu_overlay_800CFA68;
 u8 *createUiSpriteAt(struct some_texture_context *, s32, s32);
-void createHudSpritePair(void *, void *, void *, s32, s32, f32, s32);
 
 void spawnMenuListItemSprite(struct some_ui_list_root *arg0, u8 arg1) {
     D_menu_overlay_800CFA68 = createUiSpriteAt(allocTextRenderTarget(0x80, 0x10), -0x40, 0x50);
@@ -2757,7 +2744,6 @@ u8 *createUiSpriteAt(struct some_texture_context *tex, s32 x, s32 y) {
     return (u8 *)s;
 }
 
-void layoutHudSpriteScreenRect(struct some_ui_list_root *, struct some_ui_list_root *, void *, f32);
 
 void updateUiSpriteScrollAndAlpha(struct some_ui_list_root *arg0, f32 arg1, f32 arg2, s32 arg3) {
     struct ui_element *obj;

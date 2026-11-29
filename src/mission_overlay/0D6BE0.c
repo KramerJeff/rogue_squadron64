@@ -4,6 +4,21 @@
 #include "mission_overlay/0F09E0.h"
 #include "main/6C310.h"
 #include "mission_overlay/0F3E90.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/3F160.h"
+#include "main/56F50.h"
+#include "main/1D000.h"
+#include "main/47220.h"
+#include "main/98960.h"
+#include "mission_overlay/0ECD10.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/65540.h"
+#include "main/61290.h"
+#include "mission_overlay/0EDD50.h"
+#include "mission_overlay/0F0980.h"
+#include "mission_overlay/0AB2D0.h"
 
 void npcTickEffectChannelSharedMode0(s32, s32);
 void npcTickEffectChannelSharedMode1(s32, s32);
@@ -11,8 +26,6 @@ extern s32 D_main_bss_80137CE4;
 
 typedef struct { u8 pad0[0x30]; s32 f30; u8 *f34; s32 f38; u8 pad3C[0xB7]; u8 bF3; f32 fF4; f32 fF8; s32 fFC; } SmObj;
 typedef struct { u8 pad0[4]; SmObj *obj; } SmActor;
-void setNpcHealth(s32, u8 *, u8 *);
-void setObjectDetailLevel(s32, s32);
 
 void npcInitSimpleModel(void *arg0) {
     SmObj *o = ((SmActor *)arg0)->obj;
@@ -33,14 +46,8 @@ void npcInitSimpleModel(void *arg0) {
 }
 
 typedef struct { f32 m[12]; } TickMtx;
-extern void lookupHmtTextureByName(s32, char *, s32, void *, s32, s32);
-extern void resolveNpcAttachmentPos(s32, TickMtx *, f32, f32);
-extern u8 tickProgressChannel(s32, TickMtx *, s32, f32 *);
-extern u16 triggerCueWithSlotEffect(s32, s32, TickMtx *, void *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
-extern void slotDispatcherIter(s32, s32, s16 *);
 extern u8 D_mission_overlay_8010A890[];
 extern u8 D_mission_overlay_8010A89C[];
 
@@ -86,25 +93,9 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
 typedef struct { f32 x, y, z; } AimV3;
 typedef union { AimV3 v; f32 w[4]; } AimV4;
 extern AimV3 D_mission_overlay_8010A884;
-extern u8 isPendingChildNpcActive(s32);
-extern u8 computeActorAnchorDeltaAfterLOS(s32);
-extern f32 *getObjectMeshTransformOrLocal(s32, void *);
 extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
-extern void mat3x3InverseInto(void *, void *);
 extern void transformVec3ByMat34(void *, void *, void *);
-extern f32 vec3NormalizeInto(void *, void *);
-extern void buildRotationMatrixSlot0(void *, f32);
-extern void buildRotationMatrixSlot1(void *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-extern f32 vec3Dot(void *, void *);
-extern f32 vec3Length(void *);
-extern f32 constMinusSinfApprox(f32);
 extern void vec3Cross(void *, void *, void *);
-f32 normalize_vector(f32 *);
-extern void quatFromAxisAngle(void *, void *, f32);
-extern void rotateVec3ByQuat(void *, void *, void *);
-extern void play3DSoundEventVariant(void *, void *, void *, f32, f32, s32, s32, s32, s32, s32);
-extern void factor5RemoveListNode(void *);
 
 void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     f32 m1[12];
@@ -119,8 +110,8 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     u8 r;
     s32 los;
 
-    r = isPendingChildNpcActive(*(s32 *)(npc + 0x38));
-    if (r == 1 && (los = computeActorAnchorDeltaAfterLOS(*(s32 *)(npc + 0x38))) == r) {
+    r = isPendingChildNpcActive(*(struct UnkPendingChildHolder **)(npc + 0x38));
+    if (r == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct UnkLosActor **)(npc + 0x38))) == r) {
         pos = getObjectMeshTransformOrLocal(*(s32 *)(npc + 0x38), buf);
         mat34CrossRowsAndCopyPos(m1, npc, 1.0f);
         mat3x3InverseInto(m2, m1);
@@ -246,54 +237,12 @@ typedef struct {
     f32 f78, f7C, f80;
 } TdDef;
 
-extern u8 D_main_bss_80139560[];
-extern u16 D_main_bss_80139574;
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A880[];
 void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
-void composeRotationMatrixSlot2(f32 (*)[3], f32);
-void addVec3At0x24(void *, f32, f32, f32);
-u16 popNpcSlotFromTail(u16, void *);
 s32 lookupHmtMaterialByName(void *, char *, void *);
-void createAndInitObject(void *, s32, void *, void *, s32);
-s32 getLevelDatItemByName(char *);
-void updateObjectFlags110(s32, s32, s32);
-s32 getNpcCurrentHealth(s32);
-void initActorRenderDescriptorIfUninit(s32, s32, void *, s32, void *);
-void clearPendingAndDestroyChildNpc(void *);
-void releaseMeshAsset(void *);
-void func_mission_overlay_800AA6D0(void *, f32, void *);
-void dispatchEffectByActorType(s32, f32);
-u8 func_mission_overlay_800EFDE0(s32, s32, s32, f32);
-u8 validateActorTargetLOS(s32);
-u8 evaluateTargetTrackingVisibility(s32, f32, f32);
-s16 rand(void);
-void composeRandomRotationMatrix(void *, void *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(void *, f32, f32);
-void spawnDebris1Npc(void *, void *, f32, f32, f32);
-void spawnDestructionEffectBurst(void *, u16, f32, f32, f32, f32);
-void spawnNpcType0xAFromTemplate(void *, f32);
 void spawnByteAnimDebrisDefault(void *);
-void destroyNpcSlotByIndex(u16);
-s32 isNpcWithinActiveReferenceRange(f32 *);
-void destroyObjectOwnedNpcSlot(s32);
-void clearVec4QuadStruct(void *);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(void *, void *);
-s32 updateActive3DAudioSource(void *, void *, void *, u8);
-s32 addNpcToVisibilityBucket(s32, void *, void *, f32);
-void extrapolateNpcPositionForCurrentMode(void *);
-s32 getObjectDetailLevel(s32);
-void func_mission_overlay_800EFD6C(s32);
-void unregisterAndFreeNpcSlot(u16, void *);
-void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
-void tallyMidDetailObject(void *);
-void clearPendingChildNpc(s32);
-void setObjectFlagBit4(void *);
-void dispatchSlotAction5IfActive(void *, void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -349,7 +298,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         *(u8 **)(arg0 + 8) = n;
         *(void **)(arg0 + 0xC) = *(void **)(n + 0x30);
         {
-            u8 *b = D_main_bss_80139560;
+            u8 *b = (u8 *)D_main_bss_80139560;
             s32 o;
             *(u16 *)(n + 0x60) = popNpcSlotFromTail(*(u16 *)(b + 0x1C), arg0);
             o = 0x2C;
@@ -433,16 +382,16 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 n[0xF3] = 1;
             }
             npcTankDroidComputeAimMotion(n, dt);
-            if (isPendingChildNpcActive(*(s32 *)(n + 0x38)) == 1) {
+            if (isPendingChildNpcActive(*(struct UnkPendingChildHolder **)(n + 0x38)) == 1) {
                 u.a.save = *(TickMtx *)n;
                 tdB0(u.a.m, *(f32 *)(n + 0x58));
                 tdC1(u.a.m, *(f32 *)(n + 0x54));
                 tdXf(u.a.m, &u.a.save.m[3], n + 0xC);
                 tdXf(u.a.m, &u.a.save.m[6], n + 0x18);
-                if (validateActorTargetLOS(*(s32 *)(n + 0x38)) == 1) {
+                if (validateActorTargetLOS(*(struct UnkLosActor **)(n + 0x38)) == 1) {
                     applyToObjectSubstructByFlag((u8 *)*(s32 *)(n + 0x38), dt, 0.0f, 0);
                 }
-                if (evaluateTargetTrackingVisibility(*(s32 *)(n + 0x38), 80.0f, ((f32 *)(*(u8 **)(n + 0x34) + 0xD4))[D_main_bss_80137CE4]) == 1) {
+                if (evaluateTargetTrackingVisibility(*(struct UnkLosActor **)(n + 0x38), 80.0f, ((f32 *)(*(u8 **)(n + 0x34) + 0xD4))[D_main_bss_80137CE4]) == 1) {
                     applyToObjectSubstructByFlag((u8 *)*(s32 *)(n + 0x38), dt, 0.0f, 1);
                 }
                 *(TickMtx *)n = u.a.save;
@@ -452,7 +401,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             {
             s32 i;
             s32 cnt;
-            cnt = (s16)(rand() % 2) + 3;
+            cnt = (s16)((s16)rand() % 2) + 3;
             for (i = 0; i < cnt; i++) {
                 f32 a, b;
                 composeRandomRotationMatrix(u.b.p, u.b.v, *(f32 *)(n + 0x4C) * 0.5f, 0x5A, 0, 0);
@@ -460,9 +409,9 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 u.b.p[1] += *(f32 *)(n + 4);
                 u.b.p[2] += *(f32 *)(n + 8);
                 scaleVec3ByRandomRange(u.b.v, 3.0f, 4.0f);
-                a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
-                b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 91.42857f) + 0.6f;
-                spawnDebris1Npc(u.b.p, u.b.v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                a = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
+                b = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 91.42857f) + 0.6f;
+                spawnDebris1Npc(u.b.p, u.b.v, a, b, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
             }
             spawnDestructionEffectBurst(n, 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
             spawnSplineWalkerCraft(n, *(f32 *)(n + 0x50) * 8.0f, *(f32 *)(n + 0x50) * 10.0f, 0xC);
@@ -596,7 +545,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 u8 *b;
                 s32 o;
                 unregisterAndFreeNpcSlot(*(u16 *)(n + 0x62), arg0);
-                b = D_main_bss_80139560;
+                b = (u8 *)D_main_bss_80139560;
                 o = 0x2C;
                 if (*(s32 *)arg2 == 1) {
                     o = 0x2E;

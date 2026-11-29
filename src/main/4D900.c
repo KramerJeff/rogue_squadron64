@@ -9,6 +9,7 @@
 #include "main/3F160.h"
 #include "main/4D900.h"
 #include "mission_overlay/0AA780.h"
+#include "main/66FB0.h"
 
 struct UnkEffectVec3 {
     f32 x;
@@ -110,11 +111,6 @@ extern u8 D_main_8009EBBC;
 void updatePlayerVehicleByControlMode(struct UnkEffectObject *, f32);
 void updateEffectObjectOrientationQuat(struct UnkSceneNode *, struct UnkEffectObject *, f32);
 void updateEffectObjectTransformPieces(void *, s32, void *, f32, s32);
-void updateAudioListenerPosFromPlayer(void);
-void setActiveRenderListPtr(void *);
-void setRenderStateFlagByteOne(s32);
-void setRenderStateFlagByteTwo(s32);
-void setRenderStateFlagByteThree(s32);
 void setupCameraMatrices(void *);
 void getConfigFloatPair(f32 *, f32 *);
 f32 sinf(f32);
@@ -144,10 +140,6 @@ extern struct {
 extern u8 D_main_8009EC14[];
 extern s16 D_main_8009EBC4;
 
-void applyPlayerVehicleStateUpdate(struct UnkEffectObject *);
-void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *, f32);
-void releaseEffectObjectNpcSlotsVariant(s32, s32, u8);
-void submitActiveEffectObjectRender(s32, f32);
 
 // buf is one scratch block (the match depends on this stack layout and on q being based on it):
 // [0] terrain hit, [10] probe vector, [14] four 3-float corners, [26] ground sample, [36] delta.
@@ -929,7 +921,7 @@ void clearSceneNodeMotionFields(void) {
     }
 }
 
-void refreshAllSceneNodeInverseTransforms(void) {
+void refreshAllSceneNodeInverseTransforms(f32 dt) {
     struct UnkSceneNode *node;
     s32 i;
 

@@ -4,6 +4,20 @@
 #include "mission_overlay/0F09E0.h"
 #include "main/6C310.h"
 #include "mission_overlay/0F3E90.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/56F50.h"
+#include "main/47220.h"
+#include "main/1D000.h"
+#include "main/3F160.h"
+#include "main/98960.h"
+#include "mission_overlay/0ECD10.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/65540.h"
+#include "main/61290.h"
+#include "mission_overlay/0F0980.h"
+#include "mission_overlay/0AB2D0.h"
 
 struct PhasedDatItem;
 struct PhasedCurveCtx;
@@ -34,15 +48,8 @@ struct PhasedCraft {
     s16 outOfRangeTicks;       /* 0xA6 */
 };
 
-extern s32 rand(void);
-extern void transformLimbStrideAnchorsLocal(u16, struct Struct3f *, s32);
 extern void transformMeshPartIntoWorld(void *, struct Struct3f *);
 extern void spawnByteAnimDebrisDefault(void *);
-extern void spawnNpcType0xAFromTemplate(void *, f32);
-extern void composeRandomRotationMatrix(struct Struct3f *, struct Struct3f *, f32, s32, s32, s32);
-extern void scaleVec3ByRandomRange(struct Struct3f *, f32, f32);
-extern void spawnDebris1Npc(struct Struct3f *, struct Struct3f *, f32, f32, f32);
-extern void gameStateByteGatedNpcHelper(s32, struct Struct3f *, s32, f32, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -215,48 +222,14 @@ typedef struct {
     u8 pad11[7];
     u8 b18;
 } PhasedScriptMessage;
-extern u16 D_main_bss_80139560[];
 void *walkMeshdef0List(s32);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-void composeRotationMatrixSlot2(f32 (*)[3], f32);
-void addVec3At0x24(void *, f32, f32, f32);
-u16 popNpcSlotFromTail(u16, void *);
-void createAndInitObject(u8 **, s32, void *, void (*)(struct UnkChildNpcOwner *), s32);
-void *getLevelDatItemByName(u8 *);
-void updateObjectFlags110(void *, s32, s32);
-void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
-struct PhasedCurveCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
-void factor5RemoveListNode(void *);
 void rs_free(void *);
-s32 getNpcCurrentHealth(void *);
-void initActorRenderDescriptorIfUninit(void *, s32, void *, s32, void *);
-void clearPendingAndDestroyChildNpc(u8 **);
-void releaseMeshAsset(void *);
-void func_mission_overlay_800AA6D0(void *, f32, void *);
-void dispatchEffectByActorType(void *, f32);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 f32 sinf(f32);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
-void destroyNpcSlotByIndex(u16);
-s32 isNpcWithinActiveReferenceRange(f32 *);
-void destroyObjectOwnedNpcSlot(void *);
-void updateActive3DAudioSource(void *, void *, f32 *, u8);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, struct PhasedCurveCtx *);
-void extrapolateNpcPositionForCurrentMode(void *);
-void unregisterAndFreeNpcSlot(u16, void *);
-void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
-void tallyMidDetailObject(void *);
-void clearPendingChildNpc(void *);
-void setObjectFlagBit4(void *);
-void dispatchSlotAction5IfActive(void *, void *);
-void setObjectDetailLevel(void *, s32);
 extern PhasedCurveParams D_mission_overlay_8010B0D0[];
 
 s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
@@ -498,7 +471,6 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
     return 1;
 }
 
-void setNpcHealth(void *, u8 *, struct UnkChildNpcStats *);
 
 void initNpcHealthAndDetailFromChild(struct UnkChildNpcOwner *arg0) {
     struct UnkChildNpcCtx *ctx = arg0->unk4;

@@ -2,8 +2,8 @@
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "main/02420.h"
+#include "main/08120.h"
 
-void rs_memset(void *dst, s32 c, u32 len);
 
 typedef struct JfifHuffTable {
     /* 0x00 */ u8 *bits;

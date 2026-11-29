@@ -4,6 +4,17 @@
 #include "main/6C310.h"
 #include "player.h"
 #include "mission_overlay/0AEFF0.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/5D220.h"
+#include "main/56F50.h"
+#include "main/1D000.h"
+#include "main/738F0.h"
+#include "main/98960.h"
+#include "main/700B0.h"
+#include "mission_overlay/0F3E90.h"
+#include "main/61290.h"
 
 struct AtStTemplate {
     u8 pad00[0x6C];
@@ -76,22 +87,11 @@ struct AtStOwner {
 extern s32 D_main_bss_80137CE4;
 extern u8 D_main_bss_8013800C[];
 extern f32 D_mission_overlay_800A73B8;
-s32 setNpcHealth(void *, s32 *, struct AtStTemplate *);
-void setObjectDetailLevel(void *, s32);
 struct UnkActorMotion;
-void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
-void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 void computeBootConfigScaledVec4(s32, s32, s32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1);
-void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
-void setObjectSubstructF10IfReady(void *, f32, s32);
-void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
-void generatePerpEmitDirectionWithJitter(void *, u8 *, s32);
-u8 tickProgressChannel(void *, u8 *, s32, f32 *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 extern f32 D_mission_overlay_8010A698[];
 extern f32 D_mission_overlay_8010A6A4[];
 extern u8 D_mission_overlay_8010A6B8[];
@@ -100,9 +100,7 @@ extern u8 D_mission_overlay_8010A6C4[];
 extern f32 D_mission_overlay_8010A6C8[];
 extern u8 D_mission_overlay_8010A6D8[];
 
-typedef struct {
-    f32 x, y, z;
-} AtStVec3;
+typedef struct Struct3f AtStVec3;
 
 /* What the player AT-ST's material lookups (unk3C/unk40) point at. */
 struct AtStPlayerMaterial {
@@ -242,25 +240,9 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1) {
 }
 
 extern AtStVec3 D_mission_overlay_8010A68C;
-u8 isPendingChildNpcActive(void *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, f32 *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(f32 *, f32 *);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
-void vec3NormalizeInto(f32 *, f32 *);
-void buildRotationMatrixSlot0(f32 *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-void buildRotationMatrixSlot1(f32 *, f32);
-f32 vec3Dot(f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 normalize_vector(f32 *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
-f32 vec3Length(f32 *);
-s32 factor5RemoveListNode(void *);
-void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 
 static inline f32 fabsfAsm(f32 x) {
     f32 r;
@@ -432,18 +414,9 @@ extern char D_mission_overlay_800A7060[];
 extern u8 D_main_bss_80130B63;
 extern s32 gCurrentLevel;
 void transformMeshPartIntoWorld(u32, void *);
-void spawnNpcType0xAFromTemplate(AtStVec3 *, f32);
 void spawnByteAnimDebrisDefault(struct AtStActor *);
-void spawnOrientedNpc(s32, AtStVec3 *, AtStVec3 *, AtStColor *, f32, f32, f32, f32);
-void spawnDestructionEffectBurst(AtStVec3 *, s32, f32, f32, f32, f32);
-u16 rand(void);
-void composeRandomRotationMatrix(AtStVec3 *, AtStVec3 *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(AtStVec3 *, f32, f32);
-void spawnDebris1Npc(AtStVec3 *, AtStVec3 *, f32, f32, f32);
-void releaseMeshAsset(void *);
 u8 *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void initActorRenderDescriptorWithNpcVelocity(void *, void *);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", npcAtStHandleDestruction);
 
@@ -639,35 +612,15 @@ void playerAtStInit(s32 arg0, s16 arg1) {
 
 
 typedef struct {
-    f32 m[12];
+    Mat4x3 m;
 } AtStMtx;
 
-struct AtStAimCone {
-    AtStVec3 pos;
-    AtStVec3 dir;
-    f32 unk18;
-    f32 unk1C;
-    s32 unk20;
-    u8 *unk24;
-    u16 unk28;
-    u8 unk2A;
-    u8 pad2B;
-    u16 unk2C;
-    u8 pad2E[0x70 - 0x2E];
-};
-
-s32 acquireNpcTargetsInAimCone(struct AtStAimCone *);
 void transformMeshPartIntoWorld(u32, void *);
-void computeAnchorRelativePositionByDistanceRatio(f32 *, AtStMtx *, f32, AtStVec3 *);
-f32 computeTurnVectorTowardTarget(f32 *, AtStMtx *, AtStVec3 *);
-void quatFromAxisAngleSafe(f32 *, AtStVec3 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
-void dispatchCueByCategory(s32, u16, f32 *, AtStVec3 *, s32, f32, f32);
 
 s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
     f32 buf[12];
     AtStVec3 scale = { 1.0f, 1.0f, 1.5f };
-    struct AtStAimCone cone;
+    struct UnkAimCone cone;
     u8 flags[2];
     AtStMtx mtx;
     AtStVec3 axis;
@@ -687,18 +640,18 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
     buf[0] -= buf[3] * 0.2f;
     buf[1] -= buf[4] * 0.2f;
     buf[2] -= buf[5] * 0.2f;
-    cone.pos = *(AtStVec3 *)&buf[0];
-    cone.dir = *(AtStVec3 *)&buf[3];
-    cone.unk18 = 6.0f;
-    cone.unk1C = 15.0f;
-    cone.unk20 = 0;
-    cone.unk24 = flags;
-    cone.unk28 = arg0->unk72;
-    cone.unk2A = 0;
+    cone.pos = *(AimConeVec3 *)&buf[0];
+    cone.dir = *(AimConeVec3 *)&buf[3];
+    cone.angleDeg = 6.0f;
+    cone.maxRange = 15.0f;
+    cone.minRange = 0.0f;
+    cone.slotTypes = flags;
+    cone.self = arg0->unk72;
+    cone.skipFlagged = 0;
     if (acquireNpcTargetsInAimCone(&cone) == 0) {
-        dispatchCueByCategory(3, arg0->unk72, buf, &scale, 1, 10.0f, 1.0f);
+        dispatchCueByCategory(3, arg0->unk72, buf, &scale.x, 1, 10.0f, 1.0f);
     } else {
-        ctx = getNpcContextByIndex(cone.unk2C);
+        ctx = getNpcContextByIndex(cone.ids[0]);
         lim = 3.5f;
         if (ctx->unk0C == 0) {
             mtx = *(AtStMtx *)ctx->unk08;
@@ -706,9 +659,9 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
             mtx = *(AtStMtx *)ctx->unk08;
             transformMeshPartIntoWorld(ctx->unk0C, &mtx);
         }
-        computeAnchorRelativePositionByDistanceRatio(buf, &mtx, 10.0f, &axis);
+        computeAnchorRelativePositionByDistanceRatio(buf, mtx.m, 10.0f, &axis.x);
         *(AtStVec3 *)&mtx.m[0] = axis;
-        ang = computeTurnVectorTowardTarget(buf, &mtx, &axis);
+        ang = computeTurnVectorTowardTarget((f32 (*)[3])buf, mtx.m[0], &axis);
         if (fabsfAsm(ang) > 0.01f) {
             if (ang > lim) {
                 ang = lim;
@@ -719,7 +672,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
             rotateVec3ByQuat(quat, &buf[3], &buf[3]);
             rotateVec3ByQuat(quat, &buf[6], &buf[6]);
         }
-        dispatchCueByCategory(3, arg0->unk72, buf, &scale, 1, 10.0f, 1.0f);
+        dispatchCueByCategory(3, arg0->unk72, buf, &scale.x, 1, 10.0f, 1.0f);
     }
     play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     return 0;
@@ -805,13 +758,6 @@ struct AtStSettingsBE18 {
     u16 unk06;
 };
 
-struct AtStNpcSlotHeads {
-    u8 pad00[0x02];
-    u16 unk02;
-    u8 pad04[0x1C - 0x04];
-    u16 unk1C;
-};
-
 struct AtStViewEntry {
     u8 pad000[0x04];
     struct {
@@ -825,7 +771,6 @@ extern u8 D_main_8009E5F8[];
 extern u8 D_mission_overlay_8010A6DC[];
 extern u8 D_mission_overlay_8010A680[];
 extern struct AtStSettingsBE18 D_mission_overlay_8010BE18;
-extern struct AtStNpcSlotHeads D_main_bss_80139560;
 extern struct AtStViewEntry D_main_bss_80138D18[];
 extern u16 D_main_bss_80130B88;
 extern s32 D_mission_overlay_8010C9E0;
@@ -838,27 +783,14 @@ void *rs_malloc(u32, u16);
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
 void playerAtStInit(s32, s16);
-struct AtStCraftCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 u8 *lookupHmtMaterialByName(void *, char *, struct AtStPlayerMaterial **);
-s32 load_model_animation(char *);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
-void clearObjectFlagBit4(struct D_80130BB8_type *);
 void resetTransientPlayerStateFlags(void);
 void teardownHudInstancesAndUnbindNpcs(void);
 void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
-void vec3ExtrapolateFirstOrder(f32 *, s32, f32 *, f32);
-u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
-void buildRandomCameraFacingOrientation(f32 *, f32 *, f32, s32, s32, u8);
 u16 spawnHeavyMechSubEffect(struct AtStHeavyMechTmpl *, struct D_80130BB8_type *, char *);
 void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(f32 *, f32 *, u8 *);
-void clearVec4QuadStruct(u8 *);
-void addVec3At0x24(u8 *, f32, f32, f32);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(u8 *, f32 *);
-void enqueueMeshTypeForCleanup(struct AtStPlayerMesh *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(void *, void *, void *, void *);
 void updatePlayerHudFrame(s32, void *, f32 *);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", playerAtStUpdate);
@@ -895,8 +827,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ps->unk0B8 = 0;
         loadPlayerStartPosition(ps, NULL);
         playerAtStInit((s32)pl, 1);
-        popNpcSlotFromTail(D_main_bss_80139560.unk02, self);
-        popNpcSlotFromTail(D_main_bss_80139560.unk1C, self);
+        popNpcSlotFromTail(D_main_bss_80139560[1], self);
+        popNpcSlotFromTail(D_main_bss_80139560[14], self);
         pl->unk44 = (1.0f / pl->unk30->unk00->unk34) * 0.2f;
         ctx = allocateAndInitCraftNpcContext(0.18f, 0.18f, 10);
         ctx->unk14 = 1.0f;

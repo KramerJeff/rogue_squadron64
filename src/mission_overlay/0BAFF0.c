@@ -14,6 +14,9 @@
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "main/5D220.h"
+#include "main/6C310.h"
+#include "mission_overlay/0B4EC0.h"
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 
@@ -26,10 +29,8 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A5E04);
 
 extern s32 D_mission_overlay_80109998[];
-extern u8 D_mission_overlay_801099A0[];
+extern f32 D_mission_overlay_801099A0[3];
 
-void lookupHmtTextureByName(s32, s32, s32, void *, void *, s32);
-u16 dispatchCueByCategory(s32, u16, void *, void *, s32, f32, f32);
 
 void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     u8 pos[0x30];
@@ -40,9 +41,9 @@ void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     s32 clip;
 
     lookupHmtTextureByName((s32)p->object, *name, 0, pos, dir, 0);
-    dispatchCueByCategory(0, p->unk0B6, pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
     lookupHmtTextureByName((s32)p->object, *name, 1, pos, dir, 1);
-    dispatchCueByCategory(0, p->unk0B6, pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
     play3DSoundEvent(0, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     clip = 0x28C;
     if (gGameSettings.currentLevel != 0xF) {
@@ -56,7 +57,6 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", bindFalconSubmodelMateria
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconMainUpdate);
 
 void playerFalconMainUpdate(void *, s32 *, f32);
-u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, s32, s32, void *, s32);
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
@@ -72,7 +72,7 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
             triggerFalconEngineEffect(arg0, (u8)p->blaster_to_fire);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (s32)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (s32)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
@@ -96,13 +96,8 @@ extern u8 D_mission_overlay_80109990[];
 
 void *walkMeshdef0List(char *);
 void playerFalconInit(s32 *, s32, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
 void computeFalconFlightTransform(s32 *, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(s32);
-void addNpcToVisibilityBucket(s32, s32, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();

@@ -6,6 +6,7 @@
 #include "main/7CEA0.h"
 
 #include "mission_overlay/0ECD10.h"
+#include "mission_overlay/0F09E0.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", allocObjectPoolNode);
 
@@ -122,7 +123,6 @@ s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct D_80130B
     return 0;
 }
 
-void clearPendingChildNpc(void *);
 void unlinkAndFreeChildNpcNode(void *);
 
 s32 clearPendingAndDestroyChildNpc(void **arg0) {

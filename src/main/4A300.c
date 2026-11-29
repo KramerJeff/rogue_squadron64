@@ -4,6 +4,7 @@
 #include "hmp.h"
 #include "main/3F160.h"
 #include "main/42AF0.h"
+#include "main/463D0.h"
 
 typedef struct GridCell {
     /* 0x00 */ u16 unk0;
@@ -33,7 +34,6 @@ extern Vec3f *D_main_bss_80137A54;
 extern GridCell *D_main_bss_80137A5C;
 extern struct hmp_context D_main_bss_80136DC0;
 
-void *buildGridCellLabel(GridCell *);
 void emitGridCellTileStrip(GridCell *, struct hmp_context *);
 void emitGridCellTileStripAdjacent(GridCell *, struct hmp_context *);
 void emitGridCellTileStripDiagonal(GridCell *, struct hmp_context *);
@@ -494,7 +494,6 @@ accum:
 }
 
 extern f32 D_main_bss_80136DD0;
-void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **lights, f32 x, f32 y, f32 z);
 
 void mapCellGeometryToGridSpace(GridCell *cell) {
     struct light_object *lights[10];
@@ -998,7 +997,7 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
     }
 }
 
-s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, s32 arg1, DebrisMsg *arg) {
+s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, DebrisMsg *arg) {
     s32 msg = arg1 & 0xFFFF;
     DebrisData *data;
     s32 idx;

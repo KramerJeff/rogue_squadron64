@@ -164,7 +164,6 @@ extern u8 D_main_800A0D88[];
 extern void *D_main_bss_8013A970;
 
 u8 *walkMeshdef0List(s32);
-s32 checkAndReturnByteFlagAsU8(void *, void *, void *, f32);
 void transformMeshVerticesForNpc(void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/7B470", heavyAttachedAudioEmitterNpcHandler);

@@ -8,6 +8,8 @@
 #include "main/bss_80139020.h"
 #include "main/3F160.h"
 #include "main/5AD20.h"
+#include "main/1D000.h"
+#include "main/56F50.h"
 
 struct vertex D_main_8009ECC0[] = {
     {0xFF80, 0x0000, 0xFF80, 0x0000},
@@ -50,7 +52,6 @@ struct SkyTrailState {
     struct TrailSegment segments[16]; /* 0x1C, two rings of 8 */
 };
 
-f32 atan2Approx(f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -145,25 +146,16 @@ void *rs_malloc(u32, u16);
 void rs_free(void *);
 s32 sprintf(char *, const char *, ...);
 s32 isCraftAvailableByIdx(s32);
-void load_hmt_and_hob(char *, f32 *, u16, u32);
 u8 *walkMeshdef0List(char *);
 void loadSkyHorizonHob(struct SkyWalker *);
 void loadTopCloudsAsset(struct SkyWalker *);
 f32 getLevelConfigFloatA(void);
 f32 getLevelConfigFloatB(void);
-f32 normalize_vector(f32 *);
-void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-void composeRotationMatrixSlot2(f32 (*)[3], f32);
 void rotateVec3ByMat3x3(void *, f32 *, f32 *);
-void applyFlagsToMeshTreeOrList(void *, s32, s32, s32);
-void releaseMeshAsset(void *);
 void extractOrthonormalFrameFromStruct(f32 *, void *);
 void orthonormalizeFrame(f32 *);
 void mat34CrossRowsAndCopyPos(void *, f32 *, f32);
 void updateWalkerParticlePositions(void *, void *, struct SkyWalker *, f32 *, f32 *);
-void addVec3At0x24(void *, f32, f32, f32);
 void setupWalkerSpriteTileQuad(void *, struct SkyWalker *, f32 *);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }

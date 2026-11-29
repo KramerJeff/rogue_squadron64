@@ -12,4 +12,9 @@ void waitForAnyAudioSlot(void);
 s32  parseLoadedSndSection(u16);
 void freeAudioCacheEntry(s32);
 
+/* Definitions in main/66FB0.c. */
+void updateAudioListenerVelocity(f32 arg0);
+s32 findAudioChannelById(s32 arg0);
+void updateAudioListenerPosFromPlayer(void);
+
 #endif

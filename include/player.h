@@ -38,7 +38,7 @@ struct inner_player_struct {
     f32 unk170[0x02];                 /* 0x170 */
     u32 unk178;                       /* 0x178: secondary weapon */
     u32 unk17C;                       /* 0x17C */
-    union {                           /* 0x180 */
+    union PlayerFlagWord {            /* 0x180 */
         u32 word;
         u16 flags;                    /* upper half of word */
     } unk180;
@@ -79,5 +79,8 @@ struct player_struct {
 }; // size 0x2A0
 
 extern struct player_struct gPlayers[]; // 0x80137DB8
+
+/* gPlayers[0].inner.unk180, which the symbol files also name separately. */
+extern union PlayerFlagWord D_main_bss_80137F3C;
 
 #endif

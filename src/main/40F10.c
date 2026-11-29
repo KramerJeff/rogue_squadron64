@@ -9,12 +9,13 @@
 #include "main/1D000.h"
 #include "main/5A750.h"
 #include "main/64EA0.h"
+#include "main/bss_80139020.h"
+#include "main/55AF0.h"
 
 extern void *D_main_bss_80130BD0;
 extern s16 D_main_bss_80130BD4;
 extern void *D_main_bss_80130C04;
 extern void *D_main_bss_80130C08;
-s32 loadAssetAndIterateSubchunks(char *, char *, u8 *, s32, s32);
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 
@@ -108,8 +109,6 @@ typedef struct {
 } BurstNpc;
 
 void computeNpcGroupCentroidAndCull(void *, f32, f32 *, void *, void *);
-u16 spawnNpcFormationWithRandomOrientation(u8 *, f32 *, void *, f32 *);
-extern u16 D_main_bss_80139574;
 
 s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
     BurstNpc *s = self->unk04;
@@ -403,7 +402,7 @@ typedef struct {
     s32 a, b, c;
 } NpcV3w;
 
-typedef struct {
+typedef struct NpcCtxInit {
     f32 f0;
     NpcV3w v4;
     f32 f10, f14, f18, f1C;
@@ -423,7 +422,7 @@ typedef struct {
     s16 h7C;
 } NpcCtxInit;
 
-void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf) {
+void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf, s32 unused) {
     /* Matching artifact: the constants need named locals, loaded together before the stores. */
     f32 c10;
     f32 c2;

@@ -8,6 +8,8 @@
 #include "main/bss_80130BD0.h"
 #include "textures.h"
 #include "main/1D000.h"
+#include "main/04030.h"
+#include "main/1EE30.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -149,7 +151,6 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
 }
 
 extern u16 D_main_bss_80137C70;
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 
 u16 load_full_header_image(char *name) {
     struct material_entry mat;
@@ -189,7 +190,6 @@ struct ListSpacingEntry {
     u8 unk06[0x2];
 };
 
-s32 rand(void);
 
 void randomizeListEntrySpacing(struct ListSpacingEntry *entries, struct ListSpacingEntry *src, u16 range) {
     u16 value = src->unk04;

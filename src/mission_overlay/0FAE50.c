@@ -20,6 +20,24 @@
 #include "levels.h"
 #include "player.h"
 #include "main/3F160.h"
+#include "main/bss_80139020.h"
+#include "main/6C310.h"
+#include "main/47220.h"
+#include "main/1D000.h"
+#include "main/56F50.h"
+#include "main/08510.h"
+#include "mission_overlay/0ECD10.h"
+#include "mission_overlay/0F3E90.h"
+#include "main/67690.h"
+#include "main/4D900.h"
+#include "main/42AF0.h"
+#include "main/40F10.h"
+#include "main/66FB0.h"
+#include "main/55250.h"
+#include "mission_overlay/0C0390.h"
+#include "mission_overlay/100A00.h"
+#include "mission_overlay/0C7EB0.h"
+#include "main/463D0.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -89,43 +107,18 @@ extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 extern f32 gObjectiveTimers[8];
 void setRngSeed(u32);
-void initNpcSlotList(void);
-void allocNpcContextArrays(void);
 void allocAllInitialNpcSlots(void);
-void initNpcBookkeepingTables(void);
-s32 setMissionLevelInitByte(s8);
-void allocAnimationPhasePool(s32);
-void resetTextureAnimSlots(void);
-void loadSndFiles(void);
-void reset_model_animations(void);
-void resetObjectContextPool(void);
-s32 initializeObjectiveHandles(void);
-void allocAndInitParticlePool(void);
-void clearTrackedNpcSlots(void);
-s32 selectRenderPresetByIndex(u8);
-s32 selectSecondaryPresetByIndex(u8);
 void loadGameOrFrontTxtFile(u8 *);
 void initVoiceSubtitleSystem(void);
 void initPlayerMissionStateFromSettings(void);
 void gatherActiveUnlockFlags(void);
 void initPlayerStructs(void);
 void initAllPlayersHudTracking(void);
-void resetSceneNodeShakeStateArray(void);
-void initPlayerVehicleStateTables(void);
-void initTransformNodeFromVectors(void *, void *, void *);
 void loadWeaponsHobObjects(void);
 s32 getLevelExpansionMemoryBudget(void);
-void loadLevelAssets(s32);
-void spawnHudNpc(void);
-u8 initSpeechSubsystem(u8, u8);
-void initAudioListenerFromCamera(void);
-void initializeObjectiveTracking(void);
 void initWaterSprayEffectAndSfx(void);
 void loadLevelTextureCache(s32);
-void cutsceneActorNpcHandler(void);
 void setSubtitleOverlayScreenPos(s16, s16);
-void broadcastSceneShutdownAndCleanup(void);
-void *getLevelDatItemByName(s32);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
 extern u8 D_8009EC44[]; // ignored symbol, used by the 800FA250 draft
@@ -268,42 +261,17 @@ struct MissionTickEntry {
 extern s32 D_main_bss_80130B50;
 extern u8 D_main_bss_80136E18[3];
 extern s32 D_main_bss_80138260;
-extern u16 D_main_bss_80139560[];
 extern struct MissionTickEntry D_mission_overlay_8010B350[];
-void bufferArbiterProducerScanWait(void);
-void checkComplexObjectives(f32);
-void checkObjectiveHandles(f32);
-void clearSceneNodeMotionFields(void);
 struct meshdef1;
-s32 clearStructPair2C30(struct meshdef1 *);
-s32 drawFrameProfilerBars(void);
 void extractOrthonormalFrameFromStruct(void *, void *);
-f32 floatModulo(f32, f32);
-s32 frameStartReset(void);
 void linkHudNodeAndComputeScreenPos(void *);
-void loadGridCellTilesByDistance(f32);
 s32 pollControllerInputs(void);
-void refreshAllSceneNodeInverseTransforms(f32);
-void refreshEffectObjectCamerasAndState(void);
-void setActiveRenderListPtr(void *);
-void setFrameLevelStateBytes(u8, u8, u8);
-void setRenderStateFlagByteOne(u8);
-void setVec3At0x24(void *, f32, f32, f32);
 void setupCameraMatrices(void *);
-s32 submitGfxFrame(void);
-void tickSpeechSubsystem(f32);
-void tickTextureAnimSlots(f32);
 void tickVoiceSubtitleDisplay(f32);
-void tickWrappingTimerAccumulatorList(f32);
-s32 timeSnapshotFiller(struct TimeSnapshot *);
-void updateAudioListenerVelocity(f32);
-void updateGridLayerScroll(f32);
 void updateMultiNodeAudioListeners(void);
-s32 waitForPrevFrameDone(void);
 f32 getDemoRecordedTimestep(f32);
 void tickPlayerHudIndicators(f32);
 void func_mission_overlay_800BF408(s32);
-void startLevelBackgroundMusic(f32);
 typedef void (*DtFunc)(f32);
 void func_mission_overlay_800FBBA0(void);
 void func_mission_overlay_800FBBA8(f32);
@@ -547,13 +515,9 @@ extern u8 D_mission_overlay_8010C9F1;
 extern u8 D_main_bss_80139C8F;
 extern u8 D_main_bss_80130B14;
 extern u8 D_mission_overlay_8010CA18;
-s32 countDisplayListChunks(void);
 void serviceRumblePakMotors(void);
 s32 clearControllerPakPresence(u8);
-void beginSpeechTimingWindow(void);
-void endSpeechTimingWindow(void);
 void resetSecondaryWeaponCount(void);
-void stageSoundCueRequestByIdAndParam(s32, s32, s32, s32);
 
 s32 beginMissionEndTransition(void) {
     s32 i;
@@ -665,21 +629,13 @@ extern struct Vec3Copy D_main_bss_801375F8;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
 extern s32 D_mission_overlay_8010BFDC;
 extern s32 D_mission_overlay_8010C9E8;
-extern u32 D_main_bss_80137F3C;
 extern u8 D_main_bss_80130B41;
-void *getLevelDatItemByName(s32);
-void lookupActivePlayerCraftGridCell(void);
 void initEffectObjectFromLevelData(s32, s32);
-void deactivateEffectObject(s32);
-void setGridLayerScrollX(f32);
 u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
-s32 setScreenColorOverlay(s32, s32, s32, s32, u16, u8, u8, u8);
-s32 disableScreenColorOverlay(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void buildGridCellAdjacencyTable(void);
 void releaseFlaggedMeshInstanceMeshes(void *);
-void despawnCraftAnimationSlotNpcs(u8);
 void resetTransientPlayerStateFlags(void);
 
 s32 setupMissionTransitionScreenOverlay(void) {
@@ -721,7 +677,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     struct MissionState *ms;
     s32 mode;
 
-    if (D_main_bss_80137F3C & 0x380000) {
+    if (D_main_bss_80137F3C.word & 0x380000) {
         ms = &gMissionState;
         if (--((s8 *)ms->numLives)[D_mission_overlay_8010CA18] == 0) {
             ms->unk4 = 3;
@@ -803,8 +759,6 @@ extern char *playerCraftHobObjectNames[];
 extern npc_update playerCraftUpdateFunctions[];
 s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2);
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2);
-void load_hmt_and_hob(char *, u32, u32, u32);
-u8 isHobObjectLoaded(char *);
 char *strcpy(char *, const char *);
 
 void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
@@ -876,7 +830,6 @@ void endMissionCleanup(void) {
 
 extern u8 D_main_bss_80130B14;
 extern u8 D_mission_overlay_8010CA18;
-s32 isSpeechBusyOrQueued(void);
 
 void requestSpeechResponseMode2(void) {
     if (D_mission_overlay_8010C9F0 == 0 && isSpeechBusyOrQueued()) {
@@ -897,7 +850,6 @@ void requestSpeechResponseMode1(void) {
 void func_mission_overlay_800FBBA0(void) {
 }
 
-void broadcastSceneEventWithPayload(struct rgba *, f32);
 
 void func_mission_overlay_800FBBA8(f32 arg0) {
     struct rgba color;
@@ -915,12 +867,7 @@ void func_mission_overlay_800FBBA8(f32 arg0) {
     }
 }
 
-u16 getPlayerField2(s32 arg0);
-s32 slotDispatcherIter(u16, s32, void *);
-void broadcastSceneShutdownAndCleanup(void);
-void func_mission_overlay_800C72E8(void);
 void dispatchSlotActionTwelveByGlobalId(void);
-void clearSpeechActiveFlags(void);
 
 void func_mission_overlay_800FBC4C(f32 arg0) {
     D_mission_overlay_8010C9EC += arg0;

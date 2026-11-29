@@ -9,10 +9,7 @@
 #include "main/08120.h"
 #include "main/bss_80130BD0.h"
 #include "main/1A410.h"
-#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr
 #include "main/1EE30.h"
-#undef findMatchingTextureRecursive
-u16 findMatchingTextureRecursive(u16, struct material_entry *, struct texture_entry *, u8);
 #include "main/64EA0.h"
 #include "main/66660.h"
 #include "menu_overlay/1197D0.h"
@@ -83,9 +80,6 @@ struct FormatMsgReply {
     u32 unk14;
 }; // size 0x18
 
-void buildFormatMessageGlyphBuffer(struct some_texture_context *, struct UnkFormatGlyphs *, char *, OSId);
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, struct UnkFormatGlyphs *, u16);
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *, struct UnkFormatGlyphs *);
 int sprintf(char *, const char *, ...);
 void buildDebrisMeshFromCells(void *, void *);
 void freeJfifDecodeState(void *);
@@ -105,7 +99,6 @@ struct JfifLoadParams {
 }; // size 0x30
 
 struct FormatGlyphImage *loadJfifAsset(char *, struct JfifLoadParams *, u8 *, OSId);
-char *buildPrefixedAssetName(char *);
 
 void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3) {
     char path[0x30];
@@ -818,7 +811,6 @@ struct UnkReticleMesh {
 };
 
 struct HudSpritePair;
-void createHudSpritePair(void *, struct HudSpritePair *, s32, s32, s32, f32, u8);
 
 void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3) {
     struct UnkReticleBounds *bounds = arg1->unk10;
@@ -827,7 +819,6 @@ void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 ar
     createHudSpritePair(arg0, (struct HudSpritePair *)arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
 }
 
-void layoutHudSpriteScreenRect(struct some_ui_list_root *, struct some_ui_list_root *, struct HudSpritePair *, f32);
 
 void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3) {
     layoutHudSpriteScreenRect(arg0, arg1, (struct HudSpritePair *)(arg2 + 0x20), arg3);

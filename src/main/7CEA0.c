@@ -2,6 +2,22 @@
 #include "common_types.h"
 
 #include "main/7CEA0.h"
+#include "main/bss_80139020.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/04030.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/40F10.h"
+#include "main/1D000.h"
+#include "main/47220.h"
+#include "main/3F160.h"
+#include "main/98960.h"
+#include "mission_overlay/0ECD10.h"
+#include "main/700B0.h"
+#include "main/65540.h"
+#include "main/61290.h"
+#include "main/68990.h"
+#include "mission_overlay/0F0980.h"
 
 typedef struct {
     f32 x, y, z;
@@ -62,13 +78,8 @@ struct NpcTexEffectOwner {
 };
 
 extern char D_main_8003D69C[];
-void lookupHmtTextureByName(void *, char *, s32, u8 *, void *, s32);
-void setObjectSubstructF10IfReady(void *, f32, s32);
-u8 stepAndTickProgressChannel(void *, u8 *, f32, s32, f32 *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 struct TexEffTmpl_7CEA0 {
     u8 pad00[0x60];
@@ -105,11 +116,7 @@ struct TexEffOwner_7CEA0 {
 };
 
 extern s32 D_main_bss_80137CE4;
-s32 setNpcHealth();
-void setObjectDetailLevel();
 struct UnkActorMotion;
-void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
-void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 s32 npcTexturedEffectUpdate();
 s32 npcTexturedEffectUpdateVariant();
 s32 npcTexturedEffectUpdateConditional();
@@ -310,9 +317,6 @@ struct SlotChainEvent_7CEA0 {
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 extern s32 D_main_bss_80137CE4;
-f32 *getObjectMeshTransformOrLocal(void *, u8 *);
-s16 getObjectNpcTypeId(void *);
-s32 slotDispatcherIter(u16, s32, void *);
 
 s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
     struct SlotChainCtx_7CEA0 *ctx = arg0->unk4;
@@ -379,24 +383,9 @@ struct AimCtx_7CEA0 {
     s16 unkA4;
 };
 
-u8 isPendingChildNpcActive(void *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-void clearPendingChildNpc(void *);
-void computeAnchorRelativePositionByDistanceRatio(void *, f32 *, f32, f32 *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(void *, void *);
 void transformVec3ByMat34(void *, f32 *, f32 *);
-void vec3NormalizeInto(f32 *, f32 *);
-void buildRotationMatrixSlot0(void *, f32);
-void buildRotationMatrixSlot1(void *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-f32 vec3Dot(Vec3f, Vec3f);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
-f32 vec3Length(Vec3f);
-f32 constMinusSinfApprox(f32);
-f32 normalize_vector(f32 *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(Vec4f, Vec3f, Vec3f);
 
 void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *arg0, f32 arg1) {
     f32 m[4][3];
@@ -418,7 +407,7 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *arg0, f32 arg1) {
 
     r = isPendingChildNpcActive(arg0->unk38);
     if (r == 1 && computeActorAnchorDeltaAfterLOS(arg0->unk38) == r) {
-        computeAnchorRelativePositionByDistanceRatio(arg0, getObjectMeshTransformOrLocal(arg0->unk38, buf),
+        computeAnchorRelativePositionByDistanceRatio((f32 *)arg0, (f32 (*)[3])getObjectMeshTransformOrLocal(arg0->unk38, buf),
                                                      D_main_800A0D9C[arg0->unkA4].unk24, rel);
         mat34CrossRowsAndCopyPos(m, arg0, 1.0f);
         mat3x3InverseInto(inv, m);
@@ -532,12 +521,7 @@ struct NpcCtx19_7CEA0 {
     u8 unk19;
 };
 
-void *getLevelDatItemByName(char *);
-struct NpcCtx19_7CEA0 *getNpcContextByIndex(u16);
-u8 readFirstNameTreeEntry(void *, u8 *);
-u8 readFirstNameTreeEntryFromNode(u8 *);
 struct D_80130BB8_type;
-u16 spawnNpcOfType(s32 (*)(struct D_80130BB8_type *, u16, void *), void *, u32, u8);
 s32 attachedAudioVisualEmitterNpcHandler(u8 *, u16, u8 *);
 struct VortexSelf_7CEA0;
 s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *, u16, void *);
@@ -661,7 +645,6 @@ struct NamedEmitterCtx_7CEA0 {
 
 extern u8 D_main_bss_80130B39;
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(void *, void *);
 void transformVec3ByMat34(void *, f32 *, f32 *);
 u16 spawnInheritedNpcVariantB(u16, void *);
 int sprintf(char *, const char *, ...);
@@ -770,8 +753,6 @@ struct QuatPhaseCtx_7CEA0 {
 };
 
 f32 sinf(f32);
-void slerpQuaternions(f32 *, f32 *, f32, f32 *);
-void quatFromAxisAngleSafe(Vec4f, Vec3f, f32);
 void orthonormalizeFrame(void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcQuatOrientedMultiPhaseUpdate);
@@ -961,8 +942,6 @@ extern s32 D_main_bss_80130C08;
 extern u8 D_main_bss_80138058[];
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
-u16 spawnRandomBurstNpcVariantWrapper(struct BurstTemplate_7CEA0 *);
 
 void emitPresetSparkBurst(f32 *arg0) {
     struct BurstTemplate_7CEA0 tmpl;
@@ -1032,7 +1011,6 @@ struct WalkerCtx_7CEA0 {
     u8 unk1F8[0x30];
 };
 
-void computeWalkerLimbStrideTargets(u16, f32 *, f32 *, f32 *, f32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 void updateWalkerLegStrideAndDust(struct WalkerCtx_7CEA0 *arg0) {
@@ -1077,8 +1055,6 @@ struct WalkerEvent_7CEA0 {
 };
 
 void zmemcpy(u8 *, u8 *, u32);
-void destroyNpcSlotByIndex(u16);
-s32 slotDispatcherIter(u16, s32, void *);
 
 static inline void walkerStepSound(struct WalkerCtx_7CEA0 *a, s32 id) {
     play3DSoundEvent(0, (struct Unk3DVecCopy *)a, (struct Unk3DVecCopy *)a->unk24, 25.0f, 0.8f, 0, id, 0x7F, 0x64);
@@ -1138,12 +1114,7 @@ struct OrientedEffectFrame {
     Vec3f unk90;
 };
 
-f32 vec3Dot(Vec3f, Vec3f);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
-f32 vec3Length(Vec3f);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngleSafe(Vec4f, Vec3f, f32);
-void rotateVec3ByQuat(Vec4f, Vec3f, Vec3f);
 void orthonormalizeFrame(void *);
 
 void submitOrientedEffectMesh(struct OrientedEffectFrame *arg0, f32 arg1) {
@@ -1214,11 +1185,7 @@ struct TwoPtOwner_7CEA0 {
 };
 
 void *walkMeshdef0List(char *);
-void releaseMeshAsset(void *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-u16 rand(void);
 
 s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct TwoPtArg_7CEA0 *arg2) {
     struct TwoPtCtx_7CEA0 *ctx = arg0->unk4;
@@ -1256,7 +1223,7 @@ s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct
             ctx->unk48 = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
             break;
         case 2:
-            releaseMeshAsset(ctx->unk30);
+            releaseMeshAsset((struct D_main_bss_801394E8_type *)ctx->unk30);
             break;
         case 4:
             t = arg2->unk08;
@@ -1295,7 +1262,6 @@ struct VacuumCtx_7CEA0 {
 extern void *D_main_bss_80130C04;
 f32 fabsf(f32);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-void attachChildNpcByIndex(u16, void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnWorldDevastatorVacuumDebris);
 
@@ -1559,34 +1525,10 @@ struct AvMsg_7CEA0 {
     u8 type;
 };
 
-extern u16 D_main_bss_80139560[];
-extern u16 D_main_bss_80139574;
-u16 popNpcSlotFromTail(u16, void *);
 u8 *lookupHmtMaterialByName(void *, char *, void *);
-void createAndInitObject(void *, s32, void *, void *, void *);
-struct VortexFieldCtx_7CEA0 *getNpcContextField8(u16);
-s32 clearPendingAndDestroyChildNpc(void *);
-void func_mission_overlay_800EFDE0(s32, s32, s32, f32);
-u8 validateActorTargetLOS(s32);
-void applyToObjectSubstructByFlag(u8 *, f32, f32, s32);
-void destroyObjectOwnedNpcSlot(void *);
-void spawnNpcType0xAFromTemplate(f32 *, f32);
-void spawnRandomScaleEffectDefault(void *);
-s32 getNpcCurrentHealth(void *);
-void extrapolateNpcPositionForCurrentMode(void *);
-void unregisterAndFreeNpcSlot(u16, void *);
 struct UnkNpcHealth;
-s32 dealDamageToNpc(struct UnkNpcHealth *, s32);
-void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
-void setObjectFlagBit4(void *);
-s32 dispatchSlotAction5IfActive(void *, void *);
 void mat3x4Multiply(void *, void *, void *);
 void extractOrthonormalFrameFromStruct(void *, void *);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
-void clearVec4QuadStruct(void *);
-void addVec3At0x24(void *, f32, f32, f32);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(void *, void *);
 
 #define AV_JOINT_HEAD_7CEA0(k) \
     m = obj->meshNodes[k]; \
@@ -1698,7 +1640,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
         }
     case 2:
         clearPendingAndDestroyChildNpc(&obj->obj);
-        releaseMeshAsset(obj->mesh);
+        releaseMeshAsset((struct D_main_bss_801394E8_type *)obj->mesh);
         return 1;
     case 3:
         {
@@ -1731,7 +1673,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                     if (isPendingChildNpcActive(obj->obj) == 1) {
                         tmp.saved = *(struct AvFrame_7CEA0 *)obj;
                         avRotateSaved(obj, &tmp.saved);
-                        if (validateActorTargetLOS((s32)obj->obj) == 1) {
+                        if (validateActorTargetLOS((struct UnkLosActor *)obj->obj) == 1) {
                             hit = 1;
                         }
                         *(struct AvFrame_7CEA0 *)obj = tmp.saved;
@@ -1924,19 +1866,9 @@ struct VortexFieldCtx_7CEA0 {
     Vec3s_7CEA0 unk24;
 };
 
-extern u16 D_main_bss_80139560[];
 extern f32 D_main_bss_80130BA4;
 void *rs_malloc(u32, u16);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
 void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
-u16 popNpcSlotFromTail(u16, void *);
-s32 play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
-u16 spawnWaterSprayNpc(u16, f32 *);
-s32 factor5RemoveListNode(void *);
-struct VortexFieldCtx_7CEA0 *getNpcContextField8(u16);
-f32 floatModulo(f32, f32);
-s32 updateActive3DAudioSource(void *, void *, f32 *, u8);
-void spawnRandomScaleColoredEffectAltVariant(s32, f32);
 
 struct ShieldState_7CEA0 {
     struct HmtTex_7CEA0 tex;
@@ -1962,24 +1894,9 @@ struct ShieldDamageMsg_7CEA0 {
     u16 unk06;
 };
 
-extern u16 D_main_bss_80139574;
 void npcSpawnInitMarkActive();
-void createAndInitObject(void *, s32, void *, void *, void *);
-s32 clearPendingAndDestroyChildNpc(void *);
 void mat3x4Multiply(void *, void *, void *);
 void extractOrthonormalFrameFromStruct(void *, void *);
-void composeRandomRotationMatrix(f32 *, f32 *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(f32 *, f32, f32);
-void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
-u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
-void spawnOrientedNpc(s32, f32 *, s32, u8 *, f32, f32, f32, f32);
-void spawnNpcType0xAFromTemplate(f32 *, f32);
-void destroyObjectOwnedNpcSlot(void *);
-s32 getNpcCurrentHealth(void *);
-void extrapolateNpcPositionForCurrentMode(void *);
-void unregisterAndFreeNpcSlot(u16, void *);
-void setObjectFlagBit4(void *);
-s32 dispatchSlotAction5IfActive(void *, void *);
 
 s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
     f32 m[4][3];
@@ -2038,7 +1955,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                 factor5RemoveListNode(s->unk80);
             }
             clearPendingAndDestroyChildNpc(&s->unk34);
-            releaseMeshAsset(s->mesh);
+            releaseMeshAsset((struct D_main_bss_801394E8_type *)s->mesh);
             return 1;
         case 3:
             p = getNpcContextField8(s->unk70);
@@ -2169,7 +2086,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             if (s->unk98 == 1) {
                 factor5RemoveListNode(s->unk54);
             }
-            releaseMeshAsset(s->mesh);
+            releaseMeshAsset((struct D_main_bss_801394E8_type *)s->mesh);
             break;
         case 3:
             dt = *(f32 *)arg2;
@@ -2186,7 +2103,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             s->tex.rot[1] = -s->tex.rot[1];
             s->tex.rot[2] = -s->tex.rot[2];
             if (D_main_bss_80130B39 == 0) {
-                *(Vec3s_7CEA0 *)s->tex.unk24 = getNpcContextField8(s->unk4C)->unk24;
+                *(Vec3s_7CEA0 *)s->tex.unk24 = ((struct VortexFieldCtx_7CEA0 *)getNpcContextField8(s->unk4C))->unk24;
             } else {
                 s->tex.unk24[0] = 0.0f;
                 s->tex.unk24[1] = 0.0f;
@@ -2314,9 +2231,6 @@ struct TimedEffectOwner {
 };
 
 extern s32 D_main_bss_80137CE4;
-s32 setNpcHealth(struct UnkSpawnNpcObject *, u8 *, void *);
-void setObjectDetailLevel(struct UnkSpawnNpcObject *, s32);
-u16 rand(void);
 f32 cosf(f32);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitTimedEffect);
@@ -2375,8 +2289,6 @@ struct UnkSpawnNpcOwner {
     struct UnkSpawnNpcCtx *unk4;
 };
 
-s32 setNpcHealth(struct UnkSpawnNpcObject *, u8 *, void *);
-void setObjectDetailLevel(struct UnkSpawnNpcObject *, s32);
 
 void npcSpawnInitMarkActive(struct UnkSpawnNpcOwner *arg0, s32 arg1, u8 *arg2) {
     struct UnkSpawnNpcCtx *ctx = arg0->unk4;

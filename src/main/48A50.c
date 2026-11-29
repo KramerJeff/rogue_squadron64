@@ -3,11 +3,8 @@
 #include "main/48A50.h"
 #include "main/07800.h"
 #include "main/bss_80130BD0.h"
+#include "main/1EE30.h"
 
-u8 *getTextureDataByMaterialId(u16);
-u8 *getTextureTlutEntry(u16);
-s32 returnOne_80023334(u16, void *);
-s32 returnOne_8002335C(u16, void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", allocAndInitGridCellArray);
 

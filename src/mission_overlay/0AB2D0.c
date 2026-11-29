@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/65540.h"
 
 typedef struct {
     u16 unk0;
@@ -9,7 +10,7 @@ typedef struct {
     f32 unk18;
     f32 unk1C;
 } DatObjective;
-typedef struct {
+typedef struct MovingPoint {
     f32 x;
     f32 y;
     f32 z;
@@ -23,7 +24,6 @@ typedef struct {
     DatObjective **objs;
 } DatObjectList;
 extern DatObjectList *D_main_bss_801375D8;
-void applyDatObjectiveTriggerEffect(DatObjective *, s32);
 
 /* The reuse of d and s as temporaries fixes the FP register allocation. */
 s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {

@@ -59,7 +59,7 @@ Gfx *allocDLBlockToListB(void);
 Gfx *allocDLBlockToListC(void);
 Gfx *allocDLBlockToListD(void);
 void drainMeshReleaseQueue(void);
-void enqueueMeshForDeferredRelease(struct meshdef1*);
+s32  enqueueMeshForDeferredRelease(struct meshdef1*);
 void recordDeferredDrawRefVariant(Gfx*, s32, u32);
 Gfx *emitAllocatedDLCommand(Gfx*, u32);
 void emitColorFillRect(void);
@@ -80,5 +80,16 @@ s32  selectSecondaryPresetByIndex(u8);
 s32  setMissionLevelInitByte(s8);
 s32  resetMaterialPoolWrapper(void);
 s32  freeRenderSubsystemResources(void);
+s32  setActiveRenderListPtr(void *);
+s32  setScreenColorOverlay(s32, s32, s32, s32, u16, u8, u8, u8);
+struct SceneRenderCtx;
+s32  processMeshdef1ForLod(struct meshdef1 *, f32 (*)[3], struct SceneRenderCtx *);
+s32  setFrameLevelStateBytes(s32, s32, s32);
+s32  setRenderStateFlagByteOne(s32);
+s32  setRenderStateFlagByteTwo(s32);
+s32  setRenderStateFlagByteThree(s32);
+s32  setViewStateBytesAndFadeScale(s32, s32, s32, f32, f32);
+s32  setViewStateTripletBytes(s32, s32, s32);
+void setRenderViewScaleFloat(f32);
 
 #endif

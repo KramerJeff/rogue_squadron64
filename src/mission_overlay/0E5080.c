@@ -2,6 +2,13 @@
 #include "main/98960.h"
 
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/04030.h"
+#include "main/1D000.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/61290.h"
 
 struct CraftTmpl {
     u8 pad0[0x6C];
@@ -73,15 +80,7 @@ extern char D_mission_overlay_800A82D4[];
 extern struct CraftCueDef D_mission_overlay_8010AFB0[];
 extern struct CraftCueDefB D_mission_overlay_8010AFBC[];
 
-void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
-void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
-u8 tickProgressChannel(void *, u8 *, s32, f32 *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-s32 setNpcHealth(void *, s32 *, struct CraftTmpl *);
-void setObjectDetailLevel(void *, s32);
 struct UnkActorMotion;
-void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
-void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0);
 s32 playAttachmentMaterialSoundSimpleB(struct CraftOwner *arg0);
 s32 playDualTextureAttachmentCueC(struct CraftOwner *arg0);
@@ -231,12 +230,7 @@ struct CraftAnchorDef {
 
 extern struct CraftAnchorDef D_mission_overlay_8010AFF0[];
 
-u8 isPendingChildNpcActive(void *);
-void buildRotationMatrixSlot0(CraftMat *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void transformVec3ByMat34(CraftMat *, f32 *, f32 *);
-u8 validateActorTargetLOS(void *);
-void applyToObjectSubstructByFlag(u8 *, f32, f32, s32);
 
 void transformCraftAnchorsApplySubFx2(struct CraftActor *actor, f32 dt) {
     s32 i;
@@ -282,19 +276,7 @@ typedef struct {
 
 extern SplVec3 D_mission_overlay_8010AF6C;
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(CraftMat *, CraftMat *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, u8 *);
-void computeAnchorRelativePositionByDistanceRatio(void *, f32 *, f32, f32 *);
-void vec3NormalizeInto(f32 *, f32 *);
-f32 normalize_vector(f32 *);
-void buildRotationMatrixSlot1(CraftMat *, f32);
-f32 vec3Dot(f32 *, f32 *);
-f32 vec3Length(f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
 #define SPL_DEF (D_mission_overlay_8010AFF0[actor->unk99])
@@ -379,7 +361,7 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
             SplVec3 axis;
             f32 quat[4];
 
-            computeAnchorRelativePositionByDistanceRatio(actor, getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
+            computeAnchorRelativePositionByDistanceRatio((f32 *)actor, (f32 (*)[3])getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
                                                          D_mission_overlay_8010AFB0[actor->unk99].val[i], &rel.x);
             transformVec3ByMat34(&inv, &rel.x, &local.x);
             local.x += SPL_DEF.unk18[i][0] * actor->unk70;
@@ -474,12 +456,6 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
 #undef SPL_POS
 #undef SPL_DEF
 
-s32 getNpcCurrentHealth(void *);
-void clearVec4QuadStruct(CraftMat *);
-void addVec3At0x24(CraftMat *, f32, f32, f32);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(CraftMat *, void *);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 static inline void craftBoneBegin(CraftMat *m, struct CraftBone *bone) {
@@ -553,15 +529,8 @@ typedef struct {
 } CraftColor;
 
 extern CraftColor D_mission_overlay_800A8304;
-u16 rand(void);
 void transformMeshPartIntoWorld(void *, CraftVec3 *);
-void spawnNpcType0xAFromTemplate(CraftVec3 *, f32);
 void spawnByteAnimDebrisDefault(struct CraftActor *);
-void spawnOrientedNpc(s32, CraftVec3 *, CraftVec3 *, CraftColor *, f32, f32, f32, f32);
-void composeRandomRotationMatrix(CraftVec3 *, CraftVec3 *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(CraftVec3 *, f32, f32);
-void spawnDebris1Npc(CraftVec3 *, CraftVec3 *, f32, f32, f32);
-void spawnWaterSprayDebrisAndBurst(struct CraftActor *, f32, f32, f32, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

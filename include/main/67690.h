@@ -13,4 +13,16 @@ void beginSpeechTimingWindow(void);
 void endSpeechTimingWindow(void);
 s32  isSpeechBusyOrQueued(void);
 
+/* Definitions in main/67690.c. */
+u8 enqueueSpeechClip(u32 clip, u8 vol);
+void playSpeechClip(s32 clip, u8 arg1, f32 time, u16 flags);
+void queueSpeechClipWithPriority(u32 clip, u8 arg1, f32 time, u16 flags);
+void initSpeechPlaybackState(void);
+void setSpeechVolume(u8 arg0);
+u8 isSpeechSlotActive(u8 arg0);
+void stopSpeechSlotIfActive(u8 slot);
+void stopAllSpeechSlots(void);
+void advanceSpeechRingAndStopHead(void);
+void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3);
+
 #endif

@@ -8,6 +8,7 @@
 #include "main/24570.h"
 #include "main/24D30.h"
 #include "main/1D000.h"
+#include "main/08120.h"
 
 // Interim BSS externs
 extern s32 D_main_bss_801143A0;
@@ -1015,7 +1016,6 @@ struct SceneLight {
 
 void transformVec3ByMat34(f32 (*)[3], f32 *, f32 *);
 void rotateVec3ByMat3x3(f32 (*)[3], f32 *, f32 *);
-f32 vec3Length(f32 *);
 f32 cosf(f32);
 
 void transformLightByType(struct SceneLight *arg0, f32 (*arg1)[3]) {
@@ -1157,7 +1157,6 @@ s32 selectSecondaryPresetByIndex(u8 arg0) {
 
 extern u8 D_main_bss_801143A8;
 extern u8 D_main_bss_8011A898;
-Gfx *findOrCreateMaterial(Gfx *, u16, u32);
 // In 24570.c, still in assembly there.
 Gfx *emitMaterialRenderModeDL(Gfx *, s32, s32);
 Gfx *emitMaterialRenderModeDLAlt(Gfx *, s32, s32);
@@ -1693,8 +1692,6 @@ extern f32 D_main_bss_801163C0;
 extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 f32 sinf(f32);
-f32 vec3Dot(f32 *, f32 *);
-f32 vec2Cross2D(f32 *, f32 *);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1864,7 +1861,6 @@ extern struct SceneMeshNode *D_main_bss_80112B20;
 extern struct SceneLight *D_main_bss_80112B24;
 
 void mat3x4Multiply(f32 (*)[3], f32 (*)[3], f32 (*)[3]);
-void mat3x3InverseInto(f32 (*)[3], f32 (*)[3]);
 void convertMat3x4ToN64Mtx(Gfx *, f32 (*)[3]);
 s32 processSceneNode(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *, struct SceneRenderCtx *);
 
@@ -1872,7 +1868,6 @@ extern f32 D_main_bss_801163C0;
 extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 extern f32 D_main_bss_8011D088;
-void clearVec4QuadStruct(f32 (*)[3]);
 s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, s32);
 s32 renderLitTexturedMeshFaces(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
 s32 renderFlatMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
@@ -2225,7 +2220,6 @@ struct GspTaskYield {
 };
 extern struct GspTaskYield gspTask; // really an OSTask
 void *rs_malloc(u32, u16);
-void rs_memset(u8 *, u8, u32);
 extern void *D_main_bss_801163B4;
 extern void *D_main_bss_801143AC;
 extern s32 D_main_bss_8011A844;

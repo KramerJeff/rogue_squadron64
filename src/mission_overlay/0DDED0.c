@@ -3,6 +3,9 @@
 
 #include "mission_overlay/0DDED0.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/1D000.h"
+#include "main/98960.h"
+#include "main/56F50.h"
 
 struct NpcTmpl {
     u8 pad0[0x6C];
@@ -67,13 +70,8 @@ extern char D_mission_overlay_800A7E28[];
 extern struct NpcCueDef D_mission_overlay_8010A9C4[];
 extern struct NpcCueDef D_mission_overlay_8010A9F4;
 
-void lookupHmtTextureByName(void *, char *, s32, u8 *, void *, s32);
-void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
-u8 tickProgressChannel(void *, u8 *, s32, f32 *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0DDED0", D_mission_overlay_800A7DE0);
 
@@ -86,8 +84,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0DDED0", D_mission_overlay_800A
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0DDED0", D_mission_overlay_800A7E0C);
 
 extern f32 D_mission_overlay_8010AA00;
-s32 setNpcHealth(void *, s32 *, struct NpcTmpl *);
-void setObjectDetailLevel(void *, s32);
 s32 npcTickEffectChannelC(struct NpcOwner *arg0, s32 arg1);
 s32 npcTickEffectChannelD(struct NpcOwner *arg0, s32 arg1);
 s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1);
@@ -233,11 +229,7 @@ typedef struct {
     f32 m[4][3];
 } NpcMat;
 
-u8 isPendingChildNpcActive(void *);
-void buildRotationMatrixSlot0(NpcMat *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void transformVec3ByMat34(NpcMat *, f32 *, f32 *);
-u8 validateActorTargetLOS(void *);
 
 void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
     s32 i;
@@ -294,26 +286,8 @@ struct NpcObj {
 
 extern struct NpcBobDef D_mission_overlay_8010AA04[];
 extern NpcVec3 D_mission_overlay_8010A964;
-void clearVec4QuadStruct(f32 (*)[3]);
-void addVec3At0x24(f32 (*)[3], f32, f32, f32);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(f32 (*)[3], f32 *);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(NpcMat *, NpcMat *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, u8 *);
-void vec3NormalizeInto(f32 *, f32 *);
-f32 normalize_vector(f32 *);
-void buildRotationMatrixSlot1(NpcMat *, f32);
-void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
-void factor5RemoveListNode(void *);
-f32 vec3Dot(f32 *, f32 *);
-f32 vec3Length(f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0DDED0", tickEnemyCraftWithDestruction);
 

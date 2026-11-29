@@ -2,6 +2,16 @@
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
 #include "main/6C310.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/04030.h"
+#include "main/40F10.h"
+#include "main/1D000.h"
+#include "main/98960.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/61290.h"
+#include "main/68990.h"
 
 struct UnkHmtTex30 {
     f32 pos[3];
@@ -10,9 +20,6 @@ struct UnkHmtTex30 {
 
 extern u16 D_main_bss_80139580;
 extern char *D_mission_overlay_8010A65C[];
-u16 getPlayerField2(s32);
-f32 vec3Length(f32 *);
-void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
 u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *out, s32 *outIdx) {
@@ -113,13 +120,8 @@ struct UnkSpawnOwner {
 };
 
 extern s32 D_main_bss_80137CE4;
-s32 setNpcHealth(void *, s32 *, struct UnkSpawnTemplate *);
-void setObjectDetailLevel(void *, s32);
 struct UnkActorMotion;
-void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
-void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 struct UnkEffectIntensity;
-s32 setEffectIntensity(struct UnkEffectIntensity *, f32);
 s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1);
 
 void initActorFromSpawnTemplate(struct UnkSpawnOwner *arg0) {
@@ -163,13 +165,8 @@ struct UnkCueEvent {
 };
 
 extern f32 D_mission_overlay_8010A624[3];
-void setObjectSubstructF10IfReady(void *, f32, s32);
-u8 tickProgressChannel(void *, u8 *, s32, s32);
-s16 getObjectNpcTypeId(void *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1) {
     struct UnkSpawnActor *actor = arg0->unk4;
@@ -252,25 +249,9 @@ typedef struct {
 #define AAV(v) ((f32 *)&(v))
 
 extern struct AtAtVec3 D_mission_overlay_8010A618;
-u8 isPendingChildNpcActive(void *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, f32 *);
-void computeAnchorRelativePositionByDistanceRatio(void *, f32 *, f32, f32 *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void mat3x3InverseInto(f32 *, f32 *);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
-void vec3NormalizeInto(f32 *, f32 *);
-void buildRotationMatrixSlot0(f32 *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-void buildRotationMatrixSlot1(f32 *, f32);
-f32 vec3Dot(f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 normalize_vector(f32 *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
-s32 factor5RemoveListNode(void *);
-void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
     f32 mtx[12];
     f32 inv[12];
@@ -286,8 +267,8 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
     u8 r;
     s32 r2;
 
-    r = isPendingChildNpcActive(a->unk38);
-    if (r == 1 && (r2 = computeActorAnchorDeltaAfterLOS(a->unk38)) == r) {
+    r = isPendingChildNpcActive((struct UnkPendingChildHolder *)a->unk38);
+    if (r == 1 && (r2 = computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)a->unk38)) == r) {
         AtAtVec3P axis;
         f32 q[4];
         AtAtVec3P cr;
@@ -295,7 +276,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
         AtAtVec3P af;
 
         p = getObjectMeshTransformOrLocal(a->unk38, tf);
-        computeAnchorRelativePositionByDistanceRatio(a, p, 10.0f, AAV(rel));
+        computeAnchorRelativePositionByDistanceRatio((f32 *)a, (f32 (*)[3])p, 10.0f, AAV(rel));
         mat34CrossRowsAndCopyPos(mtx, a, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, AAV(rel), AAV(from));
@@ -423,7 +404,6 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
 extern f32 D_mission_overlay_8010A630[];
 void clearModelAnimChannelEntry(s32);
 void releaseModelAnimSlot(s32);
-void initActorRenderDescriptorWithNpcVelocity(void *, void *);
 s32 flattenAnimTreeAndAllocateSlot(s32, s32);
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
@@ -524,15 +504,7 @@ extern char D_mission_overlay_800A6DD0[];
 extern char D_mission_overlay_800A6DCC[];
 extern u8 D_main_bss_80130B63;
 extern s32 gCurrentLevel;
-u16 rand(void);
-void spawnEffectNpcWithRampedScale(struct AtAtVec3 *, s32, f32, f32, f32);
-void spawnNpcType0xAFromTemplate(struct AtAtVec3 *, f32);
 void spawnByteAnimDebrisDefault(struct UnkAtAtActor *);
-void spawnOrientedNpc(s32, struct AtAtVec3 *, struct AtAtVec3 *, AtAtColor *, f32, f32, f32, f32);
-void spawnDestructionEffectBurst(void *, s32, f32, f32, f32, f32);
-void composeRandomRotationMatrix(struct AtAtVec3 *, struct AtAtVec3 *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(struct AtAtVec3 *, f32, f32);
-void spawnDebris1Npc(struct AtAtVec3 *, struct AtAtVec3 *, f32, f32, f32);
 void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
     struct AtAtVec3 at;
     struct AtAtVec3 dir;
@@ -663,8 +635,6 @@ extern u8 *D_main_bss_80130C08;
 extern u8 D_main_bss_80138058[];
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
-u16 spawnRandomBurstNpcVariantWrapper(void *);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", spawnAtAtFootstepDustBurst);
 #if 0
@@ -717,7 +687,6 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
 #endif
 
 extern char D_mission_overlay_800A6DCC[];
-void computeWalkerLimbStrideTargets(u16, f32 *, f32 *, f32 *, f32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void spawnAtAtFootstepDustBurst(f32 *);
 

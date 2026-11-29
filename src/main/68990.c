@@ -25,7 +25,7 @@ INCLUDE_ASM("asm/nonmatchings/main/68990", sampleHmpTileHeightBicubic);
 
 INCLUDE_ASM("asm/nonmatchings/main/68990", sampleTerrainAtNpcPosition);
 
-s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z) {
+s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
     s32 ix;
     s32 iz;
     s32 tx;

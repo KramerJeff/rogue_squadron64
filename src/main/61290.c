@@ -6,6 +6,8 @@
 #include "main/02420.h"
 #include "main/64EA0.h"
 #include "main/1D000.h"
+#include "main/55AF0.h"
+#include "main/04030.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", randomlyScaledEffectNpcHandler);
 
@@ -64,10 +66,9 @@ typedef struct {
     } *f48;
 } ColorFxUpdate;
 
-extern u8 D_main_bss_80139900[];
-extern u8 D_main_bss_80139910[];
+// AUDIT: D_main_bss_80139574 is a u16 (D_main_bss_80139560[10], see main/bss_80139020.h). This file needs an array
+// reference to match; D_main_bss_80139560[10] matches except for the relocation name (symbol-file fix).
 extern u16 D_main_bss_80139574[];
-extern s32 rand(void);
 
 s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
@@ -88,10 +89,10 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         switch (c->f50) {
         case 0:
         default:
-            c->f12 = *(u16 *)D_main_bss_80139900;
+            c->f12 = D_main_bss_80139900[0];
             break;
         case 1:
-            c->f12 = *(u16 *)D_main_bss_80139910;
+            c->f12 = D_main_bss_80139910[0];
             break;
         }
         s = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * p->f8;
@@ -153,12 +154,12 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
             switch (c->f50) {
             case 0:
             default: {
-                u16 *tb = (u16 *)D_main_bss_80139900;
+                u16 *tb = D_main_bss_80139900;
                 c->f12 = tb[(s32)c->f3C % 6];
                 break;
             }
             case 1: {
-                u16 *tb = (u16 *)D_main_bss_80139910;
+                u16 *tb = D_main_bss_80139910;
                 c->f12 = tb[(s32)c->f3C % 8];
                 break;
             }
@@ -183,12 +184,11 @@ INCLUDE_ASM("asm/nonmatchings/main/61290", minimalRandomNpcHandler);
 
 extern u8 D_main_bss_80130B63;
 extern u8 D_main_bss_80139870[];
-extern u8 D_main_bss_80139898[];
-extern u8 D_main_bss_8013990C[];
+extern u16 D_main_bss_80139898[];
+extern u16 D_main_bss_8013990C[];
 extern u8 D_main_bss_801398C0[16][4];
 extern u8 D_main_bss_80139920[16][4];
 extern s32 isCraftAvailableByIdx(s32);
-s32 loadAssetAndIterateSubchunks(char *, char *, u8 *, s32, s32);
 
 void loadExplosionTextures(void) {
     u8 *pal;
@@ -196,9 +196,9 @@ void loadExplosionTextures(void) {
     u8 t;
 
     if (D_main_bss_80130B63 == 0) {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
     } else {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", D_main_bss_80139870, 0, 0);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, 0);
         loadAssetAndIterateSubchunks("explo2hi_IMGS", "explh_tex", D_main_bss_80139898, 0, 0);
     }
     loadAssetAndIterateSubchunks("ionexp_IMGS", "iexplo_tx", D_main_bss_80139900, 0, 0);
@@ -247,7 +247,6 @@ void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1) {
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
-s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 struct UnkColoredEffectTemplateF {
     s32 unk0;

@@ -5,6 +5,18 @@
 #include "main/3F160.h"
 #include "textures.h"
 #include "main/61290.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/738F0.h"
+#include "main/6C310.h"
+#include "main/40F10.h"
+#include "main/56F50.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/700B0.h"
+#include "main/1EE30.h"
+#include "main/55250.h"
+#include "main/68990.h"
+#include "main/4A300.h"
 
 struct UnkColor4 {
     u8 r, g, b, a;
@@ -43,10 +55,7 @@ struct UnkCameraObject {
 extern struct UnkCameraObject *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-u16 rand(void);
-void spawnOrientedNpc(s32, f32 *, s32, struct UnkColor4 *, f32, f32, f32, f32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
 
 struct UnkSprayParticleSlot {
     u8 pad00[0xC];
@@ -77,18 +86,10 @@ extern struct UnkSprayParticleSlot D_main_bss_8013A920;
 extern u8 D_main_bss_8013A944;
 
 char *strcpy(char *, const char *);
-void load_hmt_and_hob(char *, s32, s32, s32);
 struct UnkMeshRoot *walkMeshdef0List(char *);
-u16 findTextureByName(char *);
-s32 releaseTextureLutEntry(u16);
 void *load_asset(char *);
 void full_header_image_offset_convert(struct texture_entry *, u32);
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 void rs_free(void *);
-void setMaterialFlagByIdInMeshTree(void *, u16, u16);
-void releaseMeshAsset(void *);
-u16 loadAssetIntoNewSlot(char *, char *);
-void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
 
 /* The strings stay as named symbols: npcWaterSprayUpdate (still asm) refers to D_main_8003CF04. */
 const char D_main_8003CEF0[] = "gnrc_stuff/wtrspray";
@@ -192,11 +193,7 @@ struct UnkBurstVariantTemplate {
 extern s32 gCurrentLevel;
 extern s32 D_main_bss_80130C04;
 extern s32 D_main_bss_80130C08;
-f32 distanceFromCameraToPoint(Vec3f);
-u16 spawnRandomBurstNpcVariantWrapper(struct UnkBurstVariantTemplate *);
-void attachChildNpcByIndex(u16, void *);
 
-void assignNpcTargetAndPosition(u16, u16, s32, f32);
 
 u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkBurstVariantTemplate tmpl;
@@ -353,7 +350,6 @@ u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg
     return idx;
 }
 
-f32 vec3Dot(Vec3f, Vec3f);
 
 static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     Vec3f delta;
@@ -496,14 +492,13 @@ struct UnkWaterSprayTemplate3 {
 };
 
 // needed to match: a struct-typed alias, so the s->unk64 store before popNpcSlotFromTail stays above this load
+// AUDIT: D_main_bss_80139574 is D_main_bss_80139560[10]; using that matches except for the relocation name (needs the
+// separate symbol dropped from the symbol files), and then this alias can go.
 extern struct { u16 v; } D_main_bss_80139574_s __asm__("D_main_bss_80139574");
 extern u8 D_main_bss_8013A944;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
-void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(Vec3f, f32, f32);
 void orthonormalizeFrame(Mat4x3);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
-f32 vec3Dot(Vec3f, Vec3f);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
                                                 void *color) {
@@ -622,7 +617,6 @@ struct UnkExplosionTemplate {
     u16 unk10;
 };
 
-s32 explosionEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     struct UnkExplosionTemplate tmpl;
@@ -670,13 +664,6 @@ extern f32 D_main_bss_80130BA4;
 extern f32 D_main_bss_80136FA8;
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
-u16 spawnDestructionEffectBurst(f32 *, u16, f32, f32, f32, f32);
-u16 spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
-void spawnMinimalRandomNpc(f32 *, f32, void *);
-u16 getPlayerField2(s32);
-u16 spawnStubMarkerNpc(f32, f32, f32, f32, s16);
-void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
 static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate) {
@@ -697,7 +684,7 @@ static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range
     }
 }
 
-s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2) {
+s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
     Vec3f pos;
     s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
 
@@ -856,7 +843,6 @@ struct UnkDebrisTemplate {
 };
 
 extern s32 D_main_bss_80139740;
-s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
     struct UnkColor4 color = { 0xE7, 0xFA, 0xFF, 0xFF };
@@ -937,7 +923,6 @@ struct UnkHeavyBurstVis {
     struct UnkHeavyBurstList *unk48;
 };
 
-extern u16 D_main_bss_80139574;
 f32 cosf(f32);
 
 s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
@@ -1111,7 +1096,6 @@ void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 a
 
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
-void transformLimbStrideAnchorsLocal(u16, Vec3f, Vec3f);
 
 void computeWalkerLimbStrideTargets(u16 arg0, Vec3f arg1, Vec3f arg2, Vec3f arg3, f32 arg4) {
     Vec3f stride;
@@ -1149,7 +1133,6 @@ struct UnkMotionNpc {
 };
 
 extern s32 D_8010CA20;
-void spawnNpcType0xAFromTemplate(f32 *, f32);
 
 static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct *dst, f32 t) {
     dst->x = src[0] - src[3] * t;
@@ -1364,7 +1347,7 @@ struct UnkParentParticleTemplate {
 
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnRandomParticleWithParent(s32 arg0, s16 arg1, f32 arg2, u8 arg3) {
+void spawnRandomParticleWithParent(s32 arg0, u16 arg1, f32 arg2, u8 arg3) {
     struct UnkParentParticleTemplate tmpl;
 
     if (arg0 != 0) {
@@ -1401,7 +1384,6 @@ struct UnkBurstTemplate {
     s16 unk24;
 };
 
-s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 static inline u16 spawnEffectNpcWithRampedScaleInline(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                                       f32 arg6, f32 arg7, f32 arg8, f32 arg9) {
@@ -1423,7 +1405,7 @@ static inline u16 spawnEffectNpcWithRampedScaleInline(s32 arg0, s16 arg1, f32 ar
     return spawnNpcOfType(heavyRandomBurstNpcHandler, &tmpl, 1, 100);
 }
 
-u16 spawnEffectNpcWithRampedScale(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4) {
+u16 spawnEffectNpcWithRampedScale(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4) {
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
 }
 
@@ -1438,14 +1420,13 @@ void vec3ExtrapolateFirstOrder(f32 *arg0, s32 arg1, f32 *arg2, f32 arg3) {
     arg2[2] = arg0[2] - arg0[5] * arg3;
 }
 
-void buildNpcAnchoredCameraEffectTransform(u16, void *, s32, f32);
 
 void buildNpcAnchoredCameraEffectTransformWrapper(u16 arg0, void *arg1, f32 arg2) {
     buildNpcAnchoredCameraEffectTransform(arg0, arg1, 0, arg2);
 }
 
 struct UnkWaterSprayTemplate {
-    s32 unk00;
+    f32 *unk00; /* spray velocity */
     u8 pad04[0x18];
     u16 unk1C;
     u16 unk1E;
@@ -1454,7 +1435,7 @@ struct UnkWaterSprayTemplate {
 extern u8 D_main_bss_8013A944;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
-s32 spawnWaterSprayNpc(u16 arg0, s32 arg1) {
+u16 spawnWaterSprayNpc(u16 arg0, f32 *arg1) {
     struct UnkWaterSprayTemplate tmpl;
     s32 ret;
 
@@ -1471,8 +1452,6 @@ s32 spawnWaterSprayNpc(u16 arg0, s32 arg1) {
 
 
 extern f32 D_main_bss_80136FA8;
-u16 spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
-void spawnOrientedEffectIfBudgetOkAlt(f32 *, s32, s32, f32, f32, f32);
 
 void spawnWaterSprayDebrisAndBurst(f32 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkWaterSprayTemplate2 tmpl;
@@ -1535,10 +1514,7 @@ struct UnkDebrisBurstOwner {
     u8 unk124;
 };
 
-void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(Vec3f, f32, f32);
 float fabsf(float);
-void destroyNpcSlotByIndex(u16);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1605,8 +1581,6 @@ struct UnkSpawnedNpcOwner {
 };
 
 extern s32 D_main_bss_80137CE4;
-void setNpcHealth(void *, s32 *, struct UnkSpawnedNpcStats *);
-void setObjectDetailLevel(void *, s32);
 
 void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *arg0) {
     struct UnkSpawnedNpcCtx *ctx = arg0->unk4;

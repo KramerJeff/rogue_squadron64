@@ -8,6 +8,7 @@
 #include "main/56F50.h"
 #include "main/5A750.h"
 #include "textures.h"
+#include "main/1EE30.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -97,9 +98,7 @@ s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
 u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 s32 teardownAssetDma(OSId, void *);
 void decrypt_ns_hmt(u8 *, s32, u32);
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 void downscaleImageHalfResBoxFilter(struct texture_entry *);
-void processMeshdef1ForLod(struct meshdef1 *, s32, s32);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
 extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
@@ -107,7 +106,7 @@ extern s16 D_main_bss_8013805C;
 extern u32 D_main_bss_80130B68;
 extern u32 D_main_bss_8013889C;
 
-void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
+void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
     struct HobFile *hob;
     struct HobFile *orig;
@@ -1487,7 +1486,7 @@ struct UnkNameTreeOwner {
     struct UnkNameTreeOwnerInner *unk0;
 };
 
-u8 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
+s32 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
     struct UnkNameTreeNode *node = arg0->unk0->unk30;
     s32 idx = 0;
     s32 i;
@@ -1529,7 +1528,7 @@ u8 *findNameTreeEntryNodeByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 arg
 }
 
 
-s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
+u8 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
     struct UnkNameTreeNode *node;
 
     arg1->next = NULL;
@@ -1548,7 +1547,7 @@ s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCurs
     return 1;
 }
 
-s32 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
+u8 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
     struct UnkNameTreeNode *node = (struct UnkNameTreeNode *)arg0->next;
 
     if (node != NULL && node->name[0] != 0) {
@@ -1610,7 +1609,6 @@ void applyFlagsToMeshdef1List(struct meshdef0 *arg0, u32 arg1, u32 arg2) {
     }
 }
 
-void processMeshdef1ForLod(struct meshdef1 *, s32, s32);
 
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1) {
     struct meshdef1 *var_s0;

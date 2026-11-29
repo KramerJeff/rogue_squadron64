@@ -27,7 +27,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0ADF80", D_mission_overlay_800A
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ADF80", updateCinematicCameraStateMachine);
 
 extern struct { u8 pad[4]; u8 *cam; } D_main_bss_80138D18;
-void addNpcToVisibilityBucket(s32, void *, f32 *, f32);
 
 void submitCameraTrackedObjectToRender(s32 *arg0) {
     Mat4x3 m;
@@ -151,7 +150,6 @@ extern char D_mission_overlay_800A53E0[];
 extern u8 D_mission_overlay_800A53F8[];
 extern s32 D_main_bss_80130B50;
 extern s32 D_mission_overlay_8010B738;
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
 
 void loadEffectModelInstancePool(void) {
     struct object_entry *obj;

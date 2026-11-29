@@ -8,6 +8,7 @@
 #include "main/192E0.h"
 #include "main/5A750.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/56F50.h"
 
 /* Object record handled by this file. */
 typedef struct {
@@ -92,11 +93,6 @@ void playStateGatedDestroySound(AtPt *o, f32 dt, u8 arg2) {
     }
 }
 
-s16 getObjectNpcTypeId(s32);
-void lookupHmtTextureByName(void *, char *, s32, void *, s32, s32);
-void setObjectSubstructF10IfReady(s32, f32, s32);
-u8 tickProgressChannel(s32, void *, s32, f32 *);
-u16 triggerCueWithSlotEffect(s32, s32, void *, void *, u8, f32, f32);
 extern s32 D_main_bss_80137CE4;
 extern u8 D_mission_overlay_8010B178[];
 
@@ -123,7 +119,7 @@ s32 spawnObjectImpactEffectWithSound(u8 *arg0, s32 arg1) {
     result = tickProgressChannel(obj->obj, sp28, 0, 0);
     if (result == 1) {
         sp58.a = 0;
-        sp58.b = getObjectNpcTypeId(obj->obj);
+        sp58.b = getObjectNpcTypeId((struct UnkObjectNpcOwner *)obj->obj);
         sp58.c = 5.0f;
         sp58.d = *(f32 *)(obj->rec + D_main_bss_80137CE4 * 4 + 0xD8);
         slotDispatcherIter(triggerCueWithSlotEffect(obj->obj, 4, sp28, D_mission_overlay_8010B178, result, 10.0f, -1.0f), 0xA, (void *)&sp58);
@@ -133,9 +129,6 @@ s32 spawnObjectImpactEffectWithSound(u8 *arg0, s32 arg1) {
 }
 
 extern f32 D_mission_overlay_8010B16C[];
-u8 isPendingChildNpcActive(void *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, f32 *);
 
 typedef struct { f32 x, y, z; } AimVec3;
 

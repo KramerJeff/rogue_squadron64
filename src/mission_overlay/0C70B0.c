@@ -7,9 +7,9 @@
 #include "main/1D000.h"
 #include "main/3F160.h"
 #include "mission_overlay/0C70B0.h"
+#include "mission_overlay/0C0390.h"
 
 void *findNamedEntryInCurrentObject(char *arg0);
-void findHudElementExtremes(void *, void *, s32);
 
 struct HangarDisplayItem {
     char *name;

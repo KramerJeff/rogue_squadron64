@@ -1,6 +1,8 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "player.h"
+#include "main/5D220.h"
+#include "main/56F50.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B81D0", D_mission_overlay_800A5B20);
 
@@ -31,11 +33,9 @@ typedef struct {
 
 extern EffectCueMeta D_main_bss_80138D18[];
 extern char D_mission_overlay_800A5B9C[];
-extern u8 D_mission_overlay_801098B0[];
+extern f32 D_mission_overlay_801098B0[3];
 extern EffectCueVec D_mission_overlay_801098E4[];
-void lookupHmtTextureByName(s32, char *, s32, void *, s32, s32);
 void accumulateVectorInObjectFrame(void *, void *, void *);
-u16 dispatchCueByCategory(s32, u16, void *, void *, s32, f32, f32);
 
 /* The unused pad (stack size) and the `name` temporary (load order) are needed to match. */
 void emitTexturedEffectCue(s32 *arg0, s32 arg1, EffectCueVec *arg2) {
@@ -53,7 +53,7 @@ void emitTexturedEffectCue(s32 *arg0, s32 arg1, EffectCueVec *arg2) {
     if (D_main_bss_80138D18[*arg0].unk4->unk4 == 3) {
         accumulateVectorInObjectFrame(&sp20.v, &D_mission_overlay_801098E4[s2], s1);
     }
-    dispatchCueByCategory(0, s1->unk0B6, &sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
+    dispatchCueByCategory(0, s1->unk0B6, (f32 *)&sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
     *arg2 = sp20.v;
 }
 

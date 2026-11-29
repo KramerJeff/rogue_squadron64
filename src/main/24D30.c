@@ -8,6 +8,7 @@
 #include "main/04080.h"
 #include "main/08510.h"
 #include "main/24D30.h"
+#include "main/1EE30.h"
 
 struct glyph_pos {
     s16 ulx;
@@ -32,7 +33,6 @@ u32 data_pad_24D30[] = {
 };
 
 #if 0
-Gfx *findOrCreateMaterial(Gfx *, u16, u32); // 1EE30.c, although that file thinks this function takes 4 arguments
 extern Gfx *D_main_bss_801163D4; // Some BSS variable, don't know what file it belongs to
 // https://decomp.me/scratch/swmVy
 Gfx *flushDebugTextOverlay(Gfx *arg0) {

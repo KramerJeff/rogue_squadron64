@@ -2,6 +2,7 @@
 #include "PR/os.h"
 
 #include "main/9BB60.h"
+#include "main/08510.h"
 
 struct UnkSpeechVoiceSlot {
     u8 unk0;
@@ -16,7 +17,6 @@ struct UnkSpeechVoiceSlot {
 
 extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
 extern u8 speechFileLoaded;
-void stopVoiceSlotSynced(s32);
 extern s32 D_main_bss_80154648;
 
 struct UnkSpeechVoiceSlotView {
@@ -85,9 +85,6 @@ extern u32 *speechSampleOffsetsU32 __asm__("speechSampleOffsets");
 extern u32 numSpeechSamplesU32 __asm__("numSpeechSamples");
 extern u32 speechFileU32 __asm__("speechFile");
 struct UnkVoiceStreamFields;
-void initMusyXVoiceSlot(struct UnkVoiceStreamFields *, s32, s32, s32, s32);
-void dmaVoiceSampleAndSignal(u8 *, u8 *, s32, OSMesgQueue *);
-void stopVoiceSlotSynced(s32);
 extern void *D_main_bss_80154674;
 extern OSMesgQueue D_main_bss_80154650;
 
@@ -151,12 +148,7 @@ extern OSMesg D_main_bss_80154668[];
 extern void *D_main_bss_80154674;
 extern void *speechSampleOffsets;
 extern u8 speechSampleOffsetsLoaded;
-void stopVoice(u8 *);
-void serviceVoicePoolFrame(void);
-s32 registerSiCallback(void (*)(void));
-void findAndZeroTableSlotMatching(void (*)(void));
 struct UnkVoiceStreamFields;
-void initMusyXVoiceSlot(struct UnkVoiceStreamFields *, s32, s32, s32, s32);
 s32 streamSampleCountToByteSize(s32);
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -294,9 +286,6 @@ extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154639[];
 extern u32 D_main_bss_8015466C;
 extern u32 D_main_bss_80154678;
 extern u32 D_main_bss_80154680;
-s32 accumulateVoiceSampleOffset(s32, s32, s32, s32, s32);
-void advanceVoiceStateToPlaying(u8 *);
-void serviceStreamingVoice(u8 *);
 void stopStreamedVoice(s32);
 s32 startStreamedSampleVoice(u8, s32, s32, u32, u8, u8, u8, u8, s32 (*)(s32, s32, s32, s32, s32), s32);
 
@@ -488,7 +477,6 @@ void shutdownMusyXVoices(void) {
     rs_free(D_main_bss_80154674);
 }
 
-u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *, u32);
 
 s32 accumulateVoiceSampleOffset(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4) {
     s32 total;

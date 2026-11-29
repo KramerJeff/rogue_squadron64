@@ -11,10 +11,10 @@
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0BF800.h"
+#include "main/6C310.h"
 
 extern s32 D_main_bss_80130B58;
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
-extern s32 D_mission_overlay_8010BEA8[4][0x10];
 
 s32 countTrailingZeros16(u16);
 
@@ -69,7 +69,7 @@ void playerTieInterceptorInit(void *argv, s32 arg1, s32 arg2) {
     p->unk160[2] = 0.32f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.08f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
     *(u16 *)(arg0 + 2) = 0xFFFF;
 }
 
@@ -92,12 +92,7 @@ extern u32 D_mission_overlay_8010CA1C;
 void *walkMeshdef0List(char *);
 void computeTieInterceptorTransform(void *, s32);
 void computeTieInterceptorOrientation(void *, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(void *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();

@@ -4,6 +4,11 @@
 #include "main/1D000.h"
 #include "mission_overlay/0F09E0.h"
 #include "main/3F160.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/5D220.h"
+#include "main/65540.h"
+#include "main/47220.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", func_mission_overlay_800EFDE0);
 
@@ -21,7 +26,7 @@ struct UnkPendingChildHolder {
     struct UnkPendingChildState pending;
 };
 
-s32 isPendingChildNpcActive(struct UnkPendingChildHolder *arg0) {
+u8 isPendingChildNpcActive(struct UnkPendingChildHolder *arg0) {
     struct UnkPendingChildState *pending = &arg0->pending;
     u16 idx;
     s32 none;
@@ -100,7 +105,7 @@ static inline s32 isVectorWithinConeAndRangeInline(Mat4x3 arg0, f32 arg1, f32 ar
     return 1;
 }
 
-s32 validateActorTargetLOS(struct UnkLosActor *arg0) {
+u8 validateActorTargetLOS(struct UnkLosActor *arg0) {
     struct UnkLosPending *pending = &arg0->pending;
     u16 idx;
     s32 none;
@@ -136,7 +141,7 @@ s32 validateActorTargetLOS(struct UnkLosActor *arg0) {
     return 0;
 }
 
-s32 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *arg0) {
+u8 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *arg0) {
     struct UnkLosPending *pending = &arg0->pending;
     u16 idx;
     s32 none;
@@ -174,7 +179,7 @@ s32 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *arg0) {
 
 f32 cosf(f32);
 
-s32 evaluateTargetTrackingVisibility(struct UnkLosActor *arg0, f32 arg1, f32 arg2) {
+u8 evaluateTargetTrackingVisibility(struct UnkLosActor *arg0, f32 arg1, f32 arg2) {
     struct UnkLosPending *pending = &arg0->pending;
     u16 idx;
     s32 none;
@@ -234,10 +239,8 @@ struct UnkAnimTickOwner {
     u16 unk198;
 };
 
-s16 rand(void);
 
 f32 fabsf(f32);
-void tickObjectAnimSubstruct(struct UnkAnimTickOwner *, struct UnkAnimTick *, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -274,7 +277,7 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
         }
         sub->unk0C = sub->unk00 / sub->unk1C;
         if (sub->unk08 != 0.0f) {
-            sub->unk0C += fabsfAsm(((rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08));
+            sub->unk0C += fabsfAsm((((s16)rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08));
         }
     } else {
         sub->unk0C = 0.0f;
@@ -287,7 +290,6 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
 
 void zmemcpy(u8 *, u8 *, u32);
 void transformMeshPartIntoWorld(void *, u8 *);
-void computeAnchorRelativePositionByDistanceRatio(Vec3f, Mat4x3, f32, Vec3f);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 static inline void *getObjectMeshTransformOrLocalInline(void *arg0, u8 *arg1) {
@@ -480,20 +482,6 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
     return set->count;
 }
 
-struct UnkAimCone {
-    f32 pos[3];
-    f32 dir[3];
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    u8 *unk24;
-    u16 unk28;
-    u8 unk2A;
-    u8 pad2B;
-    u16 ids[32];
-};
-
-extern u16 D_main_bss_80139560[0x20];
 static inline f32 sqrtfAsm(f32 x) {
     f32 r;
 
@@ -516,15 +504,15 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
 
     n = 0;
     i = n;
-    cosA = cosf(c->unk18 * 0.017453292f);
+    cosA = cosf(c->angleDeg * 0.017453292f);
     c->ids[0] = 0xFFFF;
-    for (; c->unk24[i] != 0xFF; i++) {
-        for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[c->unk24[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
-            if (idx == c->unk28) {
+    for (; c->slotTypes[i] != 0xFF; i++) {
+        for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[c->slotTypes[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+            if (idx == c->self) {
                 continue;
             }
             ctx = getNpcContextByIndex(idx);
-            if (c->unk2A != 0 && (ctx->unk14 & 0x100)) {
+            if (c->skipFlagged != 0 && (ctx->unk14 & 0x100)) {
                 continue;
             }
             if (ctx->unk0C != 0) {
@@ -536,17 +524,17 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
                     continue;
                 }
             }
-            diff[0] = p[0] - c->pos[0];
-            diff[1] = p[1] - c->pos[1];
-            diff[2] = p[2] - c->pos[2];
+            diff[0] = p[0] - c->pos.v[0];
+            diff[1] = p[1] - c->pos.v[1];
+            diff[2] = p[2] - c->pos.v[2];
             d2 = diff[0] * diff[0] + diff[1] * diff[1] + diff[2] * diff[2];
-            if (!(d2 <= c->unk1C * c->unk1C)) {
+            if (!(d2 <= c->maxRange * c->maxRange)) {
                 continue;
             }
-            if (!(c->unk20 * c->unk20 <= d2)) {
+            if (!(c->minRange * c->minRange <= d2)) {
                 continue;
             }
-            dot = vec3Dot(c->dir, diff) / vec3Length(diff);
+            dot = vec3Dot(c->dir.v, diff) / vec3Length(diff);
             if (!(cosA <= dot)) {
                 continue;
             }
@@ -595,7 +583,6 @@ struct UnkDetailObj {
 };
 
 extern u16 D_main_bss_8013957C;
-s32 gatherAndSortNearbyNpcViewPoints(f32 *, u16, struct UnkViewPointSet *);
 
 static inline s32 getNpcDetailLevelByIndexInline(u16 arg0) {
     struct D_80130BB8_type *ctx = getNpcContextByIndex(arg0);
@@ -814,8 +801,6 @@ struct UnkObjectiveArgs {
     s32 v[6];
 };
 
-void parseDatItemCommon(void *, void *);
-void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
 
 s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *arg0, u8 arg1, struct UnkActorRenderDesc *arg2, u8 arg3, struct UnkObjectiveArgs *arg4) {
     struct UnkObjectiveArgs *args = arg4;
@@ -1009,7 +994,7 @@ s32 computeTurnAxisTowardTarget(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3, UNI
     return 1;
 }
 
-f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2, f32 *arg3) {
+f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2) {
     Vec3f sp10;
     struct Struct3f sp20;
     f32 temp_fs0;
@@ -1052,7 +1037,7 @@ struct UnkTriggerVolume {
 
 extern struct UnkTriggerVolume D_main_bss_80138D18[];
 
-s32 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
+u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     f32 local[2];
     s32 i;
     struct UnkTriggerVolume *vol;
@@ -1114,7 +1099,6 @@ struct UnkActorMotion {
 };
 
 f32 cosf(f32);
-s16 rand(void);
 
 void initActorMotionParams(struct UnkActorMotion *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4) {
     f32 t;
@@ -1123,7 +1107,7 @@ void initActorMotionParams(struct UnkActorMotion *arg0, f32 arg1, f32 arg2, f32 
     arg0->unk118 = arg2 * 0.25f;
     arg0->unk11C = cosf(arg3 * 0.017453292f);
     arg0->unk120 = arg4 * 0.25f;
-    t = (s16)(rand() % 30) * 0.033333335f;
+    t = (s16)((s16)rand() % 30) * 0.033333335f;
     arg0->unk136 = 0;
     arg0->unk137 = 0;
     arg0->unk135 = 1;
@@ -1360,8 +1344,8 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 
         vec3Cross(axis, up, fwd);
         if (arg2 == 0) {
             scale = arg0->unk162 * 0.35433072f;
-            D_mission_overlay_8010C470 = ((rand() & 0x7F) - 64.0f) / (64.0f / scale);
-            D_mission_overlay_8010C474 = ((rand() & 0x7F) - 64.0f) / (64.0f / scale);
+            D_mission_overlay_8010C470 = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
+            D_mission_overlay_8010C474 = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
         }
         quatFromAxisAngle(qa, axis, D_mission_overlay_8010C470);
         quatFromAxisAngle(qb, up, D_mission_overlay_8010C474);
@@ -1371,7 +1355,6 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 
     }
 }
 
-u8 tickProgressChannel(struct UnkProgressOwner *, f32 *, s32, f32 *);
 
 u8 stepAndTickProgressChannel(void *arg0, u8 *arg1, f32 arg2, s32 arg3, s32 arg4) {
     f32 m[4][3];
@@ -1405,9 +1388,8 @@ struct UnkCueMsg {
     u8 pad1D[3];
 };
 
-u16 dispatchCueByCategory(s32, u16, s32, s32, u8, f32, f32);
 
-u16 triggerCueWithSlotEffect(struct UnkNpcRenderSource *arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4, f32 arg5, f32 arg6) {
+s32 triggerCueWithSlotEffect(struct UnkNpcRenderSource *arg0, s32 arg1, f32 *arg2, f32 *arg3, u8 arg4, f32 arg5, f32 arg6) {
     struct UnkCueMsg msg;
     u16 cue;
 
@@ -1451,7 +1433,6 @@ s32 copyPipeDelimitedField(char *arg0, s32 arg1, char *arg2) {
     return 0;
 }
 
-s16 rand(void);
 
 static inline s32 copyPipeFieldInline(char *src, char *dst, s32 n) {
     s32 count = 0;
@@ -1489,7 +1470,7 @@ s32 copyRandomPipeDelimitedField(char *arg0, char *arg1) {
     return 0;
 }
 
-s32 returnZero_800F3258(void) {
+u8 returnZero_800F3258(struct UnkScriptOwner *arg0, s32 arg1) {
     return 0;
 }
 

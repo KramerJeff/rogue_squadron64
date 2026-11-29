@@ -16,7 +16,7 @@ typedef struct {
     /* 0x0C */ f32 unk0C;
 } CraftAnimEntry;
 
-typedef struct {
+typedef struct CraftAnimList {
     /* 0x00 */ u8 count;
     /* 0x01 */ u8 pad01[3];
     /* 0x04 */ CraftAnimEntry *entries;
@@ -111,7 +111,6 @@ extern s32 gCurrentLevel;
 extern s32 D_mission_overlay_8010B510[];
 extern s32 D_mission_overlay_8010B514[];
 extern s32 D_mission_overlay_8010B524[];
-u16 spawnNpcChildForActivePlayerCell(u16, f32, s32, s32, u8, s32, u8);
 
 void tickCraftAnimationSlot(u8 slot, f32 dt) {
     u8 n; /* matching artifact: counted but never read; removing it changes register allocation */

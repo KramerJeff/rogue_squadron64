@@ -18,7 +18,8 @@ struct hobObjectListItem {
 void initNpcBookkeepingTables(void);
 struct UnkRenderCtx;
 s32  selectMeshLodAndSubmitForRender(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, Mat4x3, f32, f32);
-void load_hmt_and_hob(char*, Vec3f, u16, u32);
+s32  addNpcToVisibilityBucket(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, Mat4x3, f32);
+void load_hmt_and_hob(char*, Vec3f, s16, u32);
 u8   isHobObjectLoaded(char*);
 void applyRgbaTintToMeshVertices(struct D_main_bss_801394E8_type*, struct rgba*);
 void releaseMeshAsset(struct D_main_bss_801394E8_type*);
@@ -33,5 +34,18 @@ void recursivelyReleaseMeshTree(struct meshdef0*);
 void walkMeshdef0TreeApplyAnimColors(struct meshdef0*, u32);
 void walkListAndUpdateFlagsAt0xC(struct meshdef1*, u32, u32);
 void applyFlagsToMeshdef1List(struct meshdef0*, u32, u32);
+s32  lookupHmtTextureByName(struct D_main_bss_801394E8_type *, u8 *, s32, f32 *, Mat4x3, s32);
+struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *);
+struct UnkMeshTree;
+void applyFlagsToMeshTreeOrList(struct UnkMeshTree *, struct meshdef1 *, u32, u32);
+struct UnkCleanupMesh;
+void enqueueMeshTypeForCleanup(struct UnkCleanupMesh *);
+u8   checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
+struct UnkNameTreeOwner;
+s32  findNameTreeEntryIndexByName(struct UnkNameTreeOwner *, u8 *, s32 *);
+struct UnkNameTreeOwner;
+struct UnkNameTreeCursor;
+u8   readFirstNameTreeEntry(struct UnkNameTreeOwner *, struct UnkNameTreeCursor *);
+u8   readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *);
 
 #endif

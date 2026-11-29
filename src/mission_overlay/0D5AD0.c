@@ -3,8 +3,9 @@
 #include "PR/ultratypes.h"
 
 #include "main/1D000.h"
+#include "main/04030.h"
+#include "mission_overlay/0F09E0.h"
 
-int rand(void);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -63,8 +64,6 @@ struct NpcDebrisVec3 {
 };
 
 extern s32 D_main_bss_80137CE4;
-void setNpcHealth(void *, u8 *, struct NpcDebrisTemplate *);
-void setObjectDetailLevel(void *, s32);
 f32 sinf(f32);
 
 void npcInitChildLinkedToParent(struct NpcDebrisSlot *npc, s32 arg1, struct NpcDebrisParent *parent) {

@@ -1,5 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "menu_overlay/132FA0.h"
+#include "main/67690.h"
 
 struct UnkVoiceLine {
     f32 unk00;
@@ -17,13 +19,9 @@ struct UnkVoiceLine {
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
-void applySpeechVolumeScalar(f32);
-u8 enqueueSpeechClip(u32, u8);
-u8 isSpeechSlotActive(u8);
-void stopSpeechSlotIfActive(u8);
 
 /* The gotos (into the free block, and to a shared return 0) are needed to match the block layout. */
-s32 tickMultiPartVoiceLine(struct UnkVoiceLine *line, f32 dt) {
+u8 tickMultiPartVoiceLine(struct UnkVoiceLine *line, f32 dt) {
     if (line == 0) {
         return 1;
     }

@@ -11,6 +11,9 @@
 #include "main/84830.h"
 #include "main/bss_80130BD0.h"
 #include "hob.h"
+#include "main/56F50.h"
+#include "main/97D20.h"
+#include "main/47220.h"
 
 // Interim BSS externs
 extern Mat4x3 D_menu_overlay_800CFFB0;
@@ -67,8 +70,6 @@ extern struct UnkModelViewerView D_menu_overlay_800D0370;
 extern void *D_menu_overlay_800D0360;
 extern void *D_menu_overlay_800D0364;
 extern void *D_menu_overlay_800D03CC;
-void *loadDatFile(char *);
-s32 setViewStateTripletBytes(s32, s32, s32);
 
 void initModelViewer(void) {
     D_menu_overlay_800D0370.unk10 = 0x280;
@@ -126,11 +127,6 @@ extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
 extern s32 D_menu_overlay_800D00A8;
 extern u8 D_menu_overlay_800D0020[];
 
-void playSimpleAudioCmd(u8, u16, u8);
-s32 findAudioChannelById(s32);
-s32 playSongById(s32, s32, s32, s32);
-void play3DSoundEventVariant(void *, void *, void *, f32, f32, s32, s32, s32, s32, s32);
-void register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, s32);
 
 /* Same body as setModelViewerObjectTransform below, which is defined too late to be inlined here. */
 static inline f32 *setModelViewerObjectTransformInline(f32 y) {
@@ -235,8 +231,6 @@ void runModelViewerSoundDemo(u8 craft) {
 
 extern f32 D_menu_overlay_800CD508;
 extern struct Struct3f D_menu_overlay_800D0010;
-s32 setMusyX3DProperties(void *, struct Struct3f *, struct Struct3f *, f32 *, f32 *, s32);
-void updateActive3DAudioSource(void *, struct Struct3f *, struct Struct3f *, u8);
 
 void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
     struct Struct3f pos;
@@ -354,7 +348,6 @@ void selectPostCrawlCraft(u8 arg0) {
 }
 
 void rs_free(void *);
-void resetPlayerSlotChannelTransform(u16);
 
 void shutdownModelViewer(void) {
     rs_free(D_menu_overlay_800D03CC);
@@ -368,7 +361,6 @@ struct UnkMeshListOwner {
     struct meshdef1 *unk10;
 };
 
-void enqueueMeshForDeferredRelease(struct meshdef1 *);
 
 void releaseMeshLinkedList(struct UnkMeshListOwner *arg0) {
     struct meshdef1 *node;
@@ -413,7 +405,6 @@ struct UnkModelViewerModel {
 };
 
 extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
-void releaseMeshAsset(void *);
 
 void releaseModelViewerModelAssets(u8 arg0) {
     u8 i;

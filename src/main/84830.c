@@ -3,6 +3,9 @@
 #include "main/02420.h"
 #include "main/84830.h"
 #include "main/8F970.h"
+#include "main/98960.h"
+#include "main/97D20.h"
+#include "main/94F50.h"
 
 u8  gMusyXActiveFlag  = 0;
 u32 D_main_800A0F54   = 1;
@@ -280,7 +283,6 @@ struct UnkModSource {
     s16 scale;
 };
 
-s32 getChannelControllerValue(u8, u8, u8);
 
 static inline s32 clampBipolar(s32 x) {
     s32 r;
@@ -1304,7 +1306,6 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
 s32 allocateSynthVoice(u8, u8, u16, u8);
 
 struct UnkSynthVoice;
-void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
 
 s32 stopVoiceByKey(u8 arg0) {
     s32 slot = allocateSynthVoice(arg0, 0xFF, 0xFFFF, 1);
@@ -1680,7 +1681,7 @@ INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchSequencerNoteEvent);
 
 s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
 
-inline s32 musyxNoteEventLockedDispatch(s16 key, u8 a, u8 b) {
+inline s32 musyxNoteEventLockedDispatch(u16 key, u8 a, u8 b) {
     struct UnkSortedVoiceEntry *entry;
     s32 ret = -1;
 
@@ -1854,7 +1855,6 @@ s32 spreadVoiceKeyTransposeAcrossChain(u32 arg0, u16 arg1) {
     return ret;
 }
 
-s32 spreadVoiceKeyTransposeAcrossChain(u32, u16);
 
 s32 spreadVoiceKeyTransposeLocked(u32 arg0, u16 arg1) {
     s32 result = -1;
@@ -1950,7 +1950,6 @@ s32 spreadVoiceByteParamAcrossChain(u32 arg0, u8 arg1) {
     return ret;
 }
 
-s32 spreadVoiceByteParamAcrossChain(u32, u8);
 
 s32 spreadVoiceByteParamLocked(u32 arg0, u8 arg1) {
     s32 result = -1;
@@ -2086,7 +2085,6 @@ s32 computeChannelWaitDuration(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
     return voice->unk40 != 0;
 }
 
-s32 computeChannelWaitDuration(struct UnkSoundMacroVoice *, u8 *);
 
 s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
     arg1[5] = 1;
@@ -2117,7 +2115,6 @@ struct UnkSynthVoice {
     s32 unk70;
 };
 
-void freeSynthVoiceFromActiveList(struct UnkSynthVoice *);
 
 s32 soundMacroOpStopVoice(struct UnkSynthVoice *arg0) {
     arg0->unk00 = 0;
@@ -2304,7 +2301,6 @@ struct UnkKeyOnVoice {
     u8 unkBA;
 };
 
-s32 startNoteOnVoice(u32, u16, u8, u8, u8, u8, u8, u16, u16, u8, u8);
 
 s32 soundMacroOpKeyOnNote(struct UnkKeyOnVoice *arg0, u8 *arg1) {
     u32 word = *(u32 *)arg1;
@@ -3639,10 +3635,6 @@ void runMusyXTaskLocked(void) {
 }
 
 extern u8 D_main_bss_80148C58[];
-void resetSongSubsystemCounter(void);
-void initSongSequencerPools(void);
-void clearStreamedVoiceFlags(void);
-void reset3DAudioLists(void);
 
 inline s32 initMusyXEngine(s32 arg0) {
     s32 i;
@@ -3706,7 +3698,6 @@ s32 reapplyDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) 
 
 extern void *volatile D_main_bss_8013AF14;
 void shutdownAudioEngine(void);
-void noopHandler_80099C44(void);
 void rs_free(void *);
 
 void shutdownMusyXEngine(void) {

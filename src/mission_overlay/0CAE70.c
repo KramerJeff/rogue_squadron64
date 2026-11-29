@@ -2,10 +2,22 @@
 #include "PR/ultratypes.h"
 #include "mission_overlay/0F09E0.h"
 #include "main/47220.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "mission_overlay/0F3E90.h"
+#include "main/3F160.h"
+#include "main/738F0.h"
+#include "main/1D000.h"
+#include "main/98960.h"
+#include "main/56F50.h"
+#include "mission_overlay/0ECD10.h"
+#include "main/700B0.h"
+#include "main/6C310.h"
+#include "main/65540.h"
+#include "main/61290.h"
+#include "main/68990.h"
+#include "mission_overlay/0AB2D0.h"
 
-extern s32 rand(void);
-extern void setNpcHealth(s32, void *, void *);
-extern void setObjectDetailLevel(s32, s32);
 extern s32 D_main_bss_80137CE4;
 
 typedef struct {
@@ -74,15 +86,9 @@ void initNpcActorVariant(void *arg0) {
     setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
-extern f32 *getObjectMeshTransformOrLocal(s32, u8 *);
 extern void vec3Cross(f32 *, f32 *, f32 *);
-f32 normalize_vector(f32 *);
-extern void generatePerpEmitDirectionWithJitter(s32, void *, s32);
-extern u8 tickProgressChannel(s32, void *, s32, f32 *);
-extern void triggerCueWithSlotEffect(s32, s32, void *, void *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 
 s32 spawnProbeDroidGroundImpactEffect(void *arg0) {
     f32 up[3] = { 0.0f, 1.0f, 0.0f };
@@ -117,7 +123,6 @@ s32 spawnProbeDroidGroundImpactEffect(void *arg0) {
     return 0;
 }
 
-extern f32 vec3Length(f32 *);
 
 void initProbeDroidScatterLaunch(Probe *arg0) {
     f32 sp10[3];
@@ -148,15 +153,8 @@ void initProbeDroidScatterLaunch(Probe *arg0) {
     arg0->speedScale = r;
 }
 
-extern f32 vec3Dot(f32 *, f32 *);
-extern void vec3NormalizeInto(f32 *, f32 *);
-extern f32 sinfApprox(f32);
-extern void quatFromAxisAngle(f32 *, f32 *, f32);
-extern void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 extern void orthonormalizeFrame(void *);
-extern u8 spawnNpcAnchoredEffectSlot(s32, f32, s32);
 extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-extern s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
 extern void rs_free(void *);
 extern u8 D_main_bss_80138058[];
 
@@ -253,7 +251,7 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
         o->pos.y = o->pos.y + o->vel.y * dt;
         o->pos.x = o->pos.x + o->vel.x * dt;
         o->pos.z = o->pos.z + o->vel.z * dt;
-        if (spawnNpcAnchoredEffectSlot(o->obj, dt, 10) == 1) {
+        if (spawnNpcAnchoredEffectSlot((struct UnkType1Actor *)o->obj, dt, 10) == 1) {
         stop: /* the timeout above shares this block */
             o->state = 4;
             FREE_CTX(o);
@@ -275,54 +273,10 @@ extern void *rs_malloc(u32, u16);
 extern void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
-extern u16 popNpcSlotFromTail(u16, void *);
-extern void createAndInitObject(void *, s32, void *, void *, s32);
-extern void *getLevelDatItemByName(char *);
-extern void *allocateAndInitCraftNpcContext(f32, f32, s32);
-extern void play3DSoundEventVariant(void *, void *, void *, f32, f32, s32, s32, s32, s32, s32);
-extern void dispatchDatSubtypeByRandomIndex(void *, void *);
-extern void factor5RemoveListNode(void *);
-extern void initActorRenderDescriptorIfUninit(s32, s32, void *, s32, void *);
-extern void walkDatTreeAndCollectSubtypes(void *, void *);
-extern void clearPendingAndDestroyChildNpc(void *);
-extern void releaseMeshAsset(void *);
-extern void func_mission_overlay_800AA6D0(void *, f32, void *);
-extern void func_mission_overlay_800EFDE0(s32, s32, s32, f32);
-extern u8 validateActorTargetLOS(s32);
-extern s32 findActiveNpcInSlotChain(u16, s32);
-extern void *getNpcContextField8(u16);
-extern void composeRandomRotationMatrix(void *, void *, f32, s32, s32, s32);
-extern void scaleVec3ByRandomRange(void *, f32, f32);
-extern void spawnDebris1Npc(void *, void *, f32, f32, f32);
-extern void spawnOrientedEffectIfBudgetOk(void *, s32, s32, f32, f32);
-extern void spawnNpcType0xAFromTemplate(void *, f32);
 extern void spawnByteAnimDebrisDefault(void *);
-extern void distanceAndDopplerNpcHelper(void *, f32, f32);
-extern void spawnWaterSprayDebrisAndBurst(void *, f32, f32, f32, f32, f32);
-extern void destroyNpcSlotByIndex(u16);
-extern void destroyObjectOwnedNpcSlot(s32);
-extern void walkDatTreeAndScaleLeafByFloat(void *, void *, f32);
 struct UnkRenderCtx;
 struct D_main_bss_801394E8_type;
-s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, f32 (*)[3], f32, f32);
-extern void walkDatTreeAndVisitChildren(void *, void *, void *);
-extern void advanceNpcOnCurvedPath(s32, s32, void *, void *);
-extern s32 updateActive3DAudioSource(void *, void *, void *, u8);
-extern void unregisterAndFreeNpcSlot(u16, void *);
-extern void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
-extern void tallyMidDetailObject(void *);
-extern void setObjectFlagBit4(void *);
-extern void slotDispatcherIter(u16, s32, void *);
-extern s32 getNpcCurrentHealth(s32);
-extern void extrapolateNpcPositionForCurrentMode(void *);
-extern void buildRandomCameraFacingOrientation(s32, void *, f32, s32, s32, s32);
-extern void spawnOrientedNpc(s32, void *, void *, s32, f32, f32, f32, f32);
-extern void spawnRandomScaleEffectDefault(void *);
-extern void spawnDestructionEffectBurst(void *, u16, f32, f32, f32, f32);
-extern void spawnDirectionalDebrisBurst(void *, u16, f32, f32, f32, f32);
-extern u16 D_main_bss_80139560[];
 extern u16 D_main_bss_80139562;
-extern u16 D_main_bss_80139574;
 extern u8 D_mission_overlay_8010A600[];
 
 typedef struct {
@@ -472,7 +426,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             }
         common:
             func_mission_overlay_800EFDE0(probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
-            if (validateActorTargetLOS(probe->obj)) {
+            if (validateActorTargetLOS((struct UnkLosActor *)probe->obj)) {
                 applyToObjectSubstructByFlag((u8 *)probe->obj, dt, 0.0f, 0);
             }
             break;

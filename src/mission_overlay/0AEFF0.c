@@ -14,6 +14,17 @@
 #include "mission_overlay/0BF800.h"
 #include "mission_overlay/0C70B0.h"
 #include "main/6C310.h"
+#include "main/04030.h"
+#include "main/738F0.h"
+#include "main/47220.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/700B0.h"
+#include "main/67690.h"
+#include "main/4D900.h"
+#include "main/61290.h"
+#include "mission_overlay/100A00.h"
+#include "mission_overlay/0EDD50.h"
+#include "main/68990.h"
 
 // Interim BSS externs
 extern u32 D_mission_overlay_8010B740[];
@@ -129,9 +140,6 @@ extern u16 D_mission_overlay_8010B7B0[13][20];
 extern u16 D_mission_overlay_8010B9C0[13][20];
 extern u32 D_main_bss_80130B50;
 extern u32 D_mission_overlay_8010CA20;
-f32 vec3Length(Vec3f);
-void playSpeechClip(u32, s32, f32, s32);
-u16 rand(void);
 
 
 static inline void scheduleSceneFormatMessageTimedInline(struct inner_player_struct *arg0, s32 arg1) {
@@ -373,7 +381,6 @@ struct UnkPlayerFlags184 {
     u16 unk184;
     u8 pad186[0x11A];
 };
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
 extern u8 D_main_bss_80138058[];
 
 void playCutsceneObjectImpactSound(struct inner_player_struct *arg0) {
@@ -415,7 +422,6 @@ struct SceneObjectList {
 extern struct SceneObjectList *D_main_bss_801375D8;
 extern s32 gObjectiveCounts[0x80];
 extern u8  gObjectiveBooleans[0x80];
-f32 vec3Length(Vec3f);
 
 struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
     struct SceneObjectEntry *obj;
@@ -462,12 +468,10 @@ struct LevelStartItem {
 
 extern struct hmp_context D_main_bss_80136DC0;
 extern f32 D_mission_overlay_8010B7A4;
-void *getLevelDatItemByName(char *);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
 void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
 void computeAngleToTargetFromTransform(Mat4x3, Vec3f, Vec3f);
-void clearObjectFlagBit4(struct D_80130BB8_type *);
 
 void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     struct UnkVec3f rot;
@@ -599,18 +603,9 @@ struct UnkSlot3E0 {
 };
 
 extern struct UnkSlot3E0 D_main_bss_80138A28[];
-void spawnRandomizedEffectBurst(struct inner_player_struct *);
-void spawnWaterSprayDebrisAndBurst(f32 *, f32, f32, f32, f32, f32);
-u16 spawnEffectNpcWithRampedScale(f32 *, u16, f32, f32, f32);
-void spawnOrientedNpc(s32, f32 *, s32, u8 *, f32, f32, f32, f32);
-void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(Vec3f, f32, f32);
-void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
 extern u32 D_mission_overlay_8010CA1C;
 void resetHudInstancesAndUnbindNpcs(void);
 void triggerPlayerVehicleSpecialSlotEffect(void);
-void setObjectFlagBit4(struct D_80130BB8_type *);
-void spawnNpcType0xAFromTemplate(f32 *, f32);
 
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1) {
     Vec3f d;
@@ -714,10 +709,6 @@ extern u32 D_mission_overlay_8010CA1C;
 void resetHudInstancesAndUnbindNpcs(void);
 void triggerPlayerVehicleSpecialSlotEffect(void);
 void spawnScatteredDebrisParticles(struct inner_player_struct *);
-u16 spawnDestructionDebris(u16, f32 *, f32, f32, f32);
-void setObjectFlagBit4(struct D_80130BB8_type *);
-u16 rand(void);
-void playSpeechClip(u32, s32, f32, s32);
 
 void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
     u16 flags;
@@ -936,7 +927,6 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
     }
 }
 
-void despawnCraftAnimationSlotNpcsAndMarkStopping(u8);
 
 
 static inline u8 playSpeechClipOncePerLevelInline(u32 arg0, u16 arg1) {
@@ -1048,7 +1038,6 @@ void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
 extern u32 D_main_bss_80130B18;
 extern s32 D_mission_overlay_8010BC6C;
 extern s32 D_mission_overlay_8010BC70;
-void dispatchEffectObjectBehavior(s32, u16, f32 *);
 
 void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
     f32 shield;
@@ -1122,12 +1111,6 @@ extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138926;
 extern u16 D_main_bss_8013957E;
 s32 tickCinematicObjectStateMachine(struct inner_player_struct *, f32);
-void vec3ExtrapolateFirstOrder(f32 *, s32, f32 *, f32);
-void spawnNpcType0xAFromTemplate(f32 *, f32);
-void spawnRandomParticleWithParent(f32 *, u16, f32, u8);
-u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
-void func_mission_overlay_800EFD64();
-s32 slotDispatcherIter(u16, s32, void *);
 
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSpatialSoundArg *arg1) {
     f32 *src;
@@ -1250,7 +1233,6 @@ void cancelSceneQueueHandle(struct inner_player_struct *arg0) {
     }
 }
 
-void playSpeechClip(u32, s32, f32, s32);
 
 void playSpeechClipOncePerChange(u32 arg0, u16 arg1) {
     if (arg0 != D_mission_overlay_801096B4 && arg0 != 0x28C) {

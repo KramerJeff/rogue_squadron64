@@ -12,14 +12,15 @@
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0BF800.h"
+#include "main/5D220.h"
+#include "main/6C310.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A5FE0);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A5FE8);
 
 extern s32 D_main_bss_80130B58;
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
-extern s32 D_mission_overlay_8010BEA8[4][0x10];
 
 s32 countTrailingZeros16(u16);
 
@@ -74,7 +75,7 @@ void playerT16Init(void *argv, s32 arg1, s32 arg2) {
     p->unk170[0] = 0.0f;
     p->unk160[2] = 0.5f;
     p->unk170[1] = 0.3f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BD840", computeT16Transform);
@@ -96,12 +97,7 @@ extern u32 D_mission_overlay_8010CA1C;
 void *walkMeshdef0List(char *);
 void computeT16Transform(void *, s32);
 void playerT16MainUpdate(void *, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(void *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
@@ -198,10 +194,8 @@ typedef struct {
 } T16SlotArgs;
 
 extern char D_mission_overlay_800A6074[];
-extern u8 D_mission_overlay_80109A48[];
+extern f32 D_mission_overlay_80109A48[3];
 
-void lookupHmtTextureByName(void *, char *, s32, void *, s32, s32);
-u16 dispatchCueByCategory(s32, u16, void *, void *, s32, f32, f32);
 
 void triggerT16Effect(s32 *arg0, s32 arg1) {
     u8 tex[0x30];
@@ -210,7 +204,7 @@ void triggerT16Effect(s32 *arg0, s32 arg1) {
     u16 cue;
 
     lookupHmtTextureByName(p->object, D_mission_overlay_800A6074, arg1 & 1, tex, 0, 0);
-    cue = dispatchCueByCategory(0, p->unk0B6, tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
+    cue = dispatchCueByCategory(0, p->unk0B6, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
     args.unk0 = 1;
     args.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &args);

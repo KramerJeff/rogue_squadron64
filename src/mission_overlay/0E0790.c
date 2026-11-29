@@ -2,6 +2,12 @@
 
 #include "PR/ultratypes.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/40F10.h"
+#include "main/1D000.h"
+#include "main/3F160.h"
+#include "main/98960.h"
+#include "main/56F50.h"
+#include "main/55250.h"
 
 typedef struct {
     f32 x, y, z;
@@ -121,16 +127,8 @@ extern struct AttachCueDefB D_mission_overlay_8010ABAC[];
 /* D_mission_overlay_8010ABAC is D_mission_overlay_8010ABA0[0].pos[1]; the original indexed ABA0 */
 #define ATTACH_CUE_DEFS_B ((struct AttachCueDef *)((u8 *)D_mission_overlay_8010ABAC - 0xC))
 
-void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
-void setObjectSubstructF10IfReady(void *, f32, s32);
-void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
-u8 tickProgressChannel(void *, u8 *, void *, f32 *);
-u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
-s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
-s16 getObjectNpcTypeId(void *);
-s32 slotDispatcherIter(u16, s32, void *);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A7F60);
 
@@ -146,8 +144,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A
 
 extern s32 D_mission_overlay_8010C0B0;
 extern s32 D_mission_overlay_8010C0B4;
-s32 setNpcHealth(void *, s32 *, struct CraftTemplate *);
-void setObjectDetailLevel(void *, s32);
 s32 playAttachmentMaterialSoundVariantA(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentMaterialSoundVariantB(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0);
@@ -289,7 +285,7 @@ s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0) {
     hit = tickProgressChannel(actor->unk38, buf, state->unkB4, &progress);
     if (hit == 1) {
         event.unk0 = 0;
-        event.unk2 = getObjectNpcTypeId(actor->unk38);
+        event.unk2 = getObjectNpcTypeId((struct UnkObjectNpcOwner *)actor->unk38);
         event.unk4 = 0.033333335f;
         event.unk8 = 5.0f;
         event.unkC = 6.0f;
@@ -384,15 +380,7 @@ typedef struct {
 
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-u8 isPendingChildNpcActive(void *);
-void buildRotationMatrixSlot0(AttMat *, f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void transformVec3ByMat34(AttMat *, f32 *, f32 *);
-s32 evaluateTargetTrackingVisibility(void *, s32, s32);
-s32 validateActorTargetLOS(void *);
-void tickObjectAnimSubstruct(void *, void *, f32, f32);
-void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
-void setPoolEntryPhase(u16, f32);
 
 void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
     struct AttachState *state;
@@ -415,7 +403,7 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
         state = actor->unk38->unk1A8;
         for (i = 0; (actor->unkB2 == 0) ? i < 2 : i < 3; i++) {
 
-            if (isPendingChildNpcActive(actor->unk38) != 1) {
+            if (isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38) != 1) {
                 continue;
             }
             vis = 0;
@@ -427,24 +415,24 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             switch (actor->unkB2) {
             case 0:
                 if (i == 0) {
-                    vis = validateActorTargetLOS(actor->unk38);
+                    vis = validateActorTargetLOS((struct UnkLosActor *)actor->unk38);
                 } else if (i == 1) {
-                    vis = evaluateTargetTrackingVisibility(actor->unk38,
-                                                           (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0x104 / 4],
-                                                           (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0x100 / 4]);
+                    vis = evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
+                                                           (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0x104 / 4],
+                                                           (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0x100 / 4]);
                 }
                 break;
             case 1:
                 if (i == 0) {
-                    vis = validateActorTargetLOS(actor->unk38);
+                    vis = validateActorTargetLOS((struct UnkLosActor *)actor->unk38);
                 } else {
                     savedFwd = actor->unkC;
                     actor->unkC.x = -actor->unkC.x;
                     actor->unkC.y = -actor->unkC.y;
                     actor->unkC.z = -actor->unkC.z;
-                    vis = evaluateTargetTrackingVisibility(actor->unk38,
-                                                           (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0x104 / 4],
-                                                           (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0x100 / 4]);
+                    vis = evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
+                                                           (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0x104 / 4],
+                                                           (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0x100 / 4]);
                     actor->unkC = savedFwd;
                 }
                 break;
@@ -508,20 +496,7 @@ struct DebrisDef {
 extern struct DebrisDef D_mission_overlay_8010AC90[];
 extern AttVec3 D_mission_overlay_8010AB08;
 void mat34CrossRowsAndCopyPos(void *, struct AttachActor *, f32);
-void mat3x3InverseInto(AttMat *, AttMat *);
-u8 computeActorAnchorDeltaAfterLOS(void *);
-f32 *getObjectMeshTransformOrLocal(void *, u8 *);
-void vec3NormalizeInto(f32 *, f32 *);
-f32 normalize_vector(f32 *);
-void buildRotationMatrixSlot1(AttMat *, f32);
-void play3DSoundEventVariant(u8 *, struct AttachActor *, f32 *, f32, f32, s32, s32, s32, s32, s32);
-void factor5RemoveListNode(u8 *);
-f32 vec3Dot(f32 *, f32 *);
-f32 vec3Length(f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 
 static inline f32 craftSignedYaw(AttVec3 *v) {
     AttVec3 cross;
@@ -578,8 +553,8 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
     for (i = 0; (actor->unkB2 == 0) ? i < 2 : i < 3; i++) {
         mat34CrossRowsAndCopyPos(&m, actor, 1.0f);
         mat3x3InverseInto(&inv, &m);
-        hit = isPendingChildNpcActive(actor->unk38);
-        if (hit == 1 && computeActorAnchorDeltaAfterLOS(actor->unk38) == 1) {
+        hit = isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38);
+        if (hit == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)actor->unk38) == 1) {
             transformVec3ByMat34(&inv, getObjectMeshTransformOrLocal(actor->unk38, meshBuf), &local.x);
             local.x = 0.0f;
             local.y += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].y * actor->unk88;
@@ -701,7 +676,7 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
         }
         switch (i) {
         case 0:
-            ok = isPendingChildNpcActive(actor->unk38) == 1 && computeActorAnchorDeltaAfterLOS(actor->unk38) == 1;
+            ok = isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38) == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)actor->unk38) == 1;
             break;
         case 1:
         case 2:
@@ -710,10 +685,10 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
             actor->unkC.x = -actor->unkC.x;
             actor->unkC.y = -actor->unkC.y;
             actor->unkC.z = -actor->unkC.z;
-            if (isPendingChildNpcActive(actor->unk38) == 1) {
-                ok = (u8)evaluateTargetTrackingVisibility(actor->unk38,
-                                                          (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0xFC / 4],
-                                                          (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0xF8 / 4]) == 1;
+            if (isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38) == 1) {
+                ok = (u8)evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
+                                                          (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xFC / 4],
+                                                          (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xF8 / 4]) == 1;
             }
             actor->unkC = dir;
             break;
@@ -965,12 +940,6 @@ struct DebrisBone {
     f32 offset[3];
 };
 
-s32 getNpcCurrentHealth(void *);
-void clearVec4QuadStruct(AttMat *);
-void addVec3At0x24(AttMat *, f32, f32, f32);
-void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
-void composeQuatToMat3x4(AttMat *, void *);
-void composeRotationMatrixSlot0(f32 (*)[3], f32);
 
 static inline void debrisBoneBegin(AttMat *m, struct DebrisBone *bone) {
     clearVec4QuadStruct(m);
@@ -1048,14 +1017,7 @@ struct SlerpFrame {
 };
 
 extern u8 D_main_bss_80138058[];
-f32 vec3Dot(f32 *, f32 *);
-f32 vec3Length(f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void quatFromCardinalAxis(f32 *, u8, f32);
-void quatMultiply(f32 *, f32 *, f32 *);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
@@ -1138,9 +1100,6 @@ struct WalkerBurstTemplate {
 
 extern s32 D_main_bss_80130C04;
 extern s32 D_main_bss_80130C08;
-void initNpcContextFromTransform(struct WalkerBurstTemplate *, struct AttachActor *, s32);
-u16 spawnRandomBurstNpcVariantWrapper(struct WalkerBurstTemplate *);
-void assignNpcTargetAndPosition(u16, u16, f32 *, f32);
 
 void tickWalkerCraftWithLimbsAndDestruction(struct AttachActor *arg0) {
     struct WalkerBurstTemplate tmpl;

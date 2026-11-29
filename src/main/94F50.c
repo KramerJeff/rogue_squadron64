@@ -2,6 +2,7 @@
 
 #include "main/84830.h"
 #include "main/94F50.h"
+#include "main/97D20.h"
 
 // Interim BSS externs
 
@@ -43,7 +44,6 @@ static inline s32 findSongSlotByHandleAlt(u32 handle) {
 }
 
 extern struct SongSlotU8View D_main_bss_8014A8C0[];
-s32 stopVoicesByHandle(s32 arg0);
 
 static inline void releaseSongEvents(struct D_main_bss_80149A00_type *song) {
     struct D_main_bss_801511C0_type *ev;
@@ -102,8 +102,6 @@ struct SongStartOpts {
 
 extern u8 D_main_bss_80141AD8[];
 void resetChannelStateRecord(u8, u8);
-void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
-void setTrackVoiceTickBudget(u32 arg0, u8 arg1);
 
 static inline void initSongBank(u8 *map, u8 *ent) {
     u8 i;
@@ -301,8 +299,6 @@ fail:
 
 s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
 struct SongCmd;
-void processSongByHandle(struct SongCmd *, s32 *, s32);
-void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern s32 D_main_bss_801499F4;
 extern u8 D_main_bss_801499F8;
 extern u8 D_main_bss_801529CB;
@@ -485,7 +481,6 @@ s32 tickScheduledSongEvents(void) {
     return 1;
 }
 
-void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern u8 D_main_bss_801529CB;
 
 void stepSongPitchBendLanes(void) {
@@ -599,7 +594,6 @@ void stepSongModulationLanes(void) {
     }
 }
 
-void updateSongTempoTickRate(u32 arg0);
 
 s32 advanceSongRegion(void) {
     u32 *tbl;
@@ -709,7 +703,6 @@ s32 advanceSongRegion(void) {
     return active;
 }
 
-void setTrackVoiceTickBudget(u32 arg0, u8 arg1);
 extern s32 D_main_bss_80142038;
 extern s32 D_main_bss_801440C0;
 
@@ -774,7 +767,7 @@ u16 getSongParamByHandle(u32 arg0) {
     return 0;
 }
 
-s32 isSongHandleActive(u32 arg0) {
+u8 isSongHandleActive(u32 arg0) {
     if (gMusyXActiveFlag != 0) {
         return findSongSlotByHandle(arg0) != -1;
     }
@@ -810,8 +803,6 @@ void stopSongByHandle(s32 arg0) {
 
 void factor5MutexAcquire(void);
 void factor5MutexRelease(void);
-void stopSongByHandle(s32);
-void quiesceSongSlotCmd(s32);
 
 void stopSongByHandleLocked(s32 arg0) {
     if (gMusyXActiveFlag != 0) {
@@ -981,7 +972,6 @@ void queueAudioVoiceCmdLocked(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
     }
 }
 
-void queueAudioVoiceCmdLocked(u8, u16, s32, u8);
 
 void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
     if (gMusyXActiveFlag != 0) {
@@ -1040,11 +1030,6 @@ struct SongCmdView {
 };
 extern struct SongCmdView D_main_bss_8014A8C8[];
 extern struct SongSlotU8View D_main_bss_8014A8F4[];
-s32 playSongById(u16, u16, s32, struct SongStartOpts *);
-s32 playSongByIdLockCtl(u16, u16, s32, struct SongStartOpts *, s32);
-void quiesceSongSlotCmd(s32);
-void setSongParamPairCmd(s32, s32, s32);
-void applySongU16ParamCmd(s32, u16);
 
 static inline void queueAudioVoiceCmdInl(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
     if (gMusyXActiveFlag != 0) {
@@ -1174,7 +1159,6 @@ void processSongByHandle(struct SongCmd *cmd, s32 *out, s32 arg2) {
     }
 }
 
-void processSongByHandle(struct SongCmd *, s32 *, s32);
 
 void playSongIfMusyXActive(s32 arg0, s32 arg1) {
     if (gMusyXActiveFlag != 0) {
@@ -1184,7 +1168,7 @@ void playSongIfMusyXActive(s32 arg0, s32 arg1) {
     }
 }
 
-s32 isSongHandleFree(s32 *arg0) {
+u8 isSongHandleFree(s32 *arg0) {
     s32 handle = *arg0;
     s32 result;
 
@@ -1196,11 +1180,7 @@ s32 isSongHandleFree(s32 *arg0) {
     return result;
 }
 
-s32 advanceSongRegion(void);
 s32 stepActiveSongTracks(void);
-void stepSongPitchBendLanes(void);
-void stepSongModulationLanes(void);
-s32 validateVoiceHandle(s32);
 extern s32 D_main_bss_801499F4;
 extern u8 D_main_bss_801499F8;
 extern u32 D_main_bss_801529C8;

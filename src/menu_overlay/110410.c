@@ -19,6 +19,10 @@
 #include "menu_overlay/110410.h"
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/12CA40.h"
+#include "menu_overlay/132FA0.h"
+#include "main/98960.h"
+#include "main/08510.h"
+#include "main/55250.h"
 
 // Interim Data externs
 extern u8 hangarActiveSecondaryWeaponString;
@@ -46,9 +50,7 @@ extern u8 hangarCameraState;
 extern u8 hangarDesiredBay;
 extern f32 D_menu_overlay_800CD6DC;
 u32 getControllerNewButtonsPressed(u8);
-void *mallocVoiceLineStruct(void *, f32, s32);
 void setVoiceLineLoopFlag(void *);
-void advancePlayerAnimationPhase(s32, f32, f32);
 
 struct HangarModelLink {
     struct HangarModelLink *next;
@@ -131,7 +133,6 @@ struct HangarDrawList {
 // Hangar model draw list (its type is opaque to gracefulMenuShutdown)
 extern struct HangarModelLink *D_menu_overlay_800CD670;
 #define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&D_menu_overlay_800CD670)
-u8 projectModelBoundsToScreen(void *, void *, void *, void *, s32, s32);
 
 void loadCutsceneAssetsByIndex(u16 index) {
 
@@ -190,15 +191,7 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarInitialize);
 
 s32 pollControllerInputs(void);
 void setNewAndPreviousButtonsPressed(void);
-s32 waitForPrevFrameDone(void);
-s32 frameStartReset(void);
-u8 tickMultiPartVoiceLine(void *, f32);
-void tickWrappingTimerAccumulatorList(f32);
 void setupCameraMatrices(void *);
-s32 initRenderStateArrays(void);
-s32 drawFrameProfilerBars(void);
-s32 submitGfxFrame(void);
-void updateTextOverlayLookupEntry(struct some_ui_list_root *, void *, f32);
 void hangarUpdateSecWeaponIfChanged(u8, u8, f32);
 void updateHangarBayScene(u8);
 void composeNpcOrientationMatrix(void);
@@ -366,9 +359,7 @@ INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 s32 mostlyMusyxFlagGatedHelper(void *);
-void setupActorAnchorTransformType1(void *, void *, void *, void *, f32);
 f32 sinf(f32);
-s32 updateActive3DAudioSource(void *, f32 *, f32 *, u8);
 void updateAnimatedTextureStreaming(s32, void *, f32);
 extern f32 D_menu_overlay_800CC3E8;
 extern u8 D_menu_overlay_800CC3EC[];
@@ -807,7 +798,6 @@ void initCraftSelectVectors(struct UnkCraftVec3Words *arg0, struct UnkCraftVec3W
 extern u8 D_menu_overlay_800CDA80;
 extern s32 D_menu_overlay_800CDA7C;
 extern struct rgba hangarWhiteColor;
-s32 startPlayerSlotAnimationChannelExt(s32, char *, s32, s32, s32, s32);
 
 void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1) {
     char *str = hangarGenerateSecondaryWeaponString(arg0, arg1);
@@ -818,7 +808,6 @@ void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1) {
     D_menu_overlay_800CDA80 = arg1;
 }
 
-void startPlayerSlotAnimationChannel(s32, char *);
 
 void hangarUpdateSecWeaponIfChanged(u8 arg0, u8 arg1, f32 arg2) {
     if (arg1 != D_menu_overlay_800CDA80) {

@@ -28,6 +28,14 @@
 #include "main/79E80.h"
 #include "cinematic_overlay/1381D0.h"
 #include "textures.h"
+#include "main/04030.h"
+#include "main/56F50.h"
+#include "main/700B0.h"
+#include "main/6C310.h"
+#include "main/84830.h"
+#include "main/67690.h"
+#include "main/55250.h"
+#include "main/66660.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;
@@ -217,14 +225,7 @@ extern u16 D_main_bss_80130BA2;
 extern f32 D_main_bss_80136FAC;
 extern f32 D_main_bss_80136FBC;
 extern u8 D_main_bss_80136E18[3];
-s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *arg2);
-void loadLevelAssets(u16);
-void initNpcBookkeepingTables(void);
-void allocAnimationPhasePool(s32);
 void loadWeaponsHobObjects(void);
-void clearTrackedNpcSlots(void);
-u8 initSpeechSubsystem(u8, u8);
-void load_hmt_and_hob(char *, Vec3f, u32, u32);
 struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getCinematicStateSubObject(struct UnkCinematicFade *arg0);
 void buildCutsceneGradientBuffers(void);
@@ -396,11 +397,6 @@ extern u8 D_cinematic_overlay_800B0B14;
 extern u8 D_cinematic_overlay_800B0B1D;
 extern u8 *D_cinematic_overlay_800B0B18;
 extern u8 D_main_bss_80136E18[3];
-s32 setActiveRenderListPtr(void *);
-s32 setFrameLevelStateBytes(s32, s32, s32);
-s32 setRenderStateFlagByteOne(s32);
-s32 setRenderStateFlagByteTwo(s32);
-s32 setRenderStateFlagByteThree(s32);
 void linkHudNodeAndComputeScreenPos(struct CinematicRenderCtx *);
 void setupCameraMatrices(struct CinematicRenderCtx *);
 
@@ -678,12 +674,8 @@ extern void *D_cinematic_overlay_800B0B40[32];
 extern s32 D_main_bss_80130B58;
 extern u32 strCinPlCraftsVwing[];
 extern s32 D_main_bss_80130B50;
-struct CutsceneMeshInst *instantiateNamedMeshInstance(char *);
 u8 *walkMeshdef0List(char *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
-s32 dispatchDatSubtypeByRandomIndex(void *, void *);
 void *allocAndSetupModelInstance(void *);
-struct CutsceneCraftCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 s32 flattenAnimTreeAndAllocateSlot(s32, void *);
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
@@ -836,12 +828,9 @@ struct CutsceneSceneNode {
 };
 
 extern void *D_cinematic_overlay_800B09C4;
-void advanceNpcOnCurvedPath(void *, void *, void *, void *);
 void seekAllModelAnimChannelsInSlotToTime(u32, f32);
 void parseModelAnimType2Entry(u32);
 void updateAnimatedTextureStreaming(void *, void *, f32);
-void walkDatTreeAndScaleLeafByFloat(void *, void *, f32);
-void walkDatTreeAndVisitChildren(void *, void *, void *);
 
 #define ENTRY_NODE(i) ((struct CutsceneSceneNode *)&gCutsceneEntries[i].unk004)
 #define HOB_NODE(i) ((struct CutsceneSceneNode *)((u8 *)gCutsceneEntries[i].unk050 + 0xC))
@@ -1042,9 +1031,6 @@ extern s32 D_cinematic_overlay_800B1EA0[];
 extern s32 D_cinematic_overlay_800B1EE0;
 extern s32 D_cinematic_overlay_800B1EE4;
 extern OSId D_main_bss_80138920;
-s32 loadSongAssetByName(OSId, s32);
-s32 parseLoadedSndSection(u16);
-void playSimpleAudioCmd(u8, u16, u8);
 
 void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
     struct cuts_0058_flags *e;
@@ -1289,8 +1275,6 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
 
 extern struct CinematicVec3 D_cinematic_overlay_800B1A40;
 extern u8 D_cinematic_overlay_800B1A50[];
-s32 play3DSoundEventVariant(void *, f32 *, u8 *, f32, f32, s32, s32, s32, s32, s32);
-s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
 
 void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
     struct CinematicVec3 pos;
@@ -1368,8 +1352,6 @@ void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
 
 extern struct CinematicVec3 D_cinematic_overlay_800B1A40;
 extern u8 D_cinematic_overlay_800B1A50[];
-s32 setMusyX3DProperties(void *, f32 *, f32 *, f32 *, f32 *, u8);
-s32 updateActive3DAudioSource(void *, f32 *, f32 *, u8);
 
 void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f32 dt) {
     struct CinematicVec3 pos;
@@ -1496,7 +1478,6 @@ struct UnkCutsceneActionSlot {
 };
 
 extern struct UnkCutsceneActionSlot D_cinematic_overlay_800B0BC0[];
-f32 quadraticEaseInOut(f32);
 
 void tickCutsceneActionSlots(f32 arg0) {
     s32 sp18;
@@ -1542,7 +1523,6 @@ void tickCutsceneActionSlots(f32 arg0) {
 
 extern u16 D_cinematic_overlay_800B0B24;
 extern u8 D_cinematic_overlay_800B0B1F;
-void scaleVec3ByRandomRange(Vec3f, f32, f32);
 void spawnNpcBurstAlongSegment(u8, u8, f32 *, f32 *);
 
 s32 applyNamedEffectParameterDefault(char *name, char *out, s32 arg2, u8 arg3) {
@@ -1800,12 +1780,7 @@ extern u8 *D_main_bss_80130C08;
 extern s32 D_main_bss_80130C04;
 extern u8 D_main_bss_80139870[];
 extern struct CutsceneBurstChild D_cinematic_overlay_800B1AF0;
-void initNpcContextFromTransform(struct CutsceneBurstTemplate *, void *, s32);
-u16 spawnRandomBurstNpcVariantWrapper(struct CutsceneBurstTemplate *);
-void attachChildNpcByIndex(u16, void *);
-u16 findFreeNpcSlotByKey(u16, u16);
 void despawnCutsceneNpcSlot(u8);
-s16 rand(void);
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnNpcBurstAlongSegment);
 
@@ -2170,7 +2145,6 @@ extern f32 D_cinematic_overlay_800AF6C0[][3];
 extern f32 D_cinematic_overlay_800B0B2C;
 f32 sinf(f32);
 f32 cosf(f32);
-void applyRgbaTintToMeshVertices(void *, struct rgba *);
 struct EnvMapMesh;
 void transformAndNormalizeDirectionByMatrix(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 
@@ -2753,7 +2727,6 @@ void destroyAllNpcsInSlotChain(s32 arg0) {
 extern u8 *D_cinematic_overlay_800B0B18;
 extern char D_cinematic_overlay_800A5578[];
 extern char D_cinematic_overlay_800A5594[];
-void load_hmt_and_hob(char *, Vec3f, u32, u32);
 u8 *walkMeshdef0List(char *);
 
 void maybeLoadYwingCutscene(u8 arg0, u8 arg1) {

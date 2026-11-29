@@ -2,6 +2,11 @@
 
 #include "main/79E80.h"
 #include "main/3F160.h"
+#include "main/bss_80139020.h"
+#include "main/04030.h"
+#include "main/1D000.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
 
 typedef struct HmNode {
     struct HmNode *next;
@@ -20,20 +25,13 @@ typedef struct {
     f32 pos[3];
 } HmMsg;
 
-extern u16 D_main_bss_80139574;
 extern u8 D_main_bss_80138058[];
 HmNode *lookupHmtMaterialByName(void *, s32, void *);
 void zmemcpy(u8 *, u8 *, u32);
 void mat3x4Multiply(f32 *, f32 *, f32 *);
-f32 normalize_vector(f32 *);
 f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
-f32 vec3NormalizeInto(f32 *, f32 *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void addVec3At0x24(void *, f32, f32, f32);
-u8 transformVec3ToNpcLocalWithScale(void *, void *, void *, f32, f32 *);
 
 // d is the effect state block (npc->unk04); HF reads a float field of it by offset.
 #define HF(o) (*(f32 *)(d + (o)))
@@ -300,24 +298,19 @@ void concatChildTransformAlongChain(struct UnkChainNode *arg0, f32 *arg1) {
     }
 }
 
-void loadSfxAsset(void);
-void initWaterSprayParticles(void);
 
 void initWaterSprayEffectAndSfx(void) {
     loadSfxAsset();
     initWaterSprayParticles();
 }
 
-void buildRotationMatrixSlot0(f32 (*)[3], f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
-s16 rand(void);
 
 // Same body as setRandomFacingDirection below, which is defined too late to be inlined here.
 static inline void setRandomFacingDirectionInline(f32 *arg0, s16 arg1) {
     f32 m[4][3];
 
-    buildRotationMatrixSlot0(m, rand() % arg1);
-    composeRotationMatrixSlot1(m, rand());
+    buildRotationMatrixSlot0(m, (s16)rand() % arg1);
+    composeRotationMatrixSlot1(m, (s16)rand());
     arg0[0] = -m[0][1];
     arg0[1] = -m[1][1];
     arg0[2] = -m[2][1];
@@ -358,14 +351,12 @@ u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMe
     return spawnNpcOfType(heavyMechSubEffectNpcHandler, arg0, 2, arg1->unk19 + 1);
 }
 
-void buildRotationMatrixSlot0(f32 (*)[3], f32);
-s16 rand(void);
 
 void setRandomFacingDirection(f32 *arg0, s16 arg1) {
     f32 m[4][3];
 
-    buildRotationMatrixSlot0(m, rand() % arg1);
-    composeRotationMatrixSlot1(m, rand());
+    buildRotationMatrixSlot0(m, (s16)rand() % arg1);
+    composeRotationMatrixSlot1(m, (s16)rand());
     arg0[0] = -m[0][1];
     arg0[1] = -m[1][1];
     arg0[2] = -m[2][1];

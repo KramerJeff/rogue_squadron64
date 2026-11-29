@@ -25,6 +25,14 @@
 #include "menu_overlay/115E00.h"
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/12CA40.h"
+#include "main/04030.h"
+#include "menu_overlay/132FA0.h"
+#include "main/56F50.h"
+#include "main/08510.h"
+#include "main/97D20.h"
+#include "main/94F50.h"
+#include "main/66FB0.h"
+#include "main/47220.h"
 
 // Interim BSS externs
 extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
@@ -75,11 +83,7 @@ struct xy_offset bridgeShipBlueprintScreenPositions[8][8] = {
 u32 data_pad_115E00 = 0x27C30020;
 
 // Local externs / prototypes for functions decompiled below
-u8 isStructUninitialized(void *);
 u32 getControllerNewButtonsPressed(u8);
-u8 isAnimInstanceActive(void *);
-void markStructInitializedOnce(void *);
-void startPlayerSlotAnimationChannel(void *, char *);
 void playExitSoundAndToggleScreenMeshes(void);
 extern u8 D_menu_overlay_800CDABB;
 extern u8 D_menu_overlay_800CDABC;
@@ -99,9 +103,7 @@ extern u8 bridgeMenuDesiredLevel;
 extern u8 D_menu_overlay_800CDABF;
 extern f32 D_menu_overlay_800CDB0C;
 extern void *D_menu_overlay_800CDFB0;
-void *mallocVoiceLineStruct(void *, f32, s32);
 void setVoiceLineLoopFlag(void *);
-u8 startPlayerSlotAnimationChannelLooping(void *, f32);
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -137,7 +139,6 @@ extern f32 D_menu_overlay_800CDB14;
 extern void *D_menu_overlay_800CDFA4;
 extern f32 D_menu_overlay_800CE6A4;
 extern u8 bridgeMenuPreviousLevel;
-void advancePlayerAnimationPhase(void *, f32, f32);
 void setupCameraMatrices(void *);
 void handleCraftSelectInput(void);
 void runScriptedCraftCinematicEvent(f32);
@@ -211,21 +212,8 @@ extern struct ui_element *D_menu_overlay_800CDD78;
 extern struct ui_element D_menu_overlay_800CDD80;
 extern u32 D_menu_overlay_800CDAD0;
 extern f32 D_menu_overlay_800CDB18;
-s32 findAudioChannelById(s32);
-s32 playSongById(s32, s32, s32, s32);
-s32 setRenderStateFlagByteOne(s32);
-s32 setRenderStateFlagByteTwo(s32);
-s32 setRenderStateFlagByteThree(s32);
-void *loadDatFile(char *);
-void *getDatItemByName(void *, char *);
-void initNpcBookkeepingTables(void);
-void load_hmt_and_hob(char *, Vec3f, u32, u32);
 char *extractTextBeforeFmtChar(char *);
 struct MeshListObj *walkMeshdef0List(char *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
-void *startPlayerSlotAnimationChannelExt(u16, char *, u16, u16, s16, s16);
-void *initPlayerSlotAnimationChannelFull(u16, s8, u16, s16, s16, s16, f32);
-struct some_texture_context *buildScaledFormatTextElement(s32, s32, s16, s16, u32, s32);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
 #define gBridgeScenes ((struct BridgeSceneEntry *) &D_menu_overlay_800CDCF0)
@@ -371,7 +359,11 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     setPlayerSlotEntryRGB(2, 0, &bridgeWhiteColor);
     setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x36), 0, -0x100, 0x97);
     setPlayerSlotEntryRGB(6, 0, &bridgeGreenColor);
-    D_menu_overlay_800CDFAC = initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
+    /* AUDIT: the target passes these as sign-extended s16 values, which the real u16/u16/s8 prototype
+     * (main/61FC0.h) cannot produce; the call is made through an s16 view of the function to match.
+     * Correct form: initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f). */
+    D_menu_overlay_800CDFAC = ((void *(*)(u16, s8, u16, s16, s16, s16, f32))initPlayerSlotAnimationChannelFull)(
+        6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
     D_menu_overlay_800CDD70 = buildScaledFormatTextElement((s32) buf, 2, 0x40, 0x14, 4, (s32) D_main_bss_80138920);
     elem = getStructField0xC(D_menu_overlay_800CDD70);
@@ -466,11 +458,7 @@ extern f32 D_menu_overlay_800CDB00;
 extern f32 D_menu_overlay_800CDB08;
 extern f32 bridgeDisplayFlickerTimer;
 extern f32 bridgeRotationAngle;
-u8 enqueueFormatMessage(struct some_texture_context *, char *);
-s32 pollServiceMessageByte(u8 *);
 void releaseSceneObjectMeshTree(void *);
-void startPlayerSlotAnimationChannelFlagged(void *, char *, s8);
-void queueAudioVoiceCmd(s32, s32, s32, s32);
 f32 sinf(f32);
 
 void handleCraftSelectInput(void) {
@@ -700,7 +688,6 @@ void handleCraftSelectInput(void) {
 }
 
 f32 sinf(f32);
-u16 rand(void);
 extern f32 D_menu_overlay_800CDAF0;
 extern f32 D_menu_overlay_800CDB18;
 extern f32 bridgeRotationAngle;
@@ -1104,9 +1091,6 @@ void setupPlayerCraftDisplayAnim(void) {
     }
 }
 
-struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(void *);
-struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(void *);
-u16 findCharEntryAltValueByKey(u16, s32);
 extern u32 D_menu_overlay_800CDAD0;
 
 /* Expanded twice. Matching artifacts: block-scoped locals per copy, and a statement expression for the second pulse. */
@@ -1173,7 +1157,6 @@ void drainAudioAndFinalizeSpeechBuffer(void) {
 }
 
 extern void *D_menu_overlay_800CDFB0;
-u8 tickMultiPartVoiceLine(void *, f32);
 
 void tickTimedScreenFadeFloat(f32 arg0) {
     if (D_menu_overlay_800CDFB0 != NULL) {
@@ -1186,12 +1169,9 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
 extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
-void queueAudioVoiceCmd(s32, s32, s32, s32);
 void setVoiceLineLoopFlag(void *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
 void releaseSceneObjectMeshTree(void *);
 s32 beginSceneRenderFrame(s32);
-void updateTextOverlayLookupEntry(struct some_ui_list_root *, u8 *, f32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
     queueAudioVoiceCmd(0, 400, D_menu_overlay_800CDCE0, 1);

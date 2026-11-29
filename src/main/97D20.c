@@ -10,10 +10,6 @@ void resetSongSubsystemCounter(void) {
 }
 
 
-s32 factor5SortedTableInsertValue(u16, s32);
-s32 factor5SortedTableInsertTaggedValue(u16, s32, u16);
-s32 factor5SecondSortedTableInsertValue(u16, s32);
-s32 factor5SortedTableInsertWidePair(u16, s32, s32);
 u8 *relocateSndPointer(u8 *);
 
 static inline u8 *findSndChunkById(u8 *p, u16 id) {
@@ -104,7 +100,6 @@ struct UnkSndMidiSetupTable {
     struct UnkSndMidiSetupEntry entries[1];
 };
 
-void factor5SortedTableInsertVoiceRecord(u16, u16, u8, u8, u8, u8, u8);
 
 inline void applySndMidiSetupRecords(struct UnkSndMidiSetupTable *arg0) {
     s32 i;
@@ -123,7 +118,6 @@ struct UnkSndMidiSetupRecord {
     u8 pad6[6];
 };
 
-void factor5SortedTableRemoveVoiceRecord(u16);
 
 inline void releaseSndMidiSetupRecords(struct UnkSndMidiSetupRecord *arg0) {
     s32 i;
@@ -135,7 +129,6 @@ inline void releaseSndMidiSetupRecords(struct UnkSndMidiSetupRecord *arg0) {
 
 /* a one-member struct: indexing a plain pointer array strength-reduces differently */
 extern struct SndGroupSlot { u8 *data; } D_main_bss_801529D0[];
-s32 factor5BucketedTableInsertEntry(u16, s32);
 
 static inline void insertSndBucketedEntries(u16 *ids, u8 *base) {
     u8 *chunk;
@@ -174,11 +167,6 @@ s32 parseSndFiles(u8 *arg0, u16 id, u8 *arg2, u8 *arg3, u8 *base) {
     return 0;
 }
 
-s32 factor5BucketedTableRemoveEntry(u16);
-s32 factor5SortedTableRemoveWidePair(u16);
-s32 factor5SecondSortedTableRemoveValue(u16);
-s32 factor5SortedTableRemoveValue(u16);
-s32 factor5SortedTableRemoveTaggedValue(u16);
 
 static inline void removeSndBucketedEntries(u16 *ids) {
     while (*ids != 0xFFFF) {

@@ -31,14 +31,6 @@ extern Vec3f D_mission_overlay_8010B0B0;
 extern u8 D_mission_overlay_8010B0BC[];
 extern s32 D_main_bss_80137CE4;
 
-u8 isPendingChildNpcActive(s32);
-u8 computeActorAnchorDeltaAfterLOS(s32);
-void *getObjectMeshTransformOrLocal(s32, void *);
-void resolveNpcAttachmentPos(s32, AttachMtx *, f32, f32);
-u8 tickProgressChannel(s32, AttachMtx *, s32, f32 *);
-void triggerCueWithSlotEffect(s32, s32, AttachMtx *, void *, s32, f32, f32);
-void setNpcHealth(s32, void *, void *);
-void setObjectDetailLevel(s32, s32);
 s32 playAttachmentCueNoTexture(void *arg0);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E7DD0", transformCraftAnchorsApplySubFx3);
@@ -53,7 +45,7 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
     f32 lim;
     f32 b;
 
-    if (isPendingChildNpcActive(npc->obj) == 1 && computeActorAnchorDeltaAfterLOS(npc->obj) == 1) {
+    if (isPendingChildNpcActive((struct UnkPendingChildHolder *)npc->obj) == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)npc->obj) == 1) {
         f32 axis[4];
         f32 q[4];
         f32 cr[4];

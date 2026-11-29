@@ -9,6 +9,7 @@
 #include "mission_overlay/0C7EB0.h"
 #include "mission_overlay/0F3E90.h"
 #include "mission_overlay/level_objective_handling/all_levels.h"
+#include "main/67690.h"
 
 struct D_8010A450_type D_mission_overlay_8010A450[0x15] = {
     {lv0_initializeObjectTracking,
@@ -129,7 +130,7 @@ void calculateFriendliesSaved(void) {
     D_mission_overlay_8010A450[gCurrentLevel].calculateFriendliesSaved();
 }
 
-void checkComplexObjectives(void) {
+void checkComplexObjectives(f32 dt) {
     D_mission_overlay_8010A450[gCurrentLevel].checkComplexObjectives();
 }
 
@@ -266,7 +267,6 @@ f32 getObjectiveGlobalFloat(void) {
 
 extern u32 D_mission_overlay_8010C9E0;
 extern u32 D_mission_overlay_8010CA20;
-void initSpeechPlaybackState(void);
 
 void setHudEnableBit4(void) {
     if (D_mission_overlay_8010CA20 == 0) {

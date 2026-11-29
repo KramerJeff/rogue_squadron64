@@ -5,6 +5,13 @@
 #include "main/1D000.h"
 #include "main/3F160.h"
 #include "main/700B0.h"
+#include "main/bss_80139020.h"
+#include "main/61290.h"
+#include "main/56F50.h"
+#include "main/6C310.h"
+#include "main/40F10.h"
+#include "main/738F0.h"
+#include "main/68990.h"
 
 void rs_free(void *);
 
@@ -82,9 +89,6 @@ struct UnkBurstVariantTemplate {
 
 extern s32 D_main_bss_80130C04;
 extern u8 D_main_bss_80139870[];
-void initNpcContextFromTransform(struct UnkBurstVariantTemplate *, void *, s32);
-u16 spawnRandomBurstNpcVariantWrapper(struct UnkBurstVariantTemplate *);
-void assignNpcTargetAndPosition(u16, u16, struct UnkBurstVec3 *, f32);
 
 u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkBurstVariantTemplate tmpl;
@@ -175,15 +179,10 @@ struct DebrisVisArg {
     s32 unk00;
 };
 
-extern u16 D_main_bss_80139574;
 extern u8 D_main_bss_80138058[];
 void *walkMeshdef0List(char *);
-void releaseMeshAsset(void *);
-void addNpcToVisibilityBucket(s32, void *, Mat4x3, f32);
 void mat34CrossRowsAndCopyPos(Mat4x3, void *, f32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, struct DebrisGroundInfo *);
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, s32);
-void triggerObjectDestructionEffects(void *, void *, u16, s32);
 void orthonormalizeFrame(void *);
 
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
@@ -359,16 +358,10 @@ struct UnkVisBucketArg {
 };
 
 extern char *D_main_800A0A90[];
-extern u16 D_main_bss_80139574;
 extern u16 D_main_bss_80139870_u16[] __asm__("D_main_bss_80139870");
-extern u16 D_main_bss_80139900[];
-struct UnkOrientedMesh *instantiateNamedMeshInstance(char *);
 
-void applyRgbaTintToMeshVertices(struct UnkOrientedMesh *, struct UnkColor4b *);
-void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
-void addNpcToVisibilityBucket(s32, void *, Mat4x3, f32);
 f32 sinf(f32);
 
 #define ONH_ARG ((struct UnkOrientedNpcArgs *)arg)
@@ -450,7 +443,6 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
 
 INCLUDE_ASM("asm/nonmatchings/main/700B0", multiEventTemplateNpcHandler);
 
-s32 findNameTreeEntryIndexByName(void *, void *, s32 *);
 void *rs_malloc(u32, u16);
 extern struct UnkColor4b D_main_800A0B38[];
 extern f32 D_main_800A0B84[];
@@ -839,8 +831,6 @@ extern void *D_main_bss_8013A8A0;
 extern s32 gCurrentLevel;
 extern u8 D_main_bss_80130B63;
 extern s32 D_main_bss_8013A894;
-void load_hmt_and_hob(char *, s32, s32, s32);
-u8 isHobObjectLoaded(char *);
 void *walkMeshdef0List(char *);
 
 
@@ -992,7 +982,6 @@ struct UnkDebris1Template {
 
 extern u8 D_main_bss_80130B63;
 u32 findLargestFreeHeapChunk(void);
-s32 npcDebris1Update(struct D_80130BB8_type *, u16, void *);
 
 void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
@@ -1027,8 +1016,6 @@ struct UnkOrientFrame {
     struct UnkVec3 scale;
 };
 
-s32 countDisplayListChunks(void);
-s32 orientedNpcHandler(struct D_80130BB8_type *, u16, void *);
 void orthonormalizeFrame(void *);
 
 void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4) {
@@ -1155,7 +1142,6 @@ struct UnkMultiEventTemplate {
     u8 unk19;
 };
 
-u16 getPlayerField2(s32);
 extern s32 D_main_bss_8013A894;
 s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *, u16, void *);
 
@@ -1224,7 +1210,7 @@ void sendSlotActionTwelve(u16 arg0) {
     }
 }
 
-void walkDatTreeAndCollectSubtypes(struct DatNode *node) {
+void walkDatTreeAndCollectSubtypes(struct DatNode *node, void *arg1) {
     s32 i;
 
     if (node->unk00 == 0xFF) {

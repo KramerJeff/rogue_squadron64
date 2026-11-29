@@ -5,4 +5,17 @@
 
 void spawnRandomScaleColoredEffectFromCaller(void *, f32, f32, u8 *);
 
+/* Texture ids filled by loadExplosionTextures from "ionexp_IMGS" and "ionex2_IMGS". */
+extern u16 D_main_bss_80139900[6];
+extern u16 D_main_bss_80139910[8];
+
+/* Definitions in main/61290.c. */
+struct D_80130BB8_type;
+s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg);
+void loadExplosionTextures(void);
+void spawnRandomScaleEffectDefault(s32 arg0);
+void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1);
+void spawnRandomScaleColoredEffectAltVariant(s32 arg0, f32 arg1);
+void spawnMinimalRandomNpc(f32 *arg0, f32 arg1, void *arg2);
+
 #endif

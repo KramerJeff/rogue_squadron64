@@ -31,9 +31,6 @@ struct UnkPoolEntry {
 extern s32 D_main_bss_80137C80;
 extern struct UnkPoolEntry *D_main_bss_80137C84;
 
-s32 fillTextureDescriptorNoCopy(u16, struct UnkPoolTexDesc *);
-s32 loadAndDecodeTexture(struct UnkPoolTexDesc *, u8 **, u8 *, u8 *);
-s32 uploadTextureDescriptorData(struct UnkPoolTexDesc *, u8 *);
 
 void tickWrappingTimerAccumulatorList(f32 dt) {
     s32 n;

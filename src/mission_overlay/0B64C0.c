@@ -3,6 +3,9 @@
 #include "mission_overlay/0B64C0.h"
 #include "PR/ultratypes.h"
 #include "player.h"
+#include "main/5D220.h"
+#include "main/1D000.h"
+#include "main/56F50.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B64C0", D_mission_overlay_800A5990);
 
@@ -28,12 +31,8 @@ typedef struct {
 } ImpV3;
 extern u8 D_main_bss_80138D18[];
 extern f32 D_mission_overlay_80109880[][3];
-extern u8 D_mission_overlay_80109800[];
-void lookupHmtTextureByName(s32, char *, s32, f32 *, s32, s32);
+extern f32 D_mission_overlay_80109800[3];
 void accumulateVectorInObjectFrame(f32 *, f32 *, void *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
-void dispatchCueByCategory(s32, u16, f32 *, void *, s32, f32, f32);
 
 void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
     f32 m[4][3];

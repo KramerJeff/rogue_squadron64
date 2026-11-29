@@ -6,7 +6,7 @@ INCLUDE_ASM("asm/nonmatchings/main/66660", buildPositionAndCallTransformHelper);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-typedef struct {
+typedef struct BoundsView {
     u8 pad0[0x24];
     f32 nearZ;
 } BoundsView;
@@ -16,7 +16,7 @@ extern u8 D_main_8009FCB0[12][2];
 void mat3x4Multiply(void *, void *, void *);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 
-s32 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, u8 mode) {
+u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, u8 mode, s32 arg5) {
     Vec3f cube[8];
     Vec3f proj;
     Mat4x3 mat;
