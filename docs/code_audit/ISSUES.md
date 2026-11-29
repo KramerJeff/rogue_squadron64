@@ -36,19 +36,12 @@ done.
 
 | ID | Where | Problem | Can the game reach it? |
 |---|---|---|---|
-| U3 | `computeNamedAttachPointTransform`, `src/main/56F50.c:986` | With `name == NULL`, `goto found` skips the loop that initialises `i`. Later `i++` and `buf[i & 1]` read it. The index stays in range, but the read is unset. | **Yes**, if the matrix chain loop runs. `spawnChildNpcWithTransform` calls it with a NULL name. The original never sets `$s2` either; only the parity matters, so the result does not depend on it. `i = 0;` before `goto found` scores 2 (fills two delay-slot nops). **To do:** move to `INCLUDE_ASM` with that draft after a re-split creates the `.s`. |
-| U7 | `getSpeechPlaybackElapsedTime`, `src/main/67690.c:476-478` | `getVoicePlaybackProgressByKey` (`9BB60.c:377`) returns early without writing `*out`; the caller then uses `total`. | Only if `serviceVoicePoolFrame` (an SI callback on another thread) frees the slot between the caller's two unlocked calls: a real race in the original. `f32 total = 0.0f;` scores 3. **To do:** move to `INCLUDE_ASM` with that draft after a re-split. |
 
 ## 2. Reads and writes outside an object
 
 | ID | Where | Problem | Notes |
 |---|---|---|---|
-| B1 | `src/main/56F50.c:834-835` and `:881-882` | `for (; lod < 4; lod++)` reads `meshdef1_prelude_offsets[lod + 1]`; the array has 4 elements (`include/hob.h`), so `lod == 3` reads index 4, which is `unknown_offsets[0]`. | **Confirmed**, and the original does the same: `unknown_offsets[0]` is never NULL after `load_hmt_and_hob`, so beyond `lods[3]` the LOD becomes 4 and `rebuildMeshInstanceNodesInline` reads it as a prelude. **To do (header):** a named union in `include/hob.h` (`offs.hdr.meshdef1_prelude_offsets[4]` + `unknown_offsets[3]`, and `offs.lod_scan[5]` for the walk) was tested to match; only `56F50.c` uses the fields. |
-| B2 | `loadAccountDataIntoStruct`, `src/main/6E500.c:504` | `rs_strcpy` copies from `gGameSettings.name`, which is `char[3]` with no terminator, into `acc->name[4]`. It reads into the following fields and stops at the first zero byte, so it can also write past `name`. | **Confirmed.** Overflows the destination if none of the first four source bytes is zero. |
-| B3 | `updateHudHealthIndicator`, `src/mission_overlay/0C0390.c:76` and `:90-92` | `var_a1 = &advancedShieldColors` (one struct, not an array), then `var_a1[1]` is read. | **Confirmed** on the advanced shield path. Declare the real array size. |
-| B4 | `src/menu_overlay/115E00.c:750-754` | `pbase = positions - 4` points before the array; `pbase[i]` then indexes back in. | **Confirmed.** Likely fix: index `positions[i - 4]`, then rematch. |
 | B6 | `FACE_VTXBUF`, `src/main/08510.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Confirmed.** Needs the real preceding symbol or a struct covering both. |
-| B7 | `spawnNpcFormationWithRandomOrientation`, `src/main/40F10.c:331-335` | `arg1` is `&s->f150` (one `f32`) but `[1]` and `[2]` are read. Only the `[0]` read is NULL-checked. | **Confirmed** overrun into `f154` and `f158`. The NULL gap is unreachable: the only caller passes a non-null pointer. Use a 3-element array. |
 | B8 | `src/main/1A410.c` (about `:450-710`) | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Confirmed** at `:452-456`; the analyzer reports similar accesses at `:507`, `:559`, `:581`, `:676`, `:706`. Needs one struct for the block. |
 | B9 | `src/mission_overlay/0AEFF0.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Fixed locally** with a `PlayerPosView` cast in `0AEFF0.c` (still a struct pun). **To do (header):** declare the position in `struct inner_player_struct` (`include/player.h`) as a `Vec3f`, or 0x04-0x33 as a 3x4 frame, since many sites pass `&p->posX` as a whole frame. About 128 `posX/posY/posZ` uses in 10 files (`0AEFF0`, `0B4EC0`, `0BAFF0`, `0BC930`, `0BD840`, `0CFB20`, `0FAE50`, `4D900`, `6C310`, ...) then change, and the `PlayerPosView` cast goes. SN gcc rejects anonymous unions, so the names cannot be kept. |
 
@@ -56,17 +49,12 @@ done.
 
 | ID | Where | Problem | Status |
 |---|---|---|---|
-| C1 | `positionHudSpriteOffset`, `src/menu_overlay/1197D0.c:832-836` | Declares 3 parameters and calls the 4-parameter `layoutHudSpriteScreenRect` through a 3-parameter cast. The `f32` it needs is passed on only because `$a3` survives: both callers in `menuControllerInput` (asm) load `$a3` before the call (`0x800B5DFC`, `0x800B7C2C`). | **Confirmed.** Add the `f32` parameter and forward it. |
-| C2 | `src/menu_overlay/1197D0.c:822-828` | Calls `createHudSpritePair` through a cast whose 6th parameter is `s32`; the definition takes `f32`. | **Confirmed.** |
-| C3 | `spawnMinimalRandomNpc` (`738F0.c:676`, defined `61290.c:301`), `spawnStubMarkerNpc` (`738F0.c:678`, defined `6C310.c:587`), `broadcastSceneEventWithPayload` (`0FAE50.c:902`, defined `0C0390.c:288`), `setPoolEntryPhase` (`0E0790.c:395`, defined `55250.c:144`) | One side says `f32`, the other `s32`. Values arrive only because this ABI passes these arguments in integer registers. `0FAE50.c:911` passes `2.0f` to an `s32` parameter. | **Confirmed.** Read the target to decide each real type, then fix both sides. These are old code, never fixed. |
-| C7 | `audioSeqMallocZero`, `src/main/84830.c:81` | Takes a pointer and passes it to `rs_malloc` as the size, then drops the result. | **Confirmed** type error. No caller was found by name; intent unknown. |
-| C9 | `soundMacroOpGosubLoopCounterFiftyFour` and `...Thirty`, `src/main/84830.c:2165-2186` | The `arg0 == NULL` branch dereferences `arg0`. A comment calls it a matching trick. | **Confirmed.** Reached only for a NULL voice. |
 | C12 | `acquireNpcTargetsInAimCone` | Defined with `struct UnkAimCone *` (`0F09E0.c:504`); callers declare `TrailAimQuery *` (`5FA70.c:122`) and `struct AtStAimCone *` (`0CFB20.c:659`). | **Confirmed.** Share one type. |
 | C13 | `computeTurnVectorTowardTarget` (`0CFB20.c:662` and `:711`) | Declared and called with 3 arguments; defined with 4. The definition never uses the 4th. | **Confirmed.** |
 
 ## 4. Original game bugs, already moved to assembly
 
-These eight were ported, then returned to `INCLUDE_ASM` because no legitimate C matched. The ROM keeps the original
+These were ported, then returned to `INCLUDE_ASM` because no legitimate C matched. The ROM keeps the original
 behaviour. Each has a corrected draft next to it and a note in its file's report under
 [`docs/breadth_pass/reports/`](../breadth_pass/reports/). The open work is finding legitimate C that matches. **A
 draft that picks a replacement value or behaviour is a choice, not a proven fix.**
@@ -81,6 +69,8 @@ draft that picks a replacement value or behaviour is a choice, not a proven fix.
 | `spawnInheritedNpcVariantB` | `src/main/3F160.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/3F160.c` | 17 | Ignores a failed attach point lookup. Asset data not checked. |
 | `heavyAttachedAudioEmitterNpcHandler` | `src/main/7B470.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
+| `computeNamedAttachPointTransform` | `src/main/56F50.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
+| `getSpeechPlaybackElapsedTime` | `src/main/67690.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
 
 ## 5. Needs investigation
 
@@ -135,6 +125,7 @@ These do not affect the SN compiler that builds the ROM.
   Add the owning header.
 - Raw offset access through `u8 *` casts, type punning between struct views, and assumptions of 32-bit pointers and
   big-endian layout are used throughout. They were not audited and are outside this list.
+- `spawnOrientedEffectWithEasedSpin` (`src/menu_overlay/115E00.c`, was B4) keeps the address of `positions[-4]` as a `u32` so that no out-of-range pointer is formed; it assumes 32-bit pointers.
 
 ## 8. Checked and judged not a problem
 

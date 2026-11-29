@@ -819,20 +819,18 @@ struct UnkReticleMesh {
 
 struct HudSpritePair;
 void createHudSpritePair(void *, struct HudSpritePair *, s32, s32, s32, f32, u8);
-typedef void (*createHudSpritePair_raw)(void *, void *, s32, s32, s32, s32, s32);
 
-void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, s32 arg2, u8 arg3) {
+void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3) {
     struct UnkReticleBounds *bounds = arg1->unk10;
     s32 c = arg1->unkC;
 
-    ((createHudSpritePair_raw)createHudSpritePair)(arg0, arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
+    createHudSpritePair(arg0, (struct HudSpritePair *)arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
 }
 
 void layoutHudSpriteScreenRect(struct some_ui_list_root *, struct some_ui_list_root *, struct HudSpritePair *, f32);
-typedef void (*layoutHudSpriteScreenRect_raw)(s32, s32, s32);
 
-void positionHudSpriteOffset(s32 arg0, s32 arg1, s32 arg2) {
-    ((layoutHudSpriteScreenRect_raw)layoutHudSpriteScreenRect)(arg0, arg1, arg2 + 0x20);
+void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3) {
+    layoutHudSpriteScreenRect(arg0, arg1, (struct HudSpritePair *)(arg2 + 0x20), arg3);
 }
 
 struct HudSpritePair {
