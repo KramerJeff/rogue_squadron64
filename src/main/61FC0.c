@@ -350,7 +350,7 @@ __asm__(".section .rodata\n"
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 
 #if 0
-// NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (the dead midx store keeps 0.5f ahead of 1.0f in .rodata)
+// NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (permuter 600s, store reorder, using midx in xpos, midy operand order: no gain)
 void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
     s16 var_s2;

@@ -85,6 +85,114 @@ void allocateNpcMeshVertexBuffer(u8 *arg0, u8 *arg1)
 
 INCLUDE_ASM("asm/nonmatchings/main/7B470", transformMeshVerticesForNpc);
 
+#if 0
+// NON_MATCHING: score 98 - structure matches (loop shape, offsets, hoisted 0/255/256); differs: 65536.0f is hoisted into a register (target loads it in the loop), arg0 is not copied out of a0 (target uses t5), so register numbers shift. Tried: t /= form, t > 0 form, split pointer for c[0], vy/ly locals.
+struct NpcMeshLight {
+    u8 c[4];
+    f32 d[4];
+    f32 thresh;
+    s16 v[3];
+    u16 pad;
+    u16 flags;
+    u8 pad2[0x1A];
+};
+
+struct NpcMeshDef {
+    u8 pad0[0xC];
+    u32 flags;
+    u8 pad1[4];
+    s32 vertexCount;
+    u8 pad2[0xC];
+    s16 *verts;
+};
+
+struct NpcMeshState {
+    u32 **out;
+    struct NpcMeshDef *mesh;
+    struct NpcMeshLight light[4];
+};
+
+void transformMeshVerticesForNpc(void *state) {
+    struct NpcMeshState *arg0 = state;
+    u32 **out;
+    s16 *vert;
+    s32 n;
+    s32 i;
+    f32 r, g, b, a;
+    f32 t, len, k;
+    f32 cr, cg, cb, ca;
+    s32 d;
+    s16 vy;
+    s16 ly;
+    u32 *p;
+    u32 col;
+    struct NpcMeshLight *l;
+    struct NpcMeshLight *cp;
+
+    out = arg0->out;
+    n = arg0->mesh->vertexCount;
+    vert = arg0->mesh->verts;
+    if (n > 0) {
+        do {
+            a = 0.0f;
+            b = 0.0f;
+            g = 0.0f;
+            r = 0.0f;
+            l = arg0->light;
+            cp = arg0->light;
+            for (i = 0; i < 4; l++, i++, cp++) {
+                if (l->flags != 0) {
+                    if (l->flags & 2) {
+                        len = sqrtfAsm(vert[0] * vert[0] + vert[2] * vert[2]);
+                        t = len;
+                        if (len > 0.0f) {
+                            t = (f32)(l->v[0] * vert[0] + l->v[2] * vert[2]) * 256.0f / len;
+                        }
+                    } else if (l->flags & 4) {
+                        vy = vert[1];
+                        ly = l->v[1];
+                        d = ly - vy;
+                        if (vy >= ly) {
+                            d = vy - ly;
+                        }
+                        t = (256.0f - (f32)d) * 256.0f;
+                    } else {
+                        t = (f32)(l->v[0] * vert[0] + l->v[1] * vert[1] + l->v[2] * vert[2]);
+                    }
+                    k = l->thresh;
+                    t = t - k;
+                    if (!(t <= 0.0f)) {
+                        t = t / (65536.0f - k);
+                        r += (f32)cp->c[0] + l->d[0] * t;
+                        g += (f32)l->c[1] + l->d[1] * t;
+                        b += (f32)l->c[2] + l->d[2] * t;
+                        a += (f32)l->c[3] + l->d[3] * t;
+                    }
+                }
+            }
+            if (r < 0.0f) { cr = 0.0f; } else { cr = r; if (cr > 255.0f) { cr = 255.0f; } }
+            if (g < 0.0f) { cg = 0.0f; } else { cg = g; if (cg > 255.0f) { cg = 255.0f; } }
+            if (b < 0.0f) { cb = 0.0f; } else { cb = b; if (cb > 255.0f) { cb = 255.0f; } }
+            if (a < 0.0f) { ca = 0.0f; } else { ca = a; if (ca > 255.0f) { ca = 255.0f; } }
+            col = ((s32)cr << 24) | ((s32)cg << 16) | ((s32)cb << 8) | (s32)ca;
+            if (*out != NULL) {
+                p = *out;
+                do {
+                    out++;
+                    *p = col;
+                    p = *out;
+                } while (p != NULL);
+            }
+            n--;
+            vert += 4;
+            out++;
+        } while (n > 0);
+    }
+    arg0->mesh->flags |= 0x20;
+    arg0->mesh->flags &= ~0x180;
+}
+#endif
+
 #define F32(p, o) (*(f32 *)((p) + (o)))
 #define S16(p, o) (*(s16 *)((p) + (o)))
 
