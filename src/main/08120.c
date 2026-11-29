@@ -3,21 +3,20 @@
 #include "compiler/gcc/string.h"
 #include "main/08120.h"
 
-#if 0
+// Same operation as asciiToLower below, but rs_strcasecmp only matches with this u8-argument form.
+static __inline__ u8 lowerChar(u8 c) {
+    if ((u8)(c - 'A') < 26) {
+        c += 0x20;
+    }
+    return c;
+}
+
 s32 rs_strcasecmp(u8 *left, u8 *right) {
     s32 leftLen;
     s32 rightLen;
     s32 checkLen;
     u8 *tempLeft;
     u8 *tempRight;
-    u32 leftChar;
-    u32 rightChar;
-    u32 leftChar2;
-    u32 rightChar2;
-    u32 leftBlah;
-    u32 rightBlah;
-    u8  leftBlah2;
-    u8  rightBlah2;
 
     leftLen = strlen(left);
     rightLen = strlen(right);
@@ -28,31 +27,15 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
     checkLen = rightLen;
     tempRight = right;
     while (checkLen > 0) {
-        if ((*tempLeft == 0) && (*tempRight == 0)) break;
-
-        leftChar = *tempLeft;
-        leftBlah = leftChar - 0x41;
-        if (leftBlah < 0x1A) leftBlah2 = leftChar + 0x20;
-        rightChar = *tempRight;
-        rightBlah = rightChar - 0x41;
-        if (rightBlah < 0x1A) rightBlah2 = rightChar + 0x20;
-
-        if (rightBlah2 < leftBlah2) return 1;
-
-        if (leftBlah  < 0x1A) leftBlah2  = leftChar  + 0x20;
-        if (rightBlah < 0x1A) rightBlah2 = rightChar + 0x20;
-
-        if (leftBlah2 < rightBlah2) return -1;
-
+        if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
+        if (lowerChar(*tempLeft) > lowerChar(*tempRight)) return 1;
+        if (lowerChar(*tempLeft) < lowerChar(*tempRight)) return -1;
         tempLeft++;
         tempRight++;
         checkLen--;
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/08120", rs_strcasecmp);
-#endif
 
 u8 *rs_strcpy(u8 *dest, u8 *src) {
     u8 temp_char;
