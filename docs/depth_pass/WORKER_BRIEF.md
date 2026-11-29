@@ -11,6 +11,10 @@ file, never `make` / `splat` / git, file must end at `OBJECT MATCH`, no sub-agen
 repo), the draft format, the rodata bookkeeping and the list of matching tricks. This brief only says what is
 different.
 
+**Never run `python`, `python3`, `py` or `pip` on the Windows side**, not even `python3 --version` with its errors
+hidden. Windows has only the Microsoft Store stub, and running it opens the Store's Python install page on the
+user's screen. Run every Python command inside WSL.
+
 ## What is different from the breadth pass
 
 - You work on the functions named in your message, in the order given, and nothing else in the file.
@@ -55,6 +59,10 @@ Size is what makes these hard; work in stages and keep the function compiling at
 3. Take the m2c draft and make it compile. Then make the frame match: frame size and saved registers are decided by
    the set of locals and by what lives across calls. A frame bigger than yours usually means an unused local, a
    local array or struct, or an inlined function with its own stack slots.
+   A frame too big by a multiple of 8 when two branches each have their own vector locals: gcc 2.8.1 reuses only 12
+   of the 16 bytes of a freed 12-byte `Vec3`-sized slot, so the second branch's locals do not fit into the first
+   branch's slots. Moving those vectors into an `inline` helper (its locals form one chunk) fixed this in
+   `tickCraftSplineOrientationDual` (mission_overlay/0E0790).
 4. Then match top to bottom, one basic block at a time, using `check_func.py <file> <func>` after each change. Do
    not chase a register difference at the bottom while the top still has an extra instruction; early differences
    cascade.
@@ -103,6 +111,14 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   struct-typed alias `extern struct { u8 v; } D_x_s __asm__("D_x");` changes exactly this), or declare the global
   `volatile` through an alias if the target reloads it every time.
 - Target keeps a value in a register where yours reloads: use a local.
+- Target loads a field twice where yours reuses the first load (CSE): read one of them through a volatile cast,
+  `*(volatile f32 *)&p->field` (loadPlayerStartPosition, mission_overlay/0AEFF0). This does not work when the value
+  was just stored, since CSE forwards a store into a following volatile load; write the store in each arm of an
+  if/else instead, which flushes CSE at the join (updateSplineCraftTransform, same file).
+- Target has `sw zero` where yours stores 0.0f through a hoisted register: inside an inline helper, write
+  `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/0E0790).
+- A misplaced `abs.s` (moved into a delay slot, or with a loop's `i++` scheduled across it): use the `fabsfAsm`
+  helper from the breadth brief.
 
 ## The permuter
 

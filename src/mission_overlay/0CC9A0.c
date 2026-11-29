@@ -191,7 +191,9 @@ s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", tickAtAtBodyTransform);
+struct AtAtVec3 {
+    f32 x, y, z;
+};
 
 struct UnkAtAtModel {
     u8 pad00[0x18];
@@ -209,9 +211,12 @@ struct UnkAtAtActor {
     struct UnkAtAtModel *unk30;
     void *unk34;
     struct UnkAtAtObj *unk38;
-    u8 pad3C[0x54 - 0x3C];
+    u8 pad3C[0x50 - 0x3C];
+    f32 unk50;
     f32 unk54;
-    u8 pad58[0x6D - 0x58];
+    f32 unk58;
+    f32 unk5C;
+    u8 pad60[0x6D - 0x60];
     u8 unk6D;
     u8 unk6E;
     u8 unk6F;
@@ -223,12 +228,192 @@ struct UnkAtAtActor {
     f32 unk88;
     u8 pad8C[4];
     u8 unk90;
-    u8 pad91[0xE7 - 0x91];
+    u8 pad91[2];
+    u8 unk93;
+    u8 unk94[0xE7 - 0x94];
     u8 unkE7;
     u8 padE8[0xF0 - 0xE8];
     f32 unkF0;
     f32 unkF4;
+    f32 unkF8;
 };
+
+/* A vec3 padded to 16 bytes, for the then-branch vectors of tickAtAtBodyTransform (stack slot reuse, as in
+ * updateAtStBodyKinematics in 0CFB20.c) */
+typedef struct {
+    f32 x, y, z, w;
+} AtAtVec3P;
+
+#define AAV(v) ((f32 *)&(v))
+
+extern struct AtAtVec3 D_mission_overlay_8010A618;
+u8 isPendingChildNpcActive(void *);
+u8 computeActorAnchorDeltaAfterLOS(void *);
+f32 *getObjectMeshTransformOrLocal(void *, f32 *);
+void computeAnchorRelativePositionByDistanceRatio(void *, f32 *, f32, f32 *);
+void mat34CrossRowsAndCopyPos(void *, void *, f32);
+void mat3x3InverseInto(f32 *, f32 *);
+void transformVec3ByMat34(f32 *, f32 *, f32 *);
+void vec3NormalizeInto(f32 *, f32 *);
+void buildRotationMatrixSlot0(f32 *, f32);
+void composeRotationMatrixSlot1(f32 *, f32);
+void buildRotationMatrixSlot1(f32 *, f32);
+f32 vec3Dot(f32 *, f32 *);
+f32 constMinusSinfApprox(f32);
+void vec3Cross(f32 *, f32 *, f32 *);
+void normalize_vector(f32 *);
+void quatFromAxisAngle(f32 *, f32 *, f32);
+void rotateVec3ByQuat(f32 *, f32 *, f32 *);
+s32 factor5RemoveListNode(void *);
+void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
+void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
+    f32 mtx[12];
+    f32 inv[12];
+    struct AtAtVec3 to;
+    struct AtAtVec3 from;
+    struct AtAtVec3 rel;
+    f32 tf[12];
+    f32 *p;
+    f32 ang;
+    f32 lim;
+    f32 yaw;
+    f32 pitch;
+    u8 r;
+    s32 r2;
+
+    r = isPendingChildNpcActive(a->unk38);
+    if (r == 1 && (r2 = computeActorAnchorDeltaAfterLOS(a->unk38)) == r) {
+        AtAtVec3P axis;
+        f32 q[4];
+        AtAtVec3P cr;
+        AtAtVec3P kf;
+        AtAtVec3P af;
+
+        p = getObjectMeshTransformOrLocal(a->unk38, tf);
+        computeAnchorRelativePositionByDistanceRatio(a, p, 10.0f, AAV(rel));
+        mat34CrossRowsAndCopyPos(mtx, a, 1.0f);
+        mat3x3InverseInto(inv, mtx);
+        transformVec3ByMat34(inv, AAV(rel), AAV(from));
+        from.x += a->unk54 * -0.851765f;
+        from.y += a->unk54 * 55.2586f;
+        from.z += a->unk54 * -33.5938f;
+        vec3NormalizeInto(AAV(to), AAV(from));
+        buildRotationMatrixSlot0(mtx, a->unk5C);
+        composeRotationMatrixSlot1(mtx, a->unk58);
+        transformVec3ByMat34(mtx, AAV(D_mission_overlay_8010A618), AAV(from));
+        ang = constMinusSinfApprox(vec3Dot(AAV(from), AAV(to))) * 57.29578f;
+        if (ang > 0.001f) {
+            if (ang > 5.0f) {
+                if (a->unk93 == 0) {
+                    a->unk93 = r2;
+                    play3DSoundEventVariant(a->unk94, a, a->unk24, 9.0f, 0.1f, 7, 0x49, r2, 0x6E, 0x28);
+                }
+            } else if (a->unk93 == r2) {
+                a->unk93 = 0;
+                factor5RemoveListNode(a->unk94);
+            }
+            lim = a->unkF8 * dt;
+            if (lim < ang) {
+                ang = lim;
+            }
+            vec3Cross(AAV(axis), AAV(from), AAV(to));
+            normalize_vector(AAV(axis));
+            quatFromAxisAngle(q, AAV(axis), ang);
+            rotateVec3ByQuat(q, AAV(from), AAV(to));
+            axis.x = to.x;
+            axis.y = 0.0f;
+            axis.z = to.z;
+            yaw = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            *(struct AtAtVec3 *)&kf = D_mission_overlay_8010A618;
+            kf.y = 0.0f;
+            *(struct AtAtVec3 *)&af = *(struct AtAtVec3 *)&axis;
+            af.y = 0.0f;
+            vec3Cross(AAV(cr), AAV(kf), AAV(af));
+            if (!(cr.y >= 0.0f)) {
+                yaw = -yaw;
+            }
+            buildRotationMatrixSlot1(mtx, -yaw);
+            transformVec3ByMat34(mtx, AAV(to), AAV(axis));
+            axis.x = 0.0f;
+            a->unk58 = yaw;
+            pitch = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            if (!(axis.y <= 0.0f)) {
+                pitch = -pitch;
+            }
+            a->unk5C = pitch;
+            if (a->unk58 > 22.0f) {
+                a->unk58 = 22.0f;
+            } else if (a->unk58 < -22.0f) {
+                a->unk58 = -22.0f;
+            }
+            if (a->unk5C > 30.0f) {
+                a->unk5C = 30.0f;
+            } else if (a->unk5C < -30.0f) {
+                a->unk5C = -30.0f;
+            }
+        } else if (a->unk93 == r2) {
+            a->unk93 = 0;
+            factor5RemoveListNode(a->unk94);
+        }
+    } else {
+        f32 m2[12];
+        struct AtAtVec3 out;
+        struct AtAtVec3 from2;
+        struct AtAtVec3 axis;
+        f32 q[4];
+        struct AtAtVec3 cr;
+        struct AtAtVec3 kf;
+        struct AtAtVec3 af;
+
+        buildRotationMatrixSlot0(m2, a->unk5C);
+        composeRotationMatrixSlot1(m2, a->unk58);
+        transformVec3ByMat34(m2, AAV(D_mission_overlay_8010A618), AAV(from2));
+        ang = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(from2))) * 57.29578f;
+        if (ang > 0.001f) {
+            if (ang > 5.0f) {
+                if (a->unk93 == 0) {
+                    a->unk93 = 1;
+                    play3DSoundEventVariant(a->unk94, a, a->unk24, 9.0f, 0.1f, 7, 0x49, 1, 0x6E, 0x28);
+                }
+            } else if (a->unk93 == 1) {
+                a->unk93 = 0;
+                factor5RemoveListNode(a->unk94);
+            }
+            lim = a->unkF8 * dt;
+            if (lim < ang) {
+                ang = lim;
+            }
+            vec3Cross(AAV(axis), AAV(from2), AAV(D_mission_overlay_8010A618));
+            normalize_vector(AAV(axis));
+            quatFromAxisAngle(q, AAV(axis), ang);
+            rotateVec3ByQuat(q, AAV(from2), AAV(out));
+            axis.x = out.x;
+            axis.y = 0.0f;
+            axis.z = out.z;
+            yaw = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            kf = D_mission_overlay_8010A618;
+            kf.y = 0.0f;
+            af = axis;
+            af.y = 0.0f;
+            vec3Cross(AAV(cr), AAV(kf), AAV(af));
+            if (!(cr.y >= 0.0f)) {
+                yaw = -yaw;
+            }
+            buildRotationMatrixSlot1(m2, -yaw);
+            transformVec3ByMat34(m2, AAV(out), AAV(axis));
+            axis.x = 0.0f;
+            a->unk58 = yaw;
+            pitch = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            if (!(axis.y <= 0.0f)) {
+                pitch = -pitch;
+            }
+            a->unk5C = pitch;
+        } else if (a->unk93 == 1) {
+            a->unk93 = 0;
+            factor5RemoveListNode(a->unk94);
+        }
+    }
+}
 
 extern f32 D_mission_overlay_8010A630[];
 void clearModelAnimChannelEntry(s32);
@@ -318,7 +503,116 @@ void processAtAtSubFeatureSlot(struct UnkAtAtActor *actor) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0CC9A0", D_mission_overlay_800A6DE0);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", npcAtAtHandleDestruction);
+typedef struct {
+    u8 c[4];
+} AtAtColor;
+
+struct AtAtTmplFlags {
+    u8 pad00[0x4C];
+    s32 unk4C;
+};
+
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+extern AtAtColor D_mission_overlay_800A6DE0;
+extern char D_mission_overlay_800A6DD0[];
+extern char D_mission_overlay_800A6DCC[];
+extern u8 D_main_bss_80130B63;
+extern s32 gCurrentLevel;
+u16 rand(void);
+void spawnEffectNpcWithRampedScale(struct AtAtVec3 *, s32, f32, f32, f32);
+void spawnNpcType0xAFromTemplate(struct AtAtVec3 *, f32);
+void spawnByteAnimDebrisDefault(struct UnkAtAtActor *);
+void spawnOrientedNpc(s32, struct AtAtVec3 *, struct AtAtVec3 *, AtAtColor *, f32, f32, f32, f32);
+void spawnDestructionEffectBurst(void *, s32, f32, f32, f32, f32);
+void composeRandomRotationMatrix(struct AtAtVec3 *, struct AtAtVec3 *, f32, s32, s32, s32);
+void scaleVec3ByRandomRange(struct AtAtVec3 *, f32, f32);
+void spawnDebris1Npc(struct AtAtVec3 *, struct AtAtVec3 *, f32, f32, f32);
+void spawnSplineWalkerCraft(void *, f32, f32, s16);
+void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
+    struct AtAtVec3 at;
+    struct AtAtVec3 dir;
+    struct AtAtVec3 pos;
+    AtAtColor color = D_mission_overlay_800A6DE0;
+    struct UnkHmtTexInfo tex;
+    f32 s;
+    f32 a;
+    f32 b;
+    s32 n;
+    s32 i;
+
+    switch (mode) {
+    case 0:
+        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DCC, 0, (u8 *)&tex, 0, 0);
+        pos = *(struct AtAtVec3 *)tex.pos;
+        s = actor->unk54 * 23.7107296f;
+        spawnEffectNpcWithRampedScale(&pos, 0xFFFF, s * 10.0f, s * 30.0f, 0.5f);
+        spawnNpcType0xAFromTemplate(&pos, actor->unk50 * 4.0f);
+        spawnByteAnimDebrisDefault(actor);
+        play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        if (D_main_bss_80130B63 != 0) {
+            n = 80;
+        spawn:
+            spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 2.2f, s * 3.5f, 1.0f, 1.0f);
+            spawnOrientedNpc(0x8003, &pos, NULL, NULL, s + s, s * 3.3f, 1.0f, 0.9f);
+            spawnOrientedNpc(1, &pos, NULL, &color, s, s * 4.9f, 1.5f, 2.0f);
+        } else {
+            switch (gCurrentLevel) {
+            case 3:
+            case 6:
+            case 9:
+            case 13:
+                n = 15;
+                break;
+            default:
+                n = 40;
+                goto spawn;
+            }
+        }
+        for (i = 0; i < n; i++) {
+            composeRandomRotationMatrix(&at, &dir, actor->unk50 * 0.5f, 0xA0, 0, 0);
+            at.x += pos.x;
+            at.y += pos.y;
+            at.z += pos.z;
+            scaleVec3ByRandomRange(&dir, 1.5f, 3.0f);
+            a = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.125f);
+            a += 15.0f;
+            b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 25.6f);
+            b += 2.0f;
+            spawnDebris1Npc(&at, &dir, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+        }
+        spawnSplineWalkerCraft(&tex, actor->unk54 * 38.4f, actor->unk54 * 64.0f, 12);
+        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
+        spawnSplineWalkerCraft(&tex, actor->unk54 * 30.0f, actor->unk54 * 35.0f, 12);
+        break;
+    case 1:
+        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
+        pos = *(struct AtAtVec3 *)tex.pos;
+        s = actor->unk54 * 23.7107296f;
+        play3DSoundEvent(0, actor, actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        i = 0;
+        pos.y -= 0.5f;
+        spawnNpcType0xAFromTemplate(&pos, s * 3.0f);
+        spawnOrientedNpc(2, &pos, NULL, NULL, s * 0.4f, s * 0.7f, 1.0f, 1.0f);
+        spawnDestructionEffectBurst(&tex, 0xFFFF, 2.0f, s, 0.8f, 0.6f);
+        for (; i < 12; i++) {
+            composeRandomRotationMatrix(&at, &dir, actor->unk50 * 0.125f, 0xA0, 0, 0);
+            at.x += pos.x;
+            at.y += pos.y;
+            at.z += pos.z;
+            scaleVec3ByRandomRange(&dir, 1.5f, 3.0f);
+            a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
+            a += 12.0f;
+            b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 42.666668f);
+            b += 1.0f;
+            spawnDebris1Npc(&at, &dir, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.3f);
+        }
+        spawnByteAnimDebrisDefault(actor);
+        spawnSplineWalkerCraft(&tex, actor->unk54 * 30.0f, actor->unk54 * 35.0f, 12);
+        ((struct AtAtTmplFlags *)actor->unk34)->unk4C |= 0x40000000;
+        break;
+    }
+}
 
 struct UnkVec3 {
     f32 x, y, z;

@@ -284,10 +284,8 @@ extern u8 hangarMap1ToCraftIdMap[];
 extern u8 hangarNabooStarfighterAvailable;
 extern u8 hangarTieInterceptorAvailable;
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", composeNpcOrientationMatrix);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-#if 0
-// NON_MATCHING: score 67 - float regalloc: sx/sz get f20/f22 swapped (target sx=f22); loop-2 fabs scheduling; &D_670 not hoisted
 void composeNpcOrientationMatrix(void) {
     struct HangarVec3 pos;
     f32 sp28[2];
@@ -295,29 +293,30 @@ void composeNpcOrientationMatrix(void) {
     struct HangarNode *node;
     f32 sx;
     f32 sz;
-    f32 scale;
     u8 *bounds;
     u8 bay;
     u8 i;
 
     for (i = 0; i < 8; i++) {
         bay = D_menu_overlay_800CC518[i];
-        desc = &gHangarBayDescriptorArrayPtr[bay];
-        pos = desc->pos;
-        node = &desc->node;
+        { // needed to match: a block-local pointer, not the loop-2 desc (shared pseudo changes regalloc)
+            struct HangarBayDescriptor *d = &gHangarBayDescriptorArrayPtr[bay];
+            pos = d->pos;
+            node = &d->node;
+        }
         if (D_menu_overlay_800CDA20[i] != pos.y) {
             setByteAcrossEntryList(&gHangarBayDescriptorArrayPtr[bay].entries, ((pos.y - 26.0f) / 3.3500004f) * 128.0f + 130.0f);
             D_menu_overlay_800CDA20[i] = pos.y;
         }
-        sz = D_menu_overlay_800CC52C[i][2];
         sx = D_menu_overlay_800CC52C[i][0];
+        sz = D_menu_overlay_800CC52C[i][2];
         pos.y = 29.35f;
         initVec4TripletFromArgs(node->mtx, sx, 1.0f, sz);
         composeRotationMatrixSlot2(node->mtx, -gHangarBayDescriptorArrayPtr[bay].rotZ);
         composeRotationMatrixSlot1(node->mtx, gHangarBayDescriptorArrayPtr[bay].rotY + 180.0f);
         addVec3At0x24(node->mtx, pos.x, pos.y, pos.z);
-        scale = (sz < sx) ? sx : sz;
-        if (transformVec3ToNpcLocalWithScale(&D_menu_overlay_800CD670, 0, &pos, scale, sp28) &&
+        // needed to match: the ?: inside the call makes gcc precompute &D_670 (hoisted into fp)
+        if (transformVec3ToNpcLocalWithScale(&D_menu_overlay_800CD670, 0, &pos, (sz < sx) ? sx : sz, sp28) &&
             ((hangarMap1ToCraftIdMap[bay] != 6) || hangarTieInterceptorAvailable) &&
             ((hangarMap1ToCraftIdMap[bay] != 8) || hangarNabooStarfighterAvailable)) {
             node->link.next = D_menu_overlay_800CD670;
@@ -331,10 +330,11 @@ void composeNpcOrientationMatrix(void) {
     for (i = 0; i < D_menu_overlay_800CDA42; i++) {
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 0xC0) {
             pos = gHangarBayDescriptorArrayPtr[i].pos;
-            desc = i + gHangarBayDescriptorArrayPtr;
+            // needed to match: integer sum keeps the offset-first addu
+            desc = (struct HangarBayDescriptor *)(i * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);
             bounds = desc->model->unk0;
-            sx = fabsf(*(f32 *)(bounds + 0x68) - *(f32 *)(bounds + 0x5C));
-            sz = fabsf(*(f32 *)(bounds + 0x70) - *(f32 *)(bounds + 0x64));
+            sx = fabsfAsm(*(f32 *)(bounds + 0x68) - *(f32 *)(bounds + 0x5C));
+            sz = fabsfAsm(*(f32 *)(bounds + 0x70) - *(f32 *)(bounds + 0x64));
             node = &desc->node;
             if (desc->flags.h & 0x100) {
                 sx *= 2.5f;
@@ -349,8 +349,8 @@ void composeNpcOrientationMatrix(void) {
             composeRotationMatrixSlot1(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rotY);
             composeRotationMatrixSlot2(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rotZ);
             addVec3At0x24(desc->node.mtx, pos.x, 29.35f, pos.z);
-            bounds = gHangarBayDescriptorArrayPtr[i].model->unk0;
-            if (projectModelBoundsToScreen(&D_menu_overlay_800CD670, desc->node.mtx, bounds + 0x5C, bounds + 0x68, 0, 0)) {
+            // needed to match: model->unk0 written twice, not through the bounds local (target loads it into a3)
+            if (projectModelBoundsToScreen(&D_menu_overlay_800CD670, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68, 0, 0)) {
                 desc->node.link.next = D_menu_overlay_800CD670;
                 if (D_menu_overlay_800CD670 != NULL) {
                     D_menu_overlay_800CD670->prev = &node->link;
@@ -361,7 +361,6 @@ void composeNpcOrientationMatrix(void) {
         }
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
 
@@ -709,33 +708,16 @@ void gracefulMenuShutdown(void) {
     finalizeCurrentSpeechBuffer();
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", extractTextBeforeFmtChar);
-
-#if 0
-// NON_MATCHING: score 11 - regalloc only: i and c swapped (target i=v1, c=a1)
-void extractTextBeforeFmtChar(char *s) {
+char *extractTextBeforeFmtChar(char *s) {
     s32 i = 0;
+    s32 j = 1;
 
-    if (s[1] != 0 && s[1] != '#') {
-        while (1) {
-            char c = s[1];
-            if (c == '*') {
-                break;
-            }
-            s++;
-            D_menu_overlay_800CD520[i] = c;
-            i++;
-            if (s[1] == 0) {
-                break;
-            }
-            if (s[1] == '#') {
-                break;
-            }
-        }
+    while (s[j] != 0 && s[j] != '#' && s[j] != '*') {
+        D_menu_overlay_800CD520[i++] = s[j++];
     }
     D_menu_overlay_800CD520[i] = 0;
+    return (char *)D_menu_overlay_800CD520;
 }
-#endif
 
 struct HmtNodeTransform {
     u8 pad00[0x4C];

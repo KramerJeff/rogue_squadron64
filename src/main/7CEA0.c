@@ -523,7 +523,9 @@ struct ShieldSpawn_7CEA0 {
 };
 
 struct NpcCtx19_7CEA0 {
-    u8 pad00[0x19];
+    u8 pad00[0xC];
+    void *unk0C;
+    u8 pad10[0x19 - 0x10];
     u8 unk19;
 };
 
@@ -533,12 +535,13 @@ u8 readFirstNameTreeEntry(void *, u8 *);
 u8 readFirstNameTreeEntryFromNode(u8 *);
 u16 spawnNpcOfType(void *, void *, u32, u8);
 s32 attachedAudioVisualEmitterNpcHandler();
-s32 npcShieldGeneratorUpdate();
+struct VortexSelf_7CEA0;
+s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *, u16, void *);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnDatDrivenAudioVisualEmitters);
 
 #if 0
-// NON_MATCHING: score 26 - loop opt does not hoist &av / handler %hi into s2/s3 as target does (frame 8 bytes smaller)
+// NON_MATCHING: score 15 - only the loop-invariant lui of attachedAudioVisualEmitterNpcHandler is not hoisted into s3 (frame 0xE0 vs 0xE8); rate store order and &av hoist are right
 void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
     u8 name[0x10];
     struct AVEmitterSpawn_7CEA0 av;
@@ -549,9 +552,12 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
     u16 slot;
     u32 tag;
     u8 ok;
+    struct AVEmitterSpawn_7CEA0 *pav;
 
     rate = 0.033333335f;
-    av.unk34 = arg0->unk34->unk28;
+    do { // needed to match: keeps the rate store first and its lwc1 above the prologue
+        av.unk34 = arg0->unk34->unk28;
+    } while (0);
     items[0] = getLevelDatItemByName((char *)(arg0->unk34->unkE4 + (s32)arg0->unk34));
     items[1] = getLevelDatItemByName((char *)(arg0->unk34->unkE8 + (s32)arg0->unk34));
     items[2] = getLevelDatItemByName((char *)(arg0->unk34->unkEC + (s32)arg0->unk34));
@@ -564,35 +570,34 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
         }
     }
     arg0->unk1B4 = 0;
-    if (readFirstNameTreeEntry(arg0->unk30, name)) {
-        do {
-            lookupHmtTextureByName(arg0->unk30, (char *)name, 0, av.unk04, 0, 0);
-            tag = *(u32 *)name & ~0xFF;
-            if (tag == 0x73707400) {
-                av.unk3A = 3;
-                av.unk00 = items[4];
-            } else if (tag == 0x62746D00) {
-                av.unk3A = 4;
-                av.unk00 = items[3];
-            } else if (tag == 0x73646800) {
-                av.unk3A = 2;
-                av.unk00 = items[1];
-            } else if (tag == 0x74707400) {
-                av.unk3A = 0;
-                av.unk00 = items[0];
-            } else if (tag == 0x62746700) {
-                av.unk3A = 1;
-                av.unk00 = items[2];
-            } else {
-                continue;
-            }
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
-                                  getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
-            if (slot != 0xFFFF) {
-                slotDispatcherIter(slot, 3, &rate);
-                arg0->unk1B6[(s16)arg0->unk1B4++] = slot;
-            }
-        } while (readFirstNameTreeEntryFromNode(name));
+    for (ok = readFirstNameTreeEntry(arg0->unk30, name); ok != 0; ok = readFirstNameTreeEntryFromNode(name)) {
+        pav = &av; // needed to match: long-lived &av is what makes loop.c hoist it into s2
+        lookupHmtTextureByName(arg0->unk30, (char *)name, 0, av.unk04, 0, 0);
+        tag = *(u32 *)name & ~0xFF;
+        if (tag == 0x73707400) {
+            av.unk3A = 3;
+            av.unk00 = items[4];
+        } else if (tag == 0x62746D00) {
+            av.unk3A = 4;
+            av.unk00 = items[3];
+        } else if (tag == 0x73646800) {
+            av.unk3A = 2;
+            av.unk00 = items[1];
+        } else if (tag == 0x74707400) {
+            av.unk3A = 0;
+            av.unk00 = items[0];
+        } else if (tag == 0x62746700) {
+            av.unk3A = 1;
+            av.unk00 = items[2];
+        } else {
+            continue;
+        }
+        slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, pav, 2,
+                              getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
+        if (slot != 0xFFFF) {
+            slotDispatcherIter(slot, 3, &rate);
+            arg0->unk1B6[(s16)arg0->unk1B4++] = slot;
+        }
     }
     zmemcpy(sh.unk34, arg0->unk34->unkBC, 0x10);
     sh.unk30 = arg0->unk34->unk28;
@@ -605,9 +610,9 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
 
 struct HmtTex_7CEA0 {
     f32 pos[3];
-    u8 pad0C[0xC];
+    f32 unk0C[3];
     f32 rot[3];
-    u8 pad24[0xC];
+    f32 unk24[3];
 };
 
 struct VortexSpawn_7CEA0 {
@@ -656,7 +661,8 @@ void mat3x3InverseInto(void *, void *);
 void transformVec3ByMat34(void *, f32 *, f32 *);
 u16 spawnInheritedNpcVariantB(u16, void *);
 int sprintf(char *, const char *, ...);
-s32 npcVortexUpdate();
+struct VortexSelf_7CEA0;
+s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);
 s32 heavyAttachedAudioEmitterNpcHandler();
 
 void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1) {
@@ -764,7 +770,7 @@ void orthonormalizeFrame(void *);
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcQuatOrientedMultiPhaseUpdate);
 
 #if 0
-// NON_MATCHING: score 26 - regalloc only: p (quat ptr) and &tmp swap s0/s1; target also reuses s0 for &unk80 before slerp
+// NON_MATCHING: score 26 - regalloc only: p (quat ptr) and &tmp swap s0/s1 (local-alloc gives the join-block &tmp temp s0 first); split p per case, qp pointer, inline rotate helper, permuter 900s all ruled out
 void npcQuatOrientedMultiPhaseUpdate(struct QuatPhaseCtx_7CEA0 *arg0, f32 arg1) {
     f32 *p;
     f32 m[4][3];
@@ -1264,7 +1270,170 @@ s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct
     return 1;
 }
 
+struct VacuumSeg_7CEA0 {
+    Vec3s_7CEA0 pos;
+    f32 vel[3];
+    f32 unk18;
+    f32 unk1C;
+    u8 unk20;
+};
+
+struct VacuumCtx_7CEA0 {
+    u8 pad00[0x30];
+    void *unk30;
+    u8 pad34[0x228 - 0x34];
+    struct VacuumSeg_7CEA0 seg[4];
+    f32 unk2B8;
+};
+
+extern void *D_main_bss_80130C04;
+f32 fabsf(f32);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+void attachChildNpcByIndex(u16, void *);
+
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnWorldDevastatorVacuumDebris);
+
+#if 0
+// NON_MATCHING: score 107 - with fabsfAsm (was 137) nothing differs before +0x2DC; from there the second burst loads D_main_bss_80130C04/C08 and the handler %hi/%lo in a different order, and its 0.3f literal lands after the u32-to-f32 0x4F000000 in .rodata
+void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
+    struct HmtTex_7CEA0 tex;
+    f32 pos[3];
+    char name[8];
+    struct BurstTemplate_7CEA0 tmpl;
+    f32 a;
+    f32 b;
+    u16 slot;
+
+    arg0->unk2B8 -= 0.033333335f;
+    if (arg0->unk2B8 <= 0.0f) {
+        arg0->unk2B8 = 0.4f;
+        name[0] = 'v';
+        name[1] = 'a';
+        name[2] = 'c';
+        name[3] = 'u';
+        name[4] = (s16)rand() % 7 + '0';
+        if (name[4] == '3' || name[4] == '6') {
+            name[4] = '0';
+        }
+        name[5] = 0;
+        lookupHmtTextureByName(arg0->unk30, name, 0, (u8 *)&tex, 0, 0);
+        pos[0] = tex.pos[0] + tex.unk0C[0] * 6.0f;
+        pos[2] = tex.pos[2] + tex.unk0C[2] * 6.0f;
+        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+
+        arg0->seg[0].pos = *(Vec3s_7CEA0 *)tex.pos;
+        arg0->seg[0].vel[0] = 0.0f;
+        arg0->seg[0].vel[1] = 0.0f;
+        arg0->seg[0].vel[2] = 0.0f;
+        arg0->seg[0].unk20 = 1;
+        arg0->seg[0].unk18 = 144.0f;
+        arg0->seg[0].unk1C = 60.0f;
+        arg0->seg[1].pos.x = tex.pos[0] + tex.unk0C[0] * 3.0f;
+        arg0->seg[1].pos.y = tex.pos[1] + tex.unk0C[1] * 3.0f;
+        arg0->seg[1].pos.z = tex.pos[2] + tex.unk0C[2] * 3.0f;
+        arg0->seg[1].vel[0] = 0.0f;
+        arg0->seg[1].vel[1] = 0.0f;
+        arg0->seg[1].vel[2] = 0.0f;
+        arg0->seg[1].unk18 = 60.0f;
+        arg0->seg[1].unk1C = -24.0f;
+        arg0->seg[1].unk20 = 1;
+        arg0->seg[2].pos = *(Vec3s_7CEA0 *)tex.pos;
+        arg0->seg[2].vel[0] = 0.0f;
+        arg0->seg[2].vel[1] = 0.0f;
+        arg0->seg[2].vel[2] = 0.0f;
+        arg0->seg[2].unk18 = 160.0f;
+        arg0->seg[2].unk1C = 80.0f;
+        arg0->seg[2].unk20 = 1;
+        arg0->seg[3].pos.x = tex.pos[0] + tex.unk0C[0] * 3.0f;
+        arg0->seg[3].pos.y = tex.pos[1] + tex.unk0C[1] * 3.0f;
+        arg0->seg[3].pos.z = tex.pos[2] + tex.unk0C[2] * 3.0f;
+        arg0->seg[3].vel[0] = 0.0f;
+        arg0->seg[3].vel[1] = 0.0f;
+        arg0->seg[3].vel[2] = 0.0f;
+        arg0->seg[3].unk18 = 60.0f;
+        arg0->seg[3].unk1C = -35.0f;
+        arg0->seg[3].unk20 = 1;
+
+        a = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f) * 0.7f;
+        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 0.5f;
+        b *= 0.3f;
+        tmpl.unk00 = 5.0f;
+        tmpl.pos = *(Vec3s_7CEA0 *)pos;
+        tmpl.unk10 = 0.0f;
+        tmpl.unk14 = -2.0f;
+        tmpl.unk18 = 0.0f;
+        tmpl.unk1C = 0.0f;
+        tmpl.unk20 = 0.0f;
+        tmpl.unk24 = 0.0f;
+        tmpl.unk28 = 1.0f;
+        tmpl.unk2C = 1.0f;
+        tmpl.unk30 = 0.0f;
+        tmpl.unk34 = 0.0f;
+        tmpl.unk38 = 2.0f;
+        tmpl.unk3C = 0;
+        tmpl.unk3E = 0;
+        tmpl.unk40 = 10.0f;
+        tmpl.unk44 = 0.0f;
+        tmpl.unk48 = 0.0f;
+        tmpl.unk4C = 1.8f;
+        tmpl.unk50 = 0.0f;
+        tmpl.unk54 = 0.8f;
+        tmpl.unk58 = 1.0f;
+        tmpl.unk5C = 0.0f;
+        tmpl.unk60 = (s32)twoPointPositionedNpcHandler;
+        tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
+        tmpl.unk68 = D_main_bss_80130C04;
+        tmpl.unk6C = 1;
+        tmpl.unk6D = 0x10;
+        tmpl.unk70 = (u32)(a * 256.0f);
+        tmpl.unk72 = (u32)(b * 256.0f);
+        tmpl.unk74 = (u32)tmpl.unk40;
+        tmpl.unk78 = 0x09000000;
+        tmpl.unk7C = 0x41;
+        slot = spawnRandomBurstNpcVariantWrapper(&tmpl);
+        attachChildNpcByIndex(slot, &arg0->seg[0]);
+        attachChildNpcByIndex(slot, &arg0->seg[1]);
+
+        a = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 0.6f) * 0.7f;
+        b = 0.1f;
+        tmpl.unk00 = 5.0f;
+        tmpl.pos = *(Vec3s_7CEA0 *)pos;
+        tmpl.unk10 = 0.0f;
+        tmpl.unk14 = -1.8f;
+        tmpl.unk18 = 0.0f;
+        tmpl.unk1C = 0.0f;
+        tmpl.unk20 = 0.0f;
+        tmpl.unk24 = 0.0f;
+        tmpl.unk28 = 1.0f;
+        tmpl.unk2C = 1.0f;
+        tmpl.unk30 = 0.0f;
+        tmpl.unk34 = 0.0f;
+        tmpl.unk38 = 0.8f;
+        tmpl.unk3C = 0;
+        tmpl.unk3E = 0;
+        tmpl.unk40 = 40.0f;
+        tmpl.unk44 = 0.0f;
+        tmpl.unk48 = 0.0f;
+        tmpl.unk4C = 1.0f;
+        tmpl.unk50 = 0.0f;
+        tmpl.unk54 = 0.8f;
+        tmpl.unk58 = 1.0f;
+        tmpl.unk5C = 0.0f;
+        tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
+        tmpl.unk68 = D_main_bss_80130C04;
+        tmpl.unk6C = 1;
+        tmpl.unk6D = 0x10;
+        tmpl.unk70 = (u32)(a * 256.0f);
+        tmpl.unk72 = (u32)(b * 256.0f);
+        tmpl.unk74 = (u32)tmpl.unk40;
+        tmpl.unk78 = 0x09000000;
+        tmpl.unk7C = 1;
+        slot = spawnRandomBurstNpcVariantWrapper(&tmpl);
+        attachChildNpcByIndex(slot, &arg0->seg[2]);
+        attachChildNpcByIndex(slot, &arg0->seg[3]);
+    }
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcWordDevastatorUpdate);
 
@@ -1342,9 +1511,405 @@ INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D99C);
 
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", attachedAudioVisualEmitterNpcHandler);
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcShieldGeneratorUpdate);
+struct VortexNode_7CEA0 {
+    struct VortexNode_7CEA0 *next;
+    struct VortexNode_7CEA0 *prev;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcVortexUpdate);
+struct VortexMeshDef_7CEA0 {
+    u8 pad00[0x34];
+    f32 unk34;
+    u8 pad38[0x44 - 0x38];
+    f32 unk44;
+};
+
+struct VortexMesh_7CEA0 {
+    struct VortexMeshDef_7CEA0 *unk00;
+    u8 pad04[0xC - 0x4];
+    struct VortexNode_7CEA0 node;
+    u8 pad14[0x28 - 0x14];
+    f32 unk28[4][3];
+};
+
+struct VortexState_7CEA0 {
+    struct HmtTex_7CEA0 tex;
+    struct VortexMesh_7CEA0 *mesh;
+    f32 unk34;
+    f32 unk38[3];
+    f32 unk44;
+    f32 unk48;
+    u16 unk4C;
+    u16 unk4E;
+    u16 unk50;
+    u16 unk52;
+    u8 unk54[0x98 - 0x54];
+    u8 unk98;
+    u8 unk99;
+    u16 unk9A;
+    void *unk9C;
+};
+
+struct VortexSelf_7CEA0 {
+    void *unk00;
+    struct VortexState_7CEA0 *unk04;
+    void *unk08;
+    void *unk0C;
+    u8 pad10[4];
+    u16 unk14;
+    u16 unk16;
+};
+
+struct VortexEvent_7CEA0 {
+    u16 unk00;
+    u16 unk02;
+    u8 pad04[0x18 - 0x4];
+    u8 unk18;
+    u8 pad19[3];
+};
+
+struct VortexKill_7CEA0 {
+    u16 unk00;
+    u8 pad02[6];
+    s32 unk08;
+};
+
+struct VortexFieldCtx_7CEA0 {
+    u8 pad00[0x24];
+    Vec3s_7CEA0 unk24;
+};
+
+extern u16 D_main_bss_80139560[];
+extern f32 D_main_bss_80130BA4;
+void *rs_malloc(u32, u16);
+void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
+void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
+u16 popNpcSlotFromTail(u16, void *);
+s32 play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
+u16 spawnWaterSprayNpc(u16, f32 *);
+s32 factor5RemoveListNode(void *);
+struct VortexFieldCtx_7CEA0 *getNpcContextField8(u16);
+f32 floatModulo(f32, f32);
+s32 updateActive3DAudioSource(void *, void *, f32 *, u8);
+void spawnRandomScaleColoredEffectAltVariant(s32, f32);
+
+struct ShieldState_7CEA0 {
+    struct HmtTex_7CEA0 tex;
+    struct VortexMesh_7CEA0 *mesh;
+    void *unk34;
+    f32 unk38;
+    f32 unk3C;
+    f32 unk40[4][3];
+    u16 unk70;
+    u8 pad72[0x78 - 0x72];
+    u16 unk78;
+    u16 unk7A;
+    s16 unk7C;
+    u8 pad7E[2];
+    u8 unk80[0xC4 - 0x80];
+    u8 unkC4;
+};
+
+struct ShieldDamageMsg_7CEA0 {
+    u16 unk00;
+    u8 pad02[2];
+    u16 unk04;
+    u16 unk06;
+};
+
+extern u16 D_main_bss_80139574;
+void npcSpawnInitMarkActive();
+void createAndInitObject(void *, s32, void *, void *, void *);
+s32 clearPendingAndDestroyChildNpc(void *);
+void mat3x4Multiply(void *, void *, void *);
+void extractOrthonormalFrameFromStruct(void *, void *);
+void composeRandomRotationMatrix(f32 *, f32 *, f32, s32, s32, s32);
+void scaleVec3ByRandomRange(f32 *, f32, f32);
+void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
+u16 distanceAndDopplerNpcHelper(f32 *, f32, f32);
+void spawnOrientedNpc(s32, f32 *, s32, u8 *, f32, f32, f32, f32);
+void spawnNpcType0xAFromTemplate(f32 *, f32);
+void destroyObjectOwnedNpcSlot(void *);
+s32 getNpcCurrentHealth(void *);
+void extrapolateNpcPositionForCurrentMode(void *);
+s32 dealDamageToNpc(void *, s32);
+void unregisterAndFreeNpcSlot(u16, void *);
+void setObjectFlagBit4(void *);
+s32 dispatchSlotAction5IfActive(void *, void *);
+
+s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
+    f32 m[4][3];
+    f32 inv[4][3];
+    f32 rel[3];
+    f32 out[4][3];
+    f32 m2[4][3];
+    f32 m3[4][3];
+    f32 pos[3];
+    f32 vel[3];
+    struct VortexEvent_7CEA0 ev;
+    s32 i;
+    s32 n;
+    struct ShieldState_7CEA0 *s;
+    struct ShieldSpawn_7CEA0 *sp;
+    struct VortexFieldCtx_7CEA0 *p;
+    struct VortexFieldCtx_7CEA0 *q;
+    struct ShieldDamageMsg_7CEA0 *msg;
+    f32 a;
+    f32 b;
+    f32 c;
+    f32 t;
+
+    s = (struct ShieldState_7CEA0 *)arg0->unk04;
+    switch (arg1) {
+        case 1:
+            sp = arg2;
+            s->mesh = walkMeshdef0List("shldgen");
+            s->tex = *(struct HmtTex_7CEA0 *)sp->unk00;
+            s->tex.unk24[0] = s->tex.unk24[1] = s->tex.unk24[2] = 0.0f;
+            s->unk3C = 1.0f / s->mesh->unk00->unk34 * sp->unk30;
+            mat34CrossRowsAndCopyPos(s->mesh->unk28, s, s->unk3C);
+            arg0->unk08 = s;
+            arg0->unk0C = s->mesh;
+            s->unk78 = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
+            s->unk7A = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
+            s->unk38 = s->mesh->unk00->unk44 * s->unk3C;
+            createAndInitObject(&s->unk34, 0, arg0, npcSpawnInitMarkActive, sp);
+            s->unk70 = sp->unk44;
+            q = getNpcContextField8(sp->unk44);
+            mat34CrossRowsAndCopyPos(m, q, 1.0f);
+            m[3][0] = m[3][1] = m[3][2] = 0.0f;
+            mat3x3InverseInto(inv, m);
+            rel[0] = s->tex.pos[0] - ((f32 *)q)[0];
+            rel[1] = s->tex.pos[1] - ((f32 *)q)[1];
+            rel[2] = s->tex.pos[2] - ((f32 *)q)[2];
+            transformVec3ByMat34(inv, rel, out[0]);
+            transformVec3ByMat34(inv, s->tex.unk0C, out[1]);
+            transformVec3ByMat34(inv, s->tex.rot, out[2]);
+            mat34CrossRowsAndCopyPos(s->unk40, out, 1.0f);
+            s->unkC4 = 1;
+            play3DSoundEventVariant(s->unk80, s, s->tex.unk24, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
+            return 1;
+        case 2:
+            if (s->unkC4 == 1) {
+                factor5RemoveListNode(s->unk80);
+            }
+            clearPendingAndDestroyChildNpc(&s->unk34);
+            releaseMeshAsset(s->mesh);
+            return 1;
+        case 3:
+            p = getNpcContextField8(s->unk70);
+            mat34CrossRowsAndCopyPos(m2, p, 1.0f);
+            mat3x4Multiply(m2, s->unk40, m3);
+            extractOrthonormalFrameFromStruct(s, m3);
+            *(Vec3s_7CEA0 *)s->tex.unk24 = p->unk24;
+            switch (s->unk7C) {
+            case 0:
+                break;
+            case 1:
+                n = (s16)((s16)rand() % 3) + 7;
+                for (i = 0; i < n;) {
+                    composeRandomRotationMatrix(pos, vel, s->unk38 / 3.0f, 0x3C, 0, 0);
+                    pos[0] += s->tex.pos[0];
+                    pos[1] += s->tex.pos[1];
+                    pos[2] += s->tex.pos[2];
+                    scaleVec3ByRandomRange(vel, 1.5f, 3.0f);
+                    t = ((rand() & 0x7F) - 64.0f) / 12.8f;
+                    do {
+                        a = fabsfAsm(t) + 12.0f;
+                        t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
+                        b = fabsfAsm(t) + 1.5f;
+                        t = ((rand() & 0x7F) - 64.0f) / 320.0f;
+                        do {
+                            c = fabsfAsm(t) + 0.2f;
+                            spawnDebris1Npc(pos, vel, a, b, c);
+                            i++;
+                        } while (0);
+                    } while (0);
+                    distanceAndDopplerNpcHelper(pos, 0.1f, 2.0f);
+                }
+                spawnOrientedNpc(2, (f32 *)s, 0, 0, s->unk3C * 25.0f, s->unk3C * 30.0f, 1.0f, 1.0f);
+                spawnOrientedNpc(3, (f32 *)s, 0, 0, s->unk3C * 22.0f, s->unk3C * 34.0f, 1.0f, 0.8f);
+                spawnNpcType0xAFromTemplate((f32 *)s, s->unk38 * 4.0f);
+                play3DSoundEvent(0, s, s->tex.unk24, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
+                destroyNpcSlotByIndex(arg0->unk16);
+                return 1;
+            }
+            destroyObjectOwnedNpcSlot(s->unk34);
+            return 1;
+        case 4:
+            mat34CrossRowsAndCopyPos(s->mesh->unk28, s, s->unk3C);
+            addNpcToVisibilityBucket(*(s32 *)arg2, s->mesh, s, s->unk38);
+            if (s->unkC4 != 0) {
+                updateActive3DAudioSource(s->unk80, s, s->tex.unk24, 0x7D);
+            }
+            break;
+        case 5:
+            msg = arg2;
+            if (msg->unk04 != 7 || getNpcCurrentHealth(s->unk34) >= 0) {
+                extrapolateNpcPositionForCurrentMode(msg);
+                play3DSoundEvent(0, s, s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                if (dealDamageToNpc(s->unk34, msg->unk06) <= 0) {
+                    s->unk7C = 1;
+                    unregisterAndFreeNpcSlot(s->unk78, arg0);
+                    unregisterAndFreeNpcSlot(s->unk7A, arg0);
+                    popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                    setObjectFlagBit4(arg0);
+                    ev.unk18 = 0xF;
+                    ev.unk00 = arg0->unk16;
+                    ev.unk02 = 1;
+                    slotDispatcherIter(s->unk70, 9, &ev);
+                    if (s->unkC4 == 1) {
+                        factor5RemoveListNode(s->unk80);
+                    }
+                    s->unkC4 = 0;
+                }
+            }
+            if (msg->unk00 != 0xFFFF) {
+                destroyNpcSlotByIndex(msg->unk00);
+            }
+            break;
+        case 7:
+            dispatchSlotAction5IfActive(arg0, arg2);
+            break;
+    }
+    return 1;
+}
+
+s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
+    f32 spray[3];
+    char name[8];
+    f32 q[4];
+    struct VortexEvent_7CEA0 ev;
+    struct VortexState_7CEA0 *s;
+    struct VortexSpawn_7CEA0 *v;
+    f32 f;
+    f32 dt;
+    void *src;
+    struct VortexNode_7CEA0 *head;
+
+    s = arg0->unk04;
+    switch (arg1) {
+        case 1:
+            v = arg2;
+            s = rs_malloc(0xA0, 0);
+            arg0->unk04 = s;
+            arg0->unk14 |= 0x100;
+            s->mesh = walkMeshdef0List("vortex");
+            applyFlagsToMeshTreeOrList(s->mesh, 0, 0x10000, 0);
+            s->tex = v->tex;
+            s->tex.unk24[0] = s->tex.unk24[1] = s->tex.unk24[2] = 0.0f;
+            f = s->mesh->unk00->unk34;
+            s->unk34 = f * v->scale[0];
+            s->unk38[0] = f * v->scale[0];
+            s->unk38[1] = f * v->scale[1];
+            s->unk38[2] = f * v->scale[2];
+            mat34CrossRowsAndCopyPosPtr(s->mesh->unk28, s, s->unk38);
+            arg0->unk08 = s;
+            arg0->unk0C = s->mesh;
+            s->unk4E = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
+            s->unk50 = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
+            s->unk44 = s->mesh->unk00->unk44 * f * v->scale[1] * 100.0f;
+            s->unk99 = 0;
+            s->unk4C = v->parent;
+            s->unk9C = v->src;
+            s->unk52 = v->idx;
+            s->unk98 = 1;
+            s->unk48 = 0.0f;
+            play3DSoundEventVariant(s->unk54, s, s->tex.unk24, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
+            spray[0] = s->unk34 * 0.9f;
+            spray[1] = s->unk34 * 0.6f;
+            spray[2] = s->unk34 * 0.9f;
+            s->unk9A = spawnWaterSprayNpc(arg0->unk16, spray);
+            break;
+        case 2:
+            if (s->unk98 == 1) {
+                factor5RemoveListNode(s->unk54);
+            }
+            releaseMeshAsset(s->mesh);
+            break;
+        case 3:
+            dt = *(f32 *)arg2;
+            name[0] = '0';
+            name[1] = s->unk52 + '1';
+            name[2] = 0;
+            if (D_main_bss_80130B39 != 0) {
+                src = s->unk9C;
+            } else {
+                src = getNpcContextByIndex(s->unk4C)->unk0C;
+            }
+            lookupHmtTextureByName(src, name, 0, (u8 *)s, 0, 0);
+            s->tex.rot[0] = -s->tex.rot[0];
+            s->tex.rot[1] = -s->tex.rot[1];
+            s->tex.rot[2] = -s->tex.rot[2];
+            if (D_main_bss_80130B39 == 0) {
+                *(Vec3s_7CEA0 *)s->tex.unk24 = getNpcContextField8(s->unk4C)->unk24;
+            } else {
+                s->tex.unk24[0] = 0.0f;
+                s->tex.unk24[1] = 0.0f;
+                s->tex.unk24[2] = 0.0f;
+            }
+            s->unk48 = floatModulo(s->unk48 + 2.0f, 360.0f);
+            quatFromAxisAngle(q, s->tex.rot, s->unk48);
+            rotateVec3ByQuat(q, s->tex.unk0C, s->tex.unk0C);
+            if (s->unk99 == 0) {
+                s->unk38[1] = (wrapAngleToCyclicRange(s->tex.pos[0], s->tex.pos[2], D_main_bss_80138058, 0) -
+                               s->tex.pos[1] + 0.7f) / s->unk34;
+                if (D_main_bss_80130B39 != 0) {
+                    s->unk38[1] *= sinf(D_main_bss_80130BA4 * 3.0f) * 0.3f + 2.5f;
+                }
+                if (s->unk38[1] <= 0.0f) {
+                    s->unk38[1] = 0.001f;
+                }
+            } else {
+                if (s->unk9A != 0xFFFF) {
+                    destroyNpcSlotByIndex(s->unk9A);
+                    s->unk9A = 0xFFFF;
+                }
+                s->unk38[1] -= dt * 3.0f;
+                if (s->unk38[1] <= 0.0f) {
+                    if (D_main_bss_80130B39 == 0) {
+                        ev.unk18 = 0xF;
+                        ev.unk00 = arg0->unk16;
+                        ev.unk02 = 2;
+                        slotDispatcherIter(s->unk4C, 9, &ev);
+                    }
+                    destroyNpcSlotByIndex(arg0->unk16);
+                    return 1;
+                }
+            }
+            s->unk44 = s->mesh->unk00->unk44 * s->unk38[1];
+            break;
+        case 4:
+            mat34CrossRowsAndCopyPosPtr(s->mesh->unk28, s, s->unk38);
+            if (D_main_bss_80130B39 != 0) {
+                if ((s->mesh->node.next = **(struct VortexNode_7CEA0 ***)arg2) != NULL) {
+                    s->mesh->node.next->prev = &s->mesh->node;
+                }
+                s->mesh->node.prev = NULL;
+                **(struct VortexNode_7CEA0 ***)arg2 = &s->mesh->node;
+            } else {
+                addNpcToVisibilityBucket(*(s32 *)arg2, s->mesh, s, 100.0f);
+            }
+            if (s->unk98 != 0) {
+                updateActive3DAudioSource(s->unk54, s, s->tex.unk24, 0x78);
+            }
+            break;
+        case 5:
+            if (((struct VortexKill_7CEA0 *)arg2)->unk08 != 0) {
+                spawnRandomScaleColoredEffectAltVariant(((struct VortexKill_7CEA0 *)arg2)->unk08, 0.4f);
+            }
+            play3DSoundEvent(0, s, s->tex.unk24, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
+            if (((struct VortexKill_7CEA0 *)arg2)->unk00 != 0xFFFF) {
+                destroyNpcSlotByIndex(((struct VortexKill_7CEA0 *)arg2)->unk00);
+            }
+            break;
+        case 9:
+            if (((struct VortexEvent_7CEA0 *)arg2)->unk18 == 0x10) {
+                s->unk99 = 1;
+            }
+            break;
+    }
+    return 1;
+}
 
 extern u8 D_main_bss_8013A980;
 
@@ -1412,7 +1977,7 @@ f32 cosf(f32);
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitTimedEffect);
 
 #if 0
-// NON_MATCHING: score 3 - regalloc: target loads ctx->unk34 into a2 and copies to s1, mine loads s1 and copies to a2
+// NON_MATCHING: score 3 - regalloc: target loads ctx->unk34 into a2 and copies to s1, mine loads s1 and copies to a2 (cse keeps the load canonical); copy before call, decl swaps, split do-while, permuter 900s ruled out
 void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
     struct TimedEffectCtx *ctx = arg0->unk4;
     struct TimedEffectData *p;

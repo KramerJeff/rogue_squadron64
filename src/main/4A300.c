@@ -16,9 +16,12 @@ typedef struct GridCell {
     /* 0x16 */ u16 unk16;
     /* 0x18 */ s16 x;
     /* 0x1A */ s16 z;
-    /* 0x1C */ u8 pad1C[0x30 - 0x1C];
+    /* 0x1C */ u16 unk1C;
+    /* 0x1E */ u16 unk1E;
+    /* 0x20 */ u8 pad20[0x30 - 0x20];
     /* 0x30 */ u8 unk30;
-    /* 0x31 */ u8 pad31[0x48 - 0x31];
+    /* 0x31 */ u8 pad31[0x44 - 0x31];
+    /* 0x44 */ s8 *heights;
     /* 0x48 */ void *unk48;
     /* 0x4C */ u8 pad4C[0x54 - 0x4C];
     /* 0x54 */ u8 unk54[0xB8 - 0x54];
@@ -261,7 +264,7 @@ void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
 INCLUDE_ASM("asm/nonmatchings/main/4A300", emitGridCellTileStripDiagonal);
 
 #if 0
-// NON_MATCHING: score 79 - rodata-blocked (256.0f = D_main_8003A828); also li 1 for loop counter scheduled early -> sllv by reload_cse, and loop h*h gets its own reg
+// NON_MATCHING: score 16 - scheduling only: target puts li 1/ptr init for each loop between sqrt and div (ours after the stores, forced by the do-while barrier that stops reload_cse turning sll 1 into sllv) and keeps i++/slti after the stores in the loop
 void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     s32 idx;
     s8 *c;
@@ -314,6 +317,8 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
+    do {
+    } while (0);
     for (i = 1; i < 4; i++) {
         dx = c[i + 4] - c[i + 6];
         dz = c[i + 0] - c[i + 10];
@@ -336,6 +341,8 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
+    do {
+    } while (0);
     for (i = 1; i < 4; i++) {
         dx = c[i + 14] - c[i + 16];
         dz = c[i + 10] - c[i + 20];
@@ -395,10 +402,6 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", transformWorldPosToGridSpace);
-
-#if 0
-// NON_MATCHING: score 23 - rodata-blocked (floats D_main_8003A82C..84C); also area-light radius gets f0 instead of f2
 void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **lights, f32 x, f32 y, f32 z) {
     struct light_object *light;
     struct light_object *sun;
@@ -431,11 +434,11 @@ void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **li
             radius = light->size_scale;
             if (!(radius <= distSq) && !(radius <= dot)) {
                 if (dot < distSq) {
-                    t = distSq / radius;
+                    t = 1.0f - distSq / radius;
                 } else {
-                    t = dot / radius;
+                    t = 1.0f - dot / radius;
                 }
-                dot = sqrtf_inline(1.0f - t);
+                dot = sqrtf_inline(t);
                 goto accum;
             }
         } else {
@@ -449,13 +452,14 @@ void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **li
             dot += normal[2] * d;
             distSq += d * d;
             if (0.01f < dot) {
-                if (distSq < light->size_scale * light->size_scale) {
+                radius = light->size_scale;
+                if (distSq < radius * radius) {
                     if (distSq < 0.0001f) {
                         r += light->rgb_intensity[0];
                         g += light->rgb_intensity[1];
                         b += light->rgb_intensity[2];
                     } else {
-                        dot *= 1.0f / sqrtf_inline(distSq) - 1.0f / light->size_scale;
+                        dot *= 1.0f / sqrtf_inline(distSq) - 1.0f / radius;
 accum:
                         r += light->rgb_intensity[0] * dot;
                         g += light->rgb_intensity[1] * dot;
@@ -488,19 +492,79 @@ accum:
         out[2] = (u32)b;
     }
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", mapCellGeometryToGridSpace);
+extern f32 D_main_bss_80136DD0;
+void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **lights, f32 x, f32 y, f32 z);
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", scaleObjectPosToGridUnits);
+void mapCellGeometryToGridSpace(GridCell *cell) {
+    struct light_object *lights[10];
+    s32 count;
+    s32 n;
+    s8 *h;
+    Vec3f *nrm;
+    f32 fx, fz, hs;
 
-#if 0
-// NON_MATCHING: score 32 - rodata-blocked (D_main_8003A864/68/6C); also z1/const-2 regs swapped (s0/a1) and unlink uses one node ptr where target copies it
+    count = 0;
+    if (D_main_bss_80136DC0.unk08 != NULL) {
+        n = D_main_bss_80136DC0.unk08[cell->x + cell->z * D_main_bss_80136DC0.width];
+        if (n != 0xFFFF) {
+            for (n = gDoublyLinkedNodePool12[n & 0x7FFF].next; n != 0xFFFF; n = gDoublyLinkedNodePool12[n].next) {
+                if (gDoublyLinkedNodePool12[n].unk04 == 2) {
+                    lights[count++] = (struct light_object *)gDoublyLinkedNodePool12[n].ukn08;
+                }
+                if (count >= 9) {
+                    break;
+                }
+            }
+        }
+    }
+    lights[count] = NULL;
+    do { // needed to match: keeps the lights[count] store ahead of the code below
+    } while (0);
+    hs = D_main_bss_80136DD0 * 0.00390625f * 0.5f;
+    nrm = &D_main_bss_80137A54[cell->tiles[0]];
+    h = cell->heights;
+    fx = cell->x;
+    fz = cell->z;
+    transformWorldPosToGridSpace(&cell->unk54[0 * 4], *nrm++, lights, fx + 0.0f, h[0] * hs, fz + 0.0f);
+    transformWorldPosToGridSpace(&cell->unk54[4 * 4], *nrm++, lights, fx + 1.0f, h[4] * hs, fz + 0.0f);
+    transformWorldPosToGridSpace(&cell->unk54[20 * 4], *nrm++, lights, fx + 0.0f, h[20] * hs, fz + 1.0f);
+    transformWorldPosToGridSpace(&cell->unk54[24 * 4], *nrm++, lights, fx + 1.0f, h[24] * hs, fz + 1.0f);
+    if (cell->unk30 < 2) {
+        nrm = &D_main_bss_80137A54[cell->tiles[1]];
+        transformWorldPosToGridSpace(&cell->unk54[2 * 4], *nrm++, lights, fx + 0.5f, h[2] * hs, fz + 0.0f);
+        transformWorldPosToGridSpace(&cell->unk54[10 * 4], *nrm++, lights, fx + 0.0f, h[10] * hs, fz + 0.5f);
+        transformWorldPosToGridSpace(&cell->unk54[12 * 4], *nrm++, lights, fx + 0.5f, h[12] * hs, fz + 0.5f);
+        transformWorldPosToGridSpace(&cell->unk54[14 * 4], *nrm++, lights, fx + 1.0f, h[14] * hs, fz + 0.5f);
+        transformWorldPosToGridSpace(&cell->unk54[22 * 4], *nrm++, lights, fx + 0.5f, h[22] * hs, fz + 1.0f);
+        if (cell->unk30 == 0) {
+            nrm = &D_main_bss_80137A54[cell->tiles[2]];
+            transformWorldPosToGridSpace(&cell->unk54[5 * 4], *nrm++, lights, fx + 0.0f, h[5] * hs, fz + 0.25f);
+            transformWorldPosToGridSpace(&cell->unk54[6 * 4], *nrm++, lights, fx + 0.25f, h[6] * hs, fz + 0.25f);
+            transformWorldPosToGridSpace(&cell->unk54[7 * 4], *nrm++, lights, fx + 0.5f, h[7] * hs, fz + 0.25f);
+            transformWorldPosToGridSpace(&cell->unk54[8 * 4], *nrm++, lights, fx + 0.75f, h[8] * hs, fz + 0.25f);
+            transformWorldPosToGridSpace(&cell->unk54[9 * 4], *nrm++, lights, fx + 1.0f, h[9] * hs, fz + 0.25f);
+            nrm = &D_main_bss_80137A54[cell->tiles[3]];
+            transformWorldPosToGridSpace(&cell->unk54[15 * 4], *nrm++, lights, fx + 0.0f, h[15] * hs, fz + 0.75f);
+            transformWorldPosToGridSpace(&cell->unk54[16 * 4], *nrm++, lights, fx + 0.25f, h[16] * hs, fz + 0.75f);
+            transformWorldPosToGridSpace(&cell->unk54[17 * 4], *nrm++, lights, fx + 0.5f, h[17] * hs, fz + 0.75f);
+            transformWorldPosToGridSpace(&cell->unk54[18 * 4], *nrm++, lights, fx + 0.75f, h[18] * hs, fz + 0.75f);
+            transformWorldPosToGridSpace(&cell->unk54[19 * 4], *nrm++, lights, fx + 1.0f, h[19] * hs, fz + 0.75f);
+            nrm = &D_main_bss_80137A54[cell->tiles[4]];
+            transformWorldPosToGridSpace(&cell->unk54[1 * 4], *nrm++, lights, fx + 0.25f, h[1] * hs, fz + 0.0f);
+            transformWorldPosToGridSpace(&cell->unk54[3 * 4], *nrm++, lights, fx + 0.75f, h[3] * hs, fz + 0.0f);
+            transformWorldPosToGridSpace(&cell->unk54[11 * 4], *nrm++, lights, fx + 0.25f, h[11] * hs, fz + 0.5f);
+            transformWorldPosToGridSpace(&cell->unk54[13 * 4], *nrm++, lights, fx + 0.75f, h[13] * hs, fz + 0.5f);
+            transformWorldPosToGridSpace(&cell->unk54[21 * 4], *nrm++, lights, fx + 0.25f, h[21] * hs, fz + 1.0f);
+            nrm = &D_main_bss_80137A54[cell->tiles[0]];
+            transformWorldPosToGridSpace(&cell->unk54[23 * 4], nrm[4], lights, fx + 0.75f, h[23] * hs, fz + 1.0f);
+        }
+    }
+}
+
 s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
     struct hmp_context *ctx;
-    struct hmp_related_linked_list *pool;
     struct hmp_tile *tile;
-    struct hmp_related_linked_list *node;
     f32 rr, hs;
     f32 dz, dx, dy, d;
     s32 z0, z1, x0, x1;
@@ -531,7 +595,6 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
         x1 = ctx->width - 1;
     }
     if (z0 <= z1) {
-    pool = gDoublyLinkedNodePool12;
     do {
         x0 = obj->pos[0] - obj->radius;
         if (x0 < 0) {
@@ -566,48 +629,47 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
                 if (head == 0xFFFF) {
                     return count;
                 }
-                node = head + pool;
-                n = node->next;
+                n = gDoublyLinkedNodePool12[head].next;
                 if (n != 0xFFFF) {
-                    pool[n].prev = node->prev;
+                    gDoublyLinkedNodePool12[n].prev = gDoublyLinkedNodePool12[head].prev;
                 }
-                n = node->prev;
+                n = gDoublyLinkedNodePool12[head].prev;
                 if (n != 0xFFFF) {
-                    pool[n].next = node->next;
+                    gDoublyLinkedNodePool12[n].next = gDoublyLinkedNodePool12[head].next;
                 } else {
-                    D_main_bss_80136FC0 = node->next;
+                    D_main_bss_80136FC0 = gDoublyLinkedNodePool12[head].next;
                 }
                 n = D_main_bss_80136DC0.unk08[off];
                 if (n != 0xFFFF) {
                     n &= 0x7FFF;
-                    while (pool[n].unk04 != 2) {
-                        if (pool[n].next == 0xFFFF) {
-                            pool[n].next = head;
-                            pool[head].prev = n;
+                    while (gDoublyLinkedNodePool12[n].unk04 != 2) {
+                        if (gDoublyLinkedNodePool12[n].next == 0xFFFF) {
+                            gDoublyLinkedNodePool12[n].next = head;
+                            gDoublyLinkedNodePool12[head].prev = n;
                             n = 0xFFFF;
-                            pool[head].next = 0xFFFF;
+                            gDoublyLinkedNodePool12[head].next = 0xFFFF;
                             break;
                         }
-                        n = pool[n].next;
+                        n = gDoublyLinkedNodePool12[n].next;
                     }
                     if (n != 0xFFFF) {
-                        pool[head].prev = pool[n].prev;
-                        if (pool[head].prev != 0xFFFF) {
-                            pool[pool[n].prev].next = head;
+                        gDoublyLinkedNodePool12[head].prev = gDoublyLinkedNodePool12[n].prev;
+                        if (gDoublyLinkedNodePool12[head].prev != 0xFFFF) {
+                            gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[n].prev].next = head;
                         } else {
                             D_main_bss_80136DC0.unk08[off] = head;
                         }
-                        pool[head].next = n;
-                        pool[n].prev = head;
+                        gDoublyLinkedNodePool12[head].next = n;
+                        gDoublyLinkedNodePool12[n].prev = head;
                     }
                 } else {
-                    pool[head].prev = n;
-                    pool[head].next = n;
+                    gDoublyLinkedNodePool12[head].prev = n;
+                    gDoublyLinkedNodePool12[head].next = n;
                     D_main_bss_80136DC0.unk08[off] = head;
                 }
-                pool[head].unk04 = 2;
-                pool[head].unk06 = idx;
-                pool[head].ukn08 = (u32)obj;
+                gDoublyLinkedNodePool12[head].unk04 = 2;
+                gDoublyLinkedNodePool12[head].unk06 = idx;
+                gDoublyLinkedNodePool12[head].ukn08 = (u32)obj;
             }
             off++;
             idx++;
@@ -622,7 +684,6 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
     }
     return count;
 }
-#endif
 
 
 void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u8 *base, f32 x, f32 y, f32 z) {
@@ -685,12 +746,126 @@ void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", buildGridCellMesh);
+extern u8 (*D_main_bss_80137A50)[100];
+extern s32 D_main_bss_80137A74;
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", getGridCellFromWorldPos);
+void buildGridCellMesh(GridCell *cell) {
+    GridCell *other;
+    struct light_object *lights[9];
+    s32 count;
+    s32 n;
+    u16 mode;
+    u8 *base;
+    u8 *mesh;
+    s8 *h;
+    Vec3f *nrm;
+    f32 fx, fz, hs;
 
-#if 0
-// NON_MATCHING: score 35 - rodata-blocked (D_main_8003A8A8/AC/B0); also mult scheduled after r*r (extra nop) and width lands in v1 not a2
+    if (cell->flags & 0x20) {
+        if (cell->flags & 0x40) {
+            cell->unk48 = buildGridCellLabel(cell);
+            return;
+        }
+        other = &D_main_bss_80137A5C[cell->unk8];
+        if (!(other->flags & 0x40)) {
+            mode = other->flags & 3;
+            if (mode == 0) {
+                cell->unk48 = other->unk54;
+                return;
+            }
+            if (other->unk30 < 3 && mode == 3) {
+                emitGridCellTileStrip(other, &D_main_bss_80136DC0);
+            }
+            if (other->unk30 < 2 && (other->flags & 3) == 2) {
+                emitGridCellTileStripAdjacent(other, &D_main_bss_80136DC0);
+            }
+            if (other->unk30 == 0) {
+                emitGridCellTileStripDiagonal(other, &D_main_bss_80136DC0);
+            }
+            mapCellGeometryToGridSpace(other);
+        }
+        cell->unk48 = other->unk54;
+        return;
+    }
+    if (!(cell->flags & 0x40)) {
+        mode = cell->flags & 3;
+        if (cell->unk30 < mode) {
+            if (cell->unk30 < 3 && mode == 3) {
+                emitGridCellTileStrip(cell, &D_main_bss_80136DC0);
+            }
+            if (cell->unk30 < 2 && (cell->flags & 3) == 2) {
+                emitGridCellTileStripAdjacent(cell, &D_main_bss_80136DC0);
+            }
+            if (cell->unk30 == 0) {
+                emitGridCellTileStripDiagonal(cell, &D_main_bss_80136DC0);
+            }
+            mapCellGeometryToGridSpace(cell);
+            cell->unk54[3] = 1;
+        }
+    }
+    base = cell->unk54;
+    if (cell->flags & 0xC0) {
+        base = buildGridCellLabel(cell);
+    }
+    n = gDoublyLinkedNodePool12[cell->unk1E].next;
+    if (n == 0xFFFF || gDoublyLinkedNodePool12[n].unk04 != 1) {
+        cell->unk48 = base;
+        return;
+    }
+    if (D_main_bss_80137A74 <= 0) {
+        cell->unk48 = cell->unk54;
+        return;
+    }
+    D_main_bss_80137A74--;
+    mesh = D_main_bss_80137A50[D_main_bss_80137A74];
+    cell->unk48 = mesh;
+    count = 0;
+    do {
+        lights[count++] = (struct light_object *)gDoublyLinkedNodePool12[n].ukn08;
+        n = gDoublyLinkedNodePool12[n].next;
+    } while (n != 0xFFFF && gDoublyLinkedNodePool12[n].unk04 == 1 && count < 8);
+    lights[count] = NULL;
+    fx = cell->x;
+    hs = D_main_bss_80136DD0 * 0.00390625f * 0.5f;
+    h = cell->heights;
+    fz = cell->z;
+    nrm = &D_main_bss_80137A54[cell->tiles[0]];
+    unpackGridVertexBytes(&mesh[0 * 4], *nrm++, lights, &base[0 * 4], fx + 0.0f, h[0] * hs, fz + 0.0f);
+    unpackGridVertexBytes(&mesh[4 * 4], *nrm++, lights, &base[4 * 4], fx + 1.0f, h[4] * hs, fz + 0.0f);
+    unpackGridVertexBytes(&mesh[20 * 4], *nrm++, lights, &base[20 * 4], fx + 0.0f, h[20] * hs, fz + 1.0f);
+    unpackGridVertexBytes(&mesh[24 * 4], *nrm++, lights, &base[24 * 4], fx + 1.0f, h[24] * hs, fz + 1.0f);
+    if (cell->unk30 < 2) {
+        nrm = &D_main_bss_80137A54[cell->tiles[1]];
+        unpackGridVertexBytes(&mesh[2 * 4], *nrm++, lights, &base[2 * 4], fx + 0.5f, h[2] * hs, fz + 0.0f);
+        unpackGridVertexBytes(&mesh[10 * 4], *nrm++, lights, &base[10 * 4], fx + 0.0f, h[10] * hs, fz + 0.5f);
+        unpackGridVertexBytes(&mesh[12 * 4], *nrm++, lights, &base[12 * 4], fx + 0.5f, h[12] * hs, fz + 0.5f);
+        unpackGridVertexBytes(&mesh[14 * 4], *nrm++, lights, &base[14 * 4], fx + 1.0f, h[14] * hs, fz + 0.5f);
+        unpackGridVertexBytes(&mesh[22 * 4], *nrm++, lights, &base[22 * 4], fx + 0.5f, h[22] * hs, fz + 1.0f);
+        if (cell->unk30 == 0) {
+            nrm = &D_main_bss_80137A54[cell->tiles[2]];
+            unpackGridVertexBytes(&mesh[5 * 4], *nrm++, lights, &base[5 * 4], fx + 0.0f, h[5] * hs, fz + 0.25f);
+            unpackGridVertexBytes(&mesh[6 * 4], *nrm++, lights, &base[6 * 4], fx + 0.25f, h[6] * hs, fz + 0.25f);
+            unpackGridVertexBytes(&mesh[7 * 4], *nrm++, lights, &base[7 * 4], fx + 0.5f, h[7] * hs, fz + 0.25f);
+            unpackGridVertexBytes(&mesh[8 * 4], *nrm++, lights, &base[8 * 4], fx + 0.75f, h[8] * hs, fz + 0.25f);
+            unpackGridVertexBytes(&mesh[9 * 4], *nrm++, lights, &base[9 * 4], fx + 1.0f, h[9] * hs, fz + 0.25f);
+            nrm = &D_main_bss_80137A54[cell->tiles[3]];
+            unpackGridVertexBytes(&mesh[15 * 4], *nrm++, lights, &base[15 * 4], fx + 0.0f, h[15] * hs, fz + 0.75f);
+            unpackGridVertexBytes(&mesh[16 * 4], *nrm++, lights, &base[16 * 4], fx + 0.25f, h[16] * hs, fz + 0.75f);
+            unpackGridVertexBytes(&mesh[17 * 4], *nrm++, lights, &base[17 * 4], fx + 0.5f, h[17] * hs, fz + 0.75f);
+            unpackGridVertexBytes(&mesh[18 * 4], *nrm++, lights, &base[18 * 4], fx + 0.75f, h[18] * hs, fz + 0.75f);
+            unpackGridVertexBytes(&mesh[19 * 4], *nrm++, lights, &base[19 * 4], fx + 1.0f, h[19] * hs, fz + 0.75f);
+            nrm = &D_main_bss_80137A54[cell->tiles[4]];
+            unpackGridVertexBytes(&mesh[1 * 4], *nrm++, lights, &base[1 * 4], fx + 0.25f, h[1] * hs, fz + 0.0f);
+            unpackGridVertexBytes(&mesh[3 * 4], *nrm++, lights, &base[3 * 4], fx + 0.75f, h[3] * hs, fz + 0.0f);
+            unpackGridVertexBytes(&mesh[11 * 4], *nrm++, lights, &base[11 * 4], fx + 0.25f, h[11] * hs, fz + 0.5f);
+            unpackGridVertexBytes(&mesh[13 * 4], *nrm++, lights, &base[13 * 4], fx + 0.75f, h[13] * hs, fz + 0.5f);
+            unpackGridVertexBytes(&mesh[21 * 4], *nrm++, lights, &base[21 * 4], fx + 0.25f, h[21] * hs, fz + 1.0f);
+            nrm = &D_main_bss_80137A54[cell->tiles[0]];
+            unpackGridVertexBytes(&mesh[23 * 4], nrm[4], lights, &base[23 * 4], fx + 0.75f, h[23] * hs, fz + 1.0f);
+        }
+    }
+}
+
 void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
     struct hmp_related_linked_list *node;
     struct hmp_tile *tile;
@@ -728,13 +903,13 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
         x0 = 0;
     }
     idx = x0 + z0 * D_main_bss_80136DC0.width;
-    r *= r;
     x1 -= x0;
     budget = 64;
     x -= x0;
     tilep = &D_main_bss_80136DC0.tile_indices[idx];
-    x0 = D_main_bss_80136DC0.width - x1 - 1;
     listp = &D_main_bss_80136DC0.unk08[idx];
+    x0 = D_main_bss_80136DC0.width - x1 - 1;
+    r *= r;
     for (; z0 <= z1; z0++) {
         dz = z - z0;
         if (0.5f < dz) {
@@ -748,7 +923,7 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
             }
             d = dz + dx * dx;
             if (d < r) {
-                tile = &D_main_bss_80136DC0.tiles[*tilep & 0x1FFF];
+                tile = (struct hmp_tile *)((*tilep & 0x1FFF) * sizeof(struct hmp_tile) + (u32)D_main_bss_80136DC0.tiles);
                 dy = tile->min_height * hs - y;
                 if (dy < 0.0f) {
                     dy = y - tile->max_height * hs;
@@ -822,7 +997,6 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
         gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = 0xFFFF;
     }
 }
-#endif
 
 s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, s32 arg1, DebrisMsg *arg) {
     s32 msg = arg1 & 0xFFFF;

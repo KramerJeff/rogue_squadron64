@@ -74,8 +74,7 @@ struct D_cinematic_overlay_800B1900_type {
     Mat4x3 unk020; /* 0x020 */
     UNIDENTIFIED_TYPE *unk050; /* 0x050 */
     UNIDENTIFIED_TYPE *unk054; /* 0x054 */
-    u16 unk058; /* 0x058 */
-    u16 unk05A; /* 0x05A */
+    u32 unk058; /* 0x058: lw/sw, compared with 0xFFFF */
     u32 unk05C; /* 0x05C */
     UNIDENTIFIED_TYPE *unk060; /* 0x060 */
     f32 unk064; /* 0x064 */

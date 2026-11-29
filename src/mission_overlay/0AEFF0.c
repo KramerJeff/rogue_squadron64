@@ -197,10 +197,8 @@ extern f32 D_mission_overlay_8010B798;
 extern f32 D_mission_overlay_8010B79C;
 void clampVec3ToUnitIfLongerThan(Vec3f);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", computeCraftSelectTurnFromInput);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-#if 0
-// NON_MATCHING: score 4 - scheduling only: target keeps abs.s before the dist>0 branch, C moves it into the bc1f delay slot
 void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1) {
     Vec3f a;
     struct UnkVec3f b;
@@ -232,7 +230,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     b.x = 0.0f;
     b.y = -1.0f;
     b.z = 0.0f;
-    tilt = fabsf(sinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
+    tilt = fabsfAsm(sinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
         INNER_FLAGS180(arg0) |= 2;
         a[0] = D_main_bss_80137CE8[0] - pos[0];
@@ -257,7 +255,6 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
         INNER_FLAGS180(arg0) &= ~2;
     }
 }
-#endif
 
 void populateCutsceneSubtitleTextIds(void) {
     s32 var_v1;
@@ -466,10 +463,6 @@ void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
 void computeAngleToTargetFromTransform(Mat4x3, Vec3f, Vec3f);
 void clearObjectFlagBit4(struct D_80130BB8_type *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", loadPlayerStartPosition);
-
-#if 0
-// NON_MATCHING: score 3 - only diff: target loads item->margin twice (lwc1 140(a0) x2), C CSEs the second into mov.s
 void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     struct UnkVec3f rot;
     struct SceneObjectEntry *obj;
@@ -483,8 +476,9 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
             arg0->posY = item->pos.y;
             arg0->posZ = item->pos.z;
             rot = item->rot;
-            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + item->margin;
-            margin = ((f32 *)&item->rangeMin)[2];
+            /* needed to match: the volatile read keeps CSE from merging the two margin loads */
+            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + *(volatile f32 *)&item->margin;
+            margin = item->margin;
             D_mission_overlay_8010B794 = D_main_bss_80136DC0.unk20[1] - margin;
             D_mission_overlay_8010B798 = D_main_bss_80136DC0.unk2C[0] + margin;
             D_mission_overlay_8010B79C = D_main_bss_80136DC0.unk2C[1] - margin;
@@ -526,7 +520,6 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     computeAngleToTargetFromTransform((void *)&D_main_bss_8013800C[arg0->unk0B8], (f32 *)&rot, arg0->unk0CC);
     clearObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
 }
-#endif
 
 
 #define INNER_TIMER184(p) (*(f32 *)&(p)->unk178[3])
@@ -619,7 +612,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0AEFF0", D_mission_overlay_800A
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", spawnSceneDebrisAndEffectCluster);
 
 #if 0
-// NON_MATCHING: score 39 - (delete the INCLUDE_RODATA D_800A55C0 line above when enabling) loop i++ hoisted into first rand delay slot, abs.s temps allocated differently, CurrentHealth=0 store scheduled later
+// NON_MATCHING: score 17 - (delete the INCLUDE_RODATA D_800A55C0 line above when enabling) with fabsfAsm the loop scheduling is right; left: FPR allocation around the asm (an extra $f26 save, 3 extra insns)
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1) {
     Vec3f d;
     Vec3f dir;
@@ -685,7 +678,8 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
 burst:
     spawnRandomizedEffectBurst(arg0);
 skip:
-    arg0->currentHealth = 0.0f;
+    *(f32 *)((u8 *)arg0 + 0xC0) = 0.0f;
+
     scheduleSceneFormatMessageTimedInline(arg0, 12);
     wrapAngleToCyclicRange(arg0->posX, arg0->posZ, D_main_bss_80138058, (s32)ground);
     if (ground[1] <= arg0->posY) {
@@ -703,7 +697,7 @@ skip:
         spawnOrientedNpc(0x8001, &arg0->posX, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
         n = (s16)((s16)rand() % 3) + 2;
         for (i = 0; i < n; i++) {
-            a = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f);
+            a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f);
             spawnNpcType0xAFromTemplate(&arg0->posX, a);
         }
     }
@@ -711,9 +705,9 @@ skip:
     for (i = 0; i < n; i++) {
         composeRandomRotationMatrix(rot, dir, 2.0f, 60, 0, 0);
         scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
-        a = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
-        b = fabsf(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
-        spawnDebris1Npc(&arg0->posX, dir, a, b, fabsf(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+        a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
+        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
+        spawnDebris1Npc(&arg0->posX, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
     }
 }
 #endif
@@ -782,20 +776,19 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *, f32, f32 *, f
 void spawnSplineWalkerCraft(f32 *, f32, f32, s16);
 void addScaledVec3ToVec3(Vec3f, Vec3f, f32, Vec3f);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", updateSplineCraftTransform);
-
-#if 0
-// NON_MATCHING: score 10 - target stores unk014 then reloads it before the 0.5 clamp (and uses bc1tl); C reuses the register
 void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
     struct UnkPlayerMtx *mtx;
-    f32 accel;
     Vec4f q;
     Vec3f angles;
     u8 hit;
     u8 r;
 
     mtx = &D_main_bss_8013800C[arg0->unk0B8];
-    arg0->unk014 += arg1 * (arg0->unk014 < 0.0f ? 0.5f : 0.25f);
+    if (arg0->unk014 < 0.0f) {
+        arg0->unk014 += arg1 * 0.5f;
+    } else {
+        arg0->unk014 += arg1 * 0.25f;
+    }
     if (arg0->unk014 > 0.5f) {
         arg0->unk014 = 0.5f;
     }
@@ -880,7 +873,6 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
     mat34CrossRowsAndCopyPos((void *)mtx, (void *)&arg0->posX, 1.0f);
     updateCraftScaledMatrix(arg0);
 }
-#endif
 
 void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1) {
     struct UnkPlayerMtx *mtx;
@@ -981,9 +973,10 @@ static inline u8 playSpeechClipOncePerLevelInline(u32 arg0, u16 arg1) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", tickCinematicObjectStateMachine);
 
 #if 0
-// NON_MATCHING: score 172 - logic complete; target crossjumps the duplicated inlined playSpeechClipOncePerLevel tails (case 0 into case 1, case 5 into case 2) and drops their 5.0f literals; C keeps both copies (2 extra .rodata floats), hp/timer FPRs swapped
+// NON_MATCHING: score 2 - only the incoming mtc1 a1,f6 is scheduled after move s1,a0 instead of before addiu sp; decl/statement order and a permuter run did not help
 s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) {
     f32 hp;
+    f32 newHp;
     u8 shielded;
 
     hp = arg0->currentHealth;
@@ -994,9 +987,9 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
             arg0->advancedShieldTimer -= 0.01f;
         }
     }
-    hp -= shielded ? 0.0f : arg1;
-    arg0->currentHealth = hp;
-    if (hp <= 0.0f) {
+    newHp = hp - (shielded ? 0.0f : arg1);
+    arg0->currentHealth = newHp;
+    if (newHp <= 0.0f) {
         spawnNpcDestructionDebris(arg0);
         despawnCraftAnimationSlotNpcsAndMarkStopping(0);
         return 1;
@@ -1012,8 +1005,7 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
             }
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C, 0);
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C, 1);
-            D_mission_overlay_801096B8 = 0;
-            return 0;
+            goto clear;
         case 1:
             if (playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x122 : 0x206, 1)) {
                 return 0;
@@ -1029,20 +1021,22 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
             }
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C, 0);
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C, 1);
+        clear:
             D_mission_overlay_801096B8 = 0;
             return 0;
         case 2:
             if (playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x124 : 0x208, 1)) {
-                return 0;
+                goto end;
             }
             break;
         case 5:
             if (playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x132 : 0x28C, 1)) {
-                return 0;
+                goto end;
             }
             break;
     }
     playRandomCutsceneVoiceLine(arg0);
+end:
     return 0;
 }
 #endif

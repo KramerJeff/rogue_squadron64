@@ -144,8 +144,13 @@ Tricks that produced matches earlier in this project:
 - `sqrtf` only becomes `sqrt.s` without a NaN check in files built with `-ffast-math`. In other files a bare
   `sqrt.s` in the target has matched with what was probably an inline-asm sqrt in the original headers:
   `static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-  Use exactly this name and form. This is the only inline assembly allowed for code: never write other
-  instructions in `__asm__` to force a match.
+  Use exactly this name and form.
+- `fabsf` the same way: when the target's `abs.s` stays where the source puts it (not moved into a branch delay
+  slot, no other instruction such as a loop's `i++` scheduled across it), the original was probably an inline-asm
+  abs. Use exactly
+  `static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
+  It matched `computeCraftSelectTurnFromInput` in mission_overlay/0AEFF0. `sqrtfAsm` and `fabsfAsm` are the only
+  inline assembly allowed for code: never write other instructions in `__asm__` to force a match.
 - gcc 2.7.2 files: whether a global is reloaded after a store depends on its MEM_IN_STRUCT flag. If the target
   reloads where yours does not (or the reverse), access the same symbol through a struct-typed alias
   (`extern struct { u8 v; } D_x_s __asm__("D_x");`) or through a plain scalar pointer.

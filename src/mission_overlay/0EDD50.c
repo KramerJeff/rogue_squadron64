@@ -39,7 +39,7 @@ void tickActiveSongSlots(void);
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", claimSongSlotForCurrentHandle);
 
 #if 0
-// NON_MATCHING: score 31 - regalloc only: arg0 is copied out of a0 so every reg shifts down by one
+// NON_MATCHING: score 31 - regalloc: target keeps arg0 in a0 because the loop-1 slot load is a global pseudo (a shared s32 v across both loops reproduces loop 1 exactly, score 17, but then loop 2 shares the reg and tails cross-jump)
 void claimSongSlotForCurrentHandle(s32 arg0) {
     s32 i;
 
@@ -63,7 +63,247 @@ void claimSongSlotForCurrentHandle(s32 arg0) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", tickActiveSongSlots);
+/* tickActiveSongSlots: 0x28-byte argument block for playSongIfMusyXActive */
+struct SongPlayArgs {
+    s32 unk0;
+    u16 unk4;
+    u16 pad6;
+    s32 unk8;
+    u16 unkC;
+    u16 padE;
+    s32 unk10;
+    u16 unk14;
+    u16 unk16;
+    u8 unk18;
+    u8 pad19[0xD];
+    u8 unk26;
+    u8 pad27;
+};
+
+/* view of SongDesc with unkA signed (read with lh) */
+struct SongDescS {
+    s32 unk0;
+    u16 unk4;
+    u16 unk6;
+    u8 unk8;
+    u8 pad9;
+    s16 unkA;
+    u8 unkC;
+    u8 unkD;
+    u8 unkE;
+    u8 unkF;
+    s16 unk10;
+    s16 unk12;
+    u8 pad14[0x10];
+};
+
+#define gSongReq (*(struct SongDesc *)&D_mission_overlay_8010C140)
+#define gSongReqS (*(struct SongDescS *)&D_mission_overlay_8010C140)
+#define gActiveSongSlotCount (*(s8 *)&D_mission_overlay_8010C2F0)
+
+extern u8 D_mission_overlay_8010C14C;
+extern u8 D_mission_overlay_8010C14D;
+extern u8 D_mission_overlay_8010C260;
+extern u8 D_mission_overlay_8010C261;
+extern u8 D_mission_overlay_8010C263;
+extern u8 D_mission_overlay_8010C2F0;
+u8 isSongHandleActive(u32);
+void tickSongSequenceLocked(s32);
+void queueAudioVoiceCmd(u8, u16, s32, u8);
+void quiesceSongSlotCmdLocked(s32);
+void setSongParamPairCmdLocked(s32, s32, s32);
+void playSongIfMusyXActive(void *, void *);
+s32 findAudioChannelById(s32);
+s32 playSongById(s32, s32, s32, s32);
+void playSimpleAudioCmd(u8, u16, u8);
+
+static inline struct SongSlot *findSongSlot(struct SongDesc *d) {
+    s32 i;
+    struct SongSlot *s;
+    s32 key;
+
+    i = 0;
+    s = D_mission_overlay_8010C270;
+    key = (d->unk4 << 16) | d->unk6;
+
+    for (; i < 8; i++, s++) {
+        if (s->unk0 == key) {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+static inline void freeSongSlot(struct SongSlot *s) {
+    s->unk0 = -1;
+    s->unk4 = 0;
+    s->unk8 = 0;
+    gActiveSongSlotCount--;
+}
+
+/* needed to match: the copy q keeps cse from folding this NULL test into the caller's earlier one */
+static inline void freeSongSlotIfAny(struct SongSlot *p) {
+    struct SongSlot *q = p;
+
+    if (q != NULL) {
+        q->unk0 = -1;
+        q->unk4 = 0;
+        q->unk8 = 0;
+        gActiveSongSlotCount--;
+    }
+}
+
+static inline void evictOldestSongSlotIfFull(void) {
+    s32 best;
+    s32 i;
+    u32 max;
+
+    if (gActiveSongSlotCount == 8) {
+        best = 0;
+        i = 0;
+        max = 0;
+        for (; i < 8; i++) {
+            if (max < D_mission_overlay_8010C270[i].unk8) {
+                max = D_mission_overlay_8010C270[i].unk8;
+                best = i;
+            }
+        }
+        tickSongSequenceLocked(D_mission_overlay_8010C270[best].unk4);
+        D_mission_overlay_8010C270[best].unk0 = -1;
+    }
+}
+
+void tickActiveSongSlots(void) {
+    struct SongPlayArgs args;
+    s32 i;
+    struct SongSlot *s;
+    u8 flags;
+
+    for (i = 0; i < 8; i++) {
+        if (D_mission_overlay_8010C270[i].unk0 != -1) {
+            D_mission_overlay_8010C270[i].unk8++;
+        }
+    }
+    if (D_mission_overlay_8010C263 == 0) {
+        if (gSongReqS.unkA == 0) {
+            D_mission_overlay_8010C0E0 = gSongReq;
+            D_mission_overlay_8010C0E0.unk0 = -1;
+            return;
+        }
+        s = findSongSlot(&gSongReq);
+        if (s != NULL && isSongHandleActive(s->unk4)) {
+            quiesceSongSlotCmdLocked(s->unk4);
+            queueAudioVoiceCmd(gSongReq.unk8, gSongReq.unk12, s->unk4, 0);
+            freeSongSlot(s);
+        } else {
+            freeSongSlotIfAny(s);
+            evictOldestSongSlotIfFull();
+            D_mission_overlay_8010C140 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
+            playSimpleAudioCmd(gSongReq.unk8, 0, 0xFD);
+        }
+        D_mission_overlay_8010C0E0 = gSongReq;
+        D_mission_overlay_8010C263 = 1;
+        return;
+    }
+    if (gSongReqS.unkA == 0) {
+        D_mission_overlay_8010C260 = 1;
+        D_mission_overlay_8010C261 = 1;
+        D_mission_overlay_8010C140 = -1;
+        queueAudioVoiceCmd(0, gSongReq.unk10, D_mission_overlay_8010C0E0.unk0, 1);
+        return;
+    }
+    if (isSongHandleActive(D_mission_overlay_8010C0E0.unk0)) {
+        if (gSongReq.unkC == 0) {
+            if (gSongReq.unkD != 0) {
+                flags = 0x40;
+            } else {
+                flags = 1;
+            }
+        } else {
+            flags = 0;
+        }
+        if (gSongReq.unkF == 1) {
+            flags |= 4;
+        }
+        s = findSongSlot(&gSongReq);
+        if (gSongReq.unkE == 1) {
+            if (s == NULL) {
+                args.unk10 = findAudioChannelById(gSongReq.unk6);
+                args.unk14 = gSongReq.unk4;
+                args.unk16 = gSongReq.unk6;
+                evictOldestSongSlotIfFull();
+            } else if (isSongHandleActive(s->unk4)) {
+                args.unk8 = s->unk4;
+                flags |= 2;
+                if (s->unkC == 1) {
+                    setSongParamPairCmdLocked(s->unk4, -1, -1);
+                }
+                gSongReq.unk0 = s->unk4;
+                freeSongSlot(s);
+            } else {
+                freeSongSlot(s);
+                args.unk10 = findAudioChannelById(gSongReq.unk6);
+                args.unk14 = gSongReq.unk4;
+                args.unk16 = gSongReq.unk6;
+                evictOldestSongSlotIfFull();
+            }
+        } else {
+            if (s != NULL) {
+                tickSongSequenceLocked(s->unk4);
+                freeSongSlot(s);
+            }
+            args.unk10 = findAudioChannelById(gSongReq.unk6);
+            args.unk14 = gSongReq.unk4;
+            args.unk16 = gSongReq.unk6;
+            evictOldestSongSlotIfFull();
+        }
+        if (D_mission_overlay_8010C14C == 0) {
+            evictOldestSongSlotIfFull();
+            claimSongSlotForCurrentHandle(D_mission_overlay_8010C14D);
+        }
+        D_mission_overlay_8010C260 = 1;
+        args.unk26 = flags;
+        D_mission_overlay_8010C261 = 0;
+        args.unk0 = D_mission_overlay_8010C0E0.unk0;
+        args.unk4 = gSongReq.unk10;
+        args.unkC = gSongReq.unk12;
+        args.unk18 = gSongReq.unk8;
+        playSongIfMusyXActive(&args, &gSongReq);
+        return;
+    }
+    s = findSongSlot(&gSongReq);
+    if (gSongReq.unkE == 1) {
+        if (s == NULL) {
+            evictOldestSongSlotIfFull();
+        } else if (isSongHandleActive(s->unk4)) {
+            if (s->unkC == 1) {
+                setSongParamPairCmdLocked(s->unk4, -1, -1);
+            }
+            quiesceSongSlotCmdLocked(s->unk4);
+            queueAudioVoiceCmd(gSongReq.unk8, gSongReq.unk12, s->unk4, 0);
+            gSongReq.unk0 = s->unk4;
+            freeSongSlot(s);
+            goto copy;
+        } else {
+            freeSongSlot(s);
+            evictOldestSongSlotIfFull();
+        }
+    } else {
+        if (s != NULL) {
+            if (isSongHandleActive(s->unk4)) {
+                tickSongSequenceLocked(s->unk4);
+            }
+            freeSongSlot(s);
+        }
+        evictOldestSongSlotIfFull();
+    }
+    D_mission_overlay_8010C140 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
+    playSimpleAudioCmd(gSongReq.unk8, 0, 0xFD);
+copy:
+    D_mission_overlay_8010C0E0 = gSongReq;
+    D_mission_overlay_8010C260 = 0;
+    D_mission_overlay_8010C261 = 0;
+}
 
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
@@ -73,10 +313,6 @@ extern u8 D_mission_overlay_8010C2F6;
 extern u8 D_mission_overlay_8010C2F7;
 extern s32 D_mission_overlay_8010C2F8;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", shouldSwitchToPendingSong);
-
-#if 0
-// NON_MATCHING: score 6 - return-0 blocks merge differently (C2F1-fail should share the n<0 fail return)
 u8 shouldSwitchToPendingSong(void) {
     s32 n;
 
@@ -88,28 +324,23 @@ u8 shouldSwitchToPendingSong(void) {
         } else if (D_mission_overlay_8010C2F7 == 0) {
             goto ret0;
         }
-        if (D_mission_overlay_8010C2F7 == 0) {
-            goto ret1;
+        if (D_mission_overlay_8010C2F7 != 0) {
+            n = D_mission_overlay_8010C2F8;
+            if (n < 0) {
+                if (gObjectiveCounts[D_mission_overlay_8010C2F7 - 1] >= -n) {
+                    return 0;
+                }
+            } else {
+                if (gObjectiveCounts[D_mission_overlay_8010C2F7 - 1] < n) {
+                    return 0;
+                }
+            }
         }
-        n = D_mission_overlay_8010C2F8;
-        if (n >= 0) {
-            goto pos;
-        }
-        if (gObjectiveCounts[D_mission_overlay_8010C2F7 - 1] < -n) {
-            goto ret1;
-        }
+        return 1;
     }
-    return 0;
-pos:
-    if (gObjectiveCounts[D_mission_overlay_8010C2F7 - 1] < n) {
-        return 0;
-    }
-ret1:
-    return 1;
 ret0:
     return 0;
 }
-#endif
 
 struct UnkSongTableEntry {
     u16 unk0;
@@ -168,23 +399,6 @@ extern s32 D_mission_overlay_8010C110;
 extern u8 D_mission_overlay_8010C269;
 extern u8 D_mission_overlay_8010C262;
 void tickSongSequenceLocked(s32);
-
-static inline struct SongSlot *findSongSlot(struct SongDesc *d) {
-    s32 i;
-    struct SongSlot *s;
-    s32 key;
-
-    i = 0;
-    s = D_mission_overlay_8010C270;
-    key = (d->unk4 << 16) | d->unk6;
-
-    for (; i < 8; i++, s++) {
-        if (s->unk0 == key) {
-            return s;
-        }
-    }
-    return NULL;
-}
 
 void stopSongAndRebuildActiveCueList(s32 arg0) {
     s32 i;

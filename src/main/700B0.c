@@ -192,10 +192,6 @@ s32 isTerrainCellBlockedAtWorldXz(f32, f32, s32);
 void triggerObjectDestructionEffects(void *, void *, u16, s32);
 void orthonormalizeFrame(void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/700B0", npcDebris1Update);
-
-#if 0
-// NON_MATCHING: score 16 - case 3 bounce: zero const/speed get $f4/$f6 swapped vs target, and fwd.x load scheduled after the fwd.z=0 store
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct Debris1State *s;
     struct DebrisVec3 n;
@@ -214,12 +210,12 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->pos = *((struct Debris1Args *)arg)->pos;
             s->vel = *((struct Debris1Args *)arg)->vel;
             s->fwd = s->vel;
-            f = s->fwd.x;
-            s->fwd.z = 0.0f;
-            e = s->fwd.z;
-            if (f == e) {
-                s->fwd.x = e;
-                s->fwd.y = e;
+            f = *(volatile f32 *)&s->fwd.x; // volatile pair keeps the fwd.x load above the fwd.z store (needed to match)
+            *(volatile f32 *)&s->fwd.z = 0.0f;
+            speed = s->fwd.z; // reusing speed here gives it the priority it needs for $f4 in case 3 (needed to match)
+            if (f == speed) {
+                s->fwd.x = speed;
+                s->fwd.y = speed;
                 s->fwd.z = 1.0f;
                 s->spin = 360.0f;
             } else {
@@ -291,7 +287,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     s->unk44 = 0.0f;
                     if (speed < 0.01f) {
                         s->vel.x = s->vel.y = s->vel.z = s->unk44;
-                    } else if (s->unk54 < (e = s->unk44) && e <= (s->unk54 += 1.0f)) {
+                    } else if (s->unk54 < s->unk44 && (e = s->unk44) <= (s->unk54 += 1.0f)) {
                         s->unk54 = e;
                         break;
                     } else {
@@ -324,7 +320,6 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
     }
     return 1;
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/main/700B0", strShockSph);
 
@@ -1043,14 +1038,11 @@ s32 countDisplayListChunks(void);
 s32 orientedNpcHandler(struct D_80130BB8_type *, u16, void *);
 void orthonormalizeFrame(void *);
 
-INCLUDE_ASM("asm/nonmatchings/main/700B0", spawnOrientedEffectIfBudgetOk);
-
-#if 0
-// NON_MATCHING: score 6 - 1e-4 constant gets $f2 and is stored in the jal delay slot instead of $f0 stored first
 void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
+    f32 k = 0.0001f;
 
     frame.pos = *pos;
     if (up != NULL) {
@@ -1069,16 +1061,15 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     orthonormalizeFrame(&frame);
     fp = &frame;
     if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
-        tmpl.unk14 = arg4;
-        tmpl.unk0C = 0.0001f;
+        tmpl.unk0C = k;
         tmpl.unk00 = (s32)fp;
         tmpl.unk04 = arg2;
         tmpl.unk08 = 0;
         tmpl.unk10 = arg3;
+        tmpl.unk14 = arg4;
         spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
     }
 }
-#endif
 
 void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientFrame frame;

@@ -7,6 +7,7 @@
 #include "main/1D000.h"
 #include "main/56F50.h"
 #include "main/5A750.h"
+#include "textures.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -69,7 +70,278 @@ void initNpcBookkeepingTables(void) {
     D_main_bss_80139554 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", load_hmt_and_hob);
+struct HmtTextureSection {
+    u16 count;                     /* 0x00 */
+    u16 pad02;                     /* 0x02 */
+    struct texture_entry ents[1];  /* 0x04 */
+};
+
+struct HmtFile {
+    u16 material_count;                 /* 0x00 */
+    u16 pad02;                          /* 0x02 */
+    struct HmtTextureSection *textures; /* 0x04 an offset in the file */
+    struct material_entry materials[1]; /* 0x08 */
+};
+
+struct HobFile {
+    u16 object_count;                /* 0x00 */
+    u16 pad02;                       /* 0x02 */
+    u32 size;                        /* 0x04 */
+    struct object_entry objects[1];  /* 0x08 */
+};
+
+int sprintf(char *, const char *, ...);
+s32 get_manifest_entry_type(u32, u8 *);
+s32 get_asset_size_extra(s32, char *);
+s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
+u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
+s32 teardownAssetDma(OSId, void *);
+void decrypt_ns_hmt(u8 *, s32, u32);
+u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
+void downscaleImageHalfResBoxFilter(struct texture_entry *);
+void processMeshdef1ForLod(struct meshdef1 *, s32, s32);
+void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
+extern s32 D_main_bss_80137CFC;
+extern OSId D_main_bss_80138920;
+extern s16 D_main_bss_8013805C;
+extern u32 D_main_bss_80130B68;
+extern u32 D_main_bss_8013889C;
+
+void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
+    char path[0x50];
+    struct HobFile *hob;
+    struct HobFile *orig;
+    char *slash;
+    u16 *remap;
+    s32 i;
+    s32 variant;
+    u8 *base;
+    u8 *origBase;
+    u8 copyMode;
+    struct HmtTextureSection *tex;
+    struct HmtFile *hmt;
+    struct UnkMeshExcludeEntry *excl;
+    struct meshdef1_prelude *pre1;
+    struct meshdef0_prelude *pre0;
+    struct meshdef0 *n0;
+    struct meshdef1 *m1;
+    void *handle;
+    u32 size;
+    s32 j;
+    s32 k;
+    s32 l;
+    s32 lod;
+
+    tex = NULL;
+    variant = D_main_bss_8013805C;
+    copyMode = flags & 1;
+    sprintf(path, "%s_HMT", name);
+    if (variant > 0) {
+        for (i = 0, slash = path; path[i] != 0; i++) {
+            if (path[i] == '/') {
+                slash = &path[i + 1];
+            }
+        }
+        *slash = variant + '0';
+        if (get_manifest_entry_type(D_main_bss_80137CFC, (u8 *)path) != 1) {
+            sprintf(path, "%s_HMT", name);
+            variant = 0;
+        }
+    }
+    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    hmt = rs_malloc(size, 4);
+    if (hmt == NULL) {
+        hmt = rs_malloc(size, 0);
+    }
+    handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
+    setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hmt);
+    teardownAssetDma(D_main_bss_80138920, handle);
+    if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
+        decrypt_ns_hmt((u8 *)hmt, size, D_main_bss_80130B68);
+        animColors = NULL;
+    }
+    if (hmt->textures != NULL) {
+        tex = (struct HmtTextureSection *)((u8 *)hmt + (u32)hmt->textures);
+        hmt->textures = tex;
+        for (i = 0; i < tex->count; i++) {
+            if (tex->ents[i].plte_offset != NULL) {
+                tex->ents[i].plte_offset = (u8 *)tex->ents[i].plte_offset + (u32)hmt;
+            }
+            if (tex->ents[i].texture_name_offset != NULL) {
+                tex->ents[i].texture_name_offset = tex->ents[i].texture_name_offset + (u32)hmt;
+            }
+            for (j = 0; j < 8; j++) {
+                if (tex->ents[i].pixel_offsets[j] != NULL) {
+                    tex->ents[i].pixel_offsets[j] = (u8 *)tex->ents[i].pixel_offsets[j] + (u32)hmt;
+                }
+            }
+            if (flags & 2) {
+                downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                if (flags & 4) {
+                    downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                }
+            }
+        }
+    }
+    if (hmt->material_count != 0) {
+        remap = rs_malloc(hmt->material_count * 2, 4);
+        if (remap == NULL) {
+            remap = rs_malloc(hmt->material_count * 2, 0);
+        }
+        for (i = 0; i < hmt->material_count; i++) {
+            if (hmt->materials[i].material_type & 1) {
+                remap[i] = registerHmtTextureInTable(&hmt->materials[i], &tex->ents[hmt->materials[i].texture_index], 0);
+            } else {
+                remap[i] = registerHmtTextureInTable(&hmt->materials[i], NULL, 0);
+            }
+        }
+        rs_free(hmt);
+        sprintf(path, "%s_HOB", name);
+        if (variant > 0) {
+            *slash = variant + '0';
+        }
+        size = get_asset_size_extra(D_main_bss_80137CFC, path);
+        hob = rs_malloc(size, copyMode ? 4 : 16);
+        if (hob == NULL) {
+            hob = rs_malloc(size, 16);
+        }
+        base = origBase = (u8 *)hob;
+        handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
+        setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hob);
+        teardownAssetDma(D_main_bss_80138920, handle);
+        if (copyMode) {
+            orig = hob;
+            hob = rs_malloc(orig->size + 4, 16);
+            origBase = (u8 *)orig; // after the call: sched1 moves the copy back up into the load delay slot
+            zmemcpy((u8 *)hob, (u8 *)orig, orig->size + 4);
+            base = (u8 *)hob; // same, after zmemcpy
+        }
+        for (i = 0; i < hob->object_count; i++) {
+            hob->objects[i].ashort = 1;
+            hob->objects[i].bshort = 0;
+            *(u32 *)&hob->objects[i].afloat_list[0] = D_main_bss_8013889C;
+            hob->objects[i].unknown_offsets[0] = hob->objects[i].unknown_offsets[0] + (u32)base;
+            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].unknown_offsets[1] + (u32)base);
+            hob->objects[i].unknown_offsets[1] = (u32)excl;
+            if (excl->mesh != NULL) {
+                struct UnkMeshExcludeEntry *e = excl;
+                do {
+                    e->mesh = (struct meshdef1 *)((u8 *)e->mesh + (u32)base);
+                    e++;
+                } while (e->mesh != NULL);
+            }
+            hob->objects[i].unknown_offsets[2] = hob->objects[i].unknown_offsets[2] + (u32)base;
+            hob->objects[i].header_end_offset = hob->objects[i].header_end_offset + (u32)base;
+            if (hob->objects[i].meshdef0 != NULL) {
+                hob->objects[i].meshdef0 = (struct meshdef0 *)((u8 *)hob->objects[i].meshdef0 + (u32)base);
+            }
+            if (hob->objects[i].meshdef0_prelude_offset != NULL) {
+                pre0 = (struct meshdef0_prelude *)((u8 *)hob->objects[i].meshdef0_prelude_offset + (u32)base);
+                hob->objects[i].meshdef0_prelude_offset = pre0;
+                for (k = 0; k < pre0->meshdef0_count; k++) {
+                    pre0->ents[k].meshdef0_offset = (struct meshdef0 *)((u8 *)pre0->ents[k].meshdef0_offset + (u32)base);
+                }
+                if (*(u32 *)pre0 != 0x10001) {
+                    hob->objects[i].ashort &= ~1;
+                }
+            }
+            for (lod = 0; lod < 4; lod++) {
+                if (hob->objects[i].meshdef1_prelude_offsets[lod] != NULL) {
+                    pre1 = (struct meshdef1_prelude *)((u8 *)hob->objects[i].meshdef1_prelude_offsets[lod] + (u32)base);
+                    hob->objects[i].meshdef1_prelude_offsets[lod] = pre1;
+                    k = 0;
+                    for (j = 0; j < pre1->meshdef0_count; j++, k++) {
+                        while (pre1->meshdef1_offsets_mostly[k] != 0) {
+                            pre1->meshdef1_offsets_mostly[k] = pre1->meshdef1_offsets_mostly[k] + (u32)base;
+                            if (lod > 0) {
+                                ((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k])->next_meshdef1_pointer = NULL;
+                                meshdef1_offset_convert((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], (u32)base, (u32)origBase, (u32)remap, (u32)excl);
+                                if (animColors != NULL) {
+                                    applyMeshdef1AnimColors((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], animColors);
+                                }
+                                if (matFlags != 0) {
+                                    walkListAndUpdateFlagsAt0xC((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], matFlags, 0);
+                                }
+                            }
+                            k++;
+                        }
+                    }
+                }
+            }
+            meshdef0_offset_convert(hob->objects[i].meshdef0, (u32)base, (u32)origBase, (u32)remap, (u32)excl);
+            if (matFlags != 0) {
+                applyFlagsToMeshdef1List(hob->objects[i].meshdef0, matFlags, 0);
+            }
+            if (animColors != NULL) {
+                walkMeshdef0TreeApplyAnimColors(hob->objects[i].meshdef0, (u32)animColors);
+            }
+            if (hob->objects[i].meshdef1_prelude_offsets[1] != NULL) {
+                applyFlagsToMeshdef1List(hob->objects[i].meshdef0, 0x10000, 0);
+            }
+            if (copyMode) {
+                n0 = hob->objects[i].meshdef0;
+                if (n0 != NULL) {
+                    do {
+                        if (n0->inner.meshdef1_pointer != NULL) {
+                            m1 = n0->inner.meshdef1_pointer;
+                            do {
+                                for (l = 0; excl[l].mesh != NULL; l++) {
+                                    if (m1 == excl[l].mesh) {
+                                        break;
+                                    }
+                                }
+                                if (excl[l].mesh == NULL) {
+                                    processMeshdef1ForLod(m1, 0, 0);
+                                }
+                                m1 = m1->next_meshdef1_pointer;
+                            } while (m1 != NULL);
+                        }
+                        if (n0->inner.unknown_meshdef0_pointer1 != NULL) {
+                            processMeshTreeExcludingList(n0->inner.unknown_meshdef0_pointer1, excl);
+                        }
+                        n0 = n0->inner.next_meshdef0_pointer;
+                    } while (n0 != NULL);
+                }
+                for (lod = 1; lod < 4; lod++) {
+                    if (hob->objects[i].meshdef1_prelude_offsets[lod] != NULL) {
+                        pre1 = hob->objects[i].meshdef1_prelude_offsets[lod];
+                        k = 0;
+                        for (j = 0; j < pre1->meshdef0_count; j++, k++) {
+                            while (pre1->meshdef1_offsets_mostly[k] != 0) {
+                                processMeshdef1ForLod((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], 0, 0);
+                                k++;
+                            }
+                        }
+                    }
+                }
+                hob->objects[i].bshort = 1;
+                hob->objects[i].ashort |= 2;
+            }
+            j = 0;
+            for (k = 0; k < 16; k++) {
+                if ((u8)hob->objects[i].object_name[k] == 0) {
+                    break;
+                }
+                j += (u8)hob->objects[i].object_name[k];
+            }
+            j %= 25;
+            k = numHobObjectsLoaded;
+            numHobObjectsLoaded = hobObjectListItems[k].nextIndex;
+            hobObjectListItems[k].nextIndex = hobObjectHashMap[j];
+            hobObjectHashMap[j] = k;
+            hobObjectListItems[k].object_entry = &hob->objects[i];
+            if (i == 0) {
+                hobObjectListItems[k].hob_file = (void *)hob;
+            } else {
+                hobObjectListItems[k].hob_file = NULL;
+            }
+        }
+        if (copyMode) {
+            rs_free(orig);
+        }
+        rs_free(remap);
+    }
+}
 
 u8 isHobObjectLoaded(char *arg0) {
     u8 *name = (u8 *)arg0;
@@ -425,6 +697,10 @@ struct UnkRenderCtx {
 extern u32 D_main_bss_8013889C;
 u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
+// The do { } while (0) nests below only weight register-allocation priorities: flow counts each reference
+// with its loop depth, and global alloc ranks pseudos by floor_log2(refs) * refs / live length. The target
+// order is tmp > count > m > offs > prev > giv(&m->unk08) > n > i (> the caller's lod). Each nest is sized
+// so that all three users (setMesh..., addNpc..., selectMesh...) get that order; see the 56F50 report.
 static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
     void *tmp;
     u32 *offs;
@@ -433,6 +709,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
     struct meshdef0_inner *n;
     s32 i;
     s32 count;
+    s32 more;
 
     tmp = arg0->object_entry->meshdef1_prelude_offsets[arg1];
     if (tmp == NULL) {
@@ -442,41 +719,52 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
         return;
     }
     offs = ((struct meshdef1_prelude *)tmp)->meshdef1_offsets_mostly;
-    count = arg0->object_entry->meshdef0_prelude_offset->meshdef0_count;
-    m = (struct meshdef1 *)&arg0->meshdef0[count];
+    do { do { do {
+        count = arg0->object_entry->meshdef0_prelude_offset->meshdef0_count;
+    } while (0); } while (0); } while (0);
+    i = 0; // between the two nests, so it stays after the count load as in the target
+    do { do {
+        m = (struct meshdef1 *)&arg0->meshdef0[count]; // a third level would rank selectMesh's arg1 above e
+    } while (0); } while (0);
     n = arg0->meshdef0;
-    for (i = 0; i < count; i++, n++, offs++) {
-        prev = NULL;
-        if (*offs != 0) {
-            n->meshdef1_pointer = m;
-        loop:
-            tmp = NULL;
-            if (offs[1] != 0) {
-                tmp = m + 1;
-            }
-            m->next_meshdef1_pointer = tmp;
-            m->prev_meshdef1_pointer = prev;
-            prev = m;
-            m->unk08 = *offs;
-            m++; // m++ before offs++ puts m += 92 ahead of the *offs load, as in the target
-            offs++;
+    if (count != 0) { // with a for loop, combine moves i = 0 down to the exit test, past the nests
+        do {
+            do { do {
+                prev = NULL;
+            } while (0); } while (0);
             if (*offs != 0) {
-                goto loop;
+                n->meshdef1_pointer = m;
+            loop: // a goto loop, so loop.c treats the outer loop as innermost and hoists &m->unk08
+                tmp = NULL;
+                if (offs[1] != 0) {
+                    tmp = m + 1;
+                }
+                m->next_meshdef1_pointer = tmp;
+                m->prev_meshdef1_pointer = prev;
+                prev = m;
+                m->unk08 = *offs;
+                m++; // m++ before offs++ puts m += 92 ahead of the *offs load, as in the target
+                offs++;
+                if (*offs != 0) {
+                    goto loop;
+                }
+            } else {
+                n->meshdef1_pointer = NULL;
             }
-        } else {
-            n->meshdef1_pointer = NULL;
-        }
+            i++;
+            n++;
+            offs++;
+            do { do { do {
+                more = i < count; // weights count (and i) without touching the caller's lod
+            } while (0); } while (0); } while (0);
+        } while (more);
     }
-    count = arg1; // reusing count raises its allocation priority (score 26 -> 23)
+    count = arg1;
     arg0->unk0A = count;
 }
 
 extern u8 D_main_bss_80130B39;
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", addNpcToVisibilityBucket);
-
-#if 0
-// NON_MATCHING: score 23 - only the inlined rebuildMeshInstanceNodesInline block differs: count/offs/prev/giv/n registers rotated (same as setMeshInstanceLodAndRebuildNodes)
 s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3) {
     struct object_entry *e;
     struct meshdef0_inner *head;
@@ -571,12 +859,7 @@ check:
     arg0->head = &arg1->meshdef0[0];
     return 1;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", selectMeshLodAndSubmitForRender);
-
-#if 0
-// NON_MATCHING: score 23 - only the inlined rebuildMeshInstanceNodesInline block differs: count/offs/prev/giv/n registers rotated (same as setMeshInstanceLodAndRebuildNodes)
 s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3, f32 arg4) {
     struct object_entry *e;
     struct meshdef0_inner *head;
@@ -633,7 +916,6 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss
     mat34CrossRowsAndCopyPos(arg1->meshdef0[0].mtx, arg2, arg3);
     return 0;
 }
-#endif
 
 struct UnkHmtTexNode {
     u8 name[6];
@@ -982,14 +1264,9 @@ struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entr
     return var_s0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", setMeshInstanceLodAndRebuildNodes);
-
-#if 0
-// NON_MATCHING: score 23 - regalloc only in the shared rebuild block: target gives count v1 then offs/prev/giv(&m->unk08)/n, ours gives offs v1 and count third; scheduling is fixed
 void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
     rebuildMeshInstanceNodesInline(arg0, arg1);
 }
-#endif
 
 u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 

@@ -252,40 +252,40 @@ u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg
     return idx;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDistanceScaledDebrisBurst);
-#if 0
-// NON_MATCHING: score 32 - FP scheduling: target hoists li.s 0.5 / li 4 to the top and orders template stores as 3C,3E,38,10,14,...; .lit4 order differs
 u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
     struct UnkBurstVariantTemplate tmpl;
     u16 idx;
     f32 a;
+    f32 k; // needed to match: 256.0f for unk72 held in a local set early
 
     arg1 *= distanceFromCameraToPoint(arg0) / 4.5f;
     a = arg1 * 0.5f;
-    arg1 = arg1 * 3.0f * 0.5f;
+    arg1 *= 3.0f;
+    arg1 *= 0.5f;
     tmpl.unk00 = 5.0f;
     tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk14 = -arg2;
+    tmpl.unk3C = 30;
     tmpl.unk10 = 0.0f;
+    tmpl.unk14 = -arg2;
+    tmpl.unk38 = 0.025f;
     tmpl.unk18 = 0.0f;
     tmpl.unk1C = 0.0f;
     tmpl.unk20 = 0.0f;
     tmpl.unk24 = 0.0f;
     tmpl.unk30 = 0.0f;
     tmpl.unk34 = 0.0f;
-    tmpl.unk3C = 30;
     tmpl.unk3E = 30;
     tmpl.unk44 = 0.0f;
     tmpl.unk48 = 0.0f;
     tmpl.unk4C = 0.5f;
     tmpl.unk50 = 0.0f;
+    tmpl.unk28 = 1.0f;
     tmpl.unk54 = 0.05f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk28 = 1.0f;
     tmpl.unk2C = 1.0f;
     tmpl.unk58 = 1.0f;
     tmpl.unk40 = 60.0f;
-    tmpl.unk38 = 0.025f;
+    k = 256.0f;
     tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
     tmpl.unk6C = 1;
     if (gCurrentLevel == 4) {
@@ -295,7 +295,7 @@ u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
     }
     tmpl.unk6D = 0x10;
     tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(arg1 * 256.0f + 1.0f);
+    tmpl.unk72 = (u32)(arg1 * k + 1.0f);
     tmpl.unk74 = 20;
     tmpl.unk78 = 0x09000000;
     tmpl.unk7C = 3;
@@ -303,7 +303,6 @@ u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
     attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
     return idx;
 }
-#endif
 
 extern u8 D_main_bss_80139870[];
 
@@ -382,8 +381,9 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceAndDopplerNpcHelper);
+
 #if 0
-// NON_MATCHING: score 22 - camera-cone inline + control flow match; remaining: sched order of the template literal loads (li.s 0.025/5.0/120) and .lit4 order
+// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer forms of the load, float locals for the constants
 u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     struct UnkBurstVariantTemplate tmpl;
     f32 dist;
@@ -406,7 +406,6 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     tmpl.pos = *(struct UnkVec3Struct *)arg0;
     tmpl.unk3C = 360;
     tmpl.unk3E = 360;
-    tmpl.unk14 = -arg2;
     tmpl.unk10 = 0;
     tmpl.unk18 = 0;
     tmpl.unk1C = 0;
@@ -416,8 +415,9 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     tmpl.unk2C = 1.0f;
     tmpl.unk30 = 0;
     tmpl.unk34 = 0;
+    tmpl.unk14 = -arg2;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
     tmpl.unk40 = 120.0f;
-    tmpl.unk38 = 0.025f;
     tmpl.unk44 = 0;
     tmpl.unk48 = 0;
     tmpl.unk4C = 1.0f;
@@ -425,7 +425,7 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     tmpl.unk54 = 0;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
+    tmpl.unk38 = 0.025f;
     tmpl.unk6C = 1;
     tmpl.unk68 = D_main_bss_80130C04 + 0x100;
     tmpl.unk6D = 0x10;
@@ -441,9 +441,186 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
 }
 #endif
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D088);
+struct UnkExplosionNode {
+    struct UnkExplosionNode *next;
+    struct UnkExplosionNode *prev;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", explosionEffectNpcHandler);
+struct UnkExplosionState {
+    Mat4x3 m;
+    struct UnkExplosionNode node;
+    s16 unk38;
+    s16 unk3A;
+    s16 unk3C;
+    u8 pad3E[2];
+    u16 unk40;
+    u16 unk42;
+    u8 pad44[8];
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    s16 unk58;
+    s16 unk5A;
+    struct UnkColor4 color0;
+    struct UnkColor4 color1;
+    f32 unk64;
+    f32 unk68;
+};
+
+struct UnkExplosionArgs {
+    f32 *pos;
+    struct UnkColor4 *color0;
+    struct UnkColor4 *color1;
+    f32 scale;
+};
+
+struct UnkExplosionList {
+    u8 pad00[0x20];
+    struct UnkExplosionNode *head;
+};
+
+struct UnkExplosionVis {
+    void *unk00;
+    u8 pad04[0x14];
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    u8 pad24[0x24];
+    struct UnkExplosionList *unk48;
+};
+
+struct UnkWaterSprayTemplate3 {
+    f32 *unk00;
+    f32 *unk04;
+    void *unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    u16 unk1C;
+    s16 unk1E;
+    Vec3f unk20;
+};
+
+// needed to match: a struct-typed alias, so the s->unk64 store before popNpcSlotFromTail stays above this load
+extern struct { u16 v; } D_main_bss_80139574_s __asm__("D_main_bss_80139574");
+extern u8 D_main_bss_8013A944;
+s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
+void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
+void scaleVec3ByRandomRange(Vec3f, f32, f32);
+void orthonormalizeFrame(Mat4x3);
+void vec3Cross(Vec3f, Vec3f, Vec3f);
+f32 vec3Dot(Vec3f, Vec3f);
+u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
+
+static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
+                                                void *color) {
+    struct UnkWaterSprayTemplate3 tmpl;
+
+    if (D_main_bss_8013A944 != 0) {
+        tmpl.unk1C = 0xFFFF;
+        tmpl.unk20[1] = y;
+        tmpl.unk1E = type;
+        tmpl.unk04 = anchor;
+        tmpl.unk20[0] = x;
+        tmpl.unk20[2] = x;
+        tmpl.unk00 = tmpl.unk20;
+        tmpl.unk18 = unk18;
+        tmpl.unk10 = 1.0f / rate;
+        tmpl.unk0C = range - x;
+        tmpl.unk08 = color;
+        spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
+    }
+}
+
+s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+    struct UnkExplosionState *s = self->unk04;
+    struct UnkExplosionArgs *args;
+    struct UnkExplosionVis *vis;
+    struct UnkCameraView *view;
+    f32 dt;
+    f32 angle;
+
+    switch (msg) {
+        case 1:
+            args = arg;
+            s->unk40 = 0x201;
+            s->color0 = *args->color0;
+            s->unk5A = 0;
+            s->unk58 = 0;
+            s->unk50 = args->scale;
+            s->unk54 = args->scale;
+            s->unk4C = 0.0f;
+            *(struct UnkVec3Struct *)s->m[0] = *(struct UnkVec3Struct *)args->pos;
+            s->unk68 = 0.0f;
+            s->color1 = *args->color1;
+            composeRandomRotationMatrix(s->m[2], s->m[1], 0.0f, 50, 0, 0);
+            s->m[2][0] = 1.0f - s->m[1][0];
+            s->m[2][1] = 1.0f - s->m[1][1];
+            s->m[2][2] = 1.0f - s->m[1][2];
+            orthonormalizeFrame(s->m);
+            *(struct UnkVec3Struct *)s->m[3] = *(struct UnkVec3Struct *)s->m[1];
+            scaleVec3ByRandomRange(s->m[3], 0.8f, 3.5f);
+            s->unk64 = 0.0f;
+            popNpcSlotFromTail(D_main_bss_80139574_s.v, self);
+            return 1;
+        case 2:
+            break;
+        case 3: {
+            Vec3f cross;
+            Vec3f v = { 0.0f, -1.0f, 0.0f };
+
+            dt = *(f32 *)arg;
+            s->m[0][0] += s->m[3][0] * dt;
+            s->m[0][1] += s->m[3][1] * dt;
+            s->m[0][2] += s->m[3][2] * dt;
+            s->m[3][1] += dt * 5.0f;
+            vec3NormalizeInto(s->m[1], s->m[3]);
+            angle = constMinusSinfApprox(vec3Dot(v, s->m[1])) * 57.29578f;
+            view = &D_main_bss_80138D1C->view;
+            v[0] = s->m[0][0] - view->unk24;
+            v[1] = s->m[0][1] - view->unk28;
+            v[2] = s->m[0][2] - view->unk2C;
+            vec3Cross(cross, v, s->m[1]);
+            if (cross[1] >= 0.0f) {
+                s->unk4C = -angle + 45.0f;
+            } else {
+                s->unk4C = angle + 45.0f;
+            }
+            if (s->m[3][1] > 0.0f) {
+                s->unk68 += dt * 10.0f;
+                if (s->unk68 > 5.0f) {
+                    s->unk68 = 5.0f;
+                }
+            }
+            angle = wrapAngleToCyclicRange(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
+            if (s->m[0][1] > angle) {
+                v[0] = s->m[0][0];
+                v[1] = angle - 0.2f;
+                v[2] = s->m[0][2];
+                spawnColoredWaterSprayInline(v, 3, 0.05f, 0.2f, 0.2f, 0.4f, 0.5f, &s->color1);
+                destroyNpcSlotByIndex(self->unk16);
+            }
+            break;
+        }
+        case 4:
+            vis = arg;
+            if (transformVec3ToNpcLocalWithScale(vis->unk00, 0, s->m[0], 1.0f, NULL)) {
+                s->unk42 = *(u16 *)(D_main_bss_80130C08 + 0xC + (s32)s->unk68 * 2);
+                s->unk38 = (s->m[0][0] - vis->unk18) * 256.0f;
+                s->unk3A = (s->m[0][1] - vis->unk1C) * 256.0f;
+                s->unk3C = (s->m[0][2] - vis->unk20) * 256.0f;
+                s->node.next = vis->unk48->head;
+                if (s->node.next != NULL) {
+                    s->node.next->prev = &s->node;
+                }
+                s->node.prev = NULL;
+                vis->unk48->head = &s->node;
+            }
+            break;
+    }
+    return 1;
+}
 
 struct UnkExplosionTemplate {
     f32 *pos;
@@ -873,7 +1050,71 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", buildNpcAnchoredCameraEffectTransform);
+void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 arg3) {
+    Vec3f d;
+    Vec3f c;
+    Vec3f anchor;
+    Mat4x3 mtx;
+    struct UnkCameraObject *cam = D_main_bss_80138D1C;
+    f32 (*m)[3] = getNpcContextField8(arg0);
+    f32 len; // needed to match: also holds the first dot product
+    f32 dotB;
+    f32 dotC;
+
+    d[0] = m[0][0] - cam->view.unk24;
+    d[1] = m[0][1] - cam->view.unk28;
+    d[2] = m[0][2] - cam->view.unk2C;
+    len = vec3Length(d);
+    if (len == 0.0f) {
+        *(struct UnkVec3Struct *)arg1 = *(struct UnkVec3Struct *)m[0];
+        return;
+    }
+    d[0] /= len;
+    d[1] /= len;
+    d[2] /= len;
+    len = vec3Dot(m[1], d);
+    dotB = vec3Dot(m[2], d);
+    vec3Cross(c, m[2], m[1]);
+    dotC = vec3Dot(c, d);
+    transformLimbStrideAnchorsLocal(arg0, d, anchor);
+    switch ((s16)((s16)rand() % 3)) {
+        case 0:
+            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * arg3));
+            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * arg3));
+            if (len >= 0.0f) {
+                c[2] = d[2] * -0.5f * arg3;
+            } else {
+                c[2] = d[2] * 0.5f * arg3;
+            }
+            break;
+        case 1:
+            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * arg3));
+            if (dotB >= 0.0f) {
+                c[1] = d[1] * -0.5f * arg3;
+            } else {
+                c[1] = d[1] * 0.5f * arg3;
+            }
+            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * arg3));
+            break;
+        case 2:
+            if (dotC >= 0.0f) {
+                c[0] = d[0] * -0.5f * arg3;
+            } else {
+                c[0] = d[0] * 0.5f * arg3;
+            }
+            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * arg3));
+            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * arg3));
+            break;
+    }
+    c[0] = anchor[0] + c[0];
+    c[1] = anchor[1] + c[1];
+    c[2] = anchor[2] + c[2];
+    if (arg2 != 0) {
+        *(struct UnkVec3Struct *)arg2 = *(struct UnkVec3Struct *)c;
+    }
+    mat34CrossRowsAndCopyPos(mtx, m, 1.0f);
+    transformVec3ByMat34(mtx, c, arg1);
+}
 
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
@@ -918,48 +1159,45 @@ extern s32 D_8010CA20;
 void spawnRandomScaleColoredEffectFromCaller(s32, f32, f32, s32);
 void spawnNpcType0xAFromTemplate(f32 *, f32);
 
-static inline void extrapolateInline(f32 *src, s32 unused, f32 *dst, f32 t) {
-    dst[0] = src[0] - src[3] * t;
-    dst[1] = src[1] - src[4] * t;
-    dst[2] = src[2] - src[5] * t;
+static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct *dst, f32 t) {
+    dst->x = src[0] - src[3] * t;
+    dst->y = src[1] - src[4] * t;
+    dst->z = src[2] - src[5] * t;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", extrapolateNpcPositionForCurrentMode);
-#if 0
-// NON_MATCHING: score 19 - target frame is 16 bytes bigger (0x40 vs 0x30: an extra unused 16-byte local slot) and element 0 of the extrapolation is scheduled first; jump table + rodata OK
 void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
-    struct UnkVec3Struct pos;
+    Vec3f pos;
+    Vec3f unusedTmp; // needed to match: unused local, gives the 0x40 frame
     f32 *src = arg0->unk08;
     f32 scale;
 
     if (src != NULL) {
         if (D_8010CA20 == 0) {
-            extrapolateInline(src, 0, (f32 *)&pos, 0.2f);
+            extrapolateInline(src, 0, (struct UnkVec3Struct *)pos, 0.2f);
         } else {
-            pos = *(struct UnkVec3Struct *)src;
+            *(struct UnkVec3Struct *)pos = *(struct UnkVec3Struct *)src;
         }
         switch (arg0->unk04) {
             case 8:
             case 9:
                 break;
             case 12:
-                spawnRandomScaleColoredEffectFromCaller((s32)&pos, 0.4f, 0.8f, 0);
+                spawnRandomScaleColoredEffectFromCaller((s32)pos, 0.4f, 0.8f, 0);
                 break;
             case 10:
             case 11:
             case 13:
             case 14:
-                spawnNpcType0xAFromTemplate((f32 *)&pos, 0.6f);
+                spawnNpcType0xAFromTemplate(pos, 0.6f);
                 break;
             default:
                 scale = 0.2f;
-                distanceAndDopplerNpcHelper((f32 *)&pos, 0.05f, scale);
-                spawnNpcType0xAFromTemplate((f32 *)&pos, scale);
+                distanceAndDopplerNpcHelper(pos, 0.05f, scale);
+                spawnNpcType0xAFromTemplate(pos, scale);
                 break;
         }
     }
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D220);
 
@@ -1311,14 +1549,8 @@ void scaleVec3ByRandomRange(Vec3f, f32, f32);
 float fabsf(float);
 void destroyNpcSlotByIndex(u16);
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D448);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003D454);
-
-INCLUDE_ASM("asm/nonmatchings/main/738F0", spawnDebrisBurstFromTemplate);
-
-#if 0
-// NON_MATCHING: score 5 - enabling needs the two INCLUDE_RODATA lines above deleted; left: the 1.0f load sits before the 2nd abs.s, the 3rd term's mul.s lands in f0 not f2, and the if-block base[0] load uses 0(s1) not 268(s0)
 void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
     f32 *base;
     Vec3f pos;
@@ -1328,7 +1560,6 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
     f32 a;
     f32 b;
     f32 c;
-    f32 t;
     u8 i;
 
     for (i = 0; i < 12; i++) {
@@ -1338,17 +1569,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
         pos[1] = base[1] + pos[1];
         pos[2] = base[2] + pos[2];
         scaleVec3ByRandomRange(dir, 2.0f, 4.0f);
-        t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-        do {
-            a = fabsf(t) + 12.0f;
-            t = ((rand() & 0x7F) - 64.0f) * 0.0078125f;
-            b = (fabsf(t) + 1.0f) * 3.0f + 6.0f;
-            c = ((rand() & 0x7F) - 64.0f) / 320.0f;
-            do {
-                c = (fabsf(c) + 0.6f) * 1.5f;
-                spawnDebris1Npc(pos, dir, a, b, c);
-            } while (0);
-        } while (0);
+        a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
+        b = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f) * 3.0f + 6.0f;
+        c = (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.6f) * 1.5f;
+        spawnDebris1Npc(pos, dir, a, b, c);
         if (i & 1) {
             composeRandomRotationMatrix(pos, dir, 5.0f, 120, 0, 0);
             scaleVec3ByRandomRange(pos, 0.25f, 1.5f);
@@ -1367,7 +1591,6 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
     arg0->unk104[arg1] = 0xFFFF;
     arg0->unk124++;
 }
-#endif
 
 struct UnkSpawnedNpcStats {
     u8 pad00[0x6C];

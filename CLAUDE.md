@@ -117,8 +117,8 @@ Rules:
   delete the `INCLUDE_RODATA` line the compiler now emits for you. Keep the line and use `extern` only when a
   function still in assembly also references that symbol. `check_func.py` reports a `.rodata` size problem when
   this is wrong.
-- **No inline assembly in code**, except the one `sqrtfAsm` helper (`sqrt.s` without a NaN check) described in
-  the breadth worker brief. Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
+- **No inline assembly in code**, except the two helpers described in the breadth worker brief: `sqrtfAsm`
+  (`sqrt.s` without a NaN check) and `fabsfAsm` (an `abs.s` the compiler will not schedule across). Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
   symbol-file or yaml fix.
 - Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
   alignment padding.

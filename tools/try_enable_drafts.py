@@ -14,9 +14,24 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAT = r'INCLUDE_ASM\("[^"]+", (\w+)\);(\r?\n)\s*#if 0\r?\n(?://[^\n]*\n)*'
+
+
+def write(path, s):
+    # Writes to /mnt/c from WSL sometimes fail with a transient PermissionError (a Windows file lock); retry so a
+    # draft is never left switched on.
+    for attempt in range(20):
+        try:
+            with open(path, "w", newline="") as f:
+                f.write(s)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.5)
 
 
 def check(path):
@@ -48,11 +63,11 @@ def main():
             nl = m.group(2)
             tail = s[end + len("#endif"):]
             tail = tail[len(nl):] if tail.startswith(nl) else tail
-            open(path, "w", newline="").write(s[:m.start()] + body.rstrip("\r\n") + nl + tail)
+            write(path, s[:m.start()] + body.rstrip("\r\n") + nl + tail)
             if check(path)[0]:
                 kept.append(name)
             else:
-                open(path, "w", newline="").write(s)
+                write(path, s)
         ok, last = check(path)
         total += len(kept)
         print(f"{path}: enabled {len(kept)}/{len(names)}{': ' + ', '.join(kept) if kept else ''} :: {' / '.join(last)}")

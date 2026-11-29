@@ -74,15 +74,233 @@ static inline void releaseSongEvents(struct D_main_bss_80149A00_type *song) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", startSongSequence);
-
 struct SongBank {
     u8 *tbl;      /* 0x00 */
     u8 map[0x80]; /* 0x04 */
 }; // size 0x84, two of them at song+0x4
 
+struct SongFaderPair {
+    u8 ch;
+    u8 val;
+};
+
+struct SongStartOpts {
+    u32 flags;                    /* 0x00 */
+    s32 unk04;                    /* 0x04 */
+    s32 unk08;                    /* 0x08 */
+    u16 unk0C;                    /* 0x0C */
+    u16 unk0E;                    /* 0x0E */
+    u8 unk10;                     /* 0x10 */
+    u8 unk11;                     /* 0x11 */
+    u8 unk12;                     /* 0x12 */
+    u8 pad13;                     /* 0x13 */
+    struct SongFaderPair *unk14;  /* 0x14 */
+    u8 unk18;                     /* 0x18 */
+    u8 pad19[3];                  /* 0x19 */
+    u8 *unk1C;                    /* 0x1C */
+};
+
+extern u8 D_main_bss_80141AD8[];
+void resetChannelStateRecord(u8, u8);
+void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
+void setTrackVoiceTickBudget(u32 arg0, u8 arg1);
+
+static inline void initSongBank(u8 *map, u8 *ent) {
+    u8 i;
+    u8 p;
+
+    for (i = 0; i < 0x80; i++) {
+        map[i] = 0xFF;
+    }
+    i = 0;
+    while ((p = ent[5]) != 0xFF) {
+        map[p] = i;
+        ent += 8;
+        i++;
+    }
+}
+
+static inline void songProgramChangeS(struct D_main_bss_80149A00_type *song, u8 ch, u8 prog) {
+    if (ch != 9) {
+        u8 *ent;
+
+        prog = ((struct SongBank *) song->unk004)[0].map[prog];
+        if (prog != 0xFF) {
+            ((u32 *) &song->unkE78[2])[ch] =
+                (*(u16 *) (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[0].tbl)) << 16) | (ent[2] << 8) | ent[3];
+        }
+    } else {
+        u8 *ent;
+
+        prog = ((struct SongBank *) song->unk004)[1].map[prog];
+        if (prog != 0xFF) {
+            ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[1].tbl);
+            ((u32 *) &song->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+        }
+    }
+}
+
+static inline u32 assignNewSongHandle(u32 slot) {
+    u32 handle;
+    u32 j;
+
+    do {
+        handle = D_main_bss_801499F0;
+        D_main_bss_801499F0 = (handle + 1) & 0x7FFFFFFF;
+        for (j = 0; j < 8; j++) {
+            if (D_main_bss_8014A8C1[j].v == 0 && D_main_bss_80149A00[j].unk000 == handle) {
+                handle = -1;
+                break;
+            }
+        }
+    } while (handle == -1);
+    D_main_bss_80149A00[slot].unk000 = handle;
+    return handle;
+}
+
+INCLUDE_ASM("asm/nonmatchings/main/94F50", startSongSequence);
+
+#if 0
+// NON_MATCHING: score 24 - only the new-handle loop differs: target copies slot (s5->a1) before the loop and the loaded counter (v0->a0) before the increment, which look like inline-param copies; everything above matches
+s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file, struct SongStartOpts *opts) {
+    struct D_main_bss_80149A00_type *song;
+    u32 slot;
+    s32 i;
+    s32 k;
+    u32 *trk;
+    u32 handle;
+    u32 j;
+    u32 tempo;
+    struct SNG_unk0C_type *ev0;
+    u8 *tbl;
+    u8 *map;
+
+    for (slot = 0; slot < 8; slot++) {
+        if (D_main_bss_8014A8C1[slot].v != 0) {
+            break;
+        }
+    }
+    if (slot == 8) {
+        goto fail;
+    }
+    song = &D_main_bss_80149A00[slot];
+    ((struct SongBank *) song->unk004)[0].tbl = tbl0;
+    *(u8 *) &song->unkEF0[1] = 0;
+    ((struct SongBank *) song->unk004)[1].tbl = tbl1;
+    song->SNG_file = file;
+    initSongBank(((struct SongBank *) song->unk004)[0].map, ((struct SongBank *) song->unk004)[0].tbl);
+    initSongBank(((struct SongBank *) song->unk004)[1].map, ((struct SongBank *) song->unk004)[1].tbl);
+    song->unkEC4 = slot + 0x17;
+    for (i = 0; i < 0x40; i++) {
+        song->unk528[i] = song->unkEC4;
+    }
+    if (opts == NULL) {
+        song->unk110[0] = -1;
+        song->unk110[1] = -1;
+        song->unkEC2 = 0x100;
+    } else {
+        if (opts->flags & 1) {
+            song->unk110[0] = opts->unk04;
+            song->unk110[1] = opts->unk08;
+        } else {
+            song->unk110[0] = -1;
+            song->unk110[1] = -1;
+        }
+        if (opts->flags & 2) {
+            song->unkEC2 = opts->unk0C;
+        } else {
+            song->unkEC2 = 0x100;
+        }
+        if (opts->flags & 8) {
+            for (i = 0; i < opts->unk12; i++) {
+                song->unk528[opts->unk14[i].ch] = opts->unk14[i].val;
+                setAudioFaderState(opts->unk14[i].val, 0);
+            }
+        }
+        if (opts->flags & 4) {
+            dispatchAudioCommand(opts->unk10, opts->unk0E, song->unkEC4, 0, 0);
+            for (i = 0; i < opts->unk18; i++) {
+                dispatchAudioCommand(opts->unk10, opts->unk0E, opts->unk1C[i], 0, 0);
+            }
+        }
+    }
+    song->unk110[5] = tempo = file->unk10;
+    setTrackVoiceTickBudget(tempo, slot);
+    ev0 = (struct SNG_unk0C_type *) ((u32) file->unk0C + (u32) file);
+    song->unkE70 = 0;
+    song->unkE74 = 0;
+    song->unkEC5 = 0;
+    song->unkE68 = ev0;
+    song->unkE6C = ev0;
+    trk = (u32 *) ((u32) file->unk00 + (u32) file);
+    for (i = 0; i < 0x40; i++) {
+        D_main_bss_80141AD8[i] = 0x7F;
+        song->unk128[i].unk08 = 0;
+        song->unk128[i].unk0C = 0;
+        song->unk568[i].unk08 = NULL;
+        song->unk568[i].unk0C = NULL;
+        song->unk568[i].unk10 = NULL;
+        if (trk[i] != 0) {
+            struct SNG_unk00_type *t = (struct SNG_unk00_type *) (trk[i] + (u32) file);
+
+            song->unk128[i].unk00 = t;
+            song->unk128[i].unk04 = t;
+        } else {
+            song->unk128[i].unk00 = NULL;
+            song->unk128[i].unk04 = NULL;
+        }
+    }
+    song->unkE78[0] = NULL;
+    song->unkE78[1] = NULL;
+    for (i = 0; i < 0x10; i++) {
+        resetChannelStateRecord(i, slot);
+    }
+    handle = -1;
+    for (i = 0xF; i >= 0; i--) {
+        ((u32 *) &song->unkE78[2])[i] = handle;
+    }
+    tbl = ((struct SongBank *) song->unk004)[0].tbl;
+    map = ((struct SongBank *) song->unk004)[0].map;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 0x80; i++) {
+            u8 idx;
+            u8 *ent;
+
+            idx = map[i];
+            if (idx != 0xFF) {
+                ent = (u8 *) ((idx * 8) + (u32) tbl);
+                if (ent[4] != 0xFF) {
+                    ((u32 *) &song->unkE78[2])[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                }
+            }
+        }
+        tbl = ((struct SongBank *) song->unk004)[1].tbl;
+        map = ((struct SongBank *) song->unk004)[1].map;
+    }
+    if (chan != NULL) {
+        for (i = 0; i < 0x10; i++) {
+            songProgramChangeS(song, i, chan[i * 8 + 4]);
+            setChannelNoteCell(7, i, slot, chan[i * 8 + 5]);
+            setChannelNoteCell(10, i, slot, chan[i * 8 + 6]);
+            setChannelNoteCell(0x5B, i, slot, chan[i * 8 + 7]);
+            setChannelNoteCell(0x5D, i, slot, chan[i * 8 + 8]);
+        }
+    }
+    song->unkEC6 = 0;
+    if (opts == NULL || !(opts->flags & 0x10)) {
+        song->unkEC0 = 1;
+    }
+    handle = assignNewSongHandle(slot);
+    song->unkEC1 = 0;
+    return handle;
+fail:
+    return -1;
+}
+#endif
+
 s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
-void processSongByHandle(s32, s32, s32);
+struct SongCmd;
+void processSongByHandle(struct SongCmd *, s32 *, s32);
 void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern s32 D_main_bss_801499F4;
 extern u8 D_main_bss_801499F8;
@@ -137,7 +355,7 @@ static inline void songProgramChange(u8 ch, u8 prog) {
 INCLUDE_ASM("asm/nonmatchings/main/94F50", stepActiveSongTracks);
 
 #if 0
-// NON_MATCHING: score 7 - one missing move: target copies a & 0x7F (a0) to v1 for the inline prog param; passing ev->unk6 & 0x7F gets the copy but re-masks a (andi a3,a0,0xff)
+// NON_MATCHING: score 7 - target copies a & 0x7F (a0) to v1 for the inline prog param (ch!=9 arm uses the copy, ch==9 the original); the prog-reusing songProgramChangeS that gives this copy in startSongSequence does not keep it here (see report)
 s32 stepActiveSongTracks(void) {
     s32 i;
     s32 active;
@@ -175,7 +393,7 @@ s32 stepActiveSongTracks(void) {
                 } else if ((a & 0x80) && (b & 0x80)) {
                     if ((b & 0x7F) == 0x68) {
                         if (*(u8 *) &song->unkEF0[1] != 0) {
-                        processSongByHandle((s32) song->unkEC8, song->unkEF0[0], 1);
+                        processSongByHandle((struct SongCmd *) song->unkEC8, (s32 *) song->unkEF0[0], 1);
                         *(u8 *) &D_main_bss_801529C0->unkEF0[1] = 0;
                         }
                     } else {
@@ -794,14 +1012,171 @@ void setSongChannelParamByHandle(u32 arg0, u8 arg1, u8 arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", processSongByHandle);
+struct SongCmd {
+    s32 handle;   /* 0x00 */
+    u16 unk04;    /* 0x04 */
+    u16 pad06;    /* 0x06 */
+    s32 handle2;  /* 0x08 */
+    u16 unk0C;    /* 0x0C */
+    u16 pad0E;    /* 0x0E */
+    s32 unk10;    /* 0x10 */
+    u16 unk14;    /* 0x14 */
+    u16 unk16;    /* 0x16 */
+    u8 unk18;     /* 0x18 */
+    u8 pad19[3];  /* 0x19 */
+    s32 unk1C;    /* 0x1C */
+    s32 unk20;    /* 0x20 */
+    u16 unk24;    /* 0x24 */
+    u8 flags;     /* 0x26 */
+    u8 pad27;     /* 0x27 */
+}; // size 0x28, also kept at song+0xEC8
 
-void processSongByHandle(s32, s32, s32);
+struct SongCmdView {
+    struct SongCmd v;
+    u8 pad[0xEF8 - 0x28];
+};
+extern struct SongCmdView D_main_bss_8014A8C8[];
+extern struct SongSlotU8View D_main_bss_8014A8F4[];
+s32 playSongById(u16, u16, s32, struct SongStartOpts *);
+s32 playSongByIdLockCtl(u16, u16, s32, struct SongStartOpts *, s32);
+void quiesceSongSlotCmd(s32);
+void setSongParamPairCmd(s32, s32, s32);
+void applySongU16ParamCmd(s32, u16);
+
+static inline void queueAudioVoiceCmdInl(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        queueAudioVoiceCmdLocked(arg0, arg1, arg2, arg3);
+        factor5MutexRelease();
+    }
+}
+
+static inline void quiesceSongSlotCmdInl(s32 arg0) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        quiesceSongSlotCmd(arg0);
+        factor5MutexRelease();
+    }
+}
+
+static inline void setSongParamPairCmdInl(s32 arg0, s32 arg1, s32 arg2) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        setSongParamPairCmd(arg0, arg1, arg2);
+        factor5MutexRelease();
+    }
+}
+
+static inline void applySongU16ParamCmdInl(s32 arg0, u16 arg1) {
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        applySongU16ParamCmd(arg0, arg1);
+        factor5MutexRelease();
+    }
+}
+
+void processSongByHandle(struct SongCmd *cmd, s32 *out, s32 arg2) {
+    struct SongStartOpts opts;
+    s32 slot;
+    s32 found;
+    s32 h;
+    s32 h2;
+
+    slot = findSongSlotByHandleAlt(cmd->handle);
+    if (slot == -1) {
+        return;
+    }
+    if (cmd->flags & 4) {
+        D_main_bss_8014A8C8[slot].v = *cmd;
+        D_main_bss_8014A8F4[slot].v = 1;
+        D_main_bss_8014A8F0[slot].v = (u32) out;
+        D_main_bss_8014A8EE[slot].v &= ~4;
+        *out = cmd->handle | 0x80000000;
+        return;
+    }
+    if ((u8) arg2) {
+        if (cmd->flags & 1) {
+            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 2);
+        } else if (cmd->flags & 0x40) {
+            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 3);
+        } else {
+            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 1);
+        }
+    } else if (cmd->flags & 1) {
+        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 2);
+    } else if (cmd->flags & 0x40) {
+        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 3);
+    } else {
+        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 1);
+    }
+    if (out == NULL) {
+        return;
+    }
+    if (cmd->flags & 2) {
+        found = findSongSlotByHandleAlt(cmd->handle2);
+        if (found != -1) {
+            if ((u8) arg2) {
+                quiesceSongSlotCmd(cmd->handle2);
+                queueAudioVoiceCmdLocked(cmd->unk18, cmd->unk0C, cmd->handle2, 0);
+                if (cmd->flags & 0x10) {
+                    setSongParamPairCmd(cmd->handle2, cmd->unk1C, cmd->unk20);
+                }
+                if (cmd->flags & 0x20) {
+                    applySongU16ParamCmd(cmd->handle2, cmd->unk24);
+                }
+            } else {
+                quiesceSongSlotCmdInl(cmd->handle2);
+                queueAudioVoiceCmdInl(cmd->unk18, cmd->unk0C, cmd->handle2, 0);
+                if (cmd->flags & 0x10) {
+                    setSongParamPairCmdInl(cmd->handle2, cmd->unk1C, cmd->unk20);
+                }
+                if (cmd->flags & 0x20) {
+                    applySongU16ParamCmdInl(cmd->handle2, cmd->unk24);
+                }
+            }
+            *out = cmd->handle2;
+        } else {
+            *out = found;
+        }
+        return;
+    }
+    opts.flags = 4;
+    if (cmd->flags & 8) {
+        opts.flags = 0x14;
+    }
+    if (cmd->flags & 0x20) {
+        opts.flags |= 2;
+        opts.unk0C = cmd->unk24;
+    }
+    if (cmd->flags & 0x10) {
+        opts.flags |= 1;
+        opts.unk04 = cmd->unk1C;
+        opts.unk08 = cmd->unk20;
+    }
+    opts.unk0E = cmd->unk0C;
+    opts.unk10 = cmd->unk18;
+    opts.unk18 = 0;
+    if ((u8) arg2) {
+        h = playSongByIdLockCtl(cmd->unk14, cmd->unk16, cmd->unk10, &opts, 1);
+        *out = h;
+        if (h != -1 && (cmd->flags & 0x80)) {
+            setSongParamPairCmd(h, 0, 0);
+        }
+    } else {
+        h2 = playSongById(cmd->unk14, cmd->unk16, cmd->unk10, &opts);
+        *out = h2;
+        if (h2 != -1 && (cmd->flags & 0x80)) {
+            setSongParamPairCmdInl(h2, 0, 0);
+        }
+    }
+}
+
+void processSongByHandle(struct SongCmd *, s32 *, s32);
 
 void playSongIfMusyXActive(s32 arg0, s32 arg1) {
     if (gMusyXActiveFlag != 0) {
         factor5MutexAcquire();
-        processSongByHandle(arg0, arg1, 0);
+        processSongByHandle((struct SongCmd *) arg0, (s32 *) arg1, 0);
         factor5MutexRelease();
     }
 }
