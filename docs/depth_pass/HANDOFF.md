@@ -11,12 +11,14 @@ repeated.
 
 ## Scope
 
-| Target | Count now | Where it comes from |
+Counts at `57491e7` (2026-11-29):
+
+| Target | Count | Notes |
 |---|---|---|
-| Near-miss drafts (`#if 0 // NON_MATCHING: score N`) | 102 | left by pilot and breadth workers; 34 have score 10 or less, 32 are 11-30, 32 are 31-80, 4 are above 80 |
-| Functions of 201-800 instructions with no draft | 198 | 120 of 201-400, 53 of 401-600, 25 of 601-800; 36 of the 198 are in files reserved by Machine A |
-| Out of scope: functions over 800 instructions ("giants") | 57 | a later phase, one worker per function |
-| Out of scope: smaller functions with no draft | 280 | breadth pass work in files no worker has visited yet |
+| Near-miss drafts (`#if 0 // NON_MATCHING: score N`) | 52 | 21 have score 10 or less, 15 are 11-30, 10 are 31-80, 6 are above 80 or unscored |
+| Functions of 201-800 instructions with no draft | 108 | 43,506 instructions |
+| Out of scope: functions over 800 instructions ("giants") | 51 | a later phase, one worker per function |
+| Out of scope: smaller functions with no draft | 82 | breadth pass work |
 
 The live lists come from a tool, not from this file:
 
@@ -37,16 +39,13 @@ The stages are ordered by cost per match, cheapest first.
 
 ### Stage 0: free wins, no agents
 
-Do the "Orchestrator fixes waiting for a drained pool" table in the breadth hand-off, then run
-`python3 tools/try_enable_drafts.py --all`. Five drafts already have identical instructions and need only this:
+Do the "Orchestrator fixes waiting for a drained pool" table in the breadth hand-off (check each row against the
+current tree first), then run `python3 tools/try_enable_drafts.py --all`. One draft is known to have identical
+instructions and to need only a symbol fix:
 
 | Draft | File | What it waits for |
 |---|---|---|
-| integrateCraftVelocityAndCollide (score 1) | src/mission_overlay/0AEFF0.c | `%lo` pairing in the target `.s`, through `reloc_addrs.txt` |
-| getCraftRecordByIdx (2) | src/main/6C310.c | symbol `D_main_bss_80137DBC` is `gPlayers + 4` |
-| func_mission_overlay_800FA250 (2) | src/mission_overlay/0FAE50.c | `D_8009EC44` is ignored in `symbol_files/ignored_symbols.txt` |
-| buildPlayerCraftAssetTemplate (2) | src/main/61FC0.c | its 1.0f must be a literal now that the file owns its rodata (a one-line edit in the draft) |
-| serviceVoicePoolFrame (4) | src/main/9BB60.c | u32-to-f32 constants as literals, plus `D_main_80153420 + 0x1218` against `D_main_bss_80154638` |
+| func_mission_overlay_800FA250 (score 2) | src/mission_overlay/0FAE50.c | `D_8009EC44` is ignored in `symbol_files/ignored_symbols.txt` |
 
 Run `try_enable_drafts.py` again after every header or symbol fix; it only keeps a draft when the whole file still
 gives `OBJECT MATCH`.
@@ -115,37 +114,13 @@ For a file with more than that (08510, 738F0, 84830), run successive workers on 
 Depth workers may run the permuter themselves (one run, two threads each). On this machine (12 cores, 7 GB in WSL)
 that means at most four depth workers at a time.
 
-Files that are ready now, with the most to gain first (drafts / undrafted 201-800):
+The list of files, with each file's drafts and undrafted functions, comes from
+`python3 tools/depth_queue.py --by-file`. The table that was here dated from 2026-11-28 and is out of date; the
+current order of files is in [the roadmap](../ROADMAP.md), phase 3. Two notes from the old table still apply:
 
-| File | Drafts | Undrafted | Notes |
-|---|---|---|---|
-| src/main/08510.c (272 -O3) | 5 | 15 | ten of the undrafted are 203-449 and were never reached; at -O3 earlier functions are inlined into later ones |
-| src/main/84830.c (272) | 6 | 7 | the breadth hand-off's second-pass item for this file (jump-table functions under 200) comes first |
-| src/main/738F0.c | 4 | 9 | pilot file; `transformLimbStrideAnchorsLocal` needed a bare `sqrt.s`, which the `sqrtfAsm` helper should now give (not tried yet); `initWaterSprayParticles` is blocked until `npcWaterSprayUpdate` (same "wtrspray" string) is decompiled |
-| src/cinematic_overlay/1381D0.c | 4 | 6 | pilot file; `load_cutscene` is blocked on rodata shared with a function still in assembly |
-| src/mission_overlay/0F09E0.c | 7 | 1 | four drafts at score 8 or less |
-| src/mission_overlay/0AEFF0.c | 6 | 0 | four drafts at score 10 or less |
-| src/main/1A410.c (272) | 5 | 2 | the drafts probably all want the arbiter globals merged into one struct symbol each; see its report |
-| src/main/56F50.c | 5 | 2 | three drafts share one inlined node-rebuild block: solve it once |
-| src/main/42AF0.c | 5 | 2 | |
-| src/mission_overlay/0CFB20.c | 5 | 2 | |
-| src/mission_overlay/0F3E90.c | 5 | 1 | |
-| src/main/94F50.c (272) | 4 | 4 | |
-| src/main/7CEA0.c | 4 | 3 | two drafts at score 3 or less |
-| src/main/4A300.c | 4 | 2 | |
-| src/main/61FC0.c | 3 | 1 | |
-| src/mission_overlay/0E0790.c | 3 | 1 | two drafts at score 4 or less |
-| src/main/6C310.c | 3 | 0 | |
-| src/main/9BB60.c (272) | 3 | 0 | |
-| src/menu_overlay/115E00.c | 2 | 3 | |
-| src/mission_overlay/0EDD50.c | 2 | 1 | |
-| src/mission_overlay/0CC9A0.c | 1 | 2 | pilot file |
-| 700B0, 832A0, 110410, 0C4DB0, 0E5080 | 2 each | 0 | group two or three of these per worker |
-| 04080, 1EE30, 1197D0, jfif_handling, 0DDED0, 0FAE50 | 1 each | 0 | group several per worker, or leave to the permuter |
-
-Files the breadth pass has not visited yet hold most of the other undrafted mid-sized functions (for example
-5AD20, intro_crawl_handling, 0AB6E0, 0B64C0, 0B9600 with four or five each). They join this table as the breadth
-pass reaches them; the breadth brief already lets its workers attempt functions up to 600 instructions.
+- `src/main/08510.c` is built at `-O3`, so earlier functions are inlined into later ones.
+- In `src/main/1A410.c` the drafts probably want the arbiter globals merged into one struct symbol each (see its
+  report).
 
 ### Stage 3: second permuter pass
 

@@ -6,16 +6,15 @@ comes back and commits it. Workers read only [WORKER_BRIEF.md](WORKER_BRIEF.md);
 
 ## Where things stand
 
-- 637 functions are still `INCLUDE_ASM` (padding `fake_func_*` not counted), in 118 files. The pass started at 879.
-- 28 files have been through one worker each: 229 functions matched by workers, plus 13 drafts that matched once
-  their files owned their rodata (see "Rodata" below). 103 unmatched drafts are in the tree as
-  `#if 0 // NON_MATCHING: score N - ...` blocks under their `INCLUDE_ASM` line.
-- The tree is clean and the full build matches: `build/tyler.z64` has sha1
-  `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, and `build/ref` was snapshotted from that build.
-- Nothing on this branch has been pushed. Pushing is the repo owner's call; do not push unless asked.
-- No worker is running. Two launches (84830 second pass, 94A80) were cancelled before they started.
-- Each finished worker left notes in [reports/](reports/): what it tried, local structs it declared, header
-  declarations that are wrong, and tricks that worked in that file.
+Updated 2026-11-29 at `57491e7` (`origin/master`). This section used to hold counts from the first day of the pass;
+they went stale, so only what cannot be read from a tool is kept here.
+
+- Live counts: `python3 tools/match_queue.py` (293 functions in 88 files at this commit; the pass started at 879).
+- The full build matches: `build/tyler.z64` has sha1 `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, `build/ref` was
+  snapshotted from that build, and `tools/check_all.sh` gave "checked 159 files, 0 failing".
+- A file has been visited when it has a report in [reports/](reports/): what was tried, local structs, header
+  declarations that are wrong, and tricks that worked in that file. 16 files with functions left have no report.
+- What to run next, and in what order, is in [the roadmap](../ROADMAP.md) (phase 2 is the breadth pass).
 
 ## How to run it
 
@@ -102,97 +101,26 @@ Get the numbers for a file from `python3 tools/match_queue.py` (whole table) or
 
 ## Queue
 
-Counts are from `tools/match_queue.py` at `3886cdb`: functions left, then how many are up to 100, 101-200, 201-400
-and over 400 instructions. "272" means the file is pinned to gcc 2.7.2 in the Makefile; "unknown" means no function
-in the file is in C yet, so the worker has to establish the compiler first.
+The file-by-file queue that was here was written at `3886cdb` and is out of date. Build the queue from the tools:
 
-### 1. Files no worker has touched, best expected yield first
+```
+python3 tools/match_queue.py                      # every file with functions left, by size bucket and compiler
+python3 tools/match_queue.py src/main/XXXXX.c     # one file's functions, smallest first
+```
 
-| File | Left | <=100 | <=200 | <=400 | >400 | Compiler | Notes |
-|---|---|---|---|---|---|---|---|
-| src/main/94A80.c | 9 | 8 | 1 | 0 | 0 | unknown | next to 84830/94F50, which are 272: try `--cc 272` |
-| src/main/6E500.c | 9 | 4 | 5 | 0 | 0 | default | |
-| src/main/3F160.c | 9 | 4 | 4 | 1 | 0 | default | rodata moved into the file today |
-| src/main/1D000.c | 9 | 4 | 4 | 1 | 0 | 272, -ffast-math | half floating point |
-| src/main/55250.c | 6 | 5 | 1 | 0 | 0 | default | rodata moved into the file today |
-| src/main/06560.c | 8 | 2 | 4 | 2 | 0 | default | |
-| src/main/48A50.c | 8 | 2 | 3 | 2 | 1 | default | |
-| src/mission_overlay/0EA6E0.c | 7 | 5 | 0 | 1 | 1 | default | |
-| src/mission_overlay/100A00.c | 8 | 4 | 1 | 2 | 1 | default | |
-| src/mission_overlay/0BAFF0.c | 8 | 2 | 3 | 2 | 1 | unknown | |
-| src/mission_overlay/0C89C0.c | 8 | 3 | 1 | 3 | 1 | unknown | |
-| src/main/463D0.c | 6 | 2 | 2 | 2 | 0 | unknown | rodata moved into the file today |
-| src/main/544B0.c | 6 | 3 | 1 | 2 | 0 | default | |
-| src/main/65540.c | 6 | 1 | 3 | 1 | 1 | default | |
-| src/mission_overlay/0D38A0.c | 6 | 0 | 4 | 1 | 1 | unknown | |
-| src/mission_overlay/0ADF80.c | 5 | 2 | 2 | 0 | 1 | default | |
-| src/mission_overlay/0C70B0.c | 5 | 3 | 1 | 0 | 1 | default | |
-| src/main/40F10.c | 6 | 2 | 1 | 1 | 2 | default | rodata moved into the file today |
-| src/main/7B470.c | 6 | 2 | 1 | 1 | 2 | unknown | |
-| src/menu_overlay/intro_crawl_handling.c | 7 | 1 | 2 | 2 | 2 | default | |
-| src/mission_overlay/0AA780.c | 5 | 3 | 0 | 2 | 0 | default | half floating point |
-| src/mission_overlay/0B81D0.c | 6 | 1 | 2 | 2 | 1 | unknown | |
-| src/mission_overlay/0BC930.c | 5 | 0 | 3 | 2 | 0 | unknown | |
-| src/mission_overlay/0BD840.c | 5 | 1 | 2 | 2 | 0 | unknown | |
-| src/mission_overlay/0BE650.c | 5 | 0 | 2 | 3 | 0 | unknown | |
-| src/mission_overlay/0CAE70.c | 5 | 1 | 2 | 1 | 1 | unknown | |
-| src/mission_overlay/0E7DD0.c | 5 | 2 | 1 | 1 | 1 | unknown | |
-| src/mission_overlay/0FCA20.c | 6 | 0 | 3 | 0 | 3 | default | |
-| src/mission_overlay/0B4EC0.c | 5 | 0 | 2 | 2 | 1 | default | |
-| src/mission_overlay/0B64C0.c | 6 | 0 | 2 | 2 | 2 | default | |
-| src/mission_overlay/0B9600.c | 5 | 0 | 1 | 3 | 1 | unknown | |
-| src/mission_overlay/0AB6E0.c | 5 | 0 | 0 | 4 | 1 | default | |
-| src/main/68990.c | 5 | 0 | 2 | 1 | 2 | unknown | 43% floating point |
-| src/main/5AD20.c | 6 | 1 | 0 | 1 | 4 | default | |
-
-Small files, a few per worker (each group is one worker; all files in a group are edited by that worker only):
-
-| Group | Files (functions left) |
-|---|---|
-| A | src/main/01850.c (5), src/main/02420.c (5) - both 272 |
-| B | src/main/97D20.c (4, 272), src/main/6B8B0.c (4) |
-| C | src/main/9CED0.c (4, unknown), src/main/98960.c (4, 272, rodata moved into the file today) |
-| D | src/main/61290.c (4), src/main/5FA70.c (4) |
-| E | src/mission_overlay/0D6BE0.c (4), src/mission_overlay/0C0390.c (4) |
-| F | src/mission_overlay/0ECD10.c (3), src/mission_overlay/0D5AD0.c (3, unknown) |
-| G | src/main/6A6F0.c (3), src/main/24570.c (3, 272), src/main/06170.c (3) |
-| H | src/mission_overlay/0ED2F0.c (2), 0E9640.c (2), 0DCF00.c (2), 0AB2D0.c (2, unknown) |
-| I | src/menu_overlay/12CA40.c (2), src/menu_overlay/132FA0.c (1), src/main/7ACF0.c (2, unknown), src/main/79E80.c (2) |
-| J | src/main/66FB0.c (2), src/main/66660.c (2), src/main/56630.c (2), src/main/55AF0.c (2) |
-| K | src/main/080E0.c (2, unknown), src/main/07800.c (2), src/main/07F80.c (1, 272), src/main/08120.c (1) |
-| L | src/mission_overlay/level_objective_handling/lv_0.c (1), 0EDA10.c (1), 0EC590.c (1), 0E4C70.c (1) - last three unknown |
-| M | src/mission_overlay/0C84A0.c (1), 0C7EB0.c (1), 0C00A0.c (1, unknown), 0BF800.c (1) |
-| N | src/main/7A8E0.c (1), 5A750.c (1), 562A0.c (1), 3EBA0.c (1, unknown) |
-| O | src/main/24D30.c (1, 272 -O3), src/main/033C0.c (1, see rodata exception), src/main/031B0.c (1, 272 -O3) |
-
-### 2. Second pass on files a worker already visited
-
-Give the worker the function names; tell it to read the existing report first and to leave the other drafts alone.
-
-| File | What is worth a second worker |
-|---|---|
-| src/main/84830.c (272) | Unblocked today: `seqCmdHandler40`..`46` (about 60 each), `soundMacroPushEffectEvent` (46), `dispatchAudioCommand` (212) are jump-table functions and the tables are now in this file. Never reached: `allocateSynthVoice` (224), `findActiveVoiceByKeyPair` (237), `startNoteOnVoice` (260), `dispatchSequencerNoteEvent` (304), `applyNoteEventToGroup` (319), `resetChannelStateRecord` (373). Highest-value item in the whole queue. |
-| src/main/08510.c (272 -O3) | Never reached: `emitTexturedFaceGeometry` (203), `resetVertexCacheSlot` (206), `emitFaceDLCommands` (229), `renderUnlitMeshFaces` (272), `transformSceneLights` (287), `processSceneNode` (373), `buildAndRegisterDefaultMaterial` (388), `submitGfxFrame` (413), `emitMaterialTexturedDL` (447), `emitMaterialTexturedDLAlt` (449) |
-| src/main/94F50.c (272) | Never reached: `advanceSongRegion` (219), `stepActiveSongTracks` (279), `processSongByHandle` (377), `startSongSequence` (386) |
-| src/main/7CEA0.c | Never reached: `npcVortexUpdate` (415), `spawnWorldDevastatorVacuumDebris` (493), `npcShieldGeneratorUpdate` (501) |
-| src/main/1A410.c (272) | Never reached: `viRetraceHandlerThread` (215), `spTaskSchedulerThread` (265). Its five drafts want the arbiter globals merged into one struct symbol each (see report). |
-| src/main/6C310.c | Drafts that were rodata-blocked and still do not match as written: `allocateAndInitCraftNpcContext` (one `addiu` scheduled early), `attachDebrisModelVariant` (needs a real `switch`; the table is now in its `.s`) |
-| src/main/61FC0.c | `buildPlayerCraftAssetTemplate` draft (score 2) probably only needs literals in place of `extern` rodata, like `loadCharTextureSet` did. `startPlayerSlotAnimationChannelLooping` (533) was never tried. |
-| src/main/4A300.c | Four drafts with small register differences now that the literals are right; `mapCellGeometryToGridSpace` (468) never tried |
-| src/menu_overlay/115E00.c | `initCraftSelectScreen` (472) never tried |
-| src/mission_overlay/0F09E0.c | `func_mission_overlay_800EFDE0` (581, jump-table state machine) never tried |
-| src/main/56F50.c | `load_hmt_and_hob` (594) never tried. Three drafts share one inlined node-rebuild block; fixing it once probably matches all three. |
-| src/main/738F0.c, src/cinematic_overlay/1381D0.c | Pilot files: what is left is mostly over 400 instructions, plus drafts that two permuter passes did not solve |
-
-### 3. Not in the queue
-
-- Only very large functions or exhausted drafts left: `src/main/1EE30.c`, `src/menu_overlay/jfif_handling.c`,
-  `src/mission_overlay/0CC9A0.c`, `src/mission_overlay/0FFB10.c`, and the files in the table of
-  `tools/match_queue.py` whose remaining functions are all over 400 instructions.
+- **First visits:** files in that table with no report in `reports/`. The grouping into workers is in
+  [the roadmap](../ROADMAP.md), phase 2, wave 1.
+- **Second visits:** files with a report that still have functions of 200 instructions or less. Give the worker the
+  function names, tell it to read the report first and to leave the other drafts alone.
+- "unknown" in the compiler column means no function in the file is in C yet, so the worker has to establish the
+  compiler first. "pinned" means the `Makefile` sets gcc 2.7.2 (and sometimes `-O3` or `-ffast-math`) for the file.
+- Files whose remaining functions are all over 400 instructions are depth or giants work, not breadth.
 
 ## Orchestrator fixes waiting for a drained pool
 
 Each of these should turn an existing draft into a match, or cleans up something a worker had to work around.
+**This table was written on 2026-11-28, before the port pass and the audit fixes, and has not been rechecked
+since.** Confirm each row against the current tree before acting on it, and delete the rows that are done.
 After a fix, `python3 tools/try_enable_drafts.py <file.c>` switches on every draft that now matches.
 
 | What | Where | Detail |
