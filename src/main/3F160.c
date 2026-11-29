@@ -513,6 +513,14 @@ u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
 }
 #endif
 
+INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantC);
+
+#if 0
+// NON_MATCHING: score 17 - the added check for a failed attach point lookup (3 more insns, two saved registers swap)
+/* Original bug: the target ignores the result of computeNamedAttachPointTransform ($v0 is overwritten at 0x8003FA78).
+ * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
+ * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). Returning 0xFFFF
+ * (no NPC) is a chosen behaviour, not the original one. See docs/breadth_pass/reports/3F160.md. */
 u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     struct InheritedSpawnMsg msg;
     f32 mtx[12];
@@ -522,7 +530,9 @@ u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     u16 ret;
 
     parent = gNpcSlotList[(u16)arg0].unk00;
-    computeNamedAttachPointTransform((void *)parent->unk0C, arg1, 0, &attach, mtx, 0, 0);
+    if (computeNamedAttachPointTransform((void *)parent->unk0C, arg1, 0, &attach, mtx, 0, 0) == 0) {
+        return 0xFFFF;
+    }
     msg.type = 1;
     msg.parentSlot = arg0;
     msg.unk0C = parent->unk0C;
@@ -541,6 +551,7 @@ u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     }
     return ret;
 }
+#endif
 
 void freeNpcSlotArray(void) {
     rs_free(gNpcSlotList);

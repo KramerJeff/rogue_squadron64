@@ -36,12 +36,12 @@ are excluded. "Bytes" is the `.text` of the C files, minus the size of the funct
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 72 | 30 | 1,070 | 147 | 87.9% | 56.4% |
+| `main` | 72 | 30 | 1,069 | 148 | 87.8% | 56.3% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
 | `mission_overlay` | 69 | 30 | 708 | 99 | 87.7% | 50.7% |
 | `menu_overlay` | 9 | 3 | 179 | 36 | 83.3% | 41.8% |
 | `cinematic_overlay` | 1 | 0 | 48 | 10 | 82.8% | 51.3% |
-| **Total** | **159** | **71** | **2,032** | **292** | **87.4%** | **52.8%** |
+| **Total** | **159** | **71** | **2,031** | **293** | **87.4%** | **52.7%** |
 
 Most functions are in C, but only a little over half of the code bytes. The functions still in assembly are mostly the
 large ones:
@@ -49,12 +49,12 @@ large ones:
 | Instructions | Functions left |
 |---|---:|
 | up to 100 | 41 |
-| 101-200 | 63 |
+| 101-200 | 64 |
 | 201-400 | 79 |
 | 401-800 | 58 |
 | over 800 | 51 (the largest is 3,641) |
 
-There are also **51 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
+There are also **52 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
 `#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 21 of them have a score of 10 or
 less.
 
