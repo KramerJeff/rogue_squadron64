@@ -392,7 +392,7 @@ s32 evaluateTargetTrackingVisibility(void *, s32, s32);
 s32 validateActorTargetLOS(void *);
 void tickObjectAnimSubstruct(void *, void *, f32, f32);
 void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
-void setPoolEntryPhase(u16, s32);
+void setPoolEntryPhase(u16, f32);
 
 void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
     struct AttachState *state;
@@ -484,7 +484,7 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             }
             c7 = actor->unkC7;
             if (c7 == 3) {
-                setPoolEntryPhase(actor->unkC8, 0);
+                setPoolEntryPhase(actor->unkC8, 0.0f);
                 actor->unkC7++;
             } else if (c7 != 4) {
                 actor->unkC7 = c7 + 1;

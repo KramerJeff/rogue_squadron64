@@ -290,15 +290,15 @@ void spawnRandomScaleColoredEffectFromCaller(void *arg0, f32 arg1, f32 arg2, u8 
 }
 
 struct UnkMinimalRandomTemplate {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
+    f32 *unk0;
+    f32 unk4;
+    void *unk8;
     u8 padC[4];
 };
 
 s32 minimalRandomNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnMinimalRandomNpc(s32 arg0, s32 arg1, s32 arg2) {
+void spawnMinimalRandomNpc(f32 *arg0, f32 arg1, void *arg2) {
     struct UnkMinimalRandomTemplate tmpl;
 
     tmpl.unk0 = arg0;

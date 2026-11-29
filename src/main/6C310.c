@@ -576,15 +576,15 @@ void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
 struct UnkStubMarkerTemplate {
     f32 unk0;
     f32 unk4;
-    s32 unk8;
-    s32 unkC;
+    f32 unk8;
+    f32 unkC;
     s16 unk10;
     u8 pad12[6];
 };
 
 s32 stubNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, s32 arg2, s32 arg3, s16 arg4) {
+u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, f32 arg2, f32 arg3, s16 arg4) {
     struct UnkStubMarkerTemplate tmpl;
 
     tmpl.unk0 = arg0;

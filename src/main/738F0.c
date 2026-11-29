@@ -675,7 +675,7 @@ u16 spawnDestructionEffectBurst(f32 *, u16, f32, f32, f32, f32);
 u16 spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
 void spawnMinimalRandomNpc(f32 *, f32, void *);
 u16 getPlayerField2(s32);
-void spawnStubMarkerNpc(f32, f32, f32, f32, s32);
+u16 spawnStubMarkerNpc(f32, f32, f32, f32, s16);
 void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
