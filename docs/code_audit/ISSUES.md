@@ -78,13 +78,11 @@ All **Possible**.
 
 | ID | Where | What to find out |
 |---|---|---|
-| P1 | `dispatchSlotAction5IfActive`, `src/mission_overlay/0F0980.c:21` | The message leaves `pad2` and `padC[4]` unset. Check whether any receiver of message 5 reads offsets 2 or 0xC to 0xF. |
-| P2 | `src/main/07800.c` (`:72`, `:85`, `:100`, `:116`, `:131`, and later) | Thread list searches dereference the result without a NULL check. Can an unknown thread id arrive? |
-| P3 | `src/main/08510.c:340-350` | The display list patch loop continues while either list is non-null, then dereferences the one named by the data. |
-| P4 | `src/main/08510.c:2132-2137` | The result of `allocateDisplayListBuffer` is used without a NULL check. |
-| P5 | `src/main/67690.c:186` and `:356` | `D_main_800A05C8[mode]`, `voiceIdtoTextIdMap[slot->clip]` and `D_main_80139B80[D_main_80139C73 - 1]` have no bounds check here. Trace the callers. |
-| P6 | `src/cinematic_overlay/1381D0.c:862`, `:956`, `:2780` | Analyzer: possible NULL dereference in the list helpers, and a vector read through the `.x` field of `D_cinematic_overlay_800B0940`. |
-| P7 | `src/main/42AF0.c:227` | Analyzer: a flat walk past the end of `D_main_bss_80130C10[5]`. |
+| P2a | `teardownGridLayerWorker`, `src/main/48A50.c` | Unregisters the HUD texture worker without waiting for an in-flight `setupAssetDma` reply (busy flags in `D_main_bss_80137A20`). A late reply from the event queue worker (`04080.c`) goes to a dead id, the `07800.c` lookup returns NULL and `osSendMesg` touches 0x1D0. Same in the original. Whether level teardown always runs after the requests drain was not traced. Also: `shutdownFormatMessageWorker` (menu) has no `-1` guard; its 5 init/shutdown pairs look screen-local but were not proven. |
+| P3b | `commitMeshDrawBatchRefs`, `src/main/08510.c` | Meshes drawn by `renderLitMeshFaceGroup` get flags 0x10 but no `c[0]`/refs lists (all its `emitAllocatedDLCommand` calls pass 0); if 0x20 or 0x40 is ever set on one, the tail walks dereference NULL. Same as the original; the 0x40 setter was not found. |
+| P5c | `tickSpeechSubsystem`, `src/main/67690.c` | `D_main_80139B80[D_main_80139C73 - 1]` reads index -1 (0x80139B7C, an unused bss word) when `enqueueSpeechClip` failed and returned 0, e.g. while a menu voice line holds the single stream slot. In bounds, no crash; the subtitle is then timed against handle 0. Same in the original. |
+| P6b | `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/1381D0.c` | A child can be attached to `ENTRY_NODE(parent)` of a 0x80 (hob) entry, whose node is never cleared by the per-frame reset loop, so its child list would carry over between frames. Same as the original; needs cuts-file data to say whether any cutscene does this. |
+| P9 | `initOrUpdatePauseScreenDim`, `src/mission_overlay/0C0390.c` | Indexes the 84-byte table `D_mission_overlay_80109D80` (21 levels x 4) with `gCurrentLevel * 4 + idx` and no bound. Safe if `gCurrentLevel` is always below 21; not verified. |
 | P8 | Stack structs sent through `slotDispatcherIter` and `spawnNpcOfType` | **The largest gap.** Most handlers were not read to see which message fields they use. U1 and U2 are this kind of bug, so there may be more. |
 
 ## 6. Declarations that disagree with definitions
@@ -147,6 +145,13 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `update3DAudioFrame`, `src/main/98960.c` (was U4) | Nodes join the list only through `play3DSoundEvent` / `play3DSoundEventVariant`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
 | `decodeRdpFormatFlags` / `decodeRdpSizeFlags`, `src/main/1EE30.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |
 | `tryPlaySpatialSoundWithGates`, `src/mission_overlay/0AEFF0.c` (was U5) | `unk0B4` is the craft id; every craft init stores a constant 0 to 8 and the switch covers all of them. The original has no default either. |
+| `dispatchSlotAction5IfActive`, `src/mission_overlay/0F0980.c` (was P1) | Unreachable: it is called only from `case 7` handlers and no code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
+| Thread lookups in `src/main/07800.c` (was P2) | The original has no NULL checks either. Ids are `++gServiceWorkerNextId`, never reused; the main, event-queue and PI DMA workers are never unregistered, the save and song workers are guarded by `-1`, and the HUD texture worker is created, used and torn down under the same `gCurrentLevel != 10` test. See P2a for one race. |
+| `commitMeshDrawBatchRefs`, `src/main/08510.c` (was P3) | Each tag-k ref is recorded immediately before exactly one push onto list k (`emitAllocatedDLCommand` / `reserveAndEmitDLEntry`), and all three lists are walked oldest first, so the named list is never NULL when its tag comes up. See P3b for the opposite case. |
+| `drawTextGlyphRect`, `src/main/08510.c` (was P4) | `allocateDisplayListBuffer` returns the chunk + 8 after writing through it, so it never returns NULL; exhaustion would fault inside `reclaimDisplayListChunk`, unchecked in the original too. |
+| `initSpeechSubsystem` and `tickSpeechSubsystem`, `src/main/67690.c` (was P5a, P5b) | All 6 callers of `initSpeechSubsystem` pass mode 0. `slot->clip` is below 0x2F4 (the table size): `playSpeechClip` checks it and the only `queueSpeechClipWithPriority` caller passes at most 0x2EA. See P5c. |
+| `cutsceneNodeAddChild` and `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/1381D0.c` (was P6) | `par` is always `&gCutsceneEntries[k].unk004`; the `unk050` behind `HOB_NODE` is set and dereferenced for every 0x80 entry by the loader. The `.x` vector read is the right address (a 16-byte `struct CinematicVec3`); only the expression is untidy. |
+| `binPolygonIntoTerrainGrid`, `src/main/42AF0.c` (was P7) | `D_main_bss_80130C10` is 0x3C bytes, `Vec3f[5]` (map), a centre and four corners; the walk only compares against one past the end. |
 
 The first audit also dismissed the unset `mm[9..11]` values in `heavyAttachedAudioEmitterNpcHandler`. **That was
 wrong**; see section 4.
