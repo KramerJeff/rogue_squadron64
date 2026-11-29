@@ -3,6 +3,9 @@
 
 #include "PR/ultratypes.h"
 
+struct OverlayMeshModel;
+
 u16 load_full_header_image(char*);
+void trackResourceListWithMappingTables(struct OverlayMeshModel*, f32*, f32*);
 
 #endif

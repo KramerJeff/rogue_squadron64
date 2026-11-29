@@ -8,18 +8,21 @@
 #include "main/02420.h"
 #include "main/3F160.h"
 #include "main/56F50.h"
+#include "main/bss_80130B10.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0BF800.h"
+#include "mission_overlay/0B4EC0.h"
+#include "main/5D220.h"
+#include "main/6C310.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A5FE0);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A5FE8);
 
 extern s32 D_main_bss_80130B58;
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
-extern s32 D_mission_overlay_8010BEA8[4][0x10];
 
 s32 countTrailingZeros16(u16);
 
@@ -74,14 +77,138 @@ void playerT16Init(void *argv, s32 arg1, s32 arg2) {
     p->unk170[0] = 0.0f;
     p->unk160[2] = 0.5f;
     p->unk170[1] = 0.3f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
 }
+
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BD840", computeT16Transform);
 
+#if 0
+// NON_MATCHING: score 28 - same 248 insns, frame matches; saved registers are numbered differently (target e=s2 p=s1 BE18=s3 BEA8=s0, draft BEA8 base lands in s3), dt is moved to $f24 later and the idx register is a2 instead of a1, one mul operand order
+typedef struct {
+    s32 idx;
+    f32 f4;
+} T16State;
+
+extern struct {
+    u8 pad[0x2A0];
+} D_main_bss_8013800C[];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+
+void computeT16Transform(T16State *e, f32 dt) {
+    struct inner_player_struct *p;
+    f32 speed;
+    f32 tmp;
+    f32 fs1;
+    f32 (*bea)[0x10];
+    u16 btn;
+
+    p = &gPlayers[e->idx].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        speed = p->unk0CC[8];
+        bea = D_mission_overlay_8010BEA8; /* matching trick */
+        fs1 = 0.375f; /* matching trick: dead initial value, the target keeps this load */
+        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+            speed -= 0.3f;
+            fs1 = 0.0f;
+        }
+        tmp = e->f4 * 1.875f;
+        if (speed < tmp) {
+            speed = tmp;
+        }
+        speed = speed + bea[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
+        countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
+        if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) {
+            if (getCraftAnimationSlotFlag(0) == 0) {
+                setCraftAnimationSlotParams(0, 1, 0.0f);
+            }
+        } else if (getCraftAnimationSlotFlag(0) == 1) {
+            if (getCraftAnimationSlotValue(0) == 0.0f) {
+                setCraftAnimationSlotParams(0, 1, 0.5f);
+            }
+        }
+        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+            tmp = e->f4 * 3.0f;
+            speed += 0.3f;
+            if (tmp < speed) {
+                speed = tmp;
+            }
+        }
+        tmp = e->f4 * 6.0f;
+        if (tmp < speed) {
+            speed = tmp;
+        }
+        p->unk0CC[8] = speed;
+        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
+            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        } else {
+            /* matching trick: the never-false test keeps fs1 live so gcc does not delete the dead initial loads */
+            if (p->unk0CC || fs1) {
+                p->unk0CC[7] = speed;
+            } else {
+                p->unk0CC[7] = speed;
+            }
+        }
+        if ((speed - p->unk0CC[7]) < -p->unk0CC[10]) {
+            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        e->f4 = 1.0f;
+    }
+    updatePlayerCraftPhysics(p, dt);
+    fs1 = 0.375f;
+    computeBootConfigScaledVec4(e->idx, fs1, fs1, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 1.875f) / (e->f4 * 4.125f) + 1.0f, dt);
+}
+#endif
+
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A6074);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BD840", playerT16MainUpdate);
+typedef struct {
+    s16 unk0;
+    u8 pad2[0x16];
+    f32 unk18;
+    u8 pad1C[4];
+} T16SlotArgs;
+
+extern char D_mission_overlay_800A6074[];
+extern f32 D_mission_overlay_80109A48[3];
+void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
+
+void playerT16MainUpdate(s32 *arg0, f32 dt) {
+    u8 tex[0x30];
+    T16SlotArgs args;
+    u16 out[2];
+    struct inner_player_struct *p;
+    struct inner_player_struct *q;
+    u16 cue;
+
+    p = &gPlayers[*arg0].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        if (0.0f < p->unk160[0]) {
+            p->unk160[0] = p->unk160[0] - dt;
+        } else if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_blasters) {
+            p->unk160[0] = p->unk160[0] + p->unk160[1];
+            q = &gPlayers[*arg0].inner;
+            lookupHmtTextureByName(q->object, D_mission_overlay_800A6074, p->blaster_to_fire & 1, tex, 0, 0);
+            cue = dispatchCueByCategory(0, q->unk0B6, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, q->blasterDamageMultiplier);
+            args.unk0 = 1;
+            args.unk18 = 0.7f;
+            slotDispatcherIter(cue, 10, &args);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)&q->unk028, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+            p->blaster_to_fire ^= 1;
+        }
+        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        }
+        if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
+            p->blaster_to_fire = 0;
+            p->fire_mode = (p->fire_mode + 1) & 3;
+        }
+    }
+    tickCraftAnimationSlot(0, dt);
+}
 
 typedef struct {
     u8 pad0[4];
@@ -94,14 +221,9 @@ extern T16Cell D_main_bss_80138D18[];
 extern u32 D_mission_overlay_8010CA1C;
 
 void *walkMeshdef0List(char *);
+
 void computeT16Transform(void *, s32);
-void playerT16MainUpdate(void *, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(void *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
@@ -165,7 +287,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         return 1;
     case 3:
         computeT16Transform(state, *(s32 *)arg2);
-        playerT16MainUpdate(state, *(s32 *)arg2);
+        playerT16MainUpdate(state, *(f32 *)arg2);
         return 1;
     case 5:
         tryPlaySpatialSoundWithGates(&gPlayers[state[0]].inner, arg2);
@@ -190,19 +312,6 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     return 1;
 }
 
-typedef struct {
-    s16 unk0;
-    u8 pad2[0x16];
-    f32 unk18;
-    u8 pad1C[4];
-} T16SlotArgs;
-
-extern char D_mission_overlay_800A6074[];
-extern u8 D_mission_overlay_80109A48[];
-
-void lookupHmtTextureByName(void *, char *, s32, void *, s32, s32);
-u16 dispatchCueByCategory(s32, u16, void *, void *, s32, f32, f32);
-
 void triggerT16Effect(s32 *arg0, s32 arg1) {
     u8 tex[0x30];
     T16SlotArgs args;
@@ -210,7 +319,7 @@ void triggerT16Effect(s32 *arg0, s32 arg1) {
     u16 cue;
 
     lookupHmtTextureByName(p->object, D_mission_overlay_800A6074, arg1 & 1, tex, 0, 0);
-    cue = dispatchCueByCategory(0, p->unk0B6, tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
+    cue = dispatchCueByCategory(0, p->unk0B6, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
     args.unk0 = 1;
     args.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &args);

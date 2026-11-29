@@ -5,8 +5,9 @@
 
 u32 D_main_80037630 = 0;
 
-void setVideoReadyFlag(void) {
+u8 setVideoReadyFlag(void) {
     D_main_80037630 = 1;
+    return 1;
 }
 
 s32 clearDmaReadyFlag(void) {

@@ -4,6 +4,7 @@
 #include "main/1D000.h"
 #include "main/56F50.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/3F160.h"
 
 struct NiObj {
     u8 pad0[0x34];
@@ -49,15 +50,6 @@ s32 spawnNpcDestructionEffect();
 s32 playNpcAmbientEffect();
 s32 spawnNpcImpactEffectVariant();
 s32 playNpcStateChangeEffect();
-s32 setNpcHealth(s32, u8 *, u8 *);
-void setObjectDetailLevel(s32, s32);
-void lookupHmtTextureByName(s32, char *, s32, void *, void *, s32);
-void generatePerpEmitDirectionWithJitter(s32, void *, s32);
-u8 tickProgressChannel(s32, void *, s32, f32 *);
-s32 triggerCueWithSlotEffect(s32, s32, void *, void *, s32, f32, f32);
-s32 getObjectMeshTransformOrLocal();
-s16 getObjectNpcTypeId(s32);
-s32 slotDispatcherIter(u16, s32, void *);
 void *walkMeshdef0List(char *);
 
 void initNpcActorFromSpawnMessage(NiActor *arg0) {
@@ -192,7 +184,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         }
         args.a = 0;
         idB = 0xFFFF;
-        args.b = getObjectNpcTypeId(*(s32 *)(npc + 0x38));
+        args.b = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
         args.c = (f32)*(s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xD0] * 0.033333335f;
         args.d = 0;
         args.e = 0;

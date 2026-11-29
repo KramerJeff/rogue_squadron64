@@ -13,6 +13,6 @@ struct overlay_dma {
 }; // size 0x6C
 
 void loadOverlay(s32);
-struct game_config *getGameConfig(void);
+struct game_config *getGameConfig(s32);
 
 #endif

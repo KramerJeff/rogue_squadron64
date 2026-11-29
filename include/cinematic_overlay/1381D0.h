@@ -88,7 +88,12 @@ struct D_cinematic_overlay_800B1900_type {
     u8  unk0BC[0x13C - 0xBC]; /* 0x0BC */
 }; // size 0x13C
 
+struct CinematicListNode;
+
 void   cinematicLoopBody(u16, u8, u8);
+void   setupCutsceneLevel(u32, u8);
+void   cinematicSlotBatchDispatch(struct CinematicListNode**, u8);
+void   tickCutsceneCameraFromTimeline(u32, f32);
 struct cuts_file_constant *load_cutscene(u8, u8);
 void   spawnCutsceneObjectsFromList(struct cuts_file_constant*, u8, u8);
 void   initCutsceneAudioChannels(struct cuts_file_constant*);
@@ -102,10 +107,10 @@ u8     shouldShowCutsceneForLevelStage(u8, u8);
 char  *getAssetNameForNpcType(u8);
 Vec3f *getCutsceneRuntimeContext(void);
 void   cuts_0058_bubble_sort(struct cuts_file_constant*);
-void   noopHandler_800AEB30(void);
+void   noopHandler_800AEB30(struct cuts_file_constant*);
 void   freeCutsceneResources(void);
 void   resetCutsceneActionSlots(void);
-void   tickCutsceneNpcSlots(struct cuts_file_constant*);
+void   tickCutsceneNpcSlots(struct cuts_file_constant*, f32);
 void   initCutsceneSlotTable(void);
 void   insertCutsceneSlot(struct D_cinematic_overlay_800B0D00_type*);
 u16    lookupCutsceneIdMapping(s32);
@@ -115,7 +120,7 @@ void   cinematicShutdownAudioAndAssets(void);
 s32    bytesDiffer(u8 *arg0, u8 *arg1, u32 arg2);
 f32    cinematicComputeDt(void);
 s32    isCinematicActive(void);
-void   cinematicDeactivator(struct some_ui_list_root*);
+void   cinematicDeactivator(struct some_ui_list_root*, void*);
 f32    cinematicInterpRatio(void);
 
 #endif

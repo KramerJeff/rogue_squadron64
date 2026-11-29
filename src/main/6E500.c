@@ -24,6 +24,8 @@
 #include "main/04080.h"
 #include "main/033C0.h"
 #include "main/562A0.h"
+#include "main/84830.h"
+#include "main/67690.h"
 
 /*BSS definitions, for when BSS mathcing is possible
 u8 D_main_bss_8013A5B0;
@@ -55,7 +57,6 @@ struct IdleCameraArgs {
     Mat4x3 matrix;
 }; // size 0x5C
 
-void setFrameLevelStateBytes(s32, s32, s32);
 void setupCameraMatrices(struct IdleCameraArgs *);
 u8 initSaveData(void *, s32 (*)(s32));
 void rs_free(void *);
@@ -341,9 +342,6 @@ void setUnlockBitAndPersist(u8 idx) {
     }
 }
 
-void applyMusicOrSfxVolume(u8, u16, u8, u8);
-void setSpeechVolume(u8);
-void setMusyXVoiceTickGate(u8);
 
 void applyVolumeSettingsToMixer(void) {
     struct GameSettings *gs = &gGameSettings;

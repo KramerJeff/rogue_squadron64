@@ -7,14 +7,22 @@
 #include "main/02420.h"
 #include "main/3F160.h"
 #include "main/56F50.h"
+#include "main/bss_80130B10.h"
+#include "mission_overlay/0B4EC0.h"
+#include "mission_overlay/0B64C0.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/0AEFF0.h"
+#include "mission_overlay/0BF800.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0BF800.h"
+#include "main/6C310.h"
+#include "main/1D000.h"
+#include "main/192E0.h"
+#include "main/5D220.h"
+#include "main/98960.h"
 
 extern s32 D_main_bss_80130B58;
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
-extern s32 D_mission_overlay_8010BEA8[4][0x10];
 
 s32 countTrailingZeros16(u16);
 
@@ -69,15 +77,93 @@ void playerTieInterceptorInit(void *argv, s32 arg1, s32 arg2) {
     p->unk160[2] = 0.32f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.08f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
     *(u16 *)(arg0 + 2) = 0xFFFF;
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BC930", computeTieInterceptorTransform);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BC930", triggerTieInterceptorEffect);
+#if 0
+// NON_MATCHING: score 39 - saved registers for e, p and the BE18 base are rotated (target s2, s1, s3) and the BEA8 base is loaded before the first countTrailingZeros16 call instead of after it
+typedef struct {
+    s32 idx;
+    f32 f4;
+} TieState;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BC930", computeTieInterceptorOrientation);
+extern struct {
+    u8 pad[0x2A0];
+} D_main_bss_8013800C[];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+
+void computeTieInterceptorTransform(TieState *e, f32 dt) {
+    struct inner_player_struct *p;
+    f32 speed;
+    f32 k;
+    f32 tmp;
+    u16 btn;
+
+    p = &gPlayers[e->idx].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        speed = p->unk0CC[8];
+        k = 0.375f; /* matching trick: dead initial value, the target keeps these loads */
+        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+            k = 0.0f;
+            speed -= 0.225f;
+        }
+        tmp = e->f4 * 2.25f;
+        if (speed < tmp) {
+            speed = tmp;
+        }
+        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.45f;
+        countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
+        btn = D_main_bss_80130B88[e->idx].button;
+        if (!(btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
+            tmp = e->f4 * 3.375f;
+            speed += 0.225f;
+            if (tmp < speed) {
+                speed = tmp;
+            }
+        }
+        tmp = e->f4 * 4.5f;
+        if (tmp < speed) {
+            speed = tmp;
+        }
+        p->unk0CC[8] = speed;
+        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
+            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        } else {
+            /* matching trick: the never-false test keeps k live so gcc does not delete the dead initial loads */
+            if (p->unk0CC || k) {
+                p->unk0CC[7] = speed;
+            } else {
+                p->unk0CC[7] = speed;
+            }
+        }
+        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
+            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        e->f4 = 1.0f;
+    }
+    updatePlayerCraftPhysics(p, dt);
+    k = 0.375f;
+    computeBootConfigScaledVec4(e->idx, k, k, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 2.25f) / (e->f4 * 2.25f) + 1.0f, dt);
+}
+#endif
+
+typedef struct {
+    s32 idx;
+    u8 pad4[4];
+    u16 h8;
+    u8 padA[2];
+    f32 target[3];
+} TieFire;
+
+typedef struct {
+    f32 x, y, z;
+} TieVec3;
 
 typedef struct {
     u8 pad0[4];
@@ -85,19 +171,117 @@ typedef struct {
     u8 pad8[0x144 - 8];
 } TieCell;
 
-extern u8 D_mission_overlay_801099BC[];
 extern TieCell D_main_bss_80138D18[];
+extern f32 D_mission_overlay_801099C4[];
+extern f32 D_mission_overlay_801099B0[];
+
+void accumulateVectorInObjectFrame(void *, void *, void *);
+void triggerTieInterceptorEffect(TieFire *, u32);
+
+void triggerTieInterceptorEffect(TieFire *e, u32 side) {
+    u32 sd = side; /* matching trick: a copy of the argument swaps the saved registers of e and side */
+    struct inner_player_struct *p;
+    Mat4x3 m; /* position, forward, up, filled by lookupHmtTextureByName */
+    f32 dir[3];
+    f32 axis[3];
+    f32 quat[4];
+    f32 angle;
+
+    p = &gPlayers[e->idx].inner;
+    /* matching trick: the call is written out in both arms so the string address goes straight into a1 */
+    if (sd & 2) {
+        lookupHmtTextureByName((void *)p->object, (u8 *)"c_d", sd & 1, m[0], NULL, 0);
+    } else {
+        lookupHmtTextureByName((void *)p->object, (u8 *)"a_b", sd & 1, m[0], NULL, 0);
+    }
+    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+        accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801099C4[(sd & 3) * 3], p);
+        if (e->h8 != 0xFFFF) {
+            dir[0] = e->target[0] - m[0][0];
+            dir[1] = e->target[1] - m[0][1];
+            dir[2] = e->target[2] - m[0][2];
+            normalize_vector(dir);
+            angle = constMinusSinfApprox(vec3Dot(m[1], dir)) * 57.295776f;
+            vec3Cross(axis, m[1], dir);
+            quatFromAxisAngleSafe(quat, axis, angle * 0.8f);
+            *(TieVec3 *)dir = *(TieVec3 *)m[1];
+            rotateVec3ByQuat(quat, dir, m[1]);
+            *(TieVec3 *)dir = *(TieVec3 *)m[2];
+            rotateVec3ByQuat(quat, dir, m[2]);
+        }
+    }
+    dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_801099B0, 1, 12.5f, p->blasterDamageMultiplier);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)&p->unk028, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
+}
+
+extern union ControllerSettings D_mission_overlay_8010BE18[4];
+void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
+
+void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
+    struct inner_player_struct *p;
+    struct player_struct *players;
+    f32 f;
+    u16 out[2];
+    s32 mode;
+    u16 found;
+    s32 target;
+
+    p = &gPlayers[e->idx].inner;
+    players = gPlayers;
+    if (players[p->unk0B8].inner.unk180.flags & 1) {
+        f = p->unk160[0];
+        if (0.0f < f) {
+            p->unk160[0] = f - dt;
+        } else if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_blasters) {
+            mode = players[e->idx].inner.fire_mode;
+            if (mode == 1) {
+                p->unk160[0] = f + p->unk160[2];
+                triggerTieInterceptorEffect(e, p->blaster_to_fire);
+                triggerTieInterceptorEffect(e, p->blaster_to_fire + 1);
+                p->blaster_to_fire ^= 2;
+            } else if (mode == 2) {
+                p->unk160[0] = (f32)((f64)f + (f64)p->unk160[2] * 1.5);
+                triggerTieInterceptorEffect(e, 0);
+                triggerTieInterceptorEffect(e, 1);
+                triggerTieInterceptorEffect(e, 2);
+                triggerTieInterceptorEffect(e, 3);
+            } else {
+                p->unk160[0] = f + p->unk160[1];
+                triggerTieInterceptorEffect(e, p->blaster_to_fire);
+                p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
+            }
+        }
+        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178, p->blaster_to_fire, out[0]);
+        }
+        if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
+            p->fire_mode++;
+            if ((s32)p->fire_mode >= 3) {
+                p->fire_mode = 0;
+            }
+            p->blaster_to_fire = 0;
+        }
+    }
+    found = findLockOnTarget(&p->posX, &e->target, e->h8, 8.0f, 0.992f, 12.5f);
+    target = found;
+    out[0] = found;
+    /* Redundant branch: both arms store the same halfword, and the target keeps it. */
+    if (target != 0xFFFF) {
+        e->h8 = found;
+    } else {
+        e->h8 = target;
+    }
+    tickCraftAnimationSlot(0, dt);
+}
+
+extern u8 D_mission_overlay_801099BC[];
 extern u32 D_mission_overlay_8010CA1C;
+void computeTieInterceptorTransform(void *, s32);
 
 void *walkMeshdef0List(char *);
-void computeTieInterceptorTransform(void *, s32);
-void computeTieInterceptorOrientation(void *, s32);
-void allocateCraftAnimationStateForSlot(void *, s32, void *);
-void *allocateAndInitCraftNpcContext(f32, f32, s32);
+
+
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void enqueueMeshTypeForCleanup(void *);
-void addNpcToVisibilityBucket(s32, void *, void *, f32);
-void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
@@ -161,7 +345,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         return 1;
     case 3:
         computeTieInterceptorTransform(state, *(s32 *)arg2);
-        computeTieInterceptorOrientation(state, *(s32 *)arg2);
+        computeTieInterceptorOrientation(state, *arg2);
         return 1;
     case 5:
         tryPlaySpatialSoundWithGates(&gPlayers[state[0]].inner, arg2);

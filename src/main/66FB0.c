@@ -9,6 +9,8 @@
 #include "main/04080.h"
 #include "main/64EA0.h"
 #include "main/6E500.h"
+#include "main/98960.h"
+#include "main/97D20.h"
 
 struct D_main_8009FCD4_type {
     u32 songId;
@@ -134,7 +136,6 @@ extern s32 D_main_bss_80139B50;
 extern s32 D_main_bss_80139B54;
 extern u8 D_main_bss_80139A80[];
 
-void parseSndFiles(s32, u16, void *, s32, s32);
 int sprintf(char *, const char *, ...);
 
 void loadSndFiles(void) {
@@ -175,7 +176,6 @@ extern Vec3f D_main_bss_80139B10;
 extern Vec3f D_main_bss_80139B58;
 extern Vec3f D_main_bss_80139B30;
 extern Vec3f D_main_bss_80139B40;
-s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
 
 void initAudioListenerFromCamera(void) {
     struct UnkListenerSource *src = D_main_bss_80138D1C;
@@ -237,7 +237,6 @@ struct UnkListenerVec {
 };
 
 extern Vec3f D_main_bss_80139B20;
-s32 setMusyX3DProperties(void *, f32 *, f32 *, f32 *, f32 *, u8);
 
 void updateAudioListenerVelocity(f32 arg0) {
     struct UnkListenerSource *src = D_main_bss_80138D1C;
@@ -272,7 +271,6 @@ void updateAudioListenerVelocity(f32 arg0) {
     setMusyX3DProperties(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B20, D_main_bss_80139B30, D_main_bss_80139B40, 0x7F);
 }
 
-void unlinkMusyXListNode(u8 *);
 
 void teardownAudioListenerNode(void) {
     unlinkMusyXListNode(D_main_bss_80139A80);

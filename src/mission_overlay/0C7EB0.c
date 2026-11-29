@@ -9,6 +9,11 @@
 #include "mission_overlay/0C7EB0.h"
 #include "mission_overlay/0F3E90.h"
 #include "mission_overlay/level_objective_handling/all_levels.h"
+#include "main/67690.h"
+#include "main/3F160.h"
+#include "main/47220.h"
+#include "main/65540.h"
+#include "mission_overlay/0F09E0.h"
 
 struct D_8010A450_type D_mission_overlay_8010A450[0x15] = {
     {lv0_initializeObjectTracking,
@@ -129,11 +134,78 @@ void calculateFriendliesSaved(void) {
     D_mission_overlay_8010A450[gCurrentLevel].calculateFriendliesSaved();
 }
 
-void checkComplexObjectives(void) {
+void checkComplexObjectives(f32 dt) {
     D_mission_overlay_8010A450[gCurrentLevel].checkComplexObjectives();
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", dealDamagetoDatItem);
+
+#if 0
+// NON_MATCHING: score 35 - regalloc: item/result swapped (target item=s0, result=s1, damage=s2); the else-branch record pointer is a separate a3 copy in the target; the damage clamp branch is laid out the same. Header note: damage is compared with slt, so it is really s32 (header says u32)
+struct DatItemDamage {
+    u16 unk0;
+    u16 unk2;
+    u16 unk4;
+    s16 unk6;
+    s32 unk8;
+};
+
+struct DatItemHealthQuery {
+    u16 unk0;
+    s16 unk2;
+    s32 unk4;
+};
+
+extern s32 D_main_bss_80137CE4;
+
+s32 dealDamagetoDatItem(u8 *name, s32 damage) {
+    u8 *item;
+    u8 *rec;
+    s32 result;
+    struct DatItemDamage dmg;
+    struct DatItemHealthQuery query;
+    struct D_80130BB8_type *npc;
+
+    result = 0;
+    item = getLevelDatItemByName((char *)name);
+    if (item != NULL) {
+        if (*(u16 *)(item + 6) != 0xFFFF) {
+            dmg.unk0 = 0xFFFF;
+            dmg.unk2 = 0xFFFF;
+            dmg.unk4 = 7;
+            if (damage <= 0xFFFF) {
+                dmg.unk6 = damage;
+            } else {
+                dmg.unk6 = -1;
+            }
+            dmg.unk8 = 0;
+            slotDispatcherIter(*(u16 *)(item + 6), 5, (UNIDENTIFIED_TYPE *)&dmg);
+            npc = getNpcContextByIndex(*(u16 *)(item + 6));
+            if (npc->unk10 != 0) {
+                result = getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(*(u16 *)(item + 6))->unk10);
+            } else {
+                query.unk0 = 0xFFFF;
+                query.unk2 = -1;
+                slotDispatcherIter(npc->unk16, 11, (UNIDENTIFIED_TYPE *)&query);
+                if (query.unk2 != -1) {
+                    result = query.unk4;
+                    return result;
+                }
+                result = *(s32 *)(item + 0x6C + D_main_bss_80137CE4 * 4);
+                return result;
+            }
+        } else {
+            rec = item;
+            result = *(s32 *)(rec + 0x6C + D_main_bss_80137CE4 * 4) - damage;
+            *(s32 *)(rec + 0x6C + D_main_bss_80137CE4 * 4) = result;
+            if (*(u16 *)rec == 0x14) {
+                datItemSetObjectiveBooleanCount(*(s32 *)(rec + 0x78), *(s32 *)(rec + 0x7C), *(s32 *)(rec + 0x70), *(s32 *)(rec + 0x74), *(s32 *)(rec + 0x80), *(s32 *)(rec + 0x84));
+            }
+        }
+    }
+    return result;
+}
+#endif
 
 enum Level getCurrentLevel(void) {
     return gCurrentLevel;
@@ -266,7 +338,6 @@ f32 getObjectiveGlobalFloat(void) {
 
 extern u32 D_mission_overlay_8010C9E0;
 extern u32 D_mission_overlay_8010CA20;
-void initSpeechPlaybackState(void);
 
 void setHudEnableBit4(void) {
     if (D_mission_overlay_8010CA20 == 0) {

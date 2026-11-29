@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 #include "game_config.h"
 #include "common_variables.h"
 
@@ -7,6 +8,7 @@
 #include "game_settings.h"
 
 #include "main/6B8B0.h"
+
 
 struct D_main_800A05D0_type D_main_800A05D0[] = {
     {0x00000000,
@@ -353,7 +355,51 @@ INCLUDE_ASM("asm/nonmatchings/main/6B8B0", intersectSegmentWithObjectSphere);
 // Looking at the assembly for this, I'm forced to wonder if it was hand-written...
 INCLUDE_ASM("asm/nonmatchings/main/6B8B0", decrypt_ns_hmt);
 
+
 INCLUDE_ASM("asm/nonmatchings/main/6B8B0", applyLevelScreenAndCameraSettings);
+
+#if 0
+// NON_MATCHING: score 27 - only the B63 special block differs: target loads gBootConfig address after the B63 test into v0 and keeps the 0x4B000 constant in a1; ours hoists the address into a1 before the test
+void applyLevelScreenAndCameraSettings(void) {
+    gBootConfig.unk2C.unk04 = D_main_800A05D0[gGameSettings.currentLevel].unk04 << 10;
+    gBootConfig.unk2C.unk0C = D_main_800A05D0[gGameSettings.currentLevel].unk06 << 10;
+    gBootConfig.unk2C.unk08 = D_main_800A05D0[gGameSettings.currentLevel].unk08 << 10;
+    gBootConfig.unk2C.unk18 = 0;
+    if (gGameSettings.unlockAndSettingsFlags[1] & 1) {
+        gBootConfig.unk10.unk2 = 0x200;
+        gBootConfig.unk10.unk4 = 0x1C0;
+        gBootConfig.unk2C.unk18 = 0x40;
+    } else {
+        gBootConfig.unk10.unk2 = 0x140;
+        gBootConfig.unk10.unk4 = 0xE0;
+        gBootConfig.unk2C.unk18 = 0;
+        if (gGameSettings.unk23 == 0) goto L_F4;
+    }
+    gBootConfig.unk10.unk6 = 0x10;
+    if (D_main_bss_80130B63 != 0) {
+        gBootConfig.unk2C.unk0C = 0x100000;
+        gBootConfig.unk2C.unk08 = 0x40000;
+        gBootConfig.unk1C.unk0C = 0x40000;
+        gBootConfig.unk2C.unk10 = 0x7D0;
+        gBootConfig.unk2C.unk12 = 0x7D0;
+        gBootConfig.unk2C.unk04 += 0x4B000;
+        return;
+    }
+L_F4:
+    if (isCraftAvailableByIdx(5) == 0) {
+        gBootConfig.unk2C.unk0C -= 0xB400;
+    }
+    gBootConfig.unk1C.unk0C = 0;
+    switch (gGameSettings.currentLevel) {
+    case 3:
+    case 6:
+    case 9:
+    case 12:
+        gBootConfig.unk1C.unk0C = 0x80000;
+        break;
+    }
+}
+#endif
 
 s32 isCraftAvailableByIdx(s32 craftId) {
     switch (craftId) {

@@ -3,14 +3,11 @@
 #include "main/5FA70.h"
 #include "main/3F160.h"
 #include "main/192E0.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/5D220.h"
+#include "main/1D000.h"
 
-f32 constMinusSinfApprox(f32);
-f32 vec3Dot(f32 *, f32 *);
-f32 vec3Length(f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-void quatFromAxisAngle(f32 *, f32 *, f32);
-void quatMultiply(f32 *, f32 *, f32 *);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -63,9 +60,7 @@ void levelOrientationToReferenceAxis(f32 *p, f32 dt) {
     p[3] = p[3] + (p[12] * dt);
 }
 
-typedef struct {
-    f32 v[3];
-} TrailVec3;
+typedef AimConeVec3 TrailVec3;
 
 typedef struct {
     u8 pad0[4];
@@ -83,18 +78,6 @@ typedef struct {
 typedef struct {
     u8 b[5];
 } TrailTargetTypes;
-
-typedef struct {
-    TrailVec3 pos;           /* 0x00 */
-    TrailVec3 dir;           /* 0x0C */
-    f32 range;               /* 0x18 */
-    f32 width;               /* 0x1C */
-    f32 minRange;            /* 0x20 */
-    TrailTargetTypes *types; /* 0x24 */
-    u16 self;                /* 0x28 */
-    s8 one;                  /* 0x2A */
-    u16 hits[32];            /* 0x2C: acquireNpcTargetsInAimCone writes up to 32 ids */
-} TrailAimQuery;
 
 typedef struct {
     s16 cmd;
@@ -116,12 +99,10 @@ typedef struct {
 
 typedef struct {
     TrailTargetTypes types;
-    TrailAimQuery aim;
+    struct UnkAimCone aim;
 } TrailTargetQuery;
 
-extern s32 acquireNpcTargetsInAimCone(TrailAimQuery *);
-extern s32 dispatchCueByCategory(s32, u16, TrailCue *, void *, s32, f32, f32);
-extern u8 D_main_8009ED60[];
+extern f32 D_main_8009ED60[4];
 
 static const TrailTargetTypes kTrailTargetTypes = { { 0x1F, 5, 6, 7, 0xFF } };
 
@@ -137,21 +118,22 @@ static inline s32 findTrailPuffTargets(TrailPuffObj *obj, u16 *hits, TrailTarget
         query->aim.pos.v[2] = src[2];
     }
     query->aim.dir = obj->dir;
-    query->aim.range = 35.0f;
-    query->aim.width = 35.0f;
+    query->aim.angleDeg = 35.0f;
+    query->aim.maxRange = 35.0f;
     query->aim.minRange = 0.0f;
-    query->aim.types = &query->types;
+    query->aim.slotTypes = query->types.b;
     query->aim.self = 0xFFFF;
-    query->aim.one = 1;
+    query->aim.skipFlagged = 1;
     n = acquireNpcTargetsInAimCone(&query->aim);
     if (n > 0) {
-        TrailAimQuery *aim = &query->aim;
+        struct UnkAimCone *aim = &query->aim;
 
+        /* repeat the hits to fill all 7 entries */
         for (i = 0; n < 7; i++, n++) {
-            aim->hits[n] = aim->hits[i];
+            aim->ids[n] = aim->ids[i];
         }
     }
-    zmemcpy((u8 *)hits, (u8 *)query->aim.hits, 0xE);
+    zmemcpy((u8 *)hits, (u8 *)query->aim.ids, 0xE);
     return n;
 }
 
@@ -196,7 +178,7 @@ s32 emitTrailPuffAndCue(TrailPuffObj *arg0) {
             rotateVec3ByQuat(u.emit.q2, arg0->up.v, cue.up.v);
             cue.fwd = cue.dir;
         }
-        slot = dispatchCueByCategory(0xA, arg0->cue, &cue, D_main_8009ED60 + 4, 0, arg0->vol, 1.0f);
+        slot = dispatchCueByCategory(0xA, arg0->cue, cue.pos.v, &D_main_8009ED60[1], 0, arg0->vol, 1.0f);
         if (arg0->active != 0) {
             u.emit.cmd.cmd = 0;
             u.emit.cmd.arg = hits[i];

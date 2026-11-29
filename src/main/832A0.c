@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/832A0.h"
+#include "main/1D000.h"
 
 struct UnkAnimKeyState {
     s32 unk0;
@@ -429,8 +430,6 @@ struct UnkAnimKeyFull {
     s16 (*piv)[3];
 };
 
-void quatToRotationMatrix(Vec4f, Mat4x3);
-void slerpQuaternions(Vec4f, Vec4f, f32, Vec4f);
 extern const f32 D_main_8003DB24;
 extern const f32 D_main_8003DB28;
 extern f32 D_main_8003DB2C;

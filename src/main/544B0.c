@@ -8,6 +8,8 @@
 #include "main/bss_80130BD0.h"
 #include "textures.h"
 #include "main/1D000.h"
+#include "main/04030.h"
+#include "main/1EE30.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -16,7 +18,9 @@ struct OverlayFaceMesh {
 };
 
 struct OverlayMeshModel {
-    u8 pad00[0x20];
+    u8 pad00[0xC];
+    u32 flags;                    /* 0x0C */
+    u8 pad10[0x10];
     struct OverlayFaceMesh *mesh; /* 0x20 */
     s16 (*positions)[4];          /* 0x24 */
     s16 (*normals)[4];            /* 0x28 */
@@ -93,12 +97,223 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
     }
 }
 
+struct ListSpacingEntry {
+    u8 unk00[0x4];
+    s16 unk04;
+    u8 unk06[0x2];
+};
+
+struct AnimTexState {
+    u16 unk00;
+    s16 unk02;
+    f32 *unk04;
+    struct OverlayMeshModel **unk08;
+    struct OverlayMeshModel **unk0C;
+    struct OverlayMeshModel **unk10;
+    struct OverlayMeshModel **unk14;
+    struct OverlayMeshModel **unk18;
+    struct ListSpacingEntry *unk1C;
+    struct ListSpacingEntry *unk20;
+    s16 unk24[2];
+    u8 pad28[4];
+    f32 unk2C;
+    f32 unk30;
+};
+
+extern u8 D_main_bss_80130B3A;
+extern u32 D_main_bss_8013889C;
+
+void dispatchOverlaySetupByParentAssetName(s32, struct AnimTexState *, u16);
+void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
+
 INCLUDE_ASM("asm/nonmatchings/main/544B0", dispatchOverlaySetupByParentAssetName);
 
-INCLUDE_ASM("asm/nonmatchings/main/544B0", updateAnimatedTextureStreaming);
+#if 0
+// NON_MATCHING: score 7 - only s1/s2 swapped: target keeps the loop counter i in s2 and the 2*i walker for the 0x24 shorts in s1, mine the reverse (tried s16/u8/u32 i, pointer walkers, loop shapes, moving the store)
+void *findModelChildNodeByName(void *, char *);
+void setMaterialFlagByIdInMeshTree(void *, u16, u16);
+extern u16 D_main_bss_80137C70;
 
-void dispatchOverlaySetupByParentAssetName(s32, void *, u16);
-void updateAnimatedTextureStreaming(u16 *, f32 *, f32);
+void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self, u16 unused) {
+    s32 i;
+    char **namep = (char **)model;
+    char *name = *namep;
+    s16 type;
+    char buf[16];
+
+    if (rs_strcmp((u8 *)name, (u8 *)"awing") != 0) {
+        if (rs_strcmp((u8 *)name, (u8 *)"vwing") != 0) {
+            if (rs_strcmp((u8 *)name, (u8 *)"xwing") != 0) {
+                if (rs_strcmp((u8 *)name, (u8 *)"ywing") != 0) {
+                    if (rs_strcmp((u8 *)name, (u8 *)"snowspeeder") != 0) {
+                        if (rs_strcmp((u8 *)name, (u8 *)"falcon") != 0) {
+                            if (rs_strcmp((u8 *)name, (u8 *)"tie_inter") != 0) {
+                                if (rs_strcmp((u8 *)name, (u8 *)"koelsch") != 0) {
+                                    if (rs_strcmp((u8 *)name, (u8 *)"t16") == 0) {
+                                        type = 7;
+                                    } else {
+                                        type = -1;
+                                    }
+                                } else {
+                                    type = 8;
+                                }
+                            } else {
+                                type = 6;
+                            }
+                        } else {
+                            type = 5;
+                        }
+                    } else {
+                        type = 4;
+                    }
+                } else {
+                    type = 3;
+                }
+            } else {
+                type = 2;
+            }
+        } else {
+            type = 1;
+        }
+    } else {
+        type = 0;
+    }
+    self->unk02 = type;
+    if (type < 0) {
+        return;
+    }
+    self->unk04 = (f32 *)model;
+    self->unk08 = findModelChildNodeByName((void *)model, "wnd_a");
+    if (self->unk08 != NULL) {
+        (*self->unk08)->flags &= ~8;
+        setMaterialFlagByIdInMeshTree(*self->unk08, 0xFFFF, D_main_bss_80137C70);
+    }
+    self->unk0C = NULL;
+    self->unk10 = NULL;
+    i = 0;
+    do {
+        (&self->unk1C)[i] = rs_malloc(0x80, 0);
+        sprintf(buf, "eng_%c", i + 'a');
+        (&self->unk14)[i] = findModelChildNodeByName((void *)model, buf);
+        if ((&self->unk14)[i] != NULL) {
+            (*(&self->unk14)[i])->flags &= ~8;
+            zmemcpy((u8 *)(&self->unk1C)[i], (u8 *)(*(&self->unk14)[i])->positions, 0x80);
+        }
+        self->unk24[i] = 0;
+        i++;
+    } while (i < 2);
+    switch (self->unk02) {
+    case 0:
+        self->unk2C = 3.0f;
+        self->unk30 = 5.625f;
+        break;
+    case 1:
+        self->unk2C = 3.0f;
+        self->unk30 = 4.5f;
+        break;
+    case 2:
+        self->unk2C = 1.875f;
+        self->unk30 = 3.75f;
+        break;
+    case 3:
+        self->unk2C = 2.25f;
+        self->unk30 = 3.375f;
+        break;
+    case 4:
+        self->unk2C = 2.625f;
+        self->unk30 = 3.5625f;
+        break;
+    case 5:
+        self->unk2C = 2.25f;
+        self->unk30 = 5.625f;
+        break;
+    case 6:
+        self->unk2C = 2.625f;
+        self->unk30 = 4.5f;
+        break;
+    case 8:
+        self->unk0C = findModelChildNodeByName((void *)model, "crm_a");
+        if (self->unk0C != NULL) {
+            (*self->unk0C)->flags &= ~8;
+        }
+        self->unk10 = findModelChildNodeByName((void *)model, "crm_b");
+        if (self->unk10 != NULL) {
+            (*self->unk10)->flags &= ~8;
+        }
+        /* fallthrough */
+    case 7:
+        self->unk2C = 2.25f;
+        self->unk30 = 6.0f;
+        break;
+    }
+}
+#endif
+
+
+void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 speed) {
+    f32 t;
+    u16 frames;
+    struct Struct3f v;
+    struct ListSpacingEntry *src;
+    struct ListSpacingEntry *p;
+    struct ListSpacingEntry *dst;
+    u16 value;
+    s32 modulus;
+
+    t = (speed + 0.5 - self->unk2C) / (self->unk30 - self->unk2C);
+    if (t < 0.0f) {
+        t = 0.0f;
+    }
+    frames = (u32)(t * 1024.0f + 1.0f);
+    if (self->unk08 != NULL) {
+        trackResourceListWithMappingTables(*self->unk08, self->unk04 + 10, eye);
+    }
+    if (self->unk0C != NULL) {
+        if (D_main_bss_80130B3A != 0) {
+            v.x = eye[0] - self->unk04[19];
+            v.y = eye[1] - self->unk04[20];
+            v.z = eye[2] - self->unk04[21];
+            v.x = self->unk04[19] + v.x * 0.7f;
+            v.y = self->unk04[20] + v.y * 0.7f;
+            v.z = self->unk04[21] + v.z * 0.7f;
+        } else {
+            v = *(struct Struct3f *)eye;
+        }
+        trackResourceListWithMappingTables(*self->unk0C, self->unk04 + 10, (f32 *)&v);
+        if (self->unk10 != NULL) {
+            trackResourceListWithMappingTables(*self->unk10, self->unk04 + 10, (f32 *)&v);
+        }
+    }
+    if (D_main_bss_8013889C & 1) {
+        if (self->unk14 != NULL) {
+            src = self->unk1C;
+            modulus = frames;
+            p = src;
+            value = src->unk04;
+            dst = (struct ListSpacingEntry *)(*self->unk14)->positions;
+            do {
+                p++;
+                dst->unk04 = value - (s16)rand() % modulus;
+                value = p->unk04;
+                dst++;
+            } while (p->unk04 - src->unk04 < 0x10);
+        }
+    } else {
+        if (self->unk18 != NULL) {
+            src = self->unk20;
+            modulus = frames;
+            p = src;
+            value = src->unk04;
+            dst = (struct ListSpacingEntry *)(*self->unk18)->positions;
+            do {
+                p++;
+                dst->unk04 = value - (s16)rand() % modulus;
+                value = p->unk04;
+                dst++;
+            } while (p->unk04 - src->unk04 < 0x10);
+        }
+    }
+}
 
 extern char D_main_8009EBD0[];
 extern u8 *D_main_bss_80138D1C;
@@ -123,7 +338,7 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
             destroyNpcSlotByIndex(self->unk16);
             return 1;
         }
-        dispatchOverlaySetupByParentAssetName((s32)model, data, *data);
+        dispatchOverlaySetupByParentAssetName((s32)model, (struct AnimTexState *)data, *data);
         *(char **)(model + 4) = D_main_8009EBD0;
         popNpcSlotFromTail(D_main_bss_80139594, self);
         return 1;
@@ -141,7 +356,7 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
             eye[0] = *(f32 *)(D_main_bss_80138D1C + 0x4C);
             eye[1] = *(f32 *)(D_main_bss_80138D1C + 0x50);
             eye[2] = *(f32 *)(D_main_bss_80138D1C + 0x54);
-            updateAnimatedTextureStreaming(data, eye, len);
+            updateAnimatedTextureStreaming((struct AnimTexState *)data, eye, len);
         }
         return 1;
     }
@@ -149,7 +364,6 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
 }
 
 extern u16 D_main_bss_80137C70;
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 
 u16 load_full_header_image(char *name) {
     struct material_entry mat;
@@ -178,18 +392,10 @@ void *allocAndSetupModelInstance(s32 arg0) {
     void *inst = rs_malloc(0x34, 0);
 
     if (inst != NULL) {
-        dispatchOverlaySetupByParentAssetName(arg0, inst, 0xFFFF);
+        dispatchOverlaySetupByParentAssetName(arg0, (struct AnimTexState *)inst, 0xFFFF);
     }
     return inst;
 }
-
-struct ListSpacingEntry {
-    u8 unk00[0x4];
-    s16 unk04;
-    u8 unk06[0x2];
-};
-
-s32 rand(void);
 
 void randomizeListEntrySpacing(struct ListSpacingEntry *entries, struct ListSpacingEntry *src, u16 range) {
     u16 value = src->unk04;

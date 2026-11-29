@@ -63,25 +63,17 @@ s32 allocateNpcSlot(struct D_80130BB8_type *arg0) {
     }
     return tail;
 }
+INCLUDE_ASM("asm/nonmatchings/main/3F160", popNpcSlotFromTail);
 
 #if 0
+// NON_MATCHING: score 11 - same 83 insns; first beqz a1 targets the second null test (nop delay slot, target threads it to the join with move t2,zero) and a2/a3 swapped (slot tail hi vs 0xFFFF)
 u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
-    u16 tail;
-    u16 var_v1;
     u8 var_t2;
-    s32 blah;
+    u16 var_v1;
+    u16 tail;
 
-    struct D_80130BB8_type *new_var;
-
-    var_t2 = 0;
-    if (arg1 != NULL) {
-        if (arg1->unk1B >= 0x10) return 0xFFFF;
-        if (arg1) {
-            var_t2 = arg1->unk19;
-        } else {
-            var_t2 = 0;
-        }
-    }
+    if (arg1 != NULL && arg1->unk1B >= 0x10) return 0xFFFF;
+    var_t2 = arg1 ? arg1->unk19 : 0;
     tail = gNpcSlotListTail;
     if (tail == 0xFFFF) return 0xFFFF;
     gNpcSlotListTail = gNpcSlotList[tail].next_idx;
@@ -105,8 +97,6 @@ u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     }
     return tail;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/3F160", popNpcSlotFromTail);
 #endif
 
 void unregisterAndFreeNpcSlot(u16 arg0, struct D_80130BB8_type *arg1) {

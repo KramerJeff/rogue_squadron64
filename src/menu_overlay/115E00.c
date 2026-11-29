@@ -25,6 +25,14 @@
 #include "menu_overlay/115E00.h"
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/12CA40.h"
+#include "main/04030.h"
+#include "menu_overlay/132FA0.h"
+#include "main/56F50.h"
+#include "main/08510.h"
+#include "main/97D20.h"
+#include "main/94F50.h"
+#include "main/66FB0.h"
+#include "main/47220.h"
 
 // Interim BSS externs
 extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
@@ -75,11 +83,7 @@ struct xy_offset bridgeShipBlueprintScreenPositions[8][8] = {
 u32 data_pad_115E00 = 0x27C30020;
 
 // Local externs / prototypes for functions decompiled below
-u8 isStructUninitialized(void *);
 u32 getControllerNewButtonsPressed(u8);
-u8 isAnimInstanceActive(void *);
-void markStructInitializedOnce(void *);
-void startPlayerSlotAnimationChannel(void *, char *);
 void playExitSoundAndToggleScreenMeshes(void);
 extern u8 D_menu_overlay_800CDABB;
 extern u8 D_menu_overlay_800CDABC;
@@ -99,9 +103,7 @@ extern u8 bridgeMenuDesiredLevel;
 extern u8 D_menu_overlay_800CDABF;
 extern f32 D_menu_overlay_800CDB0C;
 extern void *D_menu_overlay_800CDFB0;
-void *mallocVoiceLineStruct(void *, f32, s32);
 void setVoiceLineLoopFlag(void *);
-u8 startPlayerSlotAnimationChannelLooping(void *, f32);
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -137,7 +139,6 @@ extern f32 D_menu_overlay_800CDB14;
 extern void *D_menu_overlay_800CDFA4;
 extern f32 D_menu_overlay_800CE6A4;
 extern u8 bridgeMenuPreviousLevel;
-void advancePlayerAnimationPhase(void *, f32, f32);
 void setupCameraMatrices(void *);
 void handleCraftSelectInput(void);
 void runScriptedCraftCinematicEvent(f32);
@@ -211,21 +212,8 @@ extern struct ui_element *D_menu_overlay_800CDD78;
 extern struct ui_element D_menu_overlay_800CDD80;
 extern u32 D_menu_overlay_800CDAD0;
 extern f32 D_menu_overlay_800CDB18;
-s32 findAudioChannelById(s32);
-s32 playSongById(s32, s32, s32, s32);
-s32 setRenderStateFlagByteOne(s32);
-s32 setRenderStateFlagByteTwo(s32);
-s32 setRenderStateFlagByteThree(s32);
-void *loadDatFile(char *);
-void *getDatItemByName(void *, char *);
-void initNpcBookkeepingTables(void);
-void load_hmt_and_hob(char *, Vec3f, u32, u32);
 char *extractTextBeforeFmtChar(char *);
 struct MeshListObj *walkMeshdef0List(char *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
-void *startPlayerSlotAnimationChannelExt(u16, char *, u16, u16, s16, s16);
-void *initPlayerSlotAnimationChannelFull(u16, s8, u16, s16, s16, s16, f32);
-struct some_texture_context *buildScaledFormatTextElement(s32, s32, s16, s16, u32, s32);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
 #define gBridgeScenes ((struct BridgeSceneEntry *) &D_menu_overlay_800CDCF0)
@@ -373,7 +361,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     setPlayerSlotEntryRGB(6, 0, &bridgeGreenColor);
     D_menu_overlay_800CDFAC = initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
-    D_menu_overlay_800CDD70 = buildScaledFormatTextElement((s32) buf, 2, 0x40, 0x14, 4, (s32) D_main_bss_80138920);
+    D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, D_main_bss_80138920);
     elem = getStructField0xC(D_menu_overlay_800CDD70);
     copy = &D_menu_overlay_800CDD80;
     D_menu_overlay_800CDD74 = elem;
@@ -438,7 +426,7 @@ s32 tickCraftSelectScreen(void) {
     drawFrameProfilerBars();
     submitGfxFrame();
     handleLevelSelectStartConfirm();
-    if ((u8) accumulateShipThrottleCharge(D_menu_overlay_800CDCDC, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
+    if (accumulateShipThrottleCharge(D_menu_overlay_800CDCDC, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
         ret = 0xFFFFFE;
         if (D_menu_overlay_800CDACC != 0xFFFFFE) {
             ret = D_menu_overlay_800CDACC;
@@ -466,11 +454,7 @@ extern f32 D_menu_overlay_800CDB00;
 extern f32 D_menu_overlay_800CDB08;
 extern f32 bridgeDisplayFlickerTimer;
 extern f32 bridgeRotationAngle;
-u8 enqueueFormatMessage(struct some_texture_context *, char *);
-s32 pollServiceMessageByte(u8 *);
 void releaseSceneObjectMeshTree(void *);
-void startPlayerSlotAnimationChannelFlagged(void *, char *, s8);
-void queueAudioVoiceCmd(s32, s32, s32, s32);
 f32 sinf(f32);
 
 void handleCraftSelectInput(void) {
@@ -499,7 +483,7 @@ void handleCraftSelectInput(void) {
             D_menu_overlay_800CDAF0 = 1.0f - quadraticEaseInOut(D_menu_overlay_800CDB00);
             if (D_menu_overlay_800CDB00 >= 1.0f) {
                 if (D_menu_overlay_800CDAB9 == 1) {
-                    if (!(u8) isPlayerShipActive()) {
+                    if (!isPlayerShipActive()) {
                         playExitSoundAndToggleScreenMeshes();
                     }
                     bridgeMenuState = 4;
@@ -700,7 +684,6 @@ void handleCraftSelectInput(void) {
 }
 
 f32 sinf(f32);
-u16 rand(void);
 extern f32 D_menu_overlay_800CDAF0;
 extern f32 D_menu_overlay_800CDB18;
 extern f32 bridgeRotationAngle;
@@ -726,7 +709,7 @@ void spawnOrientedEffectWithEasedSpin(void) {
     Vec3f axis;
     Vec4f quat;
     u8 i;
-    Vec3f *pbase;
+    u32 pbase;
     f32 *src;
 
     initVec4TripletFromArgs(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(D_menu_overlay_800CDAF0) * 11.0f + 1.0f, 4.0f, 8.0f);
@@ -747,11 +730,14 @@ void spawnOrientedEffectWithEasedSpin(void) {
         HOB_LIST_PUSH(&bridgeBlueLightHobs[i]);
     }
 
-    for (i = 4, pbase = positions - 4; i < 7; i++) {
+    /* The target hoists the address of positions[-4] as a loop invariant and adds i * 12 for the negation
+     * (positions[i - 4] does not match). It is kept as an integer address so that no pointer outside the
+     * array is ever formed; the pointer made from it is always &positions[i - 4]. Assumes 32-bit pointers. */
+    for (i = 4, pbase = (u32) positions - 4 * sizeof(Vec3f); i < 7; i++) {
         initVec4TripletFromArgs(bridgeBlueLightHobs[i].mini_meshdef0.mtx, D_menu_overlay_800CDAF0 * 8.0f + 0.1f,
                                 D_menu_overlay_800CDAF0 * 8.0f + 0.1f, D_menu_overlay_800CDAF0 * 8.0f + 0.1f);
         composeRotationMatrixSlot1(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
-        src = pbase[i];
+        src = (f32 *) (pbase + i * sizeof(Vec3f));
         dir[0] = -src[0];
         dir[1] = -src[1];
         dir[2] = -src[2];
@@ -788,7 +774,7 @@ void handleLevelSelectStartConfirm(void) {
             bridgeMenuState = 2;
             D_menu_overlay_800CDAC7 = 0;
             D_menu_overlay_800CE6A8 = 1.0f;
-        } else if (!(u8) isPlayerShipActive()) {
+        } else if (!isPlayerShipActive()) {
             playExitSoundAndToggleScreenMeshes();
             bridgeMenuState = 4;
             bridgeTransitionState = 0;
@@ -1101,9 +1087,6 @@ void setupPlayerCraftDisplayAnim(void) {
     }
 }
 
-struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(void *);
-struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(void *);
-u16 findCharEntryAltValueByKey(u16, s32);
 extern u32 D_menu_overlay_800CDAD0;
 
 /* Expanded twice. Matching artifacts: block-scoped locals per copy, and a statement expression for the second pulse. */
@@ -1170,7 +1153,6 @@ void drainAudioAndFinalizeSpeechBuffer(void) {
 }
 
 extern void *D_menu_overlay_800CDFB0;
-u8 tickMultiPartVoiceLine(void *, f32);
 
 void tickTimedScreenFadeFloat(f32 arg0) {
     if (D_menu_overlay_800CDFB0 != NULL) {
@@ -1183,12 +1165,9 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
 extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
-void queueAudioVoiceCmd(s32, s32, s32, s32);
 void setVoiceLineLoopFlag(void *);
-void applyFlagsToMeshTreeOrList(void *, void *, u32, u32);
 void releaseSceneObjectMeshTree(void *);
 s32 beginSceneRenderFrame(s32);
-void updateTextOverlayLookupEntry(struct some_ui_list_root *, u8 *, f32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
     queueAudioVoiceCmd(0, 400, D_menu_overlay_800CDCE0, 1);

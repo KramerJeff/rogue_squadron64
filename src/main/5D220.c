@@ -8,8 +8,15 @@
 #include "main/3F160.h"
 #include "PR/os.h"
 #include "main/1D000.h"
+#include "main/6C310.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/08120.h"
+#include "main/61290.h"
+#include "mission_overlay/0EDD50.h"
+#include "main/68990.h"
+#include "main/4A300.h"
 
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 
 u8 D_main_8009ECF0[] = {
@@ -91,11 +98,6 @@ struct CueTracker {
 
 void transformMeshPartIntoWorld(u32, f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
-f32 constMinusSinfApprox(f32);
-f32 vec3Length(f32 *);
-f32 vec3Dot(f32 *, f32 *);
-void quatFromAxisAngleSafe(f32 *, f32 *, f32);
-void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
 
 void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
@@ -312,17 +314,9 @@ extern u16 D_main_bss_80139568;
 extern u16 D_80139568_arr[] __asm__("D_main_bss_80139568");
 extern u16 D_80139738_arr[] __asm__("D_main_bss_80139738");
 extern u8 D_main_bss_80138058[];
-void rs_memset(void *, u8, u32);
-void spawnScaledOrientedEffectTriple(f32 *, f32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
-void spawnWaterSprayDebrisAndBurst(f32 *, f32, f32, f32, f32, f32);
-u16 popNpcSlotFromTail(u16, struct D_80130BB8_type *);
-void destroyNpcSlotByIndex(u16);
 void *rs_malloc(u32, u16);
 extern u8 D_main_bss_80130B39;
-u16 getPlayerField2(s32);
-s32 slotDispatcherIter(u16, s32, void *);
 
 static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4) {
     struct findActiveNpcInSlotChain_arg1 iter;
@@ -540,7 +534,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
 
 struct CueSpawnTmpl {
     f32 scale[3]; /* 0x00 */
-    s32 unk0C;    /* 0x0C */
+    f32 *frame;   /* 0x0C: position and orientation of the cue */
     f32 unk10;    /* 0x10 */
     s32 type;     /* 0x14 */
     u16 owner;    /* 0x18 */
@@ -551,15 +545,13 @@ struct CueSpawnTmpl {
 extern u8 D_main_bss_80130B39;
 extern s32 D_main_bss_80137CE4;
 extern void *D_main_bss_8013961C;
-u16 getPlayerField2(s32);
-void func_mission_overlay_800EFD6C(s32);
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *, u16, void *);
 s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 #define CUE_TBL(n) (((u16 *)D_main_bss_8013961C)[D_main_bss_80137CE4 + (n)])
 
-u16 dispatchCueByCategory(s32 arg0, u16 arg1, s32 arg2, f32 *arg3, s32 arg4, f32 arg5, f32 arg6) {
+s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f32 arg5, f32 arg6) {
     struct CueSpawnTmpl tmpl;
     npc_update handler;
     u16 ret;
@@ -569,7 +561,7 @@ u16 dispatchCueByCategory(s32 arg0, u16 arg1, s32 arg2, f32 *arg3, s32 arg4, f32
         missionStats.shots_fired++;
     }
     tmpl.unk10 = arg5;
-    tmpl.unk0C = arg2;
+    tmpl.frame = arg2;
     tmpl.type = arg0;
     tmpl.owner = arg1;
     tmpl.unk1A = arg4;
@@ -684,9 +676,6 @@ extern u8 D_main_bss_80139734[4];
 extern u8 D_main_bss_80139730;
 extern u8 D_main_bss_8013973A;
 extern f32 D_main_bss_8013973C;
-void load_hmt_and_hob(char *, f32 *, u32, u32);
-struct object_entry *getHobObjectByName(u8 *);
-void loadExplosionTextures(void);
 void *rs_malloc(u32, u16);
 s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
 s32 teardownAssetDma(OSId, void *);
@@ -801,7 +790,6 @@ struct UnkByteDebrisTemplate {
     f32 unk1C;
 };
 
-s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnByteAnimDebrisDefault(f32 *arg0) {
     struct UnkByteDebrisTemplate tmpl;

@@ -2,6 +2,7 @@
 
 #include "main/bss_801128E0.h"
 #include "main/1A410.h"
+#include "main/08510.h"
 
 // Interim Data externs
 // These may not be placed correctly in this file, they may belong in 08510.c instead
@@ -68,7 +69,6 @@ extern RsOSTask gspTask;
 extern u8 rspbootTextStart[];
 extern u8 findModelAnimKeyframeByPhase[];
 void clearFrameReadyFlag(void);
-void computeFrameDeltaTime(void);
 u32 getTimeSinceLastFrame(void);
 void emitCombinerStateAndPatch(u32 arg0, u8 arg1);
 

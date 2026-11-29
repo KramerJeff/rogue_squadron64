@@ -1,4 +1,5 @@
 #include "common.h"
+#include "player.h"
 
 #include "main/6C310.h"
 #include "mission_overlay/0C4DB0.h"
@@ -8,7 +9,10 @@
 #include "main/bss_80139020.h"
 #include "rs_math.h"
 #include "main/1D000.h"
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
+#include "mission_overlay/0FCA20.h"
+#include "main/47220.h"
+#include "main/08510.h"
+#include "main/1EE30.h"
 
 // Interim BSS externs
 extern struct Radar *gRadar;
@@ -47,8 +51,6 @@ struct UnkRegisteredObject {
 extern struct UnkRegisteredObject *D_mission_overlay_8010C000[];
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-f32 atan2Approx(f32, f32);
-void *getNpcContextField8(u16);
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct RadarFaceView {
@@ -183,12 +185,8 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
 extern u32 D_mission_overlay_8010CA1C;
 extern s32 gCurrentLevel;
 void *rs_malloc(u32, u16);
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 u16 loadAndRelocateAsset(char *, char *, u32);
-s32 clearStructPair2C30(struct meshdef1 *);
 void *findNamedEntryInCurrentObject(char *);
-void initVec4TripletFromArgs(Mat4x3, f32, f32, f32);
-void addVec3At0x24(Mat4x3, f32, f32, f32);
 char *strcpy(char *, const char *);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", initializeRadar);
@@ -612,8 +610,6 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
     }
 }
 
-f32 sinfApprox(f32);
-f32 floatModulo(f32, f32);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", renderRadarSweep);
 
@@ -725,11 +721,8 @@ struct RadarCamRef {
 };
 
 extern struct RadarCamRef *D_main_bss_80138D1C;
-extern u16 D_main_bss_80137F3C;
 extern f32 D_mission_overlay_8010BFDC;
-f32 *getPlayerCraftRecordByIdx(s32);
 f32 getConfigFloatValue(void);
-u8 isHudSecondaryWeaponActive(void);
 u8 getHudSecondaryWeponCount(void);
 void copyCurrentObjectMatrix(struct RadarMat43 *);
 void updateCraftSelectAnimState(struct Radar *, f32 *, f32, f32, f32);
@@ -782,7 +775,7 @@ void renderRadarMinimap(struct Radar *radar) {
     } else {
         copyCurrentObjectMatrix((struct RadarMat43 *)radar->radarmeshdef0.mtx);
         radar->radarmeshdef1.vertex_pointers[0] = radar->cockpitOctagonCorners;
-        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(D_main_bss_80137F3C & 0x100) &&
+        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(D_main_bss_80137F3C.flags & 0x100) &&
             getConfigFloatValue() == 0.0f && (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount())) {
             alpha = 1.0f;
         } else {
@@ -815,7 +808,6 @@ void resetCraftSelectionCounter(void) {
     D_mission_overlay_8010C080 = 0;
 }
 
-void *getLevelDatItemByName(char *);
 
 void registerObjectAndResolveDatItem(struct UnkRegisteredObject *arg0) {
     void *item;

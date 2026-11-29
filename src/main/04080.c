@@ -613,7 +613,7 @@ extern u8 D_B0144380[];
 s32 initRsMallocHeap(void *, s32);
 void mainEventQueueWorker(OSId *);
 
-u8 initDmaSlots(s32 arg0) {
+u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
     s32 i;
 
     dmaSlotMaxTxStepSize = 0x4000;

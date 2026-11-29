@@ -4,6 +4,10 @@
 #include "level_objectives.h"
 #include "main/3F160.h"
 #include "main/47220.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/65540.h"
+#include "mission_overlay/0F0980.h"
+#include "main/bss_80139020.h"
 
 typedef struct {
     u8 pad0[2];
@@ -55,15 +59,6 @@ typedef struct {
     s32 *spawned;
 } DatSpawnParams;
 
-extern u16 D_main_bss_80139574[];
-void parseDatItemCommon(DatSpawnItem *, void *);
-void copyRandomPipeDelimitedField(char *, char *);
-s32 copyPipeDelimitedField(char *, s32, char *);
-void *getLevelDatItemByName(char *);
-u8 isPointInsideTriggerVolume(void *, f32);
-void spawnDatStructureNpcByType(DatSpawnParams *);
-void dispatchSlotAction5IfActive(struct D_80130BB8_type *, void *);
-
 s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
     char buf[0x100];
     DatSpawnParams p;
@@ -83,7 +78,7 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
         c->f10 = c->f14 = c->f18 = 0.0f;
         c->f28 = c->f2C = c->f30 = 0.0f;
         npc->unk08 = (void *)&c->f4;
-        popNpcSlotFromTail(D_main_bss_80139574[0], npc);
+        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
         c->outOfRange = 0;
         c->timer = 0.0f;
         break;

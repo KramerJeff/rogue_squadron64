@@ -15,6 +15,7 @@
 #include "mission_overlay/0B4EC0.h"
 #include "mission_overlay/0FAE50.h"
 #include "mission_overlay/0FCA20.h"
+#include "main/56F50.h"
 
 static struct hud_struct D_mission_overlay_8010CA30[2];
 
@@ -190,7 +191,6 @@ struct HudModelPoint {
 
 struct D_main_bss_801394E8_type;
 extern u8 D_main_bss_80138058[];
-s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *, char *, s32, f32 *, Mat4x3, s32);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
 s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_main_bss_801394E8_type *model) {
@@ -335,7 +335,7 @@ s32 getActiveHudInstanceTargetPosition(struct UnkHudVec3Words *arg0) {
     return 0;
 }
 
-s32 isHudSecondaryWeaponActive(void) {
+u8 isHudSecondaryWeaponActive(void) {
     s32 var_a0;
 
     var_a0 = 0;

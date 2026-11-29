@@ -8,6 +8,7 @@
 #include "main/56F50.h"
 #include "main/5A750.h"
 #include "textures.h"
+#include "main/1EE30.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -97,9 +98,7 @@ s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
 u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 s32 teardownAssetDma(OSId, void *);
 void decrypt_ns_hmt(u8 *, s32, u32);
-u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u8);
 void downscaleImageHalfResBoxFilter(struct texture_entry *);
-void processMeshdef1ForLod(struct meshdef1 *, s32, s32);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
 extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
@@ -107,7 +106,7 @@ extern s16 D_main_bss_8013805C;
 extern u32 D_main_bss_80130B68;
 extern u32 D_main_bss_8013889C;
 
-void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
+void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
     struct HobFile *hob;
     struct HobFile *orig;
@@ -220,9 +219,9 @@ void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
             hob->objects[i].ashort = 1;
             hob->objects[i].bshort = 0;
             *(u32 *)&hob->objects[i].afloat_list[0] = D_main_bss_8013889C;
-            hob->objects[i].unknown_offsets[0] = hob->objects[i].unknown_offsets[0] + (u32)base;
-            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].unknown_offsets[1] + (u32)base);
-            hob->objects[i].unknown_offsets[1] = (u32)excl;
+            hob->objects[i].offs.hdr.unknown_offsets[0] = hob->objects[i].offs.hdr.unknown_offsets[0] + (u32)base;
+            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].offs.hdr.unknown_offsets[1] + (u32)base);
+            hob->objects[i].offs.hdr.unknown_offsets[1] = (u32)excl;
             if (excl->mesh != NULL) {
                 struct UnkMeshExcludeEntry *e = excl;
                 do {
@@ -230,7 +229,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
                     e++;
                 } while (e->mesh != NULL);
             }
-            hob->objects[i].unknown_offsets[2] = hob->objects[i].unknown_offsets[2] + (u32)base;
+            hob->objects[i].offs.hdr.unknown_offsets[2] = hob->objects[i].offs.hdr.unknown_offsets[2] + (u32)base;
             hob->objects[i].header_end_offset = hob->objects[i].header_end_offset + (u32)base;
             if (hob->objects[i].meshdef0 != NULL) {
                 hob->objects[i].meshdef0 = (struct meshdef0 *)((u8 *)hob->objects[i].meshdef0 + (u32)base);
@@ -246,9 +245,9 @@ void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
                 }
             }
             for (lod = 0; lod < 4; lod++) {
-                if (hob->objects[i].meshdef1_prelude_offsets[lod] != NULL) {
-                    pre1 = (struct meshdef1_prelude *)((u8 *)hob->objects[i].meshdef1_prelude_offsets[lod] + (u32)base);
-                    hob->objects[i].meshdef1_prelude_offsets[lod] = pre1;
+                if (hob->objects[i].offs.hdr.meshdef1_prelude_offsets[lod] != NULL) {
+                    pre1 = (struct meshdef1_prelude *)((u8 *)hob->objects[i].offs.hdr.meshdef1_prelude_offsets[lod] + (u32)base);
+                    hob->objects[i].offs.hdr.meshdef1_prelude_offsets[lod] = pre1;
                     k = 0;
                     for (j = 0; j < pre1->meshdef0_count; j++, k++) {
                         while (pre1->meshdef1_offsets_mostly[k] != 0) {
@@ -275,7 +274,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
             if (animColors != NULL) {
                 walkMeshdef0TreeApplyAnimColors(hob->objects[i].meshdef0, (u32)animColors);
             }
-            if (hob->objects[i].meshdef1_prelude_offsets[1] != NULL) {
+            if (hob->objects[i].offs.hdr.meshdef1_prelude_offsets[1] != NULL) {
                 applyFlagsToMeshdef1List(hob->objects[i].meshdef0, 0x10000, 0);
             }
             if (copyMode) {
@@ -303,8 +302,8 @@ void load_hmt_and_hob(char *name, Vec3f animColors, u16 flags, u32 matFlags) {
                     } while (n0 != NULL);
                 }
                 for (lod = 1; lod < 4; lod++) {
-                    if (hob->objects[i].meshdef1_prelude_offsets[lod] != NULL) {
-                        pre1 = hob->objects[i].meshdef1_prelude_offsets[lod];
+                    if (hob->objects[i].offs.hdr.meshdef1_prelude_offsets[lod] != NULL) {
+                        pre1 = hob->objects[i].offs.hdr.meshdef1_prelude_offsets[lod];
                         k = 0;
                         for (j = 0; j < pre1->meshdef0_count; j++, k++) {
                             while (pre1->meshdef1_offsets_mostly[k] != 0) {
@@ -406,7 +405,7 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     }
     if (idx != 0xFFFF) {
         p0 = hobObjectListItems[idx].object_entry->meshdef0_prelude_offset;
-        offs = hobObjectListItems[idx].object_entry->meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly;
+        offs = hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly;
         if ((hobObjectListItems[idx].object_entry->ashort & 1) && D_main_bss_80139550 != 0) {
             inst = &D_main_bss_801394E8[D_main_801394F0[--D_main_bss_80139550]];
             inst->unk08 = 4;
@@ -510,7 +509,7 @@ struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *name) {
         idx = hobObjectListItems[idx].nextIndex;
     }
     if (idx != 0xFFFF) {
-        src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
+        src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
         inst = rs_malloc(((u32 *)src)[-1] + 0x58, 0);
         m = inst->meshdef1;
         zmemcpy((u8 *)m, (u8 *)src, ((u32 *)src)[-1]);
@@ -596,7 +595,7 @@ static inline void releaseFlaggedObjectMeshes(struct object_entry *e) {
     s32 n;
 
     for (lod = 0; lod < 4; lod++) {
-        prelude = e->meshdef1_prelude_offsets[lod];
+        prelude = e->offs.hdr.meshdef1_prelude_offsets[lod];
         if (prelude == NULL) {
             break;
         }
@@ -710,7 +709,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
     s32 count;
     s32 more;
 
-    tmp = arg0->object_entry->meshdef1_prelude_offsets[arg1];
+    tmp = arg0->object_entry->offs.lod_scan[arg1];
     if (tmp == NULL) {
         return;
     }
@@ -826,13 +825,15 @@ check:
     if (!(arg1->unk08 & 0x200)) {
         return 0;
     }
-    if (e->meshdef1_prelude_offsets[1] != NULL && lod == 0) {
+    if (e->offs.hdr.meshdef1_prelude_offsets[1] != NULL && lod == 0) {
         lods = (f32 *)arg1->unk04;
         if (lods == NULL) {
             lods = D_main_8009ECB0;
         }
+        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. offs.hdr.unknown_offsets[0], which
+        // load_hmt_and_hob always relocates, so it is non-null) and can select lod 4. See the 56F50 report.
         for (; lod < 4; lod++) {
-            if (e->meshdef1_prelude_offsets[lod + 1] == NULL || dist < lods[lod]) {
+            if (e->offs.lod_scan[lod + 1] == NULL || dist < lods[lod]) {
                 break;
             }
         }
@@ -872,14 +873,14 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss
         arg1->unk0B = 0;
     }
     if (transformVec3ToNpcLocalWithScale(arg0, 0, arg2, e->afloat_list[2] * (arg3 + arg4), &dist)) {
-        if (e->meshdef1_prelude_offsets[1] != NULL) {
+        if (e->offs.hdr.meshdef1_prelude_offsets[1] != NULL) {
             lods = (f32 *)arg1->unk04;
             lod = 0;
             if (lods == NULL) {
                 lods = D_main_8009ECB0;
             }
-            for (; lod < 4; lod++) {
-                if (e->meshdef1_prelude_offsets[lod + 1] == NULL || dist < lods[lod]) {
+            for (; lod < 4; lod++) { // same index-4 read as in addNpcToVisibilityBucket
+                if (e->offs.lod_scan[lod + 1] == NULL || dist < lods[lod]) {
                     break;
                 }
             }
@@ -931,7 +932,7 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
     f32 *in;
     s32 i;
 
-    node = (struct UnkHmtTexNode *)arg0->object_entry->unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)arg0->object_entry->offs.hdr.unknown_offsets[2];
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
             if (node->name[i] != name[i] || node->name[i] == 0) {
@@ -983,6 +984,10 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
     return 0;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/56F50", computeNamedAttachPointTransform);
+
+#if 0
+// NON_MATCHING: score 2 - i = 0 before goto found (the original leaves i unset on the name == NULL path; only its parity is used) fills two delay-slot nops
 s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 idx, s32 *arg3, f32 *out, Mat4x3 arg5, s32 arg6) {
     Mat4x3 buf[2];
     struct UnkHmtTexNode *node;
@@ -993,12 +998,15 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
     s32 i;
     s32 count;
 
-    node = (struct UnkHmtTexNode *)arg0->object_entry->unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)arg0->object_entry->offs.hdr.unknown_offsets[2];
     count = 0;
     if (name == NULL) {
         for (count = *arg3; count > 0; count--) {
             node = (struct UnkHmtTexNode *)((u8 *)node + node->count * 36 + 8);
         }
+        // The original never sets i on this path (the target leaves $s2 as the caller's value); only its
+        // parity is used, so 0 gives the same result for any input.
+        i = 0;
         goto found;
     }
     while (node->name[0] != 0) {
@@ -1056,6 +1064,7 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
     }
     return 0;
 }
+#endif
 
 void meshdef1_offset_convert(struct meshdef1 *arg0, u32 arg1, u32 arg2, u32 arg3, u32 arg4) {
     u16 *materials = (u16 *)arg3;
@@ -1257,7 +1266,7 @@ struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entr
     var_s0->meshdef0[0].two_floats[0] = 0.0f;
     var_s0->meshdef1[0].prev_meshdef1_pointer = NULL;
     var_s0->meshdef1[0].next_meshdef1_pointer = NULL;
-    var_s0->meshdef1[0].unk08 = arg0->meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
+    var_s0->meshdef1[0].unk08 = arg0->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
     var_s0->meshdef1[0].unk0C = 4;
     clearStructPair2C30(temp_a0);
     return var_s0;
@@ -1477,7 +1486,7 @@ struct UnkNameTreeOwner {
     struct UnkNameTreeOwnerInner *unk0;
 };
 
-u8 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
+s32 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
     struct UnkNameTreeNode *node = arg0->unk0->unk30;
     s32 idx = 0;
     s32 i;
@@ -1519,7 +1528,7 @@ u8 *findNameTreeEntryNodeByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 arg
 }
 
 
-s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
+u8 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
     struct UnkNameTreeNode *node;
 
     arg1->next = NULL;
@@ -1538,7 +1547,7 @@ s32 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCurs
     return 1;
 }
 
-s32 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
+u8 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
     struct UnkNameTreeNode *node = (struct UnkNameTreeNode *)arg0->next;
 
     if (node != NULL && node->name[0] != 0) {
@@ -1600,7 +1609,6 @@ void applyFlagsToMeshdef1List(struct meshdef0 *arg0, u32 arg1, u32 arg2) {
     }
 }
 
-void processMeshdef1ForLod(struct meshdef1 *, s32, s32);
 
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1) {
     struct meshdef1 *var_s0;

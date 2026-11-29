@@ -2,8 +2,8 @@
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "main/02420.h"
+#include "main/08120.h"
 
-void rs_memset(void *dst, s32 c, u32 len);
 
 typedef struct JfifHuffTable {
     /* 0x00 */ u8 *bits;
@@ -781,7 +781,7 @@ void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
     t = allocCellBitGroup(s, dcTbl);
     if (t) {
         v = findFreeCellBitSlot(s, t);
-        v = ((s16)v < (1 << (t - 1))) ? v + ((-1 << t) + 1) : v;
+        v = ((s16)v < (1 << (t - 1))) ? v + (s32)((~0U << t) + 1) : v;
         diff = v;
     }
     s->comp[ci].lastDC += diff;
@@ -793,7 +793,7 @@ void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
         if (t) {
             k += r;
             r = findFreeCellBitSlot(s, t);
-            r = (r < (1 << (t - 1))) ? r + ((-1 << t) + 1) : r;
+            r = (r < (1 << (t - 1))) ? r + (s32)((~0U << t) + 1) : r;
             block[D_menu_overlay_800A76E0[k]] = r;
         } else {
             if (r != 15) {

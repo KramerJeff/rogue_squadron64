@@ -1,0 +1,159 @@
+# Branch summary: `claude/roadmap-phase1`
+
+Work done unattended on 2026-11-29, following [`ROADMAP.md`](ROADMAP.md). Branched from `origin/master` at
+`334e87d`. Pushed to origin; no PR opened. Every commit on this branch was made with the ROM hash matching
+(`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`) and `check_all.sh` reporting 0 failing, unless a section below says
+otherwise.
+
+## Needs your attention
+
+1. **Open the PR** when you have reviewed the branch (`git log origin/master..origin/claude/roadmap-phase1`).
+2. **Owner decisions taken on your answers** (2026-11-29): the non-volatile `sqrt.s` helper is not approved, so
+   `normalize_vector`, `buildOrientedFaceGeometry` and `transformLimbStrideAnchorsLocal` stay drafts; new matches
+   that need a legal-C codegen trick are committed with a comment.
+3. Items below marked **decide**.
+
+## Phase 1: audit fixes
+
+| Item | Result | Commit |
+|---|---|---|
+| C11, C6, C8, B5 | Fixed, still matching | `d194d35` |
+| U1, U2 | Not reachable (traced in asm); moved to `ISSUES.md` section 8 | `d95641f` |
+| C4 | Fixed (comma expression sequences the reads) | `e50b62e` |
+| C10 | Matches the original exactly (no-op branch emits nothing); section 8 | `e50b62e` |
+| C5 | Fixed | `b9850ee` |
+| U4, U5, U6 | Not reachable with game data; section 8 | `b9850ee` |
+| B9 | Fixed locally in `0AEFF0.c` with a vector view; header retype still open (see below) | `b9850ee` |
+| C3 | Fixed (real float types on both sides) | `bd2360a`, `cb08815` |
+| C7, C9 | Fixed; also matched `soundMacroOpGosubRandomLoop` | `4aa8e1c` |
+| B2, B3, B4, B7 | Fixed, still matching (B4 uses an integer address, noted in section 7) | `cb08815` |
+| B1 | Fixed with a union in `include/hob.h` | `35ed7fa` |
+| U3, U7 | Real in the original; moved to `INCLUDE_ASM` with corrected drafts (scores 2, 3). Function count -2 | `35ed7fa` |
+| C1, C2 | Fixed | `ba5c7f1` |
+| P1-P7 | Investigated read-only; safe items to section 8, five new open items (P2a, P3b, P5c, P6b, P9) | `ce6fdb6` |
+
+**decide:** B4 (`spawnOrientedEffectWithEasedSpin`, `115E00.c`) matches only by forming the base address as a `u32`.
+It is legal C but assumes 32-bit pointers. Alternative: move it to a draft.
+
+| C12, C13, 1c | Done by the header worker: one prototype per symbol in its owning header, local copies removed, four conflicting globals typed; new headers `738F0.h`, `68990.h`, `132FA0.h`, `0AB2D0.h`, `0F0980.h`. 124 files | `349a37a` |
+| P7 tidy-up | `arg0 + 5` instead of `arg0[5]` | `192a8a1` |
+
+Left in `// AUDIT:` form by 1c (each keeps a cast that reproduces what the original passes): `115E00.c`
+`initCraftSelectScreen` calling `initPlayerSlotAnimationChannelFull`; `0EDD50.c` `preloadSceneReferencedSongs`
+calling `parseLoadedSndSection`; four old declarations of `D_main_bss_80139574` (needs that symbol dropped from the
+symbol files, see below).
+
+## Phase 2: breadth (Sonnet workers)
+
+| File | Result | Commit |
+|---|---|---|
+| `main/94A80.c` | 0: all nine functions are hand-written MusyX assembly | `2612b15` |
+| `main/6B8B0.c`, `080E0.c`, `7A8E0.c` | 0 matched, 2 drafts; 3 + 2 functions hand-written assembly | `f50204e` |
+| `main/24570.c` | 2 matched, 1 draft (score 2, see below) | `ef7e8cd` |
+| `main/01850.c` | 1 matched, 4 drafts | `96d43e8` |
+| `main/3F160.c` | draft reshaped (score 11) | `a14c8ac` |
+| `main/06560.c` | 4 matched, 4 drafts | `7fb6629` |
+| `mission_overlay/0B9600.c`, `0BE650.c` | 1 + 3 functions instruction-identical, **not committed yet**: they differ only because `D_main_bss_80137DBC` is `gPlayers + 4` | pending |
+
+**decide:** `main/94A80.c`, `main/080E0.c` and three functions of `main/6B8B0.c` are hand-written assembly, not compiler
+output. Suggest making them assembly segments in the yaml (phase 6) instead of C files.
+
+**decide:** `u64DivU64` at 0x800074E0 is libgcc's `__udivdi3`; renaming the symbol would let `emitProfilerBarSegment`
+(score 2) match. CLAUDE.md forbids renames in a matching change, so this was left for you.
+
+**Policy applied:** `saveLoadDispatcher` and `loadOrSaveEepromRecord` (06560) leave `result` unset exactly as the
+original, on a switch default no caller reaches (all pass mode 1 or 2), the same judgement as U6. If you would rather
+have them as drafts, put `= 0` back and restore `INCLUDE_ASM`.
+
+| `menu_overlay/12CA40.c`, `main/3EBA0.c` | 1 matched, drafts for `menuOverlayInit` (65) and `mainGameLoop` (46) | `f3fcb3c`, `34651b7` |
+| `mission_overlay/0BAFF0.c` | 2 matched, 1 draft | `51216f4` |
+| `main/48A50.c`, `mission_overlay/0C7EB0.c`, `0AA780.c` | 2 matched, 3 drafts | `0da7aff`..`b2643f7` |
+| `menu_overlay/11B970.c` | 4 matched, 5 drafts | `0f5d997` |
+| `main/4D900.c` | 4 matched, 3 drafts | `3b44497` |
+| `mission_overlay/0AB6E0.c` | 4 matched (after the `gPlayers + 4` fix) | `a8a9364` |
+| `mission_overlay/0B9600.c`, `0BE650.c` | 1 + 3 matched (after the `gPlayers + 4` fix) | `20d7884`, `9f641a4` |
+
+## Phase 3: depth (Opus workers)
+
+| File | Result | Commit |
+|---|---|---|
+| `cinematic_overlay/1381D0.c` | 4 matched (incl. `npcIncomingMissileUpdate`, new), `cinematicLoopBody` draft 20; P6 tidy-up | `4dba0c9` |
+| `main/84830.c` | 4 matched, three drafts improved (`allocateSynthVoice` 102 -> 20) | `825002e` |
+| `main/738F0.c` | 2 matched (`npcWakeUpdate`, `npcWaterSprayUpdate`), drafts at 1 and 8 | `55782bb` |
+| `main/1D000.c` | 0 matched; drafts improved / added | `9c14d31` |
+| `mission_overlay/0CFB20.c` | 1 matched, `updatePlayerAtStBehavior` draft at 2 | `b0419b5` |
+| `main/7CEA0.c` | 2 matched, vacuum debris draft 107 -> 4 | `0b73351` |
+| `main/5AD20.c` | 2 matched, 2 drafts | `6608fab` |
+| `mission_overlay/0B64C0.c` | 4 matched (after the `gPlayers + 4` fix) | `3c3b303` |
+| `menu_overlay/intro_crawl_handling.c` | 1 matched, 2 drafts | `247103f` |
+| `reloc_addrs.txt` | 125 lines naming `D_main_bss_80137DBC` as `gPlayers+0x4` | `e357c02` |
+
+**decide (sqrt helper):** declining the non-volatile `sqrt.s` helper also blocks `convertMat3x4ToQuat` (score 2) and
+`quatFromAxisAngleSafe` (15) in `1D000.c`: the original's `sqrt.s` was not scheduled by the compiler, which only an
+asm helper reproduces. Five drafts in total now depend on that decision.
+
+**Codegen tricks accepted under your policy** (legal C, each commented in the source):
+- nested `do { } while (0)` blocks: `findActiveVoiceByKeyPair` (84830, six of them), `initSceneForMission` (1381D0),
+  `spawnDatDrivenAudioVisualEmitters` (7CEA0);
+- shared code written out in each branch so the jump pass merges it: `spawnDatDrivenAudioVisualEmitters`,
+  `npcQuatOrientedMultiPhaseUpdate` (7CEA0), `updateEngineThrustEffect` (0B64C0);
+- ten per-field views of one bss record: `resetChannelStateRecord` (84830); goes away if those symbols are dropped;
+- unreferenced locals to size the frame: `updateWalkerParticlePositions` (5AD20), `setNewAndPreviousButtonsPressed`
+  draft (7A8E0).
+
+## State when the run stopped (owner asked to stop)
+
+The last gate passed at `3c3b303`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, reference objects
+snapshotted, `check_all.sh` 159 files, 0 failing. Nothing is uncommitted. The hourly heartbeat was cancelled and no
+worker is running.
+
+## Not done yet (next steps)
+
+- The drain-point fixes below were handed to one worker, which was stopped before it changed anything. The brief is
+  reusable: [`depth_pass/DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md) lists every item with exact prototypes and ROM offsets.
+- Phase 1: 1f (B6, B8), the B9 header retype, P8.
+- Phase 3: stage 1 permuter batch, more stage 2 files (`08510`, `68990`, `0B81D0`, `0D8450` and the 40 files with
+  one or two targets), stage 3.
+
+## Second run (owner asked to continue the loop)
+
+**State when the second run stopped (owner asked):** last gate at `3ea7cbe`: hash matches, `check_all.sh` 159
+files, 0 failing, refs snapshotted. Seven workers were stopped mid-task. `4D900` matched and was committed; the other
+six files (`1381D0`, `06560`, `3F160`, `48A50`, `11B970`, `0BAFF0`) were mid-experiment (`OBJECT DIFFERS`), so their
+edits are parked on branch `claude/roadmap-phase1-wip` (pushed, not matching, reference only) and this branch has the
+committed versions.
+
+**Queued for the next drain pass** (needs no worker running; each is a symbol/reloc/header change):
+- `rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18`, then enable `spawnTexturedExplosionBurst` (0B81D0, score 1).
+- `rom:0xD27C/0xD2A0/0xD2C4` MIPS_HI16 and `0xD280/0xD2A4/0xD2C8` MIPS_LO16 `symbol:D_main_bss_801142C2`, then enable
+  `submitGfxFrame` (08510) and delete its 14 `INCLUDE_RODATA` lines `D_main_800005A0..80000608`.
+- `D_main_bss_80138458` is `D_main_bss_80138268 + 0x1F0`: reloc lines, then retry the two score-2 drafts in 4D900.
+- `rom:0x69AD4 reloc:MIPS_LO16 symbol:D_main_bss_80136DC0` (68990 `sampleTerrainAtNpcPosition` draft).
+- `D_main_bss_80130B63` is `gGameSettings + 0x23`: reloc lines for every site, then 61290 can read
+  `gGameSettings.unk23` instead of a struct-cast view; drop the extern in `bss_80130B10.h`.
+- Drop `func_mission_overlay_800E9B10` from `symbol_files/mission_overlay.txt` (it is the second half of
+  `initObjectAnimAndDetail`, 0EA6E0) and its `INCLUDE_ASM` line.
+- `parseDatSpawnPositions(u8 *, s32)` in `include/main/65540.h` and `src/main/65540.c` (the 0AB2D0 caller passes a1).
+
+**decide:** two more matches that only work by reading a variable left unset, as the original does:
+`computeNamedAttachPointTransform` (56F50, draft score 2: only `i & 1` is used, so the value does not matter) and
+`emitEffectParticlesAlongPath` (0ADF80, draft score 8: unset only if every point is 1000+ away and `maxDist >= 1000`;
+the only caller passes 3.2f). Both are drafts now; say if you want them enabled under the `saveLoadDispatcher` rule.
+
+**decide:** `tickHangarDisplayItemAnimations` (`mission_overlay/0C70B0.c`) leaves `color` unset when an item name's
+sixth character is not `r`, `g` or `w`, exactly as the original (no default case). It matches only that way; the
+data has not been checked. Same judgement as `saveLoadDispatcher`; move it to a draft if you disagree.
+
+| Item | Result | Commit |
+|---|---|---|
+| `mission_overlay/0D8450` | 5 matched; file fully in C | `786c5e2` |
+| `mission_overlay/0B81D0` | 4 matched (Y-wing); `spawnTexturedExplosionBurst` draft score 1 (reloc-blocked) | `5e2b87c` |
+| `mission_overlay/0B9600` | 3 matched (V-wing); `updateVwingEngineEffect` draft 9 | `0966648` |
+| `main/08510` | 2 matched; `submitGfxFrame` draft 6 (reloc-blocked, instructions identical), 2 new drafts | `b173a64` |
+| `main/4D900` | 2 matched; four drafts improved (two at score 2, reloc-blocked) | `3ea7cbe` |
+| `main/61290`, `mission_overlay/0ECD10`, `0BC930` | 2 matched each | `76c956e`, `7271ba5`, `939549c` |
+| `0B4EC0`, `0BD840`, `0C70B0`, `544B0`, `68990`, `0CFB20` | 1 matched each, plus drafts | `8d0d689`, `8774077`, `ba9b0dc`, `3965866`, `ca5df41`, `e46eb98` |
+| Drafts only | `0EA6E0`, `40F10`, `0AB2D0`, `0ADF80`, `7B470`; improved `playWeaponFireSound` 193→52, `computeT16Transform` 121→28 | various |
+| Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |
+
+<!-- Later sections are appended as work continues. -->

@@ -13,6 +13,10 @@ s32  getLevelCutsceneActorCallbackPrimary(void);
 s32  getLevelCutsceneActorCallbackSecondary(void);
 s32  getLevelExpansionMemoryBudget(void);
 s32  getLevelTimeLimit(void);
+s32  getLevelConfigWordA(void);
+s32  getLevelConfigWordB(void);
+void copyLevelConfigPackedWord(struct rgba*);
+s16  getLevelConfigHalfword(void);
 
 struct D_main_800A05D0_type {
     s32 craftAvailabiltyFlags; /* 0x00 */

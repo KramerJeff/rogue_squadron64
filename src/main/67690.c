@@ -4,6 +4,8 @@
 #include "main/02420.h"
 #include "main/04080.h"
 #include "main/bss_80130BD0.h"
+#include "main/84830.h"
+#include "main/9BB60.h"
 
 u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 
@@ -119,8 +121,6 @@ extern f32 D_main_bss_80139C78;
 extern f32 D_main_bss_80139C7C;
 extern u8 D_main_bss_80139C8C;
 extern u8 D_main_bss_80139C8E;
-u8 isVoiceHandleActive(s32);
-void stopVoiceByHandle(s32);
 
 static inline void stopSpeechHandleInline(u8 idx) {
     s32 *base = D_main_80139B80;
@@ -157,9 +157,7 @@ extern void *D_main_bss_80139B70;
 extern s16 D_main_bss_80139BA8;
 extern u8 D_main_bss_80139C8D;
 extern u8 D_main_bss_80139C8F;
-void initMusyXVoiceTable(void);
 void *load_asset(char *);
-s32 loadSpeechFile(void *, OSId);
 
 static inline void clearSpeechHandlesInline(void) {
     s32 i;
@@ -201,7 +199,6 @@ extern union {
     u8 b[2];
 } D_main_bss_80139BA8_u __asm__("D_main_bss_80139BA8");
 extern u8 D_main_80139BA0[];
-s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6);
 
 u8 enqueueSpeechClip(u32 clip, u8 vol) {
     s32 handle;
@@ -227,7 +224,6 @@ extern u8 D_main_80139BA0[];
 extern f32 D_main_bss_80139C80;
 extern f32 D_main_bss_80139C84;
 extern f32 D_main_bss_80139C88;
-s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 arg3, u8 arg4);
 
 static inline u8 isSpeechSlotActiveInline2(u8 arg0) {
     s32 handle;
@@ -338,7 +334,6 @@ void queueSpeechClipWithPriority(u32 clip, u8 arg1, f32 time, u16 flags) {
 extern u16 D_main_bss_80139C74;
 void setActiveVoiceLine(u16, u32);
 void clearActiveVoiceLine(void);
-void setAudioFaderRampLocked(u8, u16, u8);
 
 void tickSpeechSubsystem(f32 dt) {
     SubtitleSlot *slot;
@@ -406,7 +401,6 @@ void resetSpeechSubsystem(void) {
 
 extern void *D_main_bss_80139B74;
 extern void *D_main_bss_80139B70;
-void shutdownMusyXVoices(void);
 
 s32 finalizeCurrentSpeechBuffer(void) {
     shutdownMusyXVoices();
@@ -450,8 +444,6 @@ void endSpeechTimingWindow(void) {
 extern u8 D_main_80139C73;
 extern u16 D_main_bss_80139C74;
 extern s32 D_main_80139B80[];
-u8 isVoiceHandleActive(s32);
-f32 getVoicePlaybackProgressByKey(s32, f32 *);
 
 static inline u8 isSpeechSlotActiveInline(u8 arg0) {
     s32 handle;
@@ -466,19 +458,30 @@ static inline u8 isSpeechSlotActiveInline(u8 arg0) {
     return 0;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/67690", getSpeechPlaybackElapsedTime);
+
+#if 0
+// NON_MATCHING: score 3 - total initialised to 0.0f (the original leaves it unset if serviceVoicePoolFrame frees the voice slot between the two calls); adds sw zero,16(sp)
 s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
-    f32 total;
+    f32 total = 0.0f; /* the original leaves this unset when the race below hits */
 
     if (!isSpeechSlotActiveInline(D_main_80139C73)) {
         return -1;
     }
     if (arg0 != NULL) {
+        /*
+         * getVoicePlaybackProgressByKey writes total only if the handle's slot is still found. The check above
+         * makes that true unless serviceVoicePoolFrame (an SI callback, another thread) frees the slot between
+         * the two unlocked calls; total is then an unset stack value. The original never initialises it either
+         * (initialising it adds a store); this draft initialises it.
+         */
         f32 progress = getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
 
         *arg0 = total - progress;
     }
     return D_main_bss_80139C74;
 }
+#endif
 
 extern u8 subtitleSlotTail;
 extern u8 subtitleSlotHead;
@@ -499,7 +502,6 @@ void setSpeechVolume(u8 arg0) {
 }
 
 extern s32 D_main_80139B80[];
-u8 isVoiceHandleActive(s32);
 
 u8 isSpeechSlotActive(u8 arg0) {
     s32 handle;
@@ -547,7 +549,6 @@ void advanceSpeechRingAndStopHead(void) {
 
 extern s32 D_8010CA20;
 extern u8 subtitleSlotsAvailable;
-void playSpeechClip(s32, u8, f32, u16);
 
 void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3) {
     if (D_8010CA20 == 0) {

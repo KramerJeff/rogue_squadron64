@@ -26,7 +26,7 @@ typedef struct {
     u16 width;
 } GridHdr;
 
-typedef struct {
+typedef struct SelCell {
     u8 pad0[0xA];
     u16 unkA;
     u16 unkC;
@@ -59,7 +59,7 @@ typedef struct {
     GridColor c[46];
 } GridColorSet;
 
-typedef struct {
+typedef struct LblCell {
     u8 pad0[0x14];
     u16 flags;
     u8 pad16[2];
@@ -97,7 +97,7 @@ INCLUDE_ASM("asm/nonmatchings/main/463D0", initGridLayerFromLevelData);
 
 INCLUDE_ASM("asm/nonmatchings/main/463D0", updateGridLayerScroll);
 
-void selectGridCellTileVariant(SelCell *arg0) {
+void selectGridCellTileVariant(SelCell *arg0, void *arg1, s32 arg2, s32 arg3) {
     s32 i = 0;
     s32 q;
     u8 *dst;

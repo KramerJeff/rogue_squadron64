@@ -3,22 +3,17 @@
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
 #include "main/47220.h"
+#include "main/bss_80139020.h"
+#include "main/6C310.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/67690.h"
+#include "main/65540.h"
 
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 void *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
-void dispatchDatSubtypeByRandomIndex(void *, void *);
-void parseDatItemCommon(void *, void *);
-void walkDatTreeAndCollectSubtypes(void *, void *);
-void releaseMeshAsset(void *);
-void walkDatTreeAndScaleLeafByFloat(void *, void *, f32);
-u8 addNpcToVisibilityBucket(s32, void *, void *, f32);
-void walkDatTreeAndVisitChildren(void *, void *, void *);
-void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
-void extrapolateNpcPositionForCurrentMode(void *);
-u16 getPlayerField2(s32);
-void playSpeechClip(s32, s32, f32, s32);
-extern u16 D_main_bss_80139560[];
 
 typedef struct {
     u8 *mesh;

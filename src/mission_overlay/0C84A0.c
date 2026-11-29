@@ -6,6 +6,8 @@
 #include "mission_overlay/0C84A0.h"
 #include "mission_overlay/0EDD50.h"
 #include "mission_overlay/0F3E90.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/67690.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -103,7 +105,6 @@ u8 initActorTowardNamedDatItem(char *arg0, char *arg1) {
     return 0;
 }
 
-u8 initActorAsType1WithAnchor(struct UnkTowardActor *, void *, f32, f32, f32, f32, f32);
 
 s32 initAnchoredActorTowardNamedDatItem(u8 *arg0, u8 *arg1) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
@@ -127,7 +128,7 @@ s32 initAnchoredActorTowardNamedDatItem(u8 *arg0, u8 *arg1) {
             }
             a = actor->unk4C;
             b = actor->unk50;
-            return initActorAsType1WithAnchor(actor, target, b, 0.0f, 0.0f, 0.0f, a);
+            return initActorAsType1WithAnchor((struct UnkType1Actor *)actor, target, b, 0.0f, 0.0f, 0.0f, a);
         }
     }
     return 0;
@@ -140,7 +141,6 @@ struct UnkHealthQuery {
 };
 
 extern s32 D_main_bss_80137CE4;
-s32 getNpcCurrentHealth(void *);
 
 s32 getDatItemHealth(u8 *arg0) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
@@ -166,7 +166,6 @@ s32 getDatItemHealth(u8 *arg0) {
     return 0x7FFFFFFF;
 }
 
-f32 getNpcHealthPercentage(void *);
 
 f32 getDatItemHealthPercentage(u8 *arg0) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
@@ -206,9 +205,6 @@ void setLevelObjectTrackingScalar(f32 arg0) {
     D_main_bss_8013973C = arg0;
 }
 
-void playSpeechClip(u32, s32, f32, s32);
-void initSpeechPlaybackState(void);
-void initSoundCueRequest(s32);
 
 void playObjectiveVoiceLine1(u32 arg0) {
     playSpeechClip(arg0, 0x73, 0.0f, 0x43);

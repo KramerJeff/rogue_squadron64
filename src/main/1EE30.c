@@ -6,10 +6,7 @@
 #include "main/01720.h"
 #include "main/02420.h"
 #include "main/08510.h"
-// 1EE30.h declares findMatchingTextureRecursive as returning void, but it returns u16
-#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr
 #include "main/1EE30.h"
-#undef findMatchingTextureRecursive
 
 struct TexBytes4 {
     u8 b[4];
@@ -26,7 +23,6 @@ struct TextureDescriptor {
     u8 *data;                /* 0x10 */
 }; // size 0x14
 
-u16 *packTlutEntriesRgba5551(u16 *, u16, u8 *, s16, u8 *);
 u8 *parseImageFile(u8 *, u16, u16, u16, u8, u8 *, void *);
 
 u16 D_main_bss_80128EF0;
@@ -206,6 +202,12 @@ void freeTextureDataSlot(u16 arg0) {
 }
 #endif
 
+/*
+ * decodeRdpFormatFlags / decodeRdpSizeFlags leave ret unset for a type the switch does not list, as the
+ * original does (it ORs the flags into whatever $v1 held on entry; initialising ret adds an instruction).
+ * Not reached with game data: the size decoder's only input is an HMT texture's flags_type, whose type nibble
+ * is 0-5 (docs/image_files), all listed; its output (1-6 plus flag bits) is the format decoder's only input.
+ */
 u16 decodeRdpFormatFlags(u16 arg0) {
     u32 ret;
     switch (arg0 & 0x3F) {
@@ -653,7 +655,6 @@ inline struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 arg0) {
 
 extern struct DisplayListBuffer **D_main_bss_8011A7DC;
 extern struct DisplayListBuffer *D_main_bss_8011A7E0[];
-Gfx *emitMaterialRenderStateDL(Gfx *, u16, u32, u8 *);
 
 Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
     struct DisplayListBuffer *tail;
@@ -812,7 +813,6 @@ struct MaterialParams {
 extern f32 D_main_800009F0; // 1.0f in this file's .rodata
 extern struct MaterialParams *D_main_bss_801163B4;
 extern u8 *D_main_bss_801143AC;
-u16 loadTextureToMemory(void *, void *, u16, u16, u16, u8, u8, u16, struct rgba *, char *);
 
 u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3, u8 arg4) {
     u16 texIndex;
@@ -1016,7 +1016,7 @@ u8 *getTextureDataByMaterialId(u16 arg0) {
     return D_main_bss_80128F08[D_main_bss_8011A444[arg0].D_80128F08_index].texture_data;
 }
 
-s32 returnOne_80023334(void) {
+s32 returnOne_80023334(u16 arg0, void *arg1) {
     return 1;
 }
 
@@ -1024,7 +1024,7 @@ u16 *getTextureTlutEntry(u16 arg0) {
     return D_main_bss_80128EFC[arg0];
 }
 
-s32 returnOne_8002335C(void) {
+s32 returnOne_8002335C(u16 arg0, void *arg1) {
     return 1;
 }
 

@@ -1,6 +1,13 @@
 #include "common.h"
 
 #include "mission_overlay/0EDD50.h"
+#include "main/04030.h"
+#include "main/94F50.h"
+#include "main/47220.h"
+#include "main/97D20.h"
+#include "main/84830.h"
+#include "main/08120.h"
+#include "main/66FB0.h"
 
 /* 0x24-byte song/cue descriptor (8010C0E0, 8010C140, 8010C170, 8010C1A0, 8010C200, 8010C400) */
 struct SongDesc {
@@ -34,7 +41,6 @@ extern struct SongDesc D_mission_overlay_8010C170;
 extern struct SongDesc D_mission_overlay_8010C400;
 extern struct SongDesc D_mission_overlay_8010C1A0;
 extern s32 D_mission_overlay_8010C140;
-void tickActiveSongSlots(void);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", claimSongSlotForCurrentHandle);
 
@@ -107,15 +113,6 @@ extern u8 D_mission_overlay_8010C260;
 extern u8 D_mission_overlay_8010C261;
 extern u8 D_mission_overlay_8010C263;
 extern u8 D_mission_overlay_8010C2F0;
-u8 isSongHandleActive(u32);
-void tickSongSequenceLocked(s32);
-void queueAudioVoiceCmd(u8, u16, s32, u8);
-void quiesceSongSlotCmdLocked(s32);
-void setSongParamPairCmdLocked(s32, s32, s32);
-void playSongIfMusyXActive(void *, void *);
-s32 findAudioChannelById(s32);
-s32 playSongById(s32, s32, s32, s32);
-void playSimpleAudioCmd(u8, u16, u8);
 
 static inline struct SongSlot *findSongSlot(struct SongDesc *d) {
     s32 i;
@@ -398,7 +395,6 @@ extern struct SongDesc D_mission_overlay_8010C1D0;
 extern s32 D_mission_overlay_8010C110;
 extern u8 D_mission_overlay_8010C269;
 extern u8 D_mission_overlay_8010C262;
-void tickSongSequenceLocked(s32);
 
 void stopSongAndRebuildActiveCueList(s32 arg0) {
     s32 i;
@@ -470,7 +466,6 @@ extern s32 D_mission_overlay_8010C30C;
 extern u16 D_mission_overlay_8010C250;
 extern s32 D_mission_overlay_8010C114;
 extern s32 D_mission_overlay_8010C1A4;
-u16 rand(void);
 
 void processPendingSoundCueRequest(void) {
     struct SongDesc tmp;
@@ -631,8 +626,6 @@ extern u32 D_mission_overlay_8010C9E0;
 extern s32 D_mission_overlay_8010C0E4;
 extern s32 D_mission_overlay_8010C1A4;
 extern u8 D_mission_overlay_8010C2F4;
-u16 getSongParamByHandle(u32);
-u8 isSongHandleActive(u32);
 
 void tickSongFadeTimer(f32 dt) {
     u8 r;
@@ -760,9 +753,6 @@ extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010B2EC[];
 void *rs_malloc(u32, u16);
 void rs_free(void *);
-void rs_memset(u8 *, u8, u32);
-s32 parseLoadedSndSection(s16);
-s32 loadSongAssetByName(s32, s32);
 
 void preloadSceneReferencedSongs(void) {
     s32 n;
@@ -839,7 +829,10 @@ void preloadSceneReferencedSongs(void) {
         if (list[0].unk6 != -1) {
             do {
                 p = &list[p->unk6];
-                parseLoadedSndSection(p->unk4);
+                /* AUDIT: the target loads unk4 signed and passes it unmasked, which the real u16 prototype
+                 * (main/66FB0.h) cannot produce; called through an s16 view to match.
+                 * Correct form: parseLoadedSndSection(p->unk4). */
+                ((s32 (*)(s16))parseLoadedSndSection)(p->unk4);
             } while (p->unk6 != -1);
         }
         for (i = 0; i < n; i++) {
@@ -1004,8 +997,6 @@ extern s32 D_main_bss_80138920;
 extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010C424;
 extern struct UnkMusicBankState D_mission_overlay_8010C230;
-void parseSndFiles(s32, u16, void *, s32, s32);
-s32 loadSongAssetByName(s32, s32);
 
 s32 initLevelMusicBank(void) {
     resetMusicSubsystemState(1);
@@ -1042,8 +1033,6 @@ s32 initLevelMusicBank(void) {
 }
 
 extern s32 D_mission_overlay_8010C140;
-void tickSongSequenceLocked(s32);
-void queueAudioVoiceCmd(u8, u16, s32, u8);
 
 void stopAllMusicWithFade(f32 arg0) {
     s32 i;
@@ -1065,9 +1054,6 @@ void stopAllMusicWithFade(f32 arg0) {
 
 extern u8 D_mission_overlay_8010B2EC[];
 extern u8 D_mission_overlay_8010C261;
-u8 isSongHandleActive(u32);
-u8 isSongHandleFree(s32 *);
-s32 setSongPauseStateByHandle(u32, u8);
 
 void startLevelBackgroundMusic(f32 arg0) {
     struct SongRequest req;
@@ -1195,7 +1181,6 @@ struct StageMusicDatItem {
 };
 
 extern u32 D_mission_overlay_8010CA20;
-void *getLevelDatItemByName(char *);
 
 void triggerStageMusicForNamedDatItem(char *name, s32 which) {
     struct StageMusicDatItem *item;
@@ -1314,8 +1299,6 @@ void triggerStageAmbientForNamedDatItem(u8 *name, s32 which) {
 extern u8 D_mission_overlay_8010C260;
 extern s32 D_mission_overlay_8010C140;
 
-void tickSongSequenceLocked(s32);
-void freeAudioCacheEntry(s32);
 
 s32 stopMusicAndResetAudio(void) {
     if (D_mission_overlay_8010C260 != 0) {
@@ -1338,7 +1321,6 @@ struct UnkStagedSong {
 };
 
 extern u8 D_mission_overlay_8010C424;
-void tickActiveSongSlots(void);
 
 s32 commitStagedSongAndPlay(void) {
     if (D_mission_overlay_8010C424 == 0) {
@@ -1370,7 +1352,7 @@ extern struct SongDesc D_mission_overlay_8010C200;
 extern u8 D_mission_overlay_8010C268;
 extern u8 D_mission_overlay_8010C262;
 
-void stageSoundCueRequestByIdAndParam(s32 arg0, s32 arg1) {
+void stageSoundCueRequestByIdAndParam(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     D_mission_overlay_8010C200.unkA = 1;
     D_mission_overlay_8010C200.unk8 = 0x7F;
     D_mission_overlay_8010C200.unk4 = arg0;
@@ -1421,10 +1403,10 @@ u8 getSoundCueSubsystemFlag(void) {
     return D_mission_overlay_8010C0E8;
 }
 
-void func_mission_overlay_800EFD64(void) {
+void func_mission_overlay_800EFD64(s32 arg0, s32 arg1) {
 }
 
-void func_mission_overlay_800EFD6C(void) {
+void func_mission_overlay_800EFD6C(s32 arg0) {
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", fake_func_800EFD74);

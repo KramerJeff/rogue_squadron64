@@ -27,3 +27,81 @@ Notes:
 `runModelViewerSoundDemo` is back to INCLUDE_ASM. The target sets `m = 0` in the delay slot of the `beqz` at 800CAEC4 and reads through it at 800CB23C when the craft count is 0 (the table holds 3,4,4,4, so valid input does not reach it). The draft returns instead; score 3, the added test. Six forms tried.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## Depth pass
+
+Worker dintro. Default compiler (gcc 2.8.1 -O2). `runModelViewerSoundDemo` left alone (original-game NULL read, see above).
+
+### loadModelViewerModels (240) - MATCH
+
+- `u8 craft` parameter (an `s32` parameter with `(u8)` casts spilled it to the stack).
+- The logo colour call reads `D_menu_overlay_800D00B0[1].unk04` through a pointer assigned inside the `if (i == 1)`:
+  `logo = &D_menu_overlay_800D00B0[1];` (commented in the source). gcc hoists it as base + 0x30 into `s8`; writing
+  the element directly gives `52(s2)` and 12 points.
+- The three `lw/sw` triplets per model are three `struct Struct3f` copies (pos, rot, scale) from the dat item.
+- Local types: `UnkModelViewerDatXform` (dat item: pos/rot/scale at 0x10/0x1C/0x28); `UnkModelViewerModel` widened
+  (0x00 name, 0x04 mesh, 0x08 dat item, 0x0C pos, 0x18 rot, 0x24 scale); `UnkModelViewerCraft` now has `f32 unk04`
+  (spawn delay), `f32 unk5C[3]` (rotation), `u32 unk74[3]` (route), `Struct3f unk80`, `void *unk8C` (model instance).
+  The struct and extern blocks moved above `runModelViewerLoop` so that function can use them.
+
+### buildModelViewerTextPage (443) - NEW DRAFT, score 44
+
+What it does: lays out the intro-crawl text of `gIntroCrawlTextId[textIdx]` into one meshdef1 per line. Each glyph is
+a 0x38-byte face group + quad face in `D_menu_overlay_800D0110` and four vertices in a 0x1800-byte stack buffer; `*`
+centres a line, `{`/`}` switch scale, lines wider than 8.7 rewind to the last space (`goto retry`). Returns the total
+height. Second argument is a `struct meshdef0_inner` (0x4C, memset), its list is at 0x10.
+
+What moved the score (455 -> 44): the line-finish code inside the character loop's `if` (the target places it right
+after the test and the switch cases after it); a pointer to the quad face (`f = &g->face`) so the face stores go
+through `+0x10`; case order `' '`, `'*'`, `'{'`, `'}'`; `text = getGameOrFrontText(...)` before `count = 0`;
+`mesh->m.unk0C = 0x60009` before the per-line zeroing; `v` assigned just before the vertex loops.
+
+Still differs: (1) the vertex base. The target computes `(vbytes + &spaces) + 16` with the +16 late in the block (the
+`spaces` address is a spilled loop invariant at sp+0x182C); every legal form I tried folds the 16 into the store
+offsets or uses sp+0x20 directly. A `struct { u8 spaces[16]; f32 verts[512][3]; }` with
+`v = (f32(*)[3])((u8 *)&work + vbytes + 16)` gives the right two instructions but schedules them together (45).
+Because of this the colour address `lui` lands in `v0` instead of `t5` and the four `0xFC0` uv stores move.
+(2) `addu v0,s4,a0` operand order for the last vertex x (the form indexed by nverts gets it right but loses the
+`vbytes` induction variable). (3) the char-loop `beq` delay slot holds `p++` where the target has `move s0,zero`.
+Ruled out: `nverts`-only indexing (99-115, the inner loop is not strength-reduced or a second giv is made), separate
+pointer variables for the vertex buffer (89-93), chained uv assignments, declaration reorders.
+Permuter: one 900 s run, best was dead-code or uninitialised-variable tricks (not usable).
+
+### runModelViewerLoop (698) - NEW DRAFT, score 51
+
+The frame loop of the post-crawl model viewer: scrolls the logo and text page (`state` 0-2), fades the text out (3),
+then flies the crafts in (4) until one is past 0.98 or the player skips. Draw-list pushes are a `VIEW_PUSH` macro
+(`if ((node->next = head) != NULL) node->next->prev = node; node->prev = NULL; head = node;`); case 1 and case 2
+share the scroll tail through a `goto scroll` (gcc cross-jumped it in the target anyway).
+
+What moved the score (181 -> 51): declaring the spilled locals in stack-slot order (`showLogo, done, soundPlayed,
+state, counter, logoY, logoZ, fogNear, fogScale, speed, time, timer, textElem`; gcc gives spill slots in pseudo
+order), the assignment-in-condition form of the list push, `m = &D_menu_overlay_800D00B0[showLogo]` inside
+`if (showLogo == 1)` (cse knows `showLogo == 1`, giving `s5 + 48` like the target) with the matrix read as
+`D_menu_overlay_800D00B0[1].unk04`, a separate matrix variable for the logo, the clamp written as if/else into the
+`scale` variable, `time = timer = 0` after `insertLookupEntry`, and `fade = 0` after them (from the permuter).
+
+Still differs: `m`/logo matrix get `s0`/`s1` swapped; the clamp keeps `t` in `f0` where the target keeps it in `f20`;
+the skip flag is computed straight into `s0` (target: `v1`, copied to `s0` in the delay slot of
+`accumulateShipThrottleCharge`; ternary, inline helper, s32 temp all tried); prologue constant loads (`li t0,1`)
+scheduled earlier; one relocation the file cannot fix (below).
+Permuter: one 900 s run (from the score-55 version). Apart from the `fade = 0` move, its best candidates keep 0.2f in
+a variable assigned on only one path plus a `volatile` pad, which is not usable.
+
+### Outside this file
+
+- `reloc_addrs.txt`: `addiu $a0, $s6, 0x370` at rom 0x131498 (800CA2F8, `runModelViewerLoop`) is an unpaired
+  `%lo(D_menu_overlay_800D0370)` (the `%hi` is at 0x130E3C). Proposed line:
+  `rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370`. Until then C emits a relocation the target lacks.
+- `include/menu_overlay/intro_crawl_handling.h`: `runModelViewerLoop` passes `craft` to `runMusyXTaskWrapper`
+  (a0 set in the jal delay slot), so its definition here is now `void runMusyXTaskWrapper(u8 craft)` (the
+  argument is unused; still MATCH). The header still says `(void)`; nothing includes it.
+- `src/menu_overlay/12CA40.c` declares `runModelViewerLoop(s32, u8)`; both parameters are stored with `sb`, so it is
+  `(u8 ctrl, u8 craft)`.
+- Wrong shared prototypes worked around with local declarations (only the draft uses them): `1197D0.h`
+  `decrementTextTextureRefcount(void)` (takes the text element), `buildScaledFormatTextElement(s32 ...)` (first
+  argument is a string), `getStructField0xC` (returns the `ui_element_mk2 *` that `insertLookupEntry` takes),
+  `accumulateShipThrottleCharge`/`isPlayerShipActive` return `u8` (the caller masks with `andi 0xFF`).
+- Missing prototypes declared locally: `buildPositionAndCallTransformHelper`, `setupCameraMatrices`,
+  `updateAnimatedTextureStreaming`, `strlen` (unsigned compare, so `u32`), `walkMeshdef0List`,
+  `allocAndSetupModelInstance`.

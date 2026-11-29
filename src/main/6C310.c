@@ -15,9 +15,10 @@
 #include "main/bss_80130BD0.h"
 #include "main/47220.h"
 #include "main/1D000.h"
+#include "main/04030.h"
+#include "main/56F50.h"
+#include "main/bss_80139020.h"
 
-void addVec3At0x24(Mat4x3, f32, f32, f32);
-void initVec4TripletFromArgs(Mat4x3, f32, f32, f32);
 
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
@@ -101,10 +102,8 @@ struct SplineWalkerArgs {
 extern f32 D_main_8003C9A0;
 extern volatile u16 D_main_bss_80139594;
 
-struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 struct CraftNode;
 struct BankingBasis;
-void advanceNpcOnCurvedPath(struct CraftNode **, void *, struct BankingBasis *, struct CraftNpcCtx *);
 
 struct StubMarkerState {
     volatile f32 pos[3];      /* 0x00 */
@@ -129,7 +128,6 @@ struct CurvePathParams {
     f32 v[12];
 };
 
-extern volatile u16 D_main_bss_80139574;
 
 extern u8 D_main_800A09C0[];
 
@@ -163,7 +161,6 @@ struct DebrisState {
     struct DebrisParams *params; /* 0x34 */
 };
 
-void releaseMeshAsset(struct DebrisMesh *);
 struct DebrisMesh *walkMeshdef0List(char *);
 
 struct BankingBasis {
@@ -174,7 +171,6 @@ struct BankingBasis {
 
 extern u8 D_main_bss_80138058[];
 f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
-void applyCentripetalBankingToNpcCorners(f32 *, struct CraftNpcCtx *, struct BankingBasis *, f32, f32);
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
@@ -208,7 +204,6 @@ extern u32 D_main_bss_8013A524;
 extern u16 D_main_bss_8013A520;
 extern u32 D_main_bss_8013889C;
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
-void setVec3At0x24(Mat4x3, f32, f32, f32);
 
 extern char D_main_8003C960[];
 
@@ -524,7 +519,7 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            popNpcSlotFromTail(D_main_bss_80139574, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -561,7 +556,6 @@ struct UnkSplineWalkerTemplate {
     s16 unkC;
 };
 
-s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
     struct UnkSplineWalkerTemplate tmpl;
@@ -576,15 +570,14 @@ void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
 struct UnkStubMarkerTemplate {
     f32 unk0;
     f32 unk4;
-    s32 unk8;
-    s32 unkC;
+    f32 unk8;
+    f32 unkC;
     s16 unk10;
     u8 pad12[6];
 };
 
-s32 stubNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, s32 arg2, s32 arg3, s16 arg4) {
+u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, f32 arg2, f32 arg3, s16 arg4) {
     struct UnkStubMarkerTemplate tmpl;
 
     tmpl.unk0 = arg0;
@@ -728,7 +721,7 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
     composeRotationMatrixSlot1(state->mesh->mtx, state->params->rot[1]);
     composeRotationMatrixSlot2(state->mesh->mtx, state->params->rot[2]);
     addVec3At0x24(state->mesh->mtx, state->pos[0], state->pos[1], state->pos[2]);
-    popNpcSlotFromTail(D_main_bss_80139574, self);
+    popNpcSlotFromTail(D_main_bss_80139560[10], self);
     return 1;
 }
 INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);

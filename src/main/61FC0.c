@@ -12,7 +12,6 @@
 #define resolvePlayerAnimChannelKeyValue resolvePlayerAnimChannelKeyValue_hdr
 #include "main/61FC0.h"
 #undef resolvePlayerAnimChannelKeyValue
-s16 resolvePlayerAnimChannelKeyValue(u16, u16); /* header says u16; asm returns sign-extended */
 #include "main/64EA0.h"
 
 s8  D_main_bss_80139960;
@@ -351,7 +350,7 @@ __asm__(".section .rodata\n"
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 
 #if 0
-// NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (the dead midx store keeps 0.5f ahead of 1.0f in .rodata)
+// NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (permuter 600s, store reorder, using midx in xpos, midy operand order: no gain)
 void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
     s16 var_s2;
@@ -576,7 +575,6 @@ struct AnimChannelFull {
     u8 unk456;                         /* 0x456 */
 };
 
-void advancePlayerAnimationPhase(struct AnimPhaseState *, f32, f32);
 
 struct AnimPhaseState *startPlayerSlotAnimationChannelExt(u16 arg0, char *arg1, u16 arg2, u16 arg3, s16 arg4, s16 arg5) {
     struct someFontThing *temp_s2;
@@ -634,7 +632,7 @@ extern char D_main_8003B764[]; /* "" */
 
 INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B764);
 
-struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, u16 arg3, u16 arg4, s8 arg5, f32 arg6) {
+struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, s16 arg3, s16 arg4, u8 arg5, f32 arg6) {
     struct someFontThing *temp_s7;
     struct AnimChannelFull *temp_v0;
 
@@ -1012,7 +1010,7 @@ void clearPlayerSlotPointerAndFlag(u16 arg0) {
     temp_v0->unk100 = 0;
 }
 
-s32 isAnimInstanceActive(s8 *arg0) {
+u8 isAnimInstanceActive(s8 *arg0) {
     return arg0[1] != 0;
 }
 
@@ -1064,7 +1062,7 @@ void markStructInitializedOnce(struct UnkInitOnceStruct *arg0) {
     }
 }
 
-s32 isStructUninitialized(struct UnkInitOnceStruct *arg0) {
+u8 isStructUninitialized(struct UnkInitOnceStruct *arg0) {
     return (*(u32 *)&arg0->unk454 & 0xFF00FF00) == 0;
 }
 

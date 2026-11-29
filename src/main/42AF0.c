@@ -9,6 +9,8 @@
 #include "main/1D000.h"
 #include "main/42AF0.h"
 #include "main/3F160.h"
+#include "main/463D0.h"
+#include "main/47220.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -224,7 +226,7 @@ void binPolygonIntoTerrainGrid(Vec3f *arg0) {
             maxZ = p[2];
         }
         p += 3;
-    } while ((s32) p < (s32) arg0[5]);
+    } while ((s32) p < (s32) (arg0 + 5));
     t = minX < 0.0f;
     x0 = (s32) minX - t;
     D_main_bss_80132DB0 = x0;
@@ -292,7 +294,6 @@ extern struct {
     u8 pad00[0xC];
     u32 flags;
 } gGameSettings;
-void selectGridCellTileVariant(struct GridMesh *, struct GridFace *, s32, s32);
 void buildGridCellMesh(struct GridMesh *);
 
 extern void *D_main_bss_80136E1C;
@@ -649,8 +650,6 @@ struct Mat4x3Box {
 f32 sinf(f32);
 f32 cosf(f32);
 void recycleGridCellToFreeList(void);
-struct GridNode *streamTerrainGridCellsByDistance(Vec3f *, Vec3f);
-s32 buildGridCellMeshForFace(struct GridNode *, struct GridFace **);
 extern u8 *D_main_bss_80138D1C;
 extern Vec3f D_main_bss_80130C10[5];
 extern s32 D_main_bss_80137A50;
@@ -835,12 +834,7 @@ s32 getLevelCutsceneActorCallbackSecondary(void);
 u8 isCameraTransitionIdle(void);
 s32 requestViFeatureChange(s32);
 s32 beginSceneRenderFrame(s32);
-s32 setViewStateBytesAndFadeScale(s32, s32, s32, f32, f32);
-s32 slotDispatcherIter(u16, s32, void *);
-s32 setMissionLevelInitByte(s8);
 s32 cinematicSplineWalkerNpcHandler(void *, u16, void *);
-s32 buildVisibleTerrainGridAroundCamera(Vec3f, s32, f32);
-void computeGridLayerScrollOffset(u8 *);
 extern s32 D_8010CA1C;
 extern s32 D_main_bss_80130B50;
 extern u8 D_main_bss_80138838;
@@ -1119,11 +1113,7 @@ void computeGridTileEdgeAdjacencyMasks(void) {
 
 void allocAndInitGridCellArray(s32);
 void copyLevelConfigColorTriple(u8 *);
-void initGridLayerFromLevelData(struct hmp_context *, s32);
-void loadDatFile(char *);
 u16 load_full_header_image(char *);
-void setFrameLevelStateBytes(u8, u8, u8);
-s32 setMissionLevelInitByte(s8);
 int sprintf(char *, const char *, ...);
 extern u8 D_main_bss_80130B39;
 extern u16 D_main_bss_80130C4C;

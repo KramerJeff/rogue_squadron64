@@ -36,49 +36,24 @@ done.
 
 | ID | Where | Problem | Can the game reach it? |
 |---|---|---|---|
-| U1 | `spawnMultiEventNpcWrapper`, `src/main/700B0.c:1163` | Never sets `tmpl.unk04`. `multiEventTemplateNpcHandler` (asm) reads it (`lbu 0x4($s3)` at `0x80070244`) and stores it at its data `+0xB`. | **Yes, whenever this wrapper spawns** (message 1). What `data+0xB` affects was not traced. The sibling `spawnNpcChildForActivePlayerCell` does set it. |
-| U2 | `spawnNamedTexturedEmitterNpc`, `src/main/7CEA0.c:683-715`, and `npcVortexUpdate`, `:2155` | `v.src` is set only when `D_main_bss_80130B39 != 0`, but message 1 always copies it: `s->unk9C = v->src`. | **Yes, when that flag is 0.** Whether `unk9C` is then used was not traced. |
-| U3 | `computeNamedAttachPointTransform`, `src/main/56F50.c:986` | With `name == NULL`, `goto found` skips the loop that initialises `i`. Later `i++` and `buf[i & 1]` read it. The index stays in range, but the read is unset. | **Yes**, if the matrix chain loop runs. `spawnChildNpcWithTransform` calls it with a NULL name. |
-| U4 | `src/main/98960.c:754-803` | `mix[]` is filled only if `node->unk8 & 0x20001`. `mix[0]` is read afterwards on paths that do not require those bits (`:788`, `:802`). | Possible: depends on which flag combinations occur. |
-| U5 | `tryPlaySpatialSoundWithGates`, `src/mission_overlay/0AEFF0.c:1125` | `scale` is set by a `switch` on `unk0B4` that covers 0 to 8 only, then used at `:1171-1179`. | Possible: only for a value above 8. |
-| U6 | `decodeRdpFormatFlags` and `decodeRdpSizeFlags`, `src/main/1EE30.c` (about `:200-316`) | `ret` is unset for a format or size the `switch` does not list, then flag bits are OR-ed into it and it is returned. | Possible: only for unlisted values. |
-| U7 | `src/main/67690.c:476-478` | `getVoicePlaybackProgressByKey` (`9BB60.c:377`) returns early without writing `*out`; the caller then uses `total`. | Possible: the caller first checks that the speech slot is active. |
 
 ## 2. Reads and writes outside an object
 
 | ID | Where | Problem | Notes |
 |---|---|---|---|
-| B1 | `src/main/56F50.c:834-835` and `:881-882` | `for (; lod < 4; lod++)` reads `meshdef1_prelude_offsets[lod + 1]`; the array has 4 elements (`include/hob.h`), so `lod == 3` reads index 4, which is `unknown_offsets[0]`. | **Confirmed.** Reached when elements 1 to 3 are non-null and the first three distance checks fail. |
-| B2 | `loadAccountDataIntoStruct`, `src/main/6E500.c:504` | `rs_strcpy` copies from `gGameSettings.name`, which is `char[3]` with no terminator, into `acc->name[4]`. It reads into the following fields and stops at the first zero byte, so it can also write past `name`. | **Confirmed.** Overflows the destination if none of the first four source bytes is zero. |
-| B3 | `updateHudHealthIndicator`, `src/mission_overlay/0C0390.c:76` and `:90-92` | `var_a1 = &advancedShieldColors` (one struct, not an array), then `var_a1[1]` is read. | **Confirmed** on the advanced shield path. Declare the real array size. |
-| B4 | `src/menu_overlay/115E00.c:750-754` | `pbase = positions - 4` points before the array; `pbase[i]` then indexes back in. | **Confirmed.** Likely fix: index `positions[i - 4]`, then rematch. |
-| B5 | `src/cinematic_overlay/1381D0.c:729` and `:1145` | `unk00[0x1F]` on `char unk00[28]` reads a byte of the next field, `flags`. | **Confirmed.** Use `flags` (`include/cinematic_overlay/1381D0.h`). |
 | B6 | `FACE_VTXBUF`, `src/main/08510.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Confirmed.** Needs the real preceding symbol or a struct covering both. |
-| B7 | `spawnNpcFormationWithRandomOrientation`, `src/main/40F10.c:331-335` | `arg1` is `&s->f150` (one `f32`) but `[1]` and `[2]` are read. Only the `[0]` read is NULL-checked. | **Confirmed** overrun into `f154` and `f158`. The NULL gap is unreachable: the only caller passes a non-null pointer. Use a 3-element array. |
 | B8 | `src/main/1A410.c` (about `:450-710`) | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Confirmed** at `:452-456`; the analyzer reports similar accesses at `:507`, `:559`, `:581`, `:676`, `:706`. Needs one struct for the block. |
-| B9 | `src/mission_overlay/0AEFF0.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Confirmed.** Declare the position as an array or vector. This pattern probably occurs elsewhere. |
+| B9 | `src/mission_overlay/0AEFF0.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Fixed locally** with a `PlayerPosView` cast in `0AEFF0.c` (still a struct pun). **To do (header):** declare the position in `struct inner_player_struct` (`include/player.h`) as a `Vec3f`, or 0x04-0x33 as a 3x4 frame, since many sites pass `&p->posX` as a whole frame. About 128 `posX/posY/posZ` uses in 10 files (`0AEFF0`, `0B4EC0`, `0BAFF0`, `0BC930`, `0BD840`, `0CFB20`, `0FAE50`, `4D900`, `6C310`, ...) then change, and the `PlayerPosView` cast goes. SN gcc rejects anonymous unions, so the names cannot be kept. |
 
 ## 3. Calls and expressions that are undefined
 
 | ID | Where | Problem | Status |
 |---|---|---|---|
-| C1 | `positionHudSpriteOffset`, `src/menu_overlay/1197D0.c:832-836` | Declares 3 parameters and calls the 4-parameter `layoutHudSpriteScreenRect` through a 3-parameter cast. The `f32` it needs is passed on only because `$a3` survives: both callers in `menuControllerInput` (asm) load `$a3` before the call (`0x800B5DFC`, `0x800B7C2C`). | **Confirmed.** Add the `f32` parameter and forward it. |
-| C2 | `src/menu_overlay/1197D0.c:822-828` | Calls `createHudSpritePair` through a cast whose 6th parameter is `s32`; the definition takes `f32`. | **Confirmed.** |
-| C3 | `spawnMinimalRandomNpc` (`738F0.c:676`, defined `61290.c:301`), `spawnStubMarkerNpc` (`738F0.c:678`, defined `6C310.c:587`), `broadcastSceneEventWithPayload` (`0FAE50.c:902`, defined `0C0390.c:288`), `setPoolEntryPhase` (`0E0790.c:395`, defined `55250.c:144`) | One side says `f32`, the other `s32`. Values arrive only because this ABI passes these arguments in integer registers. `0FAE50.c:911` passes `2.0f` to an `s32` parameter. | **Confirmed.** Read the target to decide each real type, then fix both sides. These are old code, never fixed. |
-| C4 | `src/main/94F50.c:130`, `:341`, `:678` | One expression assigns `ent` and reads `ent[2]`, `ent[3]` with no order between them. | **Confirmed.** |
-| C5 | `src/mission_overlay/0AEFF0.c:1286` | `D_mission_overlay_8010B780[var_v1] = var_v1 = 0;` changes and uses `var_v1` unordered (the comment calls it "Permuter magic"). | **Confirmed.** Check which element the target writes. |
-| C6 | `src/menu_overlay/jfif_handling.c:784` | `-1 << t` shifts a negative number. | **Confirmed.** |
-| C7 | `audioSeqMallocZero`, `src/main/84830.c:81` | Takes a pointer and passes it to `rs_malloc` as the size, then drops the result. | **Confirmed** type error. No caller was found by name; intent unknown. |
-| C8 | `playerCraftUpdateFunctions`, `src/mission_overlay/0FAE50.c:799-845` | Declared as a table of `void (*)(void)` and cast to `npc_update` when used. | **Confirmed.** Give the table its real element type. |
-| C9 | `soundMacroOpGosubLoopCounterFiftyFour` and `...Thirty`, `src/main/84830.c:2165-2186` | The `arg0 == NULL` branch dereferences `arg0`. A comment calls it a matching trick. | **Confirmed.** Reached only for a NULL voice. |
-| C10 | `src/main/738F0.c:1021-1027` | `if (vis == NULL) vis = NULL;`, then `vis` is dereferenced. | **Confirmed.** Reached only for a NULL message. |
-| C11 | `const rodata_pad_4D900[]`, `src/main/4D900.c:968` | No type specifier (implicit `int`), which current C standards reject. | **Confirmed.** Write `const u32`. |
-| C12 | `acquireNpcTargetsInAimCone` | Defined with `struct UnkAimCone *` (`0F09E0.c:504`); callers declare `TrailAimQuery *` (`5FA70.c:122`) and `struct AtStAimCone *` (`0CFB20.c:659`). | **Confirmed.** Share one type. |
-| C13 | `computeTurnVectorTowardTarget` (`0CFB20.c:662` and `:711`) | Declared and called with 3 arguments; defined with 4. The definition never uses the 4th. | **Confirmed.** |
+| C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/0EDD50.c` | Calls `parseLoadedSndSection` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `1381D0.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
 
 ## 4. Original game bugs, already moved to assembly
 
-These eight were ported, then returned to `INCLUDE_ASM` because no legitimate C matched. The ROM keeps the original
+These were ported, then returned to `INCLUDE_ASM` because no legitimate C matched. The ROM keeps the original
 behaviour. Each has a corrected draft next to it and a note in its file's report under
 [`docs/breadth_pass/reports/`](../breadth_pass/reports/). The open work is finding legitimate C that matches. **A
 draft that picks a replacement value or behaviour is a choice, not a proven fix.**
@@ -93,6 +68,8 @@ draft that picks a replacement value or behaviour is a choice, not a proven fix.
 | `spawnInheritedNpcVariantB` | `src/main/3F160.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/3F160.c` | 17 | Ignores a failed attach point lookup. Asset data not checked. |
 | `heavyAttachedAudioEmitterNpcHandler` | `src/main/7B470.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
+| `computeNamedAttachPointTransform` | `src/main/56F50.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
+| `getSpeechPlaybackElapsedTime` | `src/main/67690.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
 
 ## 5. Needs investigation
 
@@ -100,13 +77,11 @@ All **Possible**.
 
 | ID | Where | What to find out |
 |---|---|---|
-| P1 | `dispatchSlotAction5IfActive`, `src/mission_overlay/0F0980.c:21` | The message leaves `pad2` and `padC[4]` unset. Check whether any receiver of message 5 reads offsets 2 or 0xC to 0xF. |
-| P2 | `src/main/07800.c` (`:72`, `:85`, `:100`, `:116`, `:131`, and later) | Thread list searches dereference the result without a NULL check. Can an unknown thread id arrive? |
-| P3 | `src/main/08510.c:340-350` | The display list patch loop continues while either list is non-null, then dereferences the one named by the data. |
-| P4 | `src/main/08510.c:2132-2137` | The result of `allocateDisplayListBuffer` is used without a NULL check. |
-| P5 | `src/main/67690.c:186` and `:356` | `D_main_800A05C8[mode]`, `voiceIdtoTextIdMap[slot->clip]` and `D_main_80139B80[D_main_80139C73 - 1]` have no bounds check here. Trace the callers. |
-| P6 | `src/cinematic_overlay/1381D0.c:862`, `:956`, `:2780` | Analyzer: possible NULL dereference in the list helpers, and a vector read through the `.x` field of `D_cinematic_overlay_800B0940`. |
-| P7 | `src/main/42AF0.c:227` | Analyzer: a flat walk past the end of `D_main_bss_80130C10[5]`. |
+| P2a | `teardownGridLayerWorker`, `src/main/48A50.c` | Unregisters the HUD texture worker without waiting for an in-flight `setupAssetDma` reply (busy flags in `D_main_bss_80137A20`). A late reply from the event queue worker (`04080.c`) goes to a dead id, the `07800.c` lookup returns NULL and `osSendMesg` touches 0x1D0. Same in the original. Whether level teardown always runs after the requests drain was not traced. Also: `shutdownFormatMessageWorker` (menu) has no `-1` guard; its 5 init/shutdown pairs look screen-local but were not proven. |
+| P3b | `commitMeshDrawBatchRefs`, `src/main/08510.c` | Meshes drawn by `renderLitMeshFaceGroup` get flags 0x10 but no `c[0]`/refs lists (all its `emitAllocatedDLCommand` calls pass 0); if 0x20 or 0x40 is ever set on one, the tail walks dereference NULL. Same as the original; the 0x40 setter was not found. |
+| P5c | `tickSpeechSubsystem`, `src/main/67690.c` | `D_main_80139B80[D_main_80139C73 - 1]` reads index -1 (0x80139B7C, an unused bss word) when `enqueueSpeechClip` failed and returned 0, e.g. while a menu voice line holds the single stream slot. In bounds, no crash; the subtitle is then timed against handle 0. Same in the original. |
+| P6b | `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/1381D0.c` | A child can be attached to `ENTRY_NODE(parent)` of a 0x80 (hob) entry, whose node is never cleared by the per-frame reset loop, so its child list would carry over between frames. Same as the original; needs cuts-file data to say whether any cutscene does this. |
+| P9 | `initOrUpdatePauseScreenDim`, `src/mission_overlay/0C0390.c` | Indexes the 84-byte table `D_mission_overlay_80109D80` (21 levels x 4) with `gCurrentLevel * 4 + idx` and no bound. Safe if `gCurrentLevel` is always below 21; not verified. |
 | P8 | Stack structs sent through `slotDispatcherIter` and `spawnNpcOfType` | **The largest gap.** Most handlers were not read to see which message fields they use. U1 and U2 are this kind of bug, so there may be more. |
 
 ## 6. Declarations that disagree with definitions
@@ -114,6 +89,10 @@ All **Possible**.
 Calling a function through a declaration that does not match its definition is undefined, even when it happens to
 work. The comparison at this commit found the groups below. Counts and every site are in the
 generated list.
+
+**Status 2026-11-29:** the high class was fixed in commit `349a37a` (one prototype per symbol in its owning header,
+local copies deleted); what is left of it is C14 and C15 above. The generated list below is from before that
+commit and is stale; regenerate it in phase 4.
 
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
@@ -147,6 +126,7 @@ These do not affect the SN compiler that builds the ROM.
   Add the owning header.
 - Raw offset access through `u8 *` casts, type punning between struct views, and assumptions of 32-bit pointers and
   big-endian layout are used throughout. They were not audited and are outside this list.
+- `spawnOrientedEffectWithEasedSpin` (`src/menu_overlay/115E00.c`, was B4) keeps the address of `positions[-4]` as a `u32` so that no out-of-range pointer is formed; it assumes 32-bit pointers.
 
 ## 8. Checked and judged not a problem
 
@@ -162,6 +142,19 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `src/menu_overlay/jfif_handling.c:544`, `:595` | `ncomps` is limited to 1 or 3, the array size. |
 | `src/main/42AF0.c:607` | The index is guarded by `lod > 0`. |
 | `src/main/5AD20.c:286`, `src/main/5FA70.c:202`, `11B970.c` `sp10` | Judged false positives in the first audit; not rechecked. |
+| `spawnMultiEventNpcWrapper`, `src/main/700B0.c` (was U1) | `tmpl.unk04` is unset in the original too, but `multiEventTemplateNpcHandler` reads its copy (`data+0xB`, at `0x80070590`) only when `data+0xC >= 0`, and the wrapper sets `tmpl.unk08` (copied to `data+0xC`) to -1. |
+| `spawnNamedTexturedEmitterNpc` / `npcVortexUpdate`, `src/main/7CEA0.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `D_main_bss_80130B39` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
+| `heavyRandomBurstNpcHandler`, `src/main/738F0.c` (was C10) | `if (vis == NULL) vis = NULL;` emits no code; the original also dereferences the message pointer unconditionally for message 4, so the C behaves as the original for every input. It stays as a recorded codegen trick (it blocks `-fcse-skip-blocks`) for the phase 4 inventory. |
+| `update3DAudioFrame`, `src/main/98960.c` (was U4) | Nodes join the list only through `play3DSoundEvent` / `play3DSoundEventVariant`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
+| `decodeRdpFormatFlags` / `decodeRdpSizeFlags`, `src/main/1EE30.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |
+| `tryPlaySpatialSoundWithGates`, `src/mission_overlay/0AEFF0.c` (was U5) | `unk0B4` is the craft id; every craft init stores a constant 0 to 8 and the switch covers all of them. The original has no default either. |
+| `dispatchSlotAction5IfActive`, `src/mission_overlay/0F0980.c` (was P1) | Unreachable: it is called only from `case 7` handlers and no code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
+| Thread lookups in `src/main/07800.c` (was P2) | The original has no NULL checks either. Ids are `++gServiceWorkerNextId`, never reused; the main, event-queue and PI DMA workers are never unregistered, the save and song workers are guarded by `-1`, and the HUD texture worker is created, used and torn down under the same `gCurrentLevel != 10` test. See P2a for one race. |
+| `commitMeshDrawBatchRefs`, `src/main/08510.c` (was P3) | Each tag-k ref is recorded immediately before exactly one push onto list k (`emitAllocatedDLCommand` / `reserveAndEmitDLEntry`), and all three lists are walked oldest first, so the named list is never NULL when its tag comes up. See P3b for the opposite case. |
+| `drawTextGlyphRect`, `src/main/08510.c` (was P4) | `allocateDisplayListBuffer` returns the chunk + 8 after writing through it, so it never returns NULL; exhaustion would fault inside `reclaimDisplayListChunk`, unchecked in the original too. |
+| `initSpeechSubsystem` and `tickSpeechSubsystem`, `src/main/67690.c` (was P5a, P5b) | All 6 callers of `initSpeechSubsystem` pass mode 0. `slot->clip` is below 0x2F4 (the table size): `playSpeechClip` checks it and the only `queueSpeechClipWithPriority` caller passes at most 0x2EA. See P5c. |
+| `cutsceneNodeAddChild` and `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/1381D0.c` (was P6) | `par` is always `&gCutsceneEntries[k].unk004`; the `unk050` behind `HOB_NODE` is set and dereferenced for every 0x80 entry by the loader. The `.x` vector read is the right address (a 16-byte `struct CinematicVec3`); only the expression is untidy. |
+| `binPolygonIntoTerrainGrid`, `src/main/42AF0.c` (was P7) | `D_main_bss_80130C10` is 0x3C bytes, `Vec3f[5]` (map), a centre and four corners; the walk only compares against one past the end. |
 
 The first audit also dismissed the unset `mm[9..11]` values in `heavyAttachedAudioEmitterNpcHandler`. **That was
 wrong**; see section 4.

@@ -9,10 +9,7 @@
 #include "main/08120.h"
 #include "main/bss_80130BD0.h"
 #include "main/1A410.h"
-#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr
 #include "main/1EE30.h"
-#undef findMatchingTextureRecursive
-u16 findMatchingTextureRecursive(u16, struct material_entry *, struct texture_entry *, u8);
 #include "main/64EA0.h"
 #include "main/66660.h"
 #include "menu_overlay/1197D0.h"
@@ -83,9 +80,6 @@ struct FormatMsgReply {
     u32 unk14;
 }; // size 0x18
 
-void buildFormatMessageGlyphBuffer(struct some_texture_context *, struct UnkFormatGlyphs *, char *, OSId);
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *, struct UnkFormatGlyphs *, u16);
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *, struct UnkFormatGlyphs *);
 int sprintf(char *, const char *, ...);
 void buildDebrisMeshFromCells(void *, void *);
 void freeJfifDecodeState(void *);
@@ -105,7 +99,6 @@ struct JfifLoadParams {
 }; // size 0x30
 
 struct FormatGlyphImage *loadJfifAsset(char *, struct JfifLoadParams *, u8 *, OSId);
-char *buildPrefixedAssetName(char *);
 
 void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3) {
     char path[0x30];
@@ -560,7 +553,7 @@ void buildLevelSelectTextTextures(f32 arg0) {
     D_menu_overlay_800CE6F2 = registerHmtTextureInTable(&sp638, &sp698, 1U);
 }
 
-struct some_texture_context *buildScaledFormatTextElement(s32 arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
+struct some_texture_context *buildScaledFormatTextElement(char *arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
     struct UnkFormatGlyphs glyphs;
     struct some_texture_context *ctx;
     struct ui_element *elem;
@@ -568,7 +561,7 @@ struct some_texture_context *buildScaledFormatTextElement(s32 arg0, s32 arg1, s1
     u32 i;
 
     ctx = ((struct some_texture_context *(*)(s32, s32, s32, u32))spawnProjectileObject)(arg1, arg2, arg3, arg4);
-    buildFormatMessageGlyphBuffer(ctx, &glyphs, (char *)arg0, arg5);
+    buildFormatMessageGlyphBuffer(ctx, &glyphs, arg0, arg5);
     rasterizeFormatMessageGlyphs((struct UnkFormatMessage *)ctx, &glyphs, ((struct UnkFormatMessage *)ctx)->unkA);
     elem = ctx->unk0C;
     elem->texture_count = glyphs.unk6C->unk3C / arg2;
@@ -595,7 +588,7 @@ void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32
     disposeFormatMsgQueueMember(arg0, &glyphs);
 }
 
-void decrementTextTextureRefcount(void) {
+void decrementTextTextureRefcount(struct some_texture_context *arg0) {
     D_menu_overlay_800CC850--;
 }
 
@@ -716,7 +709,7 @@ void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOve
 
 // arg1 is unused, so its exact type is honestly immaterial
 // Based on the usage of this fuction arg1 a `???`
-s32 accumulateShipThrottleCharge(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1, f32 arg2) {
+u8 accumulateShipThrottleCharge(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1, f32 arg2) {
     f32 temp_fv1;
     struct ui_element *why;
     struct ui_element *temp_v1;
@@ -748,7 +741,7 @@ f32 computeThrottleChargeFraction(void) {
     return var_ft0;
 }
 
-s32 isPlayerShipActive(void) {
+u8 isPlayerShipActive(void) {
     return D_menu_overlay_800CC85C != NULL;
 }
 
@@ -818,21 +811,17 @@ struct UnkReticleMesh {
 };
 
 struct HudSpritePair;
-void createHudSpritePair(void *, struct HudSpritePair *, s32, s32, s32, f32, u8);
-typedef void (*createHudSpritePair_raw)(void *, void *, s32, s32, s32, s32, s32);
 
-void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, s32 arg2, u8 arg3) {
+void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3) {
     struct UnkReticleBounds *bounds = arg1->unk10;
     s32 c = arg1->unkC;
 
-    ((createHudSpritePair_raw)createHudSpritePair)(arg0, arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
+    createHudSpritePair(arg0, (struct HudSpritePair *)arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
 }
 
-void layoutHudSpriteScreenRect(struct some_ui_list_root *, struct some_ui_list_root *, struct HudSpritePair *, f32);
-typedef void (*layoutHudSpriteScreenRect_raw)(s32, s32, s32);
 
-void positionHudSpriteOffset(s32 arg0, s32 arg1, s32 arg2) {
-    ((layoutHudSpriteScreenRect_raw)layoutHudSpriteScreenRect)(arg0, arg1, arg2 + 0x20);
+void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3) {
+    layoutHudSpriteScreenRect(arg0, arg1, (struct HudSpritePair *)(arg2 + 0x20), arg3);
 }
 
 struct HudSpritePair {

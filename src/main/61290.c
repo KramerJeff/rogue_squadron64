@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 
 #include "main/61290.h"
 #include "main/3F160.h"
@@ -6,8 +7,9 @@
 #include "main/02420.h"
 #include "main/64EA0.h"
 #include "main/1D000.h"
-
-INCLUDE_ASM("asm/nonmatchings/main/61290", randomlyScaledEffectNpcHandler);
+#include "main/55AF0.h"
+#include "main/04030.h"
+#include "main/bss_80139020.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -24,7 +26,8 @@ typedef struct ColorFxCtx {
     u8 padE[2];
     u16 f10;
     u16 f12;
-    u8 pad14[0xC];
+    u8 pad14[8];
+    u32 f1C;
     f32 f20;
     f32 f24;
     u8 pad28[4];
@@ -64,10 +67,84 @@ typedef struct {
     } *f48;
 } ColorFxUpdate;
 
-extern u8 D_main_bss_80139900[];
-extern u8 D_main_bss_80139910[];
-extern u16 D_main_bss_80139574[];
-extern s32 rand(void);
+typedef struct {
+    f32 *pos;
+    u8 pad4[4];
+    f32 f8;
+} ScaledEffectParams;
+
+typedef struct {
+    f32 *pos;
+    f32 f4;
+    u8 *color;
+} MinimalEffectParams;
+
+extern u8 D_main_bss_80139870[];
+extern u16 D_main_bss_80139898[];
+
+// Matching trick: reading the byte through a struct member makes gcc 2.8 treat the load as in-struct (MEM_IN_STRUCT),
+// so it is not scheduled above the preceding u16 store through the NPC context.
+struct ExpansionFlagView {
+    u8 flag;
+};
+extern u16 D_main_bss_8013990C[];
+
+s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
+    ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
+
+    switch (cmd) {
+    case 1: {
+        ScaledEffectParams *p = arg;
+        f32 s;
+
+        c->f10 = 0x100;
+        c->f10 |= rand() & 0x1C00;
+        s = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (p->f8 * 0.25f);
+        c->f20 = c->f24 = s;
+        *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
+        c->f3C = 0.0f;
+        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        return 1;
+    }
+    case 2:
+        break;
+    case 3: {
+        f32 *dt = arg;
+
+        c->f3C = c->f3C + *dt * 20.0f;
+        if ((s32)c->f3C >= 0x14) {
+            destroyNpcSlotByIndex(npc->unk16);
+        }
+        break;
+    }
+    case 4: {
+        ColorFxUpdate *q = arg;
+
+        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
+            u16 *tb = (u16 *)D_main_bss_80139870;
+            c->f12 = tb[(s32)c->f3C];
+            if (((struct ExpansionFlagView *)&D_main_bss_80130B63)->flag != 0) {
+                f32 t = c->f3C;
+                s32 k = (s32)t;
+                if (k < 0x13 && t - (f32)k > 0.5f) {
+                    c->f12 = D_main_bss_80139898[k];
+                }
+            }
+            c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
+            c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
+            c->fC = (s32)((c->f38 - q->f20) * 256.0f);
+            c->next = q->f48->head;
+            if (c->next != 0) {
+                c->next->prev = c;
+            }
+            c->prev = 0;
+            q->f48->head = c;
+        }
+        break;
+    }
+    }
+    return 1;
+}
 
 s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
@@ -88,10 +165,10 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         switch (c->f50) {
         case 0:
         default:
-            c->f12 = *(u16 *)D_main_bss_80139900;
+            c->f12 = D_main_bss_80139900[0];
             break;
         case 1:
-            c->f12 = *(u16 *)D_main_bss_80139910;
+            c->f12 = D_main_bss_80139910[0];
             break;
         }
         s = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * p->f8;
@@ -106,7 +183,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
         c->f3C = 0.0f;
         c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139574[0], npc);
+        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
         return 1;
     }
     case 2:
@@ -115,6 +192,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         f32 *dt = arg;
 
         c->f40 = c->f40 + *dt;
+
         switch (c->f50) {
         case 0:
         default:
@@ -153,12 +231,12 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
             switch (c->f50) {
             case 0:
             default: {
-                u16 *tb = (u16 *)D_main_bss_80139900;
+                u16 *tb = D_main_bss_80139900;
                 c->f12 = tb[(s32)c->f3C % 6];
                 break;
             }
             case 1: {
-                u16 *tb = (u16 *)D_main_bss_80139910;
+                u16 *tb = D_main_bss_80139910;
                 c->f12 = tb[(s32)c->f3C % 8];
                 break;
             }
@@ -179,16 +257,71 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61290", minimalRandomNpcHandler);
+s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
+    ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
 
-extern u8 D_main_bss_80130B63;
-extern u8 D_main_bss_80139870[];
-extern u8 D_main_bss_80139898[];
-extern u8 D_main_bss_8013990C[];
+    switch (cmd) {
+    case 1: {
+        MinimalEffectParams *p = arg;
+        f32 s;
+
+        c->f10 = 0x300;
+        c->f10 |= rand() & 0x1C00;
+        c->f1C = 0;
+        c->c2C = p->color[0];
+        c->c2D = p->color[1];
+        c->c2E = p->color[2];
+        c->f44 = (f32)p->color[3];
+        c->c2F = (u32)c->f44;
+        c->f12 = D_main_bss_8013990C[0];
+        s = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (p->f4 * 0.25f);
+        c->f20 = c->f24 = s;
+        *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
+        c->f3C = 0.0f;
+        c->f40 = 0.0f;
+        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        return 1;
+    }
+    case 2:
+        break;
+    case 3: {
+        f32 *dt = arg;
+
+        c->f40 = c->f40 + *dt;
+        c->f44 = c->f44 - *dt * 512.0f;
+        c->f20 = c->f20 * 1.1f;
+        c->f24 = c->f24 * 1.1f;
+        c->f34 = c->f34 - *dt;
+        if (c->f44 > 0.0f) {
+            c->c2F = (u32)c->f44;
+        } else {
+            destroyNpcSlotByIndex(npc->unk16);
+        }
+        break;
+    }
+    case 4: {
+        ColorFxUpdate *q = arg;
+
+        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
+            c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
+            c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
+            c->fC = (s32)((c->f38 - q->f20) * 256.0f);
+            c->next = q->f48->head;
+            if (c->next != 0) {
+                c->next->prev = c;
+            }
+            c->prev = 0;
+            q->f48->head = c;
+        }
+        break;
+    }
+    }
+    return 1;
+}
+
 extern u8 D_main_bss_801398C0[16][4];
 extern u8 D_main_bss_80139920[16][4];
 extern s32 isCraftAvailableByIdx(s32);
-s32 loadAssetAndIterateSubchunks(char *, char *, u8 *, s32, s32);
 
 void loadExplosionTextures(void) {
     u8 *pal;
@@ -196,9 +329,9 @@ void loadExplosionTextures(void) {
     u8 t;
 
     if (D_main_bss_80130B63 == 0) {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
     } else {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", D_main_bss_80139870, 0, 0);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, 0);
         loadAssetAndIterateSubchunks("explo2hi_IMGS", "explh_tex", D_main_bss_80139898, 0, 0);
     }
     loadAssetAndIterateSubchunks("ionexp_IMGS", "iexplo_tx", D_main_bss_80139900, 0, 0);
@@ -247,7 +380,6 @@ void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1) {
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
-s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 struct UnkColoredEffectTemplateF {
     s32 unk0;
@@ -290,15 +422,15 @@ void spawnRandomScaleColoredEffectFromCaller(void *arg0, f32 arg1, f32 arg2, u8 
 }
 
 struct UnkMinimalRandomTemplate {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
+    f32 *unk0;
+    f32 unk4;
+    void *unk8;
     u8 padC[4];
 };
 
 s32 minimalRandomNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnMinimalRandomNpc(s32 arg0, s32 arg1, s32 arg2) {
+void spawnMinimalRandomNpc(f32 *arg0, f32 arg1, void *arg2) {
     struct UnkMinimalRandomTemplate tmpl;
 
     tmpl.unk0 = arg0;

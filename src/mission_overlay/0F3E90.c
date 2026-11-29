@@ -4,6 +4,11 @@
 #include "level_objectives.h"
 #include "mission_overlay/0F3E90.h"
 #include "main/1D000.h"
+#include "main/04030.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/47220.h"
+#include "main/08120.h"
+#include "main/66660.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -107,10 +112,6 @@ struct UnkScriptActor {
     f32 unk104;
 };
 
-s32 copyPipeDelimitedField(char *, s32, char *);
-s32 copyRandomPipeDelimitedField(char *, char *);
-void *getLevelDatItemByName(char *);
-u8 returnZero_800F3258(struct UnkScriptOwner *, s32);
 
 static inline u8 getScriptObjectiveBoolean(struct UnkScriptOwner *owner, s32 idx) {
     if (idx == 0) {
@@ -201,15 +202,8 @@ struct UnkNpcFrame {
     struct UnkVec3f vel;
 };
 
-f32 vec3Length(Vec3f);
-f32 vec3Dot(Vec3f, Vec3f);
-f32 constMinusSinfApprox(f32);
-void quatFromAxisAngle(Vec4f, Vec3f, f32);
-void quatFromAxisAngleSafe(Vec4f, Vec3f, f32);
-void rotateVec3ByQuat(Vec4f, Vec3f, Vec3f);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 void orthonormalizeFrame(Mat4x3);
-u16 rand(void);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 extern u8 D_main_bss_80138058[];
 
@@ -251,9 +245,6 @@ struct UnkOrientState {
 };
 
 f32 cosf(f32);
-f32 floatModulo(f32, f32);
-void slerpQuaternions(Vec4f, Vec4f, f32, Vec4f);
-void quatFromCardinalAxis(f32 *, u8, f32);
 
 
 void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
@@ -488,7 +479,6 @@ struct UnkScriptCursor {
 
 extern struct UnkScriptCursor D_mission_overlay_8010C480;
 struct UnkEffectIntensity;
-s32 setEffectIntensity(struct UnkEffectIntensity *, f32);
 
 
 static inline void applyRampCmd(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
@@ -978,7 +968,6 @@ struct UnkType4Sub {
     s32 unk100;
 };
 
-void rs_memset(u8 *, u8, u32);
 
 s32 initActorAsType4(struct UnkType1Actor *arg0, char *name, f32 arg2, f32 arg3, s32 arg4) {
     struct UnkType4Sub *s = (struct UnkType4Sub *)&arg0->sub;
@@ -1071,7 +1060,6 @@ struct UnkEffectGrid {
     u8 cells[7][3];
 };
 
-f32 sinfApprox(f32);
 
 void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffectGrid *g) {
     f32 v[8];
@@ -1314,10 +1302,7 @@ struct UnkProcEffectActor {
 
 f32 raycastTerrainAndNpcs(f32 *, f32 *, u16, u16 *, f32, f32, f32 *, f32 *, u8, u8 *);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
-void mat3x3InverseInto(Mat4x3, Mat4x3);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
-void quatMultiply(Vec4f, Vec4f, Vec4f);
-void buildSineWaveEffectGeometryA(s32, f32 *, f32, struct UnkEffectGrid *);
 
 /* The flags test + buildSineWaveEffectGeometryB call is repeated in each case on purpose: gcc cross-jumps the
    copies, and the extra references give the target's register allocation. */
@@ -1736,8 +1721,6 @@ struct UnkType1Anim {
     s32 unk104;
 };
 
-void setupActorAnchorTransformType1(void *, void *, void *, void *, f32);
-void quatFromCardinalAxis(f32 *, u8, f32);
 
 s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                      f32 arg6) {
@@ -1807,7 +1790,7 @@ s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 a
     return 1;
 }
 
-s32 initActorAsType1WithAnchor(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4,
+u8 initActorAsType1WithAnchor(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4,
                                f32 arg5, f32 arg6) {
     struct UnkType1Anim *s = (struct UnkType1Anim *)&arg0->sub;
 
@@ -1948,8 +1931,6 @@ s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3
 }
 
 void executeActorType1Effect(struct UnkType1Actor *, f32);
-void executeActorType2Effect(struct UnkType1Actor *, f32);
-void executeActorType3Effect(struct UnkType1Actor *, f32);
 void executeActorType4Effect(struct UnkType1Actor *, f32);
 
 void dispatchEffectByActorType(struct UnkType1Actor *arg0, f32 arg1) {
@@ -2040,10 +2021,7 @@ struct UnkType1Frame {
 };
 
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
-void mat3x3InverseInto(Mat4x3, Mat4x3);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
-f32 atan2Approx(f32, f32);
-f32 vec3Length(Vec3f);
 f32 sinf(f32);
 
 void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg1) {
@@ -2088,7 +2066,7 @@ struct UnkSlotEvent5 {
     s32 unk08;
 };
 
-s32 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {
+u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {
     struct UnkSlotEvent5 ev5;
     u16 ev6;
     s32 ret;
@@ -2120,8 +2098,6 @@ struct UnkModelAnimation {
 
 extern struct UnkModelAnimation D_mission_overlay_8010C4A0[];
 
-u8 *rs_strcpy(u8 *, u8 *);
-s32 rs_strcmp(u8 *, u8 *);
 void *load_asset(char *);
 void model_animation_offset_convert(void *);
 

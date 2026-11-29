@@ -9,8 +9,8 @@
 void initializeObjectiveTracking(void);
 void func_mission_overlay_800C72E8(void);
 void calculateFriendliesSaved(void);
-void checkComplexObjectives(void);
-s32  dealDamagetoDatItem(u8*, u32);
+void checkComplexObjectives(f32); /* argument unused */
+s32  dealDamagetoDatItem(u8*, s32);
 enum Level getCurrentLevel(void);
 enum PlayerCraft getLocalPlayerVehicleId(void);
 u32  setObjectiveBoolean(s32, u8);
@@ -31,5 +31,11 @@ s16  randMod(s32);
 u8   addBooleanCountHandleWrapper(void (*)(), s32, s32, s32, s32);
 u8   addTimerHandleWrapper(void (*)(), f32);
 void setHudFlagBit40AndStoreArg(u8*);
+
+/* Definitions in mission_overlay/0C7EB0.c. */
+s32 getSceneStatePtr(void);
+f32 getGlobalFloatGameState(void);
+f32 getObjectiveGlobalFloat(void);
+s32 isLevelStateByteZero(void);
 
 #endif

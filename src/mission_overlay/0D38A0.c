@@ -4,6 +4,13 @@
 
 #include "PR/ultratypes.h"
 #include "mission_overlay/0F09E0.h"
+#include "main/04030.h"
+#include "main/1D000.h"
+#include "main/3F160.h"
+#include "main/56F50.h"
+#include "main/738F0.h"
+#include "main/700B0.h"
+#include "main/61290.h"
 
 typedef struct ShuttleNpc {
     /* 0x00 */ u8 pad0[0x24];
@@ -40,13 +47,6 @@ extern u8 D_mission_overlay_8010A850[];
 extern u8 D_mission_overlay_8010A85C[];
 extern u8 D_mission_overlay_8010A868[];
 
-void setNpcHealth(u8 *, u8 *, u8 *);
-void setObjectDetailLevel(u8 *, s32);
-void lookupHmtTextureByName(void *, char *, s32, void *, void *, s32);
-void setObjectSubstructF10IfReady(u8 *, f32, s32);
-void resolveNpcAttachmentPos(u8 *, void *, f32, f32);
-u8 tickProgressChannel(u8 *, void *, s32, f32 *);
-u16 triggerCueWithSlotEffect(u8 *, s32, void *, void *, u8, f32, f32);
 
 s32 npcTickEffectChannelA(ShuttleActorRef *arg0, s32 arg1);
 s32 npcTickEffectChannelB(ShuttleActorRef *arg0, s32 arg1);
@@ -166,8 +166,6 @@ s32 npcTickEffectChannelB(ShuttleActorRef *arg0, s32 arg1) {
     return 0;
 }
 
-u16 getObjectNpcTypeId(u8 *);
-s32 slotDispatcherIter(u16, s32, ShuttleSlotEvent *);
 
 s32 npcTickEffectChannelWithSlotDispatch(ShuttleActorRef *arg0) {
     u8 buf[0x30];
@@ -198,23 +196,12 @@ s32 npcTickEffectChannelWithSlotDispatch(ShuttleActorRef *arg0) {
     event.z = 0.0f;
     event.flag = result;
     event.unk10 = -1.0f;
-    event.npcTypeId = getObjectNpcTypeId(npc->object);
+    event.npcTypeId = getObjectNpcTypeId((struct UnkObjectNpcOwner *)npc->object);
     slotDispatcherIter(cue, 0xA, &event);
     play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)npc->pos, 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
     return 0;
 }
 
-u16 rand(void);
-void spawnNpcType0xAFromTemplate(void *, f32);
-void gameStateByteGatedNpcHelper(s32, void *, s32, f32, f32, f32);
-void spawnDestructionEffectBurst(void *, u16, f32, f32, f32, f32);
-void composeRandomRotationMatrix(f32 *, f32 *, f32, s32, s32, s32);
-void scaleVec3ByRandomRange(f32 *, f32, f32);
-void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
-void spawnDestructionDebris(u16, void *, f32, f32, f32);
-void spawnDirectionalDebrisBurst(void *, u16, f32, f32, f32, f32);
-f32 vec3Length(void *);
-f32 normalize_vector(f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

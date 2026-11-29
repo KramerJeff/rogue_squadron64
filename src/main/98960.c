@@ -78,7 +78,6 @@ struct UnkStreamedSample {
 };
 
 extern s32 D_main_bss_801440C0;
-s32 stopVoiceByKey(u8);
 void musyxSetVoicePitchBend(s32, u16);
 void setVoiceModulationParams(s32, s32, s32, s32, s32);
 void musyxTriggerVoiceAttack(s32);
@@ -134,7 +133,6 @@ void setVoiceVolumePanLocked(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u8 arg4) {
     }
 }
 
-void silenceVoiceSlot(s32);
 
 void stopStreamedVoice(s32 arg0) {
     if (gMusyXActiveFlag != 0) {
@@ -170,8 +168,6 @@ struct Unk3DAudioNode {
     f32 unk40;
 };
 
-s32 spreadVoiceKeyTransposeAcrossChain(u32, u16);
-s32 spreadVoiceByteParamAcrossChain(u32, u8);
 
 static inline u8 clampMixByte(u8 value) {
     if (value > 0x7F) {
@@ -242,7 +238,7 @@ struct UnkActiveBits {
     u16 active : 1;
 };
 
-u16 isAudioVoiceActive(struct Unk3DAudioNode *arg0) {
+u8 isAudioVoiceActive(struct Unk3DAudioNode *arg0) {
     u16 result;
 
     if (gMusyXActiveFlag == 0) {
@@ -676,7 +672,6 @@ u8 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32
     return 1;
 }
 
-s32 musyxNoteEventLockedDispatch(u16, u8, u8);
 extern f32 D_main_8003DED4;
 extern f32 D_main_8003DED8;
 
@@ -723,7 +718,6 @@ void dispatchPrioritizedSoundQueue(void) {
 extern s32 D_main_bss_8015341C;
 extern f32 D_main_8003DEDC;
 extern f32 D_main_8003DEE0;
-s32 validateVoiceHandle(s32);
 
 void update3DAudioFrame(void) {
     struct Unk3DAudioNode *node;
@@ -751,6 +745,12 @@ void update3DAudioFrame(void) {
                 flagVoiceChainForStop(node->unk34);
             }
         } else {
+            /*
+             * mix[] is only filled when 0x20001 is set, but mix[0] is read below without that test (the
+             * original does the same). Never reached: nodes enter this list only through play3DSoundEvent /
+             * play3DSoundEventVariant with a non-NULL node, every such caller passes flags 7 or 0xF, and bit 0
+             * is never cleared while the node is listed, so the test is always true here.
+             */
             if (node->unk8 & 0x20001) {
                 compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             }

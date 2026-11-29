@@ -8,6 +8,7 @@
 // Commented out variables are fake
 
 extern u8          D_main_bss_801143B0[0x2000]; // video thread stack
+extern s32         D_main_bss_801163D8[9];      // framebuffer partition addresses (partitionFramebufferMemory)
 extern OSMesgQueue D_main_8011A420;
 extern u8         *D_main_bss_8011A7D0;
 extern u8         *D_main_bss_8011A7D8;

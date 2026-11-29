@@ -5,7 +5,7 @@
 
 #include "main/01720.h"
 
-void setVideoReadyFlag(void);
+u8   setVideoReadyFlag(void);
 s32  clearDmaReadyFlag(void);
 s32  processOverlayDmaStruct(struct overlay_dma*);
 

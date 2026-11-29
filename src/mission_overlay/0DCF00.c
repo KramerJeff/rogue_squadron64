@@ -32,8 +32,6 @@ struct UnkMinimalNpcOwner {
     struct UnkMinimalNpcCtx *unk4;
 };
 
-void setNpcHealth(void *, u8 *, struct UnkMinimalNpcStats *);
-void setObjectDetailLevel(void *, s32);
 
 void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *arg0) {
     struct UnkMinimalNpcCtx *ctx = arg0->unk4;

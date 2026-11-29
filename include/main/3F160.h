@@ -46,6 +46,7 @@ void destroyNpcSlotByIndex(u16);
 void destroyNpcSlotChain(u16);
 void freeNpcSlotArray(void);
 u16  findActiveNpcInSlotChain(u16, struct findActiveNpcInSlotChain_arg1*);
+u16  revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1*);
 void allocNpcContextArrays(void);
 void destroyNpcContextArrays(void);
 u16  spawnNpcWithSubtype(npc_update, void*, u32, u8);
