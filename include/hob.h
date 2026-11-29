@@ -96,8 +96,13 @@ struct object_entry {
     char object_name[16];                                 /* 0x00 */
     struct meshdef0 *meshdef0;                            /* 0x10 */
     struct meshdef0_prelude *meshdef0_prelude_offset;     /* 0x14 */
-    struct meshdef1_prelude *meshdef1_prelude_offsets[4]; /* 0x18 */
-    u32 unknown_offsets[3];                               /* 0x28 */
+    union {
+        struct {
+            struct meshdef1_prelude *meshdef1_prelude_offsets[4]; /* 0x18 */
+            u32 unknown_offsets[3];                               /* 0x28 */
+        } hdr;
+        struct meshdef1_prelude *lod_scan[5]; /* 0x18: the LOD walk reads one past the four preludes */
+    } offs;
     f32 afloat;                                           /* 0x34 */
     u16 ashort;                                           /* 0x38 */
     u16 bshort;                                           /* 0x3A */

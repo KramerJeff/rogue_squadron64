@@ -466,8 +466,12 @@ static inline u8 isSpeechSlotActiveInline(u8 arg0) {
     return 0;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/67690", getSpeechPlaybackElapsedTime);
+
+#if 0
+// NON_MATCHING: score 3 - total initialised to 0.0f (the original leaves it unset if serviceVoicePoolFrame frees the voice slot between the two calls); adds sw zero,16(sp)
 s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
-    f32 total;
+    f32 total = 0.0f; /* the original leaves this unset when the race below hits */
 
     if (!isSpeechSlotActiveInline(D_main_80139C73)) {
         return -1;
@@ -477,7 +481,7 @@ s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
          * getVoicePlaybackProgressByKey writes total only if the handle's slot is still found. The check above
          * makes that true unless serviceVoicePoolFrame (an SI callback, another thread) frees the slot between
          * the two unlocked calls; total is then an unset stack value. The original never initialises it either
-         * (initialising it adds a store), so this is left as the original has it.
+         * (initialising it adds a store); this draft initialises it.
          */
         f32 progress = getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
 
@@ -485,6 +489,7 @@ s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
     }
     return D_main_bss_80139C74;
 }
+#endif
 
 extern u8 subtitleSlotTail;
 extern u8 subtitleSlotHead;
