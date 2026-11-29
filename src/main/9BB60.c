@@ -664,7 +664,7 @@ fill:
 INCLUDE_ASM("asm/nonmatchings/main/9BB60", consumeVoiceSamples);
 
 #if 0
-// NON_MATCHING: score 3 - target computes 11D8-11D4 into v0 then copies to v1 (extra move); otherwise identical
+// NON_MATCHING: score 3 - target computes 11D8-11D4 into v0 then copies to v1 (extra move); combine always folds the subtraction into the copy here; looks like an inline-param copy (see report); permuter 15 min found nothing
 u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *stream, u32 n) {
     struct UnkVoiceStreamFields *v = (struct UnkVoiceStreamFields *)stream;
     u32 avail;
