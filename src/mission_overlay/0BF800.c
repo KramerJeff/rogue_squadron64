@@ -150,22 +150,25 @@ void initAllPlayersHudTracking(void) {
 // or that string interning order is sensitive to things like function names
 const u8 demo_format[] = "demo/%s_DEM";
 
-#if 0
-// There's some dumb floating point register allocation issues near the fabsf calls
-// Permuter hasn't turned up anything yet :(
+/* gGameSettings+0x16 and gGameSettings+0x10; the target names them with their own symbols */
+extern u8 D_main_bss_80130B56;
+extern u32 D_main_bss_80130B50;
+
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
 // https://decomp.me/scratch/6pt2m
 void tickPlayerHudIndicators(f32 arg0) {
     s32 var_a0;
     s32 var_s3;
     u16 temp_v1;
 
-    if ((gGameSettings.unk16 != 0) || (D_mission_overlay_8010CA20 == 7)) {
+    if ((D_main_bss_80130B56 != 0) || (D_mission_overlay_8010CA20 == 7)) {
         D_main_bss_80130B88[0].stick_x = 0;
         D_main_bss_80130B88[0].stick_y = 0;
         D_main_bss_80130B88[0].button = 0;
     }
 
-    if (DEMO_ACTIVE) {
+    if (D_main_bss_80130B50 & 0x20) {
         applyDemoRecordedHudEvents(0, demoInputs);
     }
 
@@ -184,7 +187,7 @@ void tickPlayerHudIndicators(f32 arg0) {
             if (D_mission_overlay_8010BDD8[var_s3][0] < -1.0f) {
                 D_mission_overlay_8010BDD8[var_s3][0] = -1.0f;
             }
-            if (fabsf(D_mission_overlay_8010BDD8[var_s3][0]) < 0.015f) {
+            if (fabsfAsm(D_mission_overlay_8010BDD8[var_s3][0]) < 0.015f) {
                 D_mission_overlay_8010BDD8[var_s3][0] = 0.0f;
             }
 
@@ -195,7 +198,7 @@ void tickPlayerHudIndicators(f32 arg0) {
             if (D_mission_overlay_8010BDD8[var_s3][1] < -1.0f) {
                 D_mission_overlay_8010BDD8[var_s3][1] = -1.0f;
             }
-            if (fabsf(D_mission_overlay_8010BDD8[var_s3][1]) < 0.015f) {
+            if (fabsfAsm(D_mission_overlay_8010BDD8[var_s3][1]) < 0.015f) {
                 D_mission_overlay_8010BDD8[var_s3][1] = 0.0f;
             }
 
@@ -216,7 +219,6 @@ void tickPlayerHudIndicators(f32 arg0) {
         } else {
             clearPlayerSlotHudTracking(var_s3);
         }
-        D_main_bss_80130B88[var_s3];
     }
 }
 
@@ -225,11 +227,6 @@ const u32 rodata_0BF800_pad[] = {
     0x27BDFFB0,
     0xAFBF0048,
 };
-#else
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BF800", tickPlayerHudIndicators);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BF800", D_mission_overlay_800A6230);
-#endif
 
 void loadPlayerSlotHudPreset(s32 arg0, s32 arg1) {
     s32 var_a1;
