@@ -1,12 +1,270 @@
 #include "common.h"
 #include "player.h"
+#include "levels.h"
 
+#include "main/04030.h"
+#include "main/08510.h"
+#include "main/192E0.h"
 #include "main/1D000.h"
+#include "main/3F160.h"
 #include "main/4D900.h"
+#include "mission_overlay/0AA780.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", applyPlayerVehicleStateUpdate);
+struct UnkEffectVec3 {
+    f32 x;
+    f32 y;
+    f32 z;
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", rotateObjectMatrixAboutStoredAxis);
+struct UnkEffectMtx {
+    f32 m[4][3];
+};
+
+struct UnkEffectObject {
+    u16 unk00;
+    u16 unk02;
+    u16 unk04;
+    u16 unk06;
+    s32 unk08;
+    s32 unk0C;
+    struct UnkEffectVec3 unk10;
+    struct UnkEffectVec3 unk1C;
+    struct UnkEffectMtx unk28;
+    struct UnkEffectVec3 unk58;
+    struct UnkEffectVec3 unk64;
+    void *unk70;
+    void *unk74;
+    struct UnkEffectVec3 unk78;
+    struct UnkEffectVec3 unk84;
+    s32 unk90;
+    f32 unk94;
+    f32 unk98;
+    f32 unk9C;
+    f32 unkA0;
+    f32 unkA4;
+    f32 unkA8;
+    f32 unkAC;
+    f32 unkB0;
+    f32 unkB4;
+    f32 unkB8;
+    struct UnkEffectObject *unkBC;
+    struct UnkEffectObject *unkC0;
+    f32 unkC4;
+    f32 unkC8;
+    f32 unkCC;
+    f32 unkD0;
+    f32 unkD4;
+    f32 unkD8;
+    f32 unkDC;
+    f32 unkE0;
+    f32 unkE4;
+    f32 unkE8;
+    f32 unkEC;
+    f32 unkF0;
+    u16 unkF4;
+    u16 unkF6;
+}; // size 0xF8
+
+struct UnkCinematicNodeState {
+    u16 unk0;
+    u8 pad2[6];
+    s32 unk8;
+};
+
+struct UnkSceneNode {
+    u8 pad000[4];
+    struct UnkCinematicNodeState *unk04;
+    s32 unk08;
+    u8 pad00C[4];
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    u8 pad020[8];
+    f32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    struct UnkEffectMtx unk34;
+    s32 unk64;
+    s32 unk68;
+    s32 unk6C;
+    s32 unk70;
+    s32 unk74;
+    u8 pad078[0xCC];
+};
+
+extern struct UnkSceneNode D_main_bss_80138D18[];
+extern s32 D_main_bss_80138260;
+extern struct UnkSceneNode *D_main_bss_80138894;
+extern struct UnkEffectObject D_main_bss_80138268[][6];
+extern struct UnkEffectObject D_main_bss_80138930[][4];
+extern void *D_main_8009EB98[];
+extern u8 D_main_8009EBBC;
+
+void updatePlayerVehicleByControlMode(struct UnkEffectObject *, f32);
+void updateEffectObjectOrientationQuat(struct UnkSceneNode *, struct UnkEffectObject *, f32);
+void updateEffectObjectTransformPieces(void *, s32, void *, f32, s32);
+void updateAudioListenerPosFromPlayer(void);
+void setActiveRenderListPtr(void *);
+void setRenderStateFlagByteOne(s32);
+void setRenderStateFlagByteTwo(s32);
+void setRenderStateFlagByteThree(s32);
+void setupCameraMatrices(void *);
+void getConfigFloatPair(f32 *, f32 *);
+f32 sinf(f32);
+f32 cosf(f32);
+s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
+f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
+extern u8 D_main_bss_80138058[];
+
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+extern struct {
+    struct UnkEffectObject obj;
+    u8 padF8[0x3E0 - 0xF8];
+} D_main_bss_80138C18[];
+extern struct {
+    u8 pad00[0x24];
+    struct UnkEffectVec3 pos;
+} D_main_bss_80137A80;
+extern struct {
+    struct UnkEffectMtx mtx;
+    u8 pad30[0x2A0 - 0x30];
+} D_main_bss_8013800C[];
+extern struct {
+    struct UnkEffectObject obj;
+    u8 padF8[0x3E0 - 0xF8];
+} D_main_bss_80138A28[];
+extern u8 D_main_8009EC14[];
+extern s16 D_main_8009EBC4;
+
+void applyPlayerVehicleStateUpdate(struct UnkEffectObject *);
+void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *, f32);
+void releaseEffectObjectNpcSlotsVariant(s32, s32, u8);
+void submitActiveEffectObjectRender(s32, f32);
+
+// buf is one scratch block (the match depends on this stack layout and on q being based on it):
+// [0] terrain hit, [10] probe vector, [14] four 3-float corners, [26] ground sample, [36] delta.
+void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
+    f32 buf[40];
+    struct UnkSceneNode *node;
+    struct UnkEffectObject *cur;
+    f32 f;
+    f32 *q;
+    s32 i;
+
+    node = &D_main_bss_80138D18[obj->unk0C];
+    cur = (struct UnkEffectObject *)node->unk04;
+    if (cur->unk04 == 3) {
+        return;
+    }
+    if (obj->unk00 & 0x20) {
+        if (obj->unk04 == 3) {
+            return;
+        }
+    } else {
+        if (obj == cur) {
+            buf[10] = (f32)(-node->unk18) * 0.5 * (240.0 / node->unk1C);
+            buf[11] = (f32)(-node->unk1C) * 0.5 * (240.0 / node->unk1C);
+            f = (node->unk28 + 2.0f) * 0.5f * 3.1415927f / 180.0f;
+            f = sinf(f) / cosf(f);
+            buf[12] = 120.0f / f;
+            f = node->unk2C + node->unk2C;
+            normalize_vector(&buf[10]);
+            buf[10] = buf[10] * f;
+            buf[11] = buf[11] * f;
+            buf[12] = buf[12] * f;
+            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[14]);
+            buf[10] = -buf[10];
+            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[17]);
+            buf[11] = -buf[11];
+            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[20]);
+            buf[10] = -buf[10];
+            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[23]);
+            for (i = 0; i < 3; i++) {
+                q = &buf[i * 3] + 14;
+                buf[10] = q[0] - obj->unk10.x;
+                buf[11] = q[1] - obj->unk10.y;
+                buf[12] = q[2] - obj->unk10.z;
+                if (sampleTerrainAtNpcPosition(&obj->unk10.x, &buf[10], D_main_bss_80138058, buf)) {
+                    clampVec3ToUnitIfLongerThan(&buf[10]);
+                    buf[10] = -buf[10];
+                    buf[11] = -buf[11];
+                    buf[12] = -buf[12];
+                    addScaledVec3ToVec3(&obj->unk10.x, buf, f, &buf[10]);
+                    obj->unk28.m[3][0] = obj->unk10.x;
+                    obj->unk28.m[3][1] = obj->unk10.y;
+                    obj->unk28.m[3][2] = obj->unk10.z;
+                }
+            }
+        }
+        if (obj->unk04 == 3) {
+            return;
+        }
+    }
+    f = wrapAngleToCyclicRange(obj->unk28.m[3][0], obj->unk28.m[3][2], D_main_bss_80138058, &buf[26]) -
+        obj->unk28.m[3][1];
+    buf[36] = obj->unk10.x - buf[26];
+    buf[37] = obj->unk10.y - buf[27];
+    {
+        // buf[28] must be loaded before obj->unk10.z for the match.
+        f32 groundZ = buf[28];
+
+        buf[38] = obj->unk10.z - groundZ;
+    }
+    vec3Length(&buf[36]);
+    if (f < obj->unkB8) {
+        obj->unk10.y = obj->unk28.m[3][1] = buf[27] - obj->unkB8;
+    }
+}
+
+void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
+    struct UnkEffectMtx m;
+    f32 w[4];
+    f32 v[4];
+    f32 pos[4];
+    f32 q2[4];
+    f32 q3[4];
+    f32 q1[4];
+
+    m = *(struct UnkEffectMtx *)obj->unk74;
+    *(struct UnkEffectVec3 *)v = obj->unk58;
+    if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
+        transformVec3ByMat34(m.m, v, w);
+        m.m[3][0] = w[0];
+        m.m[3][1] = w[1];
+        m.m[3][2] = w[2];
+    } else {
+        w[0] = m.m[3][0];
+        w[1] = m.m[3][1];
+        w[2] = m.m[3][2];
+    }
+    quatFromCardinalAxis(q2, 1, obj->unkD0);
+    quatFromCardinalAxis(q3, 0, obj->unkE0);
+    quatMultiply(q2, q3, q1);
+    quatToRotationMatrix(q1, m.m);
+    obj->unk94 = obj->unk94 + obj->unkDC * dt;
+    if (obj->unk94 < 1.5f) {
+        obj->unk94 = 1.5f;
+        obj->unkDC = 0.0f;
+    }
+    v[0] = 0.0f;
+    v[1] = 0.0f;
+    v[2] = obj->unk94;
+    rotateVec3ByMat3x3(m.m, v, v);
+    pos[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
+    pos[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
+    pos[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+    v[0] += pos[0];
+    v[1] += pos[1];
+    v[2] += pos[2];
+    obj->unk28.m[3][0] = v[0];
+    obj->unk28.m[3][1] = v[1];
+    obj->unk28.m[3][2] = v[2];
+    obj->unk10 = *(struct UnkEffectVec3 *)v;
+    obj->unkD0 = obj->unkD0 + obj->unkD8 * dt;
+    floatModulo(obj->unkD0, 180.0f);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updatePlayerVehicleByControlMode);
 
@@ -16,9 +274,95 @@ INCLUDE_ASM("asm/nonmatchings/main/4D900", applyObjectLocalToWorldTransform);
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updateEffectObjectOrientationQuat);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", releaseEffectObjectNpcSlots);
+void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
+    struct UnkEffectObject *cur;
+    struct UnkEffectObject *nw;
+    struct UnkEffectObject *t;
+    f32 dt;
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", releaseEffectObjectNpcSlotsVariant);
+    cur = (struct UnkEffectObject *)D_main_bss_80138D18[idx].unk04;
+    nw = &D_main_bss_80138268[idx][view];
+    if (cur != nw) {
+        cur->unk00 &= ~1;
+        if (cur->unk02 == 4) {
+            t = cur->unkBC;
+            if (t->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(t->unkF4);
+                t->unkF4 = 0xFFFF;
+            }
+            cur->unkBC->unk00 &= ~1;
+            t = cur->unkC0;
+            if (t->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(t->unkF4);
+                t->unkF4 = 0xFFFF;
+            }
+            cur->unkC0->unk00 &= ~1;
+        }
+        if (cur->unkF4 != 0xFFFF) {
+            destroyNpcSlotChain(cur->unkF4);
+            cur->unkF4 = 0xFFFF;
+        }
+        D_main_bss_80138D18[idx].unk04 = (struct UnkCinematicNodeState *)nw;
+        nw->unk00 |= 1;
+        if (copy) {
+            nw->unk28 = cur->unk28;
+            nw->unk10.x = nw->unk28.m[3][0];
+            nw->unk10.y = nw->unk28.m[3][1];
+            nw->unk10.z = nw->unk28.m[3][2];
+        }
+        nw->unk98 = nw->unkA0;
+        nw->unk9C = nw->unkA0;
+        dt = 0.033333335f;
+        updatePlayerVehicleByControlMode(nw, dt);
+        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
+        updateAudioListenerPosFromPlayer();
+    }
+}
+
+void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
+    struct UnkEffectObject *cur;
+    struct UnkEffectObject *nw;
+    struct UnkEffectObject *t;
+    f32 dt;
+
+    cur = (struct UnkEffectObject *)D_main_bss_80138D18[idx].unk04;
+    nw = &D_main_bss_80138930[idx][view];
+    if (cur != nw) {
+        cur->unk00 &= ~1;
+        if (cur->unk02 == 4) {
+            t = cur->unkBC;
+            if (t->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(t->unkF4);
+                t->unkF4 = 0xFFFF;
+            }
+            cur->unkBC->unk00 &= ~1;
+            t = cur->unkC0;
+            if (t->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(t->unkF4);
+                t->unkF4 = 0xFFFF;
+            }
+            cur->unkC0->unk00 &= ~1;
+        }
+        if (cur->unkF4 != 0xFFFF) {
+            destroyNpcSlotChain(cur->unkF4);
+            cur->unkF4 = 0xFFFF;
+        }
+        D_main_bss_80138D18[idx].unk04 = (struct UnkCinematicNodeState *)nw;
+        nw->unk00 |= 1;
+        if (!(nw->unk00 & 0x20) && copy) {
+            nw->unk28 = cur->unk28;
+            nw->unk10.x = nw->unk28.m[3][0];
+            nw->unk10.y = nw->unk28.m[3][1];
+            nw->unk10.z = nw->unk28.m[3][2];
+            nw->unk98 = nw->unkA0;
+            nw->unk9C = nw->unkA0;
+        }
+        dt = 0.033333335f;
+        updatePlayerVehicleByControlMode(nw, dt);
+        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
+        updateAudioListenerPosFromPlayer();
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", buildEffectObjectWorldTransform);
 
@@ -36,13 +380,291 @@ INCLUDE_ASM("asm/nonmatchings/main/4D900", activateSceneNodeAndAudioListener);
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updateEffectObjectTransformPieces);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", spawnRandomizedEffectBurst);
+void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
+    struct UnkEffectObject *obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
+    struct UnkEffectMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
+    f32 v[3];
+    f32 f;
+    f32 g;
+    f32 x;
+    struct UnkEffectObject *src;
+
+    obj->unk02 = 0;
+    obj->unk04 = 0;
+    obj->unk00 = 0;
+    clearVec4QuadStruct(obj->unk28.m);
+    obj->unk70 = D_main_8009EC14;
+    obj->unk74 = D_main_8009EC14;
+    obj->unk58.x = 0.0f;
+    obj->unk58.y = 0.0f;
+    obj->unk58.z = 0.0f;
+    obj->unk64.x = 0.0f;
+    obj->unk64.y = 0.0f;
+    obj->unk64.z = 0.0f;
+    obj->unk78.x = 0.0f;
+    obj->unk78.y = 0.0f;
+    obj->unk78.z = 0.0f;
+    obj->unk84.x = 0.0f;
+    obj->unk84.y = 0.0f;
+    obj->unk84.z = 0.0f;
+    obj->unk10.x = 0.0f;
+    obj->unk10.y = 0.0f;
+    obj->unk10.z = 0.0f;
+    obj->unk1C.x = 0.0f;
+    obj->unk1C.y = 0.0f;
+    obj->unk1C.z = 0.0f;
+    obj->unk90 = 0;
+    obj->unk94 = 0.0f;
+    obj->unk98 = 0.0f;
+    obj->unk9C = 0.0f;
+    obj->unkA0 = 0.0f;
+    obj->unkBC = D_main_bss_80138268[0];
+    obj->unkC0 = D_main_bss_80138268[0];
+    obj->unkC4 = 0.0f;
+    obj->unkCC = 0.0f;
+    obj->unkD0 = 0.0f;
+    obj->unkD8 = 0.0f;
+    obj->unkE0 = 0.0f;
+    obj->unkC8 = 1.0f;
+    obj->unkDC = 0.0f;
+    obj->unkD4 = 80.0f;
+    obj->unkF4 = 0xFFFF;
+    obj->unkB8 = 0.3515625f;
+    obj->unkE4 = -45.0f;
+    obj->unkE8 = 45.0f;
+    obj->unkA4 = 0.033333335f;
+    obj->unkA8 = 0.0f;
+    obj->unkAC = 0.075f;
+    obj->unkB0 = 10.0f;
+    obj->unkEC = 0.0f;
+    obj->unkF0 = 0.0f;
+    obj->unkB4 = 0.0f;
+    obj->unk00 = 0x53;
+    obj->unk94 = 1.0f;
+    obj->unkB8 = 1.5f;
+    // v is written but never read; the target does these stores.
+    v[0] = mtx->m[0][2];
+    v[1] = mtx->m[1][2];
+    v[2] = mtx->m[2][2];
+    obj->unk02 = 2;
+    obj->unk04 = 0;
+    obj->unk9C = 0.0f;
+    obj->unk98 = 0.0f;
+    x = ((f32)(rand() & 0x7F) - 64.0f) / 6.4f;
+    f = fabsfAsm(x);
+    f = f + 10.0f;
+    obj->unkDC = 0.0f;
+    obj->unkAC = 0.075f;
+    obj->unk94 = f * 0.25f;
+    x = ((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f;
+    g = fabsfAsm(x);
+    obj->unkD0 = g;
+    obj->unkD8 = 0.0f;
+    x = ((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f;
+    g = fabsfAsm(x);
+    obj->unkE0 = g;
+    obj->unk58.x = 0.0f;
+    obj->unk58.y = 0.0f;
+    obj->unk58.z = 0.0f;
+    obj->unk64 = obj->unk58;
+    src = (struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04;
+    obj->unk28 = src->unk28;
+    obj->unk10.x = obj->unk28.m[3][0];
+    obj->unk10.y = obj->unk28.m[3][1];
+    obj->unk10.z = obj->unk28.m[3][2];
+    applyPlayerVehicleStateUpdate(obj);
+    obj->unk70 = mtx;
+    obj->unk74 = mtx;
+    obj->unk78.x = 0.0f;
+    obj->unk78.y = 0.0f;
+    obj->unk78.z = 0.0f;
+    obj->unk84.x = 0.0f;
+    obj->unk84.y = 0.0f;
+    obj->unk84.z = 0.0f;
+    rotateObjectMatrixAboutStoredAxis(obj, 0.033333335f);
+    releaseEffectObjectNpcSlotsVariant(arg0->unk0B8, 1, 0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", spawnScatteredDebrisParticles);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", submitActiveEffectObjectRender);
+// The second argument is never read, but initEffectObjectDefaults passes one in a1.
+void submitActiveEffectObjectRender(s32 idx, f32 unused) {
+    f32 p[3];
+    f32 q[3];
+    f32 r[3];
+    struct UnkEffectObject *obj;
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", initEffectObjectDefaults);
+    if (D_main_8009EBBC == 0) {
+        obj = &D_main_bss_80138C18[idx].obj;
+        if (obj->unk00 & 1) {
+            *(struct UnkEffectMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
+            p[0] = 0;
+            p[1] = -1.0f;
+            p[2] = 0.75f;
+            transformVec3ByMat34(obj->unk70, p, p);
+            q[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
+            q[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
+            q[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+            p[0] = p[0] - q[0];
+            p[1] = p[1] - q[1];
+            p[2] = p[2] - q[2];
+            *(struct UnkEffectVec3 *)r = *(struct UnkEffectVec3 *)p;
+            r[1] = 0;
+            clampVec3ToUnitIfLongerThan(r);
+            scaleVec3ByScalar(r, 2.0f, r);
+            r[0] = p[0] + r[0];
+            r[1] = p[1] + r[1];
+            r[2] = p[2] + r[2];
+            p[0] = q[0] + r[0];
+            p[1] = q[1] + r[1];
+            p[2] = q[2] + r[2];
+            D_main_bss_80137A80.pos.x = p[0];
+            D_main_bss_80137A80.pos.z = p[2];
+            p[1] = p[1] - 0.25f;
+            D_main_bss_80137A80.pos.y = p[1];
+        }
+    }
+}
+
+// Body of setupSceneNodeTransitionBetweenNodes. initEffectObjectDefaults contains an inline copy of it.
+static inline void startSceneNodeTransitionInline(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b,
+                                                  void *arg3, f32 arg4, f32 arg5) {
+    struct UnkEffectObject *t;
+
+    if (a != b) {
+        t = &D_main_bss_80138930[idx][0];
+        t->unk02 = 4;
+        t->unkBC = a;
+        t->unkC0 = b;
+        t->unkC4 = 0;
+        t->unkC8 = arg4;
+        t->unk00 |= 1;
+        t->unkCC = arg5;
+        t->unk74 = arg3;
+        if (D_main_bss_80138260 == 1) {
+            D_main_bss_80138894->unk04 = (struct UnkCinematicNodeState *)t;
+            D_main_bss_80138D18[idx].unk04 = (struct UnkCinematicNodeState *)t;
+        } else {
+            D_main_bss_80138D18[idx].unk04 = (struct UnkCinematicNodeState *)t;
+        }
+        t->unk28 = a->unk28;
+        t->unk10 = a->unk10;
+        t->unk1C = a->unk1C;
+        a->unk00 |= 1;
+        b->unk00 |= 1;
+        b->unk28 = a->unk28;
+        b->unk10.x = b->unk28.m[3][0];
+        b->unk10.y = b->unk28.m[3][1];
+        b->unk10.z = b->unk28.m[3][2];
+        b->unk98 = b->unkA0;
+        b->unk9C = b->unkA0;
+        D_main_bss_80138D18[idx].unk04 = (struct UnkCinematicNodeState *)t;
+        updateAudioListenerPosFromPlayer();
+    }
+}
+
+void initEffectObjectDefaults(s32 arg0, u16 arg1) {
+    struct UnkEffectObject *obj;
+    struct UnkEffectMtx *mtx;
+    u8 *ctx;
+    struct UnkEffectObject *cur;
+
+    obj = &D_main_bss_80138C18[arg0].obj;
+    mtx = &obj->unk28;
+    obj->unk02 = 0;
+    obj->unk04 = 0;
+    obj->unk00 = 0;
+    clearVec4QuadStruct(mtx->m);
+    obj->unk70 = D_main_8009EC14;
+    obj->unk74 = D_main_8009EC14;
+    obj->unkBC = D_main_bss_80138268[0];
+    obj->unkC0 = D_main_bss_80138268[0];
+    obj->unk58.x = 0.0f;
+    obj->unk58.y = 0.0f;
+    obj->unk58.z = 0.0f;
+    obj->unk64.x = 0.0f;
+    obj->unk64.y = 0.0f;
+    obj->unk64.z = 0.0f;
+    obj->unk78.x = 0.0f;
+    obj->unk78.y = 0.0f;
+    obj->unk78.z = 0.0f;
+    obj->unk84.x = 0.0f;
+    obj->unk84.y = 0.0f;
+    obj->unk84.z = 0.0f;
+    obj->unk10.x = 0.0f;
+    obj->unk10.y = 0.0f;
+    obj->unk10.z = 0.0f;
+    obj->unk1C.x = 0.0f;
+    obj->unk1C.y = 0.0f;
+    obj->unk1C.z = 0.0f;
+    obj->unk90 = 0;
+    obj->unk94 = 0.0f;
+    obj->unk98 = 0.0f;
+    obj->unk9C = 0.0f;
+    obj->unkA0 = 0.0f;
+    obj->unkC4 = 0.0f;
+    obj->unkCC = 0.0f;
+    obj->unkD0 = 0.0f;
+    obj->unkD8 = 0.0f;
+    obj->unkE0 = 0.0f;
+    obj->unkC8 = 1.0f;
+    obj->unkDC = 0.0f;
+    obj->unkD4 = 80.0f;
+    obj->unkE4 = -45.0f;
+    obj->unkE8 = 45.0f;
+    obj->unkA4 = 0.033333335f;
+    obj->unkA8 = 0.0f;
+    obj->unkAC = 0.075f;
+    obj->unkB0 = 10.0f;
+    obj->unkEC = 0.0f;
+    obj->unkF4 = 0xFFFF;
+    obj->unkF0 = 0.0f;
+    obj->unkB4 = 0.0f;
+    obj->unkB8 = 0.3515625f;
+    ctx = (u8 *)getNpcContextByIndex(arg1)->unk0C;
+    if (ctx != NULL) {
+        f32 z = 0.0f;
+
+        obj->unkF4 = findFreeNpcSlotByKey(0xFFFF, arg1);
+        obj->unk00 = 0x13;
+        obj->unk74 = ctx + 0x28;
+        obj->unk70 = &D_main_bss_80137A80;
+        D_main_8009EBBC = 0;
+        // Integer stores: with float stores gcc reuses the register that holds z, which the target does not.
+        *(s32 *)&obj->unk58.x = 0;
+        *(s32 *)&obj->unk58.y = 0;
+        *(s32 *)&obj->unk58.z = 0;
+        obj->unk64 = obj->unk58;
+        *(s32 *)&obj->unk78.x = 0;
+        *(s32 *)&obj->unk78.z = 0;
+        D_main_8009EBC4 = arg1;
+        obj->unk78.y = -7.5f;
+        obj->unk84 = obj->unk78;
+        obj->unk90 = 0;
+        obj->unkA8 = z;
+        obj->unkA4 = z;
+        obj->unkEC = z;
+        submitActiveEffectObjectRender(arg0, z);
+        obj->unk02 = 3;
+        obj->unk04 = 1;
+        obj->unkDC = z;
+        obj->unk98 = z;
+        obj->unkB8 = 0.3515625f;
+        obj->unk94 = 0.5f;
+        obj->unk9C = 3.5f;
+        obj->unkA0 = 3.5f;
+        *mtx = ((struct UnkEffectObject *)D_main_bss_80138D18[arg0].unk04)->unk28;
+        computeAngleToTargetFromTransform(obj->unk28.m, (f32 *)&obj->unk10, (f32 *)&obj->unk1C);
+        cur = (struct UnkEffectObject *)D_main_bss_80138D18[arg0].unk04;
+        if (cur->unk02 == 4) {
+            releaseEffectObjectNpcSlotsVariant(arg0, 3, 1);
+            return;
+        }
+        // Re-reading unk04 here (rather than passing cur) gives the target's register copy.
+        startSceneNodeTransitionInline(arg0, (struct UnkEffectObject *)D_main_bss_80138D18[arg0].unk04, obj, NULL,
+                                       1.0f, 0.0f);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", spawnEffectObjectAtNpc);
 
@@ -50,37 +672,97 @@ INCLUDE_ASM("asm/nonmatchings/main/4D900", initEffectObjectFromLevelData);
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", destroyEffectObjectAndAssets);
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", deactivateEffectObject);
+void deactivateEffectObject(s32 idx) {
+    struct UnkEffectObject *obj;
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", refreshEffectObjectCamerasAndState);
-
-extern s32 D_main_8009EB98[];
-void updateEffectObjectTransformPieces(s32, s32, s32, f32, s32);
-
-void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2) {
-    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
+    D_main_bss_80138D18[idx].unk04->unk0 &= ~1;
+    obj = (struct UnkEffectObject *)D_main_bss_80138D18[idx].unk04;
+    if (obj->unkF4 != 0xFFFF) {
+        destroyNpcSlotChain(obj->unkF4);
+        obj->unkF4 = 0xFFFF;
+    }
+    updateEffectObjectTransformPieces(D_main_8009EB98[gPlayers[idx].inner.unk0B4], idx, (u8 *)&gPlayers[0].inner.posX + idx * sizeof(struct player_struct),
+                                      0.046875f, gPlayers[idx].inner.unk1C8);
 }
 
-struct UnkCinematicNodeState {
-    u16 unk0;
-    u8 pad2[6];
-    s32 unk8;
-};
+void refreshEffectObjectCamerasAndState(void) {
+    struct UnkEffectMtx save;
+    struct UnkSceneNode *node;
+    s32 i;
+    s32 *camp;
+    s32 cam;
+    s32 s10;
+    s32 s14;
+    void *p;
+    f32 a;
+    f32 b;
 
-struct UnkSceneNode {
-    u8 pad000[4];
-    struct UnkCinematicNodeState *unk04;
-    s32 unk08;
-    u8 pad00C[4];
-    s32 unk10;
-    s32 unk14;
-    u8 pad018[0x4C];
-    s32 unk64;
-    s32 unk68;
-    s32 unk6C;
-    s32 unk70;
-    u8 pad074[0xD0];
-};
+    for (i = 0; i < 1; i++) {
+        node = &D_main_bss_80138D18[i];
+        if (node->pad000[0] == 0) {
+            continue;
+        }
+        p = NULL;
+        if (gCurrentLevel == 10) {
+            goto done;
+        }
+        if (node->unk74 == 0) {
+            if (gCurrentLevel != 7) {
+                goto done;
+            }
+        } else {
+            p = &node->unk74;
+        }
+        setActiveRenderListPtr(p);
+        p = (void *)1;
+    done:
+        setRenderStateFlagByteOne((s32)p);
+        camp = &node->unk08;
+        cam = node->unk08;
+        node->unk08 = node->unk64;
+        s10 = node->unk10;
+        s14 = node->unk14;
+        node->unk10 = node->unk14 = 0;
+        setupCameraMatrices(camp);
+        initRenderStateArrays();
+        setRenderStateFlagByteOne(0);
+        node->unk08 = node->unk68;
+        node->unk10 = node->unk14 = 0;
+        setupCameraMatrices(camp);
+        initRenderStateArrays();
+        setRenderStateFlagByteOne(0);
+        node->unk08 = cam;
+        setupCameraMatrices(camp);
+        node->unk08 = node->unk6C;
+        if (node->unk08 != 0) {
+            initRenderStateArrays();
+            a = node->unk2C;
+            b = node->unk30;
+            getConfigFloatPair(&node->unk2C, &node->unk30);
+            setRenderStateFlagByteOne(1);
+            setRenderStateFlagByteThree(0);
+            setRenderStateFlagByteTwo(1);
+            setActiveRenderListPtr(NULL);
+            setupCameraMatrices(camp);
+            setRenderStateFlagByteThree(1);
+            setRenderStateFlagByteOne(0);
+            node->unk2C = a;
+            node->unk30 = b;
+        }
+        initRenderStateArrays();
+        node->unk10 = s10;
+        node->unk14 = s14;
+        node->unk08 = node->unk70;
+        save = node->unk34;
+        clearVec4QuadStruct((void *)&node->unk34);
+        setupCameraMatrices(&node->unk08);
+        node->unk34 = save;
+    }
+}
+
+void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2) {
+    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, (void *)arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
+}
 
 struct UnkSceneShakeState {
     s32 unk00;
@@ -102,14 +784,10 @@ struct UnkSceneShakeState {
 };
 
 extern s32 D_8010CA20;
-extern u8 D_main_8009EBBC;
 extern s32 D_main_8009EBC0;
 extern s32 D_main_8009EC10;
 extern u32 D_8010C9E0;
-extern struct UnkSceneNode D_main_bss_80138D18[];
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
-extern s32 D_main_bss_80138260;
-extern struct UnkSceneNode *D_main_bss_80138894;
 
 struct UnkSceneVec3Words {
     s32 v[3];
@@ -128,8 +806,6 @@ struct UnkTransformNode {
     struct UnkSceneVec3Words unk1C;
     u8 unk28[0x30];
 };
-
-void buildOrientationFromPosAndAngles(void *, struct UnkSceneVec3Words *, struct UnkSceneVec3Words *);
 
 static inline void registerSceneNodeInline(u8 *arg0, struct UnkSceneRegistrant *arg1) {
     if (D_main_bss_80138260 == 1) {
@@ -150,7 +826,7 @@ void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg
 }
 
 void initTransformNodeFromVectors(struct UnkTransformNode *arg0, struct UnkSceneVec3Words *arg1, struct UnkSceneVec3Words *arg2) {
-    buildOrientationFromPosAndAngles(arg0->unk28, arg1, arg2);
+    buildOrientationFromPosAndAngles((void *)arg0->unk28, (f32 *)arg1, (f32 *)arg2);
     arg0->unk10 = *arg1;
     arg0->unk1C = *arg2;
 }
@@ -177,7 +853,10 @@ void computeAimAnglesFromObjectPositions(Mat4x3 arg0, Mat4x3 arg1, Vec3f arg2, f
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", setupSceneNodeTransitionBetweenNodes);
+void setupSceneNodeTransitionBetweenNodes(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b, void *arg3,
+                                          f32 arg4, f32 arg5) {
+    startSceneNodeTransitionInline(idx, a, b, arg3, arg4, arg5);
+}
 
 void requestCinematicNodeEvent(s32 arg0) {
     struct UnkCinematicNodeState *state;
@@ -259,7 +938,7 @@ void refreshAllSceneNodeInverseTransforms(void) {
 // The argument types for `arg0` and `arg1` are probably wrong, but this function is unused so who cares
 void computeAimAnglesFromPoints(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3) {
     Vec3f sp10;
-    f32 temp_fv0; 
+    f32 temp_fv0;
     f32 temp_fv0_2;
     f32 temp_fv0_3;
 
