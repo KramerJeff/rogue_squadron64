@@ -5,10 +5,7 @@
 #include "main/08510.h"
 #include "main/192E0.h"
 #include "main/1D000.h"
-// 56F50.h declares load_hmt_and_hob(char*, Vec3f, u32, u32); the third parameter is really u16 (needed to match)
-#define load_hmt_and_hob load_hmt_and_hob_hdr
 #include "main/56F50.h"
-#undef load_hmt_and_hob
 #include "main/5A750.h"
 #include "textures.h"
 
