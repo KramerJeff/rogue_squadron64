@@ -80,10 +80,11 @@ void playerT16Init(void *argv, s32 arg1, s32 arg2) {
     D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
 }
 
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BD840", computeT16Transform);
 
 #if 0
-// NON_MATCHING: score 121 - the target keeps a dead float local (0.375f, zeroed on the braking path) in $fs1 and reloads 0.375f at the end; gcc drops the dead stores here, so frame (8 bytes), register use and constant order differ
+// NON_MATCHING: score 28 - same 248 insns, frame matches; saved registers are numbered differently (target e=s2 p=s1 BE18=s3 BEA8=s0, draft BEA8 base lands in s3), dt is moved to $f24 later and the idx register is a2 instead of a1, one mul operand order
 typedef struct {
     s32 idx;
     f32 f4;
@@ -100,14 +101,15 @@ void computeT16Transform(T16State *e, f32 dt) {
     f32 speed;
     f32 tmp;
     f32 fs1;
+    f32 (*bea)[0x10];
     u16 btn;
 
     p = &gPlayers[e->idx].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
+        bea = D_mission_overlay_8010BEA8; /* matching trick */
         fs1 = 0.375f; /* matching trick: dead initial value, the target keeps this load */
-        btn = D_main_bss_80130B88[e->idx].button;
-        if ((btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
             speed -= 0.3f;
             fs1 = 0.0f;
         }
@@ -115,7 +117,7 @@ void computeT16Transform(T16State *e, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
+        speed = speed + bea[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
         countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) {
             if (getCraftAnimationSlotFlag(0) == 0) {
@@ -126,8 +128,7 @@ void computeT16Transform(T16State *e, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        btn = D_main_bss_80130B88[e->idx].button;
-        if (!(btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
             tmp = e->f4 * 3.0f;
             speed += 0.3f;
             if (tmp < speed) {
@@ -142,12 +143,17 @@ void computeT16Transform(T16State *e, f32 dt) {
         if (p->unk0CC[9] < speed - p->unk0CC[7]) {
             p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
         } else {
-            p->unk0CC[7] = speed;
+            /* matching trick: the never-false test keeps fs1 live so gcc does not delete the dead initial loads */
+            if (p->unk0CC || fs1) {
+                p->unk0CC[7] = speed;
+            } else {
+                p->unk0CC[7] = speed;
+            }
         }
-        if (!((speed - p->unk0CC[7]) < -p->unk0CC[10])) {
-            p->unk0CC[7] = speed;
-        } else {
+        if ((speed - p->unk0CC[7]) < -p->unk0CC[10]) {
             p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
         }
         e->f4 = 1.0f;
     }
@@ -155,7 +161,6 @@ void computeT16Transform(T16State *e, f32 dt) {
     fs1 = 0.375f;
     computeBootConfigScaledVec4(e->idx, fs1, fs1, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 1.875f) / (e->f4 * 4.125f) + 1.0f, dt);
 }
-
 #endif
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A6074);

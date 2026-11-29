@@ -136,10 +136,11 @@ void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B4EC0", playWeaponFireSound);
 
 #if 0
-// NON_MATCHING: score 193 - register allocation and constant scheduling differ (the target hoists 0.28125f/-0.09375f into a dead float local, keeps the BE18 base in s3); frame is 8 bytes small
+// NON_MATCHING: score 52 - same control flow; the dead-fs1 and early-BEA8-base tricks fix the frame (88 bytes). Still differs: saved-register numbering (target e=s2 p=s1 BE18=s3 BEA8=s0, draft BEA8 base in s3), dt moved to $f24 later with idx in a2, the ready flag is tested without the target extra move v0,a1, one zero constant register ($f4 vs $f6) and the tail fs1 computation order
 void playWeaponFireSound(XwState *e, f32 dt) {
     struct inner_player_struct *p;
     f32 speed;
@@ -148,13 +149,14 @@ void playWeaponFireSound(XwState *e, f32 dt) {
     f32 *cur;
     s32 ready;
     u16 btn;
+    f32 (*bea)[0x10];
 
     p = &gPlayers[e->idx].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
+        bea = D_mission_overlay_8010BEA8; /* matching trick: takes the BEA8 base early so it lands in a saved register */
         fs1 = 0.28125f; /* matching trick: dead initial value, the target keeps these loads */
-        btn = D_main_bss_80130B88[e->idx].button;
-        if ((btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
             speed -= 0.1875f;
             fs1 = -0.09375f;
         }
@@ -163,15 +165,11 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.1875f;
+        speed = speed + bea[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.1875f;
         countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) {
             u8 i = ((u8 *)&e->idx)[3];
-            if (D_mission_overlay_8010BC80[i] == 1 && D_mission_overlay_8010BC90[i] > 0.95f) {
-                ready = 0;
-            } else {
-                ready = 1;
-            }
+            ready = !(D_mission_overlay_8010BC80[i] == 1 && D_mission_overlay_8010BC90[i] > 0.95f);
             if (ready) {
                 if (getCraftAnimationSlotFlag(0) == 0) {
                     setCraftAnimationSlotParams(0, 1, 0.0f);
@@ -186,8 +184,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        btn = D_main_bss_80130B88[e->idx].button;
-        if (!(btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 2.625f) {
+        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 2.625f) {
             tmp = e->f14 * 2.625f;
             speed += 0.1875f;
             if (tmp < speed) {
@@ -205,12 +202,17 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         if (p->unk0CC[9] < speed - p->unk0CC[7]) {
             p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
         } else {
-            p->unk0CC[7] = speed;
+            /* matching trick: the never-false test keeps fs1 live so gcc does not delete the dead initial loads */
+            if (p->unk0CC || fs1) {
+                p->unk0CC[7] = speed;
+            } else {
+                p->unk0CC[7] = speed;
+            }
         }
-        if (!((speed - p->unk0CC[7]) < -p->unk0CC[0xA])) {
-            p->unk0CC[7] = speed;
-        } else {
+        if ((speed - p->unk0CC[7]) < -p->unk0CC[0xA]) {
             p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[0xA];
+        } else {
+            p->unk0CC[7] = speed;
         }
         if (e->w8 == 0) {
             if (e->f4 == 0.0f) {
@@ -235,12 +237,11 @@ void playWeaponFireSound(XwState *e, f32 dt) {
             }
         } else {
             if (e->f4 == 1.0f) {
-                btn = D_main_bss_80130B88[e->idx].button;
-                if ((btn & D_mission_overlay_8010BE18[e->idx].asStruct.special) || (btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1)) {
-                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) != 3) {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
-                    } else {
+                if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) || (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1)) {
+                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
                         bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
+                    } else {
+                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
                     }
                     e->f4 = e->f4 - dt;
                 }
@@ -279,6 +280,7 @@ void accumulateVectorInObjectFrame(void *, void *, void *);
 typedef struct {
     f32 x, y, z;
 } XwVec3;
+
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B4EC0", playerXwingFireBlaster);
 
