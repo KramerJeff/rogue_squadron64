@@ -194,7 +194,82 @@ inline u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
     return D_main_bss_80142018[arg0];
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", resetChannelStateRecord);
+/* Views of single fields of the default channel records D_main_bss_80140A10 (the target reaches each field
+   through its own symbol) */
+extern u8 D_main_bss_80140A17[][134];
+extern u8 D_main_bss_80140A1A[][134];
+extern u8 D_main_bss_80140A50[][134];
+extern u8 D_main_bss_80140A51[][134];
+extern u8 D_main_bss_80140A6B[][134];
+extern u8 D_main_bss_80140A90[][134];
+extern u8 D_main_bss_80140A91[][134];
+extern u8 D_main_bss_80140A93[][134];
+extern u8 D_main_bss_80140A94[][134];
+extern u8 D_main_bss_80140A95[][134];
+
+/* setChannelByteParam with a u8 value: needed to match, an s32 value is CSEd with the 0xFF compare */
+static inline void setChannelParamReset(u8 arg0, u8 arg1, u8 arg2) {
+    if (arg1 != 0xFF) {
+        D_main_bss_80142040[arg1][arg0] = arg2;
+    } else {
+        D_main_bss_8013C460[arg0] = arg2;
+    }
+}
+
+static inline void setChannelParamAltReset(u8 arg0, u8 arg1, s32 arg2) {
+    if (arg1 != 0xFF) {
+        D_main_bss_801483D0[arg1][arg0] = arg2;
+    } else {
+        D_main_bss_80142018[arg0] = arg2;
+    }
+}
+
+/* setChannelNoteCellInline for one constant controller. The default-record store goes through the field's own
+   symbol, so the field is picked with a switch on the constant (it folds away when inlined) */
+static inline void resetChannelCtrl(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
+    if (arg2 != 0xFF) {
+        D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
+    } else {
+        switch (arg0) {
+            case 0x07: D_main_bss_80140A17[arg1][0] = arg3 & 0x7F; break;
+            case 0x0A: D_main_bss_80140A1A[arg1][0] = arg3 & 0x7F; break;
+            case 0x40: D_main_bss_80140A50[arg1][0] = arg3 & 0x7F; break;
+            case 0x41: D_main_bss_80140A51[arg1][0] = arg3 & 0x7F; break;
+            case 0x5B: D_main_bss_80140A6B[arg1][0] = arg3 & 0x7F; break;
+            case 0x80: D_main_bss_80140A90[arg1][0] = arg3 & 0x7F; break;
+            case 0x81: D_main_bss_80140A91[arg1][0] = arg3 & 0x7F; break;
+            case 0x83: D_main_bss_80140A93[arg1][0] = arg3 & 0x7F; break;
+            case 0x84: D_main_bss_80140A94[arg1][0] = arg3 & 0x7F; break;
+            case 0x85: D_main_bss_80140A95[arg1][0] = arg3 & 0x7F; break;
+        }
+    }
+}
+
+void resetChannelStateRecord(u8 chan, u8 set) {
+    u32 i;
+
+    if (set != 0xFF) {
+        for (i = 0; i < 0x86; i++) {
+            D_main_bss_801440C8[set][chan][i] = 0;
+        }
+    } else {
+        for (i = 0; i < 0x86; i++) {
+            D_main_bss_80140A10[chan][i] = 0;
+        }
+    }
+    resetChannelCtrl(0x07, chan, set, 0x7F);
+    resetChannelCtrl(0x0A, chan, set, 0x40);
+    resetChannelCtrl(0x80, chan, set, 0x40);
+    resetChannelCtrl(0x81, chan, set, 0);
+    resetChannelCtrl(0x40, chan, set, 0);
+    resetChannelCtrl(0x41, chan, set, 0);
+    resetChannelCtrl(0x5B, chan, set, 0);
+    resetChannelCtrl(0x83, chan, set, 0);
+    resetChannelCtrl(0x84, chan, set, 0x40);
+    resetChannelCtrl(0x85, chan, set, 0);
+    setChannelParamReset(chan, set, 0xFF);
+    setChannelParamAltReset(chan, set, 0);
+}
 
 s32 getChannelControllerValue(u8 arg0, u8 arg1, u8 arg2) {
     if (arg2 != 0xFF) {
@@ -311,7 +386,7 @@ static inline u32 clampUnipolar(u32 x) {
 INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecord);
 
 #if 0
-// NON_MATCHING: score 16 - combine cases 1/2: bipolar clamp tails cross-jump differently (bnezl vs beqz+j layout, one extra insn)
+// NON_MATCHING: score 10 - case 2 clamp: target bnezl's into case 1's -0x2000 arm (cross-jumped) and tests value < 0x2000 with 0x1FFF preset; this test order (>= 0x2000 first) is the closest of ~40 clamp/case-order forms
 s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
     u32 i;
     s32 value = 0;
@@ -338,20 +413,13 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
             switch (((struct UnkModSource *)arg1)[i].combine) {
                 case 1:
                     value += v;
-                    if (value >= -0x2000) {
-                        if (value < 0x2000) {
-                            v = value;
-                        } else {
-                            v = 0x1FFF;
-                        }
-                    } else {
-                        v = -0x2000;
-                    }
+                    if (value < -0x2000) v = -0x2000; else if (value >= 0x2000) v = 0x1FFF; else v = value;
                     value = v;
                     break;
                 case 2:
                     value = (value * v) >> 13;
-                    value = clampBipolar(value);
+                    if (value < -0x2000) v = -0x2000; else if (value >= 0x2000) v = 0x1FFF; else v = value;
+                    value = v;
                     break;
                 case 0:
                     value = v;
@@ -968,7 +1036,7 @@ inline s32 factor5SecondSortedTableLookupValue(u16 arg0) {
     return 0;
 }
 
-s32 factor5SortedTableLookupValue(u16 arg0) {
+inline s32 factor5SortedTableLookupValue(u16 arg0) {
     s32 *entry;
 
     D_main_bss_8013AC6C = arg0;
@@ -1210,13 +1278,13 @@ static inline s32 isVoiceLowerPriority(s32 a, s32 b) {
     if (D_main_bss_8013D8AE[a].unk00 != D_main_bss_8013D8AE[b].unk00) {
         return D_main_bss_8013D8AE[a].unk00 < D_main_bss_8013D8AE[b].unk00;
     }
-    return (u32)D_main_bss_8013D8A8[a].unk00 < (u32)D_main_bss_8013D8A8[b].unk00;
+    return (u32)D_main_bss_8013D8A8[b].unk00 > (u32)D_main_bss_8013D8A8[a].unk00;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
 #if 0
-// NON_MATCHING: score 102 - regalloc throughout (loop index/offset t0/t1 and arg0/bound t8/t9 swapped), block 1 branches the other way, early return -1 not merged (+2 insns)
+// NON_MATCHING: score 20 - regalloc in the inlined priority compare only: AE[i]/AE[best] land in v1/v0 (target v0/v1) and the A8 pair loads best first; the do-while nests are loop-depth weights that fix i/offset (t0/t1) and arg0/bound (t8/t9)
 s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 limit;
     s32 keyCount;
@@ -1224,80 +1292,81 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 keyBest;
     s32 groupBest;
     s32 i;
-    s32 best;
 
-    if (D_main_bss_8013ACF4_nv != 0) {
-        return -1;
-    }
-    if (arg3) {
-        limit = D_main_bss_8013B038;
-    } else {
-        limit = D_main_bss_80141AD1;
-    }
-    if (arg1 < D_main_bss_80141AD0) {
-        goto search;
-    }
-    if (limit < D_main_bss_80141AD0) {
-    search:
-        keyCount = 0;
-        groupCount = 0;
+    if (D_main_bss_8013ACF4_nv == 0) {
+        if (arg3) {
+            limit = D_main_bss_8013B038;
+        } else {
+            limit = D_main_bss_80141AD1;
+        }
+        if (arg1 < D_main_bss_80141AD0) {
+            goto search;
+        }
+        if (limit < D_main_bss_80141AD0) {
+        search:
+            keyCount = 0;
+            groupCount = 0;
+            keyBest = -1;
+            groupBest = -1;
+            for (i = 0; i < D_main_bss_80141AD0; i++) {
+                if (D_main_bss_8013D939_b[i].unk00 != 0) {
+                    continue;
+                }
+                if (D_main_8013D880[i].unk00 == 0) {
+                    continue;
+                }
+                if (D_main_bss_8013D8D0[i].unk00 == arg3) {
+                    groupCount++;
+                    if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                        if (groupBest == -1 || isVoiceLowerPriority(i, groupBest)) {
+                            // needed: the loop depth weights i so it gets t0 over its offset
+                            do { do { do { do { do { do { groupBest = i; } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
+                        }
+                    }
+                }
+                if (D_main_bss_8013D936[i].unk00 == arg2) {
+                    keyCount++;
+                    if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                        if (keyBest == -1 || isVoiceLowerPriority(i, keyBest)) {
+                            // needed: the loop depth weights i so it gets t0 over its offset
+                            do { do { do { do { do { do { keyBest = i; } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
+                        }
+                    }
+                }
+            }
+            if (keyCount >= arg1) {
+                if (keyBest != -1) {
+                    do { // needed: weights arg0 (t8, above the loop bound t9)
+                    if (arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
+                        return keyBest;
+                    } } while (0);
+                }
+                return -1;
+            }
+            if (groupCount >= limit) {
+                if (groupBest != -1 && arg0 >= D_main_bss_8013D8AE[groupBest].unk00) {
+                    return groupBest;
+                }
+                return -1;
+            }
+        }
         keyBest = -1;
-        groupBest = -1;
         for (i = 0; i < D_main_bss_80141AD0; i++) {
+            if (D_main_bss_8013D8A4[i].unk00 & 1) {
+                continue;
+            }
             if (D_main_bss_8013D939_b[i].unk00 != 0) {
                 continue;
             }
-            if (D_main_8013D880[i].unk00 == 0) {
-                continue;
-            }
-            if (D_main_bss_8013D8D0[i].unk00 == arg3) {
-                groupCount++;
-                if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
-                    if (groupBest == -1 || isVoiceLowerPriority(i, groupBest)) {
-                        groupBest = i;
-                    }
-                }
-            }
-            if (D_main_bss_8013D936[i].unk00 == arg2) {
-                keyCount++;
-                if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
-                    if (keyBest == -1 || isVoiceLowerPriority(i, keyBest)) {
-                        keyBest = i;
-                    }
-                }
+            if (keyBest == -1 || D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[keyBest].unk00 ||
+                (D_main_bss_8013D8AE[keyBest].unk00 == D_main_bss_8013D8AE[i].unk00 &&
+                 (u32)D_main_bss_8013D8A8[keyBest].unk00 > (u32)D_main_bss_8013D8A8[i].unk00)) {
+                keyBest = i;
             }
         }
-        if (keyCount >= arg1) {
-            if (keyBest != -1) {
-                if (arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
-                    return keyBest;
-                }
-            }
-            return -1;
+        if (keyBest != -1 && arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
+            return keyBest;
         }
-        if (groupCount >= limit) {
-            if (groupBest != -1 && arg0 >= D_main_bss_8013D8AE[groupBest].unk00) {
-                return groupBest;
-            }
-            return -1;
-        }
-    }
-    best = -1;
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        if (D_main_bss_8013D8A4[i].unk00 & 1) {
-            continue;
-        }
-        if (D_main_bss_8013D939_b[i].unk00 != 0) {
-            continue;
-        }
-        if (best == -1 || D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[best].unk00 ||
-            (D_main_bss_8013D8AE[i].unk00 == D_main_bss_8013D8AE[best].unk00 &&
-             (u32)D_main_bss_8013D8A8[i].unk00 < (u32)D_main_bss_8013D8A8[best].unk00)) {
-            best = i;
-        }
-    }
-    if (best != -1 && arg0 >= D_main_bss_8013D8AE[best].unk00) {
-        return best;
     }
     return -1;
 }
@@ -1446,10 +1515,6 @@ extern volatile struct UnkPoolHalf D_main_bss_8013D8D4_v[] __asm__("D_main_bss_8
 extern volatile struct UnkPoolWord D_main_bss_8013D890_v[] __asm__("D_main_bss_8013D890");
 extern volatile struct UnkPoolWord D_main_bss_8013D894_v[] __asm__("D_main_bss_8013D894");
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", findActiveVoiceByKeyPair);
-
-#if 0
-// NON_MATCHING: score 4 - regalloc only: old key (lhu D8D4) lands in v1 and the masked new key in v0, target has them the other way round; both are block-local qtys and local-alloc ranks the short-lived masked key first (checked in the .lreg dump), so only a change in which qtys exist can fix it
 s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
     s32 handle = -1;
     u32 i;
@@ -1480,7 +1545,11 @@ s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
             continue;
         }
         pitch = computeVoiceGlidePitchInline((struct UnkGlideVoice *)voice);
-        oldKey = D_main_bss_8013D8D4_v[i].unk00;
+        /* Needed to match: the loop depth weights the old key's references so local-alloc ranks it
+           above the masked new key (old key v0, new key v1) */
+        do { do { do { do { do { do {
+            oldKey = D_main_bss_8013D8D4_v[i].unk00;
+        } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
         D_main_bss_8013D8D4_v[i].unk00 = arg0;
         D_main_bss_8013D91C[i].unk00 = pitch;
         D_main_bss_8013D914[i].unk00 = 0;
@@ -1506,7 +1575,6 @@ s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
     }
     return handle;
 }
-#endif
 
 s32 findActiveVoiceByKeyPair(u8, u8, u8);
 
@@ -1677,9 +1745,85 @@ s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5
     return handle;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", dispatchSequencerNoteEvent);
+struct UnkKeymapNote {
+    u16 id;
+    s8 transpose;
+    u8 pan;
+    s16 prio;
+    u8 pad6[2];
+};
 
-s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
+s32 dispatchSequencerNoteEvent(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 arg6, u16 arg7, u8 arg8, s16 arg9) {
+    u16 id = key >> 16;
+    s32 prio;
+    s32 voice;
+    struct UnkKeymapNote *table;
+    s32 n;
+    s32 p;
+    s32 idx;
+
+    prio = ((key >> 8) & 0xFF) + arg9;
+    if (prio >= 0) {
+        p = 0xFF;
+        if (prio < 0x100) {
+            p = prio;
+        }
+    } else {
+        p = 0;
+    }
+    prio = p;
+    key = (key & 0xFFFF00FF) | (prio << 8);
+    switch (id & 0xC000) {
+        case 0:
+            voice = findVoiceForNote(note, midi, midiSet);
+            if (voice != -1) {
+                return voice;
+            }
+            return startNoteOnVoice(key, key >> 16, note, vol, pan, midi, midiSet, arg6, arg7, 1, arg8);
+        case 0x4000:
+            table = (struct UnkKeymapNote *)factor5SortedTableLookupValue(id);
+            if (table == NULL) {
+                return -1;
+            }
+            idx = note & 0x7F;
+            if (table[idx].id == 0xFFFF) {
+                return -1;
+            }
+            if (!(table[idx].pan & 0x80)) {
+                /* the original indexes with the unmasked note here */
+                p = table[note].pan - 0x40;
+                p += pan; /* needed to match: a separate statement, or the -0x40 is reassociated */
+                if (p < 0) {
+                    pan = 0;
+                } else if (p >= 0x80) {
+                    pan = 0x7F;
+                } else {
+                    pan = p;
+                }
+            } else {
+                pan = 0x80;
+            }
+            n = (note & 0x7F) + table[idx].transpose;
+            n = (n < 0x80) ? ((n < 0) ? 0 : n) : 0x7F;
+            prio += table[idx].prio;
+            prio = (prio < 0x100) ? ((prio < 0) ? 0 : prio) : 0xFF;
+            key = key & 0xFF;
+            key |= prio << 8;
+            key |= table[idx].id << 16;
+            if (!(table[idx].id & 0xC000)) {
+                voice = findVoiceForNote(n, midi, midiSet);
+                if (voice != -1) {
+                    return voice;
+                }
+                return startNoteOnVoice(key, id, n | (note & 0x80), vol, pan, midi, midiSet, arg6, arg7, 1, arg8);
+            }
+            return applyNoteEventToGroup(key, id, n | (note & 0x80), vol, pan, midi, midiSet, arg6, arg7, arg8);
+        case 0x8000:
+            return applyNoteEventToGroup(key, key >> 16, note, vol, pan, midi, midiSet, arg6, arg7, arg8);
+    }
+    return -1;
+}
+
 
 inline s32 musyxNoteEventLockedDispatch(u16 key, u8 a, u8 b) {
     struct UnkSortedVoiceEntry *entry;
@@ -2332,8 +2476,6 @@ s32 soundMacroOpKeyOnNote(struct UnkKeyOnVoice *arg0, u8 *arg1) {
 extern u8 D_main_bss_80141AD0;
 
 static inline void flagVoiceForStop(s32 slot) {
-    s32 pad[2];
-
     if (gMusyXActiveFlag != 0) {
         if (slot != -1) {
             if (D_main_bss_8013D8E4[slot & 0xFF].unk00 == slot) {
@@ -2343,15 +2485,11 @@ static inline void flagVoiceForStop(s32 slot) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpKeyOffByNote);
-
-#if 0
-// NON_MATCHING: score 10 - regalloc: v0/v1 swapped for the arg1[2] and *(u16 *)arg1 temporaries building the key
-s32 soundMacroOpKeyOffByNote(struct UnkKeyOnVoice *arg0, u16 *arg1) {
+s32 soundMacroOpKeyOffByNote(struct UnkKeyOnVoice *arg0, MacroStep *arg1) {
     u32 key;
     u32 i;
 
-    key = arg0->unk52 + (((u8 *)arg1)[2] << 8) | (arg1[0] << 16);
+    key = arg0->unk52 + ((u8)(arg1->para[0] >> 8) << 8) | ((u16)(arg1->para[0] >> 16) << 16);
     for (i = 0; i < D_main_bss_80141AD0; i++) {
         if (D_main_bss_8013D8E4[i].unk00 == (key | i)) {
             flagVoiceForStop(D_main_bss_8013D8E4[i].unk00);
@@ -2359,7 +2497,6 @@ s32 soundMacroOpKeyOffByNote(struct UnkKeyOnVoice *arg0, u16 *arg1) {
     }
     return 0;
 }
-#endif
 
 s32 soundMacroOpAddPitchBend(struct UnkSynthVoice *arg0, s16 *arg1) {
     s32 bend = ((u32)arg0->unk28 >> 16) + arg1[0];
@@ -3412,10 +3549,15 @@ void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
 INCLUDE_ASM("asm/nonmatchings/main/84830", isAudioFaderRampActive);
 
 #if 0
-// NON_MATCHING: score 12 - regalloc: index offset kept in a0 (target a1) and result built in a1 then moved to v0
+// NON_MATCHING: score 10 - target keeps v0 = 0 live through both tests (B2C byte in a0, B24 in v1, offset a1); every return/&&/ternary/if form leaves v0 free, so the B24 load takes v0 and the second return needs beqzl/move
 u32 isAudioFaderRampActive(u8 arg0) {
-    return D_main_bss_80141B2C[arg0].unk00 != 4 && D_main_bss_80141B24[arg0].unk00 != 0 &&
-           D_main_bss_80141B20[arg0].unk00 < 0;
+    if (D_main_bss_80141B2C[arg0].unk00 == 4) {
+        return 0;
+    }
+    if (D_main_bss_80141B24[arg0].unk00 == 0) {
+        return 0;
+    }
+    return D_main_bss_80141B20[arg0].unk00 < 0;
 }
 #endif
 
