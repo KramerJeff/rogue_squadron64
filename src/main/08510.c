@@ -1155,9 +1155,76 @@ s32 selectSecondaryPresetByIndex(u8 arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitMaterialTexturedDL);
+extern u8 D_main_bss_801143A8;
+extern u8 D_main_bss_8011A898;
+Gfx *findOrCreateMaterial(Gfx *, u16, u32);
+// In 24570.c, still in assembly there.
+Gfx *emitMaterialRenderModeDL(Gfx *, s32, s32);
+Gfx *emitMaterialRenderModeDLAlt(Gfx *, s32, s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitMaterialTexturedDLAlt);
+// Starts a new display list chunk when the current one is full. allocateDisplayListBuffer is auto-inlined (-O3).
+#define DL_ENSURE()                                            if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {              gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);                   D_main_bss_8011DC58 = allocateDisplayListBuffer();     }
+
+void emitMaterialTexturedDL(u16 id, s32 arg1, s32 flags, u8 *p3, u8 *p4) {
+    if ((D_main_bss_8011A444[id].material_type & 1) && !(flags & 8)) {
+        DL_ENSURE();
+        gDPPipeSync(D_main_bss_8011DC58++);
+        D_main_bss_8011DC58 = findOrCreateMaterial(D_main_bss_8011DC58, D_main_bss_8011A444[id].D_80128F08_index, flags);
+        if (*p3 != D_main_bss_8011A908 || *p4 != D_main_bss_801143A8) {
+            D_main_bss_8011DC58 = emitMaterialRenderModeDL(D_main_bss_8011DC58, arg1, flags);
+            *p3 = D_main_bss_8011A908;
+            *p4 = D_main_bss_801143A8;
+        }
+    } else {
+        DL_ENSURE();
+        D_main_bss_801143A8 = 0;
+        gDPPipeSync(D_main_bss_8011DC58++);
+        if (*p3 != D_main_bss_8011A908 || *p4 != 0) {
+            DL_ENSURE();
+            gDPSetAlphaCompare(D_main_bss_8011DC58++, G_AC_NONE);
+            D_main_bss_8011DC58 = emitMaterialRenderModeDL(D_main_bss_8011DC58, arg1, flags);
+            *p3 = D_main_bss_8011A908;
+            *p4 = D_main_bss_801143A8;
+        }
+        DL_ENSURE();
+        gDPSetCombineMode(D_main_bss_8011DC58++, G_CC_SHADE, G_CC_SHADE);
+        DL_ENSURE();
+        gSPTexture(D_main_bss_8011DC58++, 0, 0, 0, 0, G_OFF);
+    }
+}
+
+void emitMaterialTexturedDLAlt(u16 id, s32 arg1, s32 flags, u8 *p3) {
+    flags |= 1;
+    if ((D_main_bss_8011A444[id].material_type & 1) && !(flags & 8)) {
+        DL_ENSURE();
+        gDPPipeSync(D_main_bss_8011DC58++);
+        D_main_bss_8011DC58 = findOrCreateMaterial(D_main_bss_8011DC58, D_main_bss_8011A444[id].D_80128F08_index, flags);
+        if (*p3 != D_main_bss_8011A908) {
+            D_main_bss_8011DC58 = emitMaterialRenderModeDLAlt(D_main_bss_8011DC58, arg1, flags);
+            *p3 = D_main_bss_8011A908;
+        }
+    } else {
+        if (!(D_main_bss_8011A908 & 0x80)) {
+            D_main_bss_8011A908 = 1;
+        }
+        DL_ENSURE();
+        gDPSetAlphaCompare(D_main_bss_8011DC58++, G_AC_NONE);
+        if (*p3 != D_main_bss_8011A908) {
+            DL_ENSURE();
+            gDPPipeSync(D_main_bss_8011DC58++);
+            D_main_bss_8011DC58 = emitMaterialRenderModeDLAlt(D_main_bss_8011DC58, arg1, flags);
+            *p3 = D_main_bss_8011A908;
+        }
+        DL_ENSURE();
+        if (!(arg1 & 0x10000) && D_main_bss_8011A898) {
+            gDPSetCombine(D_main_bss_8011DC58++, 0xFFFFFF, 0xFFFE7638);
+        } else {
+            gDPSetCombineMode(D_main_bss_8011DC58++, G_CC_SHADE, G_CC_SHADE);
+        }
+        DL_ENSURE();
+        gSPTexture(D_main_bss_8011DC58++, 0, 0, 0, 0, G_OFF);
+    }
+}
 
 extern u32 D_main_bss_8011A8B8;
 extern u8 D_main_bss_8011A454;
@@ -1603,6 +1670,162 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildOrientedFaceGeometry);
+
+#if 0
+// NON_MATCHING: score 13 - only the volatile sqrtfAsm differs (target sets vec2Cross2D a0/a1 before sqrt.s); the same code with a non-volatile sqrt.s asm matches
+// A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.
+struct OrientedFace {
+    u8 pad00[8];
+    s16 pos[3];  /* 0x08 */
+    u8 pad0E[2];
+    u16 flags;   /* 0x10 */
+    u8 pad12[2];
+    s16 dir[3];  /* 0x14 */
+    u8 pad1A[2];
+    f32 rot;     /* 0x1C */
+    f32 width;   /* 0x20 */
+    f32 height;  /* 0x24 */
+    u16 u;       /* 0x28 */
+    u16 v;       /* 0x2A */
+    u8 rgba[4];  /* 0x2C */
+};
+extern f32 D_main_bss_801163C0;
+extern f32 D_main_bss_8011A7D4;
+extern f32 D_main_bss_8011A8CC;
+f32 sinf(f32);
+f32 vec3Dot(f32 *, f32 *);
+f32 vec2Cross2D(f32 *, f32 *);
+
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+// Closes the current vertex load and opens a new one when the vertex buffer is full.
+static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
+    if (0x20 - D_main_bss_8011A450 < 1) {
+        D_main_bss_8011A448->words.w0 =
+            0x04000000 |
+            (((D_main_bss_8011A450 << 10) | (((D_main_bss_8011A450 * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+        D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C_s.p;
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        gfx = emitAllocatedDLCommand(gfx, 0);
+    }
+    return gfx;
+}
+
+#define PUSH_ORIENTED_VERT(k)                                        gfx = flushOrientedFaceVerts(gfx);                               ((struct FaceVtx *)D_main_bss_8011A44C)[D_main_bss_8011A450] = vert;     slot[k] = D_main_bss_8011A450++;
+
+Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3]) {
+    f32 pos[3];
+    f32 tmp[3];
+    f32 dir[3];
+    f32 localDir[3];
+    struct FaceVtx vert;
+    u16 slot[4];
+    u16 flags;
+    f32 angle;
+    f32 c;
+    f32 s;
+    f32 w;
+    f32 h;
+    f32 hw;
+    f32 hh;
+    f32 z;
+    Gfx *depthCmd;
+
+    tmp[0] = face->pos[0] * 0.00390625f;
+    tmp[1] = face->pos[1] * 0.00390625f;
+    tmp[2] = face->pos[2] * 0.00390625f;
+    transformVec3ByMat34(mtx, tmp, pos);
+    flags = face->flags;
+    if (flags & 2) {
+        localDir[0] = face->dir[0] * 0.00390625f;
+        localDir[1] = face->dir[1] * 0.00390625f;
+        localDir[2] = face->dir[2] * 0.00390625f;
+        rotateVec3ByMat3x3(mtx, localDir, dir);
+        dir[2] = 0.0f;
+        if (dir[0] == 0.0f && dir[1] == 0.0f) {
+            return gfx;
+        }
+        normalize_vector(dir);
+        tmp[0] = 0.0f;
+        tmp[1] = -1.0f;
+        tmp[2] = 0.0f;
+        c = vec3Dot(tmp, dir);
+        s = sqrtfAsm(1.0f - c * c);
+        if (vec2Cross2D(tmp, dir) > 0.0f) {
+            s = -s;
+        }
+    } else {
+        angle = 0.0f;
+        if (flags & 1) {
+            angle += face->rot * 0.017453292f;
+        }
+        if (flags & 0x400) {
+            angle += 1.5707964f;
+        }
+        s = sinf(angle);
+        c = cosf(angle);
+    }
+    vert.z = pos[2] * 256.0f;
+    w = face->width;
+    hw = w * (face->u * 0.00390625f + 0.5f);
+    h = face->height;
+    hh = h * (face->v * 0.00390625f + 0.5f);
+    vert.x = (pos[0] - hw * c - hh * s) * 256.0f;
+    vert.y = (pos[1] + hw * s - hh * c) * 256.0f;
+    PUSH_ORIENTED_VERT(0);
+    vert.x = (pos[0] + (w - hw) * c - hh * s) * 256.0f;
+    vert.y = (pos[1] - (w - hw) * s - hh * c) * 256.0f;
+    PUSH_ORIENTED_VERT(1);
+    vert.x = (pos[0] + (w - hw) * c + (h - hh) * s) * 256.0f;
+    vert.y = (pos[1] - (w - hw) * s + (h - hh) * c) * 256.0f;
+    PUSH_ORIENTED_VERT(2);
+    vert.x = (pos[0] - hw * c + (h - hh) * s) * 256.0f;
+    vert.y = (pos[1] + hw * s + (h - hh) * c) * 256.0f;
+    PUSH_ORIENTED_VERT(3);
+
+    if (gfx >= D_main_bss_801163D4) {
+        gSPLine3D(gfx, 0, 0, 0);
+        gfx = allocateDisplayListBuffer();
+    }
+    if (face->flags & 0x200) {
+        gDPSetPrimColor(gfx++, 0x80, 0, face->rgba[0], face->rgba[1], face->rgba[2], face->rgba[3]);
+    } else {
+        gDPSetPrimColor(gfx++, 0x80, 0, 0xFF, 0xFF, 0xFF, 0xFF);
+    }
+    if (gfx >= D_main_bss_801163D4) {
+        gSPLine3D(gfx, 0, 0, 0);
+        gfx = allocateDisplayListBuffer();
+    }
+    depthCmd = gfx++;
+    depthCmd->words.w0 = 0xEE000000;
+    if (pos[2] <= D_main_bss_8011A8CC) {
+        z = D_main_bss_8011A8CC * 256.0f;
+    } else {
+        z = pos[2] * 256.0f;
+    }
+    depthCmd->words.w1 =
+        (u32)((((D_main_bss_8011A7D4 * z + D_main_bss_801163C0) / z) * 511.0f + 511.0f) * 32.0f) << 16;
+    if (D_main_bss_801163D4 < gfx + 4) {
+        gSPLine3D(gfx, 0, 0, 0);
+        gfx = allocateDisplayListBuffer();
+    }
+    gfx[0].words.w0 = 0xB4000006;
+    gfx[0].words.w1 = ((slot[3] * 5) << 24) | (((slot[0] * 5) & 0xFF) << 16) | (((slot[1] * 5) & 0xFF) << 8) |
+                      ((slot[2] * 5) & 0xFF);
+    gfx[1].words.w0 = 0;
+    gfx[1].words.w1 = 0;
+    gfx[2].words.w0 = 0;
+    gfx[2].words.w1 = 0x10000000;
+    gfx[3].words.w0 = 0x10001000;
+    gfx[3].words.w1 = 0x1000;
+    return gfx + 4;
+}
+
+#undef PUSH_ORIENTED_VERT
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", renderLitMeshFaceGroup);
 
