@@ -1906,10 +1906,6 @@ void computeNabooBankingOrientation(u8 *arg0, u8 arg1, f32 arg2) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", handleNabooFlightInput);
 
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", handleNabooActionButtons);
-
-#if 0
-// NON_MATCHING: score 10 - only relocation names differ; needs a symbol D_menu_overlay_800CEF31 (the asm spells it D_menu_overlay_800CEF30+0x1)
 struct UnkFourBytes {
     u8 a;
     u8 b;
@@ -2047,7 +2043,6 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
     }
     return ret & 0xFFFF;
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6DC0);
 

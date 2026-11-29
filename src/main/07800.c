@@ -19,10 +19,6 @@ s32 returnTrueServiceStub(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/07800", registerServiceWorker);
-
-#if 0
-// NON_MATCHING: score 1 - code is complete; the target .s has an unpaired %lo (raw 0x28D0 at rom 0x7950), see reports/07800.md
 OSId registerServiceWorker(u16 arg0, s32 arg1, u8 arg2, void (*arg3)(OSId *)) {
     s32 size;
     struct D_801128D0_type *w;
@@ -64,7 +60,6 @@ OSId registerServiceWorker(u16 arg0, s32 arg1, u8 arg2, void (*arg3)(OSId *)) {
     }
     return w->theadId;
 }
-#endif
 
 s32 startServiceWorker(OSId arg0) {
     struct D_801128D0_type *var_a0;

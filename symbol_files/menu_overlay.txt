@@ -665,3 +665,5 @@ jtbl_800A76B0 = 0x800A76B0; // type:jtbl size:0x24
 ////////////////////////////////////////////////////////////////////////////////
 
 junk_800A76D4 = 0x800A76D4; // type:u8 segment:menu_overlay
+
+D_menu_overlay_800CEF31 = 0x800CEF31; // type:u8 size:0x1 segment:menu_overlay
