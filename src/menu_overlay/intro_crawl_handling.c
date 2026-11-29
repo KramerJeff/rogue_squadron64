@@ -14,6 +14,14 @@
 #include "main/56F50.h"
 #include "main/97D20.h"
 #include "main/47220.h"
+#include "main/66660.h"
+#include "main/bss_80139020.h"
+#include "menu_overlay/110410.h"
+#include "main/02420.h"
+#include "main/192E0.h"
+#include "main/562A0.h"
+
+struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 // Interim BSS externs
 extern Mat4x3 D_menu_overlay_800CFFB0;
@@ -50,10 +58,8 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl_handling", D_menu_over
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl_handling", D_menu_overlay_800A78E8);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", runModelViewerLoop);
-
 struct UnkModelViewerView {
-    u8 pad00[4];
+    struct meshdef0_inner *head; /* draw list */
     s32 unk04;
     s32 unk08;
     s32 unk0C;
@@ -70,6 +76,337 @@ extern struct UnkModelViewerView D_menu_overlay_800D0370;
 extern void *D_menu_overlay_800D0360;
 extern void *D_menu_overlay_800D0364;
 extern void *D_menu_overlay_800D03CC;
+
+struct UnkModelViewerSndCfg {
+    u16 unk00;
+    u16 unk02;
+    u8 pad04[0xE];
+    u8 unk12;
+    u8 pad13[7];
+    u8 unk1A;
+    u8 unk1B;
+    u8 unk1C;
+    u8 pad1D;
+    u16 unk1E;
+    u16 unk20;
+    u16 unk22;
+    u16 unk24;
+};
+
+struct UnkModelViewerCraft {
+    struct D_main_bss_801394E8_type *unk00;
+    f32 unk04;
+    u8 unk08[0x44]; /* 3D audio source node */
+    u8 unk4C;
+    u8 pad4D[3];
+    struct Struct3f unk50;
+    f32 unk5C[3];
+    struct Struct3f unk68;
+    u32 unk74[3];
+    struct Struct3f unk80;
+    void *unk8C;
+}; // size 0x90
+
+extern struct UnkModelViewerCraft D_menu_overlay_800D0120[];
+extern u8 gPostIntroCrawlNumCraft[];
+extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
+extern s32 D_menu_overlay_800D00A8;
+extern u8 D_menu_overlay_800D0020[];
+
+struct UnkModelViewerDatXform {
+    u8 pad00[0x10];
+    struct Struct3f pos;   /* 0x10 */
+    struct Struct3f rot;   /* 0x1C */
+    struct Struct3f scale; /* 0x28 */
+};
+
+struct UnkModelViewerModel {
+    char *unk00;
+    struct D_main_bss_801394E8_type *unk04;
+    struct UnkModelViewerDatXform *unk08;
+    struct Struct3f pos;   /* 0x0C */
+    struct Struct3f rot;   /* 0x18 */
+    struct Struct3f scale; /* 0x24 */
+}; // size 0x30
+
+extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
+extern u8 D_menu_overlay_800CD4FC[];
+
+void *allocAndSetupModelInstance(void *);
+int sprintf(char *, const char *, ...);
+
+struct UnkMeshListOwner;
+struct UnkModelViewer;
+
+void initModelViewer(void);
+f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page);
+void runModelViewerSoundDemo(u8 craft);
+void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft);
+void loadModelViewerModels(u8 craft);
+void selectPostCrawlCraft(u8 arg0);
+void shutdownModelViewer(void);
+void releaseMeshLinkedList(struct UnkMeshListOwner *arg0);
+void freeModelViewerMeshChain(struct UnkModelViewer *arg0);
+void releaseModelViewerModelAssets(u8 arg0);
+Mat4x3 *setModelViewerObjectTransform(f32 arg0);
+void runMusyXTaskWrapper(u8 craft);
+
+void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
+void setupCameraMatrices(void *);
+void updateAnimatedTextureStreaming(void *, f32 *, f32);
+void *buildScaledFormatTextElement(char *, s32, s16, s16, u32, OSId);
+void setChildPosFromI16Pair(void *, s16, s16);
+void *getStructField0xC(void *);
+void decrementTextTextureRefcount(void *);
+u8 accumulateShipThrottleCharge(void *, void *, f32);
+void destroyPlayerShipRecord(void *, void *);
+u8 isPlayerShipActive(void);
+void updateTextOverlayLookupEntry(void *, void *, f32);
+f32 advanceWrappingPhaseAccumulator(void);
+void allocAnimationPhasePool(s32);
+u16 load_full_header_image(char *);
+s32 pollControllerInputs(void);
+void setNewAndPreviousButtonsPressed(void);
+u32 getControllerNewButtonsPressed(u8);
+s32 isUnlockBitSet(u8);
+void setUnlockBitAndPersist(u8);
+void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
+
+/* Push a mesh node onto the front of the view's draw list. */
+#define VIEW_PUSH(node)                                                                              \
+    do {                                                                                             \
+        if (((node)->next_meshdef0_pointer = (struct meshdef0 *)D_menu_overlay_800D0370.head) != NULL) { \
+            (node)->next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)(node);  \
+        }                                                                                            \
+        (node)->prev_meshdef0_pointer = NULL;                                                        \
+        D_menu_overlay_800D0370.head = (node);                                                       \
+    } while (0)
+
+INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", runModelViewerLoop);
+
+#if 0
+// NON_MATCHING: score 51 - regalloc: logo m/matrix s0/s1 swapped, clamp temp f0/f20, skip flag not via v1; prologue li order; addiu a0,s6,0x370 needs reloc_addrs %lo fix
+void runModelViewerLoop(u8 ctrl, u8 craft) {
+    char name[0x20];
+    struct meshdef0_inner page;
+    f32 vec[3];
+    u8 showLogo;
+    u8 done;
+    u8 soundPlayed;
+    u8 state;
+    s32 counter;
+    f32 logoY;
+    f32 logoZ;
+    f32 fogNear;
+    f32 fogScale;
+    f32 speed;
+    f32 time;
+    f32 timer;
+    void *textElem;
+    f32 dt;
+    f32 spin;
+    f32 fade;
+    f32 t;
+    f32 r;
+    f32 scale;
+    f32 textY;
+    f32 (*mtx)[3];
+    f32 (*lmtx)[3];
+    struct UnkModelViewerModel *m;
+    struct meshdef0_inner *head;
+    u8 skip;
+    u8 i;
+
+    initModelViewer();
+    sprintf(name, "planet_%d", craft);
+    logoY = -5.0f;
+    fogScale = 1.1f;
+    fogNear = 15.0f;
+    showLogo = 1;
+    counter = 0;
+    soundPlayed = 0;
+    state = 0;
+    logoZ = 10.6f;
+    textElem = buildScaledFormatTextElement(name, 2, 0x40, 0x20, 0, D_main_bss_80138920);
+    setChildPosFromI16Pair(textElem, -320, 150);
+    spin = 0.0f;
+    insertLookupEntry(D_menu_overlay_800D0360, getStructField0xC(textElem), 10);
+    time = 0.0f;
+    timer = 0.0f;
+    fade = 0.0f;
+    initNpcBookkeepingTables();
+    load_hmt_and_hob("frontend/starwars/starwars", NULL, 0, 0);
+    selectPostCrawlCraft(craft);
+    loadModelViewerModels(craft);
+    runModelViewerSoundDemo(craft);
+    allocAnimationPhasePool(4);
+    load_full_header_image("frontend/ref_TM");
+    speed = buildModelViewerTextPage(craft, &page) / 28.8f * 1.05f;
+    while (TRUE) {
+        dt = advanceWrappingPhaseAccumulator();
+        pollControllerInputs();
+        setNewAndPreviousButtonsPressed();
+        done = 0;
+        waitForPrevFrameDone();
+        frameStartReset();
+        D_menu_overlay_800D0370.head = NULL;
+        time += dt;
+        D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0360);
+        setModelViewerObjectTransform(spin);
+        updateModelViewerAudioSource(dt, spin, craft);
+        VIEW_PUSH(D_menu_overlay_800D00B0[0].unk04->meshdef0);
+        setRenderStateFlagByteOne(1);
+        setupCameraMatrices(&D_menu_overlay_800D0370);
+        initRenderStateArrays();
+        D_menu_overlay_800D0370.head = NULL;
+        D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0364);
+        switch (state) {
+        case 0:
+            setVec3At0x24(page.mtx, 0.6f, logoY, 4.2f);
+            composeRotationMatrixSlot0(page.mtx, -72.0f);
+            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            VIEW_PUSH(&page);
+            state = 1;
+            /* fallthrough */
+        case 1:
+            logoZ += dt * 10.0f;
+            if (logoZ > 140.0f) {
+                showLogo = 0;
+                state = 2;
+                fogNear = 15.0f;
+                fogScale = 1.5f;
+            }
+            if (logoZ > 90.0f) {
+                logoY -= dt * speed / 1.65f;
+                goto scroll;
+            }
+            break;
+        case 2:
+            logoY -= dt * speed / 1.65f;
+            if (time > 82.5f) {
+                fogScale += dt * 0.5f;
+                if (fogScale >= 2.5f) {
+                    state = 3;
+                    break;
+                }
+            }
+        scroll:
+            setVec3At0x24(page.mtx, 0.2f, logoY, 4.2f);
+            composeRotationMatrixSlot0(page.mtx, -72.0f);
+            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            VIEW_PUSH(&page);
+            break;
+        case 3:
+            fade += dt * 0.25f;
+            if (fade > 1.0f) {
+                fade = 1.0f;
+            }
+            spin = quadraticEaseInOut(fade) * 5.0f;
+            textY = 150.0f;
+            if (spin > 2.1f) {
+                textY = 150.0f - (spin - 2.1f) * 128.0f / 2.9f;
+            }
+            setChildPosFromI16Pair(textElem, -320, textY);
+            if (fade == 1.0f) {
+                releaseMeshLinkedList((struct UnkMeshListOwner *)&page);
+                fogScale = 1.5f;
+                state = 4;
+                fogNear = 20.0f;
+            }
+            break;
+        case 4:
+            timer += dt;
+            if (timer > 0.3f && !soundPlayed) {
+                bsearchFactor5TableByU16Key(0x25, 0x73, 0x40);
+                soundPlayed = 1;
+            }
+            for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
+                D_menu_overlay_800D0120[i].unk04 += dt / 7.0f;
+                mtx = D_menu_overlay_800D0120[i].unk00->meshdef0[0].mtx;
+                if (D_menu_overlay_800D0120[i].unk04 > 0.98f) {
+                    done = 1;
+                }
+                t = D_menu_overlay_800D0120[i].unk04;
+                if (t < 0.0f) {
+                    scale = 0.0f;
+                } else if (t > 1.0f) {
+                    scale = 1.0f;
+                } else {
+                    scale = t;
+                }
+                t = scale;
+                initVec4TripletFromArgs(mtx, 0.0125f, 0.0125f, 0.0125f);
+                buildPositionAndCallTransformHelper(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
+                                                    &D_menu_overlay_800D0120[i].unk50, D_menu_overlay_800D0120[i].unk5C,
+                                                    4.0f, 0.0125f, t);
+                composeRotationMatrixSlot2(mtx, D_menu_overlay_800D0120[i].unk5C[2]);
+                composeRotationMatrixSlot0(mtx, D_menu_overlay_800D0120[i].unk5C[0]);
+                composeRotationMatrixSlot1(mtx, D_menu_overlay_800D0120[i].unk5C[1]);
+                D_menu_overlay_800D0120[i].unk50.x += 0.625f;
+                D_menu_overlay_800D0120[i].unk50.y += 1.375f;
+                addVec3At0x24(mtx, D_menu_overlay_800D0120[i].unk50.x, D_menu_overlay_800D0120[i].unk50.y,
+                              D_menu_overlay_800D0120[i].unk50.z);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, D_menu_overlay_800D0120[i].unk00,
+                                         (f32(*)[3])&D_menu_overlay_800D0120[i].unk50,
+                                         D_menu_overlay_800D0120[i].unk00->object_entry->afloat_list[2] * 0.0125f);
+                vec[0] = 0.0f;
+                vec[1] = spin;
+                vec[2] = 0.0f;
+                updateAnimatedTextureStreaming(D_menu_overlay_800D0120[i].unk8C, vec, 6.0f);
+            }
+            break;
+        }
+        if (showLogo == 1) {
+            scale = 0.2f;
+            D_menu_overlay_800D00B0[showLogo].pos.z = logoZ;
+            lmtx = D_menu_overlay_800D00B0[1].unk04->meshdef0[0].mtx;
+            initVec4TripletFromArgs(lmtx, D_menu_overlay_800D00B0[showLogo].scale.x * scale, D_menu_overlay_800D00B0[showLogo].scale.y * scale, D_menu_overlay_800D00B0[showLogo].scale.z * scale);
+            composeRotationMatrixSlot0(lmtx, D_menu_overlay_800D00B0[showLogo].rot.x);
+            composeRotationMatrixSlot1(lmtx, D_menu_overlay_800D00B0[showLogo].rot.y);
+            composeRotationMatrixSlot2(lmtx, D_menu_overlay_800D00B0[showLogo].rot.z);
+            addVec3At0x24(lmtx, D_menu_overlay_800D00B0[showLogo].pos.x, D_menu_overlay_800D00B0[showLogo].pos.y, D_menu_overlay_800D00B0[showLogo].pos.z * scale);
+            VIEW_PUSH(D_menu_overlay_800D00B0[1].unk04->meshdef0);
+        } else {
+            if (++counter == 4) {
+                releaseMeshAsset(D_menu_overlay_800D00B0[1].unk04);
+                D_menu_overlay_800D00B0[1].unk04 = NULL;
+            }
+            if (counter == 8) {
+                setLookupEntryField5ByKey(D_menu_overlay_800D0360, getStructField0xC(textElem), 1);
+            }
+        }
+        setViewStateBytesAndFadeScale(0, 0, 0, fogNear, fogScale);
+        setRenderStateFlagByteOne(0);
+        setupCameraMatrices(&D_menu_overlay_800D0370);
+        drawFrameProfilerBars();
+        submitGfxFrame();
+        skip = 0;
+        if ((u8)isUnlockBitSet(craft + 1)) {
+            skip = (getControllerNewButtonsPressed(ctrl) & 0x9000) != 0;
+        }
+        if (accumulateShipThrottleCharge(D_menu_overlay_800D0364, &D_menu_overlay_800D0370, dt)) {
+            break;
+        }
+        if ((skip || done) && !isPlayerShipActive()) {
+            queueAudioVoiceCmd(0, 300, D_menu_overlay_800D00A8, 1);
+            playSimpleAudioCmd(0, 300, 0xFE);
+            updateTextOverlayLookupEntry(D_menu_overlay_800D0364, &D_menu_overlay_800D0370, 16.0f);
+        }
+    }
+    tickMusyXIfActive();
+    while (!anyAudioSlotActive()) {
+    }
+    bufferArbiterProducerScanWait();
+    destroyPlayerShipRecord(D_menu_overlay_800D0364, &D_menu_overlay_800D0370);
+    decrementTextTextureRefcount(textElem);
+    runMusyXTaskWrapper(craft);
+    releaseModelViewerModelAssets(craft);
+    freeModelViewerMeshChain((struct UnkModelViewer *)&page);
+    shutdownModelViewer();
+    setUnlockBitAndPersist(craft + 1);
+}
+#endif
+
 
 void initModelViewer(void) {
     D_menu_overlay_800D0370.unk10 = 0x280;
@@ -91,41 +428,231 @@ void initModelViewer(void) {
     D_menu_overlay_800D03CC = loadDatFile("frontend/starwars");
 }
 
+/* One glyph quad of the text mesh: a face group with a single textured quad face. */
+struct UnkGlyphQuad {
+    u32 flags;   /* 0x00 */
+    u32 stuffed; /* 0x04 */
+    u32 tex;     /* 0x08 */
+    u16 idx[4];  /* 0x0C */
+    u16 uv[8];   /* 0x14 */
+}; // size 0x24
+
+struct UnkGlyphFace {
+    struct facegroup grp;     /* 0x00 */
+    struct UnkGlyphQuad face; /* 0x10 */
+    struct rgba color;        /* 0x34 */
+}; // size 0x38
+
+/* A text line: a meshdef1 followed by the pointer to its vertex block. */
+struct UnkTextMesh {
+    struct meshdef1 m;
+    f32 (*verts)[3]; /* 0x5C */
+}; // size 0x60
+
+struct UnkCrawlNode;
+struct UnkCrawlLists;
+
+extern struct UnkGlyphFace *D_menu_overlay_800D0110;
+extern u8 gIntroCrawlTextId[];
+extern u8 introCrawlYellowColor[4];
+
+u32 strlen(const char *);
+void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
+void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", buildModelViewerTextPage);
 
-struct UnkModelViewerSndCfg {
-    u16 unk00;
-    u16 unk02;
-    u8 pad04[0xE];
-    u8 unk12;
-    u8 pad13[7];
-    u8 unk1A;
-    u8 unk1B;
-    u8 unk1C;
-    u8 pad1D;
-    u16 unk1E;
-    u16 unk20;
-    u16 unk22;
-    u16 unk24;
-};
+#if 0
+// NON_MATCHING: score 44 - vertex base (vbytes + spaces) + 16 folded into store offsets, so colour lui/uv store order and t-regs differ; w addu operand order; p++ in char-loop delay slot
+f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
+    u8 spaces[16];
+    f32 verts[0x200][3];
+    u8 centered;
+    char *savedP;
+    s32 savedFace;
+    char *text;
+    char *p;
+    char *stop;
+    struct UnkTextMesh *mesh;
+    struct UnkGlyphFace *g;
 
-struct UnkModelViewerCraft {
-    void *unk00;
-    u8 unk04[4];
-    u8 unk08[0x44]; /* 3D audio source node */
-    u8 unk4C;
-    u8 pad4D[3];
-    struct Struct3f unk50;
-    u8 pad5C[0xC];
-    struct Struct3f unk68;
-    u8 pad74[0x1C];
-}; // size 0x90
+    void *buf;
+    struct UnkGlyphQuad *f;
+    f32 x;
+    f32 sx;
+    f32 sy;
+    f32 y;
+    f32 w;
+    f32 gap;
+    u32 nverts;
+    u32 vbytes;
+    f32 (*v)[3];
+    s32 face;
+    u16 i;
+    u16 j;
+    u16 count;
+    u8 c;
+    u8 nspaces;
+    u16 alt;
+    u16 tex;
+    s32 row;
+    s32 col;
+    s32 k;
 
-extern struct UnkModelViewerCraft D_menu_overlay_800D0120[];
-extern u8 gPostIntroCrawlNumCraft[];
-extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
-extern s32 D_menu_overlay_800D00A8;
-extern u8 D_menu_overlay_800D0020[];
+    text = getGameOrFrontText(gIntroCrawlTextId[textIdx]);
+    count = 0;
+    for (i = 0; i < strlen(text); i++) {
+        if (text[i] == '\n') {
+            continue;
+        }
+        if (text[i] != '*') {
+            count++;
+        }
+    }
+    D_menu_overlay_800D0110 = rs_malloc(count * sizeof(struct UnkGlyphFace), 0);
+    p = text;
+    stop = NULL;
+    face = 0;
+    rs_memset((u8 *)page, 0, sizeof(struct meshdef0_inner));
+    y = 0.0f;
+    do {
+        mesh = rs_malloc(sizeof(struct UnkTextMesh), 0);
+    retry:
+        mesh->verts = NULL;
+        rs_memset((u8 *)mesh, 0, sizeof(struct meshdef1));
+        mesh->m.unk0C = 0x60009;
+        nspaces = 0;
+        nverts = 0;
+        vbytes = 0;
+        x = 0.0f;
+        sx = 1.0f;
+        centered = 0;
+        savedP = p;
+        savedFace = face;
+        sy = 1.0f;
+        while (TRUE) {
+            c = *p++;
+            if (c == '\n' || c == '\0' || stop == p || (x > 7.7f && c == ' ')) {
+                stop = NULL;
+                if (nverts != 0) {
+                    buf = rs_malloc(vbytes, 0);
+                    mesh->m.vertex_pointers[0] = buf;
+                    mesh->verts = buf;
+                    zmemcpy(buf, (u8 *)verts, vbytes);
+                }
+                mesh->m.vertex_counts[0] = nverts;
+                clearStructPair2C30(&mesh->m);
+                if (nverts != 0) {
+                    w = ((f32(*)[3])((u8 *)mesh->verts + vbytes))[-4][0] +
+                        findCharEntryByteByKey(3, 0) * 0.015625f * sx;
+                    if (centered) {
+                        gap = (8.7f - w) * 0.5f;
+                        for (i = 0; i < nverts; i++) {
+                            mesh->verts[i][0] += gap;
+                        }
+                    } else {
+                        gap = (8.7f - w) / nspaces;
+                        if (gap < -0.1f) {
+                            stop = p - 2;
+                            rs_free(mesh->verts);
+                            while (*stop != ' ') {
+                                stop--;
+                            }
+                            p = savedP;
+                            face = savedFace;
+                            stop++;
+                            goto retry;
+                        }
+                        if (c != '\n' && c != '\0') {
+                            for (i = 0; i < nspaces; i++) {
+                                for (j = spaces[i]; j < nverts; j++) {
+                                    mesh->verts[j][0] += gap;
+                                }
+                            }
+                        }
+                    }
+                    for (i = 0; i < nverts; i++) {
+                        mesh->verts[i][0] -= 4.35f;
+                    }
+                }
+                appendNodeToListHead((struct UnkCrawlLists *)page, (struct UnkCrawlNode *)mesh);
+                y += 1.2f;
+                break;
+            }
+            switch (c) {
+            case ' ':
+                spaces[nspaces++] = nverts;
+                x += 0.28f;
+                break;
+            case '*':
+                centered = 1;
+                break;
+            case '{':
+                sx = 1.2f;
+                sy = 1.8f;
+                x = 0.10000002384185791f; /* (1.2f - 1.0f) / 2 */
+                break;
+            case '}':
+                sx = 0.86956524848937988f;  /* 1 / 1.15 */
+                sy = 0.76923078298568726f;  /* 1 / 1.3 */
+                x = -0.065217375755310059f; /* (sx - 1.0f) / 2 */
+                break;
+            default:
+                alt = findCharEntryAltValueByKey(3, c);
+                tex = findCharEntryValueByKey(3, c);
+                if (alt != 0xFFFF) {
+                    tex = alt;
+                }
+                g = &D_menu_overlay_800D0110[face];
+                g->grp.face_count = 1;
+                g->grp.prev_facegroup = NULL;
+                g->grp.next_facegroup = NULL;
+                f = &g->face;
+                g->grp.face_offset = (struct face *)f;
+                f->flags = 0xC;
+                f->stuffed = 0x0A0C9005;
+                f->tex = 0;
+                f->flags |= 0x82;
+                f->tex = tex << 16;
+                f->idx[0] = nverts;
+                f->idx[1] = nverts + 1;
+                f->idx[2] = nverts + 3;
+                f->idx[3] = nverts + 2;
+                f->uv[6] = 0;
+                f->uv[3] = 0;
+                f->uv[1] = 0;
+                f->uv[0] = 0;
+                f->uv[7] = 0xFC0;
+                f->uv[5] = 0xFC0;
+                f->uv[4] = 0xFC0;
+                f->uv[2] = 0xFC0;
+                g->color = *(struct rgba *)introCrawlYellowColor;
+                v = (f32(*)[3])((u8 *)verts + vbytes);
+                k = 0;
+                for (row = 0; row < 2; row++) {
+                    for (col = 0; col < 2; col++) {
+                        v[k][0] = sx * (col + -0.5f) + x;
+                        v[k][1] = sy * (row + -0.5f) + y;
+                        v[k][2] = 0.0f;
+                        k++;
+                    }
+                }
+                appendNodeToListTail((struct UnkCrawlLists *)mesh,
+                                     (struct UnkCrawlNode *)&D_menu_overlay_800D0110[face]);
+                vbytes += 0x30;
+                nverts += 4;
+                face++;
+                x += findCharEntryByteByKey(3, c) * 0.015625f * sx;
+                break;
+            }
+        }
+    } while (c != '\0');
+    page->two_floats[0] = 0.0f;
+    clearVec4QuadStruct(page->mtx);
+    return y;
+}
+#endif
+
 
 
 /* Same body as setModelViewerObjectTransform below, which is defined too late to be inlined here. */
@@ -277,7 +804,65 @@ void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", loadModelViewerModels);
+
+void loadModelViewerModels(u8 craft) {
+    char name[0x40];
+    f32 color[3];
+    struct UnkModelViewerModel *m;
+    struct UnkModelViewerModel *logo;
+    struct UnkModelViewerDatXform *x;
+    f32 (*mtx)[3];
+    u16 i;
+
+    D_menu_overlay_800D00B0[0].unk00 = "+starwars";
+    D_menu_overlay_800D00B0[1].unk00 = "-starwars_logo";
+    for (i = 0; i < 2; i++) {
+        m = &D_menu_overlay_800D00B0[i];
+        m->unk04 = walkMeshdef0List(extractTextBeforeFmtChar(m->unk00));
+        if (i == 1) {
+            color[0] = introCrawlYellowColor[0] * 0.00390625f;
+            color[1] = introCrawlYellowColor[1] * 0.00390625f;
+            color[2] = introCrawlYellowColor[2] * 0.00390625f;
+            logo = &D_menu_overlay_800D00B0[1]; // needed to match: hoisted into s8 as base + 0x30
+            applyMeshdef1AnimColors(logo->unk04->object_entry->meshdef0->inner.meshdef1_pointer,
+                                    color);
+        }
+        x = getDatItemByName(D_menu_overlay_800D03CC, m->unk00 + 1);
+        m->unk08 = x;
+        m->pos = x->pos;
+        m->rot = x->rot;
+        m->scale = x->scale;
+        mtx = m->unk04->meshdef0[0].mtx;
+        initVec4TripletFromArgs(mtx, m->scale.x, m->scale.y, m->scale.z);
+        composeRotationMatrixSlot0(mtx, m->rot.x);
+        composeRotationMatrixSlot1(mtx, m->rot.y);
+        composeRotationMatrixSlot2(mtx, m->rot.z);
+        addVec3At0x24(mtx, m->pos.x, m->pos.y, m->pos.z);
+    }
+    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[0].unk04, NULL, 0x60000, 0);
+    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[1].unk04, NULL, 0x60000, 0);
+    for (i = 0; i < 4; i++) {
+        if (gPostIntroCrawlHobFiles[craft][i] == NULL) {
+            break;
+        }
+        load_hmt_and_hob(gPostIntroCrawlHobFiles[craft][i], NULL, 1, 0x10000);
+    }
+    for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
+        D_menu_overlay_800D0120[i].unk00 = walkMeshdef0List(gPostIntroCrawlCraftObjectNames[craft][i]);
+        D_menu_overlay_800D0120[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
+        D_menu_overlay_800D0120[i].unk04 = i * -0.05f;
+        D_menu_overlay_800D0120[i].unk8C = allocAndSetupModelInstance(D_menu_overlay_800D0120[i].unk00);
+        sprintf(name, "route_%d", i % 3);
+        x = findDatItemInTableByName(D_menu_overlay_800D03CC, D_menu_overlay_800D0120[i].unk74, name);
+        D_menu_overlay_800D0120[i].unk80 = x->pos;
+        setupActorAnchorTransformType1(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
+                                       &D_menu_overlay_800D0120[i].unk50,
+                                       (struct UnkAnchorTransform *)D_menu_overlay_800D0120[i].unk5C, 0.0f);
+        D_menu_overlay_800D0120[i].unk68.x = 0.0f;
+        D_menu_overlay_800D0120[i].unk68.y = 0.0f;
+        D_menu_overlay_800D0120[i].unk68.z = 0.0f;
+    }
+}
 
 /* These six are also referenced by the two tables in .data, so they keep their symbols. */
 extern char D_menu_overlay_800A78B0[];
@@ -381,7 +966,6 @@ struct UnkModelViewer {
     struct UnkModelViewerMesh *unk10;
 };
 
-extern void *D_menu_overlay_800D0110;
 
 void freeModelViewerMeshChain(struct UnkModelViewer *arg0) {
     struct UnkModelViewerMesh *next = arg0->unk10;
@@ -397,14 +981,6 @@ void freeModelViewerMeshChain(struct UnkModelViewer *arg0) {
     }
     rs_free(D_menu_overlay_800D0110);
 }
-
-struct UnkModelViewerModel {
-    u8 pad00[4];
-    void *unk04;
-    u8 pad08[0x28];
-};
-
-extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
 
 void releaseModelViewerModelAssets(u8 arg0) {
     u8 i;
@@ -426,7 +1002,7 @@ Mat4x3 *setModelViewerObjectTransform(f32 arg0) {
     return D_menu_overlay_800CFFB0;
 }
 
-void runMusyXTaskWrapper(void) {
+void runMusyXTaskWrapper(u8 craft) {
     runMusyXTaskLocked();
 }
 
