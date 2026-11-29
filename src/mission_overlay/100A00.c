@@ -39,9 +39,28 @@ void freePlayerAuxBuffersIfActive(u8 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", resetCraftAnimationStateForSlot);
+typedef struct { u8 pad[0xF4]; f32 unkF4; f32 unkF8; } CraftAnimCamera;
+extern CraftAnimCamera D_mission_overlay_8010CF38;
+void resetCraftAnimationStateForSlot(u8 index) {
+    u8 *obj;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", setCraftAnimationSlotParams);
+    despawnCraftAnimationSlotNpcs(index);
+    obj = *(u8 **)D_mission_overlay_8010CF20[index].unk00;
+    D_mission_overlay_8010CF20[index].unk10[0] = 0;
+    D_mission_overlay_8010CF20[index].unk10[1] = 0;
+    D_mission_overlay_8010CF20[index].unk12 = 0;
+    D_mission_overlay_8010CF20[index].unk13 = 0;
+    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(obj + 0xE8);
+    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+}
+
+// leftover linker padding after this file's 1.0f literal
+const u32 D_mission_overlay_800A954C = 0xB8480003;
+
+void setCraftAnimationSlotParams(u8 slot, u8 flag, f32 value) {
+    D_mission_overlay_8010CF20[slot].unk12 = flag;
+    D_mission_overlay_8010CF20[slot].unk14 = value;
+}
 
 u8 getCraftAnimationSlotFlag(u8 arg0) {
     return D_mission_overlay_8010CF20[arg0].unk13;
@@ -51,4 +70,3 @@ f32 getCraftAnimationSlotValue(u8 arg0) {
     return D_mission_overlay_8010CF20[arg0].unk14;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/100A00", D_mission_overlay_800A9548);
