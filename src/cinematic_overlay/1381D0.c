@@ -137,10 +137,6 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
 void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f32 dt);
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicLoopBody);
-
-#if 0
-// NON_MATCHING: score 20 - complete, same size; regalloc only: hi(D_800B0AFC) is rematerialised in v0 (target: spill reg t1), and t0/t1 swap in three reloads (see report)
 void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     struct CinematicLoopCtx ctx;
     f32 dtArg;
@@ -375,7 +371,6 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     }
     clearDeferredClearRequest();
 }
-#endif
 
 #if 0
 // Due to string re-use in the rodata section, this can't be fully matched until a couple other functions
@@ -3028,10 +3023,6 @@ void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt) {
         }
     }
 }
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", despawnCutsceneNpcSlot);
-
-#if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); see report for what was tried
 void despawnCutsceneNpcSlot(u8 arg0) {
     u16 temp_s1;
     u16 temp_a0;
@@ -3046,7 +3037,6 @@ void despawnCutsceneNpcSlot(u8 arg0) {
         gCutsceneEntries[arg0].unk0B8 = 0xFFFF;
     }
 }
-#endif
 
 void initCutsceneSlotTable(void) {
     u32 var_a0;

@@ -1218,10 +1218,7 @@ struct UnkVwingTrailObj {
 extern struct UnkVwingTrailObj *D_menu_overlay_800CF0F0[];
 extern struct UnkVwingTrailNode *D_menu_overlay_800CF174;
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", updateVwingTrailGeometry);
 
-#if 0
-// NON_MATCHING: score 23 - target keeps sinf(arg2/39) and sinf(arg2/47) in a callee-saved reg (mov.s) and multiplies by 2.5f after the second sinf call; we multiply right after the first call. Also lui/addiu of D_menu_overlay_800CCC58 is after the first sinf call in the target
 struct UnkVwingTrailList {
     struct UnkVwingTrailNode *head;
     void *unk4;
@@ -1244,11 +1241,13 @@ void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2
     f32 temp_fv0;
     f32 s39;
     f32 s47;
-    struct UnkVwingTrailNode *head;
+    f32 s67;
+    f32 s53;
 
     if (arg1 > 0.05f) {
         temp_fs0 = arg2 / 45.0f;
-        VWL->x = sinf(temp_fs0);
+        temp_fv0 = sinf(temp_fs0);
+        VWL->x = temp_fv0;
         VWL->y = cosf(temp_fs0);
         VWL->z = 0;
         normalize_vector(&VWL->x);
@@ -1259,23 +1258,22 @@ void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2
         temp_fv0 = arg1 * 1.65f * 1.075f;
         initVec4TripletFromArgs(VWING_MAT, temp_fv0, temp_fv0, temp_fv0);
         s39 = sinf(arg2 / 39.0f);
-        composeRotationMatrixSlot0(VWING_MAT, (s39 * 2.5f) + 180.0f + (sinf(arg2 / 67.0f) * 1.2f));
+        s67 = sinf(arg2 / 67.0f);
+        composeRotationMatrixSlot0(VWING_MAT, (s39 * 2.5f) + 180.0f + (s67 * 1.2f));
         s47 = sinf(arg2 / 47.0f);
-        composeRotationMatrixSlot1(VWING_MAT, (s47 * 2.5f) + (sinf(arg2 / 53.0f) * 1.1f));
+        s53 = sinf(arg2 / 53.0f);
+        composeRotationMatrixSlot1(VWING_MAT, (s47 * 2.5f) + (s53 * 1.1f));
         composeRotationMatrixSlot2(VWING_MAT, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
         addVec3At0x24(VWING_MAT, 0.0f, -0.099999994f, 15.0f);
         arg0->unk4 = &D_menu_overlay_800CCC58;
         applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[0], NULL, 0x20, 0x100000);
-        head = arg0->head;
-        D_menu_overlay_800CF0F0[0]->link.next = head;
-        if (head != NULL) {
+        if ((D_menu_overlay_800CF0F0[0]->link.next = arg0->head) != NULL) {
             D_menu_overlay_800CF0F0[0]->link.next->prev = &D_menu_overlay_800CF0F0[0]->link;
         }
         D_menu_overlay_800CF0F0[0]->link.prev = NULL;
         arg0->head = &D_menu_overlay_800CF0F0[0]->link;
     }
 }
-#endif
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1369,7 +1367,39 @@ u8 handleGameSettingsMenu(u8 arg0, struct UnkMenuView *arg1, u8 arg2, u8 arg3, u
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", updateMenuPerFrame);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", driveFalconAnimationKeyframes);
+static inline void setFalconCaptionLines(struct UnkMenuView *arg0, u16 a, u16 b) {
+    struct ui_element_mk2 *e = getPlayerSlotFieldAt34(5, 9);
+
+    setPlayerSlotAnimationFlag(5, arg0->unkAC, a, -0x100, (s16)e->ypos);
+    setPlayerSlotAnimationFlag(5, arg0->unkAC, b, -0xFB, (s16)(e->ypos + 5.0f));
+}
+
+void driveFalconAnimationKeyframes(struct UnkMenuView *arg0, f32 arg1) {
+    if (arg0->unkAC != NULL && arg0->unkA4 == 0.0f) {
+        setFalconCaptionLines(arg0, 11, 12);
+        samplePlayerAnimChannel(5, 11, 1.0f);
+        setPlayerSlotEntryRGB(5, 11, &mainMenuBrightYellowColor);
+        arg0->unkA4 = 1.0f;
+    }
+    if (arg0->unkA4 > 0.0f) {
+        arg0->unkA4 -= arg1;
+        if (arg0->unkA4 < 0.0f) {
+            arg0->unkA4 = 0.0f;
+        }
+        activateAnimationKeyframe(5, 9, (u32)(arg0->unkA4 * 254.0f));
+        activateAnimationKeyframe(5, 10, (u32)(arg0->unkA4 * 85.0f));
+        activateAnimationKeyframe(5, 11, (u32)((1.0f - arg0->unkA4) * 254.0f));
+        activateAnimationKeyframe(5, 12, (u32)((1.0f - arg0->unkA4) * 85.0f));
+        if (arg0->unkA4 == 0.0f) {
+            setFalconCaptionLines(arg0, 9, 10);
+            activateAnimationKeyframe(5, 9, 0xFE);
+            activateAnimationKeyframe(5, 10, 0x55);
+            activateAnimationKeyframe(5, 11, 0);
+            activateAnimationKeyframe(5, 12, 0);
+            arg0->unkAC = NULL;
+        }
+    }
+}
 
 void applyTieInterceptorAnimState(struct UnkMenuView *arg0, u16 arg1, u8 arg2) {
     u32 i;
@@ -2632,7 +2662,76 @@ void loadMenuSceneModelAndMaterials(void) {
     loadVwingMeshAssets(0, 1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", animateMenuSceneTransform);
+struct UnkSceneMesh;
+void transformSceneMeshVertices(struct UnkSceneMesh *, Mat4x3, f32 *, f32);
+
+struct UnkMenuSceneLight {
+    u8 pad0[0x18];
+    f32 a[3];
+    u8 pad24[0x4C];
+    f32 b[3];
+};
+extern struct UnkMenuObjColor D_menu_overlay_800CCD10;
+#define MENU_SCENE_LIGHT ((struct UnkMenuSceneLight *)&D_menu_overlay_800CCD10)
+
+void animateMenuSceneTransform(void **arg0, f32 arg1, f32 arg2, f32 arg3) {
+    char buf[16];
+    f32 pos[3];
+    struct UnkMenuMat mat;
+    f32 t;
+    f32 fv;
+    f32 ft;
+    u8 i;
+    u8 *m;
+    u8 *prev;
+
+    if (arg1 > 0.05f) {
+        t = arg2 / 45.0f;
+        MENU_SCENE_LIGHT->a[2] = 0.5f;
+        MENU_SCENE_LIGHT->b[0] = sinf(t);
+        MENU_SCENE_LIGHT->b[1] = cosf(t);
+        MENU_SCENE_LIGHT->b[2] = 0.5f;
+        normalize_vector(MENU_SCENE_LIGHT->a);
+        normalize_vector(MENU_SCENE_LIGHT->b);
+        arg0[1] = MENU_SCENE_LIGHT;
+        applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0FC, NULL, 0x20, 0x100000);
+        pos[0] = cosf((arg2 * 1.1f * 3.1415927f) / 180.0f) * 0.9f;
+        pos[1] = sinf((arg2 * 1.3f * 3.1415927f) / 180.0f) * 0.8f;
+        pos[2] = (sinf((arg2 * 3.1415927f) / 180.0f) * 0.5f) + 6.0f;
+        transformSceneMeshVertices((struct UnkSceneMesh *)D_menu_overlay_800CFE20[0], (f32 (*)[3])((u8 *)D_menu_overlay_800CF0FC + 0x28), pos, 0.5f);
+        transformSceneMeshVertices((struct UnkSceneMesh *)D_menu_overlay_800CFE20[1], (f32 (*)[3])((u8 *)D_menu_overlay_800CF0FC + 0x28), pos, 2.5f);
+        transformSceneMeshVertices((struct UnkSceneMesh *)D_menu_overlay_800CFE20[2], (f32 (*)[3])((u8 *)D_menu_overlay_800CF0FC + 0x28), pos, 1.0f);
+        fv = arg1 * 1.54f;
+        initVec4TripletFromArgs((f32 (*)[3])&mat, fv, fv, fv);
+        ft = quadraticEaseInOut(arg3);
+        if (ft > 0.5f) {
+            ft = 1.0f - ft;
+        }
+        ft = 1.0f - (ft / 1.4f);
+        applyScaleToMat3x4((f32 (*)[3])&mat, ft, ft, ft);
+        composeRotationMatrixSlot0((f32 (*)[3])&mat, (sinf(arg2 / 29.0f) * 2.5f) + 180.0f);
+        composeRotationMatrixSlot1((f32 (*)[3])&mat, sinf(arg2 / 37.0f) * 2.5f);
+        composeRotationMatrixSlot2((f32 (*)[3])&mat, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
+        i = 0;
+        composeRotationMatrixSlot2((f32 (*)[3])&mat, quadraticEaseInOut(arg3) * 360.0f);
+        addVec3At0x24((f32 (*)[3])&mat, 0, 0, 15.0f);
+        do {
+            sprintf(buf, D_menu_overlay_800A6A1C, 2 - (i & 0xFF));
+            m = (u8 *)lookupHmtMaterialByName(D_menu_overlay_800CF0FC, buf, NULL);
+            do {
+                *((struct UnkMenuMat *)(m + 0x1C)) = mat;
+                prev = *arg0;
+                *((u8 **)m) = prev;
+                if (prev != 0) {
+                    *((u8 **)(prev + 4)) = m;
+                }
+                *((s32 *)(m + 4)) = 0;
+                *arg0 = m;
+            } while (0);
+            i += 1;
+        } while (i < 3U);
+    }
+}
 
 struct UnkMenuObjColor {
     u8 pad0[0x24];
@@ -2733,14 +2832,6 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", strMenuTyFailed);
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", strMenuTyOver);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6FF8);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A7008);
-
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", postLevelSaveInit);
-
-#if 0
-// NON_MATCHING: score 5 - the target copies the texture element pointer to a0 (move a0,v0) and does the alpha sb after the scales[] address calc
 extern char strMenuTyComplete[];
 extern char strMenuTyFailed[];
 extern char strMenuTyOver[];
@@ -2752,7 +2843,6 @@ void postLevelSaveInit(u8 arg0) {
     char *names[4] = { strMenuTyComplete, strMenuTyFailed, strMenuTyFailed, strMenuTyOver };
     f32 scales[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     struct ui_element *e;
-    f32 *p;
 
     rs_strcpy((u8 *)buf, (u8 *)names[arg0]);
     if (arg0 != 3) {
@@ -2767,16 +2857,14 @@ void postLevelSaveInit(u8 arg0) {
     D_menu_overlay_800CFE34 = e;
     e->flags |= 0x06C00003;
     e->rgba = D_menu_overlay_800CC894;
-    p = &scales[arg0];
-    e->rgba.a = 0;
-    D_menu_overlay_800CFE34->width_scale = (*p * 512.0f) / 640.0f;
-    D_menu_overlay_800CFE34->height_scale = *p;
+    D_menu_overlay_800CFE34->rgba.a = 0;
+    D_menu_overlay_800CFE34->width_scale = (scales[arg0] * 512.0f) / 640.0f;
+    D_menu_overlay_800CFE34->height_scale = scales[arg0];
     D_menu_overlay_800CFE34->xpos = D_menu_overlay_800CFE34->width_scale * -224.0f;
     D_menu_overlay_800CFE34->ypos = D_menu_overlay_800CFE34->height_scale * -96.0f;
     insertLookupEntry(D_menu_overlay_800CF078, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 0xF);
     setLookupEntryField5ByKey(D_menu_overlay_800CF078, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 1);
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A7038);
 
@@ -2809,10 +2897,6 @@ void initMenuScreenRenderContext(void) {
     initFormatMessageWorker(5);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuContentStateMachine);
-
-#if 0
-// NON_MATCHING: score 5 - only the float->u32 conversion of unkC*arg1*254: target converts into a2 then moves to s2 (mfc1 a2 / or a2 / move s2,a2), we convert straight into s2
 struct UnkMenuContent {
     u8 *unk0;
     s32 unk4;
@@ -2821,13 +2905,19 @@ struct UnkMenuContent {
     s32 unk10;
     u8 unk14;
     u8 unk15;
-    u8 pad16[0x4A];
+    u8 pad16[2];
+    char *unk18;
+    char *unk1C;
+    char *unk20[14];
+    f32 unk58;
+    f32 unk5C;
     u8 unk60;
     u8 pad61[3];
 };
 
 struct UnkMenuScreenState;
 void allocMenuScreenState(struct UnkMenuScreenState *);
+void freeMenuScreenState(struct UnkMenuScreenState *);
 s32 tickMenuSelectionEnterState(struct UnkMenuContent *);
 u8 tickMenuSelectionActiveState(struct UnkMenuContent *, f32);
 extern s8 D_menu_overlay_800CFE3C;
@@ -2835,7 +2925,7 @@ extern s8 D_menu_overlay_800CFE3C;
 void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2) {
     f32 temp;
     s32 enter;
-    u32 key;
+    u8 key;
     f32 fk;
     u8 i;
     u8 *p;
@@ -2907,15 +2997,199 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
         }
     }
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A70F4);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", tickMenuSelectionEnterState);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", tickMenuSelectionActiveState);
+u8 tickMenuSelectionActiveState(struct UnkMenuContent *arg0, f32 arg1) {
+    char *ptrs[16];
+    u16 lens[16];
+    f32 ys[16];
+    u8 count;
+    u8 nlines;
+    u8 i;
+    u8 cur;
+    s32 visible;
+    u8 found;
+    u8 done;
+    u8 c;
+    u8 *p;
+    f32 y;
+    f32 firstY;
+    s16 yi;
+    struct ui_element_mk2 *e;
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", transformSceneMeshVertices);
+    firstY = 0.0f;
+    ptrs[0] = arg0->unk18;
+    ptrs[1] = arg0->unk1C;
+    for (i = 2; i < 16; i++) {
+        ptrs[i] = arg0->unk20[i - 2];
+    }
+    for (i = 0; i < 16; i++) {
+        setLookupEntryField5ByKey(D_menu_overlay_800CF078, getPlayerSlotFieldAt34(9, i), 0);
+        ptrs[i][0] = 0;
+        lens[i] = 0;
+    }
+    cur = 0;
+    nlines = 2;
+    count = 2;
+    visible = 0;
+    found = 0;
+    done = 0;
+    p = arg0->unk0;
+    y = -arg0->unk58 - 170.0f;
+    while (!done) {
+        c = *p++;
+        if (c == 0) {
+            break;
+        }
+        if (c == '~') {
+            arg0->unk15 = 0;
+            freeMenuScreenState((struct UnkMenuScreenState *)arg0);
+            return 1;
+        }
+        if (c == '\t') {
+            cur = 1;
+        } else if (c == '#') {
+            cur = count;
+            if (visible == 1) {
+                nlines = ++count;
+            }
+            ys[cur] = y;
+        } else if (c == '\n') {
+            if (visible == 1) {
+                for (i = 0; i < 2; i++) {
+                    ptrs[i][lens[i]++] = '\n';
+                    ptrs[i][lens[i]] = 0;
+                }
+            }
+            y += getPlayerSlotSpanShort(9) * 0.5f;
+            cur = 0;
+            if (y >= -170.0f && y <= 170.0f) {
+                visible = 1;
+                if (!found) {
+                    firstY = y;
+                    found = 1;
+                }
+            } else {
+                visible = 0;
+                if (y > 170.0f) {
+                    done = 1;
+                }
+            }
+        } else if (visible == 1) {
+            ptrs[cur][lens[cur]++] = c;
+            ptrs[cur][lens[cur]] = 0;
+        }
+    }
+    setMenuOverlayHeaderState(0x10, 0, 0);
+    yi = firstY;
+    setPlayerSlotAnimationFlag(9, arg0->unk18, 0, -7, yi);
+    e = getPlayerSlotFieldAt34(9, 0);
+    e->height_scale = 0.5f;
+    e->width_scale = 0.5f;
+    setMenuOverlayHeaderState(1, 0, 0);
+    setPlayerSlotAnimationFlag(9, arg0->unk1C, 1, 7, yi);
+    e = getPlayerSlotFieldAt34(9, 1);
+    e->height_scale = 0.5f;
+    e->width_scale = 0.5f;
+    setMenuOverlayHeaderState(2, 0x280, 0);
+    for (i = 2; i < count; i++) {
+        setPlayerSlotAnimationFlag(9, arg0->unk20[i - 2], i, -0x140, (s16)ys[i]);
+        samplePlayerAnimChannel(9, i, 0.6f);
+    }
+    arg0->unk10 = (1 << nlines) - 1;
+    arg0->unk58 += arg1 * arg0->unk5C * 1.007813f;
+    return 0;
+}
+
+struct UnkSceneMeshPrims {
+    u8 pad0[8];
+    u8 *prims;
+    s32 count;
+};
+
+struct UnkSceneMesh {
+    u8 pad0[0x20];
+    struct UnkSceneMeshPrims *prims;
+    s16 (*verts)[4];
+    s16 (*normals)[4];
+};
+
+extern u16 D_menu_overlay_800CFA80[64];
+extern f32 D_menu_overlay_800CFB10[64][3];
+
+void transformSceneMeshVertices(struct UnkSceneMesh *arg0, Mat4x3 arg1, f32 *arg2, f32 arg3) {
+    f32 in[3];
+    f32 v[3];
+    u32 k;
+    s32 i;
+    s32 n;
+    s32 j;
+    u8 *prim;
+    u16 *nidx;
+    u16 *vidx;
+    u16 *uv;
+    u32 w;
+    s32 idx;
+    s16 *sv;
+    u16 *cached;
+    f32 *nrm;
+    f32 d;
+
+    for (i = 63; i >= 0; i--) {
+        k = 0xFFFF; // matching trick: going through k swaps the counter/constant registers
+        D_menu_overlay_800CFA80[i] = k;
+    }
+    n = arg0->prims->count;
+    prim = arg0->prims->prims;
+    for (; n > 0; n--) {
+        w = ((u32 *)prim)[1];
+        nidx = (u16 *)(prim + ((w & 0xFC0) >> 4));
+        vidx = (u16 *)(prim + ((w >> 16) & 0xFC));
+        uv = (u16 *)(prim + ((w & 0x3F) * 4));
+        if (((u32 *)prim)[0] & 4) {
+            j = 2;
+            if (((u32 *)prim)[0] & 8) {
+                j = 3;
+            }
+            for (; j >= 0; j--) {
+                k = *nidx++;
+                idx = k & 0x3F;
+                nrm = D_menu_overlay_800CFB10[idx];
+                cached = &D_menu_overlay_800CFA80[idx];
+                if (*cached != k) {
+                    *cached = k;
+                    sv = arg0->normals[k];
+                    in[0] = sv[0];
+                    in[1] = sv[1];
+                    in[2] = sv[2];
+                    rotateVec3ByMat3x3(arg1, in, nrm);
+                    normalize_vector(nrm);
+                }
+                sv = arg0->verts[*vidx];
+                in[0] = sv[0] * 0.00390625f;
+                in[1] = sv[1] * 0.00390625f;
+                in[2] = sv[2] * 0.00390625f;
+                transformVec3ByMat34(arg1, in, v);
+                v[0] -= arg2[0];
+                v[1] -= arg2[1];
+                v[2] -= arg2[2];
+                normalize_vector(v);
+                d = 2.0f * ((nrm[0] * v[0]) + (nrm[1] * v[1]) + (nrm[2] * v[2]));
+                v[0] -= d * nrm[0];
+                v[1] -= d * nrm[1];
+                v[2] -= d * nrm[2];
+                vidx++;
+                uv[0] = (u32)(arg3 * (1.0f - v[0]) * 4096.0f);
+                uv[1] = (u32)(arg3 * (1.0f - v[2]) * 4096.0f);
+                uv += 2;
+            }
+        }
+        prim += (((u32 *)prim)[1] >> 22) & 0xFC;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuModelViewerScreen);
 

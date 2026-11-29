@@ -240,12 +240,8 @@ retry:
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", writeSaveDataBodyToEeprom);
-
-#if 0
-// NON_MATCHING: score 10 - initResult/fileSize swap s3/s4 and one extra early-return move; result is initialised to 0 here, the original leaves it unset for osPfsFindFile codes >= 6 (returns the caller's s1)
 s32 writeSaveDataBodyToEeprom(u32 slot, s32 rec, void *dest, s32 size) {
-    s32 result = 0;
+    s32 result;
     u32 fileSize;
     s32 initResult;
     s32 cbRet;
@@ -259,6 +255,7 @@ restart:
     if (initResult != 0) {
         return initResult;
     }
+    result = initResult;
     rs_memset(ext, 0, 4);
     if (rec != 0) {
         ext[0] = rec + 0x11;
@@ -313,12 +310,7 @@ restart:
     memcpy(dest, body, size);
     return initResult;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", copySaveUnk08);
-
-#if 0
-// NON_MATCHING: score 12 - structure matches; the loop counter and the dest+i*16 pointer get swapped s2/s3
 void copySaveUnk08(u32 slot, u8 *dest) {
     OSPfs *pfs;
     struct SaveCopyHeader *buf;
@@ -338,7 +330,10 @@ void copySaveUnk08(u32 slot, u8 *dest) {
                 buf = gSaveDataBuffer;
                 hdr = (u8 *)buf + 8;
                 if (buf->headerChecksum == adler32(adler32(0, NULL, 0), hdr, 0x10)) {
-                    memcpy(dest + i * 0x10, hdr, 0x10);
+                    // matching trick: do-while(0) wrapper swaps the s2/s3 allocation
+                    do {
+                        memcpy(dest + i * 0x10, hdr, 0x10);
+                    } while (0);
                     continue;
                 }
             }
@@ -346,7 +341,6 @@ void copySaveUnk08(u32 slot, u8 *dest) {
         }
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", initSaveData);
 

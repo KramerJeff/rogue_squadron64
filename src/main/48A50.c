@@ -47,7 +47,11 @@ struct GridCellNode {
 struct GridLayerNode {
     u16 prev;       /* 0x00 */
     u16 next;       /* 0x02 */
-    u8 unk04[8];
+    u16 materialId; /* 0x04 */
+    u16 tlutId;     /* 0x06 */
+    u16 unk08;      /* 0x08 */
+    u8 isLoaded;    /* 0x0A */
+    u8 pad0B;
 }; // size = 0xC
 
 extern struct GridCellNode *D_main_bss_80137A5C;
@@ -148,7 +152,101 @@ void allocAndInitGridCellArray(s32 count) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", loadLevelTextureCache);
+int sprintf(char *, const char *, ...);
+void hudDisplayUpdateWorker(OSId *);
+extern OSId D_main_bss_80137A40;
+extern void *D_main_bss_80137A48;
+extern u8 D_main_bss_80137A20[];
+extern struct {
+    u8 pad00[0x1C];
+    u8 busySlot;
+    u8 pad1D[3];
+} D_main_bss_80137620[32];
+
+struct LevelTexCacheBuf {
+    struct texture_entry tex;   /* 0x00 */
+    struct material_entry mat;  /* 0x34 */
+    u8 pixels[0x1000];          /* 0x58 */
+    u8 palette[0x314];          /* 0x1058 */
+};
+
+INCLUDE_ASM_OFF(loadLevelTextureCache);
+
+#if 1
+// NON_MATCHING: draft
+void loadLevelTextureCache(s32 arg0) {
+    s32 i;
+    s32 id;
+    u8 *p;
+    s32 one;
+    struct LevelTexCacheBuf *buf;
+    struct GridLayerNode *layers;
+    struct GridLayerNode *node;
+    struct GridLayerNode *tail;
+    u16 slot;
+
+    D_main_bss_80137A44 = (u32)(getLoadedTextureCount() - arg0) / 2112 + 4;
+    D_main_bss_80137614 = rs_malloc(D_main_bss_80137A44 * sizeof(struct GridLayerNode), 0);
+    for (i = 5; i < D_main_bss_80137A44; i++) {
+        layers = D_main_bss_80137614;
+        layers[i].prev = i - 1;
+        layers[i].next = i + 1;
+    }
+    D_main_bss_80137614[5].prev = 3;
+    D_main_bss_80137614[D_main_bss_80137A44 - 1].next = 4;
+    node = D_main_bss_80137614;
+    for (i = 0; i < 3; i++) {
+        node->next = 0xFFFF;
+        node->prev = 0xFFFF;
+        node++;
+    }
+    tail = D_main_bss_80137614;
+    tail[3].prev = 0xFFFF;
+    tail[3].next = 5;
+    tail[4].prev = D_main_bss_80137A46 - 1;
+    tail[4].next = 0xFFFF;
+
+    buf = rs_malloc(sizeof(struct LevelTexCacheBuf), 0);
+    p = (u8 *)buf + 0xFFF;
+    for (i = 0xFFF; i >= 0; i--) {
+        p[0x58] = i;
+        p--;
+    }
+    for (i = 0; i < 0x100; i++) {
+        buf->palette[i * 3 + 2] = i * 16;
+        buf->palette[i * 3] = i * 16;
+        buf->palette[i * 3 + 1] = i * 16;
+    }
+    one = 1;
+    buf->mat.alwaysa = one;
+    buf->tex.one = one;
+    buf->mat.material_type = one;
+    buf->tex.pixel_offsets[0] = buf->pixels;
+    buf->tex.height = 0x40;
+    buf->tex.width = 0x40;
+    buf->tex.flags_type = 0x20;
+    buf->tex.plte_offset = buf->palette;
+    buf->mat.zero = 0;
+    buf->tex.texture_name_offset = buf->mat.material_name;
+    buf->mat.misc_float = 0.2f;
+    buf->mat.one = 1.0f;
+    for (i = 5; i < D_main_bss_80137A44; i++) {
+        sprintf(buf->mat.material_name, "ltex_cache_%d", i);
+        D_main_bss_80137614[i].materialId = registerHmtTextureInTable(&buf->mat, &buf->tex, 0);
+        D_main_bss_80137614[i].tlutId = getTextureAttrBySlot(D_main_bss_80137614[i].materialId);
+        D_main_bss_80137614[i].unk08 = 0xFFFF;
+    }
+    rs_free(buf);
+    D_main_bss_80137A48 = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "level/tex", 0);
+    for (i = 0; i < 0x20; i++) {
+        D_main_bss_80137A20[i] = 0;
+        D_main_bss_80137620[i].busySlot = i;
+    }
+    D_main_bss_80137A40 = registerServiceWorker(0x42, 0x800, 0xA, hudDisplayUpdateWorker);
+    startServiceWorker(D_main_bss_80137A40);
+    getLoadedTextureCount();
+}
+#endif
 
 /* Entries 3 and 4 are list heads, 5.. are chained. */
 void buildGridCellAdjacencyTable(void) {
@@ -366,7 +464,6 @@ void freeGridCellBuffers(void) {
     rs_free(D_main_bss_80137A68[0]);
 }
 
-extern OSId D_main_bss_80137A40;
 extern void *D_main_bss_80137A48;
 
 void teardownGridLayerWorker(void) {

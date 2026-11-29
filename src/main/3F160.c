@@ -4,7 +4,11 @@
 
 #include "main/01720.h"
 #include "main/02420.h"
+#include "main/192E0.h"
+#include "main/1D000.h"
 #include "main/3F160.h"
+#include "main/5A750.h"
+#include "main/bss_80139020.h"
 
 s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
@@ -63,17 +67,14 @@ s32 allocateNpcSlot(struct D_80130BB8_type *arg0) {
     }
     return tail;
 }
-INCLUDE_ASM("asm/nonmatchings/main/3F160", popNpcSlotFromTail);
-
-#if 0
-// NON_MATCHING: score 11 - same 83 insns; first beqz a1 targets the second null test (nop delay slot, target threads it to the join with move t2,zero) and a2/a3 swapped (slot tail hi vs 0xFFFF)
 u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     u8 var_t2;
     u16 var_v1;
     u16 tail;
 
     if (arg1 != NULL && arg1->unk1B >= 0x10) return 0xFFFF;
-    var_t2 = arg1 ? arg1->unk19 : 0;
+    var_t2 = 0;
+    if (arg1 != NULL) var_t2 = arg1->unk19;
     tail = gNpcSlotListTail;
     if (tail == 0xFFFF) return 0xFFFF;
     gNpcSlotListTail = gNpcSlotList[tail].next_idx;
@@ -97,7 +98,6 @@ u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     }
     return tail;
 }
-#endif
 
 void unregisterAndFreeNpcSlot(u16 arg0, struct D_80130BB8_type *arg1) {
     s32 var_a0;
@@ -402,8 +402,6 @@ void destroyNpcSlotChain(u16 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
-
 /* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
  * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */
 struct InheritedSpawnMsg {
@@ -416,7 +414,152 @@ struct InheritedSpawnMsg {
     s16 unk14;      /* 0x14 */
 };
 
-s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2);
+typedef struct { f32 v[3]; } Vec3Copy;
+
+/* Data block of an NPC spawned by spawnChildNpcWithTransform (self->unk04). */
+struct ChildNpcData {
+    Mat4x3 m;     /* 0x00 world transform */
+    Mat4x3 local; /* 0x30 transform relative to the parent (type 0) */
+    Vec3f off;    /* 0x60 */
+    u16 parent;   /* 0x6C parent slot */
+    u16 chain;    /* 0x6E */
+    u32 model;    /* 0x70 */
+    s16 attach;   /* 0x74 */
+    s16 type;     /* 0x76 */
+    u16 flags;    /* 0x78 */
+};
+
+/* Same bodies as getNpcContextField8, findFreeNpcSlotByKey and getNextSlotNpcTypeId (defined later in the file). */
+static inline void *getNpcContextField8Inline(u16 arg0) {
+    if (gNpcSlotList[arg0].unk00 != NULL) {
+        return gNpcSlotList[arg0].unk00->unk08;
+    } else {
+        return NULL;
+    }
+}
+
+static inline u16 findFreeNpcSlotByKeyInline(u16 arg1) {
+    u16 var_s0;
+
+    var_s0 = 0xFFFF;
+    if (arg1 != 0xFFFF) {
+        if (gNpcSlotList[arg1].unk00 != NULL) {
+            var_s0 = allocateNpcSlot(NULL);
+            if (var_s0 != 0xFFFF) {
+                popNpcSlotFromTail(var_s0, gNpcSlotList[arg1].unk00);
+            }
+        }
+    }
+    return var_s0;
+}
+
+static inline u16 getNextSlotNpcTypeIdInline(u16 arg0) {
+    if ((arg0 == 0xFFFF) || (gNpcSlotList[arg0].next_idx == 0xFFFF)) {
+        return 0xFFFF;
+    } else {
+        return gNpcSlotList[gNpcSlotList[arg0].next_idx].unk00->unk16;
+    }
+}
+
+s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
+extern u16 D_main_bss_8013959E; // TEMP permuter
+
+s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
+    Mat4x3 tmp;
+    Mat4x3 inv;
+    Vec3f d;
+    Mat4x3 loc;
+    Mat4x3 a;
+    Mat4x3 b;
+    s32 idx;
+    struct ChildNpcData *data;
+    struct InheritedSpawnMsg *m = arg2;
+    f32 *parent;
+
+    data = (struct ChildNpcData *)self->unk04;
+    switch (arg1) {
+        case 1:
+
+            if (m->unk04 != NULL) {
+                zmemcpy((u8 *)data, m->unk04, 0x30);
+            }
+            data->m[3][0] = data->m[3][1] = data->m[3][2] = 0.0f;
+            self->unk08 = (UNIDENTIFIED_TYPE *)data;
+            self->unk0C = 0;
+            popNpcSlotFromTail(D_main_bss_8013959E, self);
+            data->flags = m->unk14;
+            data->type = m->type;
+            data->model = m->unk0C;
+            data->attach = m->unk10;
+            data->parent = m->parentSlot;
+            switch (data->type) {
+                case 0:
+                    parent = getNpcContextField8Inline(m->parentSlot);
+                    mat34CrossRowsAndCopyPos(tmp, (void *)parent, 1.0f);
+                    tmp[3][0] = tmp[3][1] = tmp[3][2] = 0.0f;
+                    mat3x3InverseInto(inv, tmp);
+                    d[0] = data->m[0][0] - parent[0];
+                    d[1] = data->m[0][1] - parent[1];
+                    d[2] = data->m[0][2] - parent[2];
+                    transformVec3ByMat34(inv, d, loc[0]);
+                    transformVec3ByMat34(inv, data->m[1], loc[1]);
+                    transformVec3ByMat34(inv, data->m[2], loc[2]);
+                    mat34CrossRowsAndCopyPos(data->local, loc, 1.0f);
+                    break;
+                case 1:
+                    if (data->flags & 1) {
+                        *(Vec3Copy *)data->off = *(Vec3Copy *)m->unk08;
+                    }
+                    break;
+                case 2:
+                    parent = getNpcContextField8Inline(m->parentSlot);
+                    zmemcpy((u8 *)data, (u8 *)parent, 0x30);
+                    *(Vec3Copy *)data->off = *(Vec3Copy *)m->unk08;
+                    break;
+            }
+            data->chain = findFreeNpcSlotByKeyInline(data->parent);
+            break;
+        case 2:
+            if (data->chain != 0xFFFF) {
+                destroyNpcSlotChain(data->chain);
+            }
+            return 1;
+        case 3:
+            if (data->chain != 0xFFFF && getNextSlotNpcTypeIdInline(data->chain) == data->parent) {
+                switch (data->type) {
+                    case 0:
+                        parent = getNpcContextField8Inline(data->parent);
+                        mat34CrossRowsAndCopyPos(a, (void *)parent, 1.0f);
+                        mat3x4Multiply(a, data->local, b);
+                        extractOrthonormalFrameFromStruct(data->m, b);
+                    copy_pos:
+                        *(Vec3Copy *)data->m[3] = *(Vec3Copy *)(parent + 9);
+                        return 1;
+                    case 1:
+                        idx = data->attach;
+                        computeNamedAttachPointTransform((void *)data->model, 0, 0, &idx, data, 0, 0);
+                        if (data->flags & 1) {
+                            data->m[0][0] += data->m[1][0] * data->off[0];
+                            data->m[0][1] += data->m[1][1] * data->off[1];
+                            data->m[0][2] += data->m[1][2] * data->off[2];
+                        }
+                        parent = getNpcContextField8Inline(data->parent);
+                        goto copy_pos;
+                    case 2:
+                        parent = getNpcContextField8Inline(data->parent);
+                        mat34CrossRowsAndCopyPos(a, (void *)parent, 1.0f);
+                        transformVec3ByMat34(a, data->off, data->m[0]);
+                        *(Vec3Copy *)data->m[1] = *(Vec3Copy *)(parent + 3);
+                        *(Vec3Copy *)data->m[2] = *(Vec3Copy *)(parent + 6);
+                        goto copy_pos;
+                }
+                return 1;
+            }
+            destroyNpcSlotByIndex(self->unk16);
+            break;
+    }
+    return 1;
+}
 
 /* Same body as spawnNpcOfType, inlined into the spawnInheritedNpcVariant* functions. */
 static inline u16 spawnNpcOfTypeInline(npc_update arg0, void *arg1, u32 arg2, u8 arg3) {

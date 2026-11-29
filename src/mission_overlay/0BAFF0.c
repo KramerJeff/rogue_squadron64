@@ -48,11 +48,8 @@ u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 void clearVec4QuadStruct(Mat4x3);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconInit);
-
-#if 0
-// NON_MATCHING: score 32 - same 140 insns; the target loads the 1.0f (state->one), 20.0f, 5.0f and 0.5f constants next to their stores instead of hoisting them with the others, so rodata order and float registers differ
 extern s32 D_main_bss_80130B58;
+void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
 
 void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
@@ -71,7 +68,6 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     p->unk0CC[7] = 3.0f;
     p->unk0CC[8] = 3.0f;
     state->one = 1.0f;
-    p->unk0CC[27] = 20.0f;
     p->unk0CC[9] = 0.0625f;
     p->unk0CC[10] = 0.03125f;
     p->unk0CC[11] = 1.3f;
@@ -87,6 +83,7 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     p->unk0CC[22] = 180.0f;
     p->unk0CC[25] = 0.75f;
     p->unk0CC[26] = 2.0f;
+    p->unk0CC[27] = 20.0f;
     p->unk0CC[29] = 10.0f;
     p->unk0CC[30] = 60.0f;
     p->unk0CC[31] = 10.0f;
@@ -107,9 +104,77 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] = 0;
     bindFalconSubmodelMaterials(p, state);
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", computeFalconFlightTransform);
+extern struct {
+    u8 pad[0x2A0];
+} D_main_bss_8013800C[];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+
+void computeFalconFlightTransform(FalconState *e, f32 dt) {
+    struct inner_player_struct *p;
+    f32 speed;
+    f32 tmp;
+    f32 k;
+    f32 (*bea)[0x10];
+
+    p = &gPlayers[e->player].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        speed = p->unk0CC[8];
+        bea = D_mission_overlay_8010BEA8; /* matching trick: puts the table base in a saved register */
+        k = 0.65625f; /* matching trick: dead initial value, the target keeps this load */
+        if ((D_main_bss_80130B88[e->player].button & D_mission_overlay_8010BE18[e->player].asStruct.brakes1) && !(D_main_bss_80130B88[e->player].button & D_mission_overlay_8010BE18[e->player].asStruct.thrust)) {
+            k = 0.0f;
+            speed -= 0.09375f;
+        }
+        tmp = e->one * 2.25f;
+        if (speed < tmp) {
+            speed = tmp;
+        }
+        speed = speed + bea[e->player][countTrailingZeros16(D_mission_overlay_8010BE18[e->player].asStruct.thrust)] * 0.1875f;
+        countTrailingZeros16(D_mission_overlay_8010BE18[e->player].asStruct.thrust);
+        if (D_main_bss_80130B88[e->player].button & D_mission_overlay_8010BE18[e->player].asStruct.thrust) {
+            if (getCraftAnimationSlotFlag(0) == 0) {
+                setCraftAnimationSlotParams(0, 1, 0.0f);
+            }
+        } else if (getCraftAnimationSlotFlag(0) == 1) {
+            if (getCraftAnimationSlotValue(0) == 0.0f) {
+                setCraftAnimationSlotParams(0, 1, 0.5f);
+            }
+        }
+        if (!(D_main_bss_80130B88[e->player].button & D_mission_overlay_8010BE18[e->player].asStruct.brakes1) && !(D_main_bss_80130B88[e->player].button & D_mission_overlay_8010BE18[e->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+            tmp = e->one * 3.0f;
+            speed += 0.09375f;
+            if (tmp < speed) {
+                speed = tmp;
+            }
+        }
+        tmp = e->one * 5.625f;
+        if (tmp < speed) {
+            speed = tmp;
+        }
+        p->unk0CC[8] = speed;
+        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
+            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        } else {
+            /* matching trick: the never-false test keeps k live so gcc does not delete the dead initial load */
+            if (p->unk0CC || k) {
+                p->unk0CC[7] = speed;
+            } else {
+                p->unk0CC[7] = speed;
+            }
+        }
+        if ((speed - p->unk0CC[7]) < -p->unk0CC[10]) {
+            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        e->one = 1.0f;
+    }
+    updatePlayerCraftPhysics(p, dt);
+    k = 0.65625f;
+    computeBootConfigScaledVec4(e->player, k, k, &D_main_bss_8013800C[e->player], (p->unk0CC[7] - e->one * 2.25f) / (e->one * 3.375f) + 1.0f, dt);
+}
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A5E00);
 
@@ -233,8 +298,8 @@ extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109990[];
 
 void *walkMeshdef0List(char *);
-void playerFalconInit(s32 *, s32, s32);
-void computeFalconFlightTransform(s32 *, s32);
+void playerFalconInit(FalconState *, s32, s32);
+void computeFalconFlightTransform(FalconState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -298,7 +363,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         freePlayerAuxBuffersIfActive(0);
         return 1;
     case 3:
-        computeFalconFlightTransform(state, *arg2);
+        computeFalconFlightTransform((FalconState *)state, *(f32 *)arg2);
         spawnFalconEngineParticles(state, *(f32 *)arg2);
         return 1;
     case 5:
