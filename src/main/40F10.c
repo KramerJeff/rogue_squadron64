@@ -390,13 +390,170 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *ar
 
 INCLUDE_ASM("asm/nonmatchings/main/40F10", computeNpcGroupCentroidAndCull);
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
+#if 0
+// NON_MATCHING: score 333 - complete hand draft; dt is kept in $f30 instead of the stack slot, sqrtf_recomp is a call (target uses inline sqrt.s), child-loop loads are not CSE'd into fs regs, particle-field reg alloc differs
+#define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
+#define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
+void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, void *arg4) {
+    u8 *ctx = arg0;
+    u8 **kids = (u8 **)(ctx + 0x134);
+    f32 sx = 0.0f, sy = 0.0f, sz = 0.0f;
+    f32 drag = F(ctx, 0x54);
+    u16 nActive = 0;
+    u16 i = 0;
+    f32 c[3];
+    u16 cur;
+    u8 *part;
+    u16 next;
 
-void freeNpcBurstSpawnerTables(void) {
-    rs_free(D_main_bss_80130BD0);
-    rs_free(D_main_bss_80130C08);
-    rs_free(D_main_bss_80130C04);
+    if (kids[0] != NULL) {
+        for (i = 0; kids[i] != NULL; i++) {
+            u8 *k = kids[i];
+            if (*(u8 *)(k + 0x20) == 0) {
+                sx += F(k, 0xC);
+                sy += F(k, 0x10);
+                sz += F(k, 0x14);
+            } else {
+                nActive++;
+            }
+        }
+    }
+    c[0] = sx * dt;
+    c[1] = sy * dt;
+    c[2] = sz * dt;
+    if (nActive == 0) {
+        kids = NULL;
+    }
+    for (cur = H(ctx, 0x130); cur != 0xFFFF; cur = next) {
+        part = (u8 *)D_main_bss_80130BD0 + cur * 0x6C;
+        F(part, 0x1C) -= dt;
+        next = H(part, 2);
+        if (F(part, 0x1C) < 0.0f || ((H(part, 0x20) & 0x40) && getNextSlotNpcTypeId(H(part, 0x26)) == 0xFFFF)) {
+            if (H(part, 0x20) & 0x40) {
+                if (getNextSlotNpcTypeId(H(part, 0x26)) != 0xFFFF) {
+                    destroyNpcSlotByIndex(H(part, 0x24));
+                }
+                destroyNpcSlotChain(H(part, 0x26));
+            }
+            if (H(part, 0) != 0xFFFF) {
+                H((u8 *)D_main_bss_80130BD0 + H(part, 0) * 0x6C, 2) = next;
+                if (next != 0xFFFF) {
+                    H((u8 *)D_main_bss_80130BD0 + next * 0x6C, 0) = H(part, 0);
+                }
+            } else {
+                H(ctx, 0x130) = next;
+                if (next != 0xFFFF) {
+                    H((u8 *)D_main_bss_80130BD0 + next * 0x6C, 0) = 0xFFFF;
+                }
+            }
+            H(part, 2) = (u16)D_main_bss_80130BD4;
+            if ((u16)D_main_bss_80130BD4 == 0xFFFF) {
+                H(part, 0) = 0xFFFF;
+            } else {
+                H((u8 *)D_main_bss_80130BD0 + (u16)D_main_bss_80130BD4 * 0x6C, 0) = cur;
+                H(part, 0) = 0xFFFF;
+            }
+            D_main_bss_80130BD4 = cur;
+            continue;
+        }
+        {
+            f32 ax = c[0], ay = c[1], az = c[2];
+            f32 t;
+            u16 old;
+            f32 f;
+
+            if (kids != NULL && kids[0] != NULL) {
+                for (i = 0; kids[i] != NULL; i++) {
+                    u8 *k = kids[i];
+                    if (*(u8 *)(k + 0x20) != 0) {
+                        f32 dx = F(part, 4) + F(ctx, 4) - F(k, 0);
+                        f32 dy = F(part, 8) + F(ctx, 8) - F(k, 4);
+                        f32 dz = F(part, 0xC) + F(ctx, 0xC) - F(k, 8);
+                        f32 d2 = dx * dx + dy * dy + dz * dz;
+                        f32 r2 = F(k, 0x18);
+                        if (d2 < r2) {
+                            f32 d = sqrtf_recomp(d2);
+                            f32 w = (1.0f - d2 / r2) * dt;
+                            f32 g = F(k, 0x1C) * w / d;
+                            if (g != 0.0f) {
+                                ax += (F(k, 0) - F(part, 4) - F(ctx, 4)) * g;
+                                ay += (F(k, 4) - F(part, 8) - F(ctx, 8)) * g;
+                                az += (F(k, 8) - F(part, 0xC) - F(ctx, 0xC)) * g;
+                            }
+                            ax += F(k, 0xC) * w;
+                            ay += F(k, 0x10) * w;
+                            az += F(k, 0x14) * w;
+                        }
+                    }
+                }
+            }
+            F(part, 0x10) += ax;
+            ax = F(part, 0x10) * dt;
+            F(part, 0x14) += ay;
+            ay = F(part, 0x14) * dt;
+            F(part, 0x18) += az;
+            az = F(part, 0x18) * dt;
+            if (drag != 0.0f) {
+                ax -= ax * drag;
+                ay -= ay * drag;
+                az -= az * drag;
+            }
+            F(part, 4) += ax + arg2[0];
+            F(part, 8) += ay + arg2[1];
+            F(part, 0xC) += az + arg2[2];
+            if (H(part, 0x20) & 0x40) {
+                if (getNextSlotNpcTypeId(H(part, 0x26)) != 0xFFFF) {
+                    void *st[4];
+                    st[0] = ctx;
+                    st[1] = part;
+                    *(f32 *)&st[2] = dt;
+                    st[3] = arg4;
+                    slotDispatcherIter(H(part, 0x24), 4, st);
+                }
+                continue;
+            }
+            *(s16 *)(part + 0x3C) = (s32)(F(part, 4) * 256.0f * 4.0f);
+            *(s16 *)(part + 0x3E) = (s32)(F(part, 8) * 256.0f * 4.0f);
+            *(s16 *)(part + 0x40) = (s32)(F(part, 0xC) * 256.0f * 4.0f);
+            old = H(part, 0x26);
+            H(part, 0x26) = (u32)((f32)H(part, 0x26) + (f32)H(part, 0x28) * dt);
+            if ((H(part, 0x26) & 0xFF00) != (old & 0xFF00)) {
+                if (H(part, 0x26) >= H(part, 0x24)) {
+                    if (H(part, 0x20) & 0x10) {
+                        H(part, 0x26) = H(part, 0x24) - 0x100;
+                        H(part, 0x28) = 0;
+                    } else {
+                        H(part, 0x26) = H(part, 0x26) - H(part, 0x24);
+                    }
+                }
+                H(part, 0x46) = ((u16 *)*(void **)(part + 0x64))[H(part, 0x26) >> 8];
+            }
+            old = H(part, 0x2C);
+            H(part, 0x2C) = (u32)((f32)H(part, 0x2C) + (f32)H(part, 0x2E) * dt);
+            if ((H(part, 0x2C) & 0xFF00) != (old & 0xFF00)) {
+                *(u32 *)(part + 0x60) = *(u32 *)(*(u8 **)(part + 0x68) + ((H(part, 0x2C) >> 6) & 0x3FC));
+            }
+            F(part, 0x54) += (f32)*(s16 *)(part + 0x30) * 0.00390625f * dt;
+            if (F(part, 0x54) < 0.0001f) {
+                F(part, 0x54) = 0.0001f;
+            }
+            F(part, 0x58) = F(part, 0x54);
+            if (arg3 != NULL) {
+                BurstNode **head = (BurstNode **)arg3;
+                BurstNode *n = *head;
+                *(BurstNode **)(part + 0x34) = n;
+                if (n != NULL) {
+                    n->b = (BurstNode *)(part + 0x34);
+                }
+                *(s32 *)(part + 0x38) = 0;
+                *head = (BurstNode *)(part + 0x34);
+            }
+        }
+    }
 }
+#undef F
+#undef H
+#endif
 
 typedef struct {
     s32 a, b, c;
@@ -421,6 +578,116 @@ typedef struct NpcCtxInit {
     s32 w78;
     s16 h7C;
 } NpcCtxInit;
+
+INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
+
+#if 0
+// NON_MATCHING: score 8 - store/load scheduling: li a2,4 and the D_main_bss_80137E72 lui/li 0xFFFF sit a few slots off; sw w64 to the stack copy lands one store late
+static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
+    f32 c10, c2, c1, c07, c5, zero;
+    s32 pal;
+
+    self->v4 = *(NpcV3w *)tf;
+    *(NpcV3w *)&self->w20 = *(NpcV3w *)(tf + 0xC);
+    vec3Cross((f32 *)&self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
+    pal = (s32)D_main_bss_80130C08;
+    zero = 0.0f;
+    c10 = 10.0f;
+    c2 = 2.0f;
+    c1 = 1.0f;
+    c07 = 0.7f;
+    c5 = 5.0f;
+    self->h70 = 0xC;
+    self->f18 = zero;
+    self->f14 = zero;
+    self->f10 = zero;
+    self->f1C = zero;
+    self->f38 = zero;
+    self->h3E = 0;
+    self->h3C = 0;
+    self->f44 = zero;
+    self->f48 = zero;
+    self->f50 = zero;
+    self->f54 = zero;
+    self->w68 = 0;
+    self->b6C = 0;
+    self->b6D = 0;
+    self->h72 = 0;
+    self->h74 = 0;
+    self->h7C = 1;
+    self->w78 = 0;
+    self->f40 = c10;
+    self->f4C = c2;
+    self->f58 = c1;
+    self->f5C = c07;
+    self->w64 = pal;
+    self->f0 = c5;
+}
+
+typedef struct {
+    f32 f0;
+    s32 w4;
+    f32 f8;
+    s32 wC, w10, w14;
+    f32 f18, f1C;
+    u8 b20;
+} BurstSpawnerState;
+
+extern BurstSpawnerState D_main_bss_80130BE0;
+extern u16 D_main_bss_80137E72;
+
+void spawnRandomBurstNpc(u16 arg0) {
+    NpcCtxInit tmpl;
+    u8 *ctx;
+    u16 id;
+    u16 key;
+    u8 *npc;
+
+    ctx = getNpcContextField8(arg0);
+    if (ctx != NULL) {
+        initCtxInl(&tmpl, ctx);
+        tmpl.w64 = (s32)D_main_bss_80130C08;
+        tmpl.b6C = 6;
+        tmpl.w68 = (s32)D_main_bss_80130C04;
+        tmpl.b6D = 0x10;
+        tmpl.h70 = 0x19;
+        tmpl.f0 = 5.0f;
+        tmpl.h72 = 0x100;
+        tmpl.f58 = 1.0f;
+        tmpl.f14 = -1.0f;
+        tmpl.h3C = 0x168;
+        tmpl.h7C |= 2;
+        id = spawnNpcOfType(randomBurstNpcHandlerVariant, &tmpl, 4, 15);
+        key = D_main_bss_80137E72;
+        D_main_bss_80130BE0.b20 = 1;
+        D_main_bss_80130BE0.w4 = 0;
+        D_main_bss_80130BE0.wC = 0;
+        D_main_bss_80130BE0.w10 = 0;
+        D_main_bss_80130BE0.w14 = 0;
+        D_main_bss_80130BE0.f1C = 1.0f;
+        npc = NULL;
+        D_main_bss_80130BE0.f0 = 113.0f;
+        D_main_bss_80130BE0.f8 = 115.0f;
+        D_main_bss_80130BE0.f18 = 128.0f;
+        if (id != 0xFFFF && key != 0xFFFF) {
+            slotDispatcherIter(id, 0x1000, &npc);
+            if (npc != NULL) {
+                if (*(u16 *)(npc + 0x140) == 0xFFFF) {
+                    *(u16 *)(npc + 0x140) = findFreeNpcSlotByKey(id, key);
+                }
+                *(s32 *)(npc + 0x15C) = 0;
+            }
+        }
+    }
+}
+#endif
+
+
+void freeNpcBurstSpawnerTables(void) {
+    rs_free(D_main_bss_80130BD0);
+    rs_free(D_main_bss_80130C08);
+    rs_free(D_main_bss_80130C04);
+}
 
 void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf, s32 unused) {
     /* Matching artifact: the constants need named locals, loaded together before the stores. */
