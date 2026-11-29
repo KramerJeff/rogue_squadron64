@@ -419,10 +419,6 @@ void spawnByteAnimDebrisDefault(struct AtStActor *);
 u8 *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", npcAtStHandleDestruction);
-
-#if 0
-// NON_MATCHING: score 7 - case-1 spline walker only: unk54 should be in $f0 and the 1.75/2.25 constants in $f2 (local-alloc gives the constants priority); temps, inlines and a permuter run tried
 void npcAtStHandleDestruction(struct AtStActor *arg0) {
     AtStVec3 at;
     AtStVec3 dir;
@@ -490,14 +486,12 @@ spawn:
         break;
     case 1:
         spawnSplineWalkerCraft(arg0, arg0->unk54 * 1.75f, arg0->unk54 * 2.25f, 12);
-        arg0->unkFA = 3;
-        break;
+        /* fallthrough */
     default:
         arg0->unkFA = 3;
         break;
     }
 }
-#endif
 
 s32 flattenAnimTreeAndAllocateSlot(s32, s32);
 s32 markModelAnimChannelEntryActive(s32, s32);
@@ -729,7 +723,7 @@ void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", updatePlayerAtStBehavior);
 
 #if 0
-// NON_MATCHING: score 2 - scheduling only: the stick load (lwc1 $f20) goes before the unk64 load and mtc1 zero instead of after; two permuter runs tried
+// NON_MATCHING: score 2 - scheduling only (sched1): the stick load (lwc1 $f20) goes before the unk64 load and mtc1 zero instead of after; unk64 temps, volatile forms, dead-zone shapes and two permuter runs tried
 void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
     f32 quat[4];
     f32 stick;
@@ -986,7 +980,7 @@ static inline void bootScaleInl(f32 *dt) { computeBootConfigScaledVec4(0, 0.0468
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", playerAtStUpdate);
 
 #if 0
-// NON_MATCHING: score 11 - gPlayers+4 relocation names, and case 3: *dt loads late into $f0 (target $f2, first) and the 0x10/0x14 arg stores are in the other order; helper shapes and a permuter run tried
+// NON_MATCHING: score 4 - case 3 only: *dt should load first into $f2 and be stored to 0x14 before the 1.0f store; sched1 sinks the load below the 1.0f store so both use $f0. Helper shapes, by-value/nested inlines and two permuter runs tried
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->unk04;
     struct inner_player_struct *ps;
