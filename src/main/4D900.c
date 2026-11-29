@@ -146,8 +146,6 @@ extern struct UnkSceneNode D_main_bss_80138D18[];
 extern s32 D_main_bss_80138260;
 extern struct UnkSceneNode *D_main_bss_80138894;
 extern struct UnkEffectObject D_main_bss_80138268[][6];
-// The same table as D_main_bss_80138268 viewed from slot 5 (0x4D8 bytes in).
-extern struct UnkEffectObject D_main_bss_80138740[][6];
 extern struct UnkEffectObject D_main_bss_80138930[][4];
 extern void *D_main_8009EB98[];
 extern u8 D_main_8009EBBC;
@@ -803,13 +801,6 @@ void initPlayerVehicleStateTables(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updateMultiNodeAudioListeners);
 
-// The same table as D_main_bss_80138268 viewed from slot 2 (0x1F0 bytes in).
-extern struct UnkEffectObject D_main_bss_80138458[][6];
-
-INCLUDE_ASM("asm/nonmatchings/main/4D900", resetEffectObjectVecQuads);
-
-#if 0
-// NON_MATCHING: score 2 - reloc-blocked: instructions identical, target names D_main_bss_80138268+0x1F0 as D_main_bss_80138458 (needs a reloc_addrs.txt entry)
 void resetEffectObjectVecQuads(s32 arg0) {
     struct UnkEffectObject *obj;
     s32 i;
@@ -931,26 +922,25 @@ void resetEffectObjectVecQuads(s32 arg0) {
     D_main_8009EBC4 = 0xFFFF;
     clearVec4QuadStruct((void *)&D_main_bss_80137A80);
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", activateSceneNodeAndAudioListener);
 
 #if 0
-// NON_MATCHING: score 2 - b = row + (D_main_bss_80138740-0x4D8 + idx*0xF8) in the target, mine adds the row first; the natural D_main_bss_80138268[arg0][...] form is reloc-blocked (see report)
+// NON_MATCHING: score 2 - target adds (row + table base) and then the idx*0x5D0 offset; mine adds the offset first (the natural &D_main_bss_80138268[arg0][row] form scores 58)
 void activateSceneNodeAndAudioListener(s32 arg0) {
     struct UnkSceneNode *node;
     struct UnkEffectObject *a;
     struct UnkEffectObject *b;
     struct UnkSceneNode *nodes;
 
-    a = &D_main_bss_80138740[arg0][0];
+    a = &D_main_bss_80138268[arg0][5];
     nodes = D_main_bss_80138D18;
     a->unk00 |= 0x400;
     node = &nodes[arg0];
     node->unk04 = (struct UnkCinematicNodeState *)a;
     updateEffectObjectOrientationQuat(node, a, 0.0f);
     startSceneNodeTransitionInline(arg0, (struct UnkEffectObject *)node->unk04,
-                                   &D_main_bss_80138740[arg0][gPlayers[arg0].inner.unk1C8 - 5],
+                                   &D_main_bss_80138268[0][gPlayers[arg0].inner.unk1C8] + arg0 * 6,
                                    &gPlayers[arg0].inner.unk250, 1.0f, 1.0f);
 }
 #endif
