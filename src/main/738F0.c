@@ -625,7 +625,7 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
 INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceAndDopplerNpcHelper);
 
 #if 0
-// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer forms of the load, float locals for the constants, three permuter runs
+// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer/u16* forms of the load, float locals for the constants, count if/else, four permuter runs
 u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     struct UnkBurstVariantTemplate tmpl;
     f32 dist;
@@ -1078,7 +1078,7 @@ struct UnkParentParticleVis {
 INCLUDE_ASM("asm/nonmatchings/main/738F0", randomParticleWithParentNpcHandler);
 
 #if 0
-// NON_MATCHING: score 1 - only the addiu s0,s1,92 (&s->mesh) is placed later than in the target; with s->mesh.unk0C the addiu sinks, with mesh->unk0C the store becomes 12(s0). One permuter run found nothing
+// NON_MATCHING: score 1 - only the addiu s0,s1,92 (&s->mesh) is placed later than in the target: sched1's register-pressure rule sinks it to its first use (sw s0,0x20) unless the 0x49000000 store goes through mesh, which makes it 12(s0). Two permuter runs; malloc temps, self reload, s->mesh forms tried
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct UnkParentParticleState *s = self->unk04;
     struct UnkParentParticleArgs *args;
@@ -1624,7 +1624,7 @@ static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/738F0", npcPowerGeneratorHandleDestruction);
 
 #if 0
-// NON_MATCHING: score 8 - the &tmpl parameter of spawnExplosionNpcJitteredInline is hoisted into s0 (it is the extra loop invariant that keeps the 0.001f load inside the spawn loop, as in the target); without the inline the 0.001f is hoisted (score 17). Two permuter runs
+// NON_MATCHING: score 8 - the &tmpl parameter of spawnExplosionNpcJitteredInline is hoisted into s0 (it is the extra loop invariant that keeps the 0.001f load inside the spawn loop, as in the target); without the inline the 0.001f is hoisted (score 17). Two permuter runs; local/param forms of the scale store tried
 void npcPowerGeneratorHandleDestruction(void) {
     Vec3f d;
     Vec3f cam;
