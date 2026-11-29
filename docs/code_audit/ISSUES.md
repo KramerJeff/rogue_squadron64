@@ -62,11 +62,9 @@ done.
 | C1 | `positionHudSpriteOffset`, `src/menu_overlay/1197D0.c:832-836` | Declares 3 parameters and calls the 4-parameter `layoutHudSpriteScreenRect` through a 3-parameter cast. The `f32` it needs is passed on only because `$a3` survives: both callers in `menuControllerInput` (asm) load `$a3` before the call (`0x800B5DFC`, `0x800B7C2C`). | **Confirmed.** Add the `f32` parameter and forward it. |
 | C2 | `src/menu_overlay/1197D0.c:822-828` | Calls `createHudSpritePair` through a cast whose 6th parameter is `s32`; the definition takes `f32`. | **Confirmed.** |
 | C3 | `spawnMinimalRandomNpc` (`738F0.c:676`, defined `61290.c:301`), `spawnStubMarkerNpc` (`738F0.c:678`, defined `6C310.c:587`), `broadcastSceneEventWithPayload` (`0FAE50.c:902`, defined `0C0390.c:288`), `setPoolEntryPhase` (`0E0790.c:395`, defined `55250.c:144`) | One side says `f32`, the other `s32`. Values arrive only because this ABI passes these arguments in integer registers. `0FAE50.c:911` passes `2.0f` to an `s32` parameter. | **Confirmed.** Read the target to decide each real type, then fix both sides. These are old code, never fixed. |
-| C4 | `src/main/94F50.c:130`, `:341`, `:678` | One expression assigns `ent` and reads `ent[2]`, `ent[3]` with no order between them. | **Confirmed.** |
 | C5 | `src/mission_overlay/0AEFF0.c:1286` | `D_mission_overlay_8010B780[var_v1] = var_v1 = 0;` changes and uses `var_v1` unordered (the comment calls it "Permuter magic"). | **Confirmed.** Check which element the target writes. |
 | C7 | `audioSeqMallocZero`, `src/main/84830.c:81` | Takes a pointer and passes it to `rs_malloc` as the size, then drops the result. | **Confirmed** type error. No caller was found by name; intent unknown. |
 | C9 | `soundMacroOpGosubLoopCounterFiftyFour` and `...Thirty`, `src/main/84830.c:2165-2186` | The `arg0 == NULL` branch dereferences `arg0`. A comment calls it a matching trick. | **Confirmed.** Reached only for a NULL voice. |
-| C10 | `src/main/738F0.c:1021-1027` | `if (vis == NULL) vis = NULL;`, then `vis` is dereferenced. | **Confirmed.** Reached only for a NULL message. |
 | C12 | `acquireNpcTargetsInAimCone` | Defined with `struct UnkAimCone *` (`0F09E0.c:504`); callers declare `TrailAimQuery *` (`5FA70.c:122`) and `struct AtStAimCone *` (`0CFB20.c:659`). | **Confirmed.** Share one type. |
 | C13 | `computeTurnVectorTowardTarget` (`0CFB20.c:662` and `:711`) | Declared and called with 3 arguments; defined with 4. The definition never uses the 4th. | **Confirmed.** |
 
@@ -158,6 +156,7 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `src/main/5AD20.c:286`, `src/main/5FA70.c:202`, `11B970.c` `sp10` | Judged false positives in the first audit; not rechecked. |
 | `spawnMultiEventNpcWrapper`, `src/main/700B0.c` (was U1) | `tmpl.unk04` is unset in the original too, but `multiEventTemplateNpcHandler` reads its copy (`data+0xB`, at `0x80070590`) only when `data+0xC >= 0`, and the wrapper sets `tmpl.unk08` (copied to `data+0xC`) to -1. |
 | `spawnNamedTexturedEmitterNpc` / `npcVortexUpdate`, `src/main/7CEA0.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `D_main_bss_80130B39` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
+| `heavyRandomBurstNpcHandler`, `src/main/738F0.c` (was C10) | `if (vis == NULL) vis = NULL;` emits no code; the original also dereferences the message pointer unconditionally for message 4, so the C behaves as the original for every input. It stays as a recorded codegen trick (it blocks `-fcse-skip-blocks`) for the phase 4 inventory. |
 
 The first audit also dismissed the unset `mm[9..11]` values in `heavyAttachedAudioEmitterNpcHandler`. **That was
 wrong**; see section 4.

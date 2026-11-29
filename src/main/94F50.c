@@ -127,7 +127,8 @@ static inline void songProgramChangeS(struct D_main_bss_80149A00_type *song, u8 
         prog = ((struct SongBank *) song->unk004)[0].map[prog];
         if (prog != 0xFF) {
             ((u32 *) &song->unkE78[2])[ch] =
-                (*(u16 *) (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[0].tbl)) << 16) | (ent[2] << 8) | ent[3];
+                (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[0].tbl),
+                 (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
@@ -338,7 +339,8 @@ static inline void songProgramChange(u8 ch, u8 prog) {
         idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[0].map[prog];
         if (idx != 0xFF) {
             ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                (*(u16 *) (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl)) << 16) | (ent[2] << 8) | ent[3];
+                (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+                 (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 idx;
@@ -675,7 +677,8 @@ s32 advanceSongRegion(void) {
                             if (idx != 0xFF) {
                                 // ent is assigned inside the store so that the store address is computed first (needed to match)
                                 ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                                    (*(u16 *) (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl)) << 16) | (ent[2] << 8) | ent[3];
+                                    (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+                                     (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
                             }
                         } else {
                             u8 idx;

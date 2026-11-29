@@ -1020,7 +1020,9 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
             break;
         case 4:
             vis = arg;
-            // needed to match: a no-op branch here stops cse-skip-blocks from folding vis back into arg
+            // needed to match: a no-op branch here stops cse-skip-blocks from folding vis back into arg.
+            // It is not a NULL check and emits no code: the original dereferences arg unconditionally for
+            // msg 4, and so does this C.
             if (vis == NULL) {
                 vis = NULL;
             }
