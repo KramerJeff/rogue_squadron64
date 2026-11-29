@@ -33,12 +33,6 @@ u8 D_main_bss_8013A5B0;
 // Interim BSS externs
 extern u8 D_main_bss_8013A5B0;
 
-/* gSaveDataBody+0xAC is a word; include/save.h declares unkAC as u8. */
-struct SaveCheatHashView {
-    u8 pad[0xAC];
-    u32 cheatHash;
-};
-
 extern char gUnlockString[];
 int sprintf(char *, const char *, ...);
 struct account_data *loadAccountDataIntoStruct(u8);
@@ -310,7 +304,7 @@ void serializeSettingsToSaveAndPersist(void) {
     } while ((u8)i < 0x1D);
     gSaveDataBody.unkA2 = 0x3A;
     gSaveDataBody.unkA3[6] = gGameSettings.unk23;
-    ((struct SaveCheatHashView *)&gSaveDataBody)->cheatHash = gGameSettings.nabooStarfighterCheatHash;
+    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
     if (D_main_800A0A60 == -1) {
         if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
             gGameSettings.unk2C = 1;
@@ -337,7 +331,7 @@ void setUnlockBitAndPersist(u8 idx) {
         D_main_800A0A60 = -1;
         save->unkA2 = 0x3A;
         save->unkA3[6] = gGameSettings.unk23;
-        *(u32 *)&save->unkAC = gGameSettings.nabooStarfighterCheatHash;
+        save->unkAC = gGameSettings.nabooStarfighterCheatHash;
         if (!(u8)saveLoadDispatcher(1, 0, 0, buf, save, 0xB0)) {
             gGameSettings.unk2C = 1;
         }
@@ -707,7 +701,7 @@ s32 loadSaveDataIfNotLoaded(void) {
     if (result != 0) {
         result = loadOrSaveEepromRecord(1, 0, 1, &gSaveDataBody, 0xB0);
     }
-    gs->nabooStarfighterCheatHash = *(u32 *)&gSaveDataBody.unkAC;
+    gs->nabooStarfighterCheatHash = gSaveDataBody.unkAC;
     return result == 0;
 }
 
@@ -716,7 +710,7 @@ void persistSaveDataBody(void) {
 
     gSaveDataBody.unkA2 = 0x3A;
     gSaveDataBody.unkA3[6] = gGameSettings.unk23;
-    ((struct SaveCheatHashView *)&gSaveDataBody)->cheatHash = gGameSettings.nabooStarfighterCheatHash;
+    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
     if (D_main_800A0A60 == -1) {
         if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
             gGameSettings.unk2C = 1;

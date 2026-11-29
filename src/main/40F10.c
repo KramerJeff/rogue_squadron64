@@ -49,6 +49,12 @@ typedef struct BurstNode {
     struct BurstNode *b;
 } BurstNode;
 
+/* A float that is also cleared as a word. */
+typedef union {
+    f32 f;
+    s32 bits;
+} BurstWord;
+
 typedef struct {
     f32 w0;
     f32 f4;
@@ -85,8 +91,8 @@ typedef struct {
     u8 padE8[4];
     s32 wEC;
     u8 padF0[0x38];
-    f32 f128;
-    f32 f12C;
+    BurstWord f128;
+    BurstWord f12C;
     u16 h130;
     u8 pad132[2];
     s32 w134;
@@ -127,8 +133,8 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         zmemcpy((u8 *)s, arg2, 0x80);
         s->h130 = 0xFFFF;
         s->h140 = 0xFFFF;
-        *(s32 *)&s->f128 = 0;
-        *(s32 *)&s->f12C = 0;
+        s->f128.bits = 0;
+        s->f12C.bits = 0;
         s->w134 = 0;
         s->b160 = 0;
         s->w8C = 0;
@@ -158,19 +164,19 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         break;
     case 3:
         if (s->b160 != 0) {
-            s->f128 = 0.0f;
+            s->f128.f = 0.0f;
             if (s->h130 == 0xFFFF) {
                 destroyNpcSlotByIndex(self->unk16);
             }
         } else {
-            s->f128 = s->f128 + *(f32 *)arg2 * (s->f40 + s->f44 * (f32)((s16)rand() % 100) / 100.0f);
+            s->f128.f = s->f128.f + *(f32 *)arg2 * (s->f40 + s->f44 * (f32)((s16)rand() % 100) / 100.0f);
         }
-        s->f12C = s->f12C + *(f32 *)arg2;
+        s->f12C.f = s->f12C.f + *(f32 *)arg2;
         break;
     case 4:
         a2 = arg2;
         v[0] = v[1] = v[2] = 0.0f;
-        if (s->h140 != 0xFFFF && 0.0f < s->f12C) {
+        if (s->h140 != 0xFFFF && 0.0f < s->f12C.f) {
             id = getNextSlotNpcTypeId(s->h140);
             if (id != 0xFFFF) {
                 ctx = getNpcContextField8(id);
@@ -183,10 +189,10 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
                 s->f8 = s->f8 + v[1];
                 v[2] = v[2] - s->fC;
                 s->fC = s->fC + v[2];
-                s->f150 = v[0] / s->f12C * s->f15C;
-                s->f154 = v[1] / s->f12C * s->f15C;
-                s->f158 = v[2] / s->f12C * s->f15C;
-                if ((s->h7C & 2) && one < s->f128) {
+                s->f150 = v[0] / s->f12C.f * s->f15C;
+                s->f154 = v[1] / s->f12C.f * s->f15C;
+                s->f158 = v[2] / s->f12C.f * s->f15C;
+                if ((s->h7C & 2) && one < s->f128.f) {
                     *(BurstV3w *)&s->w20 = *(BurstV3w *)(ctx + 0xC);
                     vec3Cross((f32 *)s->pad2C, (f32 *)(ctx + 0xC), (f32 *)(ctx + 0x18));
                 }
@@ -197,9 +203,9 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         v[0] = -v[0] * 0.25f;
         v[1] = -v[1] * 0.25f;
         v[2] = -v[2] * 0.25f;
-        if (1.0f <= s->f128) {
-            for (i = 1.0f; i <= s->f128; i += 1.0f) {
-                t = i / s->f128 + -1.0f;
+        if (1.0f <= s->f128.f) {
+            for (i = 1.0f; i <= s->f128.f; i += 1.0f) {
+                t = i / s->f128.f + -1.0f;
                 sp28[0] = v[0] * t;
                 sp28[1] = v[1] * t;
                 sp28[2] = v[2] * t;
@@ -212,15 +218,15 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
                     }
                 }
             }
-            s->f128 = s->f128 - (i - 1.0f);
+            s->f128.f = s->f128.f - (i - 1.0f);
         }
-        s->f40 = s->f40 - s->f48 * s->f12C;
+        s->f40 = s->f40 - s->f48 * s->f12C.f;
         if (s->f40 < 0.0f) {
             s->b160 = 1;
         }
         s->wEC = 0;
-        computeNpcGroupCentroidAndCull(s, s->f12C, v, &s->wEC, a2);
-        s->f12C = 0.0f;
+        computeNpcGroupCentroidAndCull(s, s->f12C.f, v, &s->wEC, a2);
+        s->f12C.f = 0.0f;
         if (s->wEC != 0) {
             initVec4TripletFromArgs((f32 (*)[3])s->v9C, 0.25f, 0.25f, 0.25f);
             setVec3At0x24((f32 (*)[3])s->v9C, s->f4, s->f8, s->fC);
