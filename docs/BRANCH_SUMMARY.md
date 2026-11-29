@@ -117,12 +117,43 @@ worker is running.
 
 ## Second run (owner asked to continue the loop)
 
+**State when the second run stopped (owner asked):** last gate at `3ea7cbe`: hash matches, `check_all.sh` 159
+files, 0 failing, refs snapshotted. Seven workers were stopped mid-task. `4D900` matched and was committed; the other
+six files (`1381D0`, `06560`, `3F160`, `48A50`, `11B970`, `0BAFF0`) were mid-experiment (`OBJECT DIFFERS`), so their
+edits are parked on branch `claude/roadmap-phase1-wip` (pushed, not matching, reference only) and this branch has the
+committed versions.
+
+**Queued for the next drain pass** (needs no worker running; each is a symbol/reloc/header change):
+- `rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18`, then enable `spawnTexturedExplosionBurst` (0B81D0, score 1).
+- `rom:0xD27C/0xD2A0/0xD2C4` MIPS_HI16 and `0xD280/0xD2A4/0xD2C8` MIPS_LO16 `symbol:D_main_bss_801142C2`, then enable
+  `submitGfxFrame` (08510) and delete its 14 `INCLUDE_RODATA` lines `D_main_800005A0..80000608`.
+- `D_main_bss_80138458` is `D_main_bss_80138268 + 0x1F0`: reloc lines, then retry the two score-2 drafts in 4D900.
+- `rom:0x69AD4 reloc:MIPS_LO16 symbol:D_main_bss_80136DC0` (68990 `sampleTerrainAtNpcPosition` draft).
+- `D_main_bss_80130B63` is `gGameSettings + 0x23`: reloc lines for every site, then 61290 can read
+  `gGameSettings.unk23` instead of a struct-cast view; drop the extern in `bss_80130B10.h`.
+- Drop `func_mission_overlay_800E9B10` from `symbol_files/mission_overlay.txt` (it is the second half of
+  `initObjectAnimAndDetail`, 0EA6E0) and its `INCLUDE_ASM` line.
+- `parseDatSpawnPositions(u8 *, s32)` in `include/main/65540.h` and `src/main/65540.c` (the 0AB2D0 caller passes a1).
+
+**decide:** two more matches that only work by reading a variable left unset, as the original does:
+`computeNamedAttachPointTransform` (56F50, draft score 2: only `i & 1` is used, so the value does not matter) and
+`emitEffectParticlesAlongPath` (0ADF80, draft score 8: unset only if every point is 1000+ away and `maxDist >= 1000`;
+the only caller passes 3.2f). Both are drafts now; say if you want them enabled under the `saveLoadDispatcher` rule.
+
 **decide:** `tickHangarDisplayItemAnimations` (`mission_overlay/0C70B0.c`) leaves `color` unset when an item name's
 sixth character is not `r`, `g` or `w`, exactly as the original (no default case). It matches only that way; the
 data has not been checked. Same judgement as `saveLoadDispatcher`; move it to a draft if you disagree.
 
 | Item | Result | Commit |
 |---|---|---|
+| `mission_overlay/0D8450` | 5 matched; file fully in C | `786c5e2` |
+| `mission_overlay/0B81D0` | 4 matched (Y-wing); `spawnTexturedExplosionBurst` draft score 1 (reloc-blocked) | `5e2b87c` |
+| `mission_overlay/0B9600` | 3 matched (V-wing); `updateVwingEngineEffect` draft 9 | `0966648` |
+| `main/08510` | 2 matched; `submitGfxFrame` draft 6 (reloc-blocked, instructions identical), 2 new drafts | `b173a64` |
+| `main/4D900` | 2 matched; four drafts improved (two at score 2, reloc-blocked) | `3ea7cbe` |
+| `main/61290`, `mission_overlay/0ECD10`, `0BC930` | 2 matched each | `76c956e`, `7271ba5`, `939549c` |
+| `0B4EC0`, `0BD840`, `0C70B0`, `544B0`, `68990`, `0CFB20` | 1 matched each, plus drafts | `8d0d689`, `8774077`, `ba9b0dc`, `3965866`, `ca5df41`, `e46eb98` |
+| Drafts only | `0EA6E0`, `40F10`, `0AB2D0`, `0ADF80`, `7B470`; improved `playWeaponFireSound` 193→52, `computeT16Transform` 121→28 | various |
 | Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |
 
 <!-- Later sections are appended as work continues. -->
