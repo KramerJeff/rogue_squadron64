@@ -27,10 +27,6 @@ OSMesgQueue  gSIEventMesgQueue;
 OSContStatus gControllerStatuses[4];
 u8           gControllerBits[8];
 
-INCLUDE_ASM("asm/nonmatchings/main/033C0", processPolledControllerData);
-
-#if 0
-// NON_MATCHING: score 2 - rodata-blocked: .text identical, only the 1.0f relocation differs (D_main_80000460 lives in segment main/01060)
 typedef struct {
     u16 len;
     u16 n;
@@ -131,7 +127,6 @@ loop:
         goto loop;
     }
 }
-#endif
 
 u32 startRumbleEffect(u8 arg0, UNIDENTIFIED_TYPE *arg1) {
     if (D_main_bss_80110740 == 0) {
@@ -357,3 +352,6 @@ void initSiQueue(void) {
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/033C0", fake_func_8000337C);
+
+/* Words that follow the 1.0f literal in this file's rodata. */
+const u32 D_main_80000464[3] = { 0x80003318, 0, 0 };
