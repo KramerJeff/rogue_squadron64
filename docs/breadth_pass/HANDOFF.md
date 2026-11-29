@@ -21,8 +21,7 @@ comes back and commits it. Workers read only [WORKER_BRIEF.md](WORKER_BRIEF.md);
 
 One worker per source file (small files a few per worker), never two writers on one file. The loop:
 
-1. Pick the next file(s) from the queue below. Check `IN_PROGRESS.md` first: files in its table belong to another
-   machine and are off limits.
+1. Pick the next file(s) from the queue below.
 2. Start an Opus agent with the prompt template below. Run a few at a time (see "Cost").
 3. When a worker reports, verify its file yourself, then commit only that file and its report:
    ```
@@ -187,14 +186,9 @@ Give the worker the function names; tell it to read the existing report first an
 
 ### 3. Not in the queue
 
-- Reserved by Machine A in `IN_PROGRESS.md` (110 functions): `src/menu_overlay/11B970.c`, `src/main/4D900.c`,
-  `src/mission_overlay/0D8450.c`, `src/main/47220.c`. Its permuter window ended on 2026-11-28 around 12:40 AM EST,
-  but its results are not in this checkout. Leave them until its rows are removed.
 - Only very large functions or exhausted drafts left: `src/main/1EE30.c`, `src/menu_overlay/jfif_handling.c`,
   `src/mission_overlay/0CC9A0.c`, `src/mission_overlay/0FFB10.c`, and the files in the table of
   `tools/match_queue.py` whose remaining functions are all over 400 instructions.
-- `IN_PROGRESS.md` carries a paragraph saying Machine B has taken every other file. Machine A only sees it once this
-  branch is pushed. Remove the paragraph when the pass ends.
 
 ## Orchestrator fixes waiting for a drained pool
 
@@ -211,7 +205,7 @@ After a fix, `python3 tools/try_enable_drafts.py <file.c>` switches on every dra
 | Fourteen `TODO` asm blocks | src/main/04080.c, 61FC0.c, 6C310.c, 832A0.c, 98960.c | Rodata that only already-decompiled C uses through an `extern` is emitted from a small `__asm__` `.word` block. Replace each with the literal in the C code (strings used twice in one function, and floats in 2.8.1 files, need care) and delete the block. |
 | Absolute symbol defined in a C file | `initDmaSlots` in src/main/04080.c | Matches through `asm(".set dataBlockHeaderSize, 0x40")`; it belongs in the linker script or a symbol file. |
 | Rodata still assembly | `main/01060` (one symbol of src/main/033C0.c; the yaml comment says tying it failed before) and `main/3B4C0` (`strCableCam`, probably the start of 4D900's rodata, which is reserved) | Same change as commit `f7f84f2` made for eleven other segments. |
-| Header declarations that are wrong | see the reports | `include/main/1EE30.h`: `findMatchingTextureRecursive` returns `u16`, and the include guard is `MAIN_1D000_H` (it silently suppresses `main/1D000.h`). `include/main/1D000.h`: `normalize_vector` and `vec3NormalizeInto` return `f32`. `include/main/61FC0.h`: `resolvePlayerAnimChannelKeyValue` returns `s16`; `findCharEntryAltValueByKey` second parameter is not `u8`. `include/main/08510.h`: `enqueueMeshForDeferredRelease` returns `s32`. `include/main/42AF0.h`: `load_level_hmp` takes three arguments. `0FCA20.h`: `isHudSecondaryWeaponActive` returns `u8`. `dispatchAudioCommand` fifth parameter is `s32`. `initActorMotionParams` arg 2 and `mat34CrossRowsAndCopyPos` arg 3 are `f32`. Found in the 2026-11-28 depth waves (the definitions are matched C, so changing their parameters needs a re-check of that function too): `printLevelSelectWeaponText` and `setupPlayerCraftDisplayAnim` (menu_overlay/115E00) are called with one argument more than they declare (115E00 calls them through a cast function pointer); `initPlayerSlotAnimationChannelFull` (main/61FC0) args 4-6 are signed, which 115E00 declares locally as `(u16, s8, u16, s16, s16, s16, f32)`. `extractTextBeforeFmtChar` was fixed in `include/menu_overlay/110410.h` (returns `char *`). Workers worked around all of these locally with casts or `#define` around the include; fixing a header means removing those workarounds in the same commit and re-checking every file that includes it. |
+| Header declarations that are wrong | see the reports | `include/main/1EE30.h`: `findMatchingTextureRecursive` returns `u16`, and the include guard is `MAIN_1D000_H` (it silently suppresses `main/1D000.h`). `include/main/1D000.h`: `normalize_vector` returns `f32`. `include/main/61FC0.h`: `resolvePlayerAnimChannelKeyValue` returns `s16`; `findCharEntryAltValueByKey` second parameter is not `u8`. `include/main/08510.h`: `enqueueMeshForDeferredRelease` returns `s32`. `include/main/42AF0.h`: `load_level_hmp` takes three arguments. `0FCA20.h`: `isHudSecondaryWeaponActive` returns `u8`. `dispatchAudioCommand` fifth parameter is `s32`. `initActorMotionParams` arg 2 and `mat34CrossRowsAndCopyPos` arg 3 are `f32`. Found in the 2026-11-28 depth waves (the definitions are matched C, so changing their parameters needs a re-check of that function too): `printLevelSelectWeaponText` and `setupPlayerCraftDisplayAnim` (menu_overlay/115E00) are called with one argument more than they declare (115E00 calls them through a cast function pointer); `initPlayerSlotAnimationChannelFull` (main/61FC0) args 4-6 are signed, which 115E00 declares locally as `(u16, s8, u16, s16, s16, s16, f32)`. `extractTextBeforeFmtChar` was fixed in `include/menu_overlay/110410.h` (returns `char *`). Workers worked around all of these locally with casts or `#define` around the include; fixing a header means removing those workarounds in the same commit and re-checking every file that includes it. |
 | Makefile pin | any "unknown" file whose worker reports `needs override` | Add `build/src/<seg>/<file>.s: N64CC = $(GCC272SN0001)` (and `OPTFLAGS = -O3` or `CFLAGS += -ffast-math` if reported) next to the existing pins, then full build. So far every unknown file has turned out to be the default. |
 
 ## Rodata (what changed today, and why workers care)

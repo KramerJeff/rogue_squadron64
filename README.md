@@ -212,7 +212,6 @@ that the overlay loader needs.
 | `docs/` | File-format and game-system notes, plus the matching-pass procedures. |
 | `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. |
 | `build/` | Build output. `build/ref/` holds the reference objects for `check_func.py`. |
-| `IN_PROGRESS.md` | Files reserved by someone else (see [Coordinating work](#coordinating-work)). |
 
 ---
 
@@ -360,8 +359,6 @@ Match 9 NPC query and cue dispatch functions in main/5D220
 
 ## Coordinating work
 
-- **`IN_PROGRESS.md`** reserves files. Check its table before starting on a file, add a row before long work on
-  one, and remove the row when you are done.
 - Large matching passes are run by an orchestrating session that hands one file to each worker agent. The procedure,
   prompt templates, queue and costs are in [`docs/breadth_pass/HANDOFF.md`](docs/breadth_pass/HANDOFF.md) and
   [`docs/depth_pass/HANDOFF.md`](docs/depth_pass/HANDOFF.md).

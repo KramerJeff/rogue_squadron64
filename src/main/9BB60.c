@@ -661,32 +661,31 @@ fill:
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9BB60", consumeVoiceSamples);
-
-#if 0
-// NON_MATCHING: score 3 - target computes 11D8-11D4 into v0 then copies to v1 (extra move); combine always folds the subtraction into the copy here; looks like an inline-param copy (see report); permuter 15 min found nothing
-u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *stream, u32 n) {
+// The two copies through `queued` are needed for the match: they give the target's extra `move` instructions.
+u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *stream, u32 count) {
     struct UnkVoiceStreamFields *v = (struct UnkVoiceStreamFields *)stream;
     u32 avail;
+    u32 queued;
 
     if (v->unk11DD != 3) {
         return 0;
     }
     if (v->unk11A8 > 0) {
-        v->unk11A8 -= n;
+        v->unk11A8 -= count;
         if (v->unk11A8 <= 0) {
             v->unk11DD = 4;
             v->unk11A8 = 0;
         }
     }
     avail = v->unk11D8 - v->unk11D4;
-    if (n < avail) {
-        avail = n;
+    queued = avail;
+    if (count < queued) {
+        avail = count;
     }
     v->unk11D4 += avail;
-    return avail;
+    queued = avail;
+    return queued;
 }
-#endif
 
 void advanceVoiceStateToPlaying(u8 *arg0) {
     if (arg0[0x11DD] == 2) {
