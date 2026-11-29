@@ -1062,8 +1062,6 @@ common:
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", buildSineWaveEffectGeometryA);
-
 struct UnkEffectGrid {
     f32 unk00;
     f32 unk04;
@@ -1073,6 +1071,146 @@ struct UnkEffectGrid {
 };
 
 f32 sinfApprox(f32);
+
+void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffectGrid *g) {
+    f32 v[8];
+    f32 scale;
+    f32 k;
+    f32 d;
+
+    scale = g->scale;
+    k = 255.0f / scale;
+    d = (1.0f - (sinfApprox(arg1[2]) / 1.5707964f)) * arg2;
+    v[0] = arg2 + d;
+    if (v[0] < 0.0f) {
+        v[0] = 0.0f;
+    }
+    if (scale < v[0]) {
+        v[0] = scale;
+    }
+    v[4] = arg2 - d;
+    if (v[4] < 0.0f) {
+        v[4] = 0.0f;
+    }
+    if (scale < v[4]) {
+        v[4] = scale;
+    }
+    d = (sinfApprox(arg1[0]) / 1.5707964f) * (scale - arg2);
+    v[6] = arg2 + d;
+    v[2] = arg2 - d;
+    switch (arg0) {
+    case 0:
+        g->cells[3][0] = v[0] * k;
+        g->cells[3][2] = v[4] * k;
+        if (g->cells[1][1] == 0xFF) {
+            g->cells[2][1] = v[6] * k;
+        } else {
+            g->cells[2][1] = ((f32)g->cells[1][1] + (f32)g->cells[3][1]) * 0.5f;
+        }
+        if (g->cells[5][1] == 0xFF) {
+            g->cells[4][1] = v[2] * k;
+        } else {
+            g->cells[4][1] = ((f32)g->cells[5][1] + (f32)g->cells[3][1]) * 0.5f;
+        }
+        v[7] = v[0] * (v[6] / arg2);
+        if (scale < v[7]) {
+            v[7] = scale;
+        }
+        g->cells[2][0] = v[7] * k;
+        v[1] = v[0] * (v[2] / arg2);
+        if (scale < v[1]) {
+            v[1] = scale;
+        }
+        g->cells[4][0] = v[1] * k;
+        v[5] = v[4] * (v[6] / arg2);
+        if (scale < v[5]) {
+            v[5] = scale;
+        }
+        g->cells[2][2] = v[5] * k;
+        v[3] = v[4] * (v[2] / arg2);
+        if (scale < v[3]) {
+            v[3] = scale;
+        }
+        g->cells[4][2] = v[3] * k;
+        break;
+    case 1:
+        g->cells[1][0] = v[0] * k;
+        g->cells[1][2] = v[4] * k;
+        if (g->cells[3][1] == 0xFF) {
+            g->cells[2][1] = v[2] * k;
+        } else {
+            g->cells[2][1] = ((f32)g->cells[3][1] + (f32)g->cells[1][1]) * 0.5f;
+        }
+        g->cells[0][1] = v[6] * k;
+        if (g->cells[2][0] == 0xFF) {
+            v[1] = v[0] * (v[2] / arg2);
+            if (scale < v[1]) {
+                v[1] = scale;
+            }
+            g->cells[2][0] = v[1] * k;
+        } else {
+            g->cells[2][0] = ((f32)g->cells[1][0] + (f32)g->cells[3][0]) * 0.5f;
+        }
+        if (g->cells[2][2] == 0xFF) {
+            v[3] = v[4] * (v[2] / arg2);
+            if (scale < v[3]) {
+                v[3] = scale;
+            }
+            g->cells[2][2] = v[3] * k;
+        } else {
+            g->cells[2][2] = ((f32)g->cells[1][2] + (f32)g->cells[3][2]) * 0.5f;
+        }
+        v[7] = v[0] * (v[6] / arg2);
+        if (scale < v[7]) {
+            v[7] = scale;
+        }
+        g->cells[0][0] = v[7] * k;
+        v[5] = v[4] * (v[6] / arg2);
+        if (scale < v[5]) {
+            v[5] = scale;
+        }
+        g->cells[0][2] = v[5] * k;
+        break;
+    case 2:
+        g->cells[5][0] = v[0] * k;
+        g->cells[5][2] = v[4] * k;
+        if (g->cells[3][1] == 0xFF) {
+            g->cells[4][1] = v[6] * k;
+        } else {
+            g->cells[4][1] = ((f32)g->cells[3][1] + (f32)g->cells[5][1]) * 0.5f;
+        }
+        g->cells[6][1] = v[2] * k;
+        if (g->cells[4][0] == 0xFF) {
+            v[7] = v[0] * (v[6] / arg2);
+            if (scale < v[7]) {
+                v[7] = scale;
+            }
+            g->cells[4][0] = v[7] * k;
+        } else {
+            g->cells[4][0] = ((f32)g->cells[5][0] + (f32)g->cells[3][0]) * 0.5f;
+        }
+        if (g->cells[4][2] == 0xFF) {
+            v[5] = v[4] * (v[6] / arg2);
+            if (scale < v[5]) {
+                v[5] = scale;
+            }
+            g->cells[4][2] = v[5] * k;
+        } else {
+            g->cells[4][2] = ((f32)g->cells[5][2] + (f32)g->cells[3][2]) * 0.5f;
+        }
+        v[1] = v[0] * (v[2] / arg2);
+        if (scale < v[1]) {
+            v[1] = scale;
+        }
+        g->cells[6][0] = v[1] * k;
+        v[3] = v[4] * (v[2] / arg2);
+        if (scale < v[3]) {
+            v[3] = scale;
+        }
+        g->cells[6][2] = v[3] * k;
+        break;
+    }
+}
 
 void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffectGrid *g) {
     f32 v[8];
@@ -1180,10 +1318,8 @@ void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 void quatMultiply(Vec4f, Vec4f, Vec4f);
 void buildSineWaveEffectGeometryA(s32, f32 *, f32, struct UnkEffectGrid *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", renderNpcAnchoredProceduralEffect);
-
-#if 0
-// NON_MATCHING: score 51 - regalloc only, in the i<3 loop: flags/dist givs (target s4/s5) vs hoisted &dir/&axis (s6/s7) swapped, i/normals giv s3/s0; one 900 s permuter pass found nothing
+/* The flags test + buildSineWaveEffectGeometryB call is repeated in each case on purpose: gcc cross-jumps the
+   copies, and the extra references give the target's register allocation. */
 void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
     Mat4x3 m;
     Mat4x3 inv;
@@ -1247,6 +1383,10 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         g->cells[3][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
                                                                &dist[i], normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
+                        if (flags[i] & 1) {
+                            rotateVec3ByMat3x3(inv, normals[i], normals[i]);
+                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                        }
                         break;
                     case 1:
                         if (!init) {
@@ -1259,6 +1399,10 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         g->cells[1][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
                                                                &dist[i], normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
+                        if (flags[i] & 1) {
+                            rotateVec3ByMat3x3(inv, normals[i], normals[i]);
+                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                        }
                         break;
                     case 2:
                         if (!init) {
@@ -1271,13 +1415,13 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         g->cells[5][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
                                                                &dist[i], normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
+                        if (flags[i] & 1) {
+                            rotateVec3ByMat3x3(inv, normals[i], normals[i]);
+                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                        }
                         break;
                     default:
                         continue;
-                }
-                if (flags[i] & 1) {
-                    rotateVec3ByMat3x3(inv, normals[i], normals[i]);
-                    buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
                 }
             }
         }
@@ -1324,7 +1468,6 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
         }
     }
 }
-#endif
 
 
 struct UnkEffectGridOwner {
@@ -2040,131 +2183,35 @@ s32 reset_and_free_model_animations(void) {
     return 1;
 }
 
-#if 0
-// The major mismatch with this is that the original code accesses a bunch of information
-// via negative offsets from the unk0D element. This is strange, I don't think you can tickle
-// GCC into doing this through "normal" code.
 s32 checkObjectiveHandles(f32 arg0) {
-    s32 var_s2;
-    s32 temp_a0;
-    s32 temp_a1;
-    struct simpleCheckHandle *var_s1;
+    s32 i;
+    struct simpleCheckHandle *e;
 
-    for (var_s2 = 0; var_s2 < 0x30; var_s2++) {
-        var_s1 = &simpleCheckHandles[var_s2];
-        if (var_s1->active != 1) continue;
+    for (i = 0, e = simpleCheckHandles; i < 0x30; i++, e++) {
+        if (e->active != 1) continue;
 
-        switch (var_s1->checkType) {
+        switch (e->checkType) {
             case 0:
-                temp_a0 = var_s1->checks.boolcount.objectiveBooleanIndex;
-                if ((temp_a0 != 0) && (gObjectiveBooleans[temp_a0 - 1] != var_s1->checks.boolcount.objectiveBooleanValue)) continue;
-
-                temp_a0 = var_s1->checks.boolcount.objectiveCountIndex;
-                if (temp_a0 == 0) break;
-                temp_a1 = var_s1->checks.boolcount.unk07;
-                if ((temp_a1 == 0) && (gObjectiveCounts[temp_a0 - 1] < var_s1->objectiveCountValue)) continue;
-
-                if (var_s1->checks.boolcount.unk07 != 1) break;
-                if (gObjectiveCounts[var_s1->checks.boolcount.unk07 - 1] >= var_s1->objectiveCountValue) continue;
+                if ((e->checks.boolcount.objectiveBooleanIndex != 0) && (gObjectiveBooleans[e->checks.boolcount.objectiveBooleanIndex - 1] != e->checks.boolcount.objectiveBooleanValue)) continue;
+                if (e->checks.boolcount.objectiveCountIndex == 0) break;
+                if ((e->checks.boolcount.unk07 == 0) && (gObjectiveCounts[e->checks.boolcount.objectiveCountIndex - 1] < e->objectiveCountValue)) continue;
+                if (e->checks.boolcount.unk07 != 1) break;
+                if (gObjectiveCounts[e->checks.boolcount.objectiveCountIndex - 1] >= e->objectiveCountValue) continue;
                 break;
             case 1:
-                var_s1->checks.timer.timer -= arg0;
-                if (var_s1->checks.timer.timer > 0.0f) continue;
+                e->checks.timer.timer -= arg0;
+                if (e->checks.timer.timer > 0.0f) continue;
                 break;
             default:
                 continue;
         }
-        var_s1->active = 0;
-        if (var_s1->unk0D == 0) {
-            var_s1->handle();
+        e->active = 0;
+        if (e->unk0D == 0) {
+            e->handle();
         }
     }
     return 1;
-
-//         if (simpleCheckHandles[var_s2].checkType != 0) {
-//             if (simpleCheckHandles[var_s2].checkType != 1) continue;
-//             simpleCheckHandles[var_s2].checks.timer.timer -= arg0;
-//             if (simpleCheckHandles[var_s2].checks.timer.timer <= 0.0f) {
-//                 simpleCheckHandles[var_s2].active = 0;
-//                 if (simpleCheckHandles[var_s2].unk0D == 0) {
-//                     simpleCheckHandles[var_s2].handle();
-//                 }
-//             }
-//         } else {
-//             temp_a0 = simpleCheckHandles[var_s2].checks.boolcount.objectiveBooleanIndex;
-//             if ((temp_a0 == 0) ||
-//                 (gObjectiveBooleans[temp_a0 - 1] == simpleCheckHandles[var_s2].checks.boolcount.objectiveBooleanValue)) {
-//                     temp_a0 = simpleCheckHandles[var_s2].checks.boolcount.objectiveCountIndex;
-//                     if (temp_a0 == 0) {
-//                         temp_a1 = simpleCheckHandles[var_s2].checks.boolcount.unk07;
-//                         if((temp_a1 != 0) || (gObjectiveCounts[temp_a0 - 1] >= simpleCheckHandles[var_s2].objectiveCountValue)) {
-//                             if (temp_a1 == 1)
-//                         }
-//                     } else {
-//                         simpleCheckHandles[var_s2].active = 0;
-//                         if (simpleCheckHandles[var_s2].unk0D == 0) {
-//                             simpleCheckHandles[var_s2].handle();
-//                         }
-//                     }
-//                 }
-//         }
-//     }
-//     return 1;
-//     var_s2 = 0;
-//     var_s1 = simpleCheckHandles;
-//     var_s0 = &simpleCheckHandles->unk0D;
-//     do {
-//         temp_a1 = var_s0->unk1;
-//         if (temp_a1 == 1) {
-//             temp_v0 = var_s0->unk-1;
-//             if (temp_v0 != 0) {
-//                 if (temp_v0 != temp_a1) {
-//                     var_s2 += 1;
-//                 } else {
-//                     temp_fv0 = var_s0->unk-9 - arg0;
-//                     var_s0->unk-9 = temp_fv0;
-//                     if (!(temp_fv0 > 0.0f)) {
-//                         goto block_14;
-//                     }
-//                     goto block_16;
-//                 }
-//             } else {
-//                 temp_v0_2 = (bitwise u8) var_s0->unk-9;
-//                 if ((temp_v0_2 == 0) || (gObjectiveBooleans[temp_v0_2].unk-1 == var_s0->unk-8)) {
-//                     temp_v0_3 = var_s0->unk-7;
-//                     if (temp_v0_3 != 0) {
-//                         temp_a0 = var_s0->unk-6;
-//                         if ((temp_a0 != 0) || ((s32) gObjectiveCounts[temp_v0_3 - 1] >= var_s0->unk-5)) {
-//                             if (temp_a0 == temp_a1) {
-//                                 if ((s32) gObjectiveCounts[var_s0->unk-7 - 1] < var_s0->unk-5) {
-//                                     goto block_14;
-//                                 }
-//                             } else {
-//                                 goto block_14;
-//                             }
-//                         }
-//                     } else {
-// block_14:
-//                         var_s0->unk1 = 0U;
-//                         if (var_s0->unk0 == 0) {
-//                             var_s1->handle();
-//                         }
-//                     }
-//                 }
-//                 goto block_16;
-//             }
-//         } else {
-// block_16:
-//             var_s2 += 1;
-//         }
-//         var_s0 += 0x10;
-//         var_s1 += 0x10;
-//     } while (var_s2 < 0x30);
-//     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", checkObjectiveHandles);
-#endif
 
 s32 initializeObjectiveHandles(void) {
     s32 var_v1;
