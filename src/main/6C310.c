@@ -166,10 +166,6 @@ struct DebrisState {
     struct DebrisParams *params; /* 0x34 */
 };
 
-extern char D_main_8003C9D0[];
-extern char D_main_8003C9DC[];
-extern char D_main_8003C9E8[];
-extern char D_main_8003C9F4[];
 void releaseMeshAsset(struct DebrisMesh *);
 struct DebrisMesh *walkMeshdef0List(char *);
 
@@ -683,10 +679,6 @@ __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", attachDebrisModelVariant);
-
-#if 0
-// NON_MATCHING: score 8 - rodata-blocked, .text identical (jtbl_main_8003CA00 + 0.25f D_main_8003CA14/18/1C live in 3D5D0 rodata)
 s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
     f32 scale;
     char *name;
@@ -701,16 +693,16 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
             name = state->params->name;
             break;
         case 1:
-            name = D_main_8003C9D0;
+            name = "bld_a_dst";
             break;
         case 2:
-            name = D_main_8003C9DC;
+            name = "bld_b_dst";
             break;
         case 3:
-            name = D_main_8003C9E8;
+            name = "bld_c_dst";
             break;
         case 4:
-            name = D_main_8003C9F4;
+            name = "fueltnk_dst";
             break;
         case 5:
             state->mesh = NULL;
@@ -743,8 +735,6 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
     popNpcSlotFromTail(D_main_bss_80139574, self);
     return 1;
 }
-#endif
-
 INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);
 
 INCLUDE_RODATA("asm/nonmatchings/main/6C310", D_main_8003CAE4);
