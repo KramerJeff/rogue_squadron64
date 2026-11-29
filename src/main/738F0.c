@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "main/1D000.h"
@@ -194,7 +195,6 @@ struct UnkWaterSprayArgs {
     u8 unk1F;
 };
 
-extern u8 D_main_bss_80130B63;
 extern f32 D_main_bss_80136FA8;
 f32 sinf(f32);
 
@@ -211,7 +211,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             args = arg;
-            if (D_main_bss_80130B63 == 0) {
+            if (gGameSettings.unk23 == 0) {
                 parent = args->unk1C;
                 if (parent == 0xFFFF) {
                     if (findLargestFreeHeapChunk() < 20000 || countDisplayListChunks() < 30000) {

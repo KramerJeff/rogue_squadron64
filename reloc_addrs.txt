@@ -425,3 +425,53 @@ rom:0x3F0CC reloc:MIPS_LO16 symbol:gMissionState
 rom:0x3F0FC reloc:MIPS_LO16 symbol:gMissionState
 rom:0x3F104 reloc:MIPS_LO16 symbol:gMissionState
 rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370
+rom:0x50E20 reloc:MIPS_HI16 symbol:D_main_bss_80138268 addend:+0x4D8
+rom:0x50E24 reloc:MIPS_LO16 symbol:D_main_bss_80138268 addend:+0x4D8
+rom:0x50F7C reloc:MIPS_HI16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x50F80 reloc:MIPS_LO16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x514F8 reloc:MIPS_HI16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x514FC reloc:MIPS_LO16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x51708 reloc:MIPS_HI16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x5170C reloc:MIPS_LO16 symbol:D_main_bss_80138268 addend:+0x1F0
+rom:0x51A50 reloc:MIPS_HI16 symbol:D_main_bss_80138268 addend:+0x4D8
+rom:0x51A54 reloc:MIPS_LO16 symbol:D_main_bss_80138268 addend:+0x4D8
+rom:0x47EB4 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x47EB8 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x65CB8 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x65CBC reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x65DAC reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x65DB0 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x65E4C reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x65E50 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x65EEC reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x65EF0 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x6BCA8 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x6BCAC reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x6E008 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x6E00C reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xD0BB8 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xD0BC0 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xE7640 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xE7644 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xE7E9C reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xE7EA0 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xE84D8 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xE84E0 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xE8D48 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xE8D4C reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xEB2EC reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xEB2F4 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xEBBB8 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0xEBBBC reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x129B2C reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x129B48 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0x129D38 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x23
+rom:0x129D3C reloc:MIPS_LO16 symbol:gGameSettings addend:+0x23
+rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18
+rom:0xD27C reloc:MIPS_HI16 symbol:D_main_bss_801142C2
+rom:0xD280 reloc:MIPS_LO16 symbol:D_main_bss_801142C2
+rom:0xD2A0 reloc:MIPS_HI16 symbol:D_main_bss_801142C2
+rom:0xD2A4 reloc:MIPS_LO16 symbol:D_main_bss_801142C2
+rom:0xD2C4 reloc:MIPS_HI16 symbol:D_main_bss_801142C2
+rom:0xD2C8 reloc:MIPS_LO16 symbol:D_main_bss_801142C2
+rom:0x69AD4 reloc:MIPS_LO16 symbol:D_main_bss_80136DC0

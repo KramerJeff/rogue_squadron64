@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
 #include "main/6C310.h"
@@ -412,7 +413,6 @@ void clearModelAnimChannelEntry(s32);
 void releaseModelAnimSlot(s32);
 extern AtStColor D_mission_overlay_800A705C;
 extern char D_mission_overlay_800A7060[];
-extern u8 D_main_bss_80130B63;
 extern s32 gCurrentLevel;
 void transformMeshPartIntoWorld(u32, void *);
 void spawnByteAnimDebrisDefault(struct AtStActor *);
@@ -445,7 +445,7 @@ void npcAtStHandleDestruction(struct AtStActor *arg0) {
     spawnNpcType0xAFromTemplate(&pos, arg0->unk50 * 4.0f);
     spawnByteAnimDebrisDefault(arg0);
     play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
-    if (D_main_bss_80130B63 != 0) {
+    if (gGameSettings.unk23 != 0) {
 spawn:
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 0.75f, s * 1.2f, 1.0f, 0.6f);
         spawnOrientedNpc(0x8001, &pos, NULL, &color, s * 0.75f, s * 0.9f, 1.0f, 0.4f);
@@ -552,7 +552,6 @@ struct AtStPlayerMesh {
     void *unk04;
 };
 
-extern u32 gGameSettings[];
 u8 refreshPlayerSecondaryWeaponHud(u8);
 
 void playerAtStInit(s32 arg0, s16 arg1) {
@@ -600,7 +599,7 @@ void playerAtStInit(s32 arg0, s16 arg1) {
     p->unk160[2] = 0.0f;
     p->unk170[1] = 0.0f;
     p->unk194 = 4;
-    gGameSettings[3] &= 0xFEFFFFFF;
+    gGameSettings.unlockAndSettingsFlags[0] &= 0xFEFFFFFF;
     p->unk178 = refreshPlayerSecondaryWeaponHud(0);
 }
 
@@ -998,8 +997,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         zmemcpy((u8 *)D_main_8009E5F8, (u8 *)D_mission_overlay_8010A6DC, 0x168);
         pl->unkA8 = D_mission_overlay_8010BE18[0].asStruct.look_around;
         D_mission_overlay_8010BE18[0].asStruct.look_around = 0;
-        pl->unkAF = (gGameSettings[3] & 0x80) >> 7;
-        gGameSettings[3] &= ~0x80;
+        pl->unkAF = (gGameSettings.unlockAndSettingsFlags[0] & 0x80) >> 7;
+        gGameSettings.unlockAndSettingsFlags[0] &= ~0x80;
         ps = &gPlayers[0].inner;
         ps->object = (struct object_entry *)walkMeshdef0List(D_mission_overlay_800A70E0);
         pl->unk30 = (struct AtStModel *)ps->object;
@@ -1066,7 +1065,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         rs_free(pl->unkA4);
         D_mission_overlay_8010BE18[0].asStruct.look_around = pl->unkA8;
         if (pl->unkAF != 0) {
-            gGameSettings[3] |= 0x80;
+            gGameSettings.unlockAndSettingsFlags[0] |= 0x80;
         }
         rs_free(ps->unk0BC);
         releaseMeshAsset((void *)ps->object);
@@ -1076,7 +1075,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         f32 *dt = arg2;
 
         D_main_bss_80130B88[0].button &= 0xF0FF;
-        gGameSettings[3] &= ~0x80;
+        gGameSettings.unlockAndSettingsFlags[0] &= ~0x80;
         if (pl->unkB0 > 0) {
             updatePlayerAtStBehavior(pl, *dt);
         }

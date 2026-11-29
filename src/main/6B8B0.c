@@ -376,7 +376,7 @@ void applyLevelScreenAndCameraSettings(void) {
         if (gGameSettings.unk23 == 0) goto L_F4;
     }
     gBootConfig.unk10.unk6 = 0x10;
-    if (D_main_bss_80130B63 != 0) {
+    if (gGameSettings.unk23 != 0) {
         gBootConfig.unk2C.unk0C = 0x100000;
         gBootConfig.unk2C.unk08 = 0x40000;
         gBootConfig.unk1C.unk0C = 0x40000;

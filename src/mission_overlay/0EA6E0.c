@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "main/98960.h"
 #include "PR/ultratypes.h"
 
@@ -60,10 +61,8 @@ typedef struct {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EA6E0", initObjectAnimAndDetail);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EA6E0", func_mission_overlay_800E9B10);
-
 #if 0
-// NON_MATCHING: score 58 - one function split by the symbol file at 0x800E9B10 (the second INCLUDE_ASM is its tail); gcc loads the global/obj->rec/10.0f in a different order and keeps rec in v0 copied to s0 at the jal
+// NON_MATCHING: score 58 - gcc loads the global/obj->rec/10.0f in a different order and keeps rec in v0 copied to s0 at the jal
 void initObjectAnimAndDetail(u8 *arg0) {
     AtPt *obj;
     u8 *rec;
@@ -372,7 +371,6 @@ extern s32 clearPendingAndDestroyChildNpc(void *);
 extern u16 rand(void);
 extern f32 fabsf(f32);
 extern u16 D_main_bss_80139560[];
-extern u8 D_main_bss_80130B63;
 extern f32 D_main_bss_80130BA4;
 extern u8 *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
@@ -435,7 +433,7 @@ s32 npcAtPtUpdate(u8 *arg0, s32 arg1, u8 *arg2) {
             }
         }
         s->mesh = walkMeshdef0List("atpt_imp");
-        if (D_main_bss_80130B63 != 0) {
+        if (gGameSettings.unk23 != 0) {
             a = D_mission_overlay_8010B160;
         } else {
             a = D_mission_overlay_8010B160 + 8;
@@ -614,7 +612,7 @@ s32 npcAtPtUpdate(u8 *arg0, s32 arg1, u8 *arg2) {
             spawnNpcType0xAFromTemplate((sp28.m + 8), s->unk50 * 3.0f);
             spawnByteAnimDebrisDefault(s);
             play3DSoundEvent(0, s, (u8 *)s + 0x24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
-            if (D_main_bss_80130B63 != 0
+            if (gGameSettings.unk23 != 0
                 || (gCurrentLevel != 6 && (gCurrentLevel < 7 ? gCurrentLevel != 3 : (gCurrentLevel != 9 && gCurrentLevel != 0xD)))) {
                 spawnOrientedNpc(0x8002, (sp28.m + 8), 0, 0, sc * 0.75f, sc * 1.2f, 1.0f, 0.6f);
                 spawnOrientedNpc(0x8003, (sp28.m + 8), 0, sp58, sc * 0.6f, sc, 1.0f, 0.6f);

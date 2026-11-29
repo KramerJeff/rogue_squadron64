@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "main/bss_80130B10.h"
 
 #include "level_objectives.h"
@@ -174,8 +175,8 @@ u16 spawnDatStructureNpcByType(u8 *item) {
     return id;
 }
 
-s32 parseDatSpawnPositions(u8 *arg0) {
-    if (D_main_bss_80130B63 == 0 && arg0[3] != 0) {
+s32 parseDatSpawnPositions(u8 *arg0, s32 arg1) {
+    if (gGameSettings.unk23 == 0 && arg0[3] != 0) {
         return 0;
     }
     switch (*(u16 *)arg0) {

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
 #include "main/6C310.h"
@@ -501,7 +502,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 extern AtAtColor D_mission_overlay_800A6DE0;
 extern char D_mission_overlay_800A6DD0[];
 extern char D_mission_overlay_800A6DCC[];
-extern u8 D_main_bss_80130B63;
 extern s32 gCurrentLevel;
 void spawnByteAnimDebrisDefault(struct UnkAtAtActor *);
 void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
@@ -525,7 +525,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         spawnNpcType0xAFromTemplate(&pos, actor->unk50 * 4.0f);
         spawnByteAnimDebrisDefault(actor);
         play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
-        if (D_main_bss_80130B63 != 0) {
+        if (gGameSettings.unk23 != 0) {
             n = 80;
         spawn:
             spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 2.2f, s * 3.5f, 1.0f, 1.0f);

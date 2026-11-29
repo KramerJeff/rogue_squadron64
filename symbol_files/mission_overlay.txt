@@ -1142,7 +1142,7 @@ fake_func_800E71C8 = 0x800E71C8; // segment:mission_overlay type:u32
 fake_func_800E8A34 = 0x800E8A34; // segment:mission_overlay type:u32
 
 fake_func_800E9AD8      = 0x800E9AD8; // segment:mission_overlay type:u32
-initObjectAnimAndDetail = 0x800E9AE0; // segment:mission_overlay
+initObjectAnimAndDetail = 0x800E9AE0; // segment:mission_overlay size:0x114
 
 fake_func_800EC10C = 0x800EC10C; // segment:mission_overlay type:u32
 

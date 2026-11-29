@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "main/08510.h"
 
 #include "main/04030.h"
@@ -829,7 +830,6 @@ extern struct UnkSfxRoot D_main_8013A670;
 extern struct UnkSfxMeshFlag D_main_800A0C1C[];
 extern void *D_main_bss_8013A8A0;
 extern s32 gCurrentLevel;
-extern u8 D_main_bss_80130B63;
 extern s32 D_main_bss_8013A894;
 void *walkMeshdef0List(char *);
 
@@ -900,7 +900,7 @@ void loadSfxAsset(void) {
             releaseMeshAsset(m);
         }
     }
-    if (D_main_bss_80130B63 != 0) {
+    if (gGameSettings.unk23 != 0) {
         D_main_bss_8013A898 = 0xFF;
     } else {
         switch (gCurrentLevel) {
@@ -980,13 +980,12 @@ struct UnkDebris1Template {
     u8 pad14[4];
 };
 
-extern u8 D_main_bss_80130B63;
 u32 findLargestFreeHeapChunk(void);
 
 void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
 
-    if (D_main_bss_80130B63 != 0 || findLargestFreeHeapChunk() >= 15000) {
+    if (gGameSettings.unk23 != 0 || findLargestFreeHeapChunk() >= 15000) {
         tmpl.unk00 = arg0;
         tmpl.unk04 = arg1;
         tmpl.unk10 = arg3;
@@ -1040,7 +1039,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     frame.scale.x = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = k;
         tmpl.unk00 = (s32)fp;
         tmpl.unk04 = arg2;
@@ -1072,7 +1071,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     frame.scale.x = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = (s32)fp;
         tmpl.unk04 = arg2;
@@ -1104,7 +1103,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     frame.scale.z = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = arg4;
         tmpl.unk10 = arg5;
         tmpl.unk00 = (s32)fp;
@@ -1118,7 +1117,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
 void gameStateByteGatedNpcHelper(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientedNpcTemplate tmpl;
 
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = arg1;
         tmpl.unk04 = arg2;
@@ -1155,7 +1154,7 @@ u16 spawnMultiEventNpcWrapper(u16 arg0, f32 arg1, s32 arg2, s32 arg3, s32 arg4, 
 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
-        if (D_main_bss_80130B63 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
+        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
             tmpl.unk00 = arg0;
             tmpl.unk18 = arg5;
             tmpl.unk19 = arg6;
@@ -1181,7 +1180,7 @@ u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 
 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
-        if (D_main_bss_80130B63 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
+        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
             if (ctx->unk0C != 0 && computeNamedAttachPointTransform((void *)ctx->unk0C, arg3, arg4, &tmpl.unk08, mtx, 0, 0) != 0) {
                 tmpl.unk04 = arg4;
                 tmpl.unk00 = arg0;

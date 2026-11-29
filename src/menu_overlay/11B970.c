@@ -2946,7 +2946,6 @@ void initMenuScreenCameraViewport(void) {
     resetPlayerSlotAllChannels(9, 0x14);
 }
 
-extern u8 D_main_bss_80130B63;
 extern char *D_menu_overlay_800CCDC8[2][10];
 
 void updateMenuItemAnimationState(void) {
@@ -2958,7 +2957,7 @@ void updateMenuItemAnimationState(void) {
     s32 a3;
 
     x = 0x14;
-    if (D_main_bss_80130B63 != 0) {
+    if (gGameSettings.unk23 != 0) {
         x = 0x64;
     }
     i = 0;

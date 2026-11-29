@@ -950,7 +950,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             loadTopCloudsAsset(walker);
             break;
         case 5:
-            if (D_main_bss_80130B63 != 0 || D_main_bss_80130B39 != 0) {
+            if (gGameSettings.unk23 != 0 || D_main_bss_80130B39 != 0) {
                 name = "gnrc_stuff/1ade_moon";
             } else {
                 name = "gnrc_stuff/jade_moon";
