@@ -414,6 +414,7 @@ functions involved.
 |---|---|
 | [`breadth_pass`](docs/breadth_pass/HANDOFF.md) | The first multi-agent matching pass: hand-off, worker brief, and a report per file in `reports/` |
 | [`depth_pass`](docs/depth_pass/HANDOFF.md) | The second pass, for near misses and larger functions |
+| [`code_audit`](docs/code_audit/ISSUES.md) | Open code issues: C that matches the ROM but breaks C rules, and bugs from the original game |
 | [`mips_to_c`](docs/mips_to_c/mips_to_c.md) | Notes on using m2c (from before `tools/m2c_func.py`) |
 
 Some of the older notes predate the matching build and use address names such as `func_800653B4`. Search
