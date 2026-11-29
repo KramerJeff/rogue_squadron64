@@ -1776,7 +1776,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                     obj->timer = 0.0f;
                     unregisterAndFreeNpcSlot(obj->slotA8, arg0);
                     unregisterAndFreeNpcSlot(obj->slotAA, arg0);
-                    popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                    popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                     {
                         u8 *r = obj->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x6C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x64), *(s32 *)(r + 0x68), *(s32 *)(r + 0x74), *(s32 *)(obj->rec + 0x78));
@@ -2015,7 +2015,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                     s->unk7C = 1;
                     unregisterAndFreeNpcSlot(s->unk78, arg0);
                     unregisterAndFreeNpcSlot(s->unk7A, arg0);
-                    popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                    popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                     setObjectFlagBit4(arg0);
                     ev.unk18 = 0xF;
                     ev.unk00 = arg0->unk16;

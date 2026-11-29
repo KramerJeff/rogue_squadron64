@@ -5,6 +5,7 @@
 #include "main/bss_801128E0.h"
 #include "main/01850.h"
 #include "main/033C0.h"
+#include "main/03F80.h"
 #include "main/04080.h"
 
 // In entry_point.s (clears a BSS range)
@@ -59,12 +60,9 @@ extern u8 D_80100400[];
 extern struct BootConfigView *D_main_bss_8010FCB0;
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
-extern struct BootConfigView *getGameConfig(s32);
 extern void initMainHeap(u32, struct FramebufferPartition *, u8 *, s32);
 extern void coalesceFreeHeapBlocks(u32, struct FramebufferPartition *, u8 *, s32);
 extern u8 initServiceRegistry(void);
-extern u8 initDmaSlots(s32, s32 (*)(void));
-extern u8 setVideoReadyFlag(void);
 extern void setViModeType(void);
 extern OSId registerServiceWorker(u16, s32, u8, void (*)(s32 *));
 extern void startServiceWorker(OSId);
@@ -78,15 +76,6 @@ extern OSThread D_main_8010DDA0;
 extern OSMesg D_main_8010DFD0;
 void preNmiResetThread(void);
 extern u32 D_80000318;
-extern s32 D_main_bss_801163D8;
-extern s32 D_main_bss_801163DC;
-extern s32 D_main_bss_801163E0;
-extern s32 D_main_bss_801163E4;
-extern s32 D_main_bss_801163E8;
-extern s32 D_main_bss_801163EC;
-extern s32 D_main_bss_801163F0;
-extern s32 D_main_bss_801163F4;
-extern s32 D_main_bss_801163F8;
 
 // Interim BSS externs
 // This stuff very messy because I don't want to keep going back to 8010D200.bss.s
@@ -157,7 +146,7 @@ void mainBootstrapWorker(s32 *arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/01850", partitionFramebufferMemory);
 
 #if 0
-// NON_MATCHING: score 56 - D_main_bss_801163D8/DC/E0 are read and written through one base register (D_main_bss_801163DC) in the target, i.e. they are one array in the original but separate symbols here; also t0/t1 swapped
+// NON_MATCHING: score 37 - D_main_bss_801163D8 is now one s32[9] array (relocs match); aligned_color/aligned_z sit in t0/t1 swapped throughout
 s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 width, s16 height, s16 depth, u8 zbuffer) {
     s32 aligned_color;
     s32 aligned_z;
@@ -193,68 +182,68 @@ s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16
         top = D_80000318 | 0x80000000;
     }
     prev = top - aligned_z;
-    D_main_bss_801163E4 = prev;
+    D_main_bss_801163D8[3] = prev;
     if (((D_main_bss_8010FCB0->flags44 >> 10) & 1) | (aligned_z == 0)) {
-        D_main_bss_801163D8 = prev - aligned_color;
+        D_main_bss_801163D8[0] = prev - aligned_color;
         rem = 0;
         cur = 0;
     } else {
-        D_main_bss_801163D8 = top - (aligned_color + 0x100000);
+        D_main_bss_801163D8[0] = top - (aligned_color + 0x100000);
         rem = 0x100000 - aligned_z;
         cur = top - 0x100000;
     }
-    D_main_bss_801163DC = D_main_bss_801163D8 - aligned_color;
+    D_main_bss_801163D8[1] = D_main_bss_801163D8[0] - aligned_color;
     if (D_main_bss_8010FCB0->unk19 != 0) {
-        D_main_bss_801163E0 = D_main_bss_801163DC - aligned_color;
+        D_main_bss_801163D8[2] = D_main_bss_801163D8[1] - aligned_color;
     } else {
-        D_main_bss_801163E0 = 0;
+        D_main_bss_801163D8[2] = 0;
     }
     if (D_main_bss_8010FCB0->flags44 & 0x80) {
-        mem = D_main_bss_801163D8;
+        mem = D_main_bss_801163D8[0];
     } else {
-        mem = D_main_bss_801163E0;
+        mem = D_main_bss_801163D8[2];
         if (mem == 0) {
-            mem = D_main_bss_801163DC;
+            mem = D_main_bss_801163D8[1];
         }
     }
     if (size1 < rem) {
-        D_main_bss_801163F0 = cur;
+        D_main_bss_801163D8[6] = cur;
         cur += size1;
         rem -= size1;
     } else {
         mem -= size1;
-        D_main_bss_801163F0 = mem;
+        D_main_bss_801163D8[6] = mem;
     }
     if (size1 < rem) {
-        D_main_bss_801163F4 = cur;
+        D_main_bss_801163D8[7] = cur;
         cur += size1;
         rem -= size1;
     } else {
         mem -= size1;
-        D_main_bss_801163F4 = mem;
+        D_main_bss_801163D8[7] = mem;
     }
     if (size2 < rem) {
-        D_main_bss_801163E8 = cur;
+        D_main_bss_801163D8[4] = cur;
         cur += size2;
         rem -= size2;
     } else {
         mem -= size2;
-        D_main_bss_801163E8 = mem;
+        D_main_bss_801163D8[4] = mem;
     }
     if (size3 < rem) {
-        D_main_bss_801163F8 = cur;
+        D_main_bss_801163D8[8] = cur;
         cur += size3;
         rem -= size3;
     } else {
         mem -= size3;
-        D_main_bss_801163F8 = mem;
+        D_main_bss_801163D8[8] = mem;
     }
     if (size4 < rem) {
-        D_main_bss_801163EC = cur;
+        D_main_bss_801163D8[5] = cur;
         cur += size4;
     } else {
         mem -= size4;
-        D_main_bss_801163EC = mem;
+        D_main_bss_801163D8[5] = mem;
     }
     if (cur != 0) {
         arg0->base = mem;
@@ -269,7 +258,7 @@ s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16
 INCLUDE_ASM("asm/nonmatchings/main/01850", thread3_video_handle);
 
 #if 0
-// NON_MATCHING: score 47 - D_main_bss_801163D8 and D_main_bss_801163F0 are one array in the original (target takes &D_main_bss_801163D8 and +0x18 from one base); the original also reads s1..s5 uninitialised when gBootConfig.unk00 != 0, this draft zero-initialises them
+// NON_MATCHING: score 33 - D_main_bss_801163D8 is now one s32[9] array; left: the D_main_bss_8010D200 + 0x47490 address is built differently, s4/s5 swapped, and the original reads s1..s5 uninitialised when gBootConfig.unk00 != 0 (this draft zero-initialises them)
 void thread3_video_handle(void *arg0) {
     s32 spill;
     u16 width = 0, height = 0, depth = 0, zero_a = 0, zero_b = 0;
@@ -278,7 +267,7 @@ void thread3_video_handle(void *arg0) {
     osCreateMesgQueue(&D_main_8010D580, &D_main_8010DFD0, 1);
     osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, &D_main_8010DDA0, 0x7F);
     osStartThread(&D_main_8010DDA0);
-    cfg = getGameConfig(0);
+    cfg = (struct BootConfigView *)getGameConfig(0);
     D_main_bss_8010FCB0 = cfg;
     if (cfg->unk00 == 0) {
         width = *(u16 *)((u8 *)cfg + 0x12);
@@ -291,7 +280,7 @@ void thread3_video_handle(void *arg0) {
         depth = 0x20;
     }
     if (partitionFramebufferMemory((struct FramebufferPartition *)D_main_bss_8010D200, &spill, width, height, depth, ((cfg->flags44 >> 9) ^ 1) & 1)) {
-        initMainHeap(1, (struct FramebufferPartition *)D_main_bss_8010D200, D_main_bss_8010D200 + 0x47490, D_main_bss_801163E4);
+        initMainHeap(1, (struct FramebufferPartition *)D_main_bss_8010D200, D_main_bss_8010D200 + 0x47490, D_main_bss_801163D8[3]);
     } else {
         initMainHeap(0, NULL, D_main_bss_8010D200 + 0x47490, spill);
     }
@@ -305,9 +294,9 @@ void thread3_video_handle(void *arg0) {
         while (1) {}
     }
     setViModeType();
-    initVideoBootWrapper(width, height, zero_a, zero_b, depth, (s32)&D_main_bss_801163D8, D_main_bss_801163E4, D_main_bss_801163E8,
-                         (D_main_bss_8010FCB0->unk30 + 0xF) & ~0xF, (s32)&D_main_bss_801163F0, D_main_bss_801163F8,
-                         (D_main_bss_8010FCB0->unk38 + 0xF) & ~0xF, D_main_bss_801163EC,
+    initVideoBootWrapper(width, height, zero_a, zero_b, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3], D_main_bss_801163D8[4],
+                         (D_main_bss_8010FCB0->unk30 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6], D_main_bss_801163D8[8],
+                         (D_main_bss_8010FCB0->unk38 + 0xF) & ~0xF, D_main_bss_801163D8[5],
                          (D_main_bss_8010FCB0->unk34 + 0xF) & ~0xF, D_main_bss_8010FCB0->flags44,
                          *((u8 *)D_main_bss_8010FCB0 + 0x18), *(u16 *)((u8 *)D_main_bss_8010FCB0 + 0x3C),
                          *(u16 *)((u8 *)D_main_bss_8010FCB0 + 0x3E));
@@ -321,7 +310,7 @@ void thread3_video_handle(void *arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/01850", runVideoFrameTick);
 
 #if 0
-// NON_MATCHING: score 126 - same D_main_bss_801163D8 / D_main_bss_801163F0 array problem as thread3_video_handle, plus s1/s2 swapped
+// NON_MATCHING: score 91 - D_main_bss_801163D8 is now one s32[9] array; left: s1/s2 swapped plus register and scheduling differences
 s32 runVideoFrameTick(u8 *arg0, u8 *arg1, u8 *arg2) {
     s32 spill;
     u16 width, height, depth, sx, sy;
@@ -337,14 +326,14 @@ s32 runVideoFrameTick(u8 *arg0, u8 *arg1, u8 *arg2) {
         depth = 0x20;
     }
     if (partitionFramebufferMemory(&D_main_8010D208, &spill, width, height, depth, ((*(u32 *)(arg1 + 0x18) >> 9) ^ 1) & 1)) {
-        coalesceFreeHeapBlocks(1, &D_main_8010D208, D_main_bss_8010D200 + 0x47490, D_main_bss_801163E4);
+        coalesceFreeHeapBlocks(1, &D_main_8010D208, D_main_bss_8010D200 + 0x47490, D_main_bss_801163D8[3]);
     } else {
         coalesceFreeHeapBlocks(0, NULL, D_main_bss_8010D200 + 0x47490, spill);
     }
     ret = 0;
-    if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8, D_main_bss_801163E4,
-                          D_main_bss_801163E8, (*(s32 *)(arg1 + 4) + 0xF) & ~0xF, (s32)&D_main_bss_801163F0,
-                          D_main_bss_801163F8, (*(s32 *)(arg1 + 0xC) + 0xF) & ~0xF, D_main_bss_801163EC,
+    if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
+                          D_main_bss_801163D8[4], (*(s32 *)(arg1 + 4) + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],
+                          D_main_bss_801163D8[8], (*(s32 *)(arg1 + 0xC) + 0xF) & ~0xF, D_main_bss_801163D8[5],
                           (*(s32 *)(arg1 + 8) + 0xF) & ~0xF, *(u32 *)(arg1 + 0x18), arg0[8],
                           *(u16 *)(arg1 + 0x10), *(u16 *)(arg1 + 0x12))) {
         ret = 1;

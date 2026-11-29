@@ -254,7 +254,7 @@ s32 runHangarSelectionFrame(u8 arg0) {
     setupCameraMatrices(&HANGAR_DRAW_LIST);
     drawFrameProfilerBars();
     submitGfxFrame();
-    if ((getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x4000) && !(u8)isPlayerShipActive()) {
+    if ((getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x4000) && !isPlayerShipActive()) {
         playSimpleAudioCmd(0, 0x190, 0xFD);
         playSimpleAudioCmd(0, 0x190, 0xFE);
         D_menu_overlay_800CD6D4 = 0xFFFFFE;
@@ -263,7 +263,7 @@ s32 runHangarSelectionFrame(u8 arg0) {
         }
         updateTextOverlayLookupEntry(D_menu_overlay_800CD668, &HANGAR_DRAW_LIST, 24.0f);
     }
-    if ((u8)accumulateShipThrottleCharge(D_menu_overlay_800CD668, &HANGAR_DRAW_LIST, D_menu_overlay_800CD604)) {
+    if (accumulateShipThrottleCharge(D_menu_overlay_800CD668, &HANGAR_DRAW_LIST, D_menu_overlay_800CD604)) {
         return D_menu_overlay_800CD6D4;
     }
     return 0xFFFFFF;

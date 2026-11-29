@@ -185,7 +185,6 @@ typedef struct {
 } LockFrame;
 extern u16 D_mission_overlay_80109874[];
 void transformMeshPartIntoWorld(u32, void *);
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 arg4, f32 arg5, u8 arg6) {
     LockV3 d;

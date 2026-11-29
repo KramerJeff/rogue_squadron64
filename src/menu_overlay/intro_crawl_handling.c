@@ -20,6 +20,8 @@
 #include "main/02420.h"
 #include "main/192E0.h"
 #include "main/562A0.h"
+#include "menu_overlay/intro_crawl_handling.h"
+#include "menu_overlay/1197D0.h"
 
 struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
@@ -143,25 +145,14 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page);
 void runModelViewerSoundDemo(u8 craft);
 void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft);
 void loadModelViewerModels(u8 craft);
-void selectPostCrawlCraft(u8 arg0);
 void shutdownModelViewer(void);
 void releaseMeshLinkedList(struct UnkMeshListOwner *arg0);
 void freeModelViewerMeshChain(struct UnkModelViewer *arg0);
 void releaseModelViewerModelAssets(u8 arg0);
-Mat4x3 *setModelViewerObjectTransform(f32 arg0);
-void runMusyXTaskWrapper(u8 craft);
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 void setupCameraMatrices(void *);
 void updateAnimatedTextureStreaming(void *, f32 *, f32);
-void *buildScaledFormatTextElement(char *, s32, s16, s16, u32, OSId);
-void setChildPosFromI16Pair(void *, s16, s16);
-void *getStructField0xC(void *);
-void decrementTextTextureRefcount(void *);
-u8 accumulateShipThrottleCharge(void *, void *, f32);
-void destroyPlayerShipRecord(void *, void *);
-u8 isPlayerShipActive(void);
-void updateTextOverlayLookupEntry(void *, void *, f32);
 f32 advanceWrappingPhaseAccumulator(void);
 void allocAnimationPhasePool(s32);
 u16 load_full_header_image(char *);
@@ -185,7 +176,7 @@ void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", runModelViewerLoop);
 
 #if 0
-// NON_MATCHING: score 51 - regalloc: logo m/matrix s0/s1 swapped, clamp temp f0/f20, skip flag not via v1; prologue li order; addiu a0,s6,0x370 needs reloc_addrs %lo fix
+// NON_MATCHING: score 50 - regalloc: logo m/matrix s0/s1 swapped, clamp temp f0/f20, skip flag not via v1; prologue li order (the addiu a0,s6,0x370 relocation is fixed in reloc_addrs.txt)
 void runModelViewerLoop(u8 ctrl, u8 craft) {
     char name[0x20];
     struct meshdef0_inner page;
@@ -202,7 +193,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     f32 speed;
     f32 time;
     f32 timer;
-    void *textElem;
+    struct some_texture_context *textElem;
     f32 dt;
     f32 spin;
     f32 fade;

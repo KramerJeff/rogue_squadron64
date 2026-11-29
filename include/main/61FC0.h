@@ -43,7 +43,7 @@ struct UnkInitOnceStruct;
 struct AnimPhaseState * startPlayerSlotAnimationChannelExt(u16 arg0, char *arg1, u16 arg2, u16 arg3, s16 arg4, s16 arg5);
 u8 startPlayerSlotAnimationChannel(struct AnimPhaseState *arg0, char *arg1);
 void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2);
-struct AnimChannelFull * initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, u16 arg3, u16 arg4, s8 arg5, f32 arg6);
+struct AnimChannelFull * initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, s16 arg3, s16 arg4, u8 arg5, f32 arg6);
 void startPlayerSlotAnimationChannelFlagged(struct AnimChannelFull *arg0, char *arg1, s8 arg2);
 u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1);
 void setPlayerSlotPointerAndFlag(u16 arg0, UNIDENTIFIED_TYPE *arg1, u8 arg2);

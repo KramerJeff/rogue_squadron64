@@ -359,13 +359,9 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     setPlayerSlotEntryRGB(2, 0, &bridgeWhiteColor);
     setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x36), 0, -0x100, 0x97);
     setPlayerSlotEntryRGB(6, 0, &bridgeGreenColor);
-    /* AUDIT: the target passes these as sign-extended s16 values, which the real u16/u16/s8 prototype
-     * (main/61FC0.h) cannot produce; the call is made through an s16 view of the function to match.
-     * Correct form: initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f). */
-    D_menu_overlay_800CDFAC = ((void *(*)(u16, s8, u16, s16, s16, s16, f32))initPlayerSlotAnimationChannelFull)(
-        6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
+    D_menu_overlay_800CDFAC = initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
-    D_menu_overlay_800CDD70 = buildScaledFormatTextElement((s32) buf, 2, 0x40, 0x14, 4, (s32) D_main_bss_80138920);
+    D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, D_main_bss_80138920);
     elem = getStructField0xC(D_menu_overlay_800CDD70);
     copy = &D_menu_overlay_800CDD80;
     D_menu_overlay_800CDD74 = elem;
@@ -430,7 +426,7 @@ s32 tickCraftSelectScreen(void) {
     drawFrameProfilerBars();
     submitGfxFrame();
     handleLevelSelectStartConfirm();
-    if ((u8) accumulateShipThrottleCharge(D_menu_overlay_800CDCDC, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
+    if (accumulateShipThrottleCharge(D_menu_overlay_800CDCDC, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
         ret = 0xFFFFFE;
         if (D_menu_overlay_800CDACC != 0xFFFFFE) {
             ret = D_menu_overlay_800CDACC;
@@ -487,7 +483,7 @@ void handleCraftSelectInput(void) {
             D_menu_overlay_800CDAF0 = 1.0f - quadraticEaseInOut(D_menu_overlay_800CDB00);
             if (D_menu_overlay_800CDB00 >= 1.0f) {
                 if (D_menu_overlay_800CDAB9 == 1) {
-                    if (!(u8) isPlayerShipActive()) {
+                    if (!isPlayerShipActive()) {
                         playExitSoundAndToggleScreenMeshes();
                     }
                     bridgeMenuState = 4;
@@ -778,7 +774,7 @@ void handleLevelSelectStartConfirm(void) {
             bridgeMenuState = 2;
             D_menu_overlay_800CDAC7 = 0;
             D_menu_overlay_800CE6A8 = 1.0f;
-        } else if (!(u8) isPlayerShipActive()) {
+        } else if (!isPlayerShipActive()) {
             playExitSoundAndToggleScreenMeshes();
             bridgeMenuState = 4;
             bridgeTransitionState = 0;

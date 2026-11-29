@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 
 #include "main/61290.h"
 #include "main/3F160.h"
@@ -8,6 +9,7 @@
 #include "main/1D000.h"
 #include "main/55AF0.h"
 #include "main/04030.h"
+#include "main/bss_80139020.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", randomlyScaledEffectNpcHandler);
 
@@ -66,10 +68,6 @@ typedef struct {
     } *f48;
 } ColorFxUpdate;
 
-// AUDIT: D_main_bss_80139574 is a u16 (D_main_bss_80139560[10], see main/bss_80139020.h). This file needs an array
-// reference to match; D_main_bss_80139560[10] matches except for the relocation name (symbol-file fix).
-extern u16 D_main_bss_80139574[];
-
 s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
 
@@ -107,7 +105,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
         c->f3C = 0.0f;
         c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139574[0], npc);
+        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
         return 1;
     }
     case 2:
@@ -182,7 +180,6 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", minimalRandomNpcHandler);
 
-extern u8 D_main_bss_80130B63;
 extern u8 D_main_bss_80139870[];
 extern u16 D_main_bss_80139898[];
 extern u16 D_main_bss_8013990C[];

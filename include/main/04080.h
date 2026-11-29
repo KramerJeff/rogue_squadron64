@@ -142,4 +142,6 @@ extern s32 D_main_bss_8011124C;
 extern s32 D_main_bss_80111250;
 extern u32 dmaSlotMaxTxStepSize;
 
+u8 initDmaSlots(s32, s32 (*)(void));
+
 #endif

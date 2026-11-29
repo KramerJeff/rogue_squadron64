@@ -17,6 +17,7 @@
 #include "main/1D000.h"
 #include "main/04030.h"
 #include "main/56F50.h"
+#include "main/bss_80139020.h"
 
 
 // Interim BSS externs
@@ -127,9 +128,6 @@ struct CurvePathParams {
     f32 v[12];
 };
 
-// AUDIT: D_main_bss_80139574 is a plain u16 (D_main_bss_80139560[10], see main/bss_80139020.h); the volatile is a
-// matching aid. D_main_bss_80139560[10] matches except for the relocation name (symbol-file fix).
-extern volatile u16 D_main_bss_80139574;
 
 extern u8 D_main_800A09C0[];
 
@@ -521,7 +519,7 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            popNpcSlotFromTail(D_main_bss_80139574, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -723,7 +721,7 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
     composeRotationMatrixSlot1(state->mesh->mtx, state->params->rot[1]);
     composeRotationMatrixSlot2(state->mesh->mtx, state->params->rot[2]);
     addVec3At0x24(state->mesh->mtx, state->pos[0], state->pos[1], state->pos[2]);
-    popNpcSlotFromTail(D_main_bss_80139574, self);
+    popNpcSlotFromTail(D_main_bss_80139560[10], self);
     return 1;
 }
 INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);

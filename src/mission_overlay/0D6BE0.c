@@ -507,7 +507,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 if (*(u16 *)(n + 0x66) != 0xFFFF) {
                     unregisterAndFreeNpcSlot(*(u16 *)(n + 0x66), arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                 {
                     u8 *r = *(u8 **)(n + 0x34);
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(*(u8 **)(n + 0x34) + 0x84));

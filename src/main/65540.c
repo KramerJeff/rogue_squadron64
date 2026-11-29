@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 
 #include "level_objectives.h"
 
@@ -173,7 +174,6 @@ u16 spawnDatStructureNpcByType(u8 *item) {
     return id;
 }
 
-extern u8 D_main_bss_80130B63;
 s32 parseDatSpawnPositions(u8 *arg0) {
     if (D_main_bss_80130B63 == 0 && arg0[3] != 0) {
         return 0;

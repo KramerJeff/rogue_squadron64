@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 
 #include "hob.h"
 #include "common_variables.h"
@@ -104,7 +105,6 @@ struct SkyCameraSet {
 };
 
 extern u8 D_main_bss_80130B38;
-extern u8 D_main_bss_80130B63;
 extern struct SkyCameraSet D_main_bss_80136DC0;
 extern struct SkyLightDir *D_main_bss_80136E08;
 extern u8 *D_main_bss_80138D1C;
@@ -112,7 +112,6 @@ extern char D_main_8003AE10[];
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
-s32 sprintf(char *, const char *, ...);
 s32 isCraftAvailableByIdx(s32);
 u8 *walkMeshdef0List(char *);
 void loadSkyHorizonHob(struct SkyWalker *);
@@ -404,10 +403,6 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
 
 INCLUDE_RODATA("asm/nonmatchings/main/5AD20", D_main_8003AE10);
 
-s32 getLevelConfigWordA(void);
-s32 getLevelConfigWordB(void);
-void copyLevelConfigPackedWord(struct rgba *);
-s16 getLevelConfigHalfword(void);
 u16 findTextureByName(char *);
 extern struct rgba D_main_bss_80136E18;
 

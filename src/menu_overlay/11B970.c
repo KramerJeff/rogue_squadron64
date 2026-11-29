@@ -28,6 +28,7 @@
 #include "main/40F10.h"
 #include "main/55250.h"
 #include "main/66660.h"
+#include "main/544B0.h"
 
 // Interim BSS externs
 extern struct some_ui_list_root *D_menu_overlay_800CF078;
@@ -1042,8 +1043,7 @@ void initVwingHudAndSlotState(void) {
     relocateLookupEntryToNewKey(D_menu_overlay_800CF078, getPlayerSlotFieldAt34(5, 0xA), 0x19);
     relocateLookupEntryToNewKey(D_menu_overlay_800CF078, getPlayerSlotFieldAt34(5, 0xC), 0x19);
     setMenuOverlayHeaderCallback(getCraftStatIfThresholdMet);
-    /* header declares (u16, s8, u16, u16, u16, s8, f32); the original passes s16 values (see menu_overlay/115E00.c) */
-    D_menu_overlay_800CF158 = ((struct AnimChannelFull *(*)(u16, s8, u16, s16, s16, s16, f32))initPlayerSlotAnimationChannelFull)(8, 0x28, 0xE, -0xC8, -0x80, 0xB4, 1.35f);
+    D_menu_overlay_800CF158 = initPlayerSlotAnimationChannelFull(8, 0x28, 0xE, -0xC8, -0x80, 0xB4, 1.35f);
     setPlayerSlotEntryRGB(8, 0xE, &mainMenuGreyColor);
     setMenuOverlayHeaderState(2, 0x200, 0);
     initNpcBookkeepingTables();
@@ -1236,7 +1236,6 @@ struct UnkVwingLight {
 };
 #define VWL ((struct UnkVwingLight *)&D_menu_overlay_800CCC58)
 extern struct UnkMenuObjColor D_menu_overlay_800CCC58;
-void trackResourceListWithMappingTables(void *, f32 *, f32 *);
 #define VWING_MAT ((f32 (*)[3])((u8 *)D_menu_overlay_800CF0F0[0] + 0x28))
 
 void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2) {
@@ -1256,7 +1255,7 @@ void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2
         sp10[0] = cosf((arg2 * 1.1f * 3.1415927f) / 180.0f) * 0.4f;
         sp10[1] = sinf((arg2 * 1.3f * 3.1415927f) / 180.0f) * 0.4f;
         sp10[2] = (sinf((arg2 * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
-        trackResourceListWithMappingTables(D_menu_overlay_800CFE10->mesh, (f32 *)((u8 *)D_menu_overlay_800CF0F0[0] + 0x28), sp10);
+        trackResourceListWithMappingTables((struct OverlayMeshModel *)D_menu_overlay_800CFE10->mesh, (f32 *)((u8 *)D_menu_overlay_800CF0F0[0] + 0x28), sp10);
         temp_fv0 = arg1 * 1.65f * 1.075f;
         initVec4TripletFromArgs(VWING_MAT, temp_fv0, temp_fv0, temp_fv0);
         s39 = sinf(arg2 / 39.0f);

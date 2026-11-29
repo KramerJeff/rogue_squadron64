@@ -3,10 +3,10 @@
 #include "PR/os.h"
 #include "main/02420.h"
 #include "main/1A410.h"
+#include "main/bss_801128E0.h"
 
 extern u8 D_main_bss_8011A89A;
 extern u8 *D_main_bss_8010FCB0;
-extern u32 D_main_bss_801163E4;
 
 OSMesgQueue D_main_8010FEE0;
 OSMesg D_main_bss_8010FEF8;
@@ -44,7 +44,7 @@ void ensureHeapInitialized(void) {
             u32 *end; // matching artifact: reading the global directly changes the code
 
             region.dataAddress = (u32)base + computeFramebufferByteSize();
-            end = &D_main_bss_801163E4;
+            end = (u32 *)&D_main_bss_801163D8[3];
             region.dataSize = *end - region.dataAddress;
             if (region.dataSize == 0) {
                 buildHeapFreeList(&D_main_bss_8010FEFC, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);

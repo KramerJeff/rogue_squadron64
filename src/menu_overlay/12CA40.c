@@ -15,9 +15,8 @@
 #include "main/1D000.h"
 #include "menu_overlay/110410.h"
 #include "menu_overlay/115E00.h"
-#define menuOverlayInit menuOverlayInit_hdr // header declares the last param as u8; the original takes it unnarrowed
 #include "menu_overlay/12CA40.h"
-#undef menuOverlayInit
+#include "menu_overlay/intro_crawl_handling.h"
 #include "game_config.h"
 #include "mission_stats.h"
 #include "main/033C0.h"
@@ -40,13 +39,11 @@ extern u8 D_menu_overlay_800CFF60[];
 extern u8 D_main_bss_80130B3A;
 extern s32 D_main_bss_80137CFC;
 int sprintf(char *, const char *, ...);
-s32 runResultsTextScreenLoop(u8, char *);
 void setupCameraMatrices(void *);
 void runVideoFrameTick(struct game_config_0x10 *, struct game_config_0x2C *, struct game_config_0x1C *);
 void registerSaveService(u8);
 void stopSaveServiceWorker(void);
 void menuControllerInput(s32, u8);
-void runModelViewerLoop(s32, u8);
 void runMenuRandomBackdropScreen(s32, void *, u8, u8);
 void runMenuShipSelectScreen(s32);
 void runMenuModelViewerScreen(s32);
@@ -91,7 +88,7 @@ extern struct MenuModeEntry D_menu_overlay_800CD2B0[];
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/12CA40", menuOverlayInit);
 
 #if 0
-// NON_MATCHING: score 65 - instruction-for-instruction the same shape except register numbering in the D_menu_overlay_800CD2B0 entry block (base t0/idx v0 in target, a0/v1 here); also needs reloc_addrs lines for the 15 literal -0xB0($s1) stores to D_menu_overlay_800CFF50 (see report)
+// NON_MATCHING: score 50 - instruction-for-instruction the same shape except register numbering in the D_menu_overlay_800CD2B0 entry block (base t0/idx v0 in target, a0/v1 here); the D_menu_overlay_800CFF50 relocations are fixed in reloc_addrs.txt
 void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
     struct MenuModeEntry *t;
     u32 flags;
@@ -150,7 +147,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
             }
             break;
         case 1:
-            if (!(u8)drawRadarIcon(arg0, 0)) {
+            if (!drawRadarIcon(arg0, 0)) {
                 D_menu_overlay_800CFF50 = 2;
             } else if (arg0->currentLevel == 0x10) {
                 gGameSettings.vehicleId = 7;
@@ -246,7 +243,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
 }
 #endif
 
-s32 drawRadarIcon(struct GameSettings *arg0, s32 arg1) {
+u8 drawRadarIcon(struct GameSettings *arg0, s32 arg1) {
     s32 temp_v0;
     u32 var_a2;
     u32 var_a3;

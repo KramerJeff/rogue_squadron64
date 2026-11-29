@@ -553,7 +553,7 @@ void buildLevelSelectTextTextures(f32 arg0) {
     D_menu_overlay_800CE6F2 = registerHmtTextureInTable(&sp638, &sp698, 1U);
 }
 
-struct some_texture_context *buildScaledFormatTextElement(s32 arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
+struct some_texture_context *buildScaledFormatTextElement(char *arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
     struct UnkFormatGlyphs glyphs;
     struct some_texture_context *ctx;
     struct ui_element *elem;
@@ -561,7 +561,7 @@ struct some_texture_context *buildScaledFormatTextElement(s32 arg0, s32 arg1, s1
     u32 i;
 
     ctx = ((struct some_texture_context *(*)(s32, s32, s32, u32))spawnProjectileObject)(arg1, arg2, arg3, arg4);
-    buildFormatMessageGlyphBuffer(ctx, &glyphs, (char *)arg0, arg5);
+    buildFormatMessageGlyphBuffer(ctx, &glyphs, arg0, arg5);
     rasterizeFormatMessageGlyphs((struct UnkFormatMessage *)ctx, &glyphs, ((struct UnkFormatMessage *)ctx)->unkA);
     elem = ctx->unk0C;
     elem->texture_count = glyphs.unk6C->unk3C / arg2;
@@ -588,7 +588,7 @@ void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32
     disposeFormatMsgQueueMember(arg0, &glyphs);
 }
 
-void decrementTextTextureRefcount(void) {
+void decrementTextTextureRefcount(struct some_texture_context *arg0) {
     D_menu_overlay_800CC850--;
 }
 
@@ -709,7 +709,7 @@ void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOve
 
 // arg1 is unused, so its exact type is honestly immaterial
 // Based on the usage of this fuction arg1 a `???`
-s32 accumulateShipThrottleCharge(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1, f32 arg2) {
+u8 accumulateShipThrottleCharge(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1, f32 arg2) {
     f32 temp_fv1;
     struct ui_element *why;
     struct ui_element *temp_v1;
@@ -741,7 +741,7 @@ f32 computeThrottleChargeFraction(void) {
     return var_ft0;
 }
 
-s32 isPlayerShipActive(void) {
+u8 isPlayerShipActive(void) {
     return D_menu_overlay_800CC85C != NULL;
 }
 

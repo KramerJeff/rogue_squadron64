@@ -16,6 +16,7 @@
 #include "main/bss_80130B10.h"
 #include "mission_overlay/0B64C0.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0B4EC0.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BE650", D_mission_overlay_800A60D0);
 
@@ -112,7 +113,6 @@ extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
 void accumulateVectorInObjectFrame(void *, void *, void *);
-u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, s32, s32, void *, s32);
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BE650", triggerNabooEngineEffect);
@@ -187,7 +187,7 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (s32)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (s32)p->object, p->unk178, arg0->toggle, out[0]);
             arg0->toggle ^= 1;
         }

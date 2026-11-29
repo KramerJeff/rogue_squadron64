@@ -17,7 +17,6 @@
 #include "main/68990.h"
 #include "main/4A300.h"
 
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 
 u8 D_main_8009ECF0[] = {

@@ -194,19 +194,6 @@ inline u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
     return D_main_bss_80142018[arg0];
 }
 
-/* Views of single fields of the default channel records D_main_bss_80140A10 (the target reaches each field
-   through its own symbol) */
-extern u8 D_main_bss_80140A17[][134];
-extern u8 D_main_bss_80140A1A[][134];
-extern u8 D_main_bss_80140A50[][134];
-extern u8 D_main_bss_80140A51[][134];
-extern u8 D_main_bss_80140A6B[][134];
-extern u8 D_main_bss_80140A90[][134];
-extern u8 D_main_bss_80140A91[][134];
-extern u8 D_main_bss_80140A93[][134];
-extern u8 D_main_bss_80140A94[][134];
-extern u8 D_main_bss_80140A95[][134];
-
 /* setChannelByteParam with a u8 value: needed to match, an s32 value is CSEd with the 0xFF compare */
 static inline void setChannelParamReset(u8 arg0, u8 arg1, u8 arg2) {
     if (arg1 != 0xFF) {
@@ -224,24 +211,12 @@ static inline void setChannelParamAltReset(u8 arg0, u8 arg1, s32 arg2) {
     }
 }
 
-/* setChannelNoteCellInline for one constant controller. The default-record store goes through the field's own
-   symbol, so the field is picked with a switch on the constant (it folds away when inlined) */
+/* setChannelNoteCellInline for one constant controller */
 static inline void resetChannelCtrl(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
     if (arg2 != 0xFF) {
         D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
     } else {
-        switch (arg0) {
-            case 0x07: D_main_bss_80140A17[arg1][0] = arg3 & 0x7F; break;
-            case 0x0A: D_main_bss_80140A1A[arg1][0] = arg3 & 0x7F; break;
-            case 0x40: D_main_bss_80140A50[arg1][0] = arg3 & 0x7F; break;
-            case 0x41: D_main_bss_80140A51[arg1][0] = arg3 & 0x7F; break;
-            case 0x5B: D_main_bss_80140A6B[arg1][0] = arg3 & 0x7F; break;
-            case 0x80: D_main_bss_80140A90[arg1][0] = arg3 & 0x7F; break;
-            case 0x81: D_main_bss_80140A91[arg1][0] = arg3 & 0x7F; break;
-            case 0x83: D_main_bss_80140A93[arg1][0] = arg3 & 0x7F; break;
-            case 0x84: D_main_bss_80140A94[arg1][0] = arg3 & 0x7F; break;
-            case 0x85: D_main_bss_80140A95[arg1][0] = arg3 & 0x7F; break;
-        }
+        D_main_bss_80140A10[arg1][arg0] = arg3 & 0x7F;
     }
 }
 

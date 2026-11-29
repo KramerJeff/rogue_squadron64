@@ -26,14 +26,7 @@
 #include "main/48A50.h"
 #include "main/66FB0.h"
 #include "main/79E80.h"
-// The header declares these three with one parameter too few (cinematicLoopBody passes the extra one).
-#define noopHandler_800AEB30 noopHandler_800AEB30_hdr
-#define tickCutsceneNpcSlots tickCutsceneNpcSlots_hdr
-#define cinematicDeactivator cinematicDeactivator_hdr
 #include "cinematic_overlay/1381D0.h"
-#undef noopHandler_800AEB30
-#undef tickCutsceneNpcSlots
-#undef cinematicDeactivator
 #include "textures.h"
 #include "main/04030.h"
 #include "main/56F50.h"
@@ -133,7 +126,6 @@ extern f32 D_cinematic_overlay_800B0B2C;
 extern f32 D_cinematic_overlay_800B1938[4][3];
 
 void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2);
-void setupCutsceneLevel(u32 arg0, u8 arg1);
 struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_file_constant *arg1, u8 arg2, Mat4x3 arg3, f32 arg4);
 void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1);
 s32 cinematicStageAdvancer(void *arg0, void *arg1, f32 arg2);
@@ -142,13 +134,8 @@ s8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 ar
 void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1);
 void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_file_constant *arg1, f32 arg2, f32 arg3);
 void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
-void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt);
-void tickCutsceneCameraFromTimeline(u32 frame, f32 dt);
-void cinematicSlotBatchDispatch(struct CinematicListNode **arg0, u8 arg1);
 void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f32 dt);
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1);
-void cinematicDeactivator(struct some_ui_list_root *arg0, void *arg1);
-void noopHandler_800AEB30(struct cuts_file_constant *arg0);
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicLoopBody);
 

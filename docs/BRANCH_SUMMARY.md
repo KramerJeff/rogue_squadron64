@@ -115,11 +115,10 @@ worker is running.
 - Phase 3: stage 1 permuter batch, more stage 2 files (`08510`, `68990`, `0B81D0`, `0D8450` and the 40 files with
   one or two targets), stage 3.
 
-## Waiting for a drained pool (orchestrator)
+## Second run (owner asked to continue the loop)
 
-- Drop `D_main_bss_80139574` (it is `D_main_bss_80139560[10]`) and fix its four AUDIT sites; merge
-  `D_main_bss_801163D8..F8` into one array (01850 drafts).
-- About a dozen header prototype fixes reported by workers (12CA40, 1381D0, 84830, 4D900, 5AD20, 0C7EB0, 61FC0).
-- Replace the `__asm__` rodata padding blocks that `0BE650` and `0AB6E0` added with `const u32` arrays.
+| Item | Result | Commit |
+|---|---|---|
+| Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |
 
 <!-- Later sections are appended as work continues. -->

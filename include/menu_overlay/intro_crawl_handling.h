@@ -6,6 +6,7 @@
 
 void selectPostCrawlCraft(u8);
 Mat4x3 *setModelViewerObjectTransform(f32);
-void runMusyXTaskWrapper(void);
+void runMusyXTaskWrapper(u8);
+void runModelViewerLoop(u8, u8);
 
 #endif

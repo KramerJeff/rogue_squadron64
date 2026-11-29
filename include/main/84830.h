@@ -170,5 +170,6 @@ s32 reapplyDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5);
 void musyxNoopStub(void);
 
 s32  musyxNoteEventLockedDispatch(u16, u8, u8);
+s32  dispatchSequencerNoteEvent(u32, u8, u8, u8, u8, u8, u16, u16, u8, s16);
 
 #endif

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80130B10.h"
 #include "game_config.h"
 #include "common_variables.h"
 
@@ -8,7 +9,6 @@
 
 #include "main/6B8B0.h"
 
-extern u8 D_main_bss_80130B63;
 
 struct D_main_800A05D0_type D_main_800A05D0[] = {
     {0x00000000,

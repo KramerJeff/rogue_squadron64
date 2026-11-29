@@ -17,7 +17,6 @@ struct D_main_bss_801394E8_type {
 
 extern struct D_main_bss_801394E8_type *D_main_bss_801394E8;
 extern u16 D_main_bss_80139560[0x20];
-extern u16 D_main_bss_80139574; /* D_main_bss_80139560[10], named separately in the symbol files */
 extern struct object_entry *D_main_bss_801395E0[0xF];
 extern u16 D_main_bss_80139738;
 

@@ -781,7 +781,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 if (s0->slot4E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(s0->slot4E, arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                 {
                     u8 *r = s0->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(s0->rec + 0x84));
@@ -1446,7 +1446,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 if (s1->slot96 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(s1->slot96, arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                 npcTieVariantHandleDestruction(s1, *(u16 *)a5, *(u16 *)(a5 + 2), *(u16 *)(a5 + 4));
                 {
                     u8 *r = s1->def;

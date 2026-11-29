@@ -1,5 +1,10 @@
 # Drain-point worker brief (sole writer)
 
+> **Status 2026-11-29: done** (every item except `rand`, which stays `u16`: it returns `(seed >> 6) & 0x7FFF`).
+> Kept as a template for the next drain pass. Lesson: splat never deletes stale `asm/nonmatchings/*.s` for
+> functions already in C, and changing an `INCLUDE_ASM` `.s` does not rebuild the object that includes it, so after a
+> reloc re-split delete `build/src` and `build/asm` before building and snapshotting.
+
 You are the ONLY agent editing the repo right now, working for the orchestrator of a matching N64 decompilation
 (Star Wars: Rogue Squadron). Your job: apply a list of header, relocation and symbol fixes that workers reported,
 while keeping the ROM byte-identical.

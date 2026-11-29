@@ -400,7 +400,6 @@ struct UnkViewHit {
 extern u8 D_main_bss_80138058[];
 s32 sampleTerrainAtNpcPosition(void *, f32 *, void *, struct UnkViewHit *);
 s32 findSegmentObjectSphereHit(void *, void *, f32 *, struct UnkViewHit *);
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     struct UnkViewHit hit;

@@ -154,13 +154,6 @@ void initWaterSprayParticles(void) {
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-static inline f32 maxfInline(f32 a, f32 b) {
-    if (a < b) {
-        a = b;
-    }
-    return a;
-}
-
 struct UnkSprayMat {
     Mat4x3 m;
 };
@@ -291,7 +284,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     }
                     break;
             }
-            popNpcSlotFromTail(D_main_bss_80139574, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             if (s->unk66 != 0xFFFF) {
@@ -751,10 +744,6 @@ struct UnkWaterSprayTemplate3 {
     Vec3f unk20;
 };
 
-// needed to match: a struct-typed alias, so the s->unk64 store before popNpcSlotFromTail stays above this load
-// AUDIT: D_main_bss_80139574 is D_main_bss_80139560[10]; using that matches except for the relocation name (needs the
-// separate symbol dropped from the symbol files), and then this alias can go.
-extern struct { u16 v; } D_main_bss_80139574_s __asm__("D_main_bss_80139574");
 extern u8 D_main_bss_8013A944;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 void orthonormalizeFrame(Mat4x3);
@@ -809,7 +798,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             *(struct UnkVec3Struct *)s->m[3] = *(struct UnkVec3Struct *)s->m[1];
             scaleVec3ByRandomRange(s->m[3], 0.8f, 3.5f);
             s->unk64 = 0.0f;
-            popNpcSlotFromTail(D_main_bss_80139574_s.v, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             break;
@@ -1150,7 +1139,7 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
                 return 1;
             }
             s->unkFC = args->unk00;
-            popNpcSlotFromTail(D_main_bss_80139574_s.v, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             forwardToNpcGeneratorSpawn(s->unk10C, (s32)s->unk100, s->unkFC);
             return 1;
         case 2:
@@ -1389,7 +1378,7 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
             if (s->unk64 == 0.0f) {
                 s->unk64 = 0.033333335f;
             }
-            popNpcSlotFromTail(D_main_bss_80139574, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             break;
@@ -1916,7 +1905,7 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->unk94 = args->unk14 * 0.4f;
             s->unkA4 = 0.0f;
             s->unkA0 = args->unk20;
-            popNpcSlotFromTail(D_main_bss_80139574_s.v, self);
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
             return 1;
         case 2:
             releaseMeshAsset(s->mesh0);

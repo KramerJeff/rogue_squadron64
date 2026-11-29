@@ -13,7 +13,6 @@
 #include "main/47220.h"
 #include "main/08510.h"
 #include "main/1EE30.h"
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 // Interim BSS externs
 extern struct Radar *gRadar;

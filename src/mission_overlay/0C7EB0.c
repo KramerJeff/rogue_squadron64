@@ -158,7 +158,7 @@ struct DatItemHealthQuery {
 
 extern s32 D_main_bss_80137CE4;
 
-s32 dealDamagetoDatItem(u8 *name, u32 damage) {
+s32 dealDamagetoDatItem(u8 *name, s32 damage) {
     u8 *item;
     u8 *rec;
     s32 result;
@@ -173,7 +173,7 @@ s32 dealDamagetoDatItem(u8 *name, u32 damage) {
             dmg.unk0 = 0xFFFF;
             dmg.unk2 = 0xFFFF;
             dmg.unk4 = 7;
-            if ((s32)damage <= 0xFFFF) {
+            if (damage <= 0xFFFF) {
                 dmg.unk6 = damage;
             } else {
                 dmg.unk6 = -1;

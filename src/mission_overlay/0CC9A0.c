@@ -20,7 +20,6 @@ struct UnkHmtTex30 {
 
 extern u16 D_main_bss_80139580;
 extern char *D_mission_overlay_8010A65C[];
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *out, s32 *outIdx) {
     f32 *player;

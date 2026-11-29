@@ -632,7 +632,7 @@ extern char D_main_8003B764[]; /* "" */
 
 INCLUDE_RODATA("asm/nonmatchings/main/61FC0", D_main_8003B764);
 
-struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, u16 arg3, u16 arg4, s8 arg5, f32 arg6) {
+struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, s16 arg3, s16 arg4, u8 arg5, f32 arg6) {
     struct someFontThing *temp_s7;
     struct AnimChannelFull *temp_v0;
 

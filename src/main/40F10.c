@@ -150,7 +150,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         s->f150[0] = s->f150[1] = s->f150[2] = s->f144 = s->f148 = s->f14C = 0.0f;
         s->wD8 = s->w78 | 0x40000000;
         clearStructPair2C30((struct meshdef1 *)&s->wCC);
-        popNpcSlotFromTail(D_main_bss_80139574, self);
+        popNpcSlotFromTail(D_main_bss_80139560[10], self);
         break;
     case 2:
         destroyNpcSlotChain(s->h140);

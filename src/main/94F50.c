@@ -297,7 +297,6 @@ fail:
 }
 #endif
 
-s32 dispatchSequencerNoteEvent(s32, u8, u8, u8, s32, s32, s32, s32, s32, s32);
 struct SongCmd;
 extern s32 D_main_bss_801499F4;
 extern u8 D_main_bss_801499F8;

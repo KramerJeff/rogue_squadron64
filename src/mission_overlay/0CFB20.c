@@ -167,7 +167,6 @@ struct AtStPlayer {
 extern u8 D_main_bss_80138058[];
 extern u16 D_main_bss_8013957C;
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 s32 findSegmentObjectSphereHit(u32, AtStVec3 *, f32 *, u8 *);
 
 void advanceAtStEffectPhaseSound(struct AtStActor *arg0, f32 arg1, u8 arg2) {

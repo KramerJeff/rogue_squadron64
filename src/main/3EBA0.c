@@ -31,7 +31,7 @@ extern u8 D_main_bss_80130B1C[];
 INCLUDE_ASM("asm/nonmatchings/main/3EBA0", mainGameLoop);
 
 #if 0
-// NON_MATCHING: score 46 - control flow, hoisting and most register choices match; relocation difference: the 12 literal 0xB40($s5) / 0xB10($fp) accesses to gGameSettings / gMissionState need reloc_addrs lines (see report); also v0/a3 choice for the -0x801 mask and li 1 temporaries, lw/sb order in the cinematic-loop exit block
+// NON_MATCHING: score 35 - control flow, hoisting and most register choices match (the gGameSettings / gMissionState relocations are fixed in reloc_addrs.txt); left: v0/a3 choice for the -0x801 mask and li 1 temporaries, lw/sb order in the cinematic-loop exit block
 void mainGameLoop(s32 *arg0) {
     u8 lvl;
     u8 i;

@@ -540,7 +540,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                         if (probe->slot90 != 0xFFFF) {
                             unregisterAndFreeNpcSlot(probe->slot90, arg0);
                         }
-                        popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                        popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                         r = probe->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
                         tallyMidDetailObject(arg0);
@@ -619,7 +619,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 if (probe->slot90 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(probe->slot90, arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139574, arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
                 {
                     u8 *r = probe->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));

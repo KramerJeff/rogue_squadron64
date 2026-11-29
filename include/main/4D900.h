@@ -25,6 +25,7 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0);
 void submitActiveEffectObjectRender(s32 idx, f32 unused);
 void initEffectObjectDefaults(s32 arg0, u16 arg1);
 void deactivateEffectObject(s32 idx);
+void destroyEffectObjectTypeNpcSlots(f32 dt);
 void refreshEffectObjectCamerasAndState(void);
 void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2);
 void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1);

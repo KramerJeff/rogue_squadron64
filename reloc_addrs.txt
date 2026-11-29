@@ -252,3 +252,176 @@ rom:0xD2EDC reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 rom:0xD2F20 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 rom:0xD2F2C reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 rom:0xD2F44 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
+rom:0x41110 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x41114 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x484E8 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x484EC reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x6136C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x61374 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x61684 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x61690 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x61AEC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x61AF8 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x6D784 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x6D788 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x70E8C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x70E94 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x73C08 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x73E74 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x73E78 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x75B60 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x75B80 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x77C64 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x77C6C reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x79880 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x79890 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x79894 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x7A104 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x7A108 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x81E84 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x81E88 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xC755C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xC7560 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xC9F34 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xC9F38 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCABAC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCABBC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCABC0 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCC448 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCC44C reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCC8EC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCC8FC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xCC900 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD19F0 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD1A00 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD1A04 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD5760 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD5770 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD5774 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD6960 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD6970 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD6974 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD81C8 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD81D8 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xD81DC reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDA8E0 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDA8F0 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDA8F4 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDCB0C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDCB1C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDCB20 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDDD5C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDDD6C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xDDD70 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE0480 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE0490 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE0494 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE917C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE918C reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xE9190 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEC288 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEC28C reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEC750 reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEC758 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEDAAC reloc:MIPS_HI16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0xEDAB0 reloc:MIPS_LO16 symbol:D_main_bss_80139560 addend:+0x14
+rom:0x1AD4 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1AD8 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1B28 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x4
+rom:0x1B2C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x4
+rom:0x1B58 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x8
+rom:0x1B5C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x8
+rom:0x1B88 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x8
+rom:0x1B8C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x8
+rom:0x1B98 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x4
+rom:0x1B9C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x4
+rom:0x1BA8 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x18
+rom:0x1BAC reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x18
+rom:0x1BBC reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x18
+rom:0x1BC0 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x18
+rom:0x1BD0 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x1C
+rom:0x1BD4 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x1C
+rom:0x1BE4 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x1C
+rom:0x1BE8 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x1C
+rom:0x1BF8 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1BFC reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1C0C reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1C10 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1C20 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1C24 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1C34 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1C38 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1C48 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x1C4C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x1C58 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x1C5C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x1D94 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1D98 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1E2C reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1E30 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x1E34 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1E38 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x1E68 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1E6C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x1E78 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x1E7C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x2004 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x2008 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x2038 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x203C reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x2040 reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x2044 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x10
+rom:0x206C reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x2070 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x20
+rom:0x207C reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x2080 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0x14
+rom:0x252C reloc:MIPS_HI16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x2530 reloc:MIPS_LO16 symbol:D_main_bss_801163D8 addend:+0xC
+rom:0x84C54 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x7
+rom:0x84C5C reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x7
+rom:0x84CD0 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0xA
+rom:0x84CD8 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0xA
+rom:0x84D4C reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x80
+rom:0x84D54 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x80
+rom:0x84DC0 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x81
+rom:0x84DC8 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x81
+rom:0x84E34 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x40
+rom:0x84E3C reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x40
+rom:0x84EA8 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x41
+rom:0x84EB0 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x41
+rom:0x84F1C reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x5B
+rom:0x84F24 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x5B
+rom:0x84F90 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x83
+rom:0x84F98 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x83
+rom:0x8500C reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x84
+rom:0x85014 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x84
+rom:0x85080 reloc:MIPS_HI16 symbol:D_main_bss_80140A10 addend:+0x85
+rom:0x85088 reloc:MIPS_LO16 symbol:D_main_bss_80140A10 addend:+0x85
+rom:0x12CC88 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CC94 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CCC0 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CCDC reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CCFC reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CD48 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CD8C reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CDA8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CDB8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE00 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE1C reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE34 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE44 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE74 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CE88 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x3EE18 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3EFF0 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F008 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F03C reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F08C reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F0B8 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F0E4 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F128 reloc:MIPS_LO16 symbol:gGameSettings
+rom:0x3F0BC reloc:MIPS_LO16 symbol:gMissionState
+rom:0x3F0CC reloc:MIPS_LO16 symbol:gMissionState
+rom:0x3F0FC reloc:MIPS_LO16 symbol:gMissionState
+rom:0x3F104 reloc:MIPS_LO16 symbol:gMissionState
+rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370
