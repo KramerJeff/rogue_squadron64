@@ -8,12 +8,172 @@
 #include "mission_overlay/0ECD10.h"
 #include "mission_overlay/0F09E0.h"
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", allocObjectPoolNode);
+void *rs_malloc(u32, u16);
+void rs_free(void *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ECD10", unlinkAndFreeChildNpcNode);
 
-extern s32 D_mission_overlay_8010C0D0;
-extern s32 D_mission_overlay_8010C0D4;
+struct PoolBlock {
+    u8 free;
+    u8 slotFree[4];
+    u8 pad5[3];
+    struct PoolBlock *prev;
+    struct PoolBlock *next;
+};
+
+struct PoolSlot {
+    struct PoolBlock *block;
+    u8 count;
+    u8 index;
+    u8 pad6[0x1AC - 6];
+};
+
+extern struct PoolBlock *D_mission_overlay_8010C0D0; /* blocks with free slots */
+extern struct PoolBlock *D_mission_overlay_8010C0D4; /* completely used blocks */
+
+struct PoolSlot *allocObjectPoolNode(u32 size) {
+    struct PoolBlock *blk;
+    struct PoolBlock *last;
+    struct PoolSlot *slot;
+    s32 i;
+    s32 j;
+    s32 n;
+    s32 end;
+    s32 cnt;
+    s32 k;
+    u8 one;
+    u8 *p;
+
+    if (D_mission_overlay_8010C0D0 == NULL) {
+        D_mission_overlay_8010C0D0 = rs_malloc(0x6C0, 1);
+        if (D_mission_overlay_8010C0D0 == NULL) {
+            return NULL;
+        }
+        D_mission_overlay_8010C0D0->prev = NULL;
+        D_mission_overlay_8010C0D0->next = NULL;
+        D_mission_overlay_8010C0D0->free = 4;
+        for (n = 0; n < 4; n++) {
+            D_mission_overlay_8010C0D0->slotFree[n] = 1;
+        }
+    }
+    n = (size + 0x1AB) / 0x1AC;
+    blk = D_mission_overlay_8010C0D0;
+    last = NULL;
+    while (blk != NULL) {
+        if (blk->free < n) {
+            last = blk;
+        } else {
+            for (i = 0; i < 4 - n; i++) {
+                if (blk->slotFree[i] != 0) {
+
+                    for (j = i, cnt = 0; j < i + n; j++) {
+                        if (blk->slotFree[j] == 1) {
+                            cnt++;
+                        }
+                    }
+                    if (cnt == n) {
+                        goto found;
+                    }
+                }
+            }
+            last = blk;
+        }
+        blk = blk->next;
+    }
+    blk = rs_malloc(0x6C0, 1);
+    blk->free = 4;
+    one = 1; /* matching trick: a named constant makes the 1 load come before the loop counter setup */
+    k = 3;
+    p = (u8 *)blk + k;
+    for (; k >= 0; k--) {
+        p[1] = one;
+        p--;
+    }
+    blk->next = NULL;
+    blk->prev = last;
+    last->next = blk;
+    i = 0;
+found:
+    end = i + n;
+    for (j = i; j < end; j++) {
+        blk->slotFree[j] = 0;
+    }
+    blk->free -= n;
+    if (blk->free == 0) {
+        if (blk->prev != NULL) {
+            blk->prev->next = blk->next;
+        }
+        if (blk->next != NULL) {
+            blk->next->prev = blk->prev;
+        }
+        if (blk == D_mission_overlay_8010C0D0) {
+            D_mission_overlay_8010C0D0 = blk->next;
+        }
+        blk->prev = NULL;
+        if (D_mission_overlay_8010C0D4 != NULL) {
+            blk->next = D_mission_overlay_8010C0D4;
+            D_mission_overlay_8010C0D4->prev = blk;
+        } else {
+            blk->next = NULL;
+        }
+        D_mission_overlay_8010C0D4 = blk;
+    }
+    slot = &((struct PoolSlot *)((u8 *)blk + 0x10))[i];
+    slot->block = blk;
+    slot->count = n;
+    slot->index = i;
+    return slot;
+}
+
+void unlinkAndFreeChildNpcNode(struct PoolSlot *slot) {
+    struct PoolBlock *blk = slot->block;
+    s32 i;
+    u8 wasFull;
+    struct PoolBlock **list;
+
+    if (blk->free + slot->count == 4) {
+        if (blk->free == 0) {
+            list = &D_mission_overlay_8010C0D4;
+        } else {
+            list = &D_mission_overlay_8010C0D0;
+        }
+        if (blk->prev != NULL) {
+            blk->prev->next = blk->next;
+        }
+        if (blk->next != NULL) {
+            blk->next->prev = blk->prev;
+        }
+        if (blk == *list) {
+            *list = blk->next;
+        }
+        rs_free(blk);
+    } else {
+        wasFull = (blk->free == 0);
+        for (i = 0; i < slot->count; i++) {
+            blk->slotFree[slot->index + i] = 1;
+        }
+        blk->free += slot->count;
+        if (wasFull == 1) {
+            if (blk->prev != NULL) {
+                blk->prev->next = blk->next;
+            }
+            if (blk->next != NULL) {
+                blk->next->prev = blk->prev;
+            }
+            if (blk == D_mission_overlay_8010C0D4) {
+                D_mission_overlay_8010C0D4 = blk->next;
+            }
+            blk->prev = NULL;
+            if (D_mission_overlay_8010C0D0 != NULL) {
+                blk->next = D_mission_overlay_8010C0D0;
+                D_mission_overlay_8010C0D0->prev = blk;
+                D_mission_overlay_8010C0D0 = blk;
+            } else {
+                D_mission_overlay_8010C0D0 = blk;
+                blk->next = NULL;
+            }
+        }
+    }
+}
 
 void resetObjectContextPool(void) {
     D_mission_overlay_8010C0D0 = 0;
@@ -24,24 +184,18 @@ void resetObjectContextPool(void) {
     clearObjectPoolStateFlag();
 }
 
-struct UnkObjectContextNode {
-    u8 pad0[0xC];
-    struct UnkObjectContextNode *next;
-};
-
-void rs_free(void *);
 
 void freeAllObjectContextPoolNodes(void) {
-    struct UnkObjectContextNode *node;
+    struct PoolBlock *node;
 
     while (D_mission_overlay_8010C0D0 != 0) {
-        node = (struct UnkObjectContextNode *)D_mission_overlay_8010C0D0;
-        D_mission_overlay_8010C0D0 = (s32)node->next;
+        node = D_mission_overlay_8010C0D0;
+        D_mission_overlay_8010C0D0 = node->next;
         rs_free(node);
     }
     while (D_mission_overlay_8010C0D4 != 0) {
-        node = (struct UnkObjectContextNode *)D_mission_overlay_8010C0D4;
-        D_mission_overlay_8010C0D4 = (s32)node->next;
+        node = D_mission_overlay_8010C0D4;
+        D_mission_overlay_8010C0D4 = node->next;
         rs_free(node);
     }
 }
@@ -82,7 +236,6 @@ struct UnkObjectSpawnData {
     s32 unk14;
 };
 
-void *allocObjectPoolNode(s32);
 
 s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct D_80130BB8_type *npc,
                         void (*init)(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *),
@@ -123,7 +276,6 @@ s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct D_80130B
     return 0;
 }
 
-void unlinkAndFreeChildNpcNode(void *);
 
 s32 clearPendingAndDestroyChildNpc(void **arg0) {
     clearPendingChildNpc(*arg0);
