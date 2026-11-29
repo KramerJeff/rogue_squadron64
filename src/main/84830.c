@@ -2908,64 +2908,39 @@ s32 soundMacroSetupVolumeRamp(struct UnkMacroVoice *arg0, u8 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroPlayRandomKeyNote);
-
-#if 0
-// NON_MATCHING: score 27 - low clamp: target copies the difference before sign-extending (one missing move), then a0/v1 swapped in the final modulo
 s32 soundMacroPlayRandomKeyNote(struct UnkSweepVoice *arg0, u8 *arg1) {
-    s32 pad[2];
-    u32 lo;
-    u32 hi;
-    u32 tmp;
-    s32 low;
-    s32 high;
+    u32 *cstep = (u32 *)arg1;
+    u8 k1;
+    u8 k2;
+    u8 t;
+    s16 i1;
+    s16 i2;
     u8 detune;
 
-    if (arg1[6] == 0) {
-        u32 word = *(u32 *)arg1;
-
-        lo = word >> 8;
-        hi = word >> 24;
-        if (hi < (u8)lo) {
-            u32 swap = lo;
-
-            lo = hi;
-            hi = swap;
+    if (!(u8)(cstep[1] >> 8)) {
+        k1 = cstep[0] >> 8;
+        k2 = cstep[0] >> 24;
+        if (k1 > k2) {
+            t = k1;
+            k1 = k2;
+            k2 = t;
         }
     } else {
-        high = arg0->unk54 + arg1[0];
-        low = arg0->unk54 - arg1[2];
-        if ((s16)low >= 0) {
-            if ((s16)low < 0x80) {
-                lo = low;
-            } else {
-                lo = 0x7F;
-            }
-        } else {
-            lo = 0;
-        }
-        if ((s16)high >= 0) {
-            if ((s16)high < 0x80) {
-                hi = high;
-            } else {
-                hi = 0x7F;
-            }
-        } else {
-            hi = 0;
-        }
+        i1 = arg0->unk54 - (u8)(cstep[0] >> 8);
+        i2 = arg0->unk54 + (u8)(cstep[0] >> 24);
+        k1 = i1 < 0 ? 0 : i1 > 127 ? 127 : i1;
+        k2 = i2 < 0 ? 0 : i2 > 127 ? 127 : i2;
     }
-    if (arg1[7] != 0) {
-        detune = (u32)inlinedRand() % 201 - 100;
+    if ((u8)cstep[1]) {
+        detune = (inlinedRand() % 201) - 100;
     } else {
-        detune = arg1[1];
+        detune = (u8)(cstep[0] >> 16);
     }
-    tmp = inlinedRand() % ((u8)hi - (u8)lo + 1);
-    *(u32 *)(arg1 + 4) = 0;
-    *(u32 *)arg1 = (detune << 16) | (((u8)lo + tmp) << 8) | 0x19;
-    soundMacroOpStartNoteAbsoluteSweep(arg0, arg1);
+    cstep[0] = ((u8)detune << 16) | 0x19 | ((k1 + (inlinedRand() % ((k2 - k1) + 1))) * 0x100);
+    cstep[1] = 0;
+    soundMacroOpStartNoteAbsoluteSweep((void *)arg0, (void *)cstep);
     return 0;
 }
-#endif
 
 s32 soundMacroSetFlagBitVibrato(struct UnkSoundMacroVoice *arg0) {
     arg0->unk24 |= 0x20000;
