@@ -1,11 +1,7 @@
 #include "common.h"
 
 #include "main/04030.h"
-/* 1D000.h declares these two as void; they return the vector length. */
-#define normalize_vector normalize_vector_hdr
 #include "main/1D000.h"
-#undef normalize_vector
-f32 normalize_vector(Vec3f);
 #include "main/3F160.h"
 #include "main/700B0.h"
 

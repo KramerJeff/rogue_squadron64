@@ -7,6 +7,7 @@
 #include "main/1EE30.h"
 #include "main/24570.h"
 #include "main/24D30.h"
+#include "main/1D000.h"
 
 // Interim BSS externs
 extern s32 D_main_bss_801143A0;
@@ -1015,7 +1016,6 @@ struct SceneLight {
 void transformVec3ByMat34(f32 (*)[3], f32 *, f32 *);
 void rotateVec3ByMat3x3(f32 (*)[3], f32 *, f32 *);
 f32 vec3Length(f32 *);
-void normalize_vector(f32 *);
 f32 cosf(f32);
 
 void transformLightByType(struct SceneLight *arg0, f32 (*arg1)[3]) {

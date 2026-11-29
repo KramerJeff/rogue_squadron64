@@ -1,12 +1,11 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/47220.h"
 
 extern s32 rand(void);
 extern void setNpcHealth(s32, void *, void *);
-extern void initActorMotionParams(s32, s32, s32, s32, f32);
 extern void setObjectDetailLevel(s32, s32);
-extern void initObjectAnimSubstruct(s32, s32, s32, s32, f32, void *, s32, f32, f32, f32);
-extern void setEffectIntensity(s32, s32);
 extern s32 D_main_bss_80137CE4;
 
 typedef struct {
@@ -69,15 +68,15 @@ void initNpcActorVariant(void *arg0) {
     probe->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
     rec = probe->rec;
     setNpcHealth(probe->obj, rec + 0x6C, rec);
-    initActorMotionParams(probe->obj, *(s32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA0), *(s32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA4), *(s32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA8), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xAC));
+    initActorMotionParams((struct UnkActorMotion *)probe->obj, *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA0), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA4), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA8), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xAC));
     setObjectDetailLevel(probe->obj, *(s32 *)(rec + 0x90));
-    initObjectAnimSubstruct(probe->obj, *(s32 *)(rec + 0xB0), *(s32 *)(rec + 0xB4), *(s32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), spawnProbeDroidGroundImpactEffect, 0, 10.0f, 15.0f, *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xC0));
-    setEffectIntensity(probe->obj, *(s32 *)(rec + 0xC4));
+    initObjectAnimSubstruct((u8 *)probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), spawnProbeDroidGroundImpactEffect, 0, 10.0f, 15.0f, *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xC0));
+    setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
 extern f32 *getObjectMeshTransformOrLocal(s32, u8 *);
 extern void vec3Cross(f32 *, f32 *, f32 *);
-extern void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 extern void generatePerpEmitDirectionWithJitter(s32, void *, s32);
 extern u8 tickProgressChannel(s32, void *, s32, f32 *);
 extern void triggerCueWithSlotEffect(s32, s32, void *, void *, s32, f32, f32);
@@ -272,7 +271,7 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 extern void *rs_malloc(u32, u16);
 
 extern void *walkMeshdef0List(char *);
-extern void composeEulerRotationXYZ(void *, s32, s32, s32);
+void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
 extern u16 popNpcSlotFromTail(u16, void *);
 extern void createAndInitObject(void *, s32, void *, void *, s32);
@@ -288,7 +287,6 @@ extern void releaseMeshAsset(void *);
 extern void func_mission_overlay_800AA6D0(void *, f32, void *);
 extern void func_mission_overlay_800EFDE0(s32, s32, s32, f32);
 extern u8 validateActorTargetLOS(s32);
-extern void applyToObjectSubstructByFlag(s32, f32, f32, s32);
 extern s32 findActiveNpcInSlotChain(u16, s32);
 extern void *getNpcContextField8(u16);
 extern void composeRandomRotationMatrix(void *, void *, f32, s32, s32, s32);
@@ -299,11 +297,12 @@ extern void spawnNpcType0xAFromTemplate(void *, f32);
 extern void spawnByteAnimDebrisDefault(void *);
 extern void distanceAndDopplerNpcHelper(void *, f32, f32);
 extern void spawnWaterSprayDebrisAndBurst(void *, f32, f32, f32, f32, f32);
-extern s32 isNpcWithinActiveReferenceRange(void *);
 extern void destroyNpcSlotByIndex(u16);
 extern void destroyObjectOwnedNpcSlot(s32);
 extern void walkDatTreeAndScaleLeafByFloat(void *, void *, f32);
-extern s32 selectMeshLodAndSubmitForRender(s32, void *, void *, s32, f32);
+struct UnkRenderCtx;
+struct D_main_bss_801394E8_type;
+s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, f32 (*)[3], f32, f32);
 extern void walkDatTreeAndVisitChildren(void *, void *, void *);
 extern void advanceNpcOnCurvedPath(s32, s32, void *, void *);
 extern s32 updateActive3DAudioSource(void *, void *, void *, u8);
@@ -314,7 +313,6 @@ extern void setObjectFlagBit4(void *);
 extern void slotDispatcherIter(u16, s32, void *);
 extern s32 getNpcCurrentHealth(s32);
 extern void extrapolateNpcPositionForCurrentMode(void *);
-extern s32 dealDamageToNpc(s32, u16);
 extern void buildRandomCameraFacingOrientation(s32, void *, f32, s32, s32, s32);
 extern void spawnOrientedNpc(s32, void *, void *, s32, f32, f32, f32, f32);
 extern void spawnRandomScaleEffectDefault(void *);
@@ -358,7 +356,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         probe->rec = arg2;
         probe->mesh = walkMeshdef0List("probe_droid");
         *(u8 **)(probe->mesh + 4) = D_mission_overlay_8010A600;
-        composeEulerRotationXYZ(probe, *(s32 *)(arg2 + 0x1C), *(s32 *)(arg2 + 0x20), *(s32 *)(arg2 + 0x24));
+        composeEulerRotationXYZ((f32 (*)[3])probe, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         probe->pos = *(ProbeVec3 *)(arg2 + 0x10);
         probe->vel.x = probe->vel.y = probe->vel.z = 0.0001f;
         probe->scale = *(f32 *)(arg2 + 0x28);
@@ -473,7 +471,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         common:
             func_mission_overlay_800EFDE0(probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
             if (validateActorTargetLOS(probe->obj)) {
-                applyToObjectSubstructByFlag(probe->obj, dt, 0.0f, 0);
+                applyToObjectSubstructByFlag((u8 *)probe->obj, dt, 0.0f, 0);
             }
             break;
         case 2:
@@ -524,7 +522,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
         }
-        if (isNpcWithinActiveReferenceRange(probe) != 0) {
+        if (isNpcWithinActiveReferenceRange((f32 *)probe) != 0) {
             probe->outCount = 0;
         } else {
             probe->outCount++;
@@ -542,7 +540,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         m4 = arg2; /* the separate copies of arg2 in cases 4 and 6 are needed to match */
         sp28.v = probe->pos;
         probe->pos.y += (probe->hopHeight - 0.5f) * -0.08f;
-        if (selectMeshLodAndSubmitForRender(*(s32 *)arg2, probe->mesh, probe, *(s32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
+        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)arg2, (struct D_main_bss_801394E8_type *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
             walkDatTreeAndVisitChildren(probe->tree, probe->mesh, arg2);
         }
         probe->pos = sp28.v;
@@ -608,7 +606,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         if (getNpcCurrentHealth(probe->obj) > 0) {
             extrapolateNpcPositionForCurrentMode(m);
             play3DSoundEvent(0, probe, &probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
-            if (dealDamageToNpc(probe->obj, *(u16 *)(m + 6)) <= 0) {
+            if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(m + 6)) <= 0) {
                 if (*(u8 **)(m + 8) != NULL) {
                     probe->vel.x = *(f32 *)(*(u8 **)(m + 8) + 0xC) * 1.5f;
                     probe->vel.y = *(f32 *)(*(u8 **)(m + 8) + 0x10) * 1.5f;

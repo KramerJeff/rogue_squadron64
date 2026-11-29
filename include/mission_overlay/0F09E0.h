@@ -12,4 +12,13 @@ f32  computeTurnVectorAndDistanceToTarget(Mat4x3, Vec3f, struct Struct3f*, f32*)
 void computeAnchorRelativePositionByDistanceRatio(Vec3f, Mat4x3, f32, Vec3f);
 s32  returnZero_800F3258(void);
 
+struct UnkNpcHealth;
+s32  dealDamageToNpc(struct UnkNpcHealth *, s32);
+struct UnkActorMotion;
+void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
+void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
+void applyToObjectSubstructByFlag(u8 *, f32, f32, s32);
+struct UnkEffectIntensity;
+s32  setEffectIntensity(struct UnkEffectIntensity *, f32);
+
 #endif

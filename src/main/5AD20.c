@@ -151,11 +151,11 @@ void loadSkyHorizonHob(struct SkyWalker *);
 void loadTopCloudsAsset(struct SkyWalker *);
 f32 getLevelConfigFloatA(void);
 f32 getLevelConfigFloatB(void);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(void *, f32);
-void composeRotationMatrixSlot1(void *, f32);
-void composeRotationMatrixSlot2(void *, f32);
+void composeRotationMatrixSlot0(f32 (*)[3], f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
+void composeRotationMatrixSlot2(f32 (*)[3], f32);
 void rotateVec3ByMat3x3(void *, f32 *, f32 *);
 void applyFlagsToMeshTreeOrList(void *, s32, s32, s32);
 void releaseMeshAsset(void *);
@@ -181,9 +181,9 @@ static inline void orientSkyBody(f32 *v, f32 *out, struct SkyLightDir *light, f3
     v[1] = -sqrtfAsm(v[0] * v[0] + v[2] * v[2]) / k;
     normalize_vector(v);
     initVec4TripletFromArgs(m, 18.0f, 18.0f, 18.0f);
-    composeRotationMatrixSlot0(m, r0);
-    composeRotationMatrixSlot2(m, r2);
-    composeRotationMatrixSlot1(m, r1);
+    composeRotationMatrixSlot0((f32 (*)[3])m, r0);
+    composeRotationMatrixSlot2((f32 (*)[3])m, r2);
+    composeRotationMatrixSlot1((f32 (*)[3])m, r1);
     rotateVec3ByMat3x3(m, v, out);
 }
 

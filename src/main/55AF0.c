@@ -5,6 +5,7 @@
 #include "main/55AF0.h"
 #include "main/64EA0.h"
 #include "main/02420.h"
+#include "main/1EE30.h"
 #include "main/04080.h"
 #include "main/08120.h"
 #include "main/bss_80130BD0.h"

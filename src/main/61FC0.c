@@ -1094,7 +1094,7 @@ u16 findCharEntryAltValueByKey(u16 arg0, u8 arg1) {
     return 0xFFFF;
 }
 
-u8 findCharEntryByteByKey(u16 arg0, u8 arg1) {
+s16 findCharEntryByteByKey(u16 arg0, u8 arg1) {
     s32 var_a2;
     u16 var_v1;
     struct someFontThing *temp_a0;

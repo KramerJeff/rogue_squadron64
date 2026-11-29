@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/1D000.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/6A6F0", collideSegmentAgainstObjectNodes);
 
@@ -16,7 +17,6 @@ struct SegmentSphereHit {
 
 f32 *intersectSegmentWithObjectSphere(u8 **, u8 *, f32 *, f32 *);
 s32 collideSegmentAgainstObjectNodes(u8 **, f32 *, f32 *, struct SegmentSphereHit *);
-void normalize_vector(f32 *);
 
 s32 findSegmentObjectSphereHit(u8 **obj, f32 *p, f32 *d, struct SegmentSphereHit *out) {
     f32 *s;

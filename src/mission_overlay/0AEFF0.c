@@ -12,6 +12,7 @@
 #include "main/98960.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0BF800.h"
+#include "main/6C310.h"
 
 // Interim BSS externs
 extern u32 D_mission_overlay_8010B740[];
@@ -367,7 +368,6 @@ struct UnkPlayerFlags184 {
     u8 pad186[0x11A];
 };
 s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
-s32 play3DSoundEvent(void *, f32 *, f32 *, f32, f32, s32, s32, s32, s32);
 extern u8 D_main_bss_80138058[];
 
 void playCutsceneObjectImpactSound(struct inner_player_struct *arg0) {
@@ -380,10 +380,10 @@ void playCutsceneObjectImpactSound(struct inner_player_struct *arg0) {
         switch (r) {
             case 0:
             default:
-                play3DSoundEvent(&arg0->unk208, &arg0->posX, &arg0->unk028, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
+                play3DSoundEvent((struct Unk3DAudioNode *)&arg0->unk208, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
                 break;
             case 1:
-                play3DSoundEvent(&arg0->unk208, &arg0->posX, &arg0->unk028, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
+                play3DSoundEvent((struct Unk3DAudioNode *)&arg0->unk208, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
                 break;
         }
     }
@@ -765,7 +765,6 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
 void integrateCraftVelocityAndCollide(struct inner_player_struct *, f32);
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *, u8);
 u8 stepObjectOrientationTowardTarget(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *);
-void spawnSplineWalkerCraft(f32 *, f32, f32, s16);
 void addScaledVec3ToVec3(Vec3f, Vec3f, f32, Vec3f);
 
 void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
@@ -812,9 +811,9 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
     switch (r) {
         case 1:
             if (hit == 0) {
-                play3DSoundEvent(NULL, &arg0->posX, &arg0->unk028, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, &arg0->posX, &arg0->unk028, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
                 if (isTerrainCellBlockedAtWorldXz(arg0->posX, arg0->posZ, D_main_bss_80138058) != 1) {
                     arg0->unk014 = 0.0f;
                     normalize_vector(&arg0->unk010);
@@ -830,9 +829,9 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
             break;
         case 2:
             if (hit == 0) {
-                play3DSoundEvent(NULL, &arg0->posX, &arg0->unk028, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, &arg0->posX, &arg0->unk028, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
                 if (isTerrainCellBlockedAtWorldXz(arg0->posX, arg0->posZ, D_main_bss_80138058) != 1) {
                     arg0->unk014 = 0.0f;
                     normalize_vector(&arg0->unk010);
@@ -1148,7 +1147,7 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
         return;
     }
     if (src != NULL) {
-        play3DSoundEvent(NULL, &arg0->posX, &arg0->unk028, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
+        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
         switch (arg0->unk0B4) {
             case 0:
             case 2:

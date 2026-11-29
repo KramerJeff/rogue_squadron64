@@ -2,127 +2,124 @@
 
 #include "level_objectives.h"
 
+#include "main/3F160.h"
 #include "main/65540.h"
 
-s32 slotDispatcherIter(u16, s32, void *);
-/* 3F160.c defines this as returning u16; the target does not truncate the result here */
-s32 spawnNpcOfType(void *, void *, u32, u8);
-u16 spawnNpcWithSubtype(void *, void *, u32, u8);
 
-void updateDestructionDebrisNpc();
-void npcTieVariantUpdate();
-void npcTurretUpdate();
-void npcProbeDriod();
-void npcAtAtUpdate();
-void npcAtStUpdate();
-void npcAtPtUpdate();
-void npcDebrisFieldUpdate();
-void npcShuttleUpdate();
-void npcTankDroidUpdate();
-void npcGroundTroopUpdate();
-void npcWingmanUpdate();
-void npcRadarDishUpdate();
-void npcGroundTransportUpdate();
-void craftMountedAnimationNpcHandler();
-void datItemActorNpcHandler();
-void npcTrainCarUpdate();
-void npcShieldUpdate();
-void func_mission_overlay_800E4070();
-void npcWaterCraftUpdate();
-void npcWordDevastatorUpdate();
-void tickCraftWithPhasedDestruction();
-void func_main_80077AF0();
-void npcPowerUpUpdate();
-void parseDatItemSubtypes1To5();
+s32 updateDestructionDebrisNpc();
+s32 npcTieVariantUpdate();
+s32 npcTurretUpdate();
+s32 npcProbeDriod();
+s32 npcAtAtUpdate();
+s32 npcAtStUpdate();
+s32 npcAtPtUpdate();
+s32 npcDebrisFieldUpdate();
+s32 npcShuttleUpdate();
+s32 npcTankDroidUpdate();
+s32 npcGroundTroopUpdate();
+s32 npcWingmanUpdate();
+s32 npcRadarDishUpdate();
+s32 npcGroundTransportUpdate();
+s32 craftMountedAnimationNpcHandler();
+s32 datItemActorNpcHandler();
+s32 npcTrainCarUpdate();
+s32 npcShieldUpdate();
+s32 func_mission_overlay_800E4070();
+s32 npcWaterCraftUpdate();
+s32 npcWordDevastatorUpdate();
+s32 tickCraftWithPhasedDestruction();
+s32 func_main_80077AF0();
+s32 npcPowerUpUpdate();
+s32 parseDatItemSubtypes1To5();
 
 INCLUDE_RODATA("asm/nonmatchings/main/65540", D_main_8003B830);
 
 INCLUDE_ASM("asm/nonmatchings/main/65540", load_dat_file_assets);
 
 u16 setupNpcUpdateFunctions(u8 *item) {
-    s32 slot;
+    u16 slot;
     u16 id;
     f32 dt;
 
     switch (*(u16 *)item) {
     case 20:
-        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
+        slot = spawnNpcOfType((npc_update)updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
         break;
     case 12: case 18: case 19: case 41: case 67:
-        slot = spawnNpcOfType(npcTieVariantUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
         break;
     case 13: case 30: case 40: case 65: case 66:
-        slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
+        slot = spawnNpcOfType((npc_update)npcTurretUpdate, item, 2, 0x50);
         break;
     case 14:
-        slot = spawnNpcOfType(npcProbeDriod, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcProbeDriod, item, 4, 0x55);
         break;
     case 15:
-        slot = spawnNpcOfType(npcAtAtUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcAtAtUpdate, item, 2, 0x55);
         break;
     case 31:
-        slot = spawnNpcOfType(npcAtStUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcAtStUpdate, item, 2, 0x55);
         break;
     case 71:
-        slot = spawnNpcOfType(npcAtPtUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcAtPtUpdate, item, 2, 0x55);
         break;
     case 33:
-        slot = spawnNpcOfType(npcDebrisFieldUpdate, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcDebrisFieldUpdate, item, 4, 0x55);
         break;
     case 36: case 44: case 72: case 77:
-        slot = spawnNpcOfType(npcShuttleUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcShuttleUpdate, item, 2, 0x55);
         break;
     case 37:
-        slot = spawnNpcOfType(npcTankDroidUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcTankDroidUpdate, item, 2, 0x55);
         break;
     case 59: case 60: case 61: case 80:
-        slot = spawnNpcOfType(npcGroundTroopUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcGroundTroopUpdate, item, 2, 0x55);
         break;
     case 39:
-        slot = spawnNpcOfType(npcWingmanUpdate, item, 2, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcWingmanUpdate, item, 2, 0x5A);
         break;
     case 42:
-        slot = spawnNpcOfType(npcRadarDishUpdate, item, 2, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcRadarDishUpdate, item, 2, 0x5A);
         break;
     case 43: case 45: case 46:
-        slot = spawnNpcOfType(npcGroundTransportUpdate, item, 2, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcGroundTransportUpdate, item, 2, 0x5A);
         break;
     case 16:
-        slot = spawnNpcOfType(craftMountedAnimationNpcHandler, item, 1, 0x64);
+        slot = spawnNpcOfType((npc_update)craftMountedAnimationNpcHandler, item, 1, 0x64);
         break;
     case 25:
-        slot = spawnNpcOfType(datItemActorNpcHandler, item, 1, 0x64);
+        slot = spawnNpcOfType((npc_update)datItemActorNpcHandler, item, 1, 0x64);
         break;
     case 47: case 48: case 49: case 52: case 53:
-        slot = spawnNpcOfType(npcTrainCarUpdate, item, 2, 0x64);
+        slot = spawnNpcOfType((npc_update)npcTrainCarUpdate, item, 2, 0x64);
         break;
     case 50:
-        slot = spawnNpcOfType(npcShieldUpdate, item, 4, 0x64);
+        slot = spawnNpcOfType((npc_update)npcShieldUpdate, item, 4, 0x64);
         break;
     case 51: case 54: case 68: case 75: case 79:
-        slot = spawnNpcOfType(func_mission_overlay_800E4070, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)func_mission_overlay_800E4070, item, 1, 0x28);
         break;
     case 62:
-        slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcWaterCraftUpdate, item, 4, 0x55);
         break;
     case 64:
-        slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcWaterCraftUpdate, item, 4, 0x5A);
         break;
     case 55:
-        slot = spawnNpcOfType(npcWordDevastatorUpdate, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcWordDevastatorUpdate, item, 4, 0x55);
         break;
     case 70:
-        slot = spawnNpcOfType(tickCraftWithPhasedDestruction, item, 2, 0x28);
+        slot = spawnNpcOfType((npc_update)tickCraftWithPhasedDestruction, item, 2, 0x28);
         break;
     case 74:
-        slot = spawnNpcOfType(func_main_80077AF0, item, 4, 0x64);
+        slot = spawnNpcOfType((npc_update)func_main_80077AF0, item, 4, 0x64);
         break;
     case 76:
-        slot = spawnNpcOfType(npcPowerUpUpdate, item, 1, 0x64);
+        slot = spawnNpcOfType((npc_update)npcPowerUpUpdate, item, 1, 0x64);
         break;
     case 81: case 82:
     default:
-        slot = spawnNpcOfType(parseDatItemSubtypes1To5, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)parseDatItemSubtypes1To5, item, 1, 0x28);
         break;
     }
     id = slot;
@@ -146,25 +143,25 @@ u16 spawnDatStructureNpcByType(u8 *item) {
         case 0x13:
         case 0x29:
         case 0x43:
-            slot = spawnNpcWithSubtype(npcTieVariantUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcTieVariantUpdate, item, 0x22, 0x55);
             break;
         case 0x24:
         case 0x2C:
         case 0x48:
         case 0x4D:
-            slot = spawnNpcWithSubtype(npcShuttleUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcShuttleUpdate, item, 0x22, 0x55);
             break;
         case 0x21:
-            slot = spawnNpcWithSubtype(npcDebrisFieldUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcDebrisFieldUpdate, item, 0x22, 0x55);
             break;
         case 0x1F:
-            slot = spawnNpcWithSubtype(npcAtStUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcAtStUpdate, item, 0x22, 0x55);
             break;
         case 0x3B:
         case 0x3C:
         case 0x3D:
         case 0x50:
-            slot = spawnNpcWithSubtype(npcGroundTroopUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcGroundTroopUpdate, item, 0x22, 0x55);
             break;
     }
     id = slot;

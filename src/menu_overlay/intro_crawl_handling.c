@@ -7,6 +7,7 @@
 #include "main/61FC0.h"
 #include "main/64EA0.h"
 #include "main/66FB0.h"
+#include "main/84830.h"
 #include "main/bss_80130BD0.h"
 #include "hob.h"
 
@@ -125,8 +126,6 @@ extern s32 D_menu_overlay_800D00A8;
 extern u8 D_menu_overlay_800D0020[];
 
 void playSimpleAudioCmd(u8, u16, u8);
-/* main/84830.h declares this without a parameter. */
-void syncMusyXIfActive(struct UnkModelViewerSndCfg *);
 s32 findAudioChannelById(s32);
 s32 playSongById(s32, s32, s32, s32);
 void play3DSoundEvent(void *, void *, void *, f32, f32, s32, s32, s32, s32);
@@ -141,6 +140,10 @@ static inline f32 *setModelViewerObjectTransformInline(f32 y) {
     return &D_menu_overlay_800CFFB0[0][0];
 }
 
+INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", runModelViewerSoundDemo);
+
+#if 0
+// NON_MATCHING: score 3 - the added NULL test after the loop (the target dereferences NULL when the craft count is 0)
 void runModelViewerSoundDemo(u8 craft) {
     f32 v1[4];
     f32 v2[4];
@@ -211,6 +214,12 @@ void runModelViewerSoundDemo(u8 craft) {
             break;
         }
     }
+    /* The original does not test this: with a craft count of zero it reads the matrix through the NULL m.
+     * The target (beqz at 800CAEC4 with m = 0 in the delay slot, branching to the reads at 800CB23C) has the same
+     * path. The counts in gPostIntroCrawlNumCraft are all non-zero. */
+    if (m == NULL) {
+        return;
+    }
     v1[0] = m[9];
     v1[1] = m[10];
     v1[2] = m[11];
@@ -222,6 +231,7 @@ void runModelViewerSoundDemo(u8 craft) {
     v3[2] = -m[7];
     register3DAudioListenerNode(D_menu_overlay_800D0020, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
+#endif
 
 extern f32 D_menu_overlay_800CD508;
 extern struct Struct3f D_menu_overlay_800D0010;

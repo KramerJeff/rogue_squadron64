@@ -6,6 +6,7 @@
 #include "main/192E0.h"
 #include "main/1D000.h"
 #include "main/5A750.h"
+#include "mission_overlay/0F09E0.h"
 
 typedef struct {
     u8 pad0[0x38];
@@ -38,8 +39,6 @@ void triggerCueWithSlotEffect(s32, s32, AttachMtx *, void *, s32, f32, f32);
 void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 void setNpcHealth(s32, void *, void *);
 void setObjectDetailLevel(s32, s32);
-void initActorMotionParams(s32, f32, f32, f32, f32);
-void initObjectAnimSubstruct(s32, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 s32 playAttachmentCueNoTexture(void *arg0);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E7DD0", transformCraftAnchorsApplySubFx3);
@@ -178,8 +177,8 @@ void applyCraftAnimDetailParamsB(void *arg0) {
     setNpcHealth(*(s32 *)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
     setObjectDetailLevel(*(s32 *)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xA0));
     if (*(s16 *)(npc + 0x60) == 0) {
-        initActorMotionParams(*(s32 *)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[D_main_bss_80137CE4]);
-        initObjectAnimSubstruct(*(s32 *)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, playAttachmentCueNoTexture, 0, 10.0f, 15.0f, 0.0f);
+        initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[D_main_bss_80137CE4]);
+        initObjectAnimSubstruct((u8 *)*(s32 *)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, playAttachmentCueNoTexture, 0, 10.0f, 15.0f, 0.0f);
     }
 }
 

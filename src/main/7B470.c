@@ -12,6 +12,7 @@
 #include "main/5A750.h"
 #include "main/64EA0.h"
 #include "main/bss_80139020.h"
+#include "main/61290.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -163,7 +164,6 @@ extern void *D_main_bss_8013A970;
 
 u8 *walkMeshdef0List(s32);
 void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
-void spawnRandomScaleColoredEffectFromCaller(void *, f32, f32, void *);
 s32 checkAndReturnByteFlagAsU8(void *, void *, void *, f32);
 void transformMeshVerticesForNpc(void *);
 

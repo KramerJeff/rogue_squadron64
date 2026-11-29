@@ -835,7 +835,6 @@ struct CutsceneSceneNode {
 };
 
 extern void *D_cinematic_overlay_800B09C4;
-u8 transformVec3ToNpcLocalWithScale(void *, void *, void *, f32, f32 *);
 void advanceNpcOnCurvedPath(void *, void *, void *, void *);
 void seekAllModelAnimChannelsInSlotToTime(u32, f32);
 void parseModelAnimType2Entry(u32);

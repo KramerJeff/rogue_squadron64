@@ -6,11 +6,7 @@
 #include "main/192E0.h"
 #include "main/55AF0.h"
 #include "main/bss_80130BD0.h"
-/* getTextureAttrBySlot returns u16, but this file calls it as returning s32. */
-#define getTextureAttrBySlot getTextureAttrBySlot_hdr
 #include "main/1EE30.h"
-#undef getTextureAttrBySlot
-s32 getTextureAttrBySlot(u16);
 
 /* Same layout as struct TextureDescriptor in main/1EE30.c. */
 struct UnkPoolTexDesc {
@@ -177,7 +173,7 @@ void resetTextureAnimSlots(void) {
 s32 registerTextureAnimSlot(char *arg0, s8 arg1, s8 arg2, f32 arg3, u16 arg4) {
     f32 v;
     u16 tex;
-    s32 attr;
+    u16 attr;
     struct UnkTextureAnimSlot *s;
     s32 i;
 
@@ -192,7 +188,7 @@ s32 registerTextureAnimSlot(char *arg0, s8 arg1, s8 arg2, f32 arg3, u16 arg4) {
             continue;
         }
         attr = getTextureAttrBySlot(tex);
-        if ((attr & 0xFFFF) != 0xFFFF) {
+        if (attr != 0xFFFF) {
             v = arg3 * 256.0f;
             s->unk0 = attr;
             s->unk2 = arg1;

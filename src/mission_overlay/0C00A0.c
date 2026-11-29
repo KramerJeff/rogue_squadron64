@@ -46,7 +46,6 @@ extern Emitter3DDesc D_mission_overlay_80109B00[];
 extern s32 D_main_bss_80130B58[];
 extern u16 D_main_bss_80137F3C;
 extern u16 D_main_bss_80139598;
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
 s32 updateActive3DAudioSource(void *, void *, void *, u8);
 s32 mostlyMusyxFlagGatedHelper(void *);
 
@@ -82,7 +81,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, Em
         } else {
             vol = 0x78;
         }
-        play3DSoundEvent((s32)c->source, t, &t->x, d->f8, d->f4, 0xF, vol, d->b3, d->b2);
+        play3DSoundEvent((struct Unk3DAudioNode *)c->source, (struct Unk3DVecCopy *)t, (struct Unk3DVecCopy *)&t->x, d->f8, d->f4, 0xF, vol, d->b3, d->b2);
         popNpcSlotFromTail(D_main_bss_80139598, npc);
         return 1;
     case 2:

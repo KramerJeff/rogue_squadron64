@@ -25,7 +25,7 @@ extern u8 D_main_bss_80138058[];
 HmNode *lookupHmtMaterialByName(void *, s32, void *);
 void zmemcpy(u8 *, u8 *, u32);
 void mat3x4Multiply(f32 *, f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
 f32 vec3NormalizeInto(f32 *, f32 *);
 void quatFromAxisAngle(f32 *, f32 *, f32);
@@ -33,7 +33,7 @@ void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 void addVec3At0x24(void *, f32, f32, f32);
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
+u8 transformVec3ToNpcLocalWithScale(void *, void *, void *, f32, f32 *);
 
 // d is the effect state block (npc->unk04); HF reads a float field of it by offset.
 #define HF(o) (*(f32 *)(d + (o)))
@@ -111,7 +111,7 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         if (HF(0x80) == z && HF(0x88) == z) {
             HF(0x80) = one;
         }
-        normalize_vector(d + 0x80);
+        normalize_vector((f32 *)(d + 0x80));
         HF(0x8C) = *(f32 *)(arg + 0x2C);
         HF(0x38) = *(f32 *)(arg + 0x14);
         HF(0x40) = *(f32 *)(arg + 0x18);
@@ -224,7 +224,7 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
                     if (n80 == z2 && c2c == z2) {
                         HF(0x80) = 1.0f;
                     }
-                    normalize_vector(d + 0x80);
+                    normalize_vector((f32 *)(d + 0x80));
                     HF(0x8C) = HF(0x8C) * HF(0x3C);
                 }
             }
@@ -359,7 +359,6 @@ u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMe
 }
 
 void buildRotationMatrixSlot0(f32 (*)[3], f32);
-void composeRotationMatrixSlot1(f32 (*)[3], f32);
 s16 rand(void);
 
 void setRandomFacingDirection(f32 *arg0, s16 arg1) {

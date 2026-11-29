@@ -6,6 +6,7 @@
 #include "main/5D220.h"
 #include "main/3F160.h"
 #include "PR/os.h"
+#include "main/1D000.h"
 
 u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
@@ -91,7 +92,6 @@ void transformMeshPartIntoWorld(u32, f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
 f32 constMinusSinfApprox(f32);
 f32 vec3Length(f32 *);
-void normalize_vector(f32 *);
 f32 vec3Dot(f32 *, f32 *);
 void quatFromAxisAngleSafe(f32 *, f32 *, f32);
 void rotateVec3ByQuat(f32 *, f32 *, f32 *);
@@ -317,7 +317,6 @@ void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 s32 isTerrainCellBlockedAtWorldXz(f32, f32, void *);
 void spawnWaterSprayDebrisAndBurst(f32 *, f32, f32, f32, f32, f32);
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 u16 popNpcSlotFromTail(u16, struct D_80130BB8_type *);
 void destroyNpcSlotByIndex(u16);
 void *rs_malloc(u32, u16);

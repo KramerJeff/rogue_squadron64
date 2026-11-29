@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
 
 typedef struct {
     f32 x, y, z;
@@ -27,14 +28,14 @@ struct CraftTemplate {
     u8 pad94[0xA4 - 0x94];
     s32 unkA4;
     u8 padA8[0xE4 - 0xA8];
-    s32 unkE4;
-    s32 unkE8;
-    s32 unkEC;
+    f32 unkE4;
+    f32 unkE8;
+    f32 unkEC;
     f32 unkF0;
     u8 padF4[0x108 - 0xF4];
-    s32 unk108;
-    s32 unk10C;
-    s32 unk110;
+    f32 unk108;
+    f32 unk10C;
+    f32 unk110;
     f32 unk114;
     u8 pad118[0x128 - 0x118];
     s32 unk128;
@@ -145,9 +146,7 @@ extern s32 D_mission_overlay_8010C0B0;
 extern s32 D_mission_overlay_8010C0B4;
 s32 setNpcHealth(void *, s32 *, struct CraftTemplate *);
 void setObjectDetailLevel(void *, s32);
-void initActorMotionParams(void *, s32, s32, s32, f32);
-void initObjectAnimSubstruct(void *, s32, s32, s32, f32, void *, s32, f32, f32, s32);
-void initAnimSubstructFromParams(void *, s32, s32, s32, f32, void *, f32, f32, s32);
+void initAnimSubstructFromParams(void *, f32, f32, f32, f32, void *, f32, f32, f32);
 s32 playAttachmentMaterialSoundVariantA(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentMaterialSoundVariantB(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0);
@@ -181,12 +180,12 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
     case 0:
         i = D_main_bss_80137CE4;
         state->unk8 = ((f32 *)(i + (s32 *)actor->unk34))[0xD8 / 4];
-        initActorMotionParams(actor->unk38, (i + (s32 *)actor->unk34)[0xD0 / 4], (i + (s32 *)actor->unk34)[0xD4 / 4],
-                              (i + (s32 *)actor->unk34)[0xDC / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xE0 / 4]);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
+        initActorMotionParams((struct UnkActorMotion *)actor->unk38, (i + (f32 *)actor->unk34)[0xD0 / 4], (i + (f32 *)actor->unk34)[0xD4 / 4],
+                              (i + (f32 *)actor->unk34)[0xDC / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xE0 / 4]);
+        initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playAttachmentMaterialSoundVariantA, 0, D_mission_overlay_8010ABA0[actor->unkB2].val[0],
                                 15.0f, 0);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
+        initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playAttachmentMaterialSoundVariantB, 1, D_mission_overlay_8010ABA0[actor->unkB2].val[1],
                                 15.0f, 0);
         initAnimSubstructFromParams(state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
@@ -199,12 +198,12 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
     case 1:
         i = D_main_bss_80137CE4;
         state->unk8 = ((f32 *)(i + (s32 *)actor->unk34))[0xD8 / 4];
-        initActorMotionParams(actor->unk38, (i + (s32 *)actor->unk34)[0xD0 / 4], (i + (s32 *)actor->unk34)[0xD4 / 4],
-                              (i + (s32 *)actor->unk34)[0xDC / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xE0 / 4]);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
+        initActorMotionParams((struct UnkActorMotion *)actor->unk38, (i + (f32 *)actor->unk34)[0xD0 / 4], (i + (f32 *)actor->unk34)[0xD4 / 4],
+                              (i + (f32 *)actor->unk34)[0xDC / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xE0 / 4]);
+        initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playDualTextureAttachmentCueMode0, 0, D_mission_overlay_8010ABA0[actor->unkB2].val[0],
                                 15.0f, 0);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
+        initObjectAnimSubstruct((u8 *)actor->unk38, tmpl->unkE4, tmpl->unkE8, tmpl->unkEC, tmpl->unkF0,
                                 playDualTextureAttachmentCueMode1, kind, D_mission_overlay_8010ABA0[actor->unkB2].val[1],
                                 15.0f, 0);
         initAnimSubstructFromParams(state->unkB4, tmpl->unk108, tmpl->unk10C, tmpl->unk110, tmpl->unk114,
@@ -386,11 +385,10 @@ extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 u8 isPendingChildNpcActive(void *);
 void buildRotationMatrixSlot0(AttMat *, f32);
-void composeRotationMatrixSlot1(AttMat *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void transformVec3ByMat34(AttMat *, f32 *, f32 *);
 s32 evaluateTargetTrackingVisibility(void *, s32, s32);
 s32 validateActorTargetLOS(void *);
-void applyToObjectSubstructByFlag(void *, f32, f32, s32);
 void tickObjectAnimSubstruct(void *, void *, f32, f32);
 void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
 void setPoolEntryPhase(u16, s32);
@@ -422,7 +420,7 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             vis = 0;
             saved = *(AttMat *)actor;
             buildRotationMatrixSlot0(&mtx, actor->unk98[i]);
-            composeRotationMatrixSlot1(&mtx, actor->unk8C[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])&mtx, actor->unk8C[i]);
             transformVec3ByMat34(&mtx, saved.m[1], &actor->unkC.x);
             transformVec3ByMat34(&mtx, saved.m[2], ((AttMat *)actor)->m[2]);
             switch (actor->unkB2) {
@@ -455,10 +453,10 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             if (vis == 1) {
                 switch (i) {
                 case 0:
-                    applyToObjectSubstructByFlag(actor->unk38, dt, 0, 0);
+                    applyToObjectSubstructByFlag((u8 *)actor->unk38, dt, 0, 0);
                     break;
                 case 1:
-                    applyToObjectSubstructByFlag(actor->unk38, dt, 0, 1);
+                    applyToObjectSubstructByFlag((u8 *)actor->unk38, dt, 0, 1);
                     break;
                 case 2:
                     tickObjectAnimSubstruct(actor->unk38, state->unkB4, dt, 0.0f);
@@ -477,9 +475,9 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             }
             if (state->unkB3 == 0) {
                 state->unkB3 = 1;
-                ((void (*)(void *, f32, s32, s32, f32))initActorMotionParams)(actor->unk38, 180.0f, (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0xD4 / 4],
-                                      (D_main_bss_80137CE4 + (s32 *)actor->unk34)[0xDC / 4],
-                                      ((f32 *)(D_main_bss_80137CE4 + (s32 *)actor->unk34))[0xE0 / 4]);
+                initActorMotionParams((struct UnkActorMotion *)actor->unk38, 180.0f, (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xD4 / 4],
+                                      (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4],
+                                      (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xE0 / 4]);
                 setPoolEntryPhaseAndMarkActive(actor->unkC8, 5000.0f, 0);
                 actor->unkC7 = 0;
             }
@@ -513,7 +511,7 @@ void mat3x3InverseInto(AttMat *, AttMat *);
 u8 computeActorAnchorDeltaAfterLOS(void *);
 f32 *getObjectMeshTransformOrLocal(void *, u8 *);
 void vec3NormalizeInto(f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void buildRotationMatrixSlot1(AttMat *, f32);
 void play3DSoundEventVariant(u8 *, struct AttachActor *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 void factor5RemoveListNode(u8 *);
@@ -587,7 +585,7 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
             local.z += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].z * actor->unk88;
             vec3NormalizeInto(&dir.x, &local.x);
             buildRotationMatrixSlot0(&m, actor->unk98[i]);
-            composeRotationMatrixSlot1(&m, actor->unk8C[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])&m, actor->unk8C[i]);
             transformVec3ByMat34(&m, &D_mission_overlay_8010AB08.x, &local.x);
             angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
             if (angle > 0.001f) {
@@ -629,7 +627,7 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
             }
         } else {
             buildRotationMatrixSlot0(&m2, actor->unk98[i]);
-            composeRotationMatrixSlot1(&m2, actor->unk8C[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])&m2, actor->unk8C[i]);
             transformVec3ByMat34(&m2, &D_mission_overlay_8010AB08.x, quat);
             angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, quat)) * 57.29578f;
             if (angle > 0.001f) {
@@ -731,7 +729,7 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
             local.z += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].z * actor->unk88;
             vec3NormalizeInto(&dir.x, &local.x);
             buildRotationMatrixSlot0(&m, actor->unk98[i] + D_mission_overlay_8010AC90[actor->unkB2].unk48[i]);
-            composeRotationMatrixSlot1(&m, actor->unk8C[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])&m, actor->unk8C[i]);
             transformVec3ByMat34(&m, &D_mission_overlay_8010AB08.x, &local.x);
             angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
             if (angle > 0.001f) {
@@ -814,7 +812,7 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
             f32 quat2[4];
 
             buildRotationMatrixSlot0(&m2, actor->unk98[i]);
-            composeRotationMatrixSlot1(&m2, actor->unk8C[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])&m2, actor->unk8C[i]);
             transformVec3ByMat34(&m2, &D_mission_overlay_8010AB08.x, &tvec.x);
             angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, &tvec.x)) * 57.29578f;
             if (angle > 0.001f) {
@@ -969,9 +967,9 @@ struct DebrisBone {
 s32 getNpcCurrentHealth(void *);
 void clearVec4QuadStruct(AttMat *);
 void addVec3At0x24(AttMat *, f32, f32, f32);
-void applyScaleToMat3x4(AttMat *, f32, f32, f32);
+void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
 void composeQuatToMat3x4(AttMat *, void *);
-void composeRotationMatrixSlot0(AttMat *, f32);
+void composeRotationMatrixSlot0(f32 (*)[3], f32);
 
 static inline void debrisBoneBegin(AttMat *m, struct DebrisBone *bone) {
     clearVec4QuadStruct(m);
@@ -979,7 +977,7 @@ static inline void debrisBoneBegin(AttMat *m, struct DebrisBone *bone) {
         addVec3At0x24(m, -bone->pivot[0], -bone->pivot[1], -bone->pivot[2]);
     }
     if (bone->flags & 2) {
-        applyScaleToMat3x4(m, bone->scale[0], bone->scale[1], bone->scale[2]);
+        applyScaleToMat3x4((f32 (*)[3])m, bone->scale[0], bone->scale[1], bone->scale[2]);
     }
     if (bone->flags & 4) {
         composeQuatToMat3x4(m, bone->quat);
@@ -1009,7 +1007,7 @@ void buildDebrisTransformStack(struct AttachActor *actor) {
                 m = (AttMat *)((u8 *)actor->unk3C[i] + 0x1C);
                 bone = actor->unk60[i];
                 debrisBoneBegin(m, bone);
-                composeRotationMatrixSlot1(m, actor->unk8C[i]);
+                composeRotationMatrixSlot1((f32 (*)[3])m, actor->unk8C[i]);
                 debrisBoneEnd(m, bone);
             }
             if (actor->unk48[i] != NULL) {
@@ -1020,7 +1018,7 @@ void buildDebrisTransformStack(struct AttachActor *actor) {
                     addVec3At0x24(m, 0.0f, 0.0f,
                                   -state->unk1C[i] * D_mission_overlay_8010AC90[actor->unkB2].unk84[i]);
                 }
-                composeRotationMatrixSlot0(m, actor->unk98[i]);
+                composeRotationMatrixSlot0((f32 (*)[3])m, actor->unk98[i]);
                 debrisBoneEnd(m, bone);
             }
             if (actor->unk54[i] != NULL) {

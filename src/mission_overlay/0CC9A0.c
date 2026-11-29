@@ -1,6 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
+#include "main/6C310.h"
 
 struct UnkHmtTex30 {
     f32 pos[3];
@@ -86,12 +87,12 @@ struct UnkSpawnTemplate {
     f32 unkB8[1];
     s32 unkBC[1];
     f32 unkC0[1];
-    s32 unkC4;
-    s32 unkC8;
-    s32 unkCC;
+    f32 unkC4;
+    f32 unkC8;
+    f32 unkCC;
     f32 unkD0;
     u8 padD4[4];
-    s32 unkD8;
+    f32 unkD8;
 };
 
 struct UnkSpawnActor {
@@ -114,9 +115,11 @@ struct UnkSpawnOwner {
 extern s32 D_main_bss_80137CE4;
 s32 setNpcHealth(void *, s32 *, struct UnkSpawnTemplate *);
 void setObjectDetailLevel(void *, s32);
-void initActorMotionParams(void *, s32, s32, s32, f32);
-void initObjectAnimSubstruct(void *, s32, s32, s32, f32, void *, s32, f32, f32, s32);
-void setEffectIntensity(void *, s32);
+struct UnkActorMotion;
+void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
+void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
+struct UnkEffectIntensity;
+s32 setEffectIntensity(struct UnkEffectIntensity *, f32);
 s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1);
 
 void initActorFromSpawnTemplate(struct UnkSpawnOwner *arg0) {
@@ -133,8 +136,8 @@ void initActorFromSpawnTemplate(struct UnkSpawnOwner *arg0) {
             actor->unkE6 = 0;
             i = D_main_bss_80137CE4;
             actor->unkF8 = ((struct UnkSpawnTemplate *)(i + (s32 *)actor->unk34))->unkB8[0] * 3.0f;
-            initActorMotionParams(actor->unk38, (i + (s32 *)tmpl)[0x2C], (i + (s32 *)tmpl)[0x2D],
-                                  (i + (s32 *)tmpl)[0x2F], ((f32 *)(i + (s32 *)tmpl))[0x30]);
+            initActorMotionParams(actor->unk38, (i + (f32 *)tmpl)[0x2C], (i + (f32 *)tmpl)[0x2D],
+                                  (i + (f32 *)tmpl)[0x2F], (i + (f32 *)tmpl)[0x30]);
             initObjectAnimSubstruct(actor->unk38, tmpl->unkC4, tmpl->unkC8, tmpl->unkCC, tmpl->unkD0,
                                     tickActorTexturedSoundEffect, 0, 10.0f, 15.0f, 0);
             setEffectIntensity(actor->unk38, tmpl->unkD8);
@@ -256,12 +259,12 @@ void mat3x3InverseInto(f32 *, f32 *);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
 void vec3NormalizeInto(f32 *, f32 *);
 void buildRotationMatrixSlot0(f32 *, f32);
-void composeRotationMatrixSlot1(f32 *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void buildRotationMatrixSlot1(f32 *, f32);
 f32 vec3Dot(f32 *, f32 *);
 f32 constMinusSinfApprox(f32);
 void vec3Cross(f32 *, f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void quatFromAxisAngle(f32 *, f32 *, f32);
 void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 s32 factor5RemoveListNode(void *);
@@ -299,7 +302,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
         from.z += a->unk54 * -33.5938f;
         vec3NormalizeInto(AAV(to), AAV(from));
         buildRotationMatrixSlot0(mtx, a->unk5C);
-        composeRotationMatrixSlot1(mtx, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])mtx, a->unk58);
         transformVec3ByMat34(mtx, AAV(D_mission_overlay_8010A618), AAV(from));
         ang = constMinusSinfApprox(vec3Dot(AAV(from), AAV(to))) * 57.29578f;
         if (ang > 0.001f) {
@@ -366,7 +369,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
         struct AtAtVec3 af;
 
         buildRotationMatrixSlot0(m2, a->unk5C);
-        composeRotationMatrixSlot1(m2, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])m2, a->unk58);
         transformVec3ByMat34(m2, AAV(D_mission_overlay_8010A618), AAV(from2));
         ang = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(from2))) * 57.29578f;
         if (ang > 0.001f) {
@@ -528,7 +531,6 @@ void spawnDestructionEffectBurst(void *, s32, f32, f32, f32, f32);
 void composeRandomRotationMatrix(struct AtAtVec3 *, struct AtAtVec3 *, f32, s32, s32, s32);
 void scaleVec3ByRandomRange(struct AtAtVec3 *, f32, f32);
 void spawnDebris1Npc(struct AtAtVec3 *, struct AtAtVec3 *, f32, f32, f32);
-void spawnSplineWalkerCraft(void *, f32, f32, s16);
 void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
     struct AtAtVec3 at;
     struct AtAtVec3 dir;

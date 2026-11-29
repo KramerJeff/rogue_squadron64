@@ -126,8 +126,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
     if (D_main_bss_80139010->textId == 0xFFFF) {
         return;
     }
-    /* the target passes the text id, which getVoiceTxtStringPtr (header: no arguments) does not read */
-    str = (u8 *)((char *(*)(u16))getVoiceTxtStringPtr)(D_main_bss_80139010->textId);
+    str = (u8 *)getVoiceTxtStringPtr(D_main_bss_80139010->textId);
     if (str == NULL) {
         return;
     }

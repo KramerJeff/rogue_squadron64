@@ -10,3 +10,7 @@ Matched `triggerFalconEngineEffect` (92), `spawnFalconEngineParticles` (138), `p
 - `triggerFalconEngineEffect` needs the cue-name table address in its own local before adding the index.
 - Pad input uses `D_main_bss_80130B88[].button`; key masks use `union ControllerSettings` (`fire_blasters`, `(u8)fire_secondary`, `fire_mode`).
 - Not tried: the tier B and C functions. The `integrateFalconFlightPhysics` draft is unchanged.
+
+## Legitimacy fixes
+
+Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.

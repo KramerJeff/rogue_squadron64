@@ -1,6 +1,9 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/6C310.h"
+#include "mission_overlay/0F3E90.h"
 
 struct PhasedDatItem;
 struct PhasedCurveCtx;
@@ -39,7 +42,6 @@ extern void spawnNpcType0xAFromTemplate(void *, f32);
 extern void composeRandomRotationMatrix(struct Struct3f *, struct Struct3f *, f32, s32, s32, s32);
 extern void scaleVec3ByRandomRange(struct Struct3f *, f32, f32);
 extern void spawnDebris1Npc(struct Struct3f *, struct Struct3f *, f32, f32, f32);
-extern void spawnSplineWalkerCraft(void *, f32, f32, s32);
 extern void gameStateByteGatedNpcHelper(s32, struct Struct3f *, s32, f32, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -157,8 +159,8 @@ struct PhasedDatItem {
     u8 pad94[0x98 - 0x94];
     f32 f98;
     f32 f9C;
-    s32 fA0;
-    s32 fA4;
+    f32 fA0;
+    f32 fA4;
     f32 fA8;
     s32 craft;
     s32 fB0;
@@ -195,31 +197,36 @@ typedef struct {
     u16 h6;
 } PhasedHitMessage;
 typedef struct {
-    s32 f0;
-    s32 f4;
-    u8 b8;
-    u8 b9;
-    u8 bA;
-    u8 padB;
-    s32 fC;
+    union {
+        s32 i;
+        f32 f;
+    } f0, f4;
+    union {
+        struct {
+            u8 b8;
+            u8 b9;
+            u8 bA;
+            u8 padB;
+        } b;
+        f32 f; /* subtype 5 */
+    } w8;
+    f32 fC;
     u8 b10;
     u8 pad11[7];
     u8 b18;
 } PhasedScriptMessage;
 extern u16 D_main_bss_80139560[];
 void *walkMeshdef0List(s32);
-void composeEulerRotationXYZ(void *, f32, f32, f32);
+void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(void *, f32);
-void composeRotationMatrixSlot1(void *, f32);
-void composeRotationMatrixSlot2(void *, f32);
+void composeRotationMatrixSlot0(f32 (*)[3], f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
+void composeRotationMatrixSlot2(f32 (*)[3], f32);
 void addVec3At0x24(void *, f32, f32, f32);
 u16 popNpcSlotFromTail(u16, void *);
 void createAndInitObject(u8 **, s32, void *, void (*)(struct UnkChildNpcOwner *), s32);
 void *getLevelDatItemByName(u8 *);
-void initActorAsType1(void *, void *, f32, s32, f32, f32, s32);
 void updateObjectFlags110(void *, s32, s32);
-void setType1ActorField40(void *, s32);
 void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
 struct PhasedCurveCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
@@ -235,20 +242,17 @@ void mat34CrossRowsAndCopyPos(void *, void *, f32);
 f32 sinf(f32);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
 void destroyNpcSlotByIndex(u16);
-s32 isNpcWithinActiveReferenceRange(void *);
+s32 isNpcWithinActiveReferenceRange(f32 *);
 void destroyObjectOwnedNpcSlot(void *);
 void updateActive3DAudioSource(void *, void *, f32 *, u8);
 void addNpcToVisibilityBucket(s32, void *, void *, f32);
 void advanceNpcOnCurvedPath(s32, s32, void *, struct PhasedCurveCtx *);
 void extrapolateNpcPositionForCurrentMode(void *);
-s32 dealDamageToNpc(void *, u16);
 void unregisterAndFreeNpcSlot(u16, void *);
 void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
 void tallyMidDetailObject(void *);
 void clearPendingChildNpc(void *);
 void setObjectFlagBit4(void *);
-void setType1ActorParams(void *, s32, u8, u8, u8, s32);
-void updateType1AnimRamp(void *, s32, s32, s32, u8);
 void dispatchSlotAction5IfActive(void *, void *);
 void setObjectDetailLevel(void *, s32);
 extern PhasedCurveParams D_mission_overlay_8010B0D0[];
@@ -275,13 +279,13 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         o->pos.x = it->pos[0];
         o->pos.y = it->pos[1];
         o->pos.z = it->pos[2];
-        composeEulerRotationXYZ(o, it->ang[0], it->ang[1], it->ang[2]);
+        composeEulerRotationXYZ((f32 (*)[3])o, it->ang[0], it->ang[1], it->ang[2]);
         o->unk24.x = o->unk24.y = o->unk24.z = 0.0f;
         o->speed = it->scale[0];
         initVec4TripletFromArgs(o->mesh + 0x28, it->scale[0], it->scale[1], it->scale[2]);
-        composeRotationMatrixSlot0(o->mesh + 0x28, it->ang[0]);
-        composeRotationMatrixSlot1(o->mesh + 0x28, it->ang[1]);
-        composeRotationMatrixSlot2(o->mesh + 0x28, it->ang[2]);
+        composeRotationMatrixSlot0((f32 (*)[3])(o->mesh + 0x28), it->ang[0]);
+        composeRotationMatrixSlot1((f32 (*)[3])(o->mesh + 0x28), it->ang[1]);
+        composeRotationMatrixSlot2((f32 (*)[3])(o->mesh + 0x28), it->ang[2]);
         addVec3At0x24(o->mesh + 0x28, o->pos.x, o->pos.y, o->pos.z);
         o->radius = *(f32 *)(*(u8 **)o->mesh + 0x44) * o->speed;
         npc->f8 = o;
@@ -301,14 +305,14 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         o->soundActive = 0;
         name = (u8 *)(it->nameOff + (s32)it);
         if (*name != '-') {
-            initActorAsType1(o->actor, getLevelDatItemByName(name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
+            initActorAsType1((struct UnkType1Actor *)o->actor, getLevelDatItemByName(name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
             switch (o->phase) {
             case 0:
             case 1:
             case 3:
             case 4:
                 updateObjectFlags110(o->actor, 0x14, 0);
-                setType1ActorField40(o->actor, o->item->fA4);
+                setType1ActorField40((struct UnkType1Actor *)o->actor, o->item->fA4);
                 break;
             }
             switch (o->phase) {
@@ -405,7 +409,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
             destroyNpcSlotByIndex(npc->h16);
             return 1;
         }
-        if (o->item->f88 == 0 || isNpcWithinActiveReferenceRange(o)) {
+        if (o->item->f88 == 0 || isNpcWithinActiveReferenceRange((f32 *)o)) {
             o->outOfRangeTicks = 0;
         } else if (++o->outOfRangeTicks > 0x14) {
             destroyNpcSlotByIndex(npc->h16);
@@ -439,7 +443,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
                 play3DSoundEvent(0, o, (f32 *)&o->unk24, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             }
-            if (dealDamageToNpc(o->actor, hit->h6) <= 0) {
+            if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->h6) <= 0) {
                 o->state = 2;
                 unregisterAndFreeNpcSlot(o->slot58, npc);
                 if (o->slot5E != 0xFFFF) {
@@ -463,24 +467,24 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         msg = arg;
         switch (msg->b18) {
         case 1:
-            setType1ActorParams(o->actor, msg->f0, msg->b9, msg->bA, msg->b8, msg->f4);
+            setType1ActorParams((struct UnkType1Actor *)o->actor, msg->f0.f, msg->w8.b.b9, msg->w8.b.bA, msg->w8.b.b8, msg->f4.i);
             return 1;
         case 5:
-            updateType1AnimRamp(o->actor, msg->f4, *(s32 *)&msg->b8, msg->fC, msg->b10);
+            updateType1AnimRamp((struct UnkType1Actor *)o->actor, msg->f4.f, msg->w8.f, msg->fC, msg->b10);
             return 1;
         case 8:
             if (getNpcCurrentHealth(o->actor) > 0) {
                 unregisterAndFreeNpcSlot(o->slot5A, npc);
-                o->slot5A = popNpcSlotFromTail(D_main_bss_80139560[msg->f0 == 1 ? 0x17 : 0x16], npc);
+                o->slot5A = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 0x17 : 0x16], npc);
                 unregisterAndFreeNpcSlot(o->slot5C, npc);
-                o->slot5C = popNpcSlotFromTail(D_main_bss_80139560[msg->f0 == 1 ? 7 : 9], npc);
+                o->slot5C = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 7 : 9], npc);
                 if (o->slot5E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(o->slot5E, npc);
                     if (o->item->fB0 != 0) {
-                        o->slot5E = popNpcSlotFromTail(D_main_bss_80139560[msg->f0 == 1 ? 13 : 12], npc);
+                        o->slot5E = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 13 : 12], npc);
                     }
                 }
-                setObjectDetailLevel(o->actor, msg->f0);
+                setObjectDetailLevel(o->actor, msg->f0.i);
             }
             return 1;
         }

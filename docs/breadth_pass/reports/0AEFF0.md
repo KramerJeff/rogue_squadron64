@@ -123,3 +123,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
   by their version: in the first debris loop, pass `fabsfAsm(...)` straight into spawnNpcType0xAFromTemplate instead
   of storing it in `a` first (that removed the extra $f26 save). Draft removed, and the INCLUDE_RODATA
   D_mission_overlay_800A55C0 line deleted (the `color[4]` initializer emits it).
+
+## Legitimacy fixes
+
+Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.

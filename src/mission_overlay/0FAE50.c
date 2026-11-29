@@ -18,6 +18,7 @@
 #include "game_settings.h"
 #include "levels.h"
 #include "player.h"
+#include "main/3F160.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -124,7 +125,6 @@ void cutsceneActorNpcHandler(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void broadcastSceneShutdownAndCleanup(void);
 void *getLevelDatItemByName(s32);
-u16 spawnNpcOfType(void (*)(void), void *, u32, u8);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
 extern u8 D_8009EC44[]; // ignored symbol, used by the 800FA250 draft
@@ -805,7 +805,6 @@ extern char *playerCraftHobObjectNames[];
 extern CraftNpcUpdate playerCraftUpdateFunctions[];
 void hangarVehicleDisplayNpcHandler(void);
 void playerAtStUpdate(void);
-u16 spawnNpcOfType(CraftNpcUpdate, void *, u32, u8);
 void load_hmt_and_hob(char *, u32, u32, u32);
 u8 isHobObjectLoaded(char *);
 char *strcpy(char *, const char *);
@@ -823,10 +822,10 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
         sprintf(path, "imp_stuff/atst_hi");
         load_hmt_and_hob(path, 0, 0, 0);
         pos[0] = 0.0f;
-        spawnNpcOfType(playerAtStUpdate, pos, 2, 100);
+        spawnNpcOfType((npc_update)playerAtStUpdate, pos, 2, 100);
         sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[0]);
         load_hmt_and_hob(path, 0, 0, 0);
-        gPlayers[0].inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+        gPlayers[0].inner.unk28A = spawnNpcOfType((npc_update)hangarVehicleDisplayNpcHandler, pos, 4, 100);
         return;
     }
     for (i = 0; i < 1; i++) {
@@ -843,12 +842,12 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
                                  p->inner.vehicleId == CRAFT_KOELSCH ? -0x7FFF : 1, 0x10000);
             }
             pos[0] = i;
-            spawnNpcOfType(playerCraftUpdateFunctions[p->inner.vehicleId], pos, 4, 100);
+            spawnNpcOfType((npc_update)playerCraftUpdateFunctions[p->inner.vehicleId], pos, 4, 100);
             if (!isHobObjectLoaded(D_mission_overlay_8010A0FC[p->inner.vehicleId])) {
                 sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[p->inner.vehicleId]);
                 load_hmt_and_hob(path, 0, 1, 0x10000);
             }
-            p->inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+            p->inner.unk28A = spawnNpcOfType((npc_update)hangarVehicleDisplayNpcHandler, pos, 4, 100);
         }
     }
 }

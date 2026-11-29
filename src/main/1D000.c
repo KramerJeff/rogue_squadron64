@@ -301,14 +301,15 @@ f32 vec3Length(Vec3f arg0) {
 INCLUDE_ASM("asm/nonmatchings/main/1D000", normalize_vector);
 
 #if 0
-// NON_MATCHING: score 8 - two FPU registers swapped (y and z); a non-volatile sqrt.s matches (as f32 return)
-void normalize_vector(Vec3f v) {
+// NON_MATCHING: score 7 - two FPU registers swapped (y and z); a non-volatile sqrt.s matches
+f32 normalize_vector(Vec3f v) {
     f32 len;
 
     len = sqrtfAsm(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     v[0] /= len;
     v[2] /= len;
     v[1] /= len;
+    return len;
 }
 #endif
 

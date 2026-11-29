@@ -6,6 +6,7 @@
 #include "main/192E0.h"
 #include "main/1D000.h"
 #include "main/42AF0.h"
+#include "main/3F160.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -835,7 +836,6 @@ s32 requestViFeatureChange(s32);
 s32 beginSceneRenderFrame(s32);
 s32 setViewStateBytesAndFadeScale(s32, s32, s32, f32, f32);
 s32 slotDispatcherIter(u16, s32, void *);
-u16 spawnNpcOfType(void *, void *, u32, u8);
 s32 setMissionLevelInitByte(s8);
 s32 cinematicSplineWalkerNpcHandler(void *, u16, void *);
 s32 buildVisibleTerrainGridAroundCamera(Vec3f, s32, f32);
@@ -900,7 +900,7 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
             clearVec4QuadStruct(s->mtx);
             applyScaleToMat3x4(s->mtx, 1.0f, D_main_bss_80136DD0 * 0.0625f, 1.0f);
             s->unk108 = 0;
-            s->unk104 = spawnNpcOfType(cinematicSplineWalkerNpcHandler, NULL, 4, 100);
+            s->unk104 = spawnNpcOfType((npc_update)cinematicSplineWalkerNpcHandler, NULL, 4, 100);
             break;
         case 4:
             arg2 = argp;

@@ -276,7 +276,6 @@ s32 runHangarSelectionFrame(u8 arg0) {
 }
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
-u8 transformVec3ToNpcLocalWithScale(void *, s32, struct HangarVec3 *, f32, void *);
 extern u8 D_menu_overlay_800CC518[8];
 extern Vec3f D_menu_overlay_800CC52C[8];
 extern f32 D_menu_overlay_800CDA20[8];
@@ -513,7 +512,6 @@ struct ShadowHob {
     struct ShadowFace faces[4];
 };
 
-s32 clearStructPair2C30(void *);
 void zmemcpy(u8 *, u8 *, u32);
 extern u8 hangarShipShadowFaces[];
 
@@ -541,7 +539,7 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
     hob->unk64 = 0;
     hob->unk70 = hob->verts;
     hob->unk74 = 0;
-    clearStructPair2C30(&hob->unk4C);
+    clearStructPair2C30((struct meshdef1 *)&hob->unk4C);
     hob->unkAC = 0;
     hob->unkA8 = 0;
     hob->unkB0 = hob->faces;

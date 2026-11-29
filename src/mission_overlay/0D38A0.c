@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
 
 typedef struct ShuttleNpc {
     /* 0x00 */ u8 pad0[0x24];
@@ -39,8 +40,6 @@ extern u8 D_mission_overlay_8010A868[];
 
 void setNpcHealth(u8 *, u8 *, u8 *);
 void setObjectDetailLevel(u8 *, s32);
-void initActorMotionParams(u8 *, f32, f32, f32, f32);
-void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 void lookupHmtTextureByName(void *, char *, s32, void *, void *, s32);
 void setObjectSubstructF10IfReady(u8 *, f32, s32);
 void resolveNpcAttachmentPos(u8 *, void *, f32, f32);
@@ -65,17 +64,17 @@ void npcInitWithMotionParams(ShuttleActorRef *arg0) {
     switch (npc->type) {
     case 0:
         byDifficulty = (u8 *)(D_main_bss_80137CE4 * 4) + (s32)dat;
-        initActorMotionParams(npc->object, *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC));
+        initActorMotionParams((struct UnkActorMotion *)npc->object, *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC));
         initObjectAnimSubstruct(npc->object, *(f32 *)(dat + 0xD0), *(f32 *)(dat + 0xD4), *(f32 *)(dat + 0xD8), *(f32 *)(dat + 0xDC), npcTickEffectChannelA, 0, 10.0f, 15.0f, 0);
         break;
     case 1:
         byDifficulty = (u8 *)(D_main_bss_80137CE4 * 4) + (s32)dat;
-        initActorMotionParams(npc->object, *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC));
+        initActorMotionParams((struct UnkActorMotion *)npc->object, *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xC8), *(f32 *)(byDifficulty + 0xCC));
         initObjectAnimSubstruct(npc->object, *(f32 *)(dat + 0xD0), *(f32 *)(dat + 0xD4), *(f32 *)(dat + 0xD8), *(f32 *)(dat + 0xDC), npcTickEffectChannelB, 0, 10.0f, 15.0f, 0);
         break;
     case 2:
         byDifficulty = (u8 *)(D_main_bss_80137CE4 * 4) + (s32)dat;
-        initActorMotionParams(npc->object, *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xD0), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xD0));
+        initActorMotionParams((struct UnkActorMotion *)npc->object, *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xD0), *(f32 *)(byDifficulty + 0xCC), *(f32 *)(byDifficulty + 0xD0));
         initObjectAnimSubstruct(npc->object, *(f32 *)(dat + 0xD4), *(f32 *)(dat + 0xD8), *(f32 *)(dat + 0xDC), *(f32 *)(dat + 0xE0), npcTickEffectChannelB, 0, 10.0f, 15.0f, 0);
         initObjectAnimSubstruct(npc->object, *(f32 *)(dat + 0xF0), *(f32 *)(dat + 0xF4), *(f32 *)(dat + 0xF8), *(f32 *)(dat + 0xFC), npcTickEffectChannelWithSlotDispatch, 1, 5.0f, 50.0f, 0);
         break;
@@ -215,7 +214,7 @@ void spawnDebris1Npc(f32 *, f32 *, f32, f32, f32);
 void spawnDestructionDebris(u16, void *, f32, f32, f32);
 void spawnDirectionalDebrisBurst(void *, u16, f32, f32, f32, f32);
 f32 vec3Length(void *);
-void normalize_vector(void *);
+f32 normalize_vector(f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -284,7 +283,7 @@ void npcShuttleHandleDestruction(u8 *npc, s32 arg1, s32 arg2, s32 damageType) {
         *(f32 *)(npc + 0x74) = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
         *(f32 *)(npc + 0x78) = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
     } while (vec3Length(npc + 0x70) == 0.0f);
-    normalize_vector(npc + 0x70);
+    normalize_vector((f32 *)(npc + 0x70));
     *(f32 *)(npc + 0x7C) = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0625f) + 4.0f;
 }
 

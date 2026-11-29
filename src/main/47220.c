@@ -130,7 +130,7 @@ extern Vec3f D_main_bss_801375F8;
 
 Vec3f *getCutsceneRuntimeContext(void);
 
-void isNpcWithinActiveReferenceRange(Vec3f arg0) {
+s32 isNpcWithinActiveReferenceRange(Vec3f arg0) {
     f32 *ref;
 
     if (D_main_bss_80130B39 == 0) {
@@ -142,7 +142,7 @@ void isNpcWithinActiveReferenceRange(Vec3f arg0) {
     } else {
         ref = (f32 *)getCutsceneRuntimeContext();
     }
-    isPointXzWithinRangeOfRef(ref, arg0);
+    return isPointXzWithinRangeOfRef(ref, arg0);
 }
 
 s32 isPointXzWithinRangeOfRef(Vec3f arg0, Vec3f arg1) {

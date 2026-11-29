@@ -3,6 +3,7 @@
 #include "common_types.h"
 
 #include "main/01720.h"
+#include "main/02420.h"
 #include "main/3F160.h"
 
 s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);

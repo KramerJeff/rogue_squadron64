@@ -12,13 +12,11 @@
 #include "main/04080.h"
 #include "main/6B8B0.h"
 #include "main/bss_80130BD0.h"
+#include "main/47220.h"
+#include "main/1D000.h"
 
-// main/1D000.h cannot be included: main/1EE30.h uses the same MAIN_1D000_H guard
 void addVec3At0x24(Mat4x3, f32, f32, f32);
 void initVec4TripletFromArgs(Mat4x3, f32, f32, f32);
-void composeRotationMatrixSlot0(Mat4x3, f32);
-void composeRotationMatrixSlot1(Mat4x3, f32);
-void composeRotationMatrixSlot2(Mat4x3, f32);
 
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
@@ -106,7 +104,6 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 struct CraftNode;
 struct BankingBasis;
 void advanceNpcOnCurvedPath(struct CraftNode **, void *, struct BankingBasis *, struct CraftNpcCtx *);
-s32 isNpcWithinActiveReferenceRange(void *);
 
 struct StubMarkerState {
     volatile f32 pos[3];      /* 0x00 */
@@ -210,7 +207,6 @@ extern struct CurvedPathRefB *D_main_bss_80138D1C;
 extern u32 D_main_bss_8013A524;
 extern u16 D_main_bss_8013A520;
 extern u32 D_main_bss_8013889C;
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 void setVec3At0x24(Mat4x3, f32, f32, f32);
 
@@ -485,7 +481,7 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
             rs_free(state->ctx);
             return 1;
         case 4:
-            if (!isNpcWithinActiveReferenceRange(state)) {
+            if (!isNpcWithinActiveReferenceRange((f32 *)state)) {
                 destroyNpcSlotByIndex(self->unk16);
                 return 1;
             }
@@ -559,15 +555,15 @@ void clearTrackedNpcSlots(void) {
 }
 
 struct UnkSplineWalkerTemplate {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
+    void *unk0;
+    f32 unk4;
+    f32 unk8;
     s16 unkC;
 };
 
 s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnSplineWalkerCraft(s32 arg0, s32 arg1, s32 arg2, s16 arg3) {
+void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
     struct UnkSplineWalkerTemplate tmpl;
 
     tmpl.unk0 = arg0;

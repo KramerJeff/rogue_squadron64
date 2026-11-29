@@ -5,6 +5,7 @@
 #include "main/47220.h"
 #include "mission_overlay/0C84A0.h"
 #include "mission_overlay/0EDD50.h"
+#include "mission_overlay/0F3E90.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -72,7 +73,6 @@ struct UnkTowardActor {
     u8 unk112;
 };
 
-u8 initActorAsType1(struct UnkTowardActor *, void *, f32, f32, f32, f32, f32);
 
 u8 initActorTowardNamedDatItem(char *arg0, char *arg1) {
     struct UnkNamedDatItem *item = getLevelDatItemByName(arg0);
@@ -97,7 +97,7 @@ u8 initActorTowardNamedDatItem(char *arg0, char *arg1) {
             } else {
                 a = b = 0.0f;
             }
-            return initActorAsType1(actor, target, b, 0.0f, 0.0f, 0.0f, a);
+            return initActorAsType1((struct UnkType1Actor *)actor, target, b, 0.0f, 0.0f, 0.0f, a);
         }
     }
     return 0;

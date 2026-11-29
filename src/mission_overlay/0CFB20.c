@@ -1,6 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
+#include "main/6C310.h"
 
 struct AtStTemplate {
     u8 pad00[0x6C];
@@ -10,9 +11,9 @@ struct AtStTemplate {
     u8 padA4[0xA8 - 0xA4];
     s32 unkA8;
     u8 padAC[0xC8 - 0xAC];
-    s32 unkC8;
-    s32 unkCC;
-    s32 unkD0;
+    f32 unkC8;
+    f32 unkCC;
+    f32 unkD0;
     f32 unkD4;
 };
 
@@ -75,8 +76,9 @@ extern u8 D_main_bss_8013800C[];
 extern f32 D_mission_overlay_800A73B8;
 s32 setNpcHealth(void *, s32 *, struct AtStTemplate *);
 void setObjectDetailLevel(void *, s32);
-void initActorMotionParams(void *, s32, s32, s32, f32);
-void initObjectAnimSubstruct(void *, s32, s32, s32, f32, void *, s32, f32, f32, s32);
+struct UnkActorMotion;
+void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
+void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 void computeBootConfigScaledVec4(s32, s32, s32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1);
 void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
@@ -244,12 +246,12 @@ void mat3x3InverseInto(f32 *, f32 *);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
 void vec3NormalizeInto(f32 *, f32 *);
 void buildRotationMatrixSlot0(f32 *, f32);
-void composeRotationMatrixSlot1(f32 *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void buildRotationMatrixSlot1(f32 *, f32);
 f32 vec3Dot(f32 *, f32 *);
 f32 constMinusSinfApprox(f32);
 void vec3Cross(f32 *, f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void quatFromAxisAngle(f32 *, f32 *, f32);
 void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 f32 vec3Length(f32 *);
@@ -300,7 +302,7 @@ void updateAtStBodyKinematics(struct AtStActor *a, f32 dt) {
         from.y -= a->unk6C;
         vec3NormalizeInto(AV(to), AV(from));
         buildRotationMatrixSlot0(mtx, a->unk5C);
-        composeRotationMatrixSlot1(mtx, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])mtx, a->unk58);
         transformVec3ByMat34(mtx, AV(D_mission_overlay_8010A68C), AV(from));
         ang = constMinusSinfApprox(vec3Dot(AV(from), AV(to))) * 57.29578f;
         if (ang > 0.001f) {
@@ -362,7 +364,7 @@ void updateAtStBodyKinematics(struct AtStActor *a, f32 dt) {
         AtStVec3 af;
 
         buildRotationMatrixSlot0(m2, a->unk5C);
-        composeRotationMatrixSlot1(m2, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])m2, a->unk58);
         transformVec3ByMat34(m2, AV(D_mission_overlay_8010A68C), AV(from2));
         ang = constMinusSinfApprox(vec3Dot(AV(D_mission_overlay_8010A68C), AV(from2))) * 57.29578f;
         if (ang > 0.001f) {
@@ -438,7 +440,6 @@ void releaseMeshAsset(void *);
 u8 *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 void initActorRenderDescriptorWithNpcVelocity(void *, void *);
-void spawnSplineWalkerCraft(struct AtStActor *, f32, f32, s16);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", npcAtStHandleDestruction);
 
@@ -914,7 +915,7 @@ void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(f32 *, f32 *, u8 *);
 void clearVec4QuadStruct(u8 *);
 void addVec3At0x24(u8 *, f32, f32, f32);
-void applyScaleToMat3x4(u8 *, f32, f32, f32);
+void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
 void composeQuatToMat3x4(u8 *, f32 *);
 void enqueueMeshTypeForCleanup(struct AtStPlayerMesh *);
 void addNpcToVisibilityBucket(s32, void *, void *, f32);
@@ -1143,8 +1144,8 @@ void npcInitFromTemplate(struct AtStOwner *arg0) {
         actor->unk7C = 0;
         i = D_main_bss_80137CE4;
         actor->unk60 = ((f32 *)(i + (s32 *)tmpl))[0x2F];
-        initActorMotionParams(actor->unk38, (i + (s32 *)tmpl)[0x2D], (i + (s32 *)tmpl)[0x2E],
-                              (i + (s32 *)tmpl)[0x30], ((f32 *)(i + (s32 *)tmpl))[0x31]);
+        initActorMotionParams(actor->unk38, (i + (f32 *)tmpl)[0x2D], (i + (f32 *)tmpl)[0x2E],
+                              (i + (f32 *)tmpl)[0x30], (i + (f32 *)tmpl)[0x31]);
         initObjectAnimSubstruct(actor->unk38, tmpl->unkC8, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4,
                                 tickAtStCannonFireEffect, 0, 10.0f, 15.0f, 0);
         setObjectDetailLevel(actor->unk38, tmpl->unkA0);

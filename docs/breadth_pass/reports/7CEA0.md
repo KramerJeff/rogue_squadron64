@@ -140,3 +140,7 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 - Local types added: AvFrame_7CEA0, AvObj_7CEA0, AvMsg_7CEA0, inline avRotateSaved, local prototypes. The forward
   declaration is now `s32 attachedAudioVisualEmitterNpcHandler(u8 *, u16, u8 *);`.
 - Drafts in this file were not changed; tier B functions were not attempted.
+
+## Legitimacy fixes
+
+Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.

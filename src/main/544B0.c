@@ -7,6 +7,7 @@
 #include "main/55AF0.h"
 #include "main/bss_80130BD0.h"
 #include "textures.h"
+#include "main/1D000.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -28,7 +29,6 @@ extern struct Struct3f D_main_bss_80137BB0[16];
 
 void rotateVec3ByMat3x3(f32 *, void *, void *);
 void transformVec3ByMat34(f32 *, void *, void *);
-f32 normalize_vector(void *);
 
 void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx, f32 *eye) {
     struct Struct3f v;
@@ -69,7 +69,7 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
                 v.y = src[1];
                 v.z = src[2];
                 rotateVec3ByMat3x3(mtx, &v, out);
-                normalize_vector(out);
+                normalize_vector((f32 *)out);
             }
             idx = *positionIdx++;
             out = &D_main_bss_80137BB0[idx & 0xF];
@@ -83,7 +83,7 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
                 out->x -= eye[0];
                 out->y -= eye[1];
                 out->z -= eye[2];
-                normalize_vector(out);
+                normalize_vector((f32 *)out);
             }
             uv[0] = (u32)((1.0f - out->x) * 4.0f * 4096.0f);
             uv[1] = (u32)((1.0f - out->z) * 4.0f * 4096.0f);

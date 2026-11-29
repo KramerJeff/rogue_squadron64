@@ -21,3 +21,7 @@ Notes:
   audio node at 0x8, volume byte at 0x4C and positions at 0x50 / 0x68.
 - Header declarations that are wrong: `main/84830.h` has `void syncMusyXIfActive(void)`, but the caller here passes
   a config pointer; `main/47220.h` has `loadDatFile(s32)` where callers pass a string. Neither is included here.
+
+## Legitimacy fixes
+
+`runModelViewerSoundDemo` is back to INCLUDE_ASM. The target sets `m = 0` in the delay slot of the `beqz` at 800CAEC4 and reads through it at 800CB23C when the craft count is 0 (the table holds 3,4,4,4, so valid input does not reach it). The draft returns instead; score 3, the added test. Six forms tried.

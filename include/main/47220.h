@@ -10,7 +10,7 @@ void  updateActiveGridCellState(Vec3f);
 void  freeLevelDatBuffers(void);
 void *getLevelDatItemByName(char*);
 void *getDatItemByName(struct dat_file_header*, char*);
-void  isNpcWithinActiveReferenceRange(Vec3f);
+s32   isNpcWithinActiveReferenceRange(Vec3f);
 s32   isPointXzWithinRangeOfRef(Vec3f, Vec3f);
 
 #endif

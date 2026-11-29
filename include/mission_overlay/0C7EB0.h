@@ -1,5 +1,5 @@
-#ifndef MISSION_0C70B0_H
-#define MISSION_0C70B0_H
+#ifndef MISSION_0C7EB0_H
+#define MISSION_0C7EB0_H
 
 #include "PR/ultratypes.h"
 

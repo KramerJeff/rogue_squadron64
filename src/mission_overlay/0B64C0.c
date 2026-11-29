@@ -1,4 +1,6 @@
 #include "common.h"
+
+#include "mission_overlay/0B64C0.h"
 #include "PR/ultratypes.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B64C0", D_mission_overlay_800A5990);
@@ -87,9 +89,9 @@ INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B64C0", updateEngineThrustEffect)
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B64C0", playerAwingUpdate);
 
-u16 acquireLockOnTarget(s32, s32, u16, s32, f32, f32, s32);
+u16 acquireLockOnTarget(void *, void *, u16, f32, f32, f32, s32);
 
-u16 findLockOnTarget(s32 arg0, s32 arg1, u16 arg2, s32 arg3, f32 arg4, f32 arg5) {
+u16 findLockOnTarget(void *arg0, void *arg1, u16 arg2, f32 arg3, f32 arg4, f32 arg5) {
     return acquireLockOnTarget(arg0, arg1, arg2, arg3, arg4, arg5, 0);
 }
 

@@ -1,15 +1,15 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
+#include "main/47220.h"
 
-void composeEulerRotationXYZ(void *, f32, f32, f32);
+void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 void *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
 void dispatchDatSubtypeByRandomIndex(void *, void *);
 void parseDatItemCommon(void *, void *);
 void walkDatTreeAndCollectSubtypes(void *, void *);
 void releaseMeshAsset(void *);
-s32 isNpcWithinActiveReferenceRange(void *);
 void walkDatTreeAndScaleLeafByFloat(void *, void *, f32);
 u8 addNpcToVisibilityBucket(s32, void *, void *, f32);
 void walkDatTreeAndVisitChildren(void *, void *, void *);
@@ -41,7 +41,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *ar
     case 1:
         s0 = (u8 *)s1 + 4;
         self->unk08 = (void *)s0;
-        composeEulerRotationXYZ(s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
+        composeEulerRotationXYZ((f32 (*)[3])s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         s1->x = *(f32 *)(arg2 + 0x10);
         s1->y = *(f32 *)(arg2 + 0x14);
         { /* matching artifact: these two locals fix the order of the load and the stores */
@@ -106,7 +106,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *ar
         releaseMeshAsset(s1->mesh);
         return 1;
     case 3:
-        if (isNpcWithinActiveReferenceRange((u8 *)s1 + 4) != 0) {
+        if (isNpcWithinActiveReferenceRange((f32 *)((u8 *)s1 + 4)) != 0) {
             s1->b3C = 0;
         } else {
             s1->b3C++;

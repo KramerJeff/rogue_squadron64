@@ -1,6 +1,9 @@
 #include "common.h"
 
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
+#include "main/6C310.h"
+#include "mission_overlay/0F3E90.h"
 
 void npcTickEffectChannelSharedMode0(s32, s32);
 void npcTickEffectChannelSharedMode1(s32, s32);
@@ -10,8 +13,6 @@ typedef struct { u8 pad0[0x30]; s32 f30; u8 *f34; s32 f38; u8 pad3C[0xB7]; u8 bF
 typedef struct { u8 pad0[4]; SmObj *obj; } SmActor;
 void setNpcHealth(s32, u8 *, u8 *);
 void setObjectDetailLevel(s32, s32);
-void initActorMotionParams(s32, s32, s32, s32, f32);
-void initObjectAnimSubstruct(s32, s32, s32, s32, f32, void (*)(s32, s32), s32, f32, f32, s32);
 
 void npcInitSimpleModel(void *arg0) {
     SmObj *o = ((SmActor *)arg0)->obj;
@@ -25,9 +26,9 @@ void npcInitSimpleModel(void *arg0) {
     o->fF4 = *(f32 *)(D_main_bss_80137CE4 * 4 + (s32)o->f34 + 0xB8);
     setNpcHealth(o->f38, o->f34 + 0x6C, o->f34);
     t = (u8 *)(D_main_bss_80137CE4 * 4 + (s32)o->f34);
-    initActorMotionParams(o->f38, *(s32 *)(t + 0xB0), *(s32 *)(t + 0xB4), *(s32 *)(t + 0xBC), *(f32 *)(t + 0xC0));
-    initObjectAnimSubstruct(o->f38, *(s32 *)(p + 0xC4), *(s32 *)(p + 0xC8), *(s32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode0, 0, 10.0f, 15.0f, 0);
-    initObjectAnimSubstruct(o->f38, *(s32 *)(p + 0xC4), *(s32 *)(p + 0xC8), *(s32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode1, 1, 10.0f, 15.0f, 0);
+    initActorMotionParams((struct UnkActorMotion *)o->f38, *(f32 *)(t + 0xB0), *(f32 *)(t + 0xB4), *(f32 *)(t + 0xBC), *(f32 *)(t + 0xC0));
+    initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(p + 0xC4), *(f32 *)(p + 0xC8), *(f32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode0, 0, 10.0f, 15.0f, 0);
+    initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(p + 0xC4), *(f32 *)(p + 0xC8), *(f32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode1, 1, 10.0f, 15.0f, 0);
     setObjectDetailLevel(o->f38, *(s32 *)(o->f34 + 0xA0));
 }
 
@@ -92,12 +93,12 @@ extern void transformVec3ByMat34(void *, void *, void *);
 extern f32 vec3NormalizeInto(void *, void *);
 extern void buildRotationMatrixSlot0(void *, f32);
 extern void buildRotationMatrixSlot1(void *, f32);
-extern void composeRotationMatrixSlot1(void *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 extern f32 vec3Dot(void *, void *);
 extern f32 vec3Length(void *);
 extern f32 constMinusSinfApprox(f32);
 extern void vec3Cross(void *, void *, void *);
-extern f32 normalize_vector(void *);
+f32 normalize_vector(f32 *);
 extern void quatFromAxisAngle(void *, void *, f32);
 extern void rotateVec3ByQuat(void *, void *, void *);
 extern void play3DSoundEventVariant(void *, void *, void *, f32, f32, s32, s32, s32, s32, s32);
@@ -125,7 +126,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
         dir.y -= *(f32 *)(npc + 0x5C);
         vec3NormalizeInto(&tgt, &dir);
         buildRotationMatrixSlot0(m1, *(f32 *)(npc + 0x58));
-        composeRotationMatrixSlot1(m1, *(f32 *)(npc + 0x54));
+        composeRotationMatrixSlot1((f32 (*)[3])m1, *(f32 *)(npc + 0x54));
         transformVec3ByMat34(m1, &D_mission_overlay_8010A884, &dir);
         ang = constMinusSinfApprox(vec3Dot(&dir, &tgt)) * 57.29578f;
         if (ang > 0.001f) {
@@ -144,7 +145,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
                 ang = lim;
             }
             vec3Cross(&axis, &dir, &tgt);
-            normalize_vector(&axis);
+            normalize_vector((f32 *)&axis);
             quatFromAxisAngle(q, &axis, ang);
             rotateVec3ByQuat(q, &dir, &tgt);
             axis.x = tgt.x;
@@ -183,7 +184,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
         AimV3 dir2;
 
         buildRotationMatrixSlot0(m, *(f32 *)(npc + 0x58));
-        composeRotationMatrixSlot1(m, *(f32 *)(npc + 0x54));
+        composeRotationMatrixSlot1((f32 (*)[3])m, *(f32 *)(npc + 0x54));
         transformVec3ByMat34(m, &D_mission_overlay_8010A884, &dir2);
         ang = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &dir2)) * 57.29578f;
         if (ang > 0.001f) {
@@ -201,7 +202,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
                 ang = lim;
             }
             vec3Cross(&axis, &dir2, &D_mission_overlay_8010A884);
-            normalize_vector(&axis);
+            normalize_vector((f32 *)&axis);
             quatFromAxisAngle(q, &axis, ang);
             rotateVec3ByQuat(q, &dir2, &tgt2);
             axis.x = tgt2.x;
@@ -238,7 +239,7 @@ typedef struct {
     u8 pad0[0x4C];
     u32 flags;
     f32 f50, f54, f58;
-    s32 w5C, w60, w64;
+    f32 w5C, w60, w64;
     u8 q68[0x10];
     f32 f78, f7C, f80;
 } TdDef;
@@ -248,16 +249,15 @@ extern u16 D_main_bss_80139574;
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A880[];
 void *walkMeshdef0List(char *);
-void composeEulerRotationXYZ(void *, s32, s32, s32);
+void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 void initVec4TripletFromArgs(void *, f32, f32, f32);
-void composeRotationMatrixSlot0(void *, f32);
-void composeRotationMatrixSlot2(void *, f32);
+void composeRotationMatrixSlot0(f32 (*)[3], f32);
+void composeRotationMatrixSlot2(f32 (*)[3], f32);
 void addVec3At0x24(void *, f32, f32, f32);
 u16 popNpcSlotFromTail(u16, void *);
 s32 lookupHmtMaterialByName(void *, char *, void *);
 void createAndInitObject(void *, s32, void *, void *, s32);
 s32 getLevelDatItemByName(char *);
-void initActorAsType1(s32, s32, s32, f32, f32, f32, f32);
 void updateObjectFlags110(s32, s32, s32);
 s32 getNpcCurrentHealth(s32);
 void initActorRenderDescriptorIfUninit(s32, s32, void *, s32, void *);
@@ -267,34 +267,30 @@ void func_mission_overlay_800AA6D0(void *, f32, void *);
 void dispatchEffectByActorType(s32, f32);
 u8 func_mission_overlay_800EFDE0(s32, s32, s32, f32);
 u8 validateActorTargetLOS(s32);
-void applyToObjectSubstructByFlag(s32, f32, f32, s32);
 u8 evaluateTargetTrackingVisibility(s32, f32, f32);
 s16 rand(void);
 void composeRandomRotationMatrix(void *, void *, f32, s32, s32, s32);
 void scaleVec3ByRandomRange(void *, f32, f32);
 void spawnDebris1Npc(void *, void *, f32, f32, f32);
 void spawnDestructionEffectBurst(void *, u16, f32, f32, f32, f32);
-void spawnSplineWalkerCraft(void *, f32, f32, s32);
 void spawnNpcType0xAFromTemplate(void *, f32);
 void spawnByteAnimDebrisDefault(void *);
 void destroyNpcSlotByIndex(u16);
-s32 isNpcWithinActiveReferenceRange(void *);
+s32 isNpcWithinActiveReferenceRange(f32 *);
 void destroyObjectOwnedNpcSlot(s32);
 void clearVec4QuadStruct(void *);
-void applyScaleToMat3x4(void *, s32, s32, s32);
+void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
 void composeQuatToMat3x4(void *, void *);
 s32 updateActive3DAudioSource(void *, void *, void *, u8);
 s32 addNpcToVisibilityBucket(s32, void *, void *, f32);
 void extrapolateNpcPositionForCurrentMode(void *);
 s32 getObjectDetailLevel(s32);
 void func_mission_overlay_800EFD6C(s32);
-s32 dealDamageToNpc(s32, u16);
 void unregisterAndFreeNpcSlot(u16, void *);
 void datItemSetObjectiveBooleanCount(s32, s32, s32, s32, s32, s32);
 void tallyMidDetailObject(void *);
 void clearPendingChildNpc(s32);
 void setObjectFlagBit4(void *);
-void setType1ActorParams(s32, s32, u8, u8, u8, s32);
 void dispatchSlotAction5IfActive(void *, void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -306,7 +302,7 @@ static __inline__ void tdB0(f32 *m, f32 a) {
 }
 
 static __inline__ void tdC1(f32 *m, f32 a) {
-    composeRotationMatrixSlot1(m, a);
+    composeRotationMatrixSlot1((f32 (*)[3])m, a);
 }
 
 static __inline__ void tdXf(f32 *m, void *a, void *b) {
@@ -339,14 +335,14 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         *(f32 *)(n + 0) = *(f32 *)(arg2 + 0x10);
         *(f32 *)(n + 4) = *(f32 *)(arg2 + 0x14);
         *(f32 *)(n + 8) = *(f32 *)(arg2 + 0x18);
-        composeEulerRotationXYZ(n, *(s32 *)(arg2 + 0x1C), *(s32 *)(arg2 + 0x20), *(s32 *)(arg2 + 0x24));
+        composeEulerRotationXYZ((f32 (*)[3])n, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         *(f32 *)(n + 0x24) = *(f32 *)(n + 0x28) = *(f32 *)(n + 0x2C) = 0.0f;
         kk = 1.0f / *(f32 *)(**(u8 ***)(n + 0x30) + 0x34);
         *(f32 *)(n + 0x50) = kk * *(f32 *)(arg2 + 0x28);
         initVec4TripletFromArgs(*(u8 **)(n + 0x30) + 0x28, kk * *(f32 *)(arg2 + 0x28), kk * *(f32 *)(arg2 + 0x2C), kk * *(f32 *)(arg2 + 0x30));
-        composeRotationMatrixSlot0(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(arg2 + 0x1C));
-        composeRotationMatrixSlot1(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(arg2 + 0x20));
-        composeRotationMatrixSlot2(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(arg2 + 0x24));
+        composeRotationMatrixSlot0((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x1C));
+        composeRotationMatrixSlot1((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x20));
+        composeRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x24));
         addVec3At0x24(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(n + 0), *(f32 *)(n + 4), *(f32 *)(n + 8));
         *(u8 **)(arg0 + 8) = n;
         *(void **)(arg0 + 0xC) = *(void **)(n + 0x30);
@@ -388,7 +384,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
             if (*name != '-') {
                 s32 item = getLevelDatItemByName(name);
-                initActorAsType1(*(s32 *)(n + 0x38), item, ((s32 *)(*(u8 **)(n + 0x34) + 0x90))[D_main_bss_80137CE4], 0.0f, 0.0f, 0.0f, 0.0f);
+                initActorAsType1((struct UnkType1Actor *)*(s32 *)(n + 0x38), (struct UnkType1Src *)item, ((f32 *)(*(u8 **)(n + 0x34) + 0x90))[D_main_bss_80137CE4], 0.0f, 0.0f, 0.0f, 0.0f);
                 updateObjectFlags110(*(s32 *)(n + 0x38), 7, 0);
                 n[0xF1] = 1;
                 play3DSoundEventVariant(n + 0xAC, n, n + 0x24, 12.0f, 0.5f, 0xF, 0x3B, 1, 0x78, 0);
@@ -442,10 +438,10 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 tdXf(u.a.m, &u.a.save.m[3], n + 0xC);
                 tdXf(u.a.m, &u.a.save.m[6], n + 0x18);
                 if (validateActorTargetLOS(*(s32 *)(n + 0x38)) == 1) {
-                    applyToObjectSubstructByFlag(*(s32 *)(n + 0x38), dt, 0.0f, 0);
+                    applyToObjectSubstructByFlag((u8 *)*(s32 *)(n + 0x38), dt, 0.0f, 0);
                 }
                 if (evaluateTargetTrackingVisibility(*(s32 *)(n + 0x38), 80.0f, ((f32 *)(*(u8 **)(n + 0x34) + 0xD4))[D_main_bss_80137CE4]) == 1) {
-                    applyToObjectSubstructByFlag(*(s32 *)(n + 0x38), dt, 0.0f, 1);
+                    applyToObjectSubstructByFlag((u8 *)*(s32 *)(n + 0x38), dt, 0.0f, 1);
                 }
                 *(TickMtx *)n = u.a.save;
             }
@@ -475,7 +471,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
             return 1;
         }
-        if (isNpcWithinActiveReferenceRange(n) == 0) {
+        if (isNpcWithinActiveReferenceRange((f32 *)n) == 0) {
             if (++*(s8 *)(n + 0xF2) >= 0x15) {
                 destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
                 return 1;
@@ -496,12 +492,12 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             addVec3At0x24(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
         }
         if (((TdDef *)d)->flags & 2) {
-            applyScaleToMat3x4(m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
+            applyScaleToMat3x4((f32 (*)[3])m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
         }
         if (((TdDef *)d)->flags & 4) {
             composeQuatToMat3x4(m, ((TdDef *)d)->q68);
         }
-        composeRotationMatrixSlot1(m, *(f32 *)(n + 0x54));
+        composeRotationMatrixSlot1((f32 (*)[3])m, *(f32 *)(n + 0x54));
         {
         u32 fl = ((TdDef *)d)->flags;
         if ((fl & 9) == 9) {
@@ -519,13 +515,13 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             addVec3At0x24(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
         }
         if (((TdDef *)d)->flags & 2) {
-            applyScaleToMat3x4(m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
+            applyScaleToMat3x4((f32 (*)[3])m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
         }
         if (((TdDef *)d)->flags & 4) {
             composeQuatToMat3x4(m, ((TdDef *)d)->q68);
         }
         addVec3At0x24(m, 0.0f, 0.0f, -*(f32 *)(n + 0xFC) * 1.2f);
-        composeRotationMatrixSlot0(m, *(f32 *)(n + 0x58));
+        composeRotationMatrixSlot0((f32 (*)[3])m, *(f32 *)(n + 0x58));
         {
         u32 fl = ((TdDef *)d)->flags;
         if ((fl & 9) == 9) {
@@ -552,7 +548,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             if (getObjectDetailLevel(*(s32 *)(n + 0x38)) == 1 && D_main_bss_80130B39 == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
-            if (dealDamageToNpc(*(s32 *)(n + 0x38), *(u16 *)(q + 6)) <= 0) {
+            if (dealDamageToNpc((struct UnkNpcHealth *)*(s32 *)(n + 0x38), *(u16 *)(q + 6)) <= 0) {
                 n[0xF3] = 2;
                 unregisterAndFreeNpcSlot(*(u16 *)(n + 0x60), arg0);
                 unregisterAndFreeNpcSlot(*(u16 *)(n + 0x62), arg0);
@@ -588,7 +584,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         u8 *a9 = arg2;
         switch (arg2[0x18]) {
         case 1:
-            setType1ActorParams(*(s32 *)(n + 0x38), *(s32 *)arg2, arg2[9], arg2[0xA], arg2[8], *(s32 *)(arg2 + 4));
+            setType1ActorParams((struct UnkType1Actor *)*(s32 *)(n + 0x38), *(f32 *)arg2, arg2[9], arg2[0xA], arg2[8], *(s32 *)(arg2 + 4));
             return 1;
         case 2:
         case 3:

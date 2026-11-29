@@ -817,7 +817,6 @@ void easeAnimationKeyframe(struct UnkMenuView *arg0, f32 arg1) {
 
 extern s8 D_menu_overlay_800CF161;
 extern u8 D_menu_overlay_800CF190[];
-s32 parseAccountDataBytes(s32, void *);
 void setupCraftAnimationFlagSet(u8 *);
 
 s32 cycleAccountLabelText(struct UnkMenuView *arg0) {
@@ -835,7 +834,7 @@ s32 cycleAccountLabelText(struct UnkMenuView *arg0) {
     arg0->text[3] = (char *)(D_menu_overlay_800CF190 + ((k + 2) % 3) * 0x48);
     a0 = *(s32 *)(e + 0xC);
     if (a0 != 0) {
-        parseAccountDataBytes(a0, sp10);
+        parseAccountDataBytes((struct account_data *)a0, sp10);
         p = sp10;
     } else {
         p = NULL;
@@ -1855,8 +1854,7 @@ void computeNabooBankingOrientation(u8 *arg0, u8 arg1, f32 arg2) {
     u8 *t;
 
     fs0 = ((((f32)arg1) * 6.2831855f) / 29.0f) - 0.108330786f;
-    // the target sign-extends the result, so the original caller saw an s16 return (the definition returns u8)
-    fs1 = ((s16 (*)(u16, u8))findCharEntryByteByKey)(5, D_menu_overlay_800CCBF0[arg1]);
+    fs1 = findCharEntryByteByKey(5, D_menu_overlay_800CCBF0[arg1]);
     fs3 = 2.0f * cosf(fs0);
     fs0b = 2.0f * sinf(fs0);
     sp20[0] = 0;
@@ -2480,7 +2478,6 @@ void shutdownMenuMessagingAndSpeech(u8 arg0) {
     }
 }
 
-// syncMusyXIfActive is defined without parameters, but these three callers pass the cue block in a0
 void cueMenuScreenAudioA(void) {
     parseLoadedSndSection(1);
     loadSongAssetByName(D_main_bss_80138920, 1);
@@ -2496,7 +2493,7 @@ void cueMenuScreenAudioA(void) {
     D_menu_overlay_800CE700.unk22 = 0x1999;
     D_menu_overlay_800CE700.unk1C = 1;
     D_menu_overlay_800CE700.unk24 = 0x800;
-    ((void (*)(struct UnkMenuScreenAudioCue *))syncMusyXIfActive)(&D_menu_overlay_800CE700);
+    syncMusyXIfActive(&D_menu_overlay_800CE700);
 }
 
 void preloadMenuMusicSetA(void) {
@@ -2525,7 +2522,7 @@ void cueMenuScreenAudioB(void) {
     D_menu_overlay_800CF020.unk22 = 0x1999;
     D_menu_overlay_800CF020.unk1C = 1;
     D_menu_overlay_800CF020.unk24 = 0x800;
-    ((void (*)(struct UnkMenuScreenAudioCue *))syncMusyXIfActive)(&D_menu_overlay_800CF020);
+    syncMusyXIfActive(&D_menu_overlay_800CF020);
 }
 
 void cueMenuScreenAudioC(void) {
@@ -2539,7 +2536,7 @@ void cueMenuScreenAudioC(void) {
     D_menu_overlay_800CEFF0.unk22 = 0x1999;
     D_menu_overlay_800CEFF0.unk1C = 1;
     D_menu_overlay_800CEFF0.unk24 = 0x800;
-    ((void (*)(struct UnkMenuScreenAudioCue *))syncMusyXIfActive)(&D_menu_overlay_800CEFF0);
+    syncMusyXIfActive(&D_menu_overlay_800CEFF0);
     parseLoadedSndSection(0x20);
     loadSongAssetByName(D_main_bss_80138920, 0x5E);
     playSimpleAudioCmd(0x7F, 0x32, 0xFE);

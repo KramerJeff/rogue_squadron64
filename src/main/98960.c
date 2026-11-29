@@ -79,7 +79,6 @@ struct UnkStreamedSample {
 
 extern s32 D_main_bss_801440C0;
 s32 stopVoiceByKey(u8);
-void musyxInitVoiceFromSample(u8, void *, s32);
 void musyxSetVoicePitchBend(s32, u16);
 void setVoiceModulationParams(s32, s32, s32, s32, s32);
 void musyxTriggerVoiceAttack(s32);
@@ -112,7 +111,7 @@ s32 startStreamedSampleVoice(u8 key, u16 *buf, u32 len, u32 rate, u8 arg4, u8 ar
             sample.unk10 = 0;
             sample.unk14 = len;
             sample.unk18 = 0;
-            ((void (*)(s32, void *, s32))musyxInitVoiceFromSample)(voice, &sample, 1);
+            musyxInitVoiceFromSample(voice, &sample, 1);
             musyxSetVoicePitchBend(voice, (u32)((f32)rate / (f32)D_main_bss_801440C0 * 4096.0f));
             setVoiceModulationParams(voice, arg4 << 16, arg5 << 16, arg6 << 16, arg7 << 16);
             musyxTriggerVoiceAttack(voice);
@@ -289,7 +288,7 @@ s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, str
         if (arg0 == NULL) {
             compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             if (mix[0] != 0.0f) {
-                node->unk34 = ((s32 (*)(u16, u8, u8))bsearchFactor5TableByU16Key)(node->unk3C, 0x7F, 0x40);
+                node->unk34 = bsearchFactor5TableByU16Key(node->unk3C, 0x7F, 0x40);
                 if (node->unk34 != -1) {
                     applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
                     factor5MutexRelease();
@@ -361,7 +360,7 @@ s32 play3DSoundEventVariant(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *ar
         if (arg0 == NULL) {
             compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             if (mix[0] != 0.0f) {
-                node->unk34 = ((s32 (*)(u16, u8, u8))bsearchFactor5TableByU16Key)(node->unk3C, 0x7F, 0x40);
+                node->unk34 = bsearchFactor5TableByU16Key(node->unk3C, 0x7F, 0x40);
                 if (node->unk34 != -1) {
                     applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
                     factor5MutexRelease();

@@ -41,7 +41,6 @@ extern u8 D_mission_overlay_801099A0[];
 void lookupHmtTextureByName(s32, s32, s32, void *, void *, s32);
 u16 dispatchCueByCategory(s32, u16, void *, void *, s32, f32, f32);
 void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
-void playSpeechClipOncePerLevel(s32, s32);
 
 void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     u8 pos[0x30];

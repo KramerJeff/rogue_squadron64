@@ -50,7 +50,7 @@ typedef struct BurstNode {
 } BurstNode;
 
 typedef struct {
-    u32 w0;
+    f32 w0;
     f32 f4;
     f32 f8;
     f32 fC;
@@ -105,7 +105,6 @@ typedef struct {
 
 void computeNpcGroupCentroidAndCull(void *, f32, f32 *, void *, void *);
 u16 spawnNpcFormationWithRandomOrientation(u8 *, void *, void *, f32 *);
-extern s32 transformVec3ToNpcLocalWithScale(void *, s32, void *, s32, s32);
 extern u16 D_main_bss_80139574;
 
 s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *arg2) {

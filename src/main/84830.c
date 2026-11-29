@@ -1699,7 +1699,7 @@ inline s32 musyxNoteEventLockedDispatch(s16 key, u8 a, u8 b) {
 }
 
 
-s32 bsearchFactor5TableByU16Key(s16 arg0, u8 arg1, u8 arg2) {
+s32 bsearchFactor5TableByU16Key(u16 arg0, u8 arg1, u8 arg2) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
@@ -2544,8 +2544,6 @@ extern struct UnkWordBox D_main_bss_8013ACAC;
 extern struct UnkWordBox D_main_bss_8013ACB0;
 extern struct UnkWordBox D_main_bss_8013ACB4;
 extern struct UnkByteBox D_main_bss_8013ACB8;
-
-void musyxInitVoiceFromSample(u8, void *, s32);
 
 struct UnkSampleVoice {
     u8 pad00[0x24];
@@ -3643,9 +3641,9 @@ u8 *getMusyXStateTableIfActive(void) {
     return 0;
 }
 
-void syncMusyXIfActive(void) {
+void syncMusyXIfActive(void *songCfg) {
     if (gMusyXActiveFlag != 0) {
-        tickAudioBufferUpdate();
+        tickAudioBufferUpdate(songCfg);
     }
 }
 

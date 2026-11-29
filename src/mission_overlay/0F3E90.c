@@ -3,6 +3,7 @@
 
 #include "level_objectives.h"
 #include "mission_overlay/0F3E90.h"
+#include "main/1D000.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -208,7 +209,6 @@ void quatFromAxisAngleSafe(Vec4f, Vec3f, f32);
 void rotateVec3ByQuat(Vec4f, Vec3f, Vec3f);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 void orthonormalizeFrame(Mat4x3);
-void normalize_vector(Vec3f);
 u16 rand(void);
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 extern u8 D_main_bss_80138058[];
@@ -487,7 +487,8 @@ struct UnkScriptCursor {
 };
 
 extern struct UnkScriptCursor D_mission_overlay_8010C480;
-void setEffectIntensity(void *, s32);
+struct UnkEffectIntensity;
+s32 setEffectIntensity(struct UnkEffectIntensity *, f32);
 
 
 static inline void applyRampCmd(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
@@ -578,7 +579,7 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
         case 0x20:
             arg0->unk12C = cmd->p[0].i;
             arg0->unk12D = cmd->p[1].i;
-            setEffectIntensity(arg0, cmd->p[4].i);
+            setEffectIntensity((struct UnkEffectIntensity *)arg0, cmd->p[4].f);
             str = (u8 *)(cmd->p[2].i + (s32)cmd);
             if (*str == 0 || *str == '-') {
                 arg0->unk128 = NULL;
@@ -2041,7 +2042,6 @@ struct UnkType1Frame {
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 void mat3x3InverseInto(Mat4x3, Mat4x3);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
-void normalize_vector(Vec3f);
 f32 atan2Approx(f32, f32);
 f32 vec3Length(Vec3f);
 f32 sinf(f32);

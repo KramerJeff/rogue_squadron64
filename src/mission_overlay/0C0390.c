@@ -277,7 +277,7 @@ void spawnHudNpc(void) {
         if (missionObjectiveTextIds[gCurrentLevel][var_a0] != 0) var_a1++;
     }
     gMissionState.numMissionObjectives = var_a1;
-    D_mission_overlay_8010BFD0 = spawnNpcOfType(handleHUD, NULL, 4U, 0x64U);
+    D_mission_overlay_8010BFD0 = spawnNpcOfType((npc_update)handleHUD, NULL, 4U, 0x64U);
 }
 
 void broadcastSceneShutdownAndCleanup(void) {

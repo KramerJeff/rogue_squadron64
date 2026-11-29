@@ -9,12 +9,14 @@
 #include "main/02420.h"
 #include "main/3F160.h"
 #include "main/56F50.h"
+#include "main/98960.h"
 #include "main/bss_80130B10.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/0B4EC0.h"
 #include "mission_overlay/0FCA20.h"
 #include "mission_overlay/100A00.h"
+#include "mission_overlay/0B64C0.h"
 
 u32 D_mission_overlay_8010BC80[4];
 f32 D_mission_overlay_8010BC90[4];
@@ -84,11 +86,8 @@ extern union ControllerSettings D_mission_overlay_8010BE18[4];
 extern XwCell D_main_bss_80138D18[];
 
 void playerXwingFireBlaster(void *, u32, void *);
-void play3DSoundEvent(s32, void *, void *, f32, f32, s32, s32, s32, s32);
-void playSpeechClipOncePerLevel(s32, s32);
 u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, void *, u8, void *, s32);
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
-s32 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void playXwingEngineSound(XwState *e, f32 dt) {
     struct inner_player_struct *p;
@@ -118,19 +117,19 @@ void playXwingEngineSound(XwState *e, f32 dt) {
                     playerXwingFireBlaster(e, p->blaster_to_fire, 0);
                     playerXwingFireBlaster(e, p->blaster_to_fire + 1, 0);
                     p->blaster_to_fire ^= 2;
-                    play3DSoundEvent(0, &p->posX, &p->unk028, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
                 } else if (mode == 2) {
                     p->unk160[0] = (f32)((f64)f + (f64)p->unk160[2] * 1.5);
                     playerXwingFireBlaster(e, 0, 0);
                     playerXwingFireBlaster(e, 1, 0);
                     playerXwingFireBlaster(e, 2, 0);
                     playerXwingFireBlaster(e, 3, 0);
-                    play3DSoundEvent(0, &p->posX, &p->unk028, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
                 } else {
                     p->unk160[0] = f + p->unk160[1];
                     playerXwingFireBlaster(e, p->blaster_to_fire, &sp28);
                     p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
-                    play3DSoundEvent(0, &sp28, &p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 }
             } else if (e->b18 == 0) {
                 e->b18 = w;
@@ -158,13 +157,13 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         f32 range = 9.0f;
         u8 *lockState = e->b1C;
         s32 prevTarget = e->h1A;
-        s32 found;
+        u16 found;
         s32 target;
         if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
             range = 16.0f;
         }
         found = findLockOnTarget(pos, lockState, prevTarget, range, 0.992f, 12.5f);
-        target = found & 0xFFFF;
+        target = found;
         out[0] = found;
         /* Redundant branch: both arms store the same halfword, and the target keeps it. */
         if (target != 0xFFFF) {

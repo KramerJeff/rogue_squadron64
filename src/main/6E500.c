@@ -11,6 +11,7 @@
 
 #include "main/03290.h"
 #include "main/08120.h"
+#include "main/192E0.h"
 #include "main/6E500.h"
 #include "main/07800.h"
 #include "main/bss_80130BD0.h"
@@ -634,7 +635,7 @@ void copyAccountRecordAndMarkActive(struct account_data *arg0, u8 arg1) {
     }
     temp_a0 = &gSaveDataBody.accounts[arg1];
     if (arg0 != temp_a0) {
-        zmemcpy(temp_a0, arg0, sizeof(struct account_data));
+        zmemcpy((u8 *)temp_a0, (u8 *)arg0, sizeof(struct account_data));
     }
     gSaveDataBody.unk51 = arg1;
     gSaveDataBody.unk50 |= (1 << arg1);

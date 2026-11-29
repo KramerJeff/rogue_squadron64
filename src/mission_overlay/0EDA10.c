@@ -3,6 +3,7 @@
 #include "PR/ultratypes.h"
 #include "level_objectives.h"
 #include "main/3F160.h"
+#include "main/47220.h"
 
 typedef struct {
     u8 pad0[2];
@@ -61,7 +62,6 @@ s32 copyPipeDelimitedField(char *, s32, char *);
 void *getLevelDatItemByName(char *);
 u8 isPointInsideTriggerVolume(void *, f32);
 void spawnDatStructureNpcByType(DatSpawnParams *);
-s32 isNpcWithinActiveReferenceRange(void *);
 void dispatchSlotAction5IfActive(struct D_80130BB8_type *, void *);
 
 s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {

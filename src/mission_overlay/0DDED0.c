@@ -2,6 +2,7 @@
 #include "PR/ultratypes.h"
 
 #include "mission_overlay/0DDED0.h"
+#include "mission_overlay/0F09E0.h"
 
 struct NpcTmpl {
     u8 pad0[0x6C];
@@ -11,9 +12,9 @@ struct NpcTmpl {
     u8 pad94[0xA8 - 0x94];
     s32 unkA8;
     u8 padAC[0xCC - 0xAC];
-    s32 unkCC;
-    s32 unkD0;
-    s32 unkD4;
+    f32 unkCC;
+    f32 unkD0;
+    f32 unkD4;
     f32 unkD8;
 };
 
@@ -85,8 +86,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0DDED0", D_mission_overlay_800A
 extern f32 D_mission_overlay_8010AA00;
 s32 setNpcHealth(void *, s32 *, struct NpcTmpl *);
 void setObjectDetailLevel(void *, s32);
-void initActorMotionParams(void *, s32, s32, s32, f32);
-void initObjectAnimSubstruct(void *, s32, s32, s32, f32, void *, s32, f32, f32, s32);
 s32 npcTickEffectChannelC(struct NpcOwner *arg0, s32 arg1);
 s32 npcTickEffectChannelD(struct NpcOwner *arg0, s32 arg1);
 s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1);
@@ -111,8 +110,8 @@ void npcInitFullModel(struct NpcOwner *arg0) {
     setObjectDetailLevel(actor->unk38, actor->unk34->unkA8);
     i = D_main_bss_80137CE4;
     actor->unkD4 = ((f32 *)(i + (s32 *)actor->unk34))[0xC0 / 4];
-    initActorMotionParams(actor->unk38, (i + (s32 *)actor->unk34)[0xB8 / 4], (i + (s32 *)actor->unk34)[0xBC / 4],
-                          (i + (s32 *)actor->unk34)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xC8 / 4]);
+    initActorMotionParams(actor->unk38, (i + (f32 *)actor->unk34)[0xB8 / 4], (i + (f32 *)actor->unk34)[0xBC / 4],
+                          (i + (f32 *)actor->unk34)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xC8 / 4]);
     switch (actor->unkCF) {
     case 0:
         initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
@@ -234,10 +233,9 @@ typedef struct {
 
 u8 isPendingChildNpcActive(void *);
 void buildRotationMatrixSlot0(NpcMat *, f32);
-void composeRotationMatrixSlot1(NpcMat *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void transformVec3ByMat34(NpcMat *, f32 *, f32 *);
 u8 validateActorTargetLOS(void *);
-void applyToObjectSubstructByFlag(void *, f32, f32, s32);
 
 void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
     s32 i;
@@ -250,7 +248,7 @@ void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
         }
         saved = *(NpcMat *)actor;
         buildRotationMatrixSlot0(&mtx, actor->unk6C[i]);
-        composeRotationMatrixSlot1(&mtx, actor->unk64[i]);
+        composeRotationMatrixSlot1((f32 (*)[3])&mtx, actor->unk64[i]);
         transformVec3ByMat34(&mtx, saved.m[1], ((NpcMat *)actor)->m[1]);
         transformVec3ByMat34(&mtx, saved.m[2], ((NpcMat *)actor)->m[2]);
         if (validateActorTargetLOS(actor->unk38) == 1) {
@@ -304,7 +302,7 @@ void mat3x3InverseInto(NpcMat *, NpcMat *);
 u8 computeActorAnchorDeltaAfterLOS(void *);
 f32 *getObjectMeshTransformOrLocal(void *, u8 *);
 void vec3NormalizeInto(f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void buildRotationMatrixSlot1(NpcMat *, f32);
 void play3DSoundEventVariant(void *, void *, f32 *, f32, f32, s32, s32, s32, s32, s32);
 void factor5RemoveListNode(void *);
@@ -542,7 +540,7 @@ void func_mission_overlay_800DE4EC(struct NpcActor *actor) {
             if (node->flags & 4) {
                 composeQuatToMat3x4(mtx, node->rot);
             }
-            composeRotationMatrixSlot1((NpcMat *)mtx, actor->unk64[i]);
+            composeRotationMatrixSlot1((f32 (*)[3])mtx, actor->unk64[i]);
             if ((node->flags & 9) == 9) {
                 addVec3At0x24(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1],
                               node->pos[2] + node->pivot[2]);

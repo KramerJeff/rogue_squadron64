@@ -695,7 +695,6 @@ struct UnkRenderCtx {
 };
 
 extern u32 D_main_bss_8013889C;
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
 // The do { } while (0) nests below only weight register-allocation priorities: flow counts each reference
 // with its loop depth, and global alloc ranks pseudos by floor_log2(refs) * refs / live length. The target
@@ -1268,7 +1267,6 @@ void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s3
     rebuildMeshInstanceNodesInline(arg0, arg1);
 }
 
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
 u8 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
     f32 local[2];

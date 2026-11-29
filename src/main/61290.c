@@ -1,8 +1,11 @@
 #include "common.h"
+
+#include "main/61290.h"
 #include "main/3F160.h"
 #include "levels.h"
 #include "main/02420.h"
 #include "main/64EA0.h"
+#include "main/1D000.h"
 
 INCLUDE_ASM("asm/nonmatchings/main/61290", randomlyScaledEffectNpcHandler);
 
@@ -65,7 +68,6 @@ extern u8 D_main_bss_80139900[];
 extern u8 D_main_bss_80139910[];
 extern u16 D_main_bss_80139574[];
 extern s32 rand(void);
-extern u8 transformVec3ToNpcLocalWithScale(s32, s32, void *, f32, s32);
 
 s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
@@ -147,7 +149,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
     case 4: {
         ColorFxUpdate *q = arg;
 
-        if (transformVec3ToNpcLocalWithScale(q->f0, 0, &c->f30, 1.0f, 0)) {
+        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
             switch (c->f50) {
             case 0:
             default: {
@@ -268,15 +270,15 @@ void spawnRandomScaleColoredEffectAltVariant(s32 arg0, f32 arg1) {
 }
 
 struct UnkColoredEffectTemplate {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
-    s32 unkC;
+    void *unk0;
+    u8 *unk4;
+    f32 unk8;
+    f32 unkC;
     u8 unk10;
     u8 pad11[7];
 };
 
-void spawnRandomScaleColoredEffectFromCaller(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
+void spawnRandomScaleColoredEffectFromCaller(void *arg0, f32 arg1, f32 arg2, u8 *arg3) {
     struct UnkColoredEffectTemplate tmpl;
 
     tmpl.unk0 = arg0;
