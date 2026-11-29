@@ -1,115 +1,472 @@
-# Star War Rogue Squadron Decomp(ish)
+# Star Wars: Rogue Squadron (N64) decompilation
 
-This is the beginning of a very, very rough attempt at decompiling Star Wars Rogue Squadron for the N64 (USA version 1.0).
-In its current state it can't even really be properly called a decomp.
-You can only barely rip the ROM apart into its constituent parts, and even then its not really working right.
-You also can't recompile the parts back together into a matching ROM.
-Even with those short falls I still thinks its best for me to release what I have to the public.
-That at least will open the doors for people with newer, fresher eyes than mine to make progress.
+A matching decompilation of **Star Wars: Rogue Squadron** for the Nintendo 64 (USA, version 1.0). The goal is C
+source that compiles, with the original compilers, to a ROM byte-identical to the retail one:
 
-In its current state the project contains a few different things:
+```
+sha1  ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d  rogue_squadron.z64
+```
 
-- Files for Splat so that it can (kind of, sort of) split the ROM up
-- A few utilites related to extracting game assets (textures, models, text, etc)
-- Several disparate files of notes filled with observations I've made
-- A couple files that have been """decompiled""" (passed through M2C) with minor annotations added by me
+**The full build matches today.** Every function not yet written in C is assembled from its original instructions,
+so the ROM comes out identical at every commit, and each function moved from assembly to C has to keep it that way.
 
-This file has several purposes, some of which I have probably failed to enumerate here.
-
-1) List acknowldgements
-2) Be a map/manifest of the rest of the project
-3) Contain explanations (some brief, some not) of a variety of things
+This repository contains no game code or assets from the ROM. You need your own legally obtained copy of the game.
 
 ---
 
-## Documentation
+## Contents
 
-The bulk of the documentation in the project is found under the [docs folder](/docs).
-So if you want to know more about something specific, start there.
-In general the documentation is centered around utilities I wrote and what I learned about the game in the course of writing and using them.
-
----
-
-## Splat
-
-The splitting job leaves a lot to be desired, but ALL issues stemming from this should be treated as user error on my part rather than a problem with Splat itself until proven otherwise.
-
-Follow the installation instructions for splat found at `https://github.com/ethteck/splat`.
-Then (legally, of course) obtain a ROM of Star Wars Rogue Squadron (USA v1.0) with sha1sum `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`.
-Move that ROM to the project root directory and name it `rogue_squadron.z64`.
-Run `splat split roguesquadron.yaml` and you'll (kind of) get the ROM broken up into its constituent parts.
-
-At the moment there are several issues with the split.
-Its pretty clear that some sections identified as code have data inside them and vice-versa.
-Variables or jump labels getting interpreted as functions is a big one.
-Jump tables and jump labels don't always get identified properly, requiring manual invervention to fix.
-The names I chose for the overlays are pretty bad, and I can't even say with certainty that I identified them correctly.
-
-But, as previously mentioned, all that should be assumed to be user error.
+- [Progress](#progress)
+- [Getting started](#getting-started)
+- [How the build works](#how-the-build-works)
+- [Repository layout](#repository-layout)
+- [Code architecture of the game](#code-architecture-of-the-game)
+- [Matching a function](#matching-a-function)
+- [Coordinating work](#coordinating-work)
+- [Documentation index](#documentation-index)
+- [Notes on zlib](#notes-on-zlib)
+- [History and acknowledgements](#history-and-acknowledgements)
 
 ---
 
-## zlib
+## Progress
 
-There is a partial implementation of the `zlib` utility in Rogue Squadron.
-By partial I mean only the inflate code is preset, the deflate code is not present.
-Which makes sense, the game only ever needs to inflate assets, it never has to re-deflate them.
-You can find that code by finding `zlib` in `roguesquadron.yaml` and the resulting `asm/nonmatchings/zlib` folder.
+Counts as of 2026-11-28 (`master` at `6988470`). Functions are counted from `src/`; padding `fake_func_*` stubs are
+excluded. "Bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`.
 
-Its not clear to me what version of zlib they're using though, there's bits and pieces of it that suggest contradictory version numbers.
+| Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
+|---|---:|---:|---:|---:|---:|---:|
+| `main` | 72 | 12 | 915 | 302 | 75.2% | 35.3% |
+| `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
+| `mission_overlay` | 69 | 21 | 602 | 205 | 74.6% | 23.9% |
+| `menu_overlay` | 9 | 2 | 132 | 83 | 61.4% | 21.6% |
+| `cinematic_overlay` | 1 | 0 | 45 | 13 | 77.6% | 42.5% |
+| **Total** | **159** | **43** | **1,721** | **603** | **74.1%** | **30.4%** |
 
-`inflate_trees_free` (aka `func_80029A68`) would suggest that it can't be earlier than `v0.99`.
-This can be seen by comparing the `v0.93` and `v0.99` versions of this function in the `zlib` source proper.
-In `v0.99` there are 2 while loops, and the assembly for Rogue Squadron looks to have 2 loops.
+Three quarters of the functions are in C, but only about 30% of the code bytes. The functions still in assembly are
+the large ones:
 
-Contradicting this, `zcalloc` (aka `func_80029CD0`) suggests that it can't be later than `v0.95`.
-In `v0.99` that function gains a new `if` statement that is noticeably missing from Rogue Squadron's assembly.
+| Instructions | Functions left |
+|---|---:|
+| up to 100 | 156 |
+| 101-200 | 162 |
+| 201-400 | 138 |
+| 401-800 | 90 |
+| over 800 | 57 (the largest is 3,641) |
 
-`inflate_blocks_reset` (aka `func_800275F0`) appears to have been aggressively inline'd.
-There are some actual calls to this function left floating around but there's way less of them than the `zlib` source code would suggest there should be.
+There are also **90 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
+`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 32 of them have a score of 10 or
+less.
+
+Not counted above, because they are not game C:
+
+- **libultra**: 115 files (about 55 KB) of Nintendo's SDK, assembled from splat's output and identified against
+  [ultralib](https://github.com/decompals/ultralib). The yaml notes the version is older than `J`.
+- **Hand-written assembly** in `main`: matrix and vector math (`main/192E0`), a block with 64-bit `sd` instructions
+  (`main/25480`), part of the MusyX audio engine (`main/8F970`), and a block that uses branches to load the program
+  counter (`main/9E3D0`). About 27 KB in total.
+- **Assets**: the data blob from ROM `0x144340` to the end of the 16 MB ROM, included as a binary.
+
+For live numbers, run `python3 tools/match_queue.py` (functions left per file) and `python3 tools/depth_queue.py`
+(drafts by score, and mid-sized functions with no draft).
+
+### How the work has gone
+
+- **Nov 2024 - Aug 2025**: the original author ([Taggerung](#history-and-acknowledgements)) mapped the ROM with
+  splat, wrote the asset-format notes in `docs/`, and named many functions and globals.
+- **Oct - Nov 2026**: the build was made to link and match, the SN compiler toolchain and the `modern-asn64.py`
+  assembler shim were set up, and matching began file by file.
+- **26-28 Nov 2026**: a multi-agent **breadth pass** (one worker per file, sweeping the small functions) and the
+  start of a **depth pass** (near-miss drafts, the permuter, mid-sized functions). The procedures and their
+  hand-offs are in [`docs/breadth_pass/`](docs/breadth_pass/HANDOFF.md) and
+  [`docs/depth_pass/`](docs/depth_pass/HANDOFF.md).
 
 ---
 
-## Acknowledgements
+## Getting started
 
-This a list of programs, utilities, and resources I have used in the course of making the repository.
-They are presented in no particular order.
+The build runs on Linux, or WSL on Windows. The commands below assume Ubuntu 24.04.
 
-### [ReRogue Project](https://github.com/dpethes/rerogue)
+### Requirements
 
-This has been an invaluable resource for understanding how things like images, models, and text are stored in the game.
-ReRogue focuses on the PC version of the game, which means there are minor differences between it and this decomp, but it still more than accurate enough to have been useful.
-The spec files found in the `docs` folder of that project are of particular note.
+```sh
+sudo apt install make wget python3 python3-venv binutils-mips-linux-gnu cpp-mips-linux-gnu
+python3 -m venv ~/venvs/rogue_squadron64
+~/venvs/rogue_squadron64/bin/pip install "splat64<0.50" m2c pyyaml
+```
 
-### [Splat](https://github.com/ethteck/splat)
+- **splat must be below 0.50.** The project uses 0.41.1. From 0.50, splat's overlay vram-overlap check rejects this
+  yaml, because three overlays share one vram region.
+- `tools/m2c_func.py` runs m2c from `~/venvs/rogue_squadron64/bin/m2c`, so install it in that venv.
+- On WSL, create the venv in your Linux home directory. pip fails inside `/mnt/c`.
+- The first `make` downloads the two SN compilers into `tools/compilers/` and
+  [wibo](https://github.com/decompals/wibo), which runs the Windows `cc1n64.exe` on Linux.
+- Optional, for the permuter tools: clone [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) to
+  `~/decomp-permuter`.
 
-Splat is a ROM disassembler and is used in this project to pick the ROM apart.
-I don't know where I would have even started without this tool.
+### Setup
 
-### [M2C](https://github.com/matt-kempster/m2c)
+1. Clone with submodules (`ultralib`, `tools/asm-processor`):
+   ```sh
+   git clone --recursive <this repo>
+   # or, in an existing clone:
+   git submodule update --init
+   ```
+   `.gitmodules` uses SSH URLs. Without a GitHub SSH key, point them at HTTPS in your local config
+   (`git config submodule.ultralib.url https://github.com/decompals/ultralib.git`, and the same for
+   `tools/asm-processor`) rather than editing `.gitmodules`.
+2. Copy your ROM to the repository root as **`rogue_squadron.z64`** and check its sha1. **Never commit it.**
+   `.gitignore` does not list it yet, so add it to `.git/info/exclude` and check `git status` before `git add`.
+3. Split the ROM:
+   ```sh
+   ~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml
+   git checkout -- roguesquadron.ld undefined_syms_auto.txt
+   ```
+   splat rewrites those two tracked files on every split, so restore them straight afterwards. `asm/` and `assets/`
+   are generated and not in git: split again after pulling any change to `roguesquadron.yaml`, `symbol_files/` or
+   `reloc_addrs.txt`.
+4. Build and check:
+   ```sh
+   make -j$(nproc)
+   sha1sum build/tyler.z64        # ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
+   ```
+5. Create the reference objects that the per-function checker compares against. Do this **only straight after the
+   hash matched**:
+   ```sh
+   python3 tools/check_func.py --snapshot      # writes build/ref/
+   bash tools/check_all.sh                     # every src/**/*.c against build/ref; expect "0 failing"
+   ```
 
-M2C (MIPS to C) is a MIPS decompiler and is used to convert MIPS assembly to C code.
-Similar to [Splat](#splat), I don't know where I would have even started without this tool.
+The ROM is `build/tyler.z64`, the linker map is `build/tyler.elf.map`.
 
-### [Project64](https://www.pj64-emu.com/)
+### WSL on a Windows checkout
 
-Its my understanding that this emulator has something of a bad reputation, although I am ignorant to the reasons why.
-Regardless of its reputation, earned or otherwise, I have made extensive use of it and its debugging/memory viewer (I believe Shygoo gets the credit for that?) so I'm going to acknowledge it here.
-Without I would have been very, very stuck.
+If the checkout lives on the Windows side and the tools run in WSL:
 
-### [pigz](https://zlib.net/pigz/)
+- Run git on the Windows side only. Inside WSL, git refuses `/mnt/c` with "dubious ownership".
+- `chmod` and `utime` fail on `/mnt/c`. The Makefile already works around this. `sed -i` prints "preserving
+  permissions" warnings but still writes.
+- Keep LF line endings (`core.autocrlf=false`). `tools/permute_drafts.py` does not recognise drafts with CRLF.
 
-A command line utility that allows you to de/compress raw [zlib](#zlib) streams.
-This has been crucial for extracting assets from the ROM and will likely be critical to any serious decompilation effort of this game.
+---
 
-### [spng](https://libspng.org/)
+## How the build works
 
-A simple PNG file library, used by some of my utilites to aid in converting assets from their in-ROM representation to PNGs.
-Very useful and pretty starightforward to use.
+```
+src/<seg>/<file>.c ──mips-linux-gnu-cpp──▶ .i ──wibo cc1n64.exe (SN GCC)──▶ .s ──modern-asn64.py + mips-linux-gnu-as──▶ .o ┐
+asm/**/*.s (libultra, hand-written asm, data) ──mips-linux-gnu-as──▶ .o ──────────────────────────────────────────────────┤
+assets/**/*.bin ──ld -r -b binary──▶ .o ──────────────────────────────────────────────────────────────────────────────────┤
+                                                                                     provisional.ld ──ld──▶ build/tyler.elf ──objcopy──▶ build/tyler.z64
+```
 
-Related to this I have referenced the PNG specification itself.
-A version of that specification can be found here: `https://www.w3.org/TR/png-3/`
+**Compilers.** The game was built with Psy-Q / SN Systems' N64 port of GCC. Two versions are used:
 
-### [ultralib](https://github.com/decompals/ultralib)
+- **SN GCC 2.8.1** (`cc1n64.exe` from [sn64](https://github.com/marijnvdwerf/sn64)) at `-O2` is the default.
+- **SN GCC 2.7.2** (`GCC272SN0001`, from [decompme/compilers](https://github.com/decompme/compilers)) for the files
+  pinned to it in the `Makefile`: most of the audio engine, the threading and frame-sync code, the renderer
+  (`main/08510`, also `-O3`), the math library (`main/1D000`, also `-ffast-math`) and all of zlib (`-O3`).
 
-A decomped vesrion of Nintendo's `libultra`, crucial in identifying the `libultra` code found in the ROM.
+Every function in a file is built with the same compiler and flags. A function that does not match is never fixed by
+changing its file's compiler.
+
+**Common flags**: `-G0 -mips3 -mhard-float`, with `-I include -I ultralib/include`.
+
+**The assembler shim.** SN's toolchain assembled the compiler output with `asn64`, which reorders instructions and
+expands macros differently from GNU `as`. [`tools/modern-asn64.py`](tools/modern-asn64.py) rewrites the compiler's
+`.s` to reproduce asn64's output (delay-slot filling, indexed loads through `$at`, `multu` and `sqrt.s` placement,
+and so on) before passing it to `mips-linux-gnu-as`. After changing it, run `python3 tools/test_modern_asn64.py`,
+then the full build and hash check.
+
+**Assembly inside C files.** A C file holds one `INCLUDE_ASM` line for each function still in assembly, in the
+original function order:
+
+```c
+INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
+```
+
+The macro (in [`include/include_asm.h`](include/include_asm.h)) is an `__asm__` block that `.include`s
+`asm/nonmatchings/main/84830/allocateSynthVoice.s`, the function's original instructions as split by splat.
+`INCLUDE_RODATA` does the same for read-only data that no C function owns yet. Moving a function to C means
+replacing its `INCLUDE_ASM` line with C in the same place.
+
+**Linker script.** The build links with **`provisional.ld`**, which is maintained by hand. `roguesquadron.ld` is
+splat's output: it is regenerated on every split and lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` symbols
+that the overlay loader needs.
+
+---
+
+## Repository layout
+
+| Path | What it holds |
+|---|---|
+| `src/<segment>/<ROM offset>.c` | Game source, one file per original translation unit, named by its ROM offset. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. A few files have descriptive names: `jfif_handling.c`, `intro_crawl_handling.c`, `level_objective_handling/lv_*.c`. |
+| `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
+| `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). `common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`, so include `PR/ultratypes.h` and others yourself. |
+| `roguesquadron.yaml` | The splat config: every segment and subsegment boundary in the ROM. |
+| `symbol_files/*.txt` | Names and addresses of functions and globals, one file per segment, plus `ignored_symbols.txt`. |
+| `reloc_addrs.txt` | Relocation overrides for splat (for example to pair a `%hi`/`%lo` correctly). |
+| `provisional.ld` | The hand-maintained linker script used by the build. |
+| `Makefile` | The build, including the per-file compiler pins. |
+| `tools/` | Build and matching tools (see [Matching a function](#matching-a-function)). |
+| `ultralib/` | Submodule: decompiled libultra, used for its headers. |
+| `docs/` | File-format and game-system notes, plus the matching-pass procedures. |
+| `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. |
+| `build/` | Build output. `build/ref/` holds the reference objects for `check_func.py`. |
+| `IN_PROGRESS.md` | Files reserved by someone else (see [Coordinating work](#coordinating-work)). |
+
+---
+
+## Code architecture of the game
+
+### ROM and memory map
+
+| ROM range | Segment | RAM (vram) | Contents |
+|---|---|---|---|
+| `0x000000` | header | | ROM header |
+| `0x000040` | boot | `0xA4000040` | IPL3 boot code |
+| `0x001000` | entry | `0x80000400` | entry point |
+| `0x001040`-`0x0A5D30` | **main** | `0x80000440` | The resident code: engine, game systems, audio, zlib and libultra |
+| `0x0A5D30`-`0x10C2D0` | **mission_overlay** | `0x800A5130` | In-mission gameplay |
+| `0x10C2D0`-`0x1346C0` | **menu_overlay** | `0x800A5130` | Front end: menus, hangar, craft select, intro crawl |
+| `0x137580`-`0x142D90` | **cinematic_overlay** | `0x800A5130` | Cutscene playback |
+| `0x144340`-`0x1000000` | the data blob | | All assets (see [`docs/data_blob`](docs/data_blob/data_blob.md)) |
+| | main bss | `0x8010D200`, size `0x47490` | Main segment's zero-initialised data |
+
+The three overlays share one region of RAM directly after `main` (splat's `exclusive_ram_id: 800A5130_overlay`).
+Only one is loaded at a time. `loadOverlay` in `main/01720` DMAs the requested overlay (0 = mission, 1 = menu,
+2 = cinematic) from ROM and clears its bss, using the `*_BASEROM_START` / `*_ROM_SIZE` / `*_BSS_*` symbols from
+`provisional.ld`. Overlay code calls into `main` freely. `main` calls overlay code through function pointers, for
+example the NPC update functions that `setupNpcUpdateFunctions` (`0x800653B4`) installs, and the per-level objective
+tables.
+
+### Systems in `main`
+
+`main` is laid out roughly by subsystem. Files are named by ROM offset, so the table groups them by what they do.
+Function names come from earlier reverse engineering and the matching passes; they describe behaviour, not the
+original source names.
+
+| Area | Files (examples) | What is there |
+|---|---|---|
+| Boot, threads, video | `01720`, `01850`, `03290`, `1A410`, `3EBA0` | Overlay loading, idle and video threads, VI mode, the retrace and SP task scheduler threads, frame sync, `mainGameLoop` |
+| Memory and DMA | `02420`, `04080`, `06170`, `07800`, `08510` (part) | The game's heap allocator, the eight DMA "slots" that stream data from ROM in chunks, the PI DMA worker, a registry of service threads |
+| Assets | `04080`, `47220`, `55AF0`, `562A0`, `56F50`, `544B0`, `1EE30` | Finding entries in the data blob manifest, loading and relocating assets, DAT level files, HMT textures and HOB models, text files, images, the texture lookup tables |
+| Rendering | `08510` (gcc 2.7.2 `-O3`), `192E0` (asm), `1D000`, `5A750`, `9A850` | Scene graph nodes, mesh and material display lists, scene lights, the vertex cache, matrix and vector math, fast sin/atan approximations |
+| Terrain and grid | `42AF0`, `463D0`, `48A50`, `4A300` | The HMP height-map tile grid: streaming grid cells by distance, LOD, triangle scan conversion |
+| NPCs and objects | `3F160`, `40F10`, `5AD20`, `64EA0`, `6C310`, `7CEA0`, `79E80`, `700B0` | NPC slot allocation and dispatch, particle pools, lookup tables of display objects, craft records, specific NPC behaviours (vortex, shield generator, water spray) |
+| Players and crafts | `4D900`, `561F0`, `61FC0`, `6B8B0`, `6C310` | Player and vehicle state, character and craft animation channels, fonts and texture sets |
+| Animation | `55250`, `832A0`, `66660` | Animation phase pools, texture animation, model animation slots, easing helpers |
+| Input | `033C0`, `7A8E0`, `82E70` | Controller polling, the Rumble Pak, button state, cheat code entry (CRC32 based) |
+| Save data | `06560`, `6E500` | Controller Pak, settings, high scores, account unlocks |
+| Audio (MusyX) | `66FB0`, `67690`, `84830`, `8F970` (asm), `94F50`, `97D20`, `98960`, `9BB60` | Factor 5's MusyX engine: synth voices, the sound macro interpreter, the song sequencer, 3D voices and the listener, speech and voice subtitles (`56630`) |
+| Debug | `24570`, `24D30` | A profiler bar overlay and a debug text renderer |
+| Libraries | `08120`, `080E0`, `src/zlib/` | `rs_str*` string helpers, integer and float helpers, zlib inflate |
+
+### `mission_overlay`: in-level gameplay
+
+Flight physics (`0BAFF0`, `0AEFF0`), weapons and secondary weapons, targeting and turning (`0F09E0`), the HUD and
+radar (`0BF800`, `0C0390`, `0C4DB0`, `0FCA20`), cameras and effects (`0ADF80`), in-level music cues (`0EDD50`),
+mission flow and cleanup (`0FAE50`), and mission objectives. Each level has its own objective-checking functions in
+`level_objective_handling/lv_*.c`, reached through a per-level table of function pointers (see
+[`docs/mission_objectives`](docs/mission_objectives/mission_objectives.md)).
+
+### `menu_overlay`: the front end
+
+The hangar (`110410`), craft and level select (`115E00`, `1197D0`), the menu screens
+(`11B970`, which also has the menu banners and craft models), unlocks and the radar icon (`12CA40`), medals and rank (`1331E0`), the JFIF image decoder used for menu
+pictures (`jfif_handling`), and the opening crawl (`intro_crawl_handling`).
+
+### `cinematic_overlay`: cutscenes
+
+One file, `1381D0`: loading a cutscene file, spawning its objects, the per-frame loop, and the cutscene audio
+channels. Cutscene files are described in [`docs/cutscenses`](docs/cutscenses/cutscenes.md).
+
+### Assets
+
+All assets are in one blob that the game reads through a manifest. It holds level DAT files (object placement and
+level data), HMP height maps, HMT textures, HOB models, text, images, songs, and the `*_SND` sound banks. Many
+entries are zlib-compressed, which is why zlib is in the game. The formats are documented in `docs/`; most of them
+match the PC version that [ReRogue](https://github.com/dpethes/rerogue) describes.
+
+---
+
+## Matching a function
+
+The tools run in Linux or WSL, and each takes the C file path first:
+
+| Command | What it does |
+|---|---|
+| `python3 tools/match_queue.py [file.c]` | Files with functions left, or one file's remaining functions, smallest first, with `float` and `jump table` notes |
+| `python3 tools/m2c_func.py <file.c> <func>` | First-draft C from [m2c](https://github.com/matt-kempster/m2c), using the file's own types as context |
+| `python3 tools/check_func.py <file.c> [func ...]` | Compiles the file in a temp dir (never touches `build/`) with the Makefile's compiler and flags for it. Prints `MATCH`, `asm` or `DIFF score=N` per function, a diff for each function named, any `PROBLEM:` lines, then `OBJECT MATCH` or `OBJECT DIFFERS`. `-d` diffs every mismatch; `--cc 272\|281`, `--opt O2\|O3`, `--cflags=...` and `<func> --try-compilers` are for experiments |
+| `bash tools/check_all.sh` | `check_func.py` over every C file |
+| `python3 tools/depth_queue.py [--drafts\|--by-file]` | Near-miss drafts by score, and functions of 201-800 instructions with no draft |
+| `python3 tools/try_enable_drafts.py <file.c>\|--all` | Switches on every draft that now matches, keeping it only if the file stays `OBJECT MATCH` |
+| `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function |
+| `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | The permuter over every `NON_MATCHING` draft. Writes nothing into the repo |
+| `python3 tools/permuter_best.py <func> [--diff]` | The best permuter candidate for a function |
+
+The loop:
+
+1. Pick a file (`match_queue.py`). Read `docs/breadth_pass/reports/<file>.md` if there is one: it lists what was
+   tried, the local structs, and what is blocked outside the file.
+2. Replace a function's `INCLUDE_ASM` line with C in the same place. `m2c_func.py` gives a starting point.
+3. Run `check_func.py <file.c> <func>` and iterate until it prints `MATCH`.
+4. The file is done when `check_func.py <file.c>` ends in **`OBJECT MATCH`**.
+
+Rules:
+
+- **A near-miss that will not match** goes back to `INCLUDE_ASM`, with the draft underneath in exactly this shape.
+  The tools parse it, so use one comment line and no nested `#if`:
+  ```c
+  INCLUDE_ASM("asm/nonmatchings/main/XXXXX", someFunction);
+
+  #if 0
+  // NON_MATCHING: score N - <what still differs>
+  void someFunction(void) { ... }
+  #endif
+  ```
+- **Rodata.** Each file owns its read-only data. Write real literals (`0.5f`, `"fonts/%s"`) and real `switch`
+  statements, and delete the `INCLUDE_RODATA` line for anything the compiler now emits itself. Keep the line, and
+  use `extern`, only when a function still in assembly also uses that symbol. `check_func.py` reports a `.rodata`
+  size problem when this is wrong.
+- **No inline assembly** in C functions. The one exception is the `sqrtfAsm` helper (a bare `sqrt.s` without
+  the NaN check) described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
+  relocation: that is a fix for the symbol files or yaml.
+- **Wrong symbols or relocations** (an unpaired `%lo`, a symbol that should be `gPlayers + 4`) are fixed in
+  `symbol_files/` or `reloc_addrs.txt` followed by a fresh split. Never edit `asm/` by hand.
+- **Wrong shared header declarations**: fix the header and re-check every file that includes it with
+  `check_all.sh`. Known ones are listed in `docs/breadth_pass/HANDOFF.md` under "Header declarations that are
+  wrong".
+- Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
+  alignment padding.
+- After any change outside `src/` (headers, yaml, symbols, linker script, Makefile), run the full build and hash
+  check.
+
+Matching tips for these compilers (register allocation, scheduling, inlining, `do { } while (0)`, gcc 2.7.2's
+aliasing rules, rodata padding) are in [`docs/breadth_pass/WORKER_BRIEF.md`](docs/breadth_pass/WORKER_BRIEF.md) and
+[`docs/depth_pass/WORKER_BRIEF.md`](docs/depth_pass/WORKER_BRIEF.md). The depth hand-off also lists what is known
+not to work, so nobody pays for it twice.
+
+### Commits
+
+Work on a branch. Commit one file's matching work at a time, with its report if it has one, after `check_func.py`
+gives `OBJECT MATCH`:
+
+```
+Match 9 NPC query and cue dispatch functions in main/5D220
+```
+
+---
+
+## Coordinating work
+
+- **`IN_PROGRESS.md`** reserves files. Check its table before starting on a file, add a row before long work on
+  one, and remove the row when you are done.
+- Large matching passes are run by an orchestrating session that hands one file to each worker agent. The procedure,
+  prompt templates, queue and costs are in [`docs/breadth_pass/HANDOFF.md`](docs/breadth_pass/HANDOFF.md) and
+  [`docs/depth_pass/HANDOFF.md`](docs/depth_pass/HANDOFF.md).
+- While anyone is editing source in the same checkout, do not run `make`, `splat`, `check_func.py --snapshot`,
+  `try_enable_drafts.py` or the permuter batch. A half-edited file would be built into the ROM, or worse,
+  snapshotted as the reference that every later check compares against.
+- [`CLAUDE.md`](CLAUDE.md) holds the same rules in the form AI coding agents read.
+
+---
+
+## Documentation index
+
+The notes in `docs/` come from reverse engineering the game. Read them before guessing at a struct layout. Many
+folders also contain small C utilities for extracting the format they describe, or annotated m2c output of the
+functions involved.
+
+**File formats**
+
+| Folder | Topic |
+|---|---|
+| [`data_blob`](docs/data_blob/data_blob.md) | The asset blob, its segment and block headers, the manifest, asset extraction |
+| [`dat_files`](docs/dat_files/dat_file.md) | Level DAT files: spawn points, props, item names |
+| [`hmp_files`](docs/hmp_files/hmp.md) | HMP terrain height maps, with a PNG converter |
+| [`hmt_files`](docs/hmt_files/hmt_files.md) | HMT texture files |
+| [`hob_files`](docs/hob_files/hob_files.md) | HOB model files, with annotated X-wing, radar dish and destroyed-building examples |
+| [`image_files`](docs/image_files/image_files.md) | Images with full and partial headers |
+| [`model_animations`](docs/model_animations/model_animations.md) | Model animation data |
+| [`snd_files`](docs/snd_files/snd_files.md) | The `pool`, `proj`, `sdir` and `samp` sound banks |
+| [`text_files`](docs/text_files/text_files.md) | Text files and their masking, with an unmasking script |
+| [`cutscenses`](docs/cutscenses/cutscenes.md) | Cutscene files, with an annotated level 0 intro |
+
+**Game systems**
+
+| Folder | Topic |
+|---|---|
+| [`dma_slots`](docs/dma_slots/dma_slots.md), [`dma_linked_list`](docs/dma_linked_list/dma_linked_list.md) | How the game streams data from ROM |
+| [`npc_stuff`](docs/npc_stuff/npc_stuff.md) | NPC contexts and their update functions |
+| [`hud_stuff`](docs/hud_stuff/hud_stuff.md) | HUD element structs |
+| [`menus`](docs/menus/menus.md) | Menu screens and their structs |
+| [`mission_objectives`](docs/mission_objectives/mission_objectives.md) | Objective handles and the per-level objective tables |
+| [`controller_stuff`](docs/controller_stuff/controller_stuff.md) | Controller settings |
+| [`save_data`](docs/save_data/save_data.md) | Save data and medal info |
+| [`cheat_codes`](docs/cheat_codes/cheat_codes.md) | Cheat codes, their CRC32 check, and the Naboo Starfighter unlock |
+| [`subtitles`](docs/subtitles/subtitles.md) | Voice subtitles |
+| [`unsorted_thoughts`](docs/unsorted_thoughts/unsorted_thoughts.md) | Everything else |
+
+**Process**
+
+| Folder | Topic |
+|---|---|
+| [`breadth_pass`](docs/breadth_pass/HANDOFF.md) | The first multi-agent matching pass: hand-off, worker brief, and a report per file in `reports/` |
+| [`depth_pass`](docs/depth_pass/HANDOFF.md) | The second pass, for near misses and larger functions |
+| [`mips_to_c`](docs/mips_to_c/mips_to_c.md) | Notes on using m2c (from before `tools/m2c_func.py`) |
+
+Some of the older notes predate the matching build and use address names such as `func_800653B4`. Search
+`symbol_files/` for the address (`0x800653B4`) to find the current name (`setupNpcUpdateFunctions`).
+
+---
+
+## Notes on zlib
+
+The game contains the **inflate** half of zlib only. It decompresses assets and never needs to compress anything.
+All of it is now matched in `src/zlib/`, built with gcc 2.7.2 at `-O3`.
+
+Which zlib release it came from is still unclear, because parts of the code point to different versions:
+
+- `inflate_trees_free` has two `while` loops, as in zlib 0.99. Version 0.93 has one. So it can't be earlier
+  than 0.99.
+- `zcalloc` lacks an `if` statement that zlib 0.99 added. So it can't be later than 0.95.
+- `inflate_blocks_reset` has been inlined heavily: there are far fewer calls to it than the zlib source would
+  produce.
+- The version string in the ROM, which `inflateInit2_` checks the caller's against, is `"f5"` rather than a zlib
+  version number. Factor 5 seems to have kept its own copy.
+
+---
+
+## History and acknowledgements
+
+The project was started in November 2024 by **Taggerung**, who split the ROM with splat, worked out most of the
+asset formats in `docs/`, and named a large part of the code. Their original README, written before the build
+could match, is in the git history.
+
+[Michael Frye](https://github.com/MikeSemicolonD) contributed function names from
+[his fork](https://github.com/MikeSemicolonD/rogue_squadron64), and is also working on a
+[recompilation of the game](https://github.com/MikeSemicolonD/RogueSquadron64Recomp). See
+[CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+Tools and resources this project depends on:
+
+- [**ReRogue**](https://github.com/dpethes/rerogue): specifications of the game's file formats (images, models,
+  text, terrain), written for the PC version. Its `doc/` spec files are close enough to the N64 data to have been
+  invaluable.
+- [**splat**](https://github.com/ethteck/splat): splits the ROM into code, data and assets.
+- [**m2c**](https://github.com/matt-kempster/m2c): the MIPS-to-C decompiler that produces first drafts.
+- [**decomp-permuter**](https://github.com/simonlindholm/decomp-permuter): randomly rewrites near-miss C to find
+  matching register allocation and scheduling.
+- [**ultralib**](https://github.com/decompals/ultralib): the decompiled libultra, used to identify the SDK code in
+  the ROM and for its headers.
+- [**sn64**](https://github.com/marijnvdwerf/sn64) and [**decompme/compilers**](https://github.com/decompme/compilers):
+  the SN GCC 2.8.1 and 2.7.2 compilers.
+- [**wibo**](https://github.com/decompals/wibo): runs the Windows-only compilers on Linux.
+- [**asm-processor**](https://github.com/simonlindholm/asm-processor): included as a submodule.
+- [**Project64**](https://www.pj64-emu.com/) and its debugger and memory viewer: used heavily while working out how
+  the game behaves.
+- [**pigz**](https://zlib.net/pigz/): compresses and decompresses raw zlib streams, which is essential for
+  extracting assets.
+- [**spng**](https://libspng.org/) and the [PNG specification](https://www.w3.org/TR/png-3/): used by the asset
+  converters to write PNGs.

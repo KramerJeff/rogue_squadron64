@@ -4,8 +4,10 @@ Matching decompilation of **Star Wars: Rogue Squadron (N64, USA 1.0)**. The goal
 byte-identical to the original: sha1 `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`. The full build matches today, so
 every change must keep it matching.
 
-`README.md` is the original author's notes from before the build worked. Its setup steps are out of date; use this
-file instead. The README is still the best overview of the zlib version question and the acknowledgements.
+`README.md` is the overview for human developers: progress, setup, the build pipeline, the game's code architecture,
+a docs index, the zlib version question and the acknowledgements. This file has the agent-specific rules; where
+the two differ on environment details, this file is the one for this machine. Update the README's progress tables
+from `match_queue.py` / `depth_queue.py` when they drift far.
 
 ## Environment (Windows checkout, tools in WSL)
 
