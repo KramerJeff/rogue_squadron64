@@ -156,4 +156,21 @@ data has not been checked. Same judgement as `saveLoadDispatcher`; move it to a 
 | Drafts only | `0EA6E0`, `40F10`, `0AB2D0`, `0ADF80`, `7B470`; improved `playWeaponFireSound` 193→52, `computeT16Transform` 121→28 | various |
 | Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |
 
+## Drain pass 2 (branch `claude/roadmap-drain-2`, from `origin/master` at `62c2605`)
+
+Every item queued under "Queued for the next drain pass" above, done by the orchestrator alone (no workers).
+
+| Item | Result | Commit |
+|---|---|---|
+| `0xB8B98` HI16 `D_main_bss_80138D18` | `spawnTexturedExplosionBurst` (0B81D0) matches | `f43c30d` |
+| Six `D_main_bss_801142C2` lines at `0xD27C..0xD2C8` | `submitGfxFrame` (08510) matches; 14 `INCLUDE_RODATA` lines deleted | `8c07245` |
+| `D_main_bss_80138458` = `D_main_bss_80138268 + 0x1F0` (also `80138740` = `+ 0x4D8`) | `resetEffectObjectVecQuads` (4D900) matches; `activateSceneNodeAndAudioListener` stays at score 2 (an `addu` order, not the reloc) | `c7ae5e6` |
+| `0x69AD4` LO16 `D_main_bss_80136DC0` | Done; `sampleTerrainAtNpcPosition` 393 -> 392 (the rest is code, stays a draft) | `ad68224` |
+| `D_main_bss_80130B63` = `gGameSettings + 0x23` | 32 reloc lines; all ten C readers use `gGameSettings.unk23`, the extern and 61290's `ExpansionFlagView` cast are gone; 0CFB20's `extern u32 gGameSettings[]` view replaced by `unlockAndSettingsFlags[0]` | `ad68224` |
+| `func_mission_overlay_800E9B10` | Was spimdisasm's split, not a symbol-file entry: fixed with `size:0x114` on `initObjectAnimAndDetail`; tail `INCLUDE_ASM` removed. splat now writes one line to `undefined_funcs_auto.txt`, committed so a split leaves the tree clean | `ad68224` |
+| `parseDatSpawnPositions(u8 *, s32)` | Header and definition; 0AB2D0 draft's cast dropped | `ad68224` |
+
+Gate after the last commit: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh`
+159 files, 0 failing. Not pushed when written; no PR.
+
 <!-- Later sections are appended as work continues. -->
