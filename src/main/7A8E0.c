@@ -7,21 +7,22 @@
 #include "main/033C0.h"
 #include "main/7A8E0.h"
 
-#if 0
-void setNewAndPreviousButtonsPressed(void) {
-    u32 var_a0;
-    u32 temp_v0;
-    u32 why;
+INCLUDE_ASM("asm/nonmatchings/main/7A8E0", setNewAndPreviousButtonsPressed);
 
-    for (var_a0 = 0;  var_a0 < 4; var_a0++) {
-        temp_v0 = readControllerInputs(var_a0);
-        gNewButtonsPressed[var_a0] = temp_v0;
-        gNewButtonsPressed[var_a0] &= ~gPreviousButtonsPressed[var_a0];
-        gPreviousButtonsPressed[var_a0] = temp_v0;
+#if 0
+// NON_MATCHING: score 13 - gPrevious/gNew base registers swapped (s0/s1); target frame is 0x28 (a 2-word spare local, unknown origin; why[2] reproduces the frame size)
+void setNewAndPreviousButtonsPressed(void) {
+    u32 why[2];
+    u32 i;
+    u32 buttons;
+
+    for (i = 0; i < 4; i++) {
+        buttons = readControllerInputs(i);
+        gNewButtonsPressed[i] = buttons;
+        gNewButtonsPressed[i] &= ~gPreviousButtonsPressed[i];
+        gPreviousButtonsPressed[i] = buttons;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/7A8E0", setNewAndPreviousButtonsPressed);
 #endif
 
 u32 getControllerButtonAndStick(u8 arg0) {
