@@ -11,8 +11,7 @@ struct GameSettings {
     /* 0x04 */ u8  unk04;
     /* 0x05 */ u8  controllerSetting; // Should really an `enum ControllerSetting` but enums types are bigger than 1 byte
     /* 0x06 */ u8  languageSelect; // Should really an `enum Language` but enums types are bigger than 1 byte
-    /* 0x07 */ char name[3]; // no null terminator
-    /* 0x0A */ u8  unk0A;
+    /* 0x07 */ char name[4]; // 3 letters + null terminator
     /* 0x0B */ u8  unk0B;
     /* 0x0C */ u32 unlockAndSettingsFlags[2];
     /* 0x0C u8  unk0C; */

@@ -102,15 +102,13 @@ typedef struct {
     f32 f144;
     f32 f148;
     f32 f14C;
-    f32 f150;
-    f32 f154;
-    f32 f158;
+    f32 f150[3]; /* 0x150: x, y, z offset added to each spawned particle */
     f32 f15C;
     u8 b160;
 } BurstNpc;
 
 void computeNpcGroupCentroidAndCull(void *, f32, f32 *, void *, void *);
-u16 spawnNpcFormationWithRandomOrientation(u8 *, void *, void *, f32 *);
+u16 spawnNpcFormationWithRandomOrientation(u8 *, f32 *, void *, f32 *);
 extern u16 D_main_bss_80139574;
 
 s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
@@ -150,7 +148,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         s->wE4 = 0;
         s->wE0 = 0;
         s->wEC = 0;
-        s->f150 = s->f154 = s->f158 = s->f144 = s->f148 = s->f14C = 0.0f;
+        s->f150[0] = s->f150[1] = s->f150[2] = s->f144 = s->f148 = s->f14C = 0.0f;
         s->wD8 = s->w78 | 0x40000000;
         clearStructPair2C30((struct meshdef1 *)&s->wCC);
         popNpcSlotFromTail(D_main_bss_80139574, self);
@@ -189,9 +187,9 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
                 s->f8 = s->f8 + v[1];
                 v[2] = v[2] - s->fC;
                 s->fC = s->fC + v[2];
-                s->f150 = v[0] / s->f12C.f * s->f15C;
-                s->f154 = v[1] / s->f12C.f * s->f15C;
-                s->f158 = v[2] / s->f12C.f * s->f15C;
+                s->f150[0] = v[0] / s->f12C.f * s->f15C;
+                s->f150[1] = v[1] / s->f12C.f * s->f15C;
+                s->f150[2] = v[2] / s->f12C.f * s->f15C;
                 if ((s->h7C & 2) && one < s->f128.f) {
                     *(BurstV3w *)&s->w20 = *(BurstV3w *)(ctx + 0xC);
                     vec3Cross((f32 *)s->pad2C, (f32 *)(ctx + 0xC), (f32 *)(ctx + 0x18));
@@ -209,7 +207,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
                 sp28[0] = v[0] * t;
                 sp28[1] = v[1] * t;
                 sp28[2] = v[2] * t;
-                spawnNpcFormationWithRandomOrientation((u8 *)s, &s->f150, &s->h130, sp28);
+                spawnNpcFormationWithRandomOrientation((u8 *)s, s->f150, &s->h130, sp28);
                 if (s->h74 != 0) {
                     s->h74 = s->h74 - 1;
                     if (s->h74 == 0) {
@@ -252,7 +250,7 @@ extern s32 gNpcNextOpenSlot;
 typedef struct { u8 b0, b1, b2, b3; } SfW4;
 typedef struct { s32 a, b, c; } SfV3;
 
-u16 spawnNpcFormationWithRandomOrientation(u8 *d, void *arg1, void *arg2, f32 *arg3) {
+u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *arg3) {
     u8 *s;
     u16 id;
     f32 sp10[3];
@@ -327,12 +325,12 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, void *arg1, void *arg2, f32 *a
             rotateVec3ByQuat(sp40, d + 0x10, (f32 *)(s + 0x10));
         }
         /* Only the x term is NULL-checked, as in the target. The only caller (randomBurstNpcHandlerVariant)
-         * passes &s->f150, so arg1 is never NULL. */
+         * passes s->f150 (an f32[3]), so arg1 is never NULL. */
         if (arg1 != 0) {
-            *(f32 *)(s + 0x10) = *(f32 *)(s + 0x10) + ((f32 *)arg1)[0];
+            *(f32 *)(s + 0x10) = *(f32 *)(s + 0x10) + arg1[0];
         }
-        *(f32 *)(s + 0x14) = *(f32 *)(s + 0x14) + ((f32 *)arg1)[1];
-        *(f32 *)(s + 0x18) = *(f32 *)(s + 0x18) + ((f32 *)arg1)[2];
+        *(f32 *)(s + 0x14) = *(f32 *)(s + 0x14) + arg1[1];
+        *(f32 *)(s + 0x18) = *(f32 *)(s + 0x18) + arg1[2];
         ft = *(f32 *)(d + 0x4C) + (*(f32 *)(d + 0x50) * (f32)(s16)((s16)rand() % 100)) / 100.0f;
         *(f32 *)(s + 0x1C) = ft;
         if (*(u16 *)(d + 0x7C) & 0x40) {

@@ -24,10 +24,13 @@ struct rgba D_mission_overlay_8010BFD8;
 f32 D_mission_overlay_8010BFDC;
 
 // Interim Data externs
-// These might actually be one big array, based on the access pattern in `updateHudHealthIndicator`
-extern struct healthIndicatorColors advancedShieldColors;
-extern struct healthIndicatorColors standardHealthColors[2];
-extern struct healthIndicatorColors criticalHealthColors[3];
+// One table of 6 entries at 0x80109CFC; updateHudHealthIndicator blends entry [n] into [n + 1]:
+//   [0]     advanced shield (blends into [1], full-health green)
+//   [1..3]  standard health, indexed by (1 - health) * 4, so [1 + 0..2] (reads up to [4])
+//   [3]     critical health (health < 0.25; reads [3] and [4])
+// The symbol files still split it into advancedShieldColors (0x8), standardHealthColors (0x10) and
+// criticalHealthColors (0x18), so the latter two are offsets into this array.
+extern struct healthIndicatorColors advancedShieldColors[6];
 extern u8 missionObjectiveTextIds[0x14][4];
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0C0390", D_mission_overlay_800A6250);
@@ -69,17 +72,17 @@ void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
     temp_fv0 = getPlayerHealthPercentage(arg0->unk234);
     if (temp_fv0 < 0.25f) {
         var_fs0 = (0.25f - temp_fv0) * 4.0f;
-        var_a1 = criticalHealthColors;
+        var_a1 = &advancedShieldColors[3];
     } else {
         temp_fv1 = gPlayers[arg0->unk234].inner.advancedShieldTimer;
         if (temp_fv1 > 0.0f) {
-            var_a1 = &advancedShieldColors;
+            var_a1 = &advancedShieldColors[0];
             arg0->playerHealthPercentage = temp_fv0;
             var_fs0 = 1.0f - temp_fv1;
         } else {
             var_fs0 = (1.0f - temp_fv0) * 4.0f;
             temp_ft2 = (s32) var_fs0;
-            var_a1 = &standardHealthColors[temp_ft2];
+            var_a1 = &advancedShieldColors[1 + temp_ft2];
             var_fs0 -= (f32) temp_ft2;
         }
     }
@@ -285,7 +288,7 @@ void broadcastSceneShutdownAndCleanup(void) {
     getAvailableShipsForLevel();
 }
 
-void broadcastSceneEventWithPayload(struct rgba *arg0, s32 arg1) {
+void broadcastSceneEventWithPayload(struct rgba *arg0, f32 arg1) {
     D_mission_overlay_8010BFD8 = *arg0;
     slotDispatcherIter(D_mission_overlay_8010BFD0, 5, (UNIDENTIFIED_TYPE *)&arg1);
 }

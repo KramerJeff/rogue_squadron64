@@ -726,7 +726,7 @@ void spawnOrientedEffectWithEasedSpin(void) {
     Vec3f axis;
     Vec4f quat;
     u8 i;
-    Vec3f *pbase;
+    u32 pbase;
     f32 *src;
 
     initVec4TripletFromArgs(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(D_menu_overlay_800CDAF0) * 11.0f + 1.0f, 4.0f, 8.0f);
@@ -747,11 +747,14 @@ void spawnOrientedEffectWithEasedSpin(void) {
         HOB_LIST_PUSH(&bridgeBlueLightHobs[i]);
     }
 
-    for (i = 4, pbase = positions - 4; i < 7; i++) {
+    /* The target hoists the address of positions[-4] as a loop invariant and adds i * 12 for the negation
+     * (positions[i - 4] does not match). It is kept as an integer address so that no pointer outside the
+     * array is ever formed; the pointer made from it is always &positions[i - 4]. Assumes 32-bit pointers. */
+    for (i = 4, pbase = (u32) positions - 4 * sizeof(Vec3f); i < 7; i++) {
         initVec4TripletFromArgs(bridgeBlueLightHobs[i].mini_meshdef0.mtx, D_menu_overlay_800CDAF0 * 8.0f + 0.1f,
                                 D_menu_overlay_800CDAF0 * 8.0f + 0.1f, D_menu_overlay_800CDAF0 * 8.0f + 0.1f);
         composeRotationMatrixSlot1(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
-        src = pbase[i];
+        src = (f32 *) (pbase + i * sizeof(Vec3f));
         dir[0] = -src[0];
         dir[1] = -src[1];
         dir[2] = -src[2];
