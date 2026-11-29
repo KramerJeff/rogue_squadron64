@@ -236,10 +236,6 @@ void addScaledVec3ToVec3(Vec3f arg0, Vec3f arg1, f32 arg2, Vec3f arg3) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AA780", buildRotationMatrixFromEulerAngles);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AA780", buildTransformMatrixFromEulerAngles);
-
-#if 0
-// NON_MATCHING: score 1 - all 86 instructions match; the C loses the padding nop at 800AA6C8 that belongs to this .s (needs a splat symbol fix)
 void buildTransformMatrixFromEulerAngles(f32 (*arg0)[3], f32 arg1, f32 arg2, f32 arg3) {
     f32 v[6];
     f32 t1;
@@ -280,8 +276,9 @@ void buildTransformMatrixFromEulerAngles(f32 (*arg0)[3], f32 arg1, f32 arg2, f32
     arg0[1][1] = c3 * c2;
     arg0[2][1] = a - (b * s2);
 }
-#endif
+
+INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AA780", fake_func_800AA6C8);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AA780", fake_func_800AA6CC);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0AA780", D_mission_overlay_800A51D8);
+const u32 D_mission_overlay_800A51DC = 0x8FC20038;
