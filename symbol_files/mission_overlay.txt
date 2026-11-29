@@ -868,7 +868,7 @@ stepAngleTowardTarget                        = 0x800A9FCC; // segment:mission_ov
 scaleVec3ByScalar                            = 0x800AA3B4; // segment:mission_overlay
 addScaledVec3ToVec3                          = 0x800AA3E0; // segment:mission_overlay
 buildRotationMatrixFromEulerAngles           = 0x800AA424; // segment:mission_overlay
-buildTransformMatrixFromEulerAngles          = 0x800AA570; // segment:mission_overlay
+buildTransformMatrixFromEulerAngles          = 0x800AA570; // segment:mission_overlay size:0x158
 composeEffectObjectTransformMatrix           = 0x800AADD4; // segment:mission_overlay
 tickEffectObjectMotionAndOrientation         = 0x800AC330; // segment:mission_overlay
 tickCinematicEffectObject                    = 0x800AC7B4; // segment:mission_overlay
@@ -1081,6 +1081,7 @@ getLocalPlayerVehicleId  = 0x800C7524; // segment:mission_overlay
 randMod                             = 0x800C77D0; // segment:mission_overlay
 
 // Fake Function Fixing
+fake_func_800AA6C8 = 0x800AA6C8; // segment:mission_overlay type:u32
 fake_func_800AA6CC = 0x800AA6CC; // segment:mission_overlay type:u32
 func_mission_overlay_800AA6D0      = 0x800AA6D0; // segment:mission_overlay
 

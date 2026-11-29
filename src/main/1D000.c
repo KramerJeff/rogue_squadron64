@@ -5,7 +5,60 @@
 #include "main/192E0.h"
 #include "main/1D000.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", sinfApprox);
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+f32 sinfApprox(f32 y) {
+    f32 s2;
+    f32 t3;
+    f32 t5;
+    f32 t7;
+    f32 p;
+    f32 x;
+    f32 z;
+    s32 a;
+    s32 b;
+    s32 c;
+    s32 d;
+    u8 mid;
+
+    if (y > 0.999999f) {
+        return 1.5707964f;
+    }
+    if (y < -0.999999f) {
+        return -1.5707964f;
+    }
+    a = y < 0.70710677f;
+    b = y > -0.70710677f;
+    mid = a & b;
+    if (!mid) {
+        /* x is only set here, and only read again under the same !mid test */
+        x = y;
+        if (x < 0.0f) {
+            z = -sqrtfAsm(1.0f - x * x);
+        } else {
+            z = sqrtfAsm(1.0f - x * x);
+        }
+    } else {
+        z = y;
+    }
+    c = z < 0.001f;
+    d = z > -0.001f;
+    if (!(c & d)) {
+        s2 = z * z;
+        t3 = z * s2;
+        t5 = t3 * s2;
+        t7 = t5 * s2;
+        p = t7 * s2;
+        z = z + t3 * 0.16666667f + t5 * 0.075f + t7 * 0.04464286f + p * 0.047446f;
+    }
+    if (!mid) {
+        if (x < 0.0f) {
+            return -1.5707964f - z;
+        }
+        return 1.5707964f - z;
+    }
+    return z;
+}
 
 f32 constMinusSinfApprox(f32 arg0) {
     return M_HALF_PI_F - sinfApprox(arg0);
@@ -245,23 +298,20 @@ f32 vec3Length(Vec3f arg0) {
     return sqrtf((arg0[0] * arg0[0]) + (arg0[1] * arg0[1]) + (arg0[2] * arg0[2]));
 }
 
-#if 0
-void normalize_vector(Vec3f arg0) {
-    f32 x2, y2, z2;
-    f32 temp_fv0_2;
-
-    x2 = arg0[0] * arg0[0];
-    y2 = arg0[1] * arg0[1];
-    z2 = arg0[2] * arg0[2];
-    arg0[0] = arg0[0] / sqrtf(x2 + y2 + z2);
-    arg0[2] = arg0[2] / sqrtf(x2 + y2 + z2);
-    arg0[1] = arg0[1] / sqrtf(x2 + y2 + z2);
-}
-#else
 INCLUDE_ASM("asm/nonmatchings/main/1D000", normalize_vector);
-#endif
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#if 0
+// NON_MATCHING: score 7 - two FPU registers swapped (y and z); a non-volatile sqrt.s matches
+f32 normalize_vector(Vec3f v) {
+    f32 len;
+
+    len = sqrtfAsm(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    v[0] /= len;
+    v[2] /= len;
+    v[1] /= len;
+    return len;
+}
+#endif
 
 f32 vec3NormalizeInto(Vec3f dst, Vec3f src) {
     f32 len;
@@ -313,35 +363,29 @@ void quatFromCardinalAxis(Vec4f arg0, u8 arg1, f32 arg2) {
     arg0[3] *= temp_fs0;
 }
 
-#if 0
-void quatFromAxisAngleSafe(Vec4f arg0, Vec3f arg1, f32 arg2) {
-    f32 temp_fs0;
-    f32 temp_fs0_2;
-    f32 temp_fs1;
-    f32 temp_ft0;
-    f32 temp_fv0;
-    f32 temp_fv1;
-    s32 var_v0;
-    s32 var_v1;
+INCLUDE_ASM("asm/nonmatchings/main/1D000", quatFromAxisAngleSafe);
 
-    temp_fv0 = arg1[0];
-    temp_fv1 = arg1[1];
-    temp_ft0 = arg1[2];
-    temp_fs1 = sqrtf((temp_fv0 * temp_fv0) + (temp_fv1 * temp_fv1) + (temp_ft0 * temp_ft0));
-    temp_fs0 = DEGREE_TO_RADIAN_F(arg2) / 2.0f;
-    if (((temp_fs0 != 0.0f) && (temp_fs1 != 0.0f))) {
-        arg0[0] = cosf(temp_fs0);
-        temp_fs0 = sinf(temp_fs0) / temp_fs1;
-        arg0[1] = arg1[0] * temp_fs0;
-        arg0[2] = arg1[1] * temp_fs0;
-        arg0[3] = arg1[2] * temp_fs0;
+#if 0
+// NON_MATCHING: score 17 - target moves the half != 0 compare and later loads above sqrt.s
+void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
+    f32 half;
+    f32 len;
+
+    half = angle * 0.008726646f;
+    len = sqrtfAsm(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+    if ((half != 0.0f) & (len != 0.0f)) {
+        q[0] = cosf(half);
+        half = sinf(half) / len;
+        q[1] = axis[0] * half;
+        q[2] = axis[1] * half;
+        q[3] = axis[2] * half;
     } else {
-        arg0[0] = 1.0f;
-        arg0[1] = arg0[2] = arg0[3] = 0.0f;
+        q[3] = 0.0f;
+        q[2] = 0.0f;
+        q[1] = 0.0f;
+        q[0] = 1.0f;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1D000", quatFromAxisAngleSafe);
 #endif
 
 void quatFromAxisAngle(Vec4f arg0, Vec3f arg1, f32 arg2) {
@@ -425,84 +469,85 @@ void quatToRotationMatrix(Vec4f arg0, Mat4x3 arg1) {
     arg1[3][0] = (arg1[3][1] = (arg1[3][2] = 0.0f));
 }
 
-#if 0
-void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
-    f32 temp_ft0;
-    f32 temp_ft1;
-    f32 temp_ft1_2;
-    f32 temp_ft1_3;
-    f32 temp_ft1_4;
-    f32 temp_ft1_5;
-    f32 temp_ft2;
-    f32 temp_fv1;
-    s32 temp_a2_2;
-    s32 temp_t0_2;
-    s32 temp_t1;
-    s32 temp_t1_2;
-    s32 temp_v0;
-    s32 var_t1;
-    u8 temp_a2;
-    u8 temp_t0;
-    void *temp_a0;
-    void *temp_a1;
-    void *temp_a3;
-    void *temp_t4;
+INCLUDE_ASM("asm/nonmatchings/main/1D000", convertMat3x4ToQuat);
 
-    temp_ft1 = arg0[0][0];
-    temp_fv1 = arg0[1][1];
-    temp_ft2 = arg0[2][2];
-    temp_ft0 = temp_ft1 + temp_fv1 + temp_ft2;
-    if (temp_ft0 > 0.0f) {
-        temp_ft1_2 = sqrtf(temp_ft0 + 1.0f);
-        temp_ft1_3 = 0.5f / temp_ft1_2;
-        arg1[0] = (f32) (temp_ft1_2 * 0.5f);
-        arg1[1] = (f32) ((arg0[2][1] - arg0[1][2]) * temp_ft1_3);
-        arg1[2] = (f32) ((arg0[0][2] - arg0[2][0]) * temp_ft1_3);
-        arg1[3] = (f32) ((arg0[1][0] - arg0[0][1]) * temp_ft1_3);
+#if 0
+// NON_MATCHING: score 2 - one pair of addu swapped (&rj[k] and &q[i]) after the second sqrt.s
+void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
+    extern u8 D_main_80037840[];
+    f32 tr;
+    f32 a;
+    f32 b;
+    f32 c;
+    f32 s;
+    f32 half;
+    u8 i;
+    s32 nv;
+    u8 j;
+    u8 k;
+    f32 *q;
+    f32 *ri;
+    f32 *rj;
+    f32 *rk;
+
+    a = arg0[0][0];
+    b = arg0[1][1];
+    c = arg0[2][2];
+    tr = a + b + c;
+    if (tr > 0.0f) {
+        f32 h = 0.5f;
+        s = sqrtfAsm(tr + 1.0f);
+        arg1[0] = s * h;
+        s = h / s;
+        arg1[1] = (arg0[2][1] - arg0[1][2]) * s;
+        arg1[2] = (arg0[0][2] - arg0[2][0]) * s;
+        arg1[3] = (arg0[1][0] - arg0[0][1]) * s;
         return;
     }
-    var_t1 = 0;
-    temp_t4 = arg1 + 4;
-    if (temp_ft1 < temp_fv1) {
-        var_t1 = 1;
+    i = 0;
+    q = arg1 + 1;
+    if (a < b) {
+        i = 1;
     }
-    if (arg0[var_t1][var_t1] < temp_ft2) {
-        var_t1 = 2;
+    {
+        s32 rr = i * 12 + (s32)arg0;
+        if (*(f32 *)(i * 4 + rr) < c) {
+            i = 2;
+        }
     }
-    temp_a2 = D_main_80037840[var_t1];
-    temp_t0 = D_main_80037840[temp_a2];
-    temp_ft1_4 = sqrtf((arg0[var_t1][var_t1] - (arg0[temp_a2][temp_a2] + arg0[temp_t0][temp_t0])) + 1.0f);
-    temp_ft1_5 = 0.5f / temp_ft1_4;
-    arg1[0] = (arg0[temp_t0][temp_a2] - arg0[temp_a2][temp_t0]) * temp_ft1_5;
-    arg1[var_t1 + 1] = temp_ft1_4 * 0.5f;
-    arg1[temp_a2 + 1] = (arg0[temp_a2][var_t1] + arg0[var_t1][temp_a2]) * temp_ft1_5;
-    arg1[temp_t0 + 1] = (arg0[temp_t0][var_t1] + arg0[var_t1][temp_t0]) * temp_ft1_5;
+    j = D_main_80037840[i];
+    nv = j * 12;
+    k = D_main_80037840[j];
+    ri = (f32 *)(i * 12 + (s32)arg0);
+    rj = (f32 *)(nv + (s32)arg0);
+    half = 0.5f;
+    s = sqrtfAsm((ri[i] - (rj[j] + (rk = (f32 *)(k * 12 + (s32)arg0))[k])) + 1.0f);
+    q[i] = s * half;
+    s = half / s;
+    arg1[0] = (rk[j] - rj[k]) * s;
+    q[j] = (rj[i] + ri[j]) * s;
+    q[k] = (arg0[k][i] + ri[k]) * s;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1D000", convertMat3x4ToQuat);
 #endif
 
-#if 0
 void slerpQuaternions(Vec4f arg0, Vec4f arg1, f32 arg2, Vec4f arg3) {
     f32 temp_ft3;
-    f64 temp_fa0;
     f64 temp_fs0;
     f64 temp_fs0_2;
     f64 temp_fs1;
-    f64 temp_fs2;
     f64 var_fa0;
     f64 var_fs2;
 
     temp_ft3 = arg0[2];
     temp_fs0 = (arg0[1] * arg1[1]) + (temp_ft3 * arg1[2]) + (arg0[3] * arg1[3]) + (arg0[0] * arg1[0]);
-    if ((temp_fs0 + 1.0) > 1e-5) {
-        if ((1.0 - temp_fs0) > 1e-5) {
+    if ((temp_fs0 + 1.0) > 1e-5f) {
+        if ((1.0 - temp_fs0) > 1e-5f) {
+            f64 angleA;
             temp_fs1 = M_HALF_PI_F - sinfApprox(temp_fs0);
-            temp_fs0_2 = sqrtf(1.0f - (f32) (temp_fs0 * temp_fs0));
-            var_fs2 = sinf((1.0f - arg2) * temp_fs1);
-            var_fa0 = sinf(arg2 * temp_fs1);
-            var_fs2 /= temp_fs0_2;
-            var_fa0 /= temp_fs0_2;
+            angleA = (1.0f - arg2) * temp_fs1;
+            temp_fs0_2 = sqrtfAsm(1.0f - (f32) (temp_fs0 * temp_fs0));
+            var_fs2 = sinf(angleA) / temp_fs0_2;
+            var_fa0 = sinf(arg2 * temp_fs1) / temp_fs0_2;
         } else {
             var_fa0 = arg2;
             var_fs2 = 1.0f - arg2;
@@ -516,16 +561,13 @@ void slerpQuaternions(Vec4f arg0, Vec4f arg1, f32 arg2, Vec4f arg3) {
         arg3[2] = (f32) arg0[1];
         arg3[3] = (f32) -arg0[0];
         arg3[0] = (f32) arg0[3];
-        temp_fs2 = (f64) sinf((1.0f - arg2) * M_HALF_PI_F);
-        temp_fa0 = (f64) sinf(arg2 * M_HALF_PI_F);
-        arg3[1] = (f32) ((temp_fs2 * (f64) arg0[1]) + (temp_fa0 * (f64) arg3[1]));
-        arg3[2] = (f32) ((temp_fs2 * (f64) arg0[2]) + (temp_fa0 * (f64) arg3[2]));
-        arg3[3] = (f32) ((temp_fs2 * (f64) arg0[3]) + (temp_fa0 * (f64) arg3[3]));
+        var_fs2 = (f64) sinf((1.0f - arg2) * M_HALF_PI_F);
+        var_fa0 = (f64) sinf(arg2 * M_HALF_PI_F);
+        arg3[1] = (f32) ((var_fs2 * (f64) arg0[1]) + (var_fa0 * (f64) arg3[1]));
+        arg3[2] = (f32) ((var_fs2 * (f64) arg0[2]) + (var_fa0 * (f64) arg3[2]));
+        arg3[3] = (f32) ((var_fs2 * (f64) arg0[3]) + (var_fa0 * (f64) arg3[3]));
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1D000", slerpQuaternions);
-#endif
 
 void composeQuatToMat3x4(Mat4x3 arg0, Vec4f arg1) {
     Mat4x3 sp10;

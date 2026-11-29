@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/02420.h"
 
 #include "secondary_weapons.h"
 #include "crafts.h"
@@ -11,10 +12,18 @@
 
 #include "main/03290.h"
 #include "main/08120.h"
+#include "main/192E0.h"
 #include "main/6E500.h"
 #include "main/07800.h"
 #include "main/bss_80130BD0.h"
 #include "main/82E70.h"
+#include "main/7A8E0.h"
+#include "main/64EA0.h"
+#include "main/1D000.h"
+#include "main/08510.h"
+#include "main/04080.h"
+#include "main/033C0.h"
+#include "main/562A0.h"
 
 /*BSS definitions, for when BSS mathcing is possible
 u8 D_main_bss_8013A5B0;
@@ -24,11 +33,141 @@ u8 D_main_bss_8013A5B0;
 // Interim BSS externs
 extern u8 D_main_bss_8013A5B0;
 
+extern char gUnlockString[];
+int sprintf(char *, const char *, ...);
+struct account_data *loadAccountDataIntoStruct(u8);
+void triggerSaveMessage(void);
+
+s32 saveLoadDispatcher(s32, s32, s32, void *, void *, s32);
+
 s32 D_main_800A0A60 = -1;
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", runIdleFramesAndLoadSaveData);
+/* Camera setup block passed to setupCameraMatrices while idling. */
+struct IdleCameraArgs {
+    u8 unk00[0x10];
+    s32 width;
+    s32 height;
+    s32 centerX;
+    s32 centerY;
+    f32 fov;
+    f32 nearPlane;
+    f32 farPlane;
+    Mat4x3 matrix;
+}; // size 0x5C
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", applySaveSlotToMissionState);
+void setFrameLevelStateBytes(s32, s32, s32);
+void setupCameraMatrices(struct IdleCameraArgs *);
+u8 initSaveData(void *, s32 (*)(s32));
+void rs_free(void *);
+void resetGameSettingsAndMissionStats(void);
+void resetSettingsClearSaveAndReload(void);
+s32 loadSaveDataIfNotLoaded(void);
+
+extern u8 D_main_bss_8013A5B1;
+extern u8 D_main_bss_80130B38;
+extern u8 D_main_bss_80130B39;
+extern u8 D_main_bss_80130B3A;
+extern u8 D_main_bss_80130BA0;
+extern s32 D_main_bss_80137CFC;
+
+void runIdleFramesAndLoadSaveData(void) {
+    struct IdleCameraArgs camera;
+    void *asset;
+    u32 i;
+
+    rs_memset((u8 *)&camera, 0, sizeof(camera));
+    camera.width = 0x140;
+    camera.height = 0xE0;
+    camera.centerX = 0xA0;
+    camera.centerY = 0x70;
+    camera.fov = 45.0f;
+    camera.nearPlane = 0.5f;
+    camera.farPlane = 10.0f;
+    clearVec4QuadStruct(camera.matrix);
+    setFrameLevelStateBytes(0, 0, 0);
+    i = 0;
+    do {
+        i++;
+        pollControllerInputs();
+        waitForPrevFrameDone();
+        frameStartReset();
+        setupCameraMatrices(&camera);
+        drawFrameProfilerBars();
+        submitGfxFrame();
+    } while (i < 0x20);
+    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    resetGameSettingsAndMissionStats();
+    D_main_bss_80137CFC = findManifestEntryByName("data");
+    D_main_bss_8013A5B0 = 0;
+    D_main_bss_8013A5B1 = 0;
+    asset = load_asset("gamesave");
+    if (!initSaveData(asset, classifySaveStateFromInput)) {
+        gGameSettings.unk2C = 1;
+    }
+    rs_free(asset);
+    /* The goto into the first branch reproduces the target's block layout. */
+    if (D_main_bss_8013A5B0 == 1) {
+    reset:
+        resetSettingsClearSaveAndReload();
+        D_main_bss_8013A5B0 = 0;
+    } else if (!(u8)loadSaveDataIfNotLoaded() || (u8)isSaveStateNotPending()) {
+        goto reset;
+    }
+    i = 0;
+    freeManifestSegmentAssets(D_main_bss_80137CFC);
+    D_main_bss_80130B3A = 0;
+    D_main_bss_80130B39 = 0;
+    D_main_bss_80130BA0 = 0;
+    D_main_bss_80130B38 = 0;
+    gMissionState.unk20 = 1;
+    gMissionState.unk21 = 0;
+    do {
+        i++;
+        pollControllerInputs();
+        waitForPrevFrameDone();
+        frameStartReset();
+        setupCameraMatrices(&camera);
+        drawFrameProfilerBars();
+        submitGfxFrame();
+    } while (i < 8);
+    gGameSettings.unk16 = !(u8)isControllerStickReady(0);
+    applyAccountUnlocksToSettings();
+}
+
+void applySaveSlotToMissionState(u8 arg0) {
+    u8 medals[0x14];
+    u8 i;
+    u32 j;
+    struct account_data *acct;
+    struct MissionState *ms;
+
+    for (i = 0; i < 1; i++) {
+        gMissionState.numLives[i] = 3;
+    }
+    acct = &gSaveDataBody.accounts[arg0];
+    j = 0;
+    ms = &gMissionState;
+    for (; j < 1; j++) {
+        ((u8 *)ms)[1 + j] = acct->unk04; /* playerRank */
+        rs_strcpy((u8 *)&gGameSettings + 7 + j * 4, (u8 *)acct); /* name, 4 bytes with the terminator */
+        gGameSettings.unlockAndSettingsFlags[j] =
+            (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unk0C & 0x7FFE00);
+    }
+    gMissionState.maxUnlockedLevel = acct->unk05;
+    gGameSettings.currentLevel = acct->unk05;
+    gMissionState.accountNumber = acct->accountNumber;
+    gGameSettings.unk04 = arg0;
+    parseAccountDataBytes(acct, medals);
+    zmemcpy(gMissionState.medalPerLevel, medals, 0x13);
+    gMissionState.unk21 = 1;
+    if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
+        gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
+    }
+    if (gSaveDataBody.unk51 != arg0) {
+        gSaveDataBody.unk51 = arg0;
+        persistSaveDataBody();
+    }
+}
 
 void loadDefaultHighScores(void) {
     s8 var_a3;
@@ -105,15 +244,12 @@ void highScoreBubbleSort(u8 arg0) {
     }
 }
 
-#if 0
-// Mostly matches, but there's some really dumb register allocation nonsense going on
 void applyAccountUnlocksToSettings(void) {
-    u8 var_s0;
-    u8 var_s1;
+    u32 i; /* u32 counter truncated with (u8) at each use: matching artifact */
 
     gGameSettings.unlockAndSettingsFlags[1] = gSaveDataBody.unk00;
-    for (var_s0 = 0; var_s0 < 1; var_s0++) {
-        gGameSettings.unlockAndSettingsFlags[var_s0] = (gGameSettings.unlockAndSettingsFlags[var_s0] & ~0x8B) | (gSaveDataBody.unk04 & 0x8B);
+    for (i = 0; (u8)i < 1; i++) {
+        gGameSettings.unlockAndSettingsFlags[(u8)i] = (gGameSettings.unlockAndSettingsFlags[(u8)i] & ~0x8B) | (gSaveDataBody.unk04 & 0x8B);
     }
     gGameSettings.cheatCodeFlags[0] = 0;
     gGameSettings.cheatCodeFlags[1] = 0;
@@ -122,31 +258,88 @@ void applyAccountUnlocksToSettings(void) {
     gGameSettings.speechVolume = gSaveDataBody.speechVolume;
     gGameSettings.controllerSetting = gSaveDataBody.controllerSetting;
     gGameSettings.languageSelect = gSaveDataBody.unkA3[5];
-    for (var_s0 = 0; var_s0 < 0x1D; var_s0++) {
-        if ((gSaveDataBody.cheatCodeFlags[var_s0 / 32] & (1 << (var_s0 % 32))) && isCheatCodeIndexAllowed(var_s0)) {
-            gGameSettings.cheatCodeFlags[var_s0 / 32] = gGameSettings.cheatCodeFlags[var_s0 / 32] | (1 << (var_s0 % 32));
+    i = 0;
+    do {
+        u8 idx = i;
+
+        if ((gSaveDataBody.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeIndexAllowed(idx)) {
+            gGameSettings.cheatCodeFlags[idx >> 5] = gGameSettings.cheatCodeFlags[idx >> 5] | (1 << (i & 0x1F));
         }
-    }
+        i++;
+    } while ((u8)i < 0x1D);
     if (gGameSettings.unk23 == 0) {
         gGameSettings.unlockAndSettingsFlags[1] &= ~1;
         if (gSaveDataBody.unkA3[6] == 1) {
             serializeSettingsToSaveAndPersist();
         }
     } else {
-        var_s0 = gSaveDataBody.unkA3[6];
-        if (var_s0 == 0) {
+        if (gSaveDataBody.unkA3[6] == 0) {
             gGameSettings.unlockAndSettingsFlags[1] |= 1;
             serializeSettingsToSaveAndPersist();
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/6E500", applyAccountUnlocksToSettings);
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", serializeSettingsToSaveAndPersist);
+void serializeSettingsToSaveAndPersist(void) {
+    u8 buf[0x10];
+    u32 i;
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", setUnlockBitAndPersist);
+    gSaveDataBody.cheatCodeFlags[0] = 0;
+    gSaveDataBody.cheatCodeFlags[1] = 0;
+    gSaveDataBody.unk00 = gGameSettings.unlockAndSettingsFlags[1];
+    gSaveDataBody.unk04 = gGameSettings.unlockAndSettingsFlags[0] & 0x8B;
+    gSaveDataBody.musicVolume = gGameSettings.musicVolume;
+    gSaveDataBody.soundFxVolume = gGameSettings.soundFxVolume;
+    gSaveDataBody.speechVolume = gGameSettings.speechVolume;
+    gSaveDataBody.controllerSetting = gGameSettings.controllerSetting;
+    gSaveDataBody.unkA3[5] = gGameSettings.languageSelect;
+    i = 0;
+    do {
+        u8 idx = i;
+
+        if ((gGameSettings.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeIndexAllowed(idx)) {
+            gSaveDataBody.cheatCodeFlags[idx >> 5] |= 1 << (i & 0x1F);
+        }
+        i++;
+    } while ((u8)i < 0x1D);
+    gSaveDataBody.unkA2 = 0x3A;
+    gSaveDataBody.unkA3[6] = gGameSettings.unk23;
+    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
+    if (D_main_800A0A60 == -1) {
+        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+    } else {
+        triggerSaveMessage();
+    }
+}
+
+void setUnlockBitAndPersist(u8 idx) {
+    u8 *byte;
+    u8 buf[0x10];
+    struct D_8013A5C0_type *save = &gSaveDataBody;
+
+    byte = &save->unkA3[idx >> 3];
+    if (!((*byte >> (idx & 7)) & 1)) {
+        save->unkA3[idx >> 3] |= 1 << (idx & 7);
+        if (D_main_800A0A60 != -1) {
+            unregisterServiceWorker(D_main_800A0A60);
+        }
+        D_main_800A0A60 = -1;
+        save->unkA2 = 0x3A;
+        save->unkA3[6] = gGameSettings.unk23;
+        save->unkAC = gGameSettings.nabooStarfighterCheatHash;
+        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, save, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, save, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+    }
+}
 
 void applyMusicOrSfxVolume(u8, u16, u8, u8);
 void setSpeechVolume(u8);
@@ -206,7 +399,47 @@ void resetGameSettingsAndMissionStats(void) {
     GAME_SETTING_SET(1, GAME_SETTINGS_DISABLE_SUBTITLES);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", generateUnlockString);
+char *generateUnlockString(u8 arg0) {
+    s32 flags;
+    s32 isBonus;
+    char *head;
+
+    isBonus = 0;
+    flags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
+    flags &= ~gMissionState.activeUnlockFlags;
+    if (arg0 == 4 || arg0 == 9) {
+        isBonus = 1;
+    }
+    head = getGameOrFrontText(isBonus == 1 ? 0xD3 : 0xD2);
+    if (flags & 0x200) {
+        sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x4D));
+    }
+    if (flags & 0x400) {
+        sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x50));
+    }
+    if (flags & 0x800) {
+        sprintf(gUnlockString, "%s %s", head, getGameOrFrontText(0x51));
+    }
+    if (flags & 0x1000) {
+        sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x53));
+    }
+    if (flags & 0x2000) {
+        sprintf(gUnlockString, "%s %s", head, getGameOrFrontText(0x55));
+    }
+    if (flags & 0x4000) {
+        sprintf(gUnlockString, "%s %s", head, getGameOrFrontText(0x56));
+    }
+    if (flags & 0x8000) {
+        sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x52));
+    }
+    if (flags & 0x10000) {
+        sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x4C));
+    }
+    if (flags == 0) {
+        return NULL;
+    }
+    return gUnlockString;
+}
 
 s32 getActiveAccountsBitmask(void) {
     return gSaveDataBody.unk50;
@@ -216,7 +449,29 @@ s32 getAccountUnk51(void) {
     return gSaveDataBody.unk51;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", createAccountProfile);
+void createAccountProfile(u8 *name, s32 id) {
+    u32 i;
+    struct MissionState *ms;
+
+    initializeNumLives();
+    i = 0;
+    ms = &gMissionState;
+    for (; i < 1; i++) {
+        ((u8 *)ms)[1 + i] = 0; /* playerRank */
+        rs_strcpy((u8 *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
+        gGameSettings.unlockAndSettingsFlags[i] &= 0xFF8001FF;
+    }
+    gMissionState.maxUnlockedLevel = 0;
+    rs_memset(gMissionState.medalPerLevel, 0, 0x13);
+    gGameSettings.currentLevel = 0;
+    gGameSettings.unk04 = id;
+    gMissionState.unk21 = 1;
+    if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
+        gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
+    }
+    gMissionState.accountNumber = findUnusedAccountId();
+    loadAccountDataIntoStruct(id);
+}
 
 void initPlayerMissionStateFromSettings(void) {
     u32 i;
@@ -375,7 +630,7 @@ void copyAccountRecordAndMarkActive(struct account_data *arg0, u8 arg1) {
     }
     temp_a0 = &gSaveDataBody.accounts[arg1];
     if (arg0 != temp_a0) {
-        zmemcpy(temp_a0, arg0, sizeof(struct account_data));
+        zmemcpy((u8 *)temp_a0, (u8 *)arg0, sizeof(struct account_data));
     }
     gSaveDataBody.unk51 = arg1;
     gSaveDataBody.unk50 |= (1 << arg1);
@@ -388,7 +643,6 @@ void clearAccountRecordAndMarkInactive(u8 arg0) {
     persistSaveDataBody();
 }
 
-extern u8 D_main_bss_8013A5B1;
 void saveServiceWorker(OSId *);
 
 void registerSaveService(u8 arg0) {
@@ -447,11 +701,27 @@ s32 loadSaveDataIfNotLoaded(void) {
     if (result != 0) {
         result = loadOrSaveEepromRecord(1, 0, 1, &gSaveDataBody, 0xB0);
     }
-    gs->nabooStarfighterCheatHash = *(u32 *)&gSaveDataBody.unkAC;
+    gs->nabooStarfighterCheatHash = gSaveDataBody.unkAC;
     return result == 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/6E500", persistSaveDataBody);
+void persistSaveDataBody(void) {
+    u8 buf[0x10];
+
+    gSaveDataBody.unkA2 = 0x3A;
+    gSaveDataBody.unkA3[6] = gGameSettings.unk23;
+    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
+    if (D_main_800A0A60 == -1) {
+        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.unk2C = 1;
+        }
+    } else {
+        triggerSaveMessage();
+    }
+}
 
 void triggerSaveMessage(void) {
     struct D_80111100_type *msg = rs_malloc(0x14, 0);

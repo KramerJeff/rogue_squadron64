@@ -3,7 +3,10 @@
 #include "common_types.h"
 
 #include "main/01720.h"
+#include "main/02420.h"
 #include "main/3F160.h"
+
+s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 struct D_80130BB0_type *gNpcSlotList;
 u16 gNpcSlotListTail;
@@ -13,6 +16,14 @@ struct D_80130BB8_type **gNpcContextArrayPtrs;
 UNIDENTIFIED_TYPE *D_main_bss_80130BC0;
 UNIDENTIFIED_TYPE *D_main_bss_80130BC4;
 s32   gNpcNextOpenSlot;
+
+/* Header of the pooled per-NPC data blocks. idx[] is a stack of free entry numbers, cnt its signed top. */
+struct NpcDataBlock {
+    s8 cnt;
+    s8 idx[0x40];
+    struct NpcDataBlock *prev;
+    struct NpcDataBlock *next;
+};
 
 void initNpcSlotList(void) {
     s32 var_a1;
@@ -160,9 +171,136 @@ s32 slotDispatcherIter(u16 arg0, s32 arg1, UNIDENTIFIED_TYPE *arg2) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", slotDispatcherInner);
+void slotDispatcherInner(struct D_80130BB8_type *arg0) {
+    struct NpcDataBlock **head;
+    struct NpcDataBlock *b;
+    struct NpcDataBlock *n;
+    struct NpcDataBlock *x;
+    s32 i;
+    s8 *q;
+    s32 off;
+    s8 c;
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", reinsertNpcIntoSortedFreeList);
+    if (arg0->unk14 & 4) return;
+    if (arg0->unk14 & 1) {
+        head = (struct NpcDataBlock **)&D_main_bss_80130BC0;
+    } else {
+        head = (struct NpcDataBlock **)&D_main_bss_80130BC4;
+    }
+    b = *head;
+    if (b == NULL) {
+        b = rs_malloc(0x204C, 0);
+        i = 0x3F;
+        q = (s8 *)b + 0x3F;
+        b->prev = NULL;
+        b->next = NULL;
+        do {
+            q[1] = i;
+            i--;
+            q--;
+        } while (i >= 0);
+        c = 0x1F;
+        if (arg0->unk14 & 1) c = 0x3F;
+        b->cnt = c;
+        *head = b;
+    }
+    arg0->unk18 = b->idx[b->cnt];
+    if (arg0->unk14 & 1) {
+        off = b->idx[b->cnt--] << 7;
+    } else {
+        off = b->idx[b->cnt--] << 8;
+    }
+    arg0->unk04 = (u8 *)b + (off + 0x4C);
+    c = b->cnt;
+    if (c < 0) {
+        if (b->prev != NULL) {
+            b->prev->next = b->next;
+        } else {
+            *head = b->next;
+        }
+        if (b->next != NULL) {
+            b->next->prev = b->prev;
+        }
+        b->prev = NULL;
+        b->next = NULL;
+        return;
+    }
+    if (b->prev != NULL && c < b->prev->cnt) {
+        n = b->next;
+        if (n != NULL) n->prev = b->prev;
+        b->prev->next = b->next;
+        x = b->prev;
+        b->next = x;
+        n = b->prev->prev;
+        if (n != NULL) {
+            n->next = b;
+        } else {
+            *head = b;
+        }
+        b->prev = b->prev->prev;
+        b->next->prev = b;
+    }
+}
+
+void reinsertNpcIntoSortedFreeList(struct D_80130BB8_type *arg0) {
+    struct NpcDataBlock **head;
+    struct NpcDataBlock *b;
+    struct NpcDataBlock *n;
+    struct NpcDataBlock *x;
+    u8 *base;
+    u8 t;
+
+    if (arg0->unk14 & 4) {
+        if (arg0->unk04 != NULL) {
+            rs_free(arg0->unk04);
+        }
+        return;
+    }
+    if (arg0->unk14 & 1) {
+        head = (struct NpcDataBlock **)&D_main_bss_80130BC0;
+    } else {
+        head = (struct NpcDataBlock **)&D_main_bss_80130BC4;
+    }
+    /* Matching artifact: unk04 is reloaded in each branch, so the base assignment is repeated. */
+    if (arg0->unk14 & 1) {
+        base = (u8 *)arg0->unk04 - 0x4C;
+        b = (struct NpcDataBlock *)(base - (arg0->unk18 << 7));
+    } else {
+        base = (u8 *)arg0->unk04 - 0x4C;
+        b = (struct NpcDataBlock *)(base - (arg0->unk18 << 8));
+    }
+    /* Matching artifact: u8 temporary with an (s8) cast on the index. */
+    t = b->cnt + 1;
+    b->cnt = t;
+    b->idx[(s8)t] = arg0->unk18;
+    if (b->next == NULL && b->prev == NULL && b->cnt == 0) {
+        struct NpcDataBlock *h = *head;
+        b->next = h;
+        if (h != NULL) {
+            h->prev = b;
+        }
+        *head = b;
+    } else if (b->next != NULL) {
+        n = b->next;
+        if (n->cnt < b->cnt) {
+            if (b->prev != NULL) {
+                b->prev->next = n;
+            } else {
+                *head = n;
+            }
+            b->next->prev = b->prev;
+            if (b->next->next != NULL) {
+                b->next->next->prev = b;
+            }
+            x = b->next;
+            b->prev = x;
+            b->next = x->next;
+            b->prev->next = b;
+        }
+    }
+    arg0->unk04 = NULL;
+    arg0->unk14 &= 0xFFFC;
+}
 
 void destroyNpcSlotByIndex(u16 arg0) {
     s32 var_a2;
@@ -197,9 +335,57 @@ void destroyNpcSlotByIndex(u16 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", revalidateNpcSlotIterator);
+u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *arg0) {
+    u16 idx;
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", relinkNpcSlotToNewParentGroup);
+    idx = arg0->unk2;
+    if (idx != gNpcSlotList[arg0->unk0].next_idx &&
+        (idx == 0xFFFF || arg0->unk4 != gNpcSlotList[idx].next_idx ||
+         (arg0->unk4 != 0xFFFF && idx != gNpcSlotList[arg0->unk4].prev_idx))) {
+        return 0xFFFF;
+    }
+    while (idx != 0xFFFF) {
+        if (gNpcSlotList[idx].unk00 != NULL) {
+            arg0->unk0 = idx;
+            arg0->unk2 = gNpcSlotList[idx].next_idx;
+            if (arg0->unk2 != 0xFFFF) {
+                arg0->unk4 = gNpcSlotList[arg0->unk2].next_idx;
+            } else {
+                arg0->unk4 = 0xFFFF;
+            }
+            return gNpcSlotList[idx].unk00->unk16;
+        }
+        idx = gNpcSlotList[idx].next_idx;
+    }
+    return 0xFFFF;
+}
+
+void *relinkNpcSlotToNewParentGroup(struct findActiveNpcInSlotChain_arg1 *arg0) {
+    struct D_80130BB8_type *ctx;
+    u16 idx;
+
+    idx = arg0->unk2;
+    if (idx != gNpcSlotList[arg0->unk0].next_idx &&
+        (idx == 0xFFFF || arg0->unk4 != gNpcSlotList[idx].next_idx ||
+         (arg0->unk4 != 0xFFFF && idx != gNpcSlotList[arg0->unk4].prev_idx))) {
+        return NULL;
+    }
+    while (idx != 0xFFFF) {
+        ctx = gNpcSlotList[idx].unk00;
+        if (ctx != NULL && ctx->unk08 != NULL) {
+            arg0->unk0 = idx;
+            arg0->unk2 = gNpcSlotList[idx].next_idx;
+            if (arg0->unk2 != 0xFFFF) {
+                arg0->unk4 = gNpcSlotList[arg0->unk2].next_idx;
+            } else {
+                arg0->unk4 = 0xFFFF;
+            }
+            return ctx->unk08;
+        }
+        idx = gNpcSlotList[idx].next_idx;
+    }
+    return NULL;
+}
 
 void destroyNpcSlotChain(u16 arg0) {
     u16 var_a0;
@@ -228,11 +414,144 @@ void destroyNpcSlotChain(u16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
 
+/* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
+ * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */
+struct InheritedSpawnMsg {
+    s16 type;       /* 0x00 */
+    s16 parentSlot; /* 0x02 */
+    void *unk04;    /* 0x04 */
+    s32 unk08;      /* 0x08 */
+    u32 unk0C;      /* 0x0C */
+    s32 unk10;      /* 0x10 */
+    s16 unk14;      /* 0x14 */
+};
+
+s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2);
+
+/* Same body as spawnNpcOfType, inlined into the spawnInheritedNpcVariant* functions. */
+static inline u16 spawnNpcOfTypeInline(npc_update arg0, void *arg1, u32 arg2, u8 arg3) {
+    u16 var_a1;
+    struct D_80130BB8_type *temp_s0;
+
+    if (gNpcNextOpenSlot < 0) {
+        for (var_a1 = gNpcSlotList[1].prev_idx; var_a1 != 0xFFFF; var_a1 = gNpcSlotList[var_a1].prev_idx) {
+            if ((gNpcSlotList[var_a1].unk00 != NULL) && (gNpcSlotList[var_a1].unk00->unk1A == 0)) {
+                destroyNpcSlotByIndex(var_a1);
+                break;
+            }
+        }
+    }
+    temp_s0 = gNpcContextArrayPtrs[gNpcNextOpenSlot--];
+    temp_s0->unk04 = NULL;
+    temp_s0->unk08 = NULL;
+    temp_s0->unk0C = 0;
+    temp_s0->update_func = arg0;
+    temp_s0->unk10 = 0;
+    temp_s0->unk14 = arg2;
+    temp_s0->unk1B = 0;
+    temp_s0->unk1A = 0;
+    temp_s0->unk19 = arg3;
+    temp_s0->unk16 = allocateNpcSlot(temp_s0);
+    gNpcSlotList[temp_s0->unk16].unk00 = temp_s0;
+    popNpcSlotFromTail(0U, temp_s0);
+    slotDispatcherInner(temp_s0);
+    slotDispatcherIter(temp_s0->unk16, 1, arg1);
+    return temp_s0->unk16;
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantA);
+
+#if 0
+// NON_MATCHING: score 3 - extra stores that initialise the msg fields the original leaves unset
+/* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
+ * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
+u16 spawnInheritedNpcVariantA(s16 arg0, s32 arg1) {
+    struct InheritedSpawnMsg msg;
+    f32 dt;
+    u16 ret;
+
+    msg.parentSlot = arg0;
+    msg.type = 2;
+    msg.unk08 = arg1;
+    msg.unk14 = 0;
+    msg.unk0C = 0;
+    msg.unk10 = 0;
+    msg.unk04 = NULL;
+    ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
+    if (ret != 0xFFFF) {
+        dt = 0.033333335f;
+        slotDispatcherIter(ret, 3, &dt);
+    }
+    return ret;
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantB);
 
+#if 0
+// NON_MATCHING: score 4 - extra stores that initialise the msg fields the original leaves unset
+/* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
+ * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
+u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
+    struct InheritedSpawnMsg msg;
+    f32 dt;
+    u16 ret;
+
+    msg.parentSlot = arg0;
+    msg.type = 0;
+    msg.unk04 = (void *)arg1;
+    msg.unk14 = 0;
+    msg.unk08 = 0;
+    msg.unk0C = 0;
+    msg.unk10 = 0;
+    ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
+    if (ret != 0xFFFF) {
+        dt = 0.033333335f;
+        slotDispatcherIter(ret, 3, &dt);
+    }
+    return ret;
+}
+#endif
+
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantC);
+
+#if 0
+// NON_MATCHING: score 17 - the added check for a failed attach point lookup (3 more insns, two saved registers swap)
+/* Original bug: the target ignores the result of computeNamedAttachPointTransform ($v0 is overwritten at 0x8003FA78).
+ * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
+ * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). Returning 0xFFFF
+ * (no NPC) is a chosen behaviour, not the original one. See docs/breadth_pass/reports/3F160.md. */
+u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
+    struct InheritedSpawnMsg msg;
+    f32 mtx[12];
+    s32 attach;
+    f32 dt;
+    struct D_80130BB8_type *parent;
+    u16 ret;
+
+    parent = gNpcSlotList[(u16)arg0].unk00;
+    if (computeNamedAttachPointTransform((void *)parent->unk0C, arg1, 0, &attach, mtx, 0, 0) == 0) {
+        return 0xFFFF;
+    }
+    msg.type = 1;
+    msg.parentSlot = arg0;
+    msg.unk0C = parent->unk0C;
+    msg.unk04 = mtx;
+    msg.unk10 = attach;
+    if (arg2 != 0) {
+        msg.unk14 = 1;
+        msg.unk08 = arg2;
+    } else {
+        msg.unk14 = 0;
+    }
+    ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, parent->unk19 + 1);
+    if (ret != 0xFFFF) {
+        dt = 0.033333335f;
+        slotDispatcherIter(ret, 3, &dt);
+    }
+    return ret;
+}
+#endif
 
 void freeNpcSlotArray(void) {
     rs_free(gNpcSlotList);

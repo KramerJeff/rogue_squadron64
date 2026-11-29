@@ -1,8 +1,8 @@
 #include "common.h"
+#include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "main/02420.h"
 
-void *zmemcpy(void *dst, const void *src, u32 len);
 void rs_memset(void *dst, s32 c, u32 len);
 
 typedef struct JfifHuffTable {
@@ -259,7 +259,7 @@ fail:
 #endif
 
 s32 resetJfifDecodeState(JfifState *s, void *params) {
-    zmemcpy(s, params, 0x30);
+    zmemcpy((u8 *)s, (u8 *)params, 0x30);
     if ((s->flags & 1) && (s->adjust[0] < -256 || s->adjust[0] > 256)) {
         return 0x12;
     }
@@ -1015,9 +1015,9 @@ void cloneCellBufferWithAlloc(JfifState *s) {
     for (i = 0x80; i < 0x200; i++) {
         t[i] = 0xFF;
     }
-    zmemcpy(t + 0x380, s->range50, 0x80);
+    zmemcpy((u8 *)(t + 0x380), (u8 *)s->range50, 0x80);
     s->range54 = rs_malloc(size, s->unkC);
-    zmemcpy(s->range54, buf, size);
+    zmemcpy((u8 *)s->range54, (u8 *)buf, size);
     for (i = 0; i < size; i++) {
         s->range54[i] >>= 3;
     }

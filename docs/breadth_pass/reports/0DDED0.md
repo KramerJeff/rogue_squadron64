@@ -27,3 +27,9 @@ Externs: D_mission_overlay_8010AA00 (f32, which is &D_8010A9F4.val), D_mission_o
 ## Notes
 - No header changes needed. mat34CrossRowsAndCopyPos's 3rd arg is an f32 passed in a2.
 - Reusable trick: sharing of inline-function frames (assign_stack_temp) only happens when the earlier helper's freed slot is large enough for the later one (best fit, no growth).
+
+## Legitimacy fixes
+
+Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.

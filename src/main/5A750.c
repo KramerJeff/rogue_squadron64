@@ -92,37 +92,37 @@ void orthonormalizeFrame(Mat4x3 arg0) {
     vec3Cross(arg0[2], arg0[1], sp10);
 }
 
-#if 0
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
 void orthonormalizeFrameAndSnapToZero(Mat4x3 arg0) {
     Vec3f sp10;
-    f32 val;
 
     normalize_vector(arg0[1]);
     vec3Cross(sp10, arg0[2], arg0[1]);
     normalize_vector(sp10);
     vec3Cross(arg0[2], arg0[1], sp10);
-    if (fabsf(arg0[1][0]) < 1e-7f) {
+    if (fabsfAsm(arg0[1][0]) < 1e-7f) {
         arg0[1][0] = 0.0f;
     }
-    if (fabsf(arg0[1][1]) < 1e-7f) {
+    if (fabsfAsm(arg0[1][1]) < 1e-7f) {
         arg0[1][1] = 0.0f;
     }
-    if (fabsf(arg0[1][2]) < 1e-7f) {
+    if (fabsfAsm(arg0[1][2]) < 1e-7f) {
         arg0[1][2] = 0.0f;
     }
-    if (fabsf(arg0[2][0]) < 1e-7f) {
+    if (fabsfAsm(arg0[2][0]) < 1e-7f) {
         arg0[2][0] = 0.0f;
     }
-    if (fabsf(arg0[2][1]) < 1e-7f) {
+    if (fabsfAsm(arg0[2][1]) < 1e-7f) {
         arg0[2][1] = 0.0f;
     }
-    if (fabsf(arg0[2][2]) < 1e-7f) {
+    if (fabsfAsm(arg0[2][2]) < 1e-7f) {
         arg0[2][2] = 0.0f;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/5A750", orthonormalizeFrameAndSnapToZero);
-#endif
+
+// Garbage word in the rodata alignment padding after the 1e-7f literal.
+const u32 D_main_8003ADBC_pad = 0xAFB00014;
 
 struct UnkBoundingBox {
     u8 pad00[0x10];

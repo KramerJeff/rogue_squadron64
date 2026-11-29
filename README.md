@@ -31,31 +31,31 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-11-28 (`master` at `6988470`). Functions are counted from `src/`; padding `fake_func_*` stubs are
-excluded. "Bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`.
+Counts as of 2026-11-28, after the tier A port pass. Functions are counted from `src/`; padding `fake_func_*` stubs
+are excluded. "Bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 72 | 12 | 915 | 302 | 75.2% | 35.3% |
+| `main` | 72 | 30 | 1,069 | 148 | 87.8% | 56.3% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
-| `mission_overlay` | 69 | 21 | 602 | 205 | 74.6% | 23.9% |
-| `menu_overlay` | 9 | 2 | 132 | 83 | 61.4% | 21.6% |
-| `cinematic_overlay` | 1 | 0 | 45 | 13 | 77.6% | 42.5% |
-| **Total** | **159** | **43** | **1,721** | **603** | **74.1%** | **30.4%** |
+| `mission_overlay` | 69 | 30 | 708 | 99 | 87.7% | 50.7% |
+| `menu_overlay` | 9 | 3 | 179 | 36 | 83.3% | 41.8% |
+| `cinematic_overlay` | 1 | 0 | 48 | 10 | 82.8% | 51.3% |
+| **Total** | **159** | **71** | **2,031** | **293** | **87.4%** | **52.7%** |
 
-Three quarters of the functions are in C, but only about 30% of the code bytes. The functions still in assembly are
-the large ones:
+Most functions are in C, but only a little over half of the code bytes. The functions still in assembly are mostly the
+large ones:
 
 | Instructions | Functions left |
 |---|---:|
-| up to 100 | 156 |
-| 101-200 | 162 |
-| 201-400 | 138 |
-| 401-800 | 90 |
-| over 800 | 57 (the largest is 3,641) |
+| up to 100 | 41 |
+| 101-200 | 64 |
+| 201-400 | 79 |
+| 401-800 | 58 |
+| over 800 | 51 (the largest is 3,641) |
 
-There are also **90 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
-`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 32 of them have a score of 10 or
+There are also **52 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
+`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 21 of them have a score of 10 or
 less.
 
 Not counted above, because they are not game C:
@@ -80,6 +80,9 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   start of a **depth pass** (near-miss drafts, the permuter, mid-sized functions). The procedures and their
   hand-offs are in [`docs/breadth_pass/`](docs/breadth_pass/HANDOFF.md) and
   [`docs/depth_pass/`](docs/depth_pass/HANDOFF.md).
+- **28 Nov 2026**: a **port pass** brought C over from the `build-check` branch of
+  [MikeSemicolonD's fork](https://github.com/MikeSemicolonD/rogue_squadron64), keeping only what matches in this build
+  ([`docs/port_pass/`](docs/port_pass/HANDOFF.md)).
 
 ---
 
@@ -411,6 +414,7 @@ functions involved.
 |---|---|
 | [`breadth_pass`](docs/breadth_pass/HANDOFF.md) | The first multi-agent matching pass: hand-off, worker brief, and a report per file in `reports/` |
 | [`depth_pass`](docs/depth_pass/HANDOFF.md) | The second pass, for near misses and larger functions |
+| [`code_audit`](docs/code_audit/ISSUES.md) | Open code issues: C that matches the ROM but breaks C rules, and bugs from the original game |
 | [`mips_to_c`](docs/mips_to_c/mips_to_c.md) | Notes on using m2c (from before `tools/m2c_func.py`) |
 
 Some of the older notes predate the matching build and use address names such as `func_800653B4`. Search

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/98960.h"
 #include "common_types.h"
 
 #include "PR/os.h"
@@ -835,7 +836,6 @@ struct CutsceneSceneNode {
 };
 
 extern void *D_cinematic_overlay_800B09C4;
-u8 transformVec3ToNpcLocalWithScale(void *, void *, void *, f32, f32 *);
 void advanceNpcOnCurvedPath(void *, void *, void *, void *);
 void seekAllModelAnimChannelsInSlotToTime(u32, f32);
 void parseModelAnimType2Entry(u32);
@@ -856,7 +856,7 @@ void walkDatTreeAndVisitChildren(void *, void *, void *);
         *(head) = (n);                                    \
     } while (0)
 
-static inline void cutsceneNodeAddChild(struct CutsceneSceneNode *par, struct CutsceneSceneNode *n) {
+static inline void cutsceneNodeAddChild(struct CutsceneSceneNode *n, struct CutsceneSceneNode *par) {
     struct CutsceneSceneNode *p;
 
     n->parent = par;
@@ -919,18 +919,12 @@ struct CutsceneSlotDefView {
     u32 unk20[11];
 }; // size = 0x4C
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cutsceneDispatchSlotsByFlag);
-
-#if 0
-// NON_MATCHING: score 10 - regalloc in the non-hob add-child: parent node/walk pointer in v1/a0 (target v0/v1); 3 permuter runs
 void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_file_constant *arg1, f32 arg2, f32 arg3) {
     Mat4x3 frame;
-    u32 *pp;
     u8 *dat;
     f32 dist;
     f32 scale;
     struct CutsceneSceneNode *node;
-    struct CutsceneSceneNode *p;
     u8 *hob;
     u32 bits;
     u32 i;
@@ -962,7 +956,7 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
                 LIST_PUSH(arg0, HOB_NODE(i));
             } else {
                 node = HOB_NODE(i);
-                cutsceneNodeAddChild(ENTRY_NODE(ENTRY_FLAGS(arg1, i) & 0x3F), node);
+                cutsceneNodeAddChild(node, ENTRY_NODE(ENTRY_FLAGS(arg1, i) & 0x3F));
             }
             if (gCutsceneEntries[i].unk000 == 0 && (gCutsceneEntries[i].unk003 & 4)) {
                 extractOrthonormalFrameFromStruct(frame, gCutsceneEntries[i].unk088);
@@ -974,8 +968,7 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
             if ((ENTRY_FLAGS(arg1, i) & 0x3F) == 0x3F) {
                 LIST_PUSH(arg0, ENTRY_NODE(i));
             } else {
-                pp = &gCutsceneEntries[ENTRY_FLAGS(arg1, i) & 0x3F].unk004;
-                cutsceneNodeAddChild((struct CutsceneSceneNode *)pp, ENTRY_NODE(i));
+                cutsceneNodeAddChild(ENTRY_NODE(i), ENTRY_NODE(ENTRY_FLAGS(arg1, i) & 0x3F));
             }
         }
     }
@@ -1004,7 +997,6 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
         }
     }
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A52F0);
 
@@ -1140,10 +1132,6 @@ struct CutsceneHobNode {
     Mat4x3 mtx;                   /* 0x1C */
 };
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", initCutsceneScene);
-
-#if 0
-// NON_MATCHING: score 20 - loop opt hoists &chain[0] (sp+16) into an extra saved reg (s4) across the outer loop; target keeps it in a2 / sp-relative
 void initCutsceneScene(struct cuts_file_constant *arg0) {
     f32 (*chain[8])[3];
     Mat4x3Box tmp;
@@ -1151,6 +1139,7 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
     s16 n;
     s16 k;
     s16 i;
+    f32 (**p)[3];
 
     for (i = 0; i < arg0->unk13D8_active_count; i++) {
         if (!(arg0->unk13D8[i].unk00[0x1F] & 0x80)) {
@@ -1162,9 +1151,12 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
             node = (struct CutsceneHobNode *)((u8 *)gCutsceneEntries[i].unk050 + 0xC);
             n = 0;
             chain[0] = node->mtx;
+            p = chain;
             while (node->next != NULL) {
                 node = node->next;
-                chain[++n] = node->mtx;
+                n++;
+                /* integer arithmetic through p keeps loop.c from hoisting &chain[0] */
+                *(f32 (**)[3])((s32)p + (n << 2)) = node->mtx;
             }
             clearVec4QuadStruct(gCutsceneEntries[i].unk088);
             for (k = n; k >= 0; k--) {
@@ -1177,7 +1169,6 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
         }
     }
 }
-#endif
 
 struct CinematicViewSetup {
     s32 unk00; /* 0x00 */
@@ -1298,7 +1289,6 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
 
 extern struct CinematicVec3 D_cinematic_overlay_800B1A40;
 extern u8 D_cinematic_overlay_800B1A50[];
-s32 play3DSoundEvent(void *, f32 *, u8 *, f32, f32, s32, s32, s32, s32);
 s32 play3DSoundEventVariant(void *, f32 *, u8 *, f32, f32, s32, s32, s32, s32, s32);
 s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
 
@@ -1317,31 +1307,31 @@ void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
         gCutsceneEntries[i].unk0BC[0x44] = 0;
         switch (gCutsceneEntries[i].unk002) {
             case 0:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 15, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 15, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 4:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.0f, 15, 19, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.0f, 15, 19, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 1:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 18, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 18, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 2:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.5f, 15, 14, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.5f, 15, 14, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 3:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.3f, 15, 17, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 17, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 5:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 12.0f, 0.6f, 15, 46, 120, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 12.0f, 0.6f, 15, 46, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 6:
-                play3DSoundEvent(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.7f, 15, 111, 90, 0);
+                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.7f, 15, 111, 90, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 110;
                 break;
             case 7:

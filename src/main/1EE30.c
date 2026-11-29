@@ -156,31 +156,35 @@ void freeTextureTlutBlock(u16 arg0, u16 arg1) {
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/1EE30", freeTextureDataSlot);
+
 #if 0
-// NON_MATCHING: score 6 - regalloc in word-copy loop: target keeps data in a1 and copies dst->v1, n->a1 (tests n); here data lands in a3 and blez tests len
+// NON_MATCHING: score 87 - original reads the TLUT format one entry past the table; this keeps the freed slot's format
 void freeTextureDataSlot(u16 arg0) {
-    s32 len;
-    u32 *data;
-    u32 *src;
-    u32 *dst;
+    u8 *data;
+    u8 *end;
+    u8 *dst;
     s32 n;
     s32 i;
     u16 tlut;
+    u16 format;
 
     unlinkTextureMaterialList(arg0);
-    src = (u32 *)(D_main_bss_80128F08[arg0].texture_data + D_main_bss_80128F08[arg0].texture_size);
-    data = (u32 *)D_main_bss_80128F08[arg0].texture_data;
-    len = D_main_bss_8011A7D8 - (u8 *)src;
+    end = D_main_bss_80128F08[arg0].texture_data + D_main_bss_80128F08[arg0].texture_size;
+    data = D_main_bss_80128F08[arg0].texture_data;
+    n = D_main_bss_8011A7D8 - end;
+    format = D_main_bss_80128F08[arg0].unk00;
     D_main_bss_80128F08[arg0].unk00 = 0;
-    if (len != 0) {
-        n = len;
+    if (n != 0) {
         dst = data;
-        while (n > 0) {
-            *dst++ = *src++;
-            n -= 4;
+        i = n;
+        while (i > 0) {
+            *(u32 *)dst = *(u32 *)end;
+            end += 4;
+            dst += 4;
+            i -= 4;
         }
     }
-    D_main_bss_8011A7D8 = D_main_bss_80128F08[arg0].texture_data + len;
+    D_main_bss_8011A7D8 = D_main_bss_80128F08[arg0].texture_data + n;
     for (i = 0; i < D_main_bss_80128EF0; i++) {
         if (D_main_bss_80128F08[i].unk00 != 0 && D_main_bss_80128F08[i].texture_data > D_main_bss_80128F08[arg0].texture_data) {
             D_main_bss_80128F08[i].texture_data -= D_main_bss_80128F08[arg0].texture_size;
@@ -193,7 +197,11 @@ void freeTextureDataSlot(u16 arg0) {
                 return;
             }
         }
-        freeTextureTlutBlock(tlut, D_main_bss_80128F08[i].unk00);
+        /*
+         * The original reads D_main_bss_80128F08[i].unk00 here, with i == D_main_bss_80128EF0: one past the
+         * table, which holds exactly that many entries. The format needed is the one the freed slot had.
+         */
+        freeTextureTlutBlock(tlut, format);
     }
 }
 #endif

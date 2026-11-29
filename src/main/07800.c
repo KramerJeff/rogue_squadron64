@@ -2,6 +2,7 @@
 
 #include "main/01720.h"
 #include "main/07800.h"
+#include "main/02420.h"
 
 struct D_801128D0_type *D_main_801128D0;
 u32 gServiceWorkerNextId;
@@ -18,7 +19,47 @@ s32 returnTrueServiceStub(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/07800", registerServiceWorker);
+OSId registerServiceWorker(u16 arg0, s32 arg1, u8 arg2, void (*arg3)(OSId *)) {
+    s32 size;
+    struct D_801128D0_type *w;
+    struct D_801128D0_type *p;
+    u32 *e;
+
+    /* size is built in two steps through t: needed for the target's instruction order */
+    {
+        s32 t = ((u32)(arg1 + 0x20) >> 3) * 8;
+        size = arg0 * 4;
+        t += 0x1F0;
+        size += t;
+    }
+    w = rs_malloc(size, 0x81);
+    w->unk005 = 1;
+    w->threadStackSize = ((u32)(arg1 + 7) >> 3) * 8;
+    w->threadStackPointer = (u32 *)(((u32)((u8 *)w + size - 8) >> 3) * 8);
+    w->mesg = (OSMesg *)((u8 *)w + 0x1F0);
+    w->next = NULL;
+    w->entry = (void (*)(void *))arg3;
+    w->mesgCount = arg0;
+    w->theadId = ++gServiceWorkerNextId;
+    w->threadStackEnd = e = (u32 *)((u8 *)w->threadStackPointer - w->threadStackSize);
+    w->threadPrio = arg2;
+    *e = 0xCDCDCDCD;
+    w->threadStackEnd[1] = 0xCDCDCDCD;
+    if (w->mesgCount != 0) {
+        osCreateMesgQueue(&w->mq, w->mesg, w->mesgCount);
+    }
+    osCreateThread(&w->thread, w->theadId, w->entry, w, w->threadStackPointer, w->threadPrio);
+    if (D_main_801128D0 == NULL) {
+        D_main_801128D0 = w;
+    } else {
+        p = D_main_801128D0;
+        while (p->next != NULL) {
+            p = p->next;
+        }
+        p->next = w;
+    }
+    return w->theadId;
+}
 
 s32 startServiceWorker(OSId arg0) {
     struct D_801128D0_type *var_a0;
@@ -167,7 +208,37 @@ s32 unregisterServiceWorker(OSId arg0) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/07800", sendServiceMessageAwaitReply);
+s32 sendServiceMessageAwaitReply(OSId from, OSId to, struct D_80111100_type *msg, s32 block) {
+    struct D_801128D0_type *dst;
+    struct D_801128D0_type *src;
+
+    dst = D_main_801128D0;
+    while (dst != NULL) {
+        if (dst->theadId == to) break;
+        dst = dst->next;
+    }
+    src = D_main_801128D0;
+    while (src != NULL) {
+        if (src->theadId == from) break;
+        src = src->next;
+    }
+    msg->unk04 = 0x80;
+    msg->unk08 = &src->mq;
+    msg->unk02 = D_main_801128D8++;
+loop_send:
+    if (osSendMesg(&dst->mq, msg, 0) == -1) {
+        if (block & 1) {
+            goto loop_send;
+        }
+        return 0;
+    }
+    while (1) {
+        osRecvMesg(&src->mq, src->mesg2, 1);
+        if (((struct D_80111100_type *)src->mesg2[0])->unk02 == msg->unk02) break;
+        osSendMesg(&src->mq, src->mesg2, 1);
+    }
+    return 1;
+}
 
 s32 setServiceWorkerPriority(OSId arg0, u8 arg1) {
     struct D_801128D0_type *var_a0;

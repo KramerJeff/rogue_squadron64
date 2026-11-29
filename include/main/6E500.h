@@ -1,5 +1,5 @@
-#ifndef MAIN_66FB0_H
-#define MAIN_66FB0_H
+#ifndef MAIN_6E500_H
+#define MAIN_6E500_H
 
 #include "PR/ultratypes.h"
 #include "common_types.h"

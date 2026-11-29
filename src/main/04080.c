@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/02420.h"
 #include "common_variables.h"
 
 #include "main/01720.h"

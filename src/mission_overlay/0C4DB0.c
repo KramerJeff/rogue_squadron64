@@ -7,6 +7,7 @@
 #include "main/3F160.h"
 #include "main/bss_80139020.h"
 #include "rs_math.h"
+#include "main/1D000.h"
 u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 
 // Interim BSS externs
@@ -186,7 +187,6 @@ u16 registerHmtTextureInTable(struct material_entry *, struct texture_entry *, u
 u16 loadAndRelocateAsset(char *, char *, u32);
 s32 clearStructPair2C30(struct meshdef1 *);
 void *findNamedEntryInCurrentObject(char *);
-void normalize_vector(Vec3f);
 void initVec4TripletFromArgs(Mat4x3, f32, f32, f32);
 void addVec3At0x24(Mat4x3, f32, f32, f32);
 char *strcpy(char *, const char *);

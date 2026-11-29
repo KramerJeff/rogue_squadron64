@@ -920,12 +920,11 @@ s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
     return ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
 }
 
-void dealDamageToNpc(struct UnkNpcHealth *arg0, s32 arg1) {
-    if (arg0->unk1A7 == 0) {
-        ((s32 *)arg0->unk190)[D_main_bss_80137CE4] -= arg1;
-    } else {
-        arg0->unk190 -= arg1;
+s32 dealDamageToNpc(struct UnkNpcHealth *arg0, s32 arg1) {
+    if (arg0->unk1A7 != 0) {
+        return arg0->unk190 -= arg1;
     }
+    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4] -= arg1;
 }
 
 s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
@@ -1004,7 +1003,7 @@ s32 computeTurnAxisTowardTarget(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3, UNI
     constMinusSinfApprox(temp_fa0);
     vec3Cross(&sp20, arg0[1], sp10);
     if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector(&sp20);
+        normalize_vector((f32 *)&sp20);
     }
     *arg5 = sp20;
     return 1;
@@ -1021,7 +1020,7 @@ f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2
     temp_fs0 = constMinusSinfApprox(vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) * 57.29578f;
     vec3Cross(&sp20, arg0[1], sp10);
     if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector(&sp20);
+        normalize_vector((f32 *)&sp20);
     }
     *arg2 = sp20;
     return temp_fs0;
@@ -1039,7 +1038,7 @@ f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3
     temp_fs0 = constMinusSinfApprox(vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) * 57.29578f;
     vec3Cross(&sp20, arg0[1], sp10);
     if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector(&sp20);
+        normalize_vector((f32 *)&sp20);
     }
     *arg2 = sp20;
     return temp_fs0;
@@ -1052,7 +1051,6 @@ struct UnkTriggerVolume {
 };
 
 extern struct UnkTriggerVolume D_main_bss_80138D18[];
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
 s32 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     f32 local[2];
@@ -1220,7 +1218,7 @@ struct UnkAnimSubFull {
     f32 unk0C;
     f32 unk10;
     f32 unk14;
-    s32 unk18;
+    void *unk18; /* callback */
     s16 unk1C;
     s16 unk1E;
     s32 unk20;
@@ -1232,7 +1230,7 @@ struct UnkAnimSubFull {
     u8 unk2B;
 };
 
-static inline void animSubInit(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, s32 arg5, f32 arg7, f32 arg8, f32 arg9) {
+static inline void animSubInit(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, f32 arg7, f32 arg8, f32 arg9) {
     s16 t;
 
     sub->unk00 = arg1;
@@ -1260,7 +1258,7 @@ static inline void animSubInit(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f
     sub->unk2A = arg9 * 2.8222222f;
 }
 
-void initObjectAnimSubstruct(u8 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, s32 arg5, s32 arg6, f32 arg7, f32 arg8, f32 arg9) {
+void initObjectAnimSubstruct(u8 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, s32 arg6, f32 arg7, f32 arg8, f32 arg9) {
     struct UnkAnimSubFull *sub;
 
     if (arg6 == 0) {
@@ -1272,7 +1270,7 @@ void initObjectAnimSubstruct(u8 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, s
 }
 
 
-void initAnimSubstructFromParams(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, s32 arg5, f32 arg7, f32 arg8, f32 arg9) {
+void initAnimSubstructFromParams(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, f32 arg7, f32 arg8, f32 arg9) {
     s16 t;
 
     sub->unk00 = arg1;
@@ -1394,8 +1392,8 @@ f32 getEffectIntensity(struct UnkEffectIntensity *arg0) {
     return arg0->unk14C;
 }
 
-s32 setEffectIntensity(struct UnkEffectIntensity *arg0, s32 arg1) {
-    *(s32 *)&arg0->unk14C = arg1;
+s32 setEffectIntensity(struct UnkEffectIntensity *arg0, f32 arg1) {
+    arg0->unk14C = arg1;
     return 1;
 }
 

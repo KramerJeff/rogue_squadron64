@@ -34,52 +34,42 @@ u16 *languageStringOffsets = NULL;
 // DO NOT DELETE ME I AM REQURIED FOR MATCHING
 u32 data_pad_562A0 = 0x00431021;
 
-#if 0
-// Close, all the right instructions are present but they're order is slightly wrong
+/* The assignments inside the setupAssetDma argument lists, and the store through void ** (not .data), are needed to match. */
 s32 loadTxtFile(u8 *arg0, u8 arg1) {
-    s32 temp_v0_3;
-    u8 var_a0;
-    s32 var_s1;
-    u16 *temp_v0_5;
-    u32 temp_s1;
-    u32 temp_s1_2;
-    u8 *temp_v0_2;
-    u8 *var_v1;
-    u8 temp_v0_4;
-    void *temp_v0;
+    void *handle;
+    s32 size;
+    u8 *p;
+    s32 key;
+    s32 c;
 
-    temp_v0 = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 1U);
-    setupAssetDma(D_main_bss_80138920, NULL, temp_v0, 0U, sizeof(struct text_header), &txtFileHeader);
+    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 1);
+    setupAssetDma(D_main_bss_80138920, NULL, handle, 0, sizeof(struct text_header), &txtFileHeader);
     languageStringcount = txtFileHeader.string_count;
     if (gGameSettings.languageSelect >= txtFileHeader.language_count) {
         gGameSettings.languageSelect = 0;
     }
     if (!arg1) {
-        temp_s1 = txtFileHeader.language_offsets[gGameSettings.languageSelect + 1] - txtFileHeader.language_offsets[gGameSettings.languageSelect];
-        languageData.data = rs_malloc(temp_s1, 0);
-        setupAssetDma(D_main_bss_80138920, NULL, temp_v0, txtFileHeader.language_offsets[gGameSettings.languageSelect], temp_s1, languageData.data);
-        teardownAssetDma(D_main_bss_80138920, temp_v0);
-        var_a0 = 0xF5;
-        var_s1 = temp_s1 - (languageStringcount * 2);
-        var_v1 = &languageData.data[languageStringcount * 2];
-        while (var_s1 != 0) {
-            var_s1 -= 1;
-            *var_v1 ^= var_a0;
-            var_a0 ^= *var_v1;
-            var_v1 += 1;
+        size = txtFileHeader.language_offsets[gGameSettings.languageSelect + 1] - txtFileHeader.language_offsets[gGameSettings.languageSelect];
+        setupAssetDma(D_main_bss_80138920, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, *(void **)&languageData.offsets = rs_malloc(size, 0));
+        teardownAssetDma(D_main_bss_80138920, handle);
+        key = 0xF5;
+        size -= languageStringcount * 2;
+        p = (u8 *)languageData.offsets + languageStringcount * 2;
+        while (size != 0) {
+            size--;
+            c = *p ^ key;
+            key ^= c;
+            *p = c;
+            p++;
         }
     } else {
-        D_main_8009ECA4 = (s32) temp_v0;
-        temp_s1 = txtFileHeader.string_count * 2;
-        languageStringOffsets = rs_malloc(temp_s1, 0U);
-        setupAssetDma(D_main_bss_80138920, NULL, temp_v0, txtFileHeader.language_offsets[gGameSettings.languageSelect], temp_s1, languageStringOffsets);
+        D_main_8009ECA4 = (s32) handle;
+        size = txtFileHeader.string_count * 2;
+        setupAssetDma(D_main_bss_80138920, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, languageStringOffsets = rs_malloc(size, 0));
         voiceTxtLanguageOffset = txtFileHeader.language_offsets[gGameSettings.languageSelect];
     }
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/562A0", loadTxtFile);
-#endif
 
 void loadGameOrFrontTxtFile(u8 *arg0) {
     loadTxtFile(arg0, 0);
@@ -139,7 +129,8 @@ void getVoiceText(s32 arg0) {
     }
 }
 
-char *getVoiceTxtStringPtr(void) {
+/* The caller passes the text id; this function does not read it. */
+char *getVoiceTxtStringPtr(u16 textId) {
     return voiceTxtString;
 }
 

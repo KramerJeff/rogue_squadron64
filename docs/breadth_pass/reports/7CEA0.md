@@ -123,3 +123,26 @@ After the repo owner approved the `fabsfAsm` helper, it was applied in this file
 - **spawnWorldDevastatorVacuumDebris** draft now uses `fabsfAsm`: score 137 -> 107. Nothing differs before +0x2DC;
   the second burst still loads D_main_bss_80130C04/C08 and the handler address in a different order, and its 0.3f
   literal lands after the u32-to-f32 0x4F000000 in .rodata.
+
+## Port from build-check
+
+Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
+
+- attachedAudioVisualEmitterNpcHandler (1188): MATCH. The only code change needed after translation was
+  `(s16)((s16)rand() % 3)` (rand is declared u16 in this file). Their FABSF_VAL became `fabsfAsm`; no sqrt is used,
+  so the volatile on the helpers caused no difference.
+- Their `f32 sp[76]` scratch array was replaced by named locals (parentMat, invMat, rel, localMat, frameMat,
+  worldMat) and a union `tmp` (random position / saved frame / dispatch message) at the same stack slots.
+- Two message-pointer copies must stay (`spawn` in case 1, `hit` in case 5): using arg2 directly changes register
+  allocation (score 47 / 2).
+- The three joint updates in case 4 use two macros (AV_JOINT_HEAD_7CEA0 / AV_JOINT_TAIL_7CEA0). The spin-up block
+  is written out in both state cases, as in their version.
+- Local types added: AvFrame_7CEA0, AvObj_7CEA0, AvMsg_7CEA0, inline avRotateSaved, local prototypes. The forward
+  declaration is now `s32 attachedAudioVisualEmitterNpcHandler(u8 *, u16, u8 *);`.
+- Drafts in this file were not changed; tier B functions were not attempted.
+
+## Legitimacy fixes
+
+Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+`play3DSoundEvent` is declared as defined in `main/98960.c` (header, or a matching local prototype where `main/98960.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `zmemcpy` has a matching prototype. Object match.

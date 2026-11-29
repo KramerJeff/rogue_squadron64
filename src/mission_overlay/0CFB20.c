@@ -1,6 +1,9 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/3F160.h"
+#include "main/6C310.h"
+#include "player.h"
+#include "mission_overlay/0AEFF0.h"
 
 struct AtStTemplate {
     u8 pad00[0x6C];
@@ -10,9 +13,9 @@ struct AtStTemplate {
     u8 padA4[0xA8 - 0xA4];
     s32 unkA8;
     u8 padAC[0xC8 - 0xAC];
-    s32 unkC8;
-    s32 unkCC;
-    s32 unkD0;
+    f32 unkC8;
+    f32 unkCC;
+    f32 unkD0;
     f32 unkD4;
 };
 
@@ -75,8 +78,9 @@ extern u8 D_main_bss_8013800C[];
 extern f32 D_mission_overlay_800A73B8;
 s32 setNpcHealth(void *, s32 *, struct AtStTemplate *);
 void setObjectDetailLevel(void *, s32);
-void initActorMotionParams(void *, s32, s32, s32, f32);
-void initObjectAnimSubstruct(void *, s32, s32, s32, f32, void *, s32, f32, f32, s32);
+struct UnkActorMotion;
+void initActorMotionParams(struct UnkActorMotion *, f32, f32, f32, f32);
+void initObjectAnimSubstruct(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
 void computeBootConfigScaledVec4(s32, s32, s32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1);
 void lookupHmtTextureByName(void *, char *, s32, u8 *, s32, s32);
@@ -85,7 +89,9 @@ void resolveNpcAttachmentPos(void *, u8 *, f32, f32);
 void generatePerpEmitDirectionWithJitter(void *, u8 *, s32);
 u8 tickProgressChannel(void *, u8 *, s32, f32 *);
 u16 triggerCueWithSlotEffect(void *, s32, u8 *, f32 *, s32, f32, f32);
-void play3DSoundEvent(s32, void *, f32 *, f32, f32, s32, s32, s32, s32);
+struct Unk3DAudioNode;
+struct Unk3DVecCopy;
+s32 play3DSoundEvent(struct Unk3DAudioNode *, struct Unk3DVecCopy *, struct Unk3DVecCopy *, f32, f32, s32, u16, u8, u8);
 extern f32 D_mission_overlay_8010A698[];
 extern f32 D_mission_overlay_8010A6A4[];
 extern u8 D_mission_overlay_8010A6B8[];
@@ -192,9 +198,9 @@ void advanceAtStEffectPhaseSound(struct AtStActor *arg0, f32 arg1, u8 arg2) {
     }
     if (arg2 == 0 && arg0->unkAC >= arg0->unkB0) {
         if (kinds[arg0->unkFB++] == 0) {
-            play3DSoundEvent(0, arg0, arg0->unk24, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
         } else {
-            play3DSoundEvent(0, arg0, arg0->unk24, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
         }
         arg0->unkB0 = times[arg0->unkFB];
     }
@@ -230,7 +236,7 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1) {
     hit = tickProgressChannel(actor->unk38, (u8 *)buf, 0, &progress);
     if (hit == 1) {
         triggerCueWithSlotEffect(actor->unk38, 3, (u8 *)buf, D_mission_overlay_8010A698, hit, 10.0f, progress);
-        play3DSoundEvent(0, actor, actor->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
@@ -244,12 +250,12 @@ void mat3x3InverseInto(f32 *, f32 *);
 void transformVec3ByMat34(f32 *, f32 *, f32 *);
 void vec3NormalizeInto(f32 *, f32 *);
 void buildRotationMatrixSlot0(f32 *, f32);
-void composeRotationMatrixSlot1(f32 *, f32);
+void composeRotationMatrixSlot1(f32 (*)[3], f32);
 void buildRotationMatrixSlot1(f32 *, f32);
 f32 vec3Dot(f32 *, f32 *);
 f32 constMinusSinfApprox(f32);
 void vec3Cross(f32 *, f32 *, f32 *);
-void normalize_vector(f32 *);
+f32 normalize_vector(f32 *);
 void quatFromAxisAngle(f32 *, f32 *, f32);
 void rotateVec3ByQuat(f32 *, f32 *, f32 *);
 f32 vec3Length(f32 *);
@@ -300,7 +306,7 @@ void updateAtStBodyKinematics(struct AtStActor *a, f32 dt) {
         from.y -= a->unk6C;
         vec3NormalizeInto(AV(to), AV(from));
         buildRotationMatrixSlot0(mtx, a->unk5C);
-        composeRotationMatrixSlot1(mtx, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])mtx, a->unk58);
         transformVec3ByMat34(mtx, AV(D_mission_overlay_8010A68C), AV(from));
         ang = constMinusSinfApprox(vec3Dot(AV(from), AV(to))) * 57.29578f;
         if (ang > 0.001f) {
@@ -362,7 +368,7 @@ void updateAtStBodyKinematics(struct AtStActor *a, f32 dt) {
         AtStVec3 af;
 
         buildRotationMatrixSlot0(m2, a->unk5C);
-        composeRotationMatrixSlot1(m2, a->unk58);
+        composeRotationMatrixSlot1((f32 (*)[3])m2, a->unk58);
         transformVec3ByMat34(m2, AV(D_mission_overlay_8010A68C), AV(from2));
         ang = constMinusSinfApprox(vec3Dot(AV(D_mission_overlay_8010A68C), AV(from2))) * 57.29578f;
         if (ang > 0.001f) {
@@ -438,7 +444,6 @@ void releaseMeshAsset(void *);
 u8 *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 void initActorRenderDescriptorWithNpcVelocity(void *, void *);
-void spawnSplineWalkerCraft(struct AtStActor *, f32, f32, s16);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", npcAtStHandleDestruction);
 
@@ -469,7 +474,7 @@ void npcAtStHandleDestruction(struct AtStActor *arg0) {
     s = arg0->unk54 * 2.0f;
     spawnNpcType0xAFromTemplate(&pos, arg0->unk50 * 4.0f);
     spawnByteAnimDebrisDefault(arg0);
-    play3DSoundEvent(0, arg0, arg0->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
     if (D_main_bss_80130B63 != 0) {
 spawn:
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 0.75f, s * 1.2f, 1.0f, 0.6f);
@@ -580,117 +585,53 @@ struct AtStPlayerMesh {
     void *unk04;
 };
 
-struct AtStPlayerState {
-    struct AtStPlayerMesh *unk000;
-    f32 unk004[12];
-    u8 pad034[0xB4 - 0x34];
-    u16 unkB4;
-    u16 unkB6;
-    s32 unkB8;
-    struct AtStCraftCtx *unkBC;
-    f32 unkC0;
-    f32 unkC4;
-    f32 unkC8;
-    f32 unkCC;
-    f32 unkD0;
-    f32 unkD4;
-    f32 unkD8;
-    f32 unkDC;
-    f32 unkE0;
-    f32 unkE4;
-    f32 unkE8;
-    f32 unkEC;
-    f32 unkF0;
-    f32 unkF4;
-    f32 unkF8;
-    f32 unkFC;
-    f32 unk100;
-    f32 unk104;
-    f32 unk108;
-    f32 unk10C;
-    f32 unk110;
-    f32 unk114;
-    f32 unk118;
-    f32 unk11C;
-    f32 unk120;
-    f32 unk124;
-    f32 unk128;
-    f32 unk12C;
-    f32 unk130;
-    f32 unk134;
-    f32 unk138;
-    f32 unk13C;
-    f32 unk140;
-    f32 unk144;
-    f32 unk148;
-    f32 unk14C;
-    f32 unk150;
-    f32 unk154;
-    u16 unk158;
-    u16 pad15A;
-    f32 unk15C;
-    f32 unk160;
-    f32 unk164;
-    f32 unk168;
-    f32 unk16C;
-    f32 unk170;
-    f32 unk174;
-    s32 unk178;
-    u8 pad17C[0x180 - 0x17C];
-    s16 unk180;
-    u8 pad182[0x194 - 0x182];
-    s32 unk194;
-};
-
-extern struct AtStPlayerState D_main_bss_80137DBC;
 extern u32 gGameSettings[];
-void initPlayerCraftMovementMode(void *);
 u8 refreshPlayerSecondaryWeaponHud(u8);
 
 void playerAtStInit(s32 arg0, s16 arg1) {
-    struct AtStPlayerState *p = &D_main_bss_80137DBC;
+    struct inner_player_struct *p = &gPlayers[0].inner;
 
-    p->unk180 = arg1;
-    p->unkB4 = 0;
+    p->unk180.flags = arg1;
+    p->unk0B4 = 0;
     initPlayerCraftMovementMode(p);
-    p->unk13C = 0.0f;
-    p->unk14C = 0.0f;
-    p->unk11C = 0.0f;
-    p->unkD8 = 0.0f;
-    p->unkDC = 0.0f;
-    p->unkE0 = 0.0f;
-    p->unk158 = 0;
-    p->unkC0 = 150.0f;
-    p->unkC4 = 150.0f;
-    p->unkE8 = 2.625f;
-    p->unkEC = 2.625f;
-    p->unkF0 = 0.11875f;
-    p->unkF4 = 0.11875f;
-    p->unkF8 = 1.4f;
-    p->unkFC = 1.8f;
-    p->unk104 = 15.0f;
-    p->unk108 = 10.0f;
-    p->unk10C = 1.0f;
-    p->unk110 = -40.0f;
-    p->unk114 = -40.0f;
-    p->unk118 = 35.0f;
-    p->unk120 = 35.0f;
-    p->unk124 = 35.0f;
-    p->unk130 = 0.75f;
-    p->unk134 = 3.0f;
-    p->unk138 = 20.0f;
-    p->unk140 = 10.0f;
-    p->unk144 = 60.0f;
-    p->unk148 = 10.0f;
-    p->unk150 = 5.0f;
-    p->unk154 = 40.0f;
-    p->unk128 = 0.2f;
-    p->unk12C = 0.15f;
-    p->unk160 = 0.0f;
-    p->unk170 = 0.0f;
-    p->unk164 = 0.0f;
-    p->unk168 = 0.0f;
-    p->unk174 = 0.0f;
+    p->unk0CC[28] = 0.0f;
+    p->unk0CC[32] = 0.0f;
+    p->unk0CC[20] = 0.0f;
+    p->unk0CC[3] = 0.0f;
+    p->unk0CC[4] = 0.0f;
+    p->unk0CC[5] = 0.0f;
+    p->blaster_to_fire = 0;
+    p->currentHealth = 150.0f;
+    p->maxHealth = 150.0f;
+    p->unk0CC[7] = 2.625f;
+    p->unk0CC[8] = 2.625f;
+    p->unk0CC[9] = 0.11875f;
+    p->unk0CC[10] = 0.11875f;
+    p->unk0CC[11] = 1.4f;
+    p->unk0CC[12] = 1.8f;
+    p->unk0CC[14] = 15.0f;
+    p->unk0CC[15] = 10.0f;
+    p->unk0CC[16] = 1.0f;
+    p->unk0CC[17] = -40.0f;
+    p->unk0CC[18] = -40.0f;
+    p->unk0CC[19] = 35.0f;
+    p->unk0CC[21] = 35.0f;
+    p->unk0CC[22] = 35.0f;
+    p->unk0CC[25] = 0.75f;
+    p->unk0CC[26] = 3.0f;
+    p->unk0CC[27] = 20.0f;
+    p->unk0CC[29] = 10.0f;
+    p->unk0CC[30] = 60.0f;
+    p->unk0CC[31] = 10.0f;
+    p->unk0CC[33] = 5.0f;
+    p->unk0CC[34] = 40.0f;
+    p->unk0CC[23] = 0.2f;
+    p->unk0CC[24] = 0.15f;
+    p->unk160[0] = 0.0f;
+    p->unk170[0] = 0.0f;
+    p->unk160[1] = 0.0f;
+    p->unk160[2] = 0.0f;
+    p->unk170[1] = 0.0f;
     p->unk194 = 4;
     gGameSettings[3] &= 0xFEFFFFFF;
     p->unk178 = refreshPlayerSecondaryWeaponHud(0);
@@ -780,7 +721,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
         }
         dispatchCueByCategory(3, arg0->unk72, buf, &scale, 1, 10.0f, 1.0f);
     }
-    play3DSoundEvent(0, arg0, arg0->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)arg0, (struct Unk3DVecCopy *)arg0->unk24, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     return 0;
 }
 
@@ -895,8 +836,7 @@ extern char D_mission_overlay_800A70F4[];
 extern char D_mission_overlay_800A7100[];
 void *rs_malloc(u32, u16);
 void rs_free(void *);
-void zmemcpy(void *, void *, u32);
-void loadPlayerStartPosition(struct AtStPlayerState *, f32 *);
+void zmemcpy(u8 *, u8 *, u32);
 void playerAtStInit(s32, s16);
 struct AtStCraftCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 u8 *lookupHmtMaterialByName(void *, char *, struct AtStPlayerMaterial **);
@@ -914,7 +854,7 @@ void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(f32 *, f32 *, u8 *);
 void clearVec4QuadStruct(u8 *);
 void addVec3At0x24(u8 *, f32, f32, f32);
-void applyScaleToMat3x4(u8 *, f32, f32, f32);
+void applyScaleToMat3x4(f32 (*)[3], f32, f32, f32);
 void composeQuatToMat3x4(u8 *, f32 *);
 void enqueueMeshTypeForCleanup(struct AtStPlayerMesh *);
 void addNpcToVisibilityBucket(s32, void *, void *, f32);
@@ -924,36 +864,36 @@ void updatePlayerHudFrame(s32, void *, f32 *);
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", playerAtStUpdate);
 
 #if 0
-// NON_MATCHING: score 9 - only case 3: the computeBootConfigScaledVec4 stack args; *dt should load first and be stored before the 1.0f (same shape as spawnScaledBootVec4Effect); temps, inline helpers and arg casts tried
+// NON_MATCHING: score 16 - a few gPlayers+4 relocation names, and case 3: the computeBootConfigScaledVec4 stack args; *dt should load first and be stored before the 1.0f (same shape as spawnScaledBootVec4Effect); temps, inline helpers and arg casts tried
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->unk04;
-    struct AtStPlayerState *ps;
+    struct inner_player_struct *ps;
     struct AtStCraftCtx *ctx;
     f32 at[3];
 
     if (msg != 2 && (D_mission_overlay_8010CA1C & 4)) {
         return 1;
     }
-    ps = &D_main_bss_80137DBC;
+    ps = &gPlayers[0].inner;
     switch (msg) {
     case 1:
         pl->unkA4 = rs_malloc(0x168, 0);
-        zmemcpy(pl->unkA4, D_main_8009E5F8, 0x168);
-        zmemcpy(D_main_8009E5F8, D_mission_overlay_8010A6DC, 0x168);
+        zmemcpy((u8 *)pl->unkA4, (u8 *)D_main_8009E5F8, 0x168);
+        zmemcpy((u8 *)D_main_8009E5F8, (u8 *)D_mission_overlay_8010A6DC, 0x168);
         pl->unkA8 = D_mission_overlay_8010BE18.unk06;
         D_mission_overlay_8010BE18.unk06 = 0;
         pl->unkAF = (gGameSettings[3] & 0x80) >> 7;
         gGameSettings[3] &= ~0x80;
-        ps = &D_main_bss_80137DBC;
-        D_main_bss_80137DBC.unk000 = (struct AtStPlayerMesh *)walkMeshdef0List(D_mission_overlay_800A70E0);
-        pl->unk30 = (struct AtStModel *)D_main_bss_80137DBC.unk000;
-        D_main_bss_80137DBC.unk000->unk04 = D_mission_overlay_8010A680;
-        D_main_bss_80137DBC.unkB6 = self->unk16;
-        self->unk0C = (u32)D_main_bss_80137DBC.unk000;
-        self->unk08 = (void *)D_main_bss_80137DBC.unk004;
-        ((u16 *)&D_main_bss_80137DBC)[-1] = self->unk16;
-        D_main_bss_80137DBC.unkB8 = 0;
-        loadPlayerStartPosition(&D_main_bss_80137DBC, NULL);
+        ps = &gPlayers[0].inner;
+        ps->object = (struct object_entry *)walkMeshdef0List(D_mission_overlay_800A70E0);
+        pl->unk30 = (struct AtStModel *)ps->object;
+        ((struct AtStPlayerMesh *)ps->object)->unk04 = D_mission_overlay_8010A680;
+        ps->unk0B6 = self->unk16;
+        self->unk0C = (u32)ps->object;
+        self->unk08 = (void *)&ps->posX;
+        gPlayers[0].unk002 = self->unk16;
+        ps->unk0B8 = 0;
+        loadPlayerStartPosition(ps, NULL);
         playerAtStInit((s32)pl, 1);
         popNpcSlotFromTail(D_main_bss_80139560.unk02, self);
         popNpcSlotFromTail(D_main_bss_80139560.unk1C, self);
@@ -963,7 +903,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->unk10 = 0;
         ctx->unk04 = -0.08f;
         ctx->unk18 = 0.5f;
-        D_main_bss_80137DBC.unkBC = ctx;
+        ps->unk0BC = ctx;
         pl->unk34 = lookupHmtMaterialByName(pl->unk30, D_mission_overlay_800A70E8, &pl->unk3C);
         pl->unk38 = lookupHmtMaterialByName(pl->unk30, D_mission_overlay_800A70F4, &pl->unk40);
         pl->unk48 = 0.0f;
@@ -998,22 +938,22 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         seekAllModelAnimChannelsInSlotToTime(pl->unk80, 0.0f);
         clearObjectFlagBit4(self);
         self->unk14 |= 0xC0;
-        *(AtStMtx *)pl = *(AtStMtx *)D_main_bss_80137DBC.unk004;
+        *(AtStMtx *)pl = *(AtStMtx *)&ps->posX;
         break;
     case 12:
-        loadPlayerStartPosition(ps, ps->unk004);
+        loadPlayerStartPosition(ps, &ps->posX);
         playerAtStInit((s32)pl, 0x40);
         resetTransientPlayerStateFlags();
         break;
     case 2:
-        zmemcpy(D_main_8009E5F8, pl->unkA4, 0x168);
+        zmemcpy((u8 *)D_main_8009E5F8, (u8 *)pl->unkA4, 0x168);
         rs_free(pl->unkA4);
         D_mission_overlay_8010BE18.unk06 = pl->unkA8;
         if (pl->unkAF != 0) {
             gGameSettings[3] |= 0x80;
         }
-        rs_free(ps->unkBC);
-        releaseMeshAsset(ps->unk000);
+        rs_free(ps->unk0BC);
+        releaseMeshAsset((void *)ps->object);
         teardownHudInstancesAndUnbindNpcs();
         break;
     case 3: {
@@ -1024,7 +964,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (pl->unkB0 > 0) {
             updatePlayerAtStBehavior(pl, *dt);
         }
-        *(AtStMtx *)ps->unk004 = *(AtStMtx *)pl;
+        *(AtStMtx *)&ps->posX = *(AtStMtx *)pl;
         computeBootConfigScaledVec4(0, 0x3D400000, 0x3D400000, D_main_bss_8013800C, 1.0f, *dt);
         break;
     }
@@ -1047,7 +987,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 spawnByteAnimDebrisDefault((struct AtStActor *)pl);
                 spawnDestructionEffectBurst(&pos, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
                 spawnNpcType0xAFromTemplate(&pos, 3.0f);
-                play3DSoundEvent(0, pl, pl->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->unk24, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 buildRandomCameraFacingOrientation(NULL, tmpl.unk08, 0.0f, 5, -15, 1);
                 tmpl.unk08[0] *= -2.0f;
                 tmpl.unk08[1] *= -2.0f;
@@ -1085,7 +1025,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             m = pl->unk34 + 0x1C;
             buildRotationMatrixSlot0(rot, -pl->unk4C);
             composeRotationMatrixSlot1(rot, pl->unk48);
-            zmemcpy(tmp, m, 0x30);
+            zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
             mat3x4Multiply(tmp, rot, m);
             mat = pl->unk40;
             m = pl->unk38 + 0x1C;
@@ -1108,21 +1048,21 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 addVec3At0x24(m, mat->unk50, mat->unk54, mat->unk58);
             }
         }
-        pos = ps->unk004;
-        mat34CrossRowsAndCopyPos((u8 *)ps->unk000 + 0x28, pos, 0.2f);
+        pos = &ps->posX;
+        mat34CrossRowsAndCopyPos((u8 *)ps->object + 0x28, pos, 0.2f);
         mat34CrossRowsAndCopyPos(D_main_bss_8013800C, pos, 1.0f);
-        enqueueMeshTypeForCleanup(ps->unk000);
-        if (!(ps->unk180 & 0x100)) {
-            if (D_main_bss_80138D18[ps->unkB8].unk004->unk04 != 3) {
-                addNpcToVisibilityBucket(*(s32 *)args, ps->unk000, pos, 1.0f);
+        enqueueMeshTypeForCleanup(ps->object);
+        if (!(ps->unk180.flags & 0x100)) {
+            if (D_main_bss_80138D18[ps->unk0B8].unk004->unk04 != 3) {
+                addNpcToVisibilityBucket(*(s32 *)args, ps->object, pos, 1.0f);
                 if (pl->unkAC != 0xFFFF) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);
                 }
-                if (!(ps->unk180 & 0x80)) {
-                    advanceNpcOnCurvedPath(args->unk08, *(void **)args, pos, ps->unkBC);
+                if (!(ps->unk180.flags & 0x80)) {
+                    advanceNpcOnCurvedPath(args->unk08, *(void **)args, pos, ps->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, args, ps->unk004);
+            updatePlayerHudFrame(0, args, &ps->posX);
         }
         break;
     }
@@ -1143,8 +1083,8 @@ void npcInitFromTemplate(struct AtStOwner *arg0) {
         actor->unk7C = 0;
         i = D_main_bss_80137CE4;
         actor->unk60 = ((f32 *)(i + (s32 *)tmpl))[0x2F];
-        initActorMotionParams(actor->unk38, (i + (s32 *)tmpl)[0x2D], (i + (s32 *)tmpl)[0x2E],
-                              (i + (s32 *)tmpl)[0x30], ((f32 *)(i + (s32 *)tmpl))[0x31]);
+        initActorMotionParams(actor->unk38, (i + (f32 *)tmpl)[0x2D], (i + (f32 *)tmpl)[0x2E],
+                              (i + (f32 *)tmpl)[0x30], (i + (f32 *)tmpl)[0x31]);
         initObjectAnimSubstruct(actor->unk38, tmpl->unkC8, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4,
                                 tickAtStCannonFireEffect, 0, 10.0f, 15.0f, 0);
         setObjectDetailLevel(actor->unk38, tmpl->unkA0);

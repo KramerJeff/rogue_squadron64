@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/0AEFF0.h"
 #include "common_types.h"
 #include "main/08120.h"
 
@@ -18,6 +19,7 @@
 #include "game_settings.h"
 #include "levels.h"
 #include "player.h"
+#include "main/3F160.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -124,7 +126,6 @@ void cutsceneActorNpcHandler(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void broadcastSceneShutdownAndCleanup(void);
 void *getLevelDatItemByName(s32);
-u16 spawnNpcOfType(void (*)(void), void *, u32, u8);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
 extern u8 D_8009EC44[]; // ignored symbol, used by the 800FA250 draft
@@ -273,7 +274,8 @@ void bufferArbiterProducerScanWait(void);
 void checkComplexObjectives(f32);
 void checkObjectiveHandles(f32);
 void clearSceneNodeMotionFields(void);
-s32 clearStructPair2C30(void *);
+struct meshdef1;
+s32 clearStructPair2C30(struct meshdef1 *);
 s32 drawFrameProfilerBars(void);
 void extractOrthonormalFrameFromStruct(void *, void *);
 f32 floatModulo(f32, f32);
@@ -444,7 +446,7 @@ void func_mission_overlay_800FA6A4(void) {
                 cam->unk100 = 0;
                 cam->unkFC = 0;
                 cam->unk108 = 0;
-                clearStructPair2C30(&cam->unkE8);
+                clearStructPair2C30((struct meshdef1 *)&cam->unkE8);
                 args.meshPair = &cam->unkE8;
                 slotDispatcherIter(D_main_bss_80139560[3], 4, &args);
                 slotDispatcherIter(D_main_bss_80139560[4], 4, &args);
@@ -664,7 +666,6 @@ extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
 extern s32 D_mission_overlay_8010BFDC;
 extern s32 D_mission_overlay_8010C9E8;
 extern u32 D_main_bss_80137F3C;
-extern struct inner_player_struct D_main_bss_80137DBC;
 extern u8 D_main_bss_80130B41;
 void *getLevelDatItemByName(s32);
 void lookupActivePlayerCraftGridCell(void);
@@ -680,7 +681,6 @@ void buildGridCellAdjacencyTable(void);
 void releaseFlaggedMeshInstanceMeshes(void *);
 void despawnCraftAnimationSlotNpcs(u8);
 void resetTransientPlayerStateFlags(void);
-void loadPlayerStartPosition(struct inner_player_struct *, f32 *);
 
 s32 setupMissionTransitionScreenOverlay(void) {
     struct D_main_bss_80138D20_view *view;
@@ -744,7 +744,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~8;
     resetTransientPlayerStateFlags();
     despawnCraftAnimationSlotNpcs(0);
-    loadPlayerStartPosition(&D_main_bss_80137DBC, &D_main_bss_80137DBC.posX);
+    loadPlayerStartPosition(&gPlayers[0].inner, &gPlayers[0].inner.posX);
     deactivateEffectObject(0);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.0f);
@@ -760,7 +760,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~0x100;
     buildGridCellAdjacencyTable();
     releaseFlaggedMeshInstanceMeshes(0);
-    if (D_main_bss_80137DBC.unk178[2] & 0x780000) {
+    if (gPlayers[0].inner.unk180.word & 0x780000) {
         resetSecondaryWeaponCount();
         D_mission_overlay_8010CA20 = 1;
         D_mission_overlay_8010C9F0 = 1;
@@ -805,7 +805,6 @@ extern char *playerCraftHobObjectNames[];
 extern CraftNpcUpdate playerCraftUpdateFunctions[];
 void hangarVehicleDisplayNpcHandler(void);
 void playerAtStUpdate(void);
-u16 spawnNpcOfType(CraftNpcUpdate, void *, u32, u8);
 void load_hmt_and_hob(char *, u32, u32, u32);
 u8 isHobObjectLoaded(char *);
 char *strcpy(char *, const char *);
@@ -823,10 +822,10 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
         sprintf(path, "imp_stuff/atst_hi");
         load_hmt_and_hob(path, 0, 0, 0);
         pos[0] = 0.0f;
-        spawnNpcOfType(playerAtStUpdate, pos, 2, 100);
+        spawnNpcOfType((npc_update)playerAtStUpdate, pos, 2, 100);
         sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[0]);
         load_hmt_and_hob(path, 0, 0, 0);
-        gPlayers[0].inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+        gPlayers[0].inner.unk28A = spawnNpcOfType((npc_update)hangarVehicleDisplayNpcHandler, pos, 4, 100);
         return;
     }
     for (i = 0; i < 1; i++) {
@@ -843,12 +842,12 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
                                  p->inner.vehicleId == CRAFT_KOELSCH ? -0x7FFF : 1, 0x10000);
             }
             pos[0] = i;
-            spawnNpcOfType(playerCraftUpdateFunctions[p->inner.vehicleId], pos, 4, 100);
+            spawnNpcOfType((npc_update)playerCraftUpdateFunctions[p->inner.vehicleId], pos, 4, 100);
             if (!isHobObjectLoaded(D_mission_overlay_8010A0FC[p->inner.vehicleId])) {
                 sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[p->inner.vehicleId]);
                 load_hmt_and_hob(path, 0, 1, 0x10000);
             }
-            p->inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+            p->inner.unk28A = spawnNpcOfType((npc_update)hangarVehicleDisplayNpcHandler, pos, 4, 100);
         }
     }
 }

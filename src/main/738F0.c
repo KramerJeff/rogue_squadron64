@@ -4,6 +4,7 @@
 #include "main/1D000.h"
 #include "main/3F160.h"
 #include "textures.h"
+#include "main/61290.h"
 
 struct UnkColor4 {
     u8 r, g, b, a;
@@ -89,7 +90,8 @@ void releaseMeshAsset(void *);
 u16 loadAssetIntoNewSlot(char *, char *);
 void setPoolEntryPhaseAndMarkActive(u16, f32, s32);
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", initWaterSprayParticles);
+/* The strings stay as named symbols: npcWaterSprayUpdate (still asm) refers to D_main_8003CF04. */
+const char D_main_8003CEF0[] = "gnrc_stuff/wtrspray";
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF04);
 
@@ -97,19 +99,10 @@ INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF10);
 
 INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF20);
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF38);
+extern char D_main_8003CF04[];
+extern u32 D_main_8003CF10[];
+extern char D_main_8003CF20[];
 
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF3C);
-
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF40);
-
-INCLUDE_RODATA("asm/nonmatchings/main/738F0", D_main_8003CF44);
-
-#if 0
-// NON_MATCHING: score 1 - matches .text, blocked on rodata: the "wtrspray" literal (D_main_8003CF04) is also
-// referenced by name from npcWaterSprayUpdate (still asm). Enabling this and adding
-//   __asm__(".globl D_main_8003CF04\nD_main_8003CF04 = $LC1\n");
-// after the function makes the object identical except for check_func's HI16/LO16 pairing artifact.
 void initWaterSprayParticles(void) {
     struct material_entry mat;
     struct UnkMeshRoot *mesh;
@@ -130,28 +123,28 @@ void initWaterSprayParticles(void) {
     D_main_bss_8013A8C0.unk10 = 2.0f;
     D_main_bss_8013A8F0.unk10 = 1.5f;
     D_main_bss_8013A920.unk10 = 0.5f;
-    load_hmt_and_hob("gnrc_stuff/wtrspray", 0, 0, 0);
-    mesh = walkMeshdef0List("wtrspray");
-    texId = findTextureByName("waterwhite_1");
+    load_hmt_and_hob((char *)D_main_8003CEF0, 0, 0, 0);
+    mesh = walkMeshdef0List(D_main_8003CF04);
+    texId = findTextureByName((char *)D_main_8003CF10);
     releaseTextureLutEntry(texId);
-    img = load_asset("gnrc_stuff/wtrspray_ANM");
+    img = load_asset(D_main_8003CF20);
     mat.material_type = 1;
     mat.zero = 0;
     mat.alwaysa = 1;
     mat.misc_float = 1.0f;
     mat.one = 1.0f;
-    strcpy(mat.material_name, "waterwhite_1");
+    /* 13-byte copy of "waterwhite_1" through a word-typed source, as strcpy of the literal would emit */
+    __builtin_memcpy(mat.material_name, D_main_8003CF10, 13);
     full_header_image_offset_convert(&img->ent, (u32)&img->ent);
     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
     rs_free(img);
     setMaterialFlagByIdInMeshTree(mesh->unk1C->unk08, texId, matId);
     releaseMeshAsset(mesh);
-    setPoolEntryPhaseAndMarkActive(loadAssetIntoNewSlot("waterwhite_1", "gnrc_stuff/wtrspray_ANM"), 12.0f, 0);
+    setPoolEntryPhaseAndMarkActive(loadAssetIntoNewSlot((char *)D_main_8003CF10, D_main_8003CF20), 12.0f, 0);
     D_main_bss_8013A944 = 1;
     D_main_bss_8013A8B4 = 0;
     D_main_bss_8013A8B8 = 0.0f;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/738F0", npcWaterSprayUpdate);
 
@@ -511,7 +504,6 @@ void scaleVec3ByRandomRange(Vec3f, f32, f32);
 void orthonormalizeFrame(Mat4x3);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 f32 vec3Dot(Vec3f, Vec3f);
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
                                                 void *color) {
@@ -947,7 +939,6 @@ struct UnkHeavyBurstVis {
 
 extern u16 D_main_bss_80139574;
 f32 cosf(f32);
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 
 s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct UnkHeavyBurstState *s = self->unk04;
@@ -1156,7 +1147,6 @@ struct UnkMotionNpc {
 };
 
 extern s32 D_8010CA20;
-void spawnRandomScaleColoredEffectFromCaller(s32, f32, f32, s32);
 void spawnNpcType0xAFromTemplate(f32 *, f32);
 
 static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct *dst, f32 t) {
@@ -1182,7 +1172,7 @@ void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
             case 9:
                 break;
             case 12:
-                spawnRandomScaleColoredEffectFromCaller((s32)pos, 0.4f, 0.8f, 0);
+                spawnRandomScaleColoredEffectFromCaller(pos, 0.4f, 0.8f, 0);
                 break;
             case 10:
             case 11:
@@ -1370,14 +1360,13 @@ struct UnkParentParticleTemplate {
     u8 pad0A[6];
 };
 
-void spawnRandomScaleColoredEffectFromCaller(s32, f32, f32, s32);
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 void spawnRandomParticleWithParent(s32 arg0, s16 arg1, f32 arg2, u8 arg3) {
     struct UnkParentParticleTemplate tmpl;
 
     if (arg0 != 0) {
-        spawnRandomScaleColoredEffectFromCaller(arg0, arg2, arg2 + arg2, 0);
+        spawnRandomScaleColoredEffectFromCaller((void *)arg0, arg2, arg2 + arg2, 0);
     }
     if (arg3 != 0) {
         tmpl.unk00 = 0.6f;

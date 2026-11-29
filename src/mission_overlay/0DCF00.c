@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "mission_overlay/0F09E0.h"
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0DCF00", npcRadarDishComputeAimMotion);
 
@@ -12,8 +13,8 @@ struct UnkMinimalNpcStats {
     u8 pad90[4];
     f32 unk94;
     u8 pad98[8];
-    s32 unkA0;
-    s32 unkA4;
+    f32 unkA0;
+    f32 unkA4;
 };
 
 struct UnkMinimalNpcCtx {
@@ -32,7 +33,6 @@ struct UnkMinimalNpcOwner {
 };
 
 void setNpcHealth(void *, u8 *, struct UnkMinimalNpcStats *);
-void initActorMotionParams(void *, s32, s32, f32, f32);
 void setObjectDetailLevel(void *, s32);
 
 void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *arg0) {

@@ -10,7 +10,8 @@ void shutdownAudioEngine(void);
 void stopVoiceMarkRetrigger(s32);
 u8   isAudioSlotActive(s32);
 s32  audioStubReturnZero();
-void tickAudioBufferUpdate(void);
+void tickAudioBufferUpdate(void*);
+void musyxInitVoiceFromSample(s32, void*, u8);
 void freeAudioScratchBuffer(void);
 f32  sqrtf_recomp(f32);
 

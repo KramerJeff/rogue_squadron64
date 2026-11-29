@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/192E0.h"
 
 #include "player.h"
 
@@ -12,13 +13,11 @@
 #include "main/04080.h"
 #include "main/6B8B0.h"
 #include "main/bss_80130BD0.h"
+#include "main/47220.h"
+#include "main/1D000.h"
 
-// main/1D000.h cannot be included: main/1EE30.h uses the same MAIN_1D000_H guard
 void addVec3At0x24(Mat4x3, f32, f32, f32);
 void initVec4TripletFromArgs(Mat4x3, f32, f32, f32);
-void composeRotationMatrixSlot0(Mat4x3, f32);
-void composeRotationMatrixSlot1(Mat4x3, f32);
-void composeRotationMatrixSlot2(Mat4x3, f32);
 
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
@@ -106,7 +105,6 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32, f32, u16);
 struct CraftNode;
 struct BankingBasis;
 void advanceNpcOnCurvedPath(struct CraftNode **, void *, struct BankingBasis *, struct CraftNpcCtx *);
-s32 isNpcWithinActiveReferenceRange(void *);
 
 struct StubMarkerState {
     volatile f32 pos[3];      /* 0x00 */
@@ -135,7 +133,6 @@ extern volatile u16 D_main_bss_80139574;
 
 extern u8 D_main_800A09C0[];
 
-void zmemcpy(void *, void *, u32);
 
 struct DebrisMeshObj {
     u8 pad0[0x34];
@@ -166,10 +163,6 @@ struct DebrisState {
     struct DebrisParams *params; /* 0x34 */
 };
 
-extern char D_main_8003C9D0[];
-extern char D_main_8003C9DC[];
-extern char D_main_8003C9E8[];
-extern char D_main_8003C9F4[];
 void releaseMeshAsset(struct DebrisMesh *);
 struct DebrisMesh *walkMeshdef0List(char *);
 
@@ -214,7 +207,6 @@ extern struct CurvedPathRefB *D_main_bss_80138D1C;
 extern u32 D_main_bss_8013A524;
 extern u16 D_main_bss_8013A520;
 extern u32 D_main_bss_8013889C;
-u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32, f32 *);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 void setVec3At0x24(Mat4x3, f32, f32, f32);
 
@@ -343,7 +335,7 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     ctx->unkC8 = ctx->unkCC = 0;
     ctx->unkD0 = ctx->quads;
     ctx->unkD4 = 4;
-    zmemcpy(ctx->quads, D_main_800A09C0, sizeof(ctx->quads));
+    zmemcpy((u8 *)ctx->quads, (u8 *)D_main_800A09C0, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == tbl[5] || tex == tbl[12]) {
         ctx->quads[0].u1C = ctx->quads[0].u20 = ctx->quads[1].u14 = ctx->quads[1].u18 =
@@ -489,7 +481,7 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
             rs_free(state->ctx);
             return 1;
         case 4:
-            if (!isNpcWithinActiveReferenceRange(state)) {
+            if (!isNpcWithinActiveReferenceRange((f32 *)state)) {
                 destroyNpcSlotByIndex(self->unk16);
                 return 1;
             }
@@ -563,15 +555,15 @@ void clearTrackedNpcSlots(void) {
 }
 
 struct UnkSplineWalkerTemplate {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
+    void *unk0;
+    f32 unk4;
+    f32 unk8;
     s16 unkC;
 };
 
 s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnSplineWalkerCraft(s32 arg0, s32 arg1, s32 arg2, s16 arg3) {
+void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
     struct UnkSplineWalkerTemplate tmpl;
 
     tmpl.unk0 = arg0;
@@ -683,10 +675,6 @@ __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/6C310", attachDebrisModelVariant);
-
-#if 0
-// NON_MATCHING: score 8 - rodata-blocked, .text identical (jtbl_main_8003CA00 + 0.25f D_main_8003CA14/18/1C live in 3D5D0 rodata)
 s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
     f32 scale;
     char *name;
@@ -701,16 +689,16 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
             name = state->params->name;
             break;
         case 1:
-            name = D_main_8003C9D0;
+            name = "bld_a_dst";
             break;
         case 2:
-            name = D_main_8003C9DC;
+            name = "bld_b_dst";
             break;
         case 3:
-            name = D_main_8003C9E8;
+            name = "bld_c_dst";
             break;
         case 4:
-            name = D_main_8003C9F4;
+            name = "fueltnk_dst";
             break;
         case 5:
             state->mesh = NULL;
@@ -743,8 +731,6 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
     popNpcSlotFromTail(D_main_bss_80139574, self);
     return 1;
 }
-#endif
-
 INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);
 
 INCLUDE_RODATA("asm/nonmatchings/main/6C310", D_main_8003CAE4);
