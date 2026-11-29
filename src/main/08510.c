@@ -856,12 +856,7 @@ extern u8 rspbootTextStart[];
 extern u8 findModelAnimKeyframeByPhase[]; // splat's name for the end of rspboot
 extern u8 D_main_80112AE0;                    // scheduler message: type byte
 extern struct GspTaskYield *D_main_bss_80112AE4; // scheduler message: task
-// The vertex-cache slot byte. The target .s addresses it as D_main_bss_801142C0 + 0x2, so the submitGfxFrame
-// draft differs only in those relocations until reloc_addrs.txt names it D_main_bss_801142C2.
-extern u8 D_main_bss_801142C2;
-#define SLOT2C2_A D_main_bss_801142C2
-#define SLOT2C2_B D_main_bss_801142C2
-#define SLOT2C2_C D_main_bss_801142C2
+extern u8 D_main_bss_801142C2; // the vertex-cache slot byte
 s32 bufferArbiterAllocSlot(u8);
 s32 getInactiveBufferIndex(void);
 void yieldFromSpThread(void);
@@ -884,10 +879,6 @@ static inline void readDpCounters(u8 pending) {
     D_main_bss_8011DC4C = (f32)c[3] * 0.77034;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", submitGfxFrame);
-
-#if 0
-// NON_MATCHING: score 6 - relocations only: instructions identical; the slot byte is the plain D_main_bss_801142C2 but the target .s names it D_main_bss_801142C0 + 0x2 (needs reloc_addrs.txt overrides, see report)
 s32 submitGfxFrame(void) {
     s32 i;
     s32 slot;
@@ -945,16 +936,15 @@ s32 submitGfxFrame(void) {
     }
     (*(u32 *)&D_main_bss_8011A890)++; // matching trick: a non-struct access, so the store stays before the 899 store
     D_main_bss_8011A899 ^= 1;
-    s = SLOT2C2_A;
-    SLOT2C2_B = s + 1;
+    s = D_main_bss_801142C2;
+    D_main_bss_801142C2 = s + 1;
     D_main_bss_80113242[s].stamp = 0;
     if ((u8)(s + 1) == 0x20) {
-        SLOT2C2_C = 0;
+        D_main_bss_801142C2 = 0;
     }
     recordFrameTimestamp();
     return 1;
 }
-#endif
 
 void recordDeferredDrawRefA(u32 arg0, Gfx *arg1) {
     if (arg0 & 0x40000000) {
@@ -1038,34 +1028,6 @@ Gfx *reserveAlignedDLSpace(Gfx *arg0, u8 *arg1, u8 arg2, u32 **arg3, u32 arg4) {
     D_main_bss_8011A440 += arg2;
     return arg0;
 }
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005A0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005A8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005B0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005B8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005C0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005C8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005D0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005D8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005E0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005E8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005F0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005F8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_80000600);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_80000608);
 
 // A face record as the textured/lit face emitters read it.
 struct TexFace {
