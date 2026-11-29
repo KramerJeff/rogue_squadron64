@@ -131,3 +131,20 @@ Declarations of the shared functions called here now agree with their definition
 `include/player.h` now types 0x178-0x1BF (`unk180` is a union of `u32 word` / `u16 flags`, plus `unk184`, `unk18C`, `unk198[3]`, `unk1BC`); the `INNER_*` cast macros and `u32 unk178[]` casts are gone. `applyNpcPositionDrift` is now defined with the 3 parameters this file passes (the third is unused), declared in `mission_overlay/0C70B0.h`. Object match.
 
 Not changed (C before 9543262): in `tryPlaySpatialSoundWithGates`, `scale` is unset if `unk0B4 > 8`. All craft ids 0-8 are listed, so valid inputs do not reach it. The target's jump-table range check skips the assignment; adding `default:` to the first case scores 1.
+
+## Audit fixes, 2026-11-29
+
+- **B9** `computeCraftSelectTurnFromInput`: `pos = &arg0->posX; pos[2]` indexed past the `posX` field. The target
+  keeps `arg0 + 4` in `$s2` and reads it at +0/+4/+8 (writing `arg0->posX/posY/posZ` directly reads `4/8/12($s1)`
+  and loses the match, score 30), so the original declared the position as an array. Added a local view
+  `struct PlayerPosView { struct object_entry *object; Vec3f pos; }` and take `pos` from it: still matches. The real
+  fix is in the shared `include/player.h` (`f32 posX, posY, posZ` -> `Vec3f pos`; SN gcc 2.8.1 has no anonymous
+  unions, so all ~128 `posX/Y/Z` uses in 10 files would change); not done here.
+- **C5** `resetSpeechOncePerLevelFlag`: `D_mission_overlay_8010B780[var_v1] = var_v1 = 0;` was unsequenced. The
+  target writes the element at the found index (`addu v0,v1,a1; sb zero,0(v0)`). Now
+  `D_mission_overlay_8010B780[var_v1] = 0; var_v1 = 0xE; break;` (the same shape as `playSpeechClipOncePerLevel`),
+  which matches. A plain `= 0; break;` or `return` lets gcc strength-reduce the loop (score 12).
+- **U5** `tryPlaySpatialSoundWithGates`: not a bug. `unk0B4` is the craft id: every craft init writes a constant
+  (`playerXwingInit` ... `playerNabooStarfighterInit`, `playerAtStInit` = 0), all in 0-8, and the switch covers
+  0-8. The target has no default (an out-of-range id would use the stale `$f20`); adding `default:` moves the
+  jump-table branch target (score 1). Left as is with a comment.

@@ -751,6 +751,12 @@ void update3DAudioFrame(void) {
                 flagVoiceChainForStop(node->unk34);
             }
         } else {
+            /*
+             * mix[] is only filled when 0x20001 is set, but mix[0] is read below without that test (the
+             * original does the same). Never reached: nodes enter this list only through play3DSoundEvent /
+             * play3DSoundEventVariant with a non-NULL node, every such caller passes flags 7 or 0xF, and bit 0
+             * is never cleared while the node is listed, so the test is always true here.
+             */
             if (node->unk8 & 0x20001) {
                 compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             }

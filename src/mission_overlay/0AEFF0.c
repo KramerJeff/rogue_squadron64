@@ -199,6 +199,13 @@ void clampVec3ToUnitIfLongerThan(Vec3f);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
+/* The start of struct inner_player_struct with posX/posY/posZ as one vector. The target keeps a pointer to
+ * arg0 + 4 and reads it at +0/+4/+8, so the original declared the position as an array. */
+struct PlayerPosView {
+    struct object_entry *object; /* 0x000 */
+    Vec3f pos;                   /* 0x004: posX, posY, posZ */
+};
+
 void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1) {
     Vec3f a;
     struct UnkVec3f b;
@@ -209,7 +216,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     f32 dot;
     f32 ang;
 
-    pos = &arg0->posX;
+    pos = ((struct PlayerPosView *)arg0)->pos;
     dist = 0.0f;
     if (pos[0] < D_mission_overlay_8010B790) {
         dist = D_mission_overlay_8010B790 - pos[0];
@@ -1163,6 +1170,8 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
                 scale = 0.8f;
                 break;
         }
+        // unk0B4 is the craft id (enum PlayerCraft, 0-8), so every value is covered. The target has no default:
+        // an id above 8 skips the switch and uses whatever is in $f20 (adding one moves the jump-table branch).
         switch (arg1->type) {
             case 10:
             case 11:
@@ -1283,7 +1292,8 @@ void resetSpeechOncePerLevelFlag(s32 arg0) {
     if (arg0 != 0x28C) {
         for (var_v1 = 0; var_v1 < 0xE; var_v1++) {
             if (D_mission_overlay_8010B740[var_v1] == arg0) {
-                D_mission_overlay_8010B780[var_v1] = var_v1 = 0; // Permuter magic
+                D_mission_overlay_8010B780[var_v1] = 0;
+                var_v1 = 0xE;
                 break;
             }
         }

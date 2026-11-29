@@ -831,6 +831,8 @@ check:
         if (lods == NULL) {
             lods = D_main_8009ECB0;
         }
+        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. unknown_offsets[0], which
+        // load_hmt_and_hob always relocates, so it is non-null) and can select lod 4. See the 56F50 report.
         for (; lod < 4; lod++) {
             if (e->meshdef1_prelude_offsets[lod + 1] == NULL || dist < lods[lod]) {
                 break;
@@ -878,7 +880,7 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss
             if (lods == NULL) {
                 lods = D_main_8009ECB0;
             }
-            for (; lod < 4; lod++) {
+            for (; lod < 4; lod++) { // same index-4 read as in addNpcToVisibilityBucket
                 if (e->meshdef1_prelude_offsets[lod + 1] == NULL || dist < lods[lod]) {
                     break;
                 }
@@ -999,6 +1001,9 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
         for (count = *arg3; count > 0; count--) {
             node = (struct UnkHmtTexNode *)((u8 *)node + node->count * 36 + 8);
         }
+        // Original bug: this path never sets i (the target leaves $s2 as the caller's value), and the matrix
+        // chain below reads it. Only its parity changes between the two buffers, so the result is the same.
+        // Setting i = 0 here costs an instruction (score 2); see the 56F50 report.
         goto found;
     }
     while (node->name[0] != 0) {

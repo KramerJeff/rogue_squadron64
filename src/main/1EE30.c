@@ -206,6 +206,12 @@ void freeTextureDataSlot(u16 arg0) {
 }
 #endif
 
+/*
+ * decodeRdpFormatFlags / decodeRdpSizeFlags leave ret unset for a type the switch does not list, as the
+ * original does (it ORs the flags into whatever $v1 held on entry; initialising ret adds an instruction).
+ * Not reached with game data: the size decoder's only input is an HMT texture's flags_type, whose type nibble
+ * is 0-5 (docs/image_files), all listed; its output (1-6 plus flag bits) is the format decoder's only input.
+ */
 u16 decodeRdpFormatFlags(u16 arg0) {
     u32 ret;
     switch (arg0 & 0x3F) {
