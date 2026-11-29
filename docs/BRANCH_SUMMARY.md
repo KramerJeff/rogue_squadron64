@@ -117,6 +117,10 @@ worker is running.
 
 ## Second run (owner asked to continue the loop)
 
+**decide:** `tickHangarDisplayItemAnimations` (`mission_overlay/0C70B0.c`) leaves `color` unset when an item name's
+sixth character is not `r`, `g` or `w`, exactly as the original (no default case). It matches only that way; the
+data has not been checked. Same judgement as `saveLoadDispatcher`; move it to a draft if you disagree.
+
 | Item | Result | Commit |
 |---|---|---|
 | Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |

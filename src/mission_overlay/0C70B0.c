@@ -125,8 +125,9 @@ void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f
                 alpha = t * 255;
                 break;
             }
-            // As in the original, no default: every hangar item name has 'r', 'g' or 'w' at [5] in the game
-            // data, so color is always set (phase is masked to 0-3, so alpha is too).
+            // No default, as in the original: color is left unset if name[5] is not 'r', 'g' or 'w'. The hangar
+            // item names are expected to always have one of these (not yet checked against the data). alpha is
+            // always set, since phase is masked to 0-3.
             switch (D_mission_overlay_8010A420[idx][i].name[5]) {
             case 'r':
                 color = &D_mission_overlay_8010A41C;
