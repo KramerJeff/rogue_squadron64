@@ -17,10 +17,97 @@
 #include "main/5D220.h"
 #include "main/6C310.h"
 #include "mission_overlay/0B4EC0.h"
+#include "mission_overlay/0BF800.h"
 
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+
+typedef struct {
+    s32 player;             /* 0x00 */
+    f32 one;                /* 0x04 */
+    struct meshdef0 *slot[4]; /* 0x08 */
+    struct meshdef0 *mat[4]; /* 0x18 */
+    u16 unk28;              /* 0x28 */
+    u16 unk2A;              /* 0x2A */
+    Mat4x3 m0;              /* 0x2C */
+    Mat4x3 m1;              /* 0x5C */
+    Vec3f v0;               /* 0x8C */
+    Vec3f v1;               /* 0x98 */
+    f32 clr[8];             /* 0xA4 */
+} FalconState;
+
+typedef struct {
+    Mat4x3 m;
+} FalconMat;
+
+typedef struct {
+    Vec3f v;
+} FalconVec;
+
+u8 *lookupHmtMaterialByName(void *, char *, s32 *);
+void clearVec4QuadStruct(Mat4x3);
+void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconInit);
+
+#if 0
+// NON_MATCHING: score 32 - same 140 insns; the target loads the 1.0f (state->one), 20.0f, 5.0f and 0.5f constants next to their stores instead of hoisting them with the others, so rodata order and float registers differ
+extern s32 D_main_bss_80130B58;
+
+void playerFalconInit(FalconState *state, s32 player, s32 flags) {
+    struct inner_player_struct *p = &gPlayers[player].inner;
+    f32 hp;
+
+    p->unk180.flags = flags;
+    state->player = player;
+    p->unk0B4 = 5;
+    initPlayerCraftMovementMode(p);
+    hp = 400.0f;
+    if (D_main_bss_80130B58 & 0x40) {
+        hp = 40.0f;
+    }
+    p->currentHealth = hp;
+    p->maxHealth = hp;
+    p->unk0CC[7] = 3.0f;
+    p->unk0CC[8] = 3.0f;
+    state->one = 1.0f;
+    p->unk0CC[27] = 20.0f;
+    p->unk0CC[9] = 0.0625f;
+    p->unk0CC[10] = 0.03125f;
+    p->unk0CC[11] = 1.3f;
+    p->unk0CC[12] = 2.0f;
+    p->unk0CC[14] = 15.0f;
+    p->unk0CC[15] = 10.0f;
+    *(u32 *)&p->unk0CC[28] = 0;
+    *(u32 *)&p->unk0CC[32] = 0;
+    p->unk0CC[17] = -30.0f;
+    p->unk0CC[18] = -45.0f;
+    p->unk0CC[19] = 40.0f;
+    p->unk0CC[21] = 60.0f;
+    p->unk0CC[22] = 180.0f;
+    p->unk0CC[25] = 0.75f;
+    p->unk0CC[26] = 2.0f;
+    p->unk0CC[29] = 10.0f;
+    p->unk0CC[30] = 60.0f;
+    p->unk0CC[31] = 10.0f;
+    p->unk0CC[34] = 40.0f;
+    *(u32 *)&p->unk0CC[20] = 0;
+    p->unk0CC[23] = 0.1f;
+    p->unk0CC[24] = 0.1f;
+    *(u32 *)&p->unk0CC[3] = 0;
+    *(u32 *)&p->unk0CC[4] = 0;
+    *(u32 *)&p->unk0CC[5] = 0;
+    p->blaster_to_fire = 0;
+    p->unk0CC[33] = 5.0f;
+    *(u32 *)&p->unk160[0] = 0;
+    p->unk160[1] = 0.1f;
+    *(u32 *)&p->unk170[0] = 0;
+    p->unk170[1] = 0.1f;
+    p->unk160[2] = 0.5f;
+    D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] = 0;
+    bindFalconSubmodelMaterials(p, state);
+}
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", computeFalconFlightTransform);
 
@@ -52,7 +139,58 @@ void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     playSpeechClipOncePerLevel(clip, 9);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", bindFalconSubmodelMaterials);
+
+static inline void foldMaterialChain(struct inner_player_struct *p, struct meshdef0 *mat, f32 (*m)[3]) {
+    struct meshdef0 *end = (struct meshdef0 *)((u8 *)p->object + 0xC);
+    struct meshdef0 *n = mat;
+    FalconMat tmp;
+
+    clearVec4QuadStruct(m);
+    for (n = n->inner.unknown_meshdef0_pointer0; n != NULL && n != end; n = n->inner.unknown_meshdef0_pointer0) {
+        tmp = *(FalconMat *)m;
+        mat3x4Multiply(n->inner.mtx, tmp.m, m);
+    }
+}
+
+void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) {
+    f32 zero;
+
+    s->mat[0] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_trns", (s32 *)&s->slot[0]);
+    s->mat[1] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_1", (s32 *)&s->slot[1]);
+    s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_tr_2", (s32 *)&s->slot[2]);
+    s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_2", (s32 *)&s->slot[3]);
+
+    foldMaterialChain(p, s->mat[0], s->m0);
+    foldMaterialChain(p, s->mat[2], s->m1);
+
+    if (s->slot[0]->flags & 1) {
+        *(FalconVec *)s->v0 = *(FalconVec *)s->slot[0]->somevector0;
+    } else {
+        zero = 0.0f;
+        s->v0[2] = zero;
+        s->v0[1] = zero;
+        s->v0[0] = zero;
+    }
+    if (s->slot[2]->flags & 1) {
+        *(FalconVec *)s->v1 = *(FalconVec *)s->slot[2]->somevector0;
+    } else {
+        zero = 0.0f;
+        s->v1[2] = zero;
+        s->v1[1] = zero;
+        s->v1[0] = zero;
+    }
+    zero = 0.0f;
+    s->unk2A = 0xFFFF;
+    s->unk28 = 0xFFFF;
+    s->clr[3] = zero;
+    s->clr[2] = zero;
+    s->clr[1] = zero;
+    s->clr[0] = zero;
+    s->clr[7] = zero;
+    s->clr[6] = zero;
+    s->clr[5] = zero;
+    s->clr[4] = zero;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconMainUpdate);
 
@@ -186,44 +324,24 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     return 1;
 }
 
-#if 0
-// https://decomp.me/scratch/yyxM0
 f32 integrateFalconFlightPhysics(f32 arg0, f32 arg1, f32 arg2) {
-    f32 temp_fa0;
-    f32 var_fv0;
+    f32 d = arg1 - arg0;
 
-    if (!(fabsf(arg1 - arg0) > 0.35f)) {
-        return arg1;
-    }
-    if (!(arg0 < arg1)) {
-        if (!((arg0 - arg1) > 180.0f)) {
-            var_fv0 = -70.0f;
-        } else {
-            var_fv0 = 70.0f;
+    if (fabsfAsm(d) > 0.35f) {
+        arg0 += arg2 * (arg0 < arg1 ? (d > 180.0f ? -70.0f : 70.0f) : (arg0 - arg1 > 180.0f ? 70.0f : -70.0f));
+        if (arg0 < 0.0f) {
+            arg0 += 360.0f;
+        } else if (360.0f < arg0) {
+            arg0 -= 360.0f;
         }
     } else {
-        if (!(arg1 - arg0 > 180.0f)) {
-            var_fv0 = 70.0f;
-        } else {
-            var_fv0 = -70.0f;
-        }
-    }
-    arg0 += (arg2 * var_fv0);
-    if (arg0 < 0.0f) {
-        arg0 += 360.0f;
-    } else if (360.0f < arg0) {
-        arg0 -= 360.0f;
+        arg0 = arg1;
     }
     return arg0;
 }
 
-// DO NOT DELETE ME I AM REQUIRED FOR MATCHING
+// Garbage words in the rodata alignment padding after the last literal of this file.
 const u32 rodata_pad_0BAFF0[2] = {
     0x03A0F021,
     0x24040014,
 };
-#else
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", integrateFalconFlightPhysics);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A5ED4);
-#endif
