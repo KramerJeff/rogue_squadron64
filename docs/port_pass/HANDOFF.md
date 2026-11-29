@@ -46,7 +46,7 @@ rate on large functions.
 |---|---|
 | `setCraftAnimationSlotParams` | Nothing |
 | `getUsableRdramSize` | Dropped their file-level `.byte` rodata block; ours already had those bytes |
-| `consumeVoiceSamples` | Matches, but reads unset locals on one path (see "Quality bar") |
+| `consumeVoiceSamples` | Their version reads unset locals; replaced with a permuter-found form that does not |
 | `beginCameraViewTransition` | Two of their local typedefs |
 | `parseDatSpawnPositions` | One extern |
 | `floatMatrixToFixed` | One of their typedefs |

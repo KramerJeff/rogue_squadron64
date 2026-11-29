@@ -661,47 +661,30 @@ fill:
     }
 }
 
-// Matching artifact: the trailing `if (w || avail)` reads two locals that are unset on that path. Both arms
-// return n, so only the generated code depends on it; initialising them or dropping the test stops the match.
-u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *v, u32 count)
-{
-  u8 *voice = (u8 *)v;
-  u32 n = 0;
-  s32 rem;
-  s32 avail;
-  u32 w;
-  if (voice[0x11DD] == 3)
-  {
-    rem = *((s32 *) (voice + 0x11A8));
-    if (rem > 0)
-    {
-      rem -= count;
-      *((s32 *) (voice + 0x11A8)) = rem;
-      if (rem <= 0)
-      {
-        n = 0x11DD;
-        voice[n] = 4;
-        *((s32 *) (voice + 0x11A8)) = 0;
-      }
+// The two copies through `queued` are needed for the match: they give the target's extra `move` instructions.
+u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *stream, u32 count) {
+    struct UnkVoiceStreamFields *v = (struct UnkVoiceStreamFields *)stream;
+    u32 avail;
+    u32 queued;
+
+    if (v->unk11DD != 3) {
+        return 0;
     }
-    avail = (*((u32 *) (voice + 0x11D8))) - (*((u32 *) (voice + 0x11D4)));
-    w = avail;
-    if (count < w)
-    {
-      w = count;
+    if (v->unk11A8 > 0) {
+        v->unk11A8 -= count;
+        if (v->unk11A8 <= 0) {
+            v->unk11DD = 4;
+            v->unk11A8 = 0;
+        }
     }
-    n = w;
-    *((u32 *) (voice + 0x11D4)) += w;
-    return n;
-  }
-  if (w || avail)
-  {
-    return n;
-  }
-  else
-  {
-    return n;
-  }
+    avail = v->unk11D8 - v->unk11D4;
+    queued = avail;
+    if (count < queued) {
+        avail = count;
+    }
+    v->unk11D4 += avail;
+    queued = avail;
+    return queued;
 }
 
 void advanceVoiceStateToPlaying(u8 *arg0) {
