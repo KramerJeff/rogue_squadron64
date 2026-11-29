@@ -726,7 +726,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
         D_cinematic_overlay_800B0B40[i] = NULL;
     }
     for (i = 0; i < arg0->unk13D8_active_count; i++) {
-        if (!((u8)arg0->unk13D8[i].unk00[0x1F] & 0x80)) {
+        if (!((u8)arg0->unk13D8[i].flags & 0x80)) {
             continue;
         }
         rs_strcpy((u8 *)name, (u8 *)arg0->unk13D8[i].unk00);
@@ -1142,7 +1142,7 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
     f32 (**p)[3];
 
     for (i = 0; i < arg0->unk13D8_active_count; i++) {
-        if (!(arg0->unk13D8[i].unk00[0x1F] & 0x80)) {
+        if (!((u8)arg0->unk13D8[i].flags & 0x80)) {
             gCutsceneEntries[i].unk070[0] = 0.0f;
             gCutsceneEntries[i].unk070[1] = 0.0f;
             gCutsceneEntries[i].unk070[2] = 0.0f;
