@@ -91,45 +91,46 @@ void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 s32 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void playXwingEngineSound(XwState *e, f32 dt) {
-    XwPlayer *p;
-    u8 *players;
+    struct inner_player_struct *p;
+    struct player_struct *players;
     f32 f;
     struct { u8 b[0x10]; } sp28;
     u16 out[2];
     s32 mode;
     u32 w;
 
-    p = (XwPlayer *)D_main_bss_80137DBC[e->idx];
-    /* D_main_bss_80137DBC - 4 is gPlayers; the target derives it from the D_main_bss_80137DBC address. */
-    players = D_main_bss_80137DBC[0] - 4;
-    if (*(u16 *)(players + p->u0B8 * 0x2A0 + 0x184) & 1) {
+    p = &gPlayers[e->idx].inner;
+    /* Assigned after p: the target derives the gPlayers address from &gPlayers[0].inner.
+     * Bit 16 of the word is bit 0 of the halfword at 0x184 of the player record. */
+    players = gPlayers;
+    if ((players[p->unk0B8].inner.unk178[2] >> 16) & 1) {
         D_mission_overlay_8010BC80[e->idx] = e->w8;
         D_mission_overlay_8010BC90[e->idx] = e->f4;
-        f = p->f160;
+        f = p->unk160[0];
         if (0.0f < f) {
-            p->f160 = f - dt;
+            p->unk160[0] = f - dt;
         } else if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_blasters) {
             w = e->w8;
             if (w != 1) {
-                mode = ((struct player_struct *)players)[e->idx].inner.fire_mode;
+                mode = players[e->idx].inner.fire_mode;
                 if (mode == 1) {
-                    p->f160 = f + p->f168;
-                    playerXwingFireBlaster(e, p->u158, 0);
-                    playerXwingFireBlaster(e, p->u158 + 1, 0);
-                    p->u158 ^= 2;
-                    play3DSoundEvent(0, (u8 *)p + 4, (u8 *)p + 0x28, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
+                    p->unk160[0] = f + p->unk160[2];
+                    playerXwingFireBlaster(e, p->blaster_to_fire, 0);
+                    playerXwingFireBlaster(e, p->blaster_to_fire + 1, 0);
+                    p->blaster_to_fire ^= 2;
+                    play3DSoundEvent(0, &p->posX, &p->unk028, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
                 } else if (mode == 2) {
-                    p->f160 = (f32)((f64)f + (f64)p->f168 * 1.5);
+                    p->unk160[0] = (f32)((f64)f + (f64)p->unk160[2] * 1.5);
                     playerXwingFireBlaster(e, 0, 0);
                     playerXwingFireBlaster(e, 1, 0);
                     playerXwingFireBlaster(e, 2, 0);
                     playerXwingFireBlaster(e, 3, 0);
-                    play3DSoundEvent(0, (u8 *)p + 4, (u8 *)p + 0x28, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
+                    play3DSoundEvent(0, &p->posX, &p->unk028, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
                 } else {
-                    p->f160 = f + p->f164;
-                    playerXwingFireBlaster(e, p->u158, &sp28);
-                    p->u158 = (p->u158 + 1) & 3;
-                    play3DSoundEvent(0, &sp28, (u8 *)p + 0x28, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                    p->unk160[0] = f + p->unk160[1];
+                    playerXwingFireBlaster(e, p->blaster_to_fire, &sp28);
+                    p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
+                    play3DSoundEvent(0, &sp28, &p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 }
             } else if (e->b18 == 0) {
                 e->b18 = w;
@@ -140,20 +141,20 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         } else {
             e->b18 = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, (u8 *)p + 4, p->mesh, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->u0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->u0B6, (u8 *)p + 4, p->mesh, p->u178, e->b19, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178[0], e->b19, out[0]);
             e->b19 ^= 1;
         }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
-            p->u15C++;
-            if (p->u15C >= 3) {
-                p->u15C = 0;
+            p->fire_mode++;
+            if ((s32)p->fire_mode >= 3) {
+                p->fire_mode = 0;
             }
-            p->u158 = 0;
+            p->blaster_to_fire = 0;
         }
     }
     {
-        void *pos = (u8 *)p + 4;
+        void *pos = &p->posX;
         f32 range = 9.0f;
         u8 *lockState = e->b1C;
         s32 prevTarget = e->h1A;

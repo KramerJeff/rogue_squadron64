@@ -16,6 +16,12 @@ struct UnkEffectVec3 {
     f32 z;
 };
 
+// A vector with an integer view of its bits.
+union UnkEffectVec3Bits {
+    struct UnkEffectVec3 v;
+    s32 bits[3];
+};
+
 struct UnkEffectMtx {
     f32 m[4][3];
 };
@@ -30,11 +36,11 @@ struct UnkEffectObject {
     struct UnkEffectVec3 unk10;
     struct UnkEffectVec3 unk1C;
     struct UnkEffectMtx unk28;
-    struct UnkEffectVec3 unk58;
+    union UnkEffectVec3Bits unk58;
     struct UnkEffectVec3 unk64;
     void *unk70;
     void *unk74;
-    struct UnkEffectVec3 unk78;
+    union UnkEffectVec3Bits unk78;
     struct UnkEffectVec3 unk84;
     s32 unk90;
     f32 unk94;
@@ -228,7 +234,7 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     f32 q1[4];
 
     m = *(struct UnkEffectMtx *)obj->unk74;
-    *(struct UnkEffectVec3 *)v = obj->unk58;
+    *(struct UnkEffectVec3 *)v = obj->unk58.v;
     if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
         transformVec3ByMat34(m.m, v, w);
         m.m[3][0] = w[0];
@@ -395,15 +401,15 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     clearVec4QuadStruct(obj->unk28.m);
     obj->unk70 = D_main_8009EC14;
     obj->unk74 = D_main_8009EC14;
-    obj->unk58.x = 0.0f;
-    obj->unk58.y = 0.0f;
-    obj->unk58.z = 0.0f;
+    obj->unk58.v.x = 0.0f;
+    obj->unk58.v.y = 0.0f;
+    obj->unk58.v.z = 0.0f;
     obj->unk64.x = 0.0f;
     obj->unk64.y = 0.0f;
     obj->unk64.z = 0.0f;
-    obj->unk78.x = 0.0f;
-    obj->unk78.y = 0.0f;
-    obj->unk78.z = 0.0f;
+    obj->unk78.v.x = 0.0f;
+    obj->unk78.v.y = 0.0f;
+    obj->unk78.v.z = 0.0f;
     obj->unk84.x = 0.0f;
     obj->unk84.y = 0.0f;
     obj->unk84.z = 0.0f;
@@ -463,10 +469,10 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     x = ((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f;
     g = fabsfAsm(x);
     obj->unkE0 = g;
-    obj->unk58.x = 0.0f;
-    obj->unk58.y = 0.0f;
-    obj->unk58.z = 0.0f;
-    obj->unk64 = obj->unk58;
+    obj->unk58.v.x = 0.0f;
+    obj->unk58.v.y = 0.0f;
+    obj->unk58.v.z = 0.0f;
+    obj->unk64 = obj->unk58.v;
     src = (struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04;
     obj->unk28 = src->unk28;
     obj->unk10.x = obj->unk28.m[3][0];
@@ -475,9 +481,9 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     applyPlayerVehicleStateUpdate(obj);
     obj->unk70 = mtx;
     obj->unk74 = mtx;
-    obj->unk78.x = 0.0f;
-    obj->unk78.y = 0.0f;
-    obj->unk78.z = 0.0f;
+    obj->unk78.v.x = 0.0f;
+    obj->unk78.v.y = 0.0f;
+    obj->unk78.v.z = 0.0f;
     obj->unk84.x = 0.0f;
     obj->unk84.y = 0.0f;
     obj->unk84.z = 0.0f;
@@ -579,15 +585,15 @@ void initEffectObjectDefaults(s32 arg0, u16 arg1) {
     obj->unk74 = D_main_8009EC14;
     obj->unkBC = D_main_bss_80138268[0];
     obj->unkC0 = D_main_bss_80138268[0];
-    obj->unk58.x = 0.0f;
-    obj->unk58.y = 0.0f;
-    obj->unk58.z = 0.0f;
+    obj->unk58.v.x = 0.0f;
+    obj->unk58.v.y = 0.0f;
+    obj->unk58.v.z = 0.0f;
     obj->unk64.x = 0.0f;
     obj->unk64.y = 0.0f;
     obj->unk64.z = 0.0f;
-    obj->unk78.x = 0.0f;
-    obj->unk78.y = 0.0f;
-    obj->unk78.z = 0.0f;
+    obj->unk78.v.x = 0.0f;
+    obj->unk78.v.y = 0.0f;
+    obj->unk78.v.z = 0.0f;
     obj->unk84.x = 0.0f;
     obj->unk84.y = 0.0f;
     obj->unk84.z = 0.0f;
@@ -630,16 +636,17 @@ void initEffectObjectDefaults(s32 arg0, u16 arg1) {
         obj->unk74 = ctx + 0x28;
         obj->unk70 = &D_main_bss_80137A80;
         D_main_8009EBBC = 0;
-        // Integer stores: with float stores gcc reuses the register that holds z, which the target does not.
-        *(s32 *)&obj->unk58.x = 0;
-        *(s32 *)&obj->unk58.y = 0;
-        *(s32 *)&obj->unk58.z = 0;
-        obj->unk64 = obj->unk58;
-        *(s32 *)&obj->unk78.x = 0;
-        *(s32 *)&obj->unk78.z = 0;
+        // +0.0f is stored through the union's integer view: with float stores gcc reuses the register that holds
+        // z, which the target does not.
+        obj->unk58.bits[0] = 0;
+        obj->unk58.bits[1] = 0;
+        obj->unk58.bits[2] = 0;
+        obj->unk64 = obj->unk58.v;
+        obj->unk78.bits[0] = 0;
+        obj->unk78.bits[2] = 0;
         D_main_8009EBC4 = arg1;
-        obj->unk78.y = -7.5f;
-        obj->unk84 = obj->unk78;
+        obj->unk78.v.y = -7.5f;
+        obj->unk84 = obj->unk78.v;
         obj->unk90 = 0;
         obj->unkA8 = z;
         obj->unkA4 = z;

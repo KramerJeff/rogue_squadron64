@@ -37,16 +37,6 @@ struct SaveCheatHashView {
     u32 cheatHash;
 };
 
-/*
- * Matching artifacts: the next declarations name fields of gGameSettings, gMissionState and gSaveDataBody
- * by the separate symbols the target relocates against.
- */
-extern u8 D_main_bss_80130B47[]; /* gGameSettings.name */
-
-extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
-extern u32 D_main_bss_80130B18; /* gMissionState.activeUnlockFlags */
-extern struct account_data D_main_bss_8013A5D4[]; /* gSaveDataBody.accounts */
-extern u8 D_main_bss_8013A669;                     /* gSaveDataBody.unkA3[6] */
 extern char gUnlockString[];
 int sprintf(char *, const char *, ...);
 struct account_data *loadAccountDataIntoStruct(u8);
@@ -81,8 +71,6 @@ extern u8 D_main_bss_8013A5B1;
 extern u8 D_main_bss_80130B38;
 extern u8 D_main_bss_80130B39;
 extern u8 D_main_bss_80130B3A;
-extern u8 D_main_bss_80130B56;
-extern u8 D_main_bss_80130B6C;
 extern u8 D_main_bss_80130BA0;
 extern s32 D_main_bss_80137CFC;
 
@@ -118,7 +106,7 @@ void runIdleFramesAndLoadSaveData(void) {
     D_main_bss_8013A5B1 = 0;
     asset = load_asset("gamesave");
     if (!initSaveData(asset, classifySaveStateFromInput)) {
-        D_main_bss_80130B6C = 1;
+        gGameSettings.unk2C = 1;
     }
     rs_free(asset);
     /* The goto into the first branch reproduces the target's block layout. */
@@ -146,7 +134,7 @@ void runIdleFramesAndLoadSaveData(void) {
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 8);
-    D_main_bss_80130B56 = !(u8)isControllerStickReady(0);
+    gGameSettings.unk16 = !(u8)isControllerStickReady(0);
     applyAccountUnlocksToSettings();
 }
 
@@ -160,15 +148,14 @@ void applySaveSlotToMissionState(u8 arg0) {
     for (i = 0; i < 1; i++) {
         gMissionState.numLives[i] = 3;
     }
-    acct = &D_main_bss_8013A5D4[arg0];
+    acct = &gSaveDataBody.accounts[arg0];
     j = 0;
     ms = &gMissionState;
     for (; j < 1; j++) {
-        (&ms->playerRank)[j] = acct->unk04;
-        rs_strcpy(D_main_bss_80130B47 + j * 4, (u8 *)acct);
-        ((struct GameSettings *)(D_main_bss_80130B47 - 7))->unlockAndSettingsFlags[j] =
-            (((struct GameSettings *)(D_main_bss_80130B47 - 7))->unlockAndSettingsFlags[j] & 0xFF8001FF) |
-            (acct->unk0C & 0x7FFE00);
+        ((u8 *)ms)[1 + j] = acct->unk04; /* playerRank */
+        rs_strcpy((u8 *)&gGameSettings + 7 + j * 4, (u8 *)acct); /* name, 4 bytes with the terminator */
+        gGameSettings.unlockAndSettingsFlags[j] =
+            (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unk0C & 0x7FFE00);
     }
     gMissionState.maxUnlockedLevel = acct->unk05;
     gGameSettings.currentLevel = acct->unk05;
@@ -286,11 +273,11 @@ void applyAccountUnlocksToSettings(void) {
     } while ((u8)i < 0x1D);
     if (gGameSettings.unk23 == 0) {
         gGameSettings.unlockAndSettingsFlags[1] &= ~1;
-        if (D_main_bss_8013A669 == 1) {
+        if (gSaveDataBody.unkA3[6] == 1) {
             serializeSettingsToSaveAndPersist();
         }
     } else {
-        if (D_main_bss_8013A669 == 0) {
+        if (gSaveDataBody.unkA3[6] == 0) {
             gGameSettings.unlockAndSettingsFlags[1] |= 1;
             serializeSettingsToSaveAndPersist();
         }
@@ -422,8 +409,8 @@ char *generateUnlockString(u8 arg0) {
     char *head;
 
     isBonus = 0;
-    flags = D_main_bss_80130B4C & 0x7FFE00;
-    flags &= ~D_main_bss_80130B18;
+    flags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
+    flags &= ~gMissionState.activeUnlockFlags;
     if (arg0 == 4 || arg0 == 9) {
         isBonus = 1;
     }
@@ -474,9 +461,9 @@ void createAccountProfile(u8 *name, s32 id) {
     i = 0;
     ms = &gMissionState;
     for (; i < 1; i++) {
-        (&ms->playerRank)[i] = 0;
-        rs_strcpy(D_main_bss_80130B47 + i * 4, name);
-        ((struct GameSettings *)(D_main_bss_80130B47 - 7))->unlockAndSettingsFlags[i] &= 0xFF8001FF;
+        ((u8 *)ms)[1 + i] = 0; /* playerRank */
+        rs_strcpy((u8 *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
+        gGameSettings.unlockAndSettingsFlags[i] &= 0xFF8001FF;
     }
     gMissionState.maxUnlockedLevel = 0;
     rs_memset(gMissionState.medalPerLevel, 0, 0x13);

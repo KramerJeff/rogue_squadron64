@@ -155,6 +155,10 @@ void freeTextureTlutBlock(u16 arg0, u16 arg1) {
     }
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/1EE30", freeTextureDataSlot);
+
+#if 0
+// NON_MATCHING: score 87 - original reads the TLUT format one entry past the table; this keeps the freed slot's format
 void freeTextureDataSlot(u16 arg0) {
     u8 *data;
     u8 *end;
@@ -162,11 +166,13 @@ void freeTextureDataSlot(u16 arg0) {
     s32 n;
     s32 i;
     u16 tlut;
+    u16 format;
 
     unlinkTextureMaterialList(arg0);
     end = D_main_bss_80128F08[arg0].texture_data + D_main_bss_80128F08[arg0].texture_size;
     data = D_main_bss_80128F08[arg0].texture_data;
     n = D_main_bss_8011A7D8 - end;
+    format = D_main_bss_80128F08[arg0].unk00;
     D_main_bss_80128F08[arg0].unk00 = 0;
     if (n != 0) {
         dst = data;
@@ -191,10 +197,14 @@ void freeTextureDataSlot(u16 arg0) {
                 return;
             }
         }
-        /* Original game bug: i == D_main_bss_80128EF0 here, so this reads one entry past the table. */
-        freeTextureTlutBlock(tlut, D_main_bss_80128F08[i].unk00);
+        /*
+         * The original reads D_main_bss_80128F08[i].unk00 here, with i == D_main_bss_80128EF0: one past the
+         * table, which holds exactly that many entries. The format needed is the one the freed slot had.
+         */
+        freeTextureTlutBlock(tlut, format);
     }
 }
+#endif
 
 u16 decodeRdpFormatFlags(u16 arg0) {
     u32 ret;
