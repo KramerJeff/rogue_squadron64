@@ -6,6 +6,9 @@
 #include "main/02420.h"
 #include "main/84830.h"
 #include "main/1D000.h"
+#include "main/04080.h"
+#include "main/64EA0.h"
+#include "main/6E500.h"
 
 struct D_main_8009FCD4_type {
     u32 songId;
@@ -117,7 +120,40 @@ struct D_main_8009FCD4_type D_main_8009FCD4[] = {
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 u32 data_pad_66FB0 = 0x8FC20040;
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", loadSndFiles);
+struct UnkAudioChannelEntry {
+    s32 id;
+    s32 channel;
+};
+
+extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
+
+extern OSId D_main_bss_80138920;
+extern s32 D_main_bss_80137CFC;
+extern s32 D_main_bss_80139B4C;
+extern s32 D_main_bss_80139B50;
+extern s32 D_main_bss_80139B54;
+extern u8 D_main_bss_80139A80[];
+
+void parseSndFiles(s32, u16, void *, s32, s32);
+int sprintf(char *, const char *, ...);
+
+void loadSndFiles(void) {
+    s32 i;
+    s32 none = -1;
+
+    /* the named constant fixes the order of the two li instructions */
+    for (i = 15; i >= 0; i--) {
+        D_main_bss_80139A00[i].id = none;
+    }
+    D_main_bss_80139B54 = (s32)load_asset_with_malloc_flags("sound/proj_SND", 0);
+    D_main_bss_80139B50 = (s32)load_asset_with_malloc_flags("sound/pool_SND", 0);
+    D_main_bss_80139B4C = (s32)load_asset_with_malloc_flags("sound/sdir_SND", 0);
+    D_main_8009FCD0 = (void *)findAssetAcrossSegments(D_main_bss_80138920, 0, D_main_bss_80137CFC, "sound/samp_SND", 0);
+    parseSndFiles(D_main_bss_80139B54, 0x24, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
+    playSimpleAudioCmd(0, 0, 0xFE);
+    playSimpleAudioCmd(0, 0, 0xFD);
+    applyVolumeSettingsToMixer();
+}
 
 struct UnkListenerSource {
     u8 pad00[0x2C];
@@ -137,7 +173,6 @@ struct UnkListenerSource {
 extern struct UnkListenerSource *D_main_bss_80138D1C;
 extern Vec3f D_main_bss_80139B10;
 extern Vec3f D_main_bss_80139B58;
-extern u8 D_main_bss_80139A80[];
 extern Vec3f D_main_bss_80139B30;
 extern Vec3f D_main_bss_80139B40;
 s32 register3DAudioListenerNode(void *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
@@ -157,7 +192,43 @@ void initAudioListenerFromCamera(void) {
     register3DAudioListenerNode(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B30, D_main_bss_80139B30, D_main_bss_80139B40, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/66FB0", loadSongAssetByName);
+s32 loadSongAssetByName(OSId arg0, s32 arg1) {
+    char path[0x28];
+    struct UnkAudioChannelEntry *p;
+    s32 i;
+    s32 j;
+    s32 size;
+    s32 handle;
+
+    i = 0;
+    p = D_main_bss_80139A00;
+    do {
+        if (p->id == arg1) {
+            return 1;
+        }
+        i++;
+        p++;
+    } while (i < 0x10);
+    i = 0;
+    do {
+        if (D_main_bss_80139A00[i].id == -1) {
+            for (j = 0; D_main_8009FCD4[j].songId != -1; j++) {
+                if (D_main_8009FCD4[j].songId == arg1) {
+                    sprintf(path, "sound/%s_SNG", D_main_8009FCD4[j].songName);
+                    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+                    D_main_bss_80139A00[i].channel = (s32)rs_malloc(size, 0);
+                    handle = findAssetAcrossSegments(arg0, 0, D_main_bss_80137CFC, path, 0);
+                    setupAssetDma(arg0, 0, (void *)handle, 0, size, (void *)D_main_bss_80139A00[i].channel);
+                    teardownAssetDma(arg0, (void *)handle);
+                    D_main_bss_80139A00[i].id = arg1;
+                    return 1;
+                }
+            }
+        }
+        i++;
+    } while (i < 0x10);
+    return 0;
+}
 
 struct UnkListenerVec {
     f32 x;
@@ -207,10 +278,6 @@ void teardownAudioListenerNode(void) {
     unlinkMusyXListNode(D_main_bss_80139A80);
 }
 
-extern s32 D_main_bss_80139B4C;
-extern s32 D_main_bss_80139B50;
-extern s32 D_main_bss_80139B54;
-
 void waitForAnyAudioSlot(void) {
     tickMusyXIfActive();
     while (!anyAudioSlotActive()) {
@@ -222,19 +289,10 @@ void waitForAnyAudioSlot(void) {
     }
 }
 
-void parseSndFiles(s32, u16, void *, s32, s32);
-
 s32 parseLoadedSndSection(u16 arg0) {
     parseSndFiles(D_main_bss_80139B54, arg0, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
     return 1;
 }
-
-struct UnkAudioChannelEntry {
-    s32 id;
-    s32 channel;
-};
-
-extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
 
 void freeAudioCacheEntry(s32 arg0) {
     s32 i;
