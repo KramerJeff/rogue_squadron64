@@ -239,13 +239,9 @@ s16 rand(void);
 f32 fabsf(f32);
 void tickObjectAnimSubstruct(struct UnkAnimTickOwner *, struct UnkAnimTick *, f32, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", tickObjectAnimSubstruct);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-#if 0
-// NON_MATCHING: score 2 - regalloc: abs.s result tied to the div.s register (target abs.s $f2,$f0; lwc1 $f0; add.s $f0,$f0,$f2)
 void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f32 arg2, f32 arg3) {
-    f32 t;
-
     if (sub->unk18 == NULL) {
         return;
     }
@@ -278,8 +274,7 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
         }
         sub->unk0C = sub->unk00 / sub->unk1C;
         if (sub->unk08 != 0.0f) {
-            do { t = fabsf(((rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08)); } while (0);
-            sub->unk0C = t + sub->unk0C;
+            sub->unk0C += fabsfAsm(((rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08));
         }
     } else {
         sub->unk0C = 0.0f;
@@ -289,7 +284,6 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
         sub->unk28 = 0;
     }
 }
-#endif
 
 void zmemcpy(u8 *, u8 *, u32);
 void transformMeshPartIntoWorld(void *, u8 *);
@@ -616,7 +610,7 @@ static inline s32 getNpcDetailLevelByIndexInline(u16 arg0) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", tickProgressChannel);
 
 #if 0
-// NON_MATCHING: score 28 - delay slots: r = 0 gets copied into the first switch's j delay slots (target has nops and sets s0 after the div.s); rest matches
+// NON_MATCHING: score 9 - only the range block differs: target loads 100.0f into f2 first, converts v into f0 and divides into f20; here the conversion writes range (f20) directly (see report)
 u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *arg3) {
     struct UnkViewPointSet set;
     f32 range;
@@ -636,7 +630,8 @@ u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *
             v = ((struct UnkAnimTick *)arg2)->unk24;
             break;
     }
-    range = v / 100.0f;
+    range = v;
+    range /= 100.0f;
     set.unk14 = range;
     r = 0;
     n = gatherAndSortNearbyNpcViewPoints(arg1, D_main_bss_8013957C, &set);
