@@ -281,10 +281,6 @@ static inline void emitTexturedEffectCueBody(s32 *arg0, s32 arg1, EffectCueVec *
     *arg2 = sp20->v;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B81D0", spawnTexturedExplosionBurst);
-
-#if 0
-// NON_MATCHING: score 1 - instructions identical; only the dead `lui v0,0x8014` at rom 0xB8B98 lacks its %hi(D_main_bss_80138D18) reloc in the target .s (needs a reloc_addrs.txt line)
 void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
     EffectCueVec pos;
     EffectCueScratch scratch; // matching trick: caller-owned scratch puts out at sp+0x68, after it
@@ -330,7 +326,6 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
     orientEffectToVelocity(p, st, dt);
     tickCraftAnimationSlot(0, dt);
 }
-#endif
 
 extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_801098DC[];
