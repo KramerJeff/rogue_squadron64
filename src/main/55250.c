@@ -12,7 +12,7 @@ struct UnkPoolEntry {
     s16 unk4;
     u16 unk6;
     u32 unk8;
-    u8 padC[4];
+    u32 unkC;
 };
 
 extern s32 D_main_bss_80137C80;
@@ -41,7 +41,11 @@ void freeAnimationPhasePool(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/55250", setPoolEntryPhaseAndMarkActive);
 
-INCLUDE_ASM("asm/nonmatchings/main/55250", setPoolEntryPhase);
+void setPoolEntryPhase(u16 idx, f32 phase) {
+    if (idx < D_main_bss_80137C80) {
+        D_main_bss_80137C84[idx].unkC = phase * 256.0f;
+    }
+}
 
 u32 getPoolEntryFrameIndex(u16 arg0) {
     return (D_main_bss_80137C84[arg0].unk8 >> 8) % D_main_bss_80137C84[arg0].unk4;
