@@ -1101,90 +1101,62 @@ void setupPlayerCraftDisplayAnim(void) {
     }
 }
 
-struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(void *, s32);
+struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(void *);
 struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(void *);
 u16 findCharEntryAltValueByKey(u16, s32);
 extern u32 D_menu_overlay_800CDAD0;
 
-static inline u32 calcEntryAlpha(struct ui_element_mk2 *e, f32 t) {
-    return (e->rgba.a < 0xFF) ? (u32) (e->rgba.a * t) : (u32) (t * 254.0f);
-}
+/* Expanded twice. Matching artifacts: block-scoped locals per copy, and a statement expression for the second pulse. */
+#define SLOT_CHANNEL_BLOCK(GET, K0, K1, K2, IDX)                                                         \
+    {                                                                                                    \
+        struct ui_element_mk2 *p;                                                                        \
+        struct ui_element_mk2 *q;                                                                        \
+        s32 first;                                                                                       \
+        s32 last;                                                                                        \
+        u8 a;                                                                                            \
+        u8 m;                                                                                            \
+                                                                                                         \
+        e = GET(D_menu_overlay_800CDFA4);                                                                \
+        first = (u16) e->xy_offset_pointer[0].x;                                                         \
+        last = (u16) e->xy_offset_pointer[e->texture_count - 1].x;                                       \
+        q = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K1);                                     \
+        x = first - 0x22;                                                                                \
+        y = last + 0x1C;                                                                                 \
+        first -= 0x20;                                                                                   \
+        q->xy_offset_pointer->x = first;                                                                 \
+        q = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K2);                                     \
+        q->xy_offset_pointer->x = last + 0x1A;                                                           \
+        p = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K0);                                     \
+        m = gMissionState.medalPerLevel[IDX];                                                            \
+        p->texture_id_pointer[0] = p->texture_id_pointer[1] =                                            \
+            findCharEntryAltValueByKey(0, m ? (u8) (m + 1) : -1);                                        \
+        p->xy_offset_pointer[0].x = x - 2;                                                               \
+        p->xy_offset_pointer[1].x = y - 7;                                                               \
+        if (e->rgba.a < 0xFF) {                                                                          \
+            a = (u32) (e->rgba.a * arg2);                                                                \
+        } else {                                                                                         \
+            a = (u32) (arg2 * 254.0f);                                                                   \
+        }                                                                                                \
+        activateAnimationKeyframe(0, K0, a);                                                             \
+        setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
+        activateAnimationKeyframe(0, K1,                                                                 \
+            showLeft ? (u8) (u32) (a * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);       \
+        activateAnimationKeyframe(0, K2,                                                                 \
+            showRight ? ({ f32 t = sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f; (u8) (u32) (a * t); }) : 0); \
+    }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", applyPlayerSlotAnimChannelKeyframe);
-
-#if 0
-// NON_MATCHING: score 22 - regalloc: conv/alpha in s2/s1 not s1/s2, 2nd pulse mul.s operands swapped, prologue a1=arg0+1 early; enabling needs the trailing INCLUDE_RODATA replaced by the .word 0xC4229840 padding block
 void applyPlayerSlotAnimChannelKeyframe(u8 arg0, u8 arg1, f32 arg2) {
-    struct ui_element_mk2 *entry;
-    struct ui_element_mk2 *elem;
-    struct xy_offset *xy;
-    u16 first;
-    u16 last;
-    s16 x;
-    s16 y;
-    u16 tex;
-    u16 *texIds;
-    s32 conv;
-    u8 alpha;
+    struct ui_element_mk2 *e;
+    s32 x;
+    s32 y;
     u8 showLeft;
-    struct ui_element_mk2 *elem2;
-    struct xy_offset *xy2;
-    u16 first2;
-    u16 last2;
-    u16 tex2;
-    u16 *texIds2;
-    s32 conv2;
-    u8 alpha2;
     u8 showRight;
 
     showLeft = arg0 != 0;
     showRight = (D_menu_overlay_800CDAD0 & (1 << (arg0 + 1))) != 0;
-
-    entry = getPlayerAnimChannelEntryByIds(D_menu_overlay_800CDFA4, arg0 + 1);
-    first = ((u16 *) entry->xy_offset_pointer)[0];
-    last = ((u16 *) entry->xy_offset_pointer)[entry->texture_count * 2 - 2];
-    xy = getPlayerSlotFieldAt34(0, 4)->xy_offset_pointer;
-    x = first - 0x22;
-    y = last + 0x1C;
-    xy->x = first - 0x20;
-    getPlayerSlotFieldAt34(0, 5)->xy_offset_pointer->x = last + 0x1A;
-    elem = getPlayerSlotFieldAt34(0, 6);
-    tex = findCharEntryAltValueByKey(0, gMissionState.medalPerLevel[arg0] != 0 ? (u8) (gMissionState.medalPerLevel[arg0] + 1) : -1);
-    texIds = elem->texture_id_pointer;
-    texIds[1] = tex;
-    texIds[0] = tex;
-    elem->xy_offset_pointer[0].x = x - 2;
-    elem->xy_offset_pointer[1].x = y - 7;
-    conv = calcEntryAlpha(entry, arg2);
-    alpha = conv;
-    activateAnimationKeyframe(0, 6, alpha);
-    setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, elem, *elem->texture_id_pointer != 0xFFFF);
-    activateAnimationKeyframe(0, 4, showLeft ? (u8) (u32) (alpha * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);
-    activateAnimationKeyframe(0, 5, showRight ? (u8) (u32) ((sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f) * (u8) conv) : 0);
-
-    entry = getPlayerAnimChannelEntryReversed(D_menu_overlay_800CDFA4);
-    first2 = ((u16 *) entry->xy_offset_pointer)[0];
-    last2 = ((u16 *) entry->xy_offset_pointer)[entry->texture_count * 2 - 2];
-    xy2 = getPlayerSlotFieldAt34(0, 7)->xy_offset_pointer;
-    x = first2 - 0x22;
-    y = last2 + 0x1C;
-    xy2->x = first2 - 0x20;
-    getPlayerSlotFieldAt34(0, 8)->xy_offset_pointer->x = last2 + 0x1A;
-    elem2 = getPlayerSlotFieldAt34(0, 9);
-    tex2 = findCharEntryAltValueByKey(0, gMissionState.medalPerLevel[arg1] != 0 ? (u8) (gMissionState.medalPerLevel[arg1] + 1) : -1);
-    texIds2 = elem2->texture_id_pointer;
-    texIds2[1] = tex2;
-    texIds2[0] = tex2;
-    elem2->xy_offset_pointer[0].x = x - 2;
-    elem2->xy_offset_pointer[1].x = y - 7;
-    conv2 = calcEntryAlpha(entry, arg2);
-    alpha2 = conv2;
-    activateAnimationKeyframe(0, 9, alpha2);
-    setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, elem2, *elem2->texture_id_pointer != 0xFFFF);
-    activateAnimationKeyframe(0, 7, showLeft ? (u8) (u32) (alpha2 * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);
-    activateAnimationKeyframe(0, 8, showRight ? (u8) (u32) ((sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f) * (u8) conv2) : 0);
+    SLOT_CHANNEL_BLOCK(getPlayerAnimChannelEntryByIds, 6, 4, 5, arg0)
+    SLOT_CHANNEL_BLOCK(getPlayerAnimChannelEntryReversed, 9, 7, 8, arg1)
 }
-#endif
 
 void drainAudioAndFinalizeSpeechBuffer(void) {
     tickMusyXIfActive();
@@ -1234,4 +1206,4 @@ void playExitSoundAndToggleScreenMeshes(void) {
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", fake_func_800B2628);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/115E00", D_menu_overlay_800A5C18);
+const u32 D_menu_overlay_800A5C1C = 0xC4229840;
