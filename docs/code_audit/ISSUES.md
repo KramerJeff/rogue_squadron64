@@ -36,8 +36,6 @@ done.
 
 | ID | Where | Problem | Can the game reach it? |
 |---|---|---|---|
-| U1 | `spawnMultiEventNpcWrapper`, `src/main/700B0.c:1163` | Never sets `tmpl.unk04`. `multiEventTemplateNpcHandler` (asm) reads it (`lbu 0x4($s3)` at `0x80070244`) and stores it at its data `+0xB`. | **Yes, whenever this wrapper spawns** (message 1). What `data+0xB` affects was not traced. The sibling `spawnNpcChildForActivePlayerCell` does set it. |
-| U2 | `spawnNamedTexturedEmitterNpc`, `src/main/7CEA0.c:683-715`, and `npcVortexUpdate`, `:2155` | `v.src` is set only when `D_main_bss_80130B39 != 0`, but message 1 always copies it: `s->unk9C = v->src`. | **Yes, when that flag is 0.** Whether `unk9C` is then used was not traced. |
 | U3 | `computeNamedAttachPointTransform`, `src/main/56F50.c:986` | With `name == NULL`, `goto found` skips the loop that initialises `i`. Later `i++` and `buf[i & 1]` read it. The index stays in range, but the read is unset. | **Yes**, if the matrix chain loop runs. `spawnChildNpcWithTransform` calls it with a NULL name. |
 | U4 | `src/main/98960.c:754-803` | `mix[]` is filled only if `node->unk8 & 0x20001`. `mix[0]` is read afterwards on paths that do not require those bits (`:788`, `:802`). | Possible: depends on which flag combinations occur. |
 | U5 | `tryPlaySpatialSoundWithGates`, `src/mission_overlay/0AEFF0.c:1125` | `scale` is set by a `switch` on `unk0B4` that covers 0 to 8 only, then used at `:1171-1179`. | Possible: only for a value above 8. |
@@ -158,6 +156,8 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `src/menu_overlay/jfif_handling.c:544`, `:595` | `ncomps` is limited to 1 or 3, the array size. |
 | `src/main/42AF0.c:607` | The index is guarded by `lod > 0`. |
 | `src/main/5AD20.c:286`, `src/main/5FA70.c:202`, `11B970.c` `sp10` | Judged false positives in the first audit; not rechecked. |
+| `spawnMultiEventNpcWrapper`, `src/main/700B0.c` (was U1) | `tmpl.unk04` is unset in the original too, but `multiEventTemplateNpcHandler` reads its copy (`data+0xB`, at `0x80070590`) only when `data+0xC >= 0`, and the wrapper sets `tmpl.unk08` (copied to `data+0xC`) to -1. |
+| `spawnNamedTexturedEmitterNpc` / `npcVortexUpdate`, `src/main/7CEA0.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `D_main_bss_80130B39` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
 
 The first audit also dismissed the unset `mm[9..11]` values in `heavyAttachedAudioEmitterNpcHandler`. **That was
 wrong**; see section 4.

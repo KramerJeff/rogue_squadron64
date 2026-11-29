@@ -669,6 +669,9 @@ struct VortexSelf_7CEA0;
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);
 s32 heavyAttachedAudioEmitterNpcHandler();
 
+/* v.src is set only in cinematic mode (D_main_bss_80130B39 != 0), as in the original. npcVortexUpdate copies it
+ * to s->unk9C on message 1 but reads unk9C only under the same flag (message 3). The flag is set for the whole
+ * of cinematicLoopBody and cleared after its resources are freed, so it cannot change while a vortex lives. */
 void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1) {
     char name[8];
     f32 rel[3];

@@ -146,3 +146,11 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 `play3DSoundEvent` is declared as defined in `main/98960.c` (header, or a matching local prototype where `main/98960.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `zmemcpy` has a matching prototype. Object match.
+
+## Audit fixes, 2026-11-29
+
+U2 (`spawnNamedTexturedEmitterNpc` sets `v.src` only when `D_main_bss_80130B39 != 0`, `npcVortexUpdate` message 1
+always copies it to `s->unk9C`): not a bug in effect. `unk9C` is read only in message 3, under the same
+`D_main_bss_80130B39 != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
+and clears it at 0x800A6568 after `freeCutsceneResources`; `runIdleFramesAndLoadSaveData` also clears it. It does
+not change while a vortex exists. No code change; a comment above the function records this. Object match.

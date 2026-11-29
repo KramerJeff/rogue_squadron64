@@ -1160,6 +1160,9 @@ extern s32 D_main_bss_8013A894;
 s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 
+/* tmpl.unk04 (the attach-point index) is left unset, as in the original. multiEventTemplateNpcHandler copies it
+ * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind
+ * `if (data+0xC >= 0)`, and data+0xC is tmpl.unk08, set to -1 here and never rewritten. So it is never used. */
 u16 spawnMultiEventNpcWrapper(u16 arg0, f32 arg1, s32 arg2, s32 arg3, s32 arg4, u8 arg5, u8 arg6) {
     struct UnkMultiEventTemplate tmpl;
     struct D_80130BB8_type *ctx;
