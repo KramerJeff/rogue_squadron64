@@ -114,3 +114,12 @@ second allowed helper (`fabsfAsm`, same shape as sqrtfAsm), those are worth retr
 
 Approved by the repo owner on 2026-11-28. `fabsfAsm` is now defined in this file: computeCraftSelectTurnFromInput
 MATCHES with it, and the spawnSceneDebrisAndEffectCluster draft uses it (score 17, confirmed with check_func.py).
+
+## Port from build-check
+
+Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
+
+- spawnSceneDebrisAndEffectCluster (411): MATCH. It was our score 17 draft, not their body. The one change, suggested
+  by their version: in the first debris loop, pass `fabsfAsm(...)` straight into spawnNpcType0xAFromTemplate instead
+  of storing it in `a` first (that removed the extra $f26 save). Draft removed, and the INCLUDE_RODATA
+  D_mission_overlay_800A55C0 line deleted (the `color[4]` initializer emits it).

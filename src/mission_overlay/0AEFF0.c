@@ -607,12 +607,6 @@ void triggerPlayerVehicleSpecialSlotEffect(void);
 void setObjectFlagBit4(struct D_80130BB8_type *);
 void spawnNpcType0xAFromTemplate(f32 *, f32);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0AEFF0", D_mission_overlay_800A55C0);
-
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", spawnSceneDebrisAndEffectCluster);
-
-#if 0
-// NON_MATCHING: score 17 - (delete the INCLUDE_RODATA D_800A55C0 line above when enabling) with fabsfAsm the loop scheduling is right; left: FPR allocation around the asm (an extra $f26 save, 3 extra insns)
 void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1) {
     Vec3f d;
     Vec3f dir;
@@ -697,8 +691,7 @@ skip:
         spawnOrientedNpc(0x8001, &arg0->posX, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
         n = (s16)((s16)rand() % 3) + 2;
         for (i = 0; i < n; i++) {
-            a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f);
-            spawnNpcType0xAFromTemplate(&arg0->posX, a);
+            spawnNpcType0xAFromTemplate(&arg0->posX, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f));
         }
     }
     n = (s16)((s16)rand() % 5) + 10;
@@ -710,7 +703,6 @@ skip:
         spawnDebris1Npc(&arg0->posX, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
     }
 }
-#endif
 
 
 extern u32 D_mission_overlay_8010CA1C;
