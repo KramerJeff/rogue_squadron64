@@ -366,16 +366,19 @@ void quatFromCardinalAxis(Vec4f arg0, u8 arg1, f32 arg2) {
 INCLUDE_ASM("asm/nonmatchings/main/1D000", quatFromAxisAngleSafe);
 
 #if 0
-// NON_MATCHING: score 17 - target moves the half != 0 compare and later loads above sqrt.s
+// NON_MATCHING: score 15 - sqrt.s is not a delay-slot candidate in the target (bc1tl instead), so an asm sqrt, but volatile sqrtfAsm cannot let c.eq.s move above it
 void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
     f32 half;
     f32 len;
+    f32 sum;
 
     half = angle * 0.008726646f;
-    len = sqrtfAsm(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
-    if ((half != 0.0f) & (len != 0.0f)) {
+    sum = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
+    /* dead store: pulls the CSE'd sqrt.s into the first block, straight into $f22 */
+    len = sqrtf(sum);
+    if ((half != 0.0f) & (sqrtf(sum) != 0.0f)) {
         q[0] = cosf(half);
-        half = sinf(half) / len;
+        half = sinf(half) / sqrtf(sum);
         q[1] = axis[0] * half;
         q[2] = axis[1] * half;
         q[3] = axis[2] * half;
@@ -472,7 +475,7 @@ void quatToRotationMatrix(Vec4f arg0, Mat4x3 arg1) {
 INCLUDE_ASM("asm/nonmatchings/main/1D000", convertMat3x4ToQuat);
 
 #if 0
-// NON_MATCHING: score 2 - one pair of addu swapped (&rj[k] and &q[i]) after the second sqrt.s
+// NON_MATCHING: score 2 - addu pair (&rj[k], &q[i]) after the second sqrt.s swapped; volatile sqrtfAsm is a barrier, a non-volatile asm sqrt matches
 void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
     extern u8 D_main_80037840[];
     f32 tr;
@@ -621,7 +624,165 @@ void composeQuatToMat3x4(Mat4x3 arg0, Vec4f arg1) {
     mat3x4Multiply((f32 (*)[3]) &sp10, arg0, arg0);
 }
 
+typedef struct {
+    u8 pad0[0x10];
+    s32 unk10;
+    s32 unk14;
+    u8 pad18[8];
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    Mat4x3 unk2C;
+} NpcViewParams;
+
+extern f32 D_main_80037844;
+extern f32 D_main_80037848;
+extern Vec3f D_main_8003784C;
+extern u32 D_main_bss_8011A838;
+extern f32 D_main_bss_8011A840;
+extern u32 D_main_bss_8011A844;
+
+#define COT_SCALE()                                    \
+    {                                                  \
+        f32 *cache = &D_main_80037844;                 \
+        if (npc->unk20 == *cache) {                    \
+            s = D_main_80037848 / p[2];                \
+        } else {                                       \
+            *cache = npc->unk20;                       \
+            s = npc->unk20 * 0.008726646f;             \
+            D_main_80037848 = cosf(s) / sinf(s);       \
+            s = D_main_80037848 / p[2];                \
+        }                                              \
+    }
+
 INCLUDE_ASM("asm/nonmatchings/main/1D000", transformVec3ToNpcLocalWithScale);
+
+#if 0
+// NON_MATCHING: score 54 - branch A a/b regs swapped ($f0/$f2, 2 nops), branch B x mul/ratio div scheduling; to enable, delete INCLUDE_RODATA D_main_80000984 and add const u32 rodata_pad_1D000[] = {0x3A20496C, 0x6C656761} at the end
+u8 transformVec3ToNpcLocalWithScale(void *arg0, void *arg1, void *arg2, f32 r, f32 *arg4) {
+#define npc ((NpcViewParams *)arg0)
+    Vec3f p;
+    Vec3f v;
+    f32 s;
+    f32 aspect;
+    f32 x;
+    f32 y;
+    f32 b;
+    f32 a;
+    f32 c;
+    f32 d;
+
+    arg1 = (arg1 == NULL) ? (void *)npc->unk2C : arg1;
+    transformVec3ByMat34(arg1, arg2, p);
+    if (arg4 != NULL) {
+        *arg4 = p[2];
+    }
+    if (r != 0.0f) {
+        rotateVec3ByMat3x3(arg1, D_main_8003784C, v);
+        r *= sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (p[0] - r < -125.0f) {
+            return 0;
+        }
+        if (p[1] - r < -125.0f) {
+            return 0;
+        }
+        if (p[2] - r < -125.0f) {
+            return 0;
+        }
+        if (p[0] + r > 125.0f) {
+            return 0;
+        }
+        if (p[1] + r > 125.0f) {
+            return 0;
+        }
+        if (p[2] + r > 125.0f) {
+            return 0;
+        }
+        if (!(p[2] + r > 0.0f)) {
+            return 0;
+        }
+        if (p[2] < npc->unk24) {
+            p[2] = npc->unk24;
+        }
+        if (!(p[2] - r < npc->unk28)) {
+            return 0;
+        }
+        COT_SCALE();
+        r *= s;
+        x = p[0] * s;
+        y = p[1] * s;
+        a = ((f32)npc->unk10 / (f32)npc->unk14) * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
+            D_main_bss_8011A840;
+        d = -1.0f;
+        c = 1.0f;
+        d -= y;
+        c -= y;
+        b = -a - x;
+        a -= x;
+        if (a < 0.0f) {
+            if (c < 0.0f) {
+                return a * a + c * c < r * r;
+            }
+            if (d > 0.0f) {
+                return a * a + d * d < r * r;
+            }
+            return fabs(a) < r;
+        }
+        if (b > 0.0f) {
+            if (c < 0.0f) {
+                return b * b + c * c < r * r;
+            }
+            if (d > 0.0f) {
+                return b * b + d * d < r * r;
+            }
+            return b < r;
+        }
+        if (c < 0.0f) {
+            return fabs(c) < r;
+        }
+        if (d > 0.0f) {
+            return d < r;
+        }
+        return 1;
+    }
+    if (p[0] < -125.0f) {
+        return 0;
+    }
+    if (p[1] < -125.0f) {
+        return 0;
+    }
+    if (p[2] < -125.0f) {
+        return 0;
+    }
+    if (p[0] > 125.0f) {
+        return 0;
+    }
+    if (p[1] > 125.0f) {
+        return 0;
+    }
+    if (p[2] > 125.0f) {
+        return 0;
+    }
+    if (!(p[2] > 0.0f)) {
+        return 0;
+    }
+    if (!(p[2] < npc->unk28)) {
+        return 0;
+    }
+    COT_SCALE();
+    x = p[0];
+    aspect = ((f32)npc->unk10 / (f32)npc->unk14) * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
+             D_main_bss_8011A840;
+    x *= s;
+    a = x / aspect;
+    y = p[1] * s;
+    if ((a > -1.0f) & (a < 1.0f)) {
+        return (y > -1.0f) & (y < 1.0f);
+    }
+    return 0;
+#undef npc
+}
+#endif
 
 f32 floatModulo(f32 arg0, f32 arg1) {
     f32 temp_fv0;
