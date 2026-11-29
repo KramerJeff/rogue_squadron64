@@ -26,7 +26,14 @@
 #include "main/48A50.h"
 #include "main/66FB0.h"
 #include "main/79E80.h"
+// The header declares these three with one parameter too few (cinematicLoopBody passes the extra one).
+#define noopHandler_800AEB30 noopHandler_800AEB30_hdr
+#define tickCutsceneNpcSlots tickCutsceneNpcSlots_hdr
+#define cinematicDeactivator cinematicDeactivator_hdr
 #include "cinematic_overlay/1381D0.h"
+#undef noopHandler_800AEB30
+#undef tickCutsceneNpcSlots
+#undef cinematicDeactivator
 #include "textures.h"
 #include "main/04030.h"
 #include "main/56F50.h"
@@ -36,6 +43,17 @@
 #include "main/67690.h"
 #include "main/55250.h"
 #include "main/66660.h"
+#include "main/033C0.h"
+#include "main/3EB20.h"
+#include "main/463D0.h"
+#include "main/47220.h"
+#include "main/56630.h"
+struct account_data;
+#include "main/6E500.h"
+#include "common_variables.h"
+#include "main/7A8E0.h"
+#include "main/61290.h"
+#include "main/bss_80130B10.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;
@@ -83,7 +101,294 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCutsceneTypeExtro
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCutsceneTypeIntro);
 
+struct CutsceneSceneNode;
+struct CinematicListNode;
+struct CinematicRenderCtx;
+struct CinematicViewport;
+struct CinematicViewSetup;
+struct CinematicVec3;
+
+// The cutscene's per-frame context on cinematicLoopBody's stack: the scene list head first, then the
+// view setup, render context and dispatch state the callees read through their own views of it.
+struct CinematicLoopCtx {
+    struct CutsceneSceneNode *head; /* 0x00 */
+    u8 pad04[0x5C];
+}; // size = 0x60
+
+extern s32 D_main_bss_80137CE4;
+extern u8 D_main_bss_80130B38;
+extern u8 D_main_bss_80130BA0;
+extern s32 D_main_bss_80130B50;
+extern u8 D_cinematic_overlay_800B09B0;
+extern s32 D_cinematic_overlay_800B09C0[4];
+extern struct some_ui_list_root *D_cinematic_overlay_800B0AFC;
+extern u8 D_cinematic_overlay_800B0B14;
+extern u8 D_cinematic_overlay_800B0B1C;
+extern u8 D_cinematic_overlay_800B0B1D;
+extern u8 D_cinematic_overlay_800B0B1F;
+extern u16 D_cinematic_overlay_800B0B22;
+extern u16 D_cinematic_overlay_800B0B24;
+extern s32 D_cinematic_overlay_800B0B28;
+extern f32 D_cinematic_overlay_800B0B2C;
+extern f32 D_cinematic_overlay_800B1938[4][3];
+
+void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2);
+void setupCutsceneLevel(u32 arg0, u8 arg1);
+struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_file_constant *arg1, u8 arg2, Mat4x3 arg3, f32 arg4);
+void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1);
+s32 cinematicStageAdvancer(void *arg0, void *arg1, f32 arg2);
+void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewport *arg1, f32 arg2);
+s8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 arg2, f32 t, s32 arg4);
+void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1);
+void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_file_constant *arg1, f32 arg2, f32 arg3);
+void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
+void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt);
+void tickCutsceneCameraFromTimeline(u32 frame, f32 dt);
+void cinematicSlotBatchDispatch(struct CinematicListNode **arg0, u8 arg1);
+void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f32 dt);
+void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1);
+void cinematicDeactivator(struct some_ui_list_root *arg0, void *arg1);
+void noopHandler_800AEB30(struct cuts_file_constant *arg0);
+
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicLoopBody);
+
+#if 0
+// NON_MATCHING: score 20 - complete, same size; regalloc only: hi(D_800B0AFC) is rematerialised in v0 (target: spill reg t1), and t0/t1 swap in three reloads (see report)
+void cinematicLoopBody(u16 level, u8 type, u8 controller) {
+    struct CinematicLoopCtx ctx;
+    f32 dtArg;
+    u8 savedFlag;
+    u8 savedMusic;
+    u8 savedSfx;
+    u8 savedSpeech;
+    s8 cue;
+    s32 k;
+    u8 skip;
+    u8 pressed;
+    u8 done;
+    u32 cutType;
+    s32 unlockBit;
+    u8 b38;
+    f32 dt;
+    f32 t;
+    f32 speed;
+    f32 r;
+    f32 fadeTime;
+    s32 extroBit;
+    struct CinematicVec3 *slots;
+
+    if (!shouldShowCutsceneForLevelStage(level, type)) {
+        return;
+    }
+    savedFlag = gGameSettings.unlockAndSettingsFlags[1] & 1;
+    savedMusic = gGameSettings.musicVolume;
+    savedSfx = gGameSettings.soundFxVolume;
+    savedSpeech = gGameSettings.speechVolume;
+    if (type == 2 || (gGameSettings.unlockAndSettingsFlags[1] & 0x20)) {
+        gGameSettings.musicVolume = 0x7F;
+        gGameSettings.soundFxVolume = 0x7F;
+        gGameSettings.speechVolume = 0x7F;
+        if (gGameSettings.unk23 != 0) {
+            gGameSettings.unlockAndSettingsFlags[1] |= 1;
+        }
+        applyVolumeSettingsToMixer();
+    }
+    gGameSettings.currentLevel = gCurrentLevel = level;
+    D_main_bss_80137CE4 = 0;
+    D_cinematic_overlay_800B0B22 = 0;
+    D_cinematic_overlay_800B0B2C = 0.0f;
+    D_cinematic_overlay_800B0B1F = 0;
+    D_main_bss_8013889C = 0;
+    D_cinematic_overlay_800B09B0 = 3;
+    D_main_bss_80130B39 = 1;
+    D_main_bss_80130BA0 = type == 1;
+    b38 = 0;
+    if (type == 2) {
+        b38 = level == 3;
+    }
+    D_main_bss_80130B38 = b38;
+    D_cinematic_overlay_800B0B1C = 0;
+    D_cinematic_overlay_800B0B24 = 0;
+    D_cinematic_overlay_800B0B14 = 0;
+    D_cinematic_overlay_800B0B1D = 0;
+    D_main_bss_80130BA4 = 0.0f;
+    initSceneForMission((struct CinematicViewSetup *)&ctx, level, type);
+    setupCutsceneLevel(level, type);
+    maybeLoadYwingCutscene(level, type);
+    gCurrentCutsceneFile = load_cutscene(level, type);
+    resetCutsceneActionSlots();
+    cue = 0;
+    initCutsceneSlotTable();
+    speed = 1.0f;
+    t = 0.0f;
+    D_cinematic_overlay_800B0B28 = 0;
+    for (; cue < 6; cue++) {
+        if (gCurrentCutsceneFile->unk1318[cue].unk00[0] != 0) {
+            break;
+        }
+    }
+    ctx.head = NULL;
+    for (k = 3; k >= 0; k--) {
+        D_cinematic_overlay_800B09C0[k] = 0;
+    }
+    cutType = type;
+    slots = cutscenePopulateSlotsFromLevelLists((u8 *)&ctx, gCurrentCutsceneFile, cue, D_cinematic_overlay_800B1938, 0.0f);
+    D_cinematic_overlay_800B1A08 = (Vec3f *)slots;
+    emit3DSoundsForActiveNpcs(gCurrentCutsceneFile, D_cinematic_overlay_800B1938);
+    for (;;) {
+        dt = cinematicComputeDt();
+        pollControllerInputs();
+        setNewAndPreviousButtonsPressed();
+        D_cinematic_overlay_800B0B2C += dt;
+        D_main_bss_80130BA4 += dt;
+        if ((u8)cinematicStageAdvancer(D_cinematic_overlay_800B0AFC, &ctx, dt)) {
+            break;
+        }
+        r = cinematicInterpRatio();
+        if (r != 1.0f) {
+            applySpeechVolumeScalar(r);
+        }
+        t += dt * speed / gCurrentCutsceneFile->unk0050;
+        t = (t < 0.99995f) ? t : 0.99995f;
+        D_cinematic_overlay_800B0B28 = t * gCurrentCutsceneFile->unk0054 * gCurrentCutsceneFile->unk0050;
+        if (cutType != 2) {
+            if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
+                skip = 1;
+            } else if (cutType == 0) {
+                unlockBit = level + 6;
+                skip = isUnlockBitSet(unlockBit);
+            } else {
+                do {
+                    extroBit = level + 0x16;
+                    skip = isUnlockBitSet(extroBit);
+                } while (0);
+            }
+        } else {
+            skip = 0;
+            if (level == 0x13 && D_cinematic_overlay_800B0B28 >= 0x5F) {
+                unlockBit = 0;
+                skip = isUnlockBitSet(unlockBit);
+            }
+        }
+        if (D_main_bss_80130B38 != 0) {
+            switch (D_cinematic_overlay_800B0B1E) {
+                case 0:
+                    if (D_cinematic_overlay_800B0B28 >= 0x222) {
+                        D_cinematic_overlay_800B0B1C = 1;
+                    }
+                    break;
+                case 1:
+                    if (D_cinematic_overlay_800B0B28 >= 0x222) {
+                        D_cinematic_overlay_800B0B1C = 1;
+                    }
+                    break;
+                case 2:
+                    if (D_cinematic_overlay_800B0B28 >= 0x47F) {
+                        D_cinematic_overlay_800B0B1C = 1;
+                    }
+                    break;
+            }
+        }
+        if (gGameSettings.unlockAndSettingsFlags[1] & 0x400) {
+            skip = 1;
+        }
+        if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
+            skip = 1;
+        }
+        pressed = 0;
+        if (skip) {
+            pressed = (getControllerNewButtonsPressed(controller) & 0x9000) != 0;
+        }
+        skip = pressed;
+        if ((gGameSettings.unlockAndSettingsFlags[1] & 0x420) && skip) {
+            gGameSettings.unlockAndSettingsFlags[1] |= 0x800;
+        }
+        done = 0;
+        if (skip || D_cinematic_overlay_800B0B1C) {
+            done = 1;
+        }
+        skip = done;
+        if ((D_cinematic_overlay_800B0B28 >= gCurrentCutsceneFile->unk0044 - 10 || skip) && !(u8)isCinematicActive()) {
+            fadeTime = 16.0f;
+            if (D_main_bss_80130B38 != 0) {
+                fadeTime = 6.0f;
+            }
+            cinematicInitializer(D_cinematic_overlay_800B0AFC, (struct CinematicViewport *)&ctx, fadeTime);
+            playSimpleAudioCmd(0, D_main_bss_80130B38 ? 0x546 : 0x12C, 0xFD);
+            playSimpleAudioCmd(0, 0x12C, 0xFE);
+        }
+        waitForPrevFrameDone();
+        cue = spawnCutsceneEffectsAndCues(gCurrentCutsceneFile, D_cinematic_overlay_800B0B28, cue, t, 0);
+        slots = cutscenePopulateSlotsFromLevelLists((u8 *)&ctx, gCurrentCutsceneFile, cue, D_cinematic_overlay_800B1938, t);
+        D_cinematic_overlay_800B1A08 = (Vec3f *)slots;
+        initCinematicDispatchSlots((s32 *)&ctx, D_cinematic_overlay_800B1938);
+        cutsceneDispatchSlotsByFlag(&ctx.head, gCurrentCutsceneFile, t, dt);
+        tickCutsceneActionSlots(t);
+        npcIncomingMissileUpdate(&ctx.head, dt);
+        tickCutsceneNpcSlots(gCurrentCutsceneFile, dt);
+        dtArg = dt;
+        slotDispatcherIter(D_main_bss_80139560[6], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[8], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[10], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[3], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[4], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[7], 3, &dtArg);
+        slotDispatcherIter(D_main_bss_80139560[27], 3, &dtArg);
+        updateGridLayerScroll(dt);
+        tickWrappingTimerAccumulatorList(dt);
+        loadGridCellTilesByDistance(dt);
+        if (cutType == 2) {
+            if (level != 3) {
+                if (level == 0x13) {
+                    speed = computeCutsceneScreenScale(D_cinematic_overlay_800B0B28);
+                }
+            } else {
+                tickCutsceneCameraFromTimeline(D_cinematic_overlay_800B0B28, dt);
+            }
+        }
+        updateActiveGridCellState(*D_cinematic_overlay_800B1A08);
+        cinematicSlotBatchDispatch((struct CinematicListNode **)&ctx, level);
+        tickSpeechSubsystem(dt);
+        tickVoiceSubtitleDisplay(dt);
+        updatePositionalAudioSource(gCurrentCutsceneFile, D_cinematic_overlay_800B1938, dt);
+        frameStartReset();
+        slotEffectHandlerDispatch((struct CinematicRenderCtx *)&ctx, level);
+        drawFrameProfilerBars();
+        submitGfxFrame();
+    }
+    bufferArbiterProducerScanWait();
+    cinematicDeactivator(D_cinematic_overlay_800B0AFC, &ctx);
+    waitForAnyAudioSlot();
+    noopHandler_800AEB30(gCurrentCutsceneFile);
+    cinematicShutdownAudioAndAssets();
+    freeCutsceneResources();
+    if (type == 2 || (D_main_bss_80130B50 & 0x20)) {
+        gGameSettings.musicVolume = savedMusic;
+        gGameSettings.soundFxVolume = savedSfx;
+        gGameSettings.speechVolume = savedSpeech;
+        applyVolumeSettingsToMixer();
+        gGameSettings.unlockAndSettingsFlags[1] &= ~1;
+        if (savedFlag) {
+            gGameSettings.unlockAndSettingsFlags[1] |= 1;
+        }
+    }
+    D_main_bss_80130B39 = 0;
+    D_main_bss_80130BA0 = 0;
+    D_main_bss_80130B38 = 0;
+    if (type == 2 && level == 0x13) {
+        setUnlockBitAndPersist(0);
+    }
+    if (!(D_main_bss_80130B50 & 0x20) && type != 2) {
+        if (type == 0) {
+            unlockBit = level + 6;
+        } else {
+            unlockBit = level + 0x16;
+        }
+        setUnlockBitAndPersist(unlockBit);
+    }
+    clearDeferredClearRequest();
+}
+#endif
 
 #if 0
 // Due to string re-use in the rodata section, this can't be fully matched until a couple other functions
@@ -154,13 +459,23 @@ struct CinematicTrackKey {
 
 extern u16 D_cinematic_overlay_800B0B22;
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicSlotUpdate);
+// Linear sample of a key track at time t (keys sorted by v[2]); writes the value and returns the key index.
+// The inline is needed: &vals[i] must be computed before the key search, as the call argument.
+static inline u16 sampleTrackKey(struct CinematicTrackKey *keys, f32 t, f32 *out) {
+    u16 k = 0;
 
-#if 0
-// NON_MATCHING: score 65 - same code shape and rodata; regalloc: keys/out params get copied to t2/t4 because gCurrentCutsceneFile and frame take a1/a0 (target: a3/a2), cascading through the function
+    while (keys[k].v[2] <= t) {
+        k++;
+    }
+    if (k != 0) {
+        k--;
+    }
+    *out = (t - keys[k].v[2]) * keys[k].v[1] + keys[k].v[0];
+    return k;
+}
+
 void cinematicSlotUpdate(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 dur, u8 smooth) {
     u16 i;
-    u16 k;
     s32 frame;
     f32 d;
     u16 idx[4];
@@ -175,26 +490,11 @@ void cinematicSlotUpdate(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 du
     times[2] = (frame + 1) / (gCurrentCutsceneFile->unk0044 / dur);
     times[3] = (frame + 2) / (gCurrentCutsceneFile->unk0044 / dur);
     if (times[0] < 0.0f || times[2] > 1.0f || times[3] > 1.0f || (D_cinematic_overlay_800B0B22 != 0 && !smooth)) {
-        k = 0;
-        while (keys[k].v[2] <= t) {
-            k++;
-        }
-        if (k != 0) {
-            k--;
-        }
-        *out = (t - keys[k].v[2]) * keys[k].v[1] + keys[k].v[0];
+        sampleTrackKey(keys, t, out);
         return;
     }
     for (i = 0; i < 4; i++) {
-        k = 0;
-        while (keys[k].v[2] <= times[i]) {
-            k++;
-        }
-        if (k != 0) {
-            k--;
-        }
-        vals[i] = (times[i] - keys[k].v[2]) * keys[k].v[1] + keys[k].v[0];
-        idx[i] = k;
+        idx[i] = sampleTrackKey(keys, times[i], &vals[i]);
     }
     d = times[2] - times[1];
     if (d < 0.00005f) {
@@ -209,7 +509,6 @@ void cinematicSlotUpdate(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 du
     w[3] = pw[3] * 0.5f + pw[2] * -0.5f;
     *out = w[0] * vals[0] + w[1] * vals[1] + w[2] * vals[2] + w[3] * vals[3];
 }
-#endif
 
 struct UnkCinematicFade;
 
@@ -230,7 +529,7 @@ struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getCinematicStateSubObject(struct UnkCinematicFade *arg0);
 void buildCutsceneGradientBuffers(void);
 
-void setupCutsceneLevel(u32 arg0) {
+void setupCutsceneLevel(u32 arg0, u8 arg1) {
     initNpcBookkeepingTables();
     D_main_bss_80136FBC = 0.9f;
     D_main_bss_80136FAC = 5.0f;
@@ -350,7 +649,7 @@ void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1) {
     clearStructPair2C30(&D_cinematic_overlay_800B0A50);
 }
 
-void cinematicSlotBatchDispatch(struct CinematicListNode **arg0) {
+void cinematicSlotBatchDispatch(struct CinematicListNode **arg0, u8 arg1) {
     struct CinematicListNode *node;
     struct CinematicListNode *head;
 
@@ -528,7 +827,7 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
     D_main_bss_80138D1C = &D_cinematic_overlay_800B1910;
     D_cinematic_overlay_800B1910.pos = D_cinematic_overlay_800B0940;
     mat3x3InverseInto((f32 (*)[3])(arg0 + 0x2C), arg3);
-    buildBobbingObjectMatrix(&D_cinematic_overlay_800B0940.x, quat);
+    buildBobbingObjectMatrix((f32 *)&D_cinematic_overlay_800B0940, quat);
     return &D_cinematic_overlay_800B0940;
 }
 
@@ -694,10 +993,6 @@ static inline s32 bytesDifferInline(u8 *arg0, u8 *arg1, u32 arg2) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneObjectsFromList);
-
-#if 0
-// NON_MATCHING: score 15 - loop.c hoists the '/' (47) constant of the j loop out of the outer loop (life 18 vs threshold; target keeps it in v1 in the inner preheader), see report
 void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u8 pass) {
     char name[0x40];
     char lower[0x40];
@@ -818,7 +1113,6 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
         }
     }
 }
-#endif
 
 struct CutsceneSceneNode {
     struct CutsceneSceneNode *next;   /* 0x00 */
@@ -1199,14 +1493,11 @@ void loadGameOrFrontTxtFile(u8 *);
 void initVoiceSubtitleSystem(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", initSceneForMission);
-
-#if 0
-// NON_MATCHING: score 37 - regalloc/scheduling in the D_800B072C table block: target materialises the table base in a1 before the B8/B4 loads (B4 in a2, temps a3/t0/a1); strings "data"/"game_TXT" and the 3 floats are this function's own rodata
 void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
     struct CinematicVideoMode *mode;
     u32 h8;
     u32 h4;
+    u8 *table;
 
     zmemcpy(D_cinematic_overlay_800B0960, (u8 *)&gBootConfig, 0x50);
     D_cinematic_overlay_800B09B2 = 0x280;
@@ -1227,13 +1518,15 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
     gBootConfig.unk1C.unk00 = 0x5622;
     gBootConfig.unk10.unk2 = 0x280;
     ((struct game_config_bytes *)&gBootConfig)->unk18 = 2;
-    mode = &D_800B072C[arg2][arg1];
     h8 = D_cinematic_overlay_800B09B8;
     h4 = D_cinematic_overlay_800B09B4;
     gBootConfig.unk2C.unk14 = h8;
     gBootConfig.unk2C.unk16 = h8;
     gBootConfig.unk10.unk4 = h4;
+    table = (u8 *)D_800B072C;
     D_cinematic_overlay_800B09B6 = h4 + h8 * 2;
+    // needed to match: table base in its own variable, offset summed as arg1 * 8 + arg2 * 160
+    mode = (struct CinematicVideoMode *)(table + (arg1 * 8 + arg2 * 160));
     gBootConfig.unk2C.unk18 = (D_cinematic_overlay_800B09B6 > 240) << 6;
     gBootConfig.unk2C.unk08 = mode->unk6 << 10;
     gBootConfig.unk2C.unk0C = mode->unk2 << 10;
@@ -1242,10 +1535,12 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
     if (gGameSettings.unk23 != 0) {
         gBootConfig.unk2C.unk08 += 0x20000;
         gBootConfig.unk2C.unk0C += 0x80000;
-        gBootConfig.unk2C.unk12 = 0x800;
-        gBootConfig.unk2C.unk10 = 0x800;
-        gBootConfig.unk2C.unk04 += 0x20000;
-        gBootConfig.unk1C.unk0C |= 0x40000;
+        do {
+            gBootConfig.unk2C.unk12 = 0x800;
+            gBootConfig.unk2C.unk10 = 0x800;
+            gBootConfig.unk2C.unk04 += 0x20000;
+            gBootConfig.unk1C.unk0C |= 0x40000;
+        } while (0);
     }
     runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
     D_main_bss_80137CFC = findManifestEntryByName("data");
@@ -1271,7 +1566,6 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
     D_cinematic_overlay_800B0AFC = allocateSlotTable(4);
     D_cinematic_overlay_800B0B00 = allocateSlotTable(4);
 }
-#endif
 
 extern struct CinematicVec3 D_cinematic_overlay_800B1A40;
 extern u8 D_cinematic_overlay_800B1A50[];
@@ -1613,7 +1907,155 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_
 
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneDebrisField);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", npcIncomingMissileUpdate);
+extern struct rgba D_cinematic_overlay_800A52FC;
+f32 sinf(f32);
+
+#define MISSILE_HOB_NODE(s) ((struct CutsceneSceneNode *)((u8 *)(s)->unk2C + 0xC))
+#define MISSILE_HOB_MTX(s) ((f32 (*)[3])((u8 *)(s)->unk2C + 0x28))
+#define RAND_SPREAD() ((f32)(rand() & 0x7F) - 64.0f)
+
+static inline void insertCutsceneSlotInline(struct D_cinematic_overlay_800B0D00_type *arg0) {
+    u32 i;
+
+    for (i = 0; i < 0x40; i++) {
+        if (D_cinematic_overlay_800B0D00[i].unk00 == 0) {
+            zmemcpy(&D_cinematic_overlay_800B0D00[i], arg0, sizeof(struct D_cinematic_overlay_800B0D00_type));
+            break;
+        }
+    }
+}
+
+void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
+    Vec3f spawn;
+    Vec3f pos;
+    Vec3f dir;
+    u8 snd[12];
+    struct D_cinematic_overlay_800B0D00_type slot;
+    struct rgba col;
+    struct D_cinematic_overlay_800B0D00_type *s;
+    u32 i;
+    u32 j;
+    f32 scale;
+    f32 spread;
+    f32 a;
+    f32 b;
+
+    rs_memset(snd, 0, sizeof(snd));
+    for (i = 0; i < 0x40; i++) {
+        s = &D_cinematic_overlay_800B0D00[i];
+        if (s->unk00 != 0) {
+            s->unk24 -= dt;
+            if (s->unk24 < 0.0f) {
+                s->unk24 = 0.0f;
+                s->unk00 = 0;
+            }
+        }
+        switch (s->unk00) {
+            case 0:
+                break;
+            case 1:
+                if (((s16)rand() % s->unk02) == 0) {
+                    spawn[0] = s->unk04[0] + RAND_SPREAD() / (64.0f / s->unk10[0]);
+                    spawn[1] = s->unk04[1] + RAND_SPREAD() / (64.0f / s->unk10[1]);
+                    spawn[2] = s->unk04[2] + RAND_SPREAD() / (64.0f / s->unk10[2]);
+                    spawnNpcType0xAFromTemplate((s32)spawn, s->unk1C + RAND_SPREAD() / (64.0f / s->unk20));
+                }
+                break;
+            case 2:
+                for (j = 0, spread = 2.0f; j < 3; j++) {
+                    if (rand() & 1) {
+                        scale = (s->unk24 > 1.0f) ? 1.0f : s->unk24;
+                        composeRandomRotationMatrix(pos, dir, spread, 0x23, 0x60, -2);
+                        scaleVec3ByRandomRange(dir, spread, 8.0f);
+                        a = RAND_SPREAD() / 12.8f + 14.0f;
+                        b = (RAND_SPREAD() * 0.00390625f + 1.25f) * scale;
+                        spawnDebris1Npc((s32)s->unk04, (s32)dir, a, b, RAND_SPREAD() / 320.0f + 0.6f);
+                    }
+                }
+                break;
+            case 3:
+                s->unk10[0] += dt;
+                if (s->unk10[0] > 0.075f) {
+                    col = D_cinematic_overlay_800A52FC;
+                    pos[0] = s->unk04[0];
+                    pos[1] = s->unk04[1];
+                    pos[2] = s->unk04[2] + RAND_SPREAD() * 0.0078125f * 30.0f;
+                    quadraticEaseInOut(s->unk24 / 3.5f);
+                    dir[0] = 0.0f;
+                    dir[1] = 1.0f;
+                    dir[2] = 0.0f;
+                    spawnOrientedNpc(2, (struct UnkVec3 *)pos, (struct UnkVec3 *)dir, (s32)&col, 0.5f, 3.0f, 1.0f, 0.35f);
+                    for (j = 0; j < 8; j++) {
+                        spawn[0] = pos[0] + RAND_SPREAD() / 42.666668f;
+                        spawn[1] = pos[1];
+                        spawn[2] = pos[2] + RAND_SPREAD() / 25.6f;
+                        spawnNpcType0xAFromTemplate((s32)spawn, RAND_SPREAD() / 28.444445f + 4.0f);
+                    }
+                    s->unk10[0] = 0.0f;
+                }
+                break;
+            case 4:
+                switch (s->unk02) {
+                    case 0:
+                        s->unk2C = walkMeshdef0List("i_missile");
+                        s->unk28 = 0.0f;
+                        s->unk02 = 1;
+                        pos[0] = s->unk04[0];
+                        pos[1] = s->unk04[1] + 1.5f;
+                        pos[2] = s->unk04[2];
+                        if (!(rand() & 1)) {
+                            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)snd, 24.0f, 0.2f, 0,
+                                             !(rand() & 1) ? 0x35 : 0x30, 0x55, 0);
+                        }
+                        /* fallthrough */
+                    case 1:
+                        s->unk28 += dt * 1.1f;
+                        pos[0] = s->unk04[0];
+                        pos[1] = s->unk04[1] + sinf((1.0f - s->unk28) * 1.5707964f) * 1.5f;
+                        pos[2] = s->unk04[2];
+                        if (s->unk28 > 1.0f) {
+                            struct CinematicVec3 down = { 0.0f, -1.0f, 0.0f };
+
+                            spawnNpcBurstAlongSegment(0, 6, s->unk04, &down.x);
+                            if (!(rand() & 1)) {
+                                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)snd, 24.0f, 0.2f,
+                                                 0, 0xC, 0x78, 0);
+                            }
+                            s->unk28 = 0.0f;
+                            s->unk02 = 2;
+                        } else {
+                            initVec4TripletFromArgs(MISSILE_HOB_MTX(s), 0.1f, 0.1f, 0.1f);
+                            composeRotationMatrixSlot0(MISSILE_HOB_MTX(s), 90.0f);
+                            addVec3At0x24(MISSILE_HOB_MTX(s), pos[0], pos[1], pos[2]);
+                            LIST_PUSH(head, MISSILE_HOB_NODE(s));
+                        }
+                        break;
+                    case 2:
+                        s->unk28 += 1.0f;
+                        if (s->unk28 > 3.0f) {
+                            releaseMeshAsset(s->unk2C);
+                            s->unk24 = 0.0f;
+                        }
+                        break;
+                }
+                break;
+            case 5:
+                s->unk28 += dt;
+                if (s->unk28 > 0.3f) {
+                    slot.unk04[0] = s->unk04[0] + RAND_SPREAD() / (64.0f / s->unk10[0]);
+                    slot.unk04[1] = s->unk04[1] + RAND_SPREAD() / (64.0f / s->unk10[1]);
+                    slot.unk04[2] = s->unk04[2] + RAND_SPREAD() / (64.0f / s->unk10[2]);
+                    slot.unk02 = 0;
+                    slot.unk28 = 0.0f;
+                    slot.unk00 = 4;
+                    slot.unk24 = 99.0f;
+                    insertCutsceneSlotInline(&slot);
+                    s->unk28 = 0.0f;
+                }
+                break;
+        }
+    }
+}
 
 extern u8 *D_cinematic_overlay_800B1AE0[3];
 
@@ -1666,70 +2108,6 @@ void buildCutsceneGradientBuffers(void) {
         }
     }
 }
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5820);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A582C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5830);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", jtbl_cinematic_overlay_800A5838);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5850);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5854);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5858);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A585C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5860);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5864);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5868);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A586C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5870);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5874);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5878);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A587C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5880);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5884);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5888);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A588C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5890);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5894);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5898);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A589C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58A0);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58A4);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58A8);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58AC);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58B0);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58B4);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58B8);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A58BC);
 
 struct CutsceneBurstTemplate {
     f32 unk00[4];
@@ -1785,7 +2163,7 @@ void despawnCutsceneNpcSlot(u8);
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnNpcBurstAlongSegment);
 
 #if 0
-// NON_MATCHING: score 186 - complete, 458 vs 460 insns; scheduling/regalloc inside the switch cases, cases 2/4/5 tail cross-jump differs
+// NON_MATCHING: score 193 - complete, 456 vs 460 insns; sched1 puts the per-case constant stores (incl. unk74) above the loads, so the cases 2/4/5 cross-jumped tail starts later than the target (see report)
 void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
     struct CutsceneBurstTemplate t;
@@ -2148,7 +2526,7 @@ f32 cosf(f32);
 struct EnvMapMesh;
 void transformAndNormalizeDirectionByMatrix(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 
-void tickCutsceneCameraFromTimeline(u32 frame) {
+void tickCutsceneCameraFromTimeline(u32 frame, f32 dt) {
     Vec3f eye;
     struct ui_element_mk2 *e;
     f32 v;
@@ -2560,7 +2938,7 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
     }
 }
 
-void noopHandler_800AEB30(void) {
+void noopHandler_800AEB30(struct cuts_file_constant *arg0) {
 }
 
 extern u8 D_cinematic_overlay_800B0960[];
@@ -2640,7 +3018,7 @@ void composeInterpolatedNodeMatricesAlt(u8 *arg0, u8 *arg1, s32 arg2, s32 arg3, 
     }
 }
 
-void tickCutsceneNpcSlots(struct cuts_file_constant *arg0) {
+void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt) {
     Vec3f sp10;
     Vec3f sp20;
     u32 temp_s1;
@@ -2666,7 +3044,7 @@ void tickCutsceneNpcSlots(struct cuts_file_constant *arg0) {
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", despawnCutsceneNpcSlot);
 
 #if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1
+// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); see report for what was tried
 void despawnCutsceneNpcSlot(u8 arg0) {
     u16 temp_s1;
     u16 temp_a0;
@@ -2880,7 +3258,7 @@ s32 cinematicStageAdvancer(void *arg0, void *arg1, f32 arg2) {
     return 0;
 }
 
-void cinematicDeactivator(struct some_ui_list_root *arg0) {
+void cinematicDeactivator(struct some_ui_list_root *arg0, void *arg1) {
     if (D_cinematic_overlay_800B0934 != NULL) {
         removeLookupTableEntry(arg0, (struct ui_element_mk2 *)((struct UnkCinematicFade *)D_cinematic_overlay_800B0934)->unkC);
         D_cinematic_overlay_800B0934 = NULL;
