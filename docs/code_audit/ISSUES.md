@@ -49,8 +49,8 @@ done.
 
 | ID | Where | Problem | Status |
 |---|---|---|---|
-| C12 | `acquireNpcTargetsInAimCone` | Defined with `struct UnkAimCone *` (`0F09E0.c:504`); callers declare `TrailAimQuery *` (`5FA70.c:122`) and `struct AtStAimCone *` (`0CFB20.c:659`). | **Confirmed.** Share one type. |
-| C13 | `computeTurnVectorTowardTarget` (`0CFB20.c:662` and `:711`) | Declared and called with 3 arguments; defined with 4. The definition never uses the 4th. | **Confirmed.** |
+| C14 | `initCraftSelectScreen`, `src/menu_overlay/115E00.c`, and `initVwingHudAndSlotState`, `src/menu_overlay/11B970.c` | Call `initPlayerSlotAnimationChannelFull` through a cast to `(u16, s8, u16, s16, s16, s16, f32)`: the target passes sign-extended constants that the declared unsigned parameters cannot produce. Marked `// AUDIT:`. | **Confirmed.** Decide the real parameter types from the definition (`61FC0.c`) and both callers. |
+| C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/0EDD50.c` | Calls `parseLoadedSndSection` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `1381D0.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
 
 ## 4. Original game bugs, already moved to assembly
 
@@ -90,6 +90,10 @@ All **Possible**.
 Calling a function through a declaration that does not match its definition is undefined, even when it happens to
 work. The comparison at this commit found the groups below. Counts and every site are in the
 generated list.
+
+**Status 2026-11-29:** the high class was fixed in commit `349a37a` (one prototype per symbol in its owning header,
+local copies deleted); what is left of it is C14 and C15 above. The generated list below is from before that
+commit and is stale; regenerate it in phase 4.
 
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
