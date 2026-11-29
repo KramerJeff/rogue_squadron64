@@ -1,28 +1,47 @@
 #include "common.h"
 
+#include "main/02420.h"
 #include "main/48A50.h"
 #include "main/07800.h"
 #include "main/bss_80130BD0.h"
 #include "main/1EE30.h"
-
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", allocAndInitGridCellArray);
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", loadLevelTextureCache);
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", buildGridCellAdjacencyTable);
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", getGridCellValueAt);
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", clampGridCellLookup);
-
-INCLUDE_ASM("asm/nonmatchings/main/48A50", processGridCellByDistance);
+#include "main/42AF0.h"
+#include "hmp.h"
 
 /* Doubly linked cell lists: entry 2 heads the list that is moved onto entry 4 (the free list). */
 struct GridCellNode {
     u16 prev;       /* 0x00 */
     u16 next;       /* 0x02 */
-    u8 unk04[0xB4];
+    u16 unk04;      /* 0x04 */
+    u16 unk06;      /* 0x06 */
+    u16 unk08;      /* 0x08 */
+    u16 unk0A;      /* 0x0A */
+    u16 unk0C;      /* 0x0C */
+    u16 unk0E;      /* 0x0E */
+    u16 unk10;      /* 0x10 */
+    u16 unk12;      /* 0x12 */
+    u16 flags;      /* 0x14 */
+    u16 index;      /* 0x16 */
+    s16 col;        /* 0x18 */
+    s16 row;        /* 0x1A */
+    u8 pad1C[2];
+    u16 unk1E;      /* 0x1E */
+    u8 pad20[0x15];
+    u8 unk35;       /* 0x35 */
+    u8 pad36[0xA];
+    s16 unk40;      /* 0x40 */
+    s16 unk42;      /* 0x42 */
+    u8 pad44[4];
+    void *unk48;    /* 0x48 */
+    u8 pad4C[2];
+    u16 unk4E;      /* 0x4E */
+    u8 pad50[4];
+    struct {
+        u8 unk0;
+        u8 unk1;
+        u8 unk2;
+        u8 unk3;
+    } unk54[25];    /* 0x54 */
 }; // size = 0xB8
 
 struct GridLayerNode {
@@ -33,6 +52,251 @@ struct GridLayerNode {
 
 extern struct GridCellNode *D_main_bss_80137A5C;
 extern struct GridLayerNode *D_main_bss_80137614;
+extern s32 D_main_bss_80137A44;
+extern u16 D_main_bss_80137A46;
+extern s32 D_main_bss_80137610;
+extern u16 D_main_bss_80137A58;
+extern s32 D_main_bss_80137A60;
+extern s32 D_main_bss_80137A70;
+extern u16 D_main_bss_80137A72;
+extern u16 *D_main_bss_80137A4C;
+extern void *D_main_bss_80137A54;
+extern void *D_main_bss_80137A68[2];
+
+INCLUDE_ASM("asm/nonmatchings/main/48A50", allocAndInitGridCellArray);
+
+#if 0
+// NON_MATCHING: score 44 - regalloc/scheduling: in the target the malloc result and the 3-cell init pointer share a0 and the loop counters a1 (here a0/a2 swapped); the A4C table loop keeps a copy of the bound in a2 and the pointer in a0
+void allocAndInitGridCellArray(s32 count) {
+    s32 i;
+    s32 j;
+    s32 k;
+    struct GridCellNode *cell;
+    struct GridCellNode *cells;
+    struct GridCellNode *head;
+    u16 *table;
+    u16 val;
+    s32 n;
+    void *buf;
+
+    cells = rs_malloc(count * sizeof(struct GridCellNode), 0);
+    D_main_bss_80137A5C = cells;
+    D_main_bss_80137610 = count;
+    for (k = 0; k < count; k++) {
+        cells[k].index = k;
+    }
+    for (i = 5; i < count; i++) {
+        cell = &D_main_bss_80137A5C[i];
+        cell->prev = i - 1;
+        cell->next = i + 1;
+        cell->unk1E = 0xFFFF;
+        cell->unk04 = 0xFFFF;
+        cell->unk06 = 0xFFFF;
+        cell->unk08 = 0xFFFF;
+        cell->unk48 = &cell->unk54[0];
+        cell->unk35 = 0;
+        cell->unk4E = 0;
+        cell->unk40 = 5;
+        cell->unk42 = 0x80;
+        for (j = 24; j >= 0; j--) {
+            cell->unk54[j].unk3 = 0xFF;
+        }
+        cell->unk12 = 0;
+        cell->unk10 = 0;
+        cell->unk0E = 0;
+        cell->unk0C = 0;
+        cell->unk0A = 0;
+    }
+    head = D_main_bss_80137A5C;
+    head[5].prev = 3;
+    head[count - 1].next = 4;
+    for (i = 0; i < 3; i++) {
+        head->next = 0xFFFF;
+        head->prev = 0xFFFF;
+        head->unk04 = 0xFFFF;
+        head->unk06 = 0xFFFF;
+        head->unk08 = 0xFFFF;
+        head++;
+    }
+    D_main_bss_80137A70 = count * 2;
+    cell = &D_main_bss_80137A5C[3];
+    cell->next = 5;
+    D_main_bss_80137A5C[3].prev = 0xFFFF;
+    cell->unk04 = 0xFFFF;
+    cell->unk06 = 0xFFFF;
+    cell->unk08 = 0xFFFF;
+    cell = &D_main_bss_80137A5C[4];
+    D_main_bss_80137A5C[4].prev = count - 1;
+    cell->next = 0xFFFF;
+    cell->unk04 = 0xFFFF;
+    cell->unk06 = 0xFFFF;
+    cell->unk08 = 0xFFFF;
+    D_main_bss_80137A54 = rs_malloc((count * 8 + count * 2 + 1) * 12, 0);
+    table = rs_malloc(D_main_bss_80137A70 * 2, 0);
+    D_main_bss_80137A4C = table;
+    n = D_main_bss_80137A70;
+    val = 1;
+    for (i = 0; i < n; i++) {
+        *table++ = val;
+        val += 5;
+    }
+    D_main_bss_80137A58 = D_main_bss_80137A72;
+    D_main_bss_80137A60 = count / 10;
+    buf = rs_malloc(D_main_bss_80137A60 * 200, 0);
+    D_main_bss_80137A68[0] = buf;
+    D_main_bss_80137A68[1] = (u8 *)buf + D_main_bss_80137A60 * 100;
+}
+#endif
+
+INCLUDE_ASM("asm/nonmatchings/main/48A50", loadLevelTextureCache);
+
+/* Entries 3 and 4 are list heads, 5.. are chained. */
+void buildGridCellAdjacencyTable(void) {
+    s32 i;
+    struct GridLayerNode *node;
+    struct GridLayerNode *layers;
+    struct GridLayerNode *tail;
+
+    for (i = 5; i < D_main_bss_80137A44; i++) {
+        layers = D_main_bss_80137614;
+        layers[i].prev = i - 1;
+        layers[i].next = i + 1;
+    }
+    D_main_bss_80137614[5].prev = 3;
+    D_main_bss_80137614[D_main_bss_80137A44 - 1].next = 4;
+    node = D_main_bss_80137614;
+    for (i = 0; i < 3; i++) {
+        node->next = 0xFFFF;
+        node->prev = 0xFFFF;
+        node++;
+    }
+    tail = D_main_bss_80137614;
+    tail[3].prev = 0xFFFF;
+    tail[3].next = 5;
+    tail[4].prev = D_main_bss_80137A46 - 1;
+    tail[4].next = 0xFFFF;
+}
+
+INCLUDE_ASM("asm/nonmatchings/main/48A50", getGridCellValueAt);
+
+extern struct hmp_context D_main_bss_80136DC0;
+extern u16 D_main_bss_80136DFA;
+extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
+struct GridCellNode *getGridCellValueAt(s32, s32, s32);
+void processGridCellByDistance(struct GridCellNode *, f32);
+
+INCLUDE_ASM("asm/nonmatchings/main/48A50", clampGridCellLookup);
+
+#if 0
+// NON_MATCHING: score 43 - regalloc: x/y swapped (target x=s2, y=s1; col=s4, row=s3 now match); the target returns the new cell via move v0,a1 late (here an early copy) and an idx temp lands in v1 instead of v0
+struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
+    s32 x;
+    s32 y;
+    s32 idx;
+    s32 lim;
+    s32 entryIdx;
+    s32 inRange;
+    s32 cur;
+    u16 entry;
+    struct GridCellNode *head;
+    struct GridCellNode *cell;
+    struct GridCellNode *cells;
+
+    {
+        if (col < 0) {
+            x = 0;
+            if (row >= 0) {
+                lim = D_main_bss_80136DFA;
+                y = row;
+                goto clampY;
+            }
+            goto zeroY;
+        }
+        inRange = col < D_main_bss_80136DC0.width;
+        if (!inRange) {
+            x = D_main_bss_80136DC0.width - 1;
+            if (row >= 0) {
+                lim = D_main_bss_80136DC0.height;
+                y = row;
+clampY:
+                if (row >= lim) {
+                    y = lim - 1;
+                }
+            } else {
+                goto zeroY;
+            }
+        } else if (row < 0) {
+            x = 0;
+            if (col >= 0) {
+                x = col;
+                if (!inRange) {
+                    x = D_main_bss_80136DC0.width - 1;
+                }
+            }
+zeroY:
+            y = 0;
+        } else {
+            x = 0;
+            if (col >= 0) {
+                x = col;
+                if (!inRange) {
+                    x = D_main_bss_80136DC0.width - 1;
+                }
+            }
+            y = D_main_bss_80136DFA - 1;
+        }
+        entry = D_main_bss_80136DC0.unk08[x + y * D_main_bss_80136DC0.width];
+        entryIdx = entry;
+        if (entryIdx != 0xFFFF && (entry & 0x8000)) {
+            head = (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
+            cur = head->unk06;
+            if (cur != 0xFFFF) {
+                cells = D_main_bss_80137A5C;
+                idx = (u16)cur;
+                do {
+                    if (row) {
+                        cell = &cells[idx];
+                    } else {
+                        cell = &cells[idx];
+                    }
+                    if (cell->col == col && cell->row == row) {
+                        break;
+                    }
+                    cur = cell->unk06;
+                    idx = (u16)cur;
+                } while (cur != 0xFFFF);
+                if (cur != 0xFFFF) {
+                    return cell;
+                }
+            }
+            processGridCellByDistance(head, 1.0f);
+            cell = getGridCellValueAt(x, y, 0);
+            if (cell == NULL) {
+                return NULL;
+            }
+            cell->col = col;
+            cell->row = row;
+            cell->flags |= 0x20;
+            cell->unk06 = head->unk06;
+            if (cell->unk06 != 0xFFFF) {
+                D_main_bss_80137A5C[head->unk06].unk04 = cell->index;
+            }
+            cell->unk08 = head->index;
+            cell->unk04 = cell->unk08;
+            head->unk06 = cell->index;
+            return cell;
+        }
+        head = getGridCellValueAt(x, y, 1);
+        if (head == NULL) {
+            return NULL;
+        }
+        processGridCellByDistance(head, 1.0f);
+        return clampGridCellLookup(col, row);
+    }
+}
+#endif
+
+INCLUDE_ASM("asm/nonmatchings/main/48A50", processGridCellByDistance);
 
 void recycleGridCellToFreeList(void) {
     s32 i;
@@ -93,16 +357,13 @@ void recycleGridCellToFreeList(void) {
     D_main_bss_80137614[0].next = 0xFFFF;
 }
 
-extern void *D_main_bss_80137A4C;
-extern void *D_main_bss_80137A54;
-extern void *D_main_bss_80137A68;
 void rs_free(void *);
 
 void freeGridCellBuffers(void) {
     rs_free(D_main_bss_80137A5C);
     rs_free(D_main_bss_80137A54);
     rs_free(D_main_bss_80137A4C);
-    rs_free(D_main_bss_80137A68);
+    rs_free(D_main_bss_80137A68[0]);
 }
 
 extern OSId D_main_bss_80137A40;
