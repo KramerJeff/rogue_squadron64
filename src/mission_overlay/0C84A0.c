@@ -6,7 +6,25 @@
 #include "mission_overlay/0C84A0.h"
 #include "mission_overlay/0EDD50.h"
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C84A0", calculateDatItemDistanceToPlayer);
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+f32 calculateDatItemDistanceToPlayer(u8 *arg0) {
+    f32 d[3];
+    f32 *a;
+    f32 *b;
+    u8 *item;
+
+    item = getLevelDatItemByName((char *)arg0);
+    if (item != NULL && *(u16 *)(item + 6) != 0xFFFF) {
+        a = getNpcContextField8(*(u16 *)(item + 6));
+        b = getNpcContextField8(getPlayerField2(0));
+        d[0] = a[0] - b[0];
+        d[1] = a[1] - b[1];
+        d[2] = a[2] - b[2];
+        return sqrtfAsm(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    }
+    return 1e7f;
+}
 
 f32 getScaledPlayerCraftSpeed(void) {
     return getCraftRecordByIdx(0)[1] * 4.0f;
