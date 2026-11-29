@@ -3,7 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-void audioSeqMallocZero(void*);
+void *audioSeqMallocZero(u32);
 u16  inlinedRand(void);
 s16  lookupSineFromAngleTable(s32);
 void tickMusyXIfActive(void);

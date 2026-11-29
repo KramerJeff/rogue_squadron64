@@ -78,8 +78,8 @@ u32 data_pad_84830[] ={
     0x46001386,
 };
 
-void audioSeqMallocZero(void *arg0) {
-    rs_malloc(arg0, 0U);
+void *audioSeqMallocZero(u32 size) {
+    return rs_malloc(size, 0U);
 }
 
 void audioSeqFree(void *arg0) {
@@ -2150,40 +2150,34 @@ static inline void jumpToMacroTable(struct UnkSynthVoice *arg0, u8 *arg1, u32 wo
     }
 }
 
-static inline void gosubIfLevelAtLeast(struct UnkSynthVoice *arg0, u8 *arg1, u16 level) {
-    u32 word = *(u32 *)arg1;
+// One 8-byte sound macro step, read as two words: para[0] holds the target macro id in its top halfword and
+// the comparison level in byte 2; the low halfword of para[1] is the step index inside the target macro.
+typedef struct MacroStep {
+    u32 para[2];
+} MacroStep;
 
-    if (level >= arg1[2]) {
-        jumpToMacroTable(arg0, arg1, word);
+// Jump to step (u16)para[1] of macro para[0] >> 16, if that macro is loaded.
+static inline void macroGotoStep(struct UnkSynthVoice *voice, MacroStep *step) {
+    MacroStep *macro;
+
+    if ((macro = (MacroStep *)factor5BucketedTableLookupValue((u16)(step->para[0] >> 16))) != NULL) {
+        voice->unk00 = (s32)macro;
+        voice->unk04 = (s32)(macro + (u16)step->para[1]);
     }
 }
 
-s32 soundMacroOpGosubLoopCounterFiftyFour(struct UnkSynthVoice *arg0, u8 *arg1) {
-    s32 pad[2];
-
-    // Permuter fake match: the duplicated branch is what puts arg0/arg1 in s0/s1.
-    if (arg0) {
-        gosubIfLevelAtLeast(arg0, arg1, arg0->unk54);
-        return 0;
-        do { } while (0);
-    } else {
-        gosubIfLevelAtLeast(arg0, arg1, arg0->unk54);
-        return 0;
+s32 soundMacroOpGosubLoopCounterFiftyFour(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->unk54 >= (u8)(step->para[0] >> 8)) {
+        macroGotoStep(voice, step);
     }
+    return 0;
 }
 
-s32 soundMacroOpGosubLoopCounterThirty(struct UnkSynthVoice *arg0, u8 *arg1) {
-    s32 pad[2];
-
-    // Permuter fake match, as in soundMacroOpGosubLoopCounterFiftyFour.
-    if (arg0) {
-        gosubIfLevelAtLeast(arg0, arg1, arg0->unk30);
-        return 0;
-        do { } while (0);
-    } else {
-        gosubIfLevelAtLeast(arg0, arg1, arg0->unk30);
-        return 0;
+s32 soundMacroOpGosubLoopCounterThirty(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->unk30 >= (u8)(step->para[0] >> 8)) {
+        macroGotoStep(voice, step);
     }
+    return 0;
 }
 
 s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
@@ -2201,25 +2195,14 @@ s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", soundMacroOpGosubRandomLoop);
-
-#if 0
-// NON_MATCHING: score 17 - regalloc: voice/cmd args land in s1/s0 (target s0/s1), word load scheduled later
-s32 soundMacroOpGosubRandomLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
-    s32 pad[2];
-    u32 word;
-
-    if (arg0->unk4E != 0xFF) {
-        u8 level = inlinedRand();
-
-        word = *(u32 *)arg1;
-        if (level >= arg1[2]) {
-            jumpToMacroTable(arg0, arg1, word);
+s32 soundMacroOpGosubRandomLoop(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->unk4E != 0xFF) {
+        if ((inlinedRand() & 0xFF) >= (u8)(step->para[0] >> 8)) {
+            macroGotoStep(voice, step);
         }
     }
     return 0;
 }
-#endif
 
 s32 soundMacroOpGosub(struct UnkSynthVoice *arg0, u16 *arg1) {
     u8 *table = factor5BucketedTableLookupValue(arg1[0]);
