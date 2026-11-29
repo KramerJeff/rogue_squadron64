@@ -133,11 +133,8 @@ The matching tricks that have worked here (register allocation, scheduling, inli
 `docs/depth_pass/WORKER_BRIEF.md`. Read them before a long matching session. The depth hand-off also lists what is
 known *not* to work.
 
-## Coordination: two machines and agent workers
+## Coordination: agent workers
 
-- **`IN_PROGRESS.md` reserves files for another machine.** Check its table before touching any source file, and
-  add a row before starting long work on one. Remove the row (and any "Machine B has taken every other file"
-  paragraph) when the work is done.
 - Large matching passes are run by an orchestrating session that hands one file to each worker agent. The
   procedure, prompt templates, queue and costs are in `docs/breadth_pass/HANDOFF.md` and
   `docs/depth_pass/HANDOFF.md`. Their "where things stand" numbers are a snapshot from 2026-11-28; get live counts

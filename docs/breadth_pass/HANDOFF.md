@@ -21,8 +21,7 @@ comes back and commits it. Workers read only [WORKER_BRIEF.md](WORKER_BRIEF.md);
 
 One worker per source file (small files a few per worker), never two writers on one file. The loop:
 
-1. Pick the next file(s) from the queue below. Check `IN_PROGRESS.md` first: files in its table belong to another
-   machine and are off limits.
+1. Pick the next file(s) from the queue below.
 2. Start an Opus agent with the prompt template below. Run a few at a time (see "Cost").
 3. When a worker reports, verify its file yourself, then commit only that file and its report:
    ```
@@ -187,14 +186,9 @@ Give the worker the function names; tell it to read the existing report first an
 
 ### 3. Not in the queue
 
-- Reserved by Machine A in `IN_PROGRESS.md` (110 functions): `src/menu_overlay/11B970.c`, `src/main/4D900.c`,
-  `src/mission_overlay/0D8450.c`, `src/main/47220.c`. Its permuter window ended on 2026-11-28 around 12:40 AM EST,
-  but its results are not in this checkout. Leave them until its rows are removed.
 - Only very large functions or exhausted drafts left: `src/main/1EE30.c`, `src/menu_overlay/jfif_handling.c`,
   `src/mission_overlay/0CC9A0.c`, `src/mission_overlay/0FFB10.c`, and the files in the table of
   `tools/match_queue.py` whose remaining functions are all over 400 instructions.
-- `IN_PROGRESS.md` carries a paragraph saying Machine B has taken every other file. Machine A only sees it once this
-  branch is pushed. Remove the paragraph when the pass ends.
 
 ## Orchestrator fixes waiting for a drained pool
 
