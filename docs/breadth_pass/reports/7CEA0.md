@@ -154,3 +154,56 @@ always copies it to `s->unk9C`): not a bug in effect. `unk9C` is read only in me
 `D_main_bss_80130B39 != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
 and clears it at 0x800A6568 after `freeCutsceneResources`; `runIdleFramesAndLoadSaveData` also clears it. It does
 not change while a vortex exists. No code change; a comment above the function records this. Object match.
+
+## Depth pass 2 (2026-11-29)
+
+Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 20 functions in C.
+
+### spawnDatDrivenAudioVisualEmitters - MATCHED (score 15 -> 0)
+Each tag branch has its own `slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2, ...)` call (five
+copies), followed by one shared `if (slot != 0xFFFF)` block. Cross-jumping merges the five calls afterwards (that is
+why the "tpt" branch stores separately and jumps past the shared stores). The five copies of the handler address in
+the loop are what make loop.c hoist its `%hi` into s3, and `&av` into s2, so the `pav` pointer trick is no longer
+needed. Putting the `slot != 0xFFFF` test inside each branch too hoists `0xFFFF` as well (one register too many).
+The `do { } while (0)` around the `av.unk34` store is still required (without it: score 6).
+
+### npcQuatOrientedMultiPhaseUpdate - MATCHED (score 26 -> 0)
+The same idea: every branch writes its quaternion rotate / struct copy tail out in full (`rotateVec3ByQuat(q, ...)`
+in the slerp branch, `rotateVec3ByQuat(arg0->unk70, ...)` in the other branch and in case 1, and in case 3/4 the
+final copy plus `orthonormalizeFrame(arg0)` inside both branches). Cross-jumping merges the tails later. With one
+shared tail through a `p` pointer, p is a global pseudo and the join block's local `&tmp` takes s0 first, which was
+the s0/s1 swap. Duplicated tails make both pointers block-local, so local-alloc gives the quat pointer s0 and `&tmp`
+s1. Putting orthonormalizeFrame in both case-3/4 branches also fixed the `move a0,s2` / `sw t0,24(a0)` copy before
+the call (reload_cse sees a0 = arg0). `p` is gone. Tried first, without effect: an inline rotate helper (with its own
+tmp the frame grows by 16; with a `&tmp` argument the address becomes a constant), a `t = &tmp` pointer per case
+(score 89), `p = arg0->unk80` reused for the quat-from-axis call (27).
+
+### spawnWorldDevastatorVacuumDebris - improved, score 107 -> 4
+Store-order fixes, all in the template block (between the volatile abs.s and the spawn call):
+- `b = (fabsfAsm(...) + 0.5f) * 0.3f;` as one expression (107 -> ~83). With `b *= 0.3f`, b is one pseudo set
+  twice, which put 64.0 and 0.5 in f24/f22 swapped and the 0.3 multiply late.
+- Burst 1 stores `tmpl.unk60 = twoPointPositionedNpcHandler` last, after unk7C (-> 77). The target loads the handler
+  address in the spawn call's delay slot.
+- Burst 1: `tmpl.unk6C = 1;` before `tmpl.unk68 = D_main_bss_80130C04;` (-> 33 together with the next point).
+- Burst 2: `tmpl.unk64 = ...` between unk58 and unk5C (this came from permuter run 2; the same move in burst 1 is
+  worse) -> 4.
+- Left (score 4, burst 2 only): the target loads the constant 1 for unk6C into v1 above the abs.s and stores it
+  before the unk68 store. Mine loads it into v0 after the unk68 store. Sweeping burst 2's `tmpl.unk6C = 1` across
+  every position from the rand to the call gives 4 at best (6 before unk10, 20 before unk68). A third 900 s permuter
+  run from the score-4 version found nothing better than its base.
+- Notes: rodata literal order follows final instruction order (SN emits li.s and the assembler builds the pool), so
+  a literal mismatch is a symptom of scheduling. The volatile abs.s blocks memory ops but not register-only insns.
+  Permuter candidates that reuse the C08/C04 value across the calls, or copy unk6C between the bursts, are not
+  legitimate and were not used.
+
+### npcSpawnInitTimedEffect - unchanged, score 3
+Same a2/s1 copy-direction difference. Reasoning, from the cse/lreg dumps: the target needs a short-lived pseudo for
+ctx->unk34 that dies at the a2 argument (local-alloc ties it to a2) plus a separate long-lived copy. Any copy written in
+C goes into cse's equivalence class and is merged, because the whole function is one cse block. Tried as well: a
+comma-expression copy inside the argument, and an artificial block split (`if (one)`) after the call. Neither changes
+the register choice.
+
+### For the orchestrator
+- Reusable trick (both matches here): when the target has a cross-jumped tail, or a loop invariant hoisted only
+  partly, write the shared code out in every branch. Cross-jumping merges it back, and the duplicates change
+  loop.c's movable savings and which pseudos are block-local for local-alloc.
