@@ -20,6 +20,7 @@ static struct hud_struct D_mission_overlay_8010CA30[2];
 
 // Interim Data externs
 extern char *D_mission_overlay_8010B424[];
+extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0FCA20", D_mission_overlay_800A90B0);
 
@@ -41,98 +42,95 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0FCA20", D_mission_overlay_800A
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0FCA20", D_mission_overlay_800A9124);
 
-#if 0
-// https://decomp.me/scratch/60pp0
+/* All ten crosshair ui_elements of a hud_struct (0x028..0x207), viewed as one array. */
+struct HudUiElementView {
+    u8 unk00[0x28];
+    struct ui_element elements[10];
+};
+
 u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
-    u32 var_s1;
-    struct hud_struct *temp_s0;
-    struct ui_element *temp_a1;
+    u32 i;
+    struct hud_struct *hud;
 
-    temp_s0 = &D_mission_overlay_8010CA30[arg0];
-    temp_s0->secondaryWeapon = arg1;
-    temp_s0->secondaryWeaponCount = arg2;
-    temp_s0->secondaryWeaponReset = arg2;
-    temp_s0->secondaryWeaponIsAdvanced = arg3;
-    temp_s0->crosshairOnOff = (gGameSettings.unlockAndSettingsFlags[0] >> 7) & 1;
-    temp_s0->unknown006 = (D_mission_overlay_8010CA1C >> 0xA) & 1;
+    hud = &D_mission_overlay_8010CA30[arg0];
+    hud->secondaryWeapon = arg1;
+    hud->secondaryWeaponCount = arg2;
+    hud->secondaryWeaponReset = arg2;
+    hud->secondaryWeaponIsAdvanced = arg3;
+    hud->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
+    hud->unknown006 = (D_mission_overlay_8010CA1C >> 0xA) & 1;
 
-    for (var_s1 = 0; var_s1 < 10; var_s1++) {
-        temp_s0->texture_ids[var_s1] = loadAndRelocateAsset(D_mission_overlay_8010B424[var_s1], 0, 0x2000);
+    for (i = 0; i < 10; i++) {
+        hud->texture_ids[i] = loadAndRelocateAsset(D_mission_overlay_8010B424[i], 0, 0x2000);
     }
 
-    temp_s0->outerCrosshairRingElement.texture_count = 1;
-    temp_s0->outerCrosshairRingElement.unknown0A = 1;
-    temp_s0->outerCrosshairRingElement.flags = 3;
-    temp_s0->outerCrosshairRingElement.zero = 0.0f;
-    temp_s0->outerCrosshairRingElement.texture_id_pointer = &temp_s0->texture_ids[0];
+    hud->outerCrosshairRingElement.texture_count = 1;
+    hud->outerCrosshairRingElement.unknown0A = 1;
+    hud->outerCrosshairRingElement.flags = 3;
+    hud->outerCrosshairRingElement.zero = 0.0f;
+    hud->outerCrosshairRingElement.texture_id_pointer = &hud->texture_ids[0];
 
-    temp_s0->innerCrosshairRingElement = temp_s0->outerCrosshairRingElement;
-    temp_s0->innerCrosshairRingElement.texture_id_pointer = &temp_s0->texture_ids[1];
+    hud->innerCrosshairRingElement = hud->outerCrosshairRingElement;
+    hud->innerCrosshairRingElement.texture_id_pointer = &hud->texture_ids[1];
 
-    temp_s0->seekerCrosshairRing1Element = temp_s0->outerCrosshairRingElement;
-    temp_s0->seekerCrosshairRing1Element.texture_id_pointer = &temp_s0->texture_ids[8];
-    temp_s0->seekerCrosshairRing1Element.rgba.r = 0xFF;
-    temp_s0->seekerCrosshairRing1Element.rgba.g = 0xD2;
-    temp_s0->seekerCrosshairRing1Element.rgba.b = 0;
+    hud->seekerCrosshairRing1Element = hud->outerCrosshairRingElement;
+    hud->seekerCrosshairRing1Element.texture_id_pointer = &hud->texture_ids[8];
+    hud->seekerCrosshairRing1Element.rgba.r = 0xFF;
+    hud->seekerCrosshairRing1Element.rgba.g = 0xD2;
+    hud->seekerCrosshairRing1Element.rgba.b = 0;
 
-    temp_s0->seekerCrosshairRing2Element = temp_s0->seekerCrosshairRing1Element;
-    temp_s0->seekerCrosshairRing2Element.texture_id_pointer = &temp_s0->texture_ids[9];
+    hud->seekerCrosshairRing2Element = hud->seekerCrosshairRing1Element;
+    hud->seekerCrosshairRing2Element.texture_id_pointer = &hud->texture_ids[9];
 
-    temp_s0->bombCrosshairRingElement.texture_count = 1;
-    temp_s0->bombCrosshairRingElement.unknown0A = 1;
-    temp_s0->bombCrosshairRingElement.flags = 3;
-    temp_s0->bombCrosshairRingElement.zero = 0.0f;
-    temp_s0->bombCrosshairRingElement.rgba.r = 0xFF;
-    temp_s0->bombCrosshairRingElement.rgba.g = 0xD2;
-    temp_s0->bombCrosshairRingElement.rgba.b = 0;
-    temp_s0->bombCrosshairRingElement.texture_id_pointer = &temp_s0->texture_ids[2];
+    hud->bombCrosshairRingElement.texture_count = 1;
+    hud->bombCrosshairRingElement.unknown0A = 1;
+    hud->bombCrosshairRingElement.flags = 3;
+    hud->bombCrosshairRingElement.rgba.r = 0xFF;
+    hud->bombCrosshairRingElement.rgba.g = 0xD2;
+    hud->bombCrosshairRingElement.zero = 0.0f;
+    hud->bombCrosshairRingElement.rgba.b = 0;
+    hud->bombCrosshairRingElement.texture_id_pointer = &hud->texture_ids[2];
 
-    // There's a mismatch around the accessing of `hud_elements` here.
-    // What currently written is functionally equivalent, but the exact offsets
-    // chosen by the compiler for various pointer accesses are different.
-    for (var_s1 = 0; var_s1 < 5; var_s1++) {
-        temp_a1 = &temp_s0->hud_elements[var_s1];
-        temp_a1->texture_count = 1;
-        temp_a1->unknown0A = 1;
-        temp_a1->zero = 0.0f;
-        temp_a1->flags = 3;
-        temp_a1->rgba.r = 0xFF;
-        temp_a1->rgba.g = 0;
-        temp_a1->rgba.b = 0;
-        temp_a1->rgba.a = 0xBE;
-        temp_a1->texture_id_pointer = &temp_s0->texture_ids[3 + var_s1];
+    /* elements[i + 3] is hud_elements[i]; indexing from 0x28 gives the target's address arithmetic. */
+    for (i = 0; i < 5; i++) {
+        ((struct HudUiElementView *)hud)->elements[i + 3].texture_count = 1;
+        ((struct HudUiElementView *)hud)->elements[i + 3].unknown0A = 1;
+        ((struct HudUiElementView *)hud)->elements[i + 3].zero = 0.0f;
+        ((struct HudUiElementView *)hud)->elements[i + 3].flags = 3;
+        ((struct HudUiElementView *)hud)->elements[i + 3].rgba.r = 0xFF;
+        ((struct HudUiElementView *)hud)->elements[i + 3].rgba.g = 0;
+        ((struct HudUiElementView *)hud)->elements[i + 3].rgba.b = 0;
+        ((struct HudUiElementView *)hud)->elements[i + 3].rgba.a = 0xBE;
+        ((struct HudUiElementView *)hud)->elements[i + 3].texture_id_pointer = &hud->texture_ids[i + 3];
     }
 
-    switch (temp_s0->secondaryWeapon) {
+    switch (hud->secondaryWeapon) {
         case SECONDARY_WEAPON_SEEKER_MISSILES:
         case SECONDARY_WEAPON_SEEKER_TORPEDOS:
-            temp_s0->secondaryWeaponState = 0;
-            temp_s0->unk210 = 0;
-            temp_s0->unk211 = 0;
+            hud->secondaryWeaponState = 0;
+            hud->unk210 = 0;
+            hud->unk211 = 0;
             break;
         case SECONDARY_WEAPON_ION_CANNON:
         case SECONDARY_WEAPON_MISSLES:
         case SECONDARY_WEAPON_BOMBS:
         case SECONDARY_WEAPON_PROTON_TORPEDOS:
-            temp_s0->secondaryWeaponState = 0;
+            hud->secondaryWeaponState = 0;
             break;
     }
 
     if ((getPlayerVehicleId(0) == CRAFT_XWING) && !(isWeaponSlotReady(0))) {
-        temp_s0->alpha_scaling = 0.0f;
+        hud->alpha_scaling = 0.0f;
     } else {
-        temp_s0->alpha_scaling = 1.0f;
+        hud->alpha_scaling = 1.0f;
     }
 
-    for (var_s1 = 0; var_s1 < 2; var_s1++) {
-        D_mission_overlay_8010CA30[var_s1].unk274 = 0;
+    for (i = 0; i < 2; i++) {
+        D_mission_overlay_8010CA30[i].unk274 = 0;
     }
 
-    return temp_s0->secondaryWeapon;
+    return hud->secondaryWeapon;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", configurePlayerSecondaryWeaponHud);
-#endif
 
 void resetHudInstancesAndUnbindNpcs(void) {
     u8 var_s1;
@@ -175,7 +173,60 @@ void resetHudInstancesAndUnbindNpcs(void) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", findNearestTargetableNpcInRange);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", projectForwardTerrainImpactPoint);
+struct HudVec3 {
+    f32 x, y, z;
+};
+
+/* Sizes of the two result buffers are taken from the stack layout; only the first three words are used here. */
+struct HudTerrainHit {
+    struct HudVec3 pos;
+    u8 unk0C[0x1C];
+};
+
+struct HudModelPoint {
+    struct HudVec3 pos;
+    u8 unk0C[0x24];
+};
+
+struct D_main_bss_801394E8_type;
+extern u8 D_main_bss_80138058[];
+s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *, char *, s32, f32 *, Mat4x3, s32);
+s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
+
+s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_main_bss_801394E8_type *model) {
+    struct HudTerrainHit hit;
+    struct HudVec3 pos;
+    struct HudVec3 next;
+    struct HudVec3 dir;
+    struct HudVec3 delta;
+    Mat4x3 rot;
+    struct HudModelPoint base;
+    f32 t;
+
+    lookupHmtTextureByName(model, "a", 0, &base.pos.x, rot, 0);
+    pos = base.pos;
+    dir.x = mtx[3] * 4.0f + mtx[9];
+    dir.y = mtx[4] * 4.0f + mtx[10] + 2.0f;
+    t = 0.0f;
+    dir.z = mtx[5] * 4.0f + mtx[11];
+    do {
+        next.x = pos.x + dir.x * 0.1f;
+        next.y = pos.y + dir.y * 0.1f;
+        next.z = pos.z + dir.z * 0.1f;
+        dir.y += 1.2f;
+        delta.x = next.x - pos.x;
+        delta.y = next.y - pos.y;
+        delta.z = next.z - pos.z;
+        if (!sampleTerrainAtNpcPosition(&pos.x, &delta.x, D_main_bss_80138058, &hit)) {
+            t += 0.1f;
+            pos = next;
+        } else {
+            *out = hit.pos;
+            return 1;
+        }
+    } while (t < 5.0f);
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", tickHudInstanceTargetingAndSpawns);
 
