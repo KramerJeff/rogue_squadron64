@@ -67,13 +67,65 @@ void flushStreamedVoiceBuffers(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", startStreamedSampleVoice);
+struct UnkStreamedSample {
+    u32 unk00;
+    u16 *unk04;
+    s32 unk08;
+    u32 unk0C;
+    s32 unk10;
+    u32 unk14;
+    u8 unk18;
+};
+
+extern s32 D_main_bss_801440C0;
+s32 stopVoiceByKey(u8);
+void musyxInitVoiceFromSample(u8, void *, s32);
+void musyxSetVoicePitchBend(s32, u16);
+void setVoiceModulationParams(s32, s32, s32, s32, s32);
+void musyxTriggerVoiceAttack(s32);
+
+/* One view per symbol: the target reaches these D_main_bss_80152A20 fields through separate symbols. */
+extern struct { u8 (*v)(u16 *, u32, u16 *, u32, s32); u8 pad[0x14]; } D_main_bss_80152A24[];
+extern struct { u16 *v; u8 pad[0x14]; } D_main_bss_80152A28[];
+extern struct { u32 v; u8 pad[0x14]; } D_main_bss_80152A2C[];
+extern struct { u32 v; u8 pad[0x14]; } D_main_bss_80152A30[];
+extern struct { s32 v; u8 pad[0x14]; } D_main_bss_80152A34[];
+
+s32 startStreamedSampleVoice(u8 key, u16 *buf, u32 len, u32 rate, u8 arg4, u8 arg5, u8 arg6, u8 arg7, u8 (*fn)(u16 *, u32, u16 *, u32, s32), s32 arg9) {
+    struct UnkStreamedSample sample;
+    s32 voice;
+
+    if (gMusyXActiveFlag != 0) {
+        factor5MutexAcquire();
+        voice = stopVoiceByKey(key);
+        if (voice != -1) {
+            D_main_bss_80152A28[voice].v = buf;
+            D_main_bss_80152A2C[voice].v = len;
+            D_main_bss_80152A24[voice].v = fn;
+            D_main_bss_80152A20[voice].unk00 = 1;
+            D_main_bss_80152A30[voice].v = 0;
+            D_main_bss_80152A34[voice].v = arg9;
+            sample.unk00 = rate | 0x400000;
+            sample.unk04 = buf;
+            sample.unk08 = 0;
+            sample.unk0C = len;
+            sample.unk10 = 0;
+            sample.unk14 = len;
+            sample.unk18 = 0;
+            ((void (*)(s32, void *, s32))musyxInitVoiceFromSample)(voice, &sample, 1);
+            musyxSetVoicePitchBend(voice, (u32)((f32)rate / (f32)D_main_bss_801440C0 * 4096.0f));
+            setVoiceModulationParams(voice, arg4 << 16, arg5 << 16, arg6 << 16, arg7 << 16);
+            musyxTriggerVoiceAttack(voice);
+        }
+        factor5MutexRelease();
+        return voice;
+    }
+    return -1;
+}
 
 s32 streamSampleCountToByteSize(s32 arg0) {
     return (arg0 + 4) * 2;
 }
-
-void setVoiceModulationParams(s32, s32, s32, s32, s32);
 
 void setVoiceVolumePanLocked(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u8 arg4) {
     if ((gMusyXActiveFlag != 0) & (arg0 != -1)) {
@@ -119,18 +171,35 @@ struct Unk3DAudioNode {
     f32 unk40;
 };
 
-extern f32 D_main_8003DE90;
-extern f32 D_main_8003DE98;
-extern f32 D_main_8003DEA0;
-extern f32 D_main_8003DEA4;
-extern f32 D_main_8003DEAC;
-extern f32 D_main_8003DEB0;
-extern f32 D_main_8003DEB8;
 s32 spreadVoiceKeyTransposeAcrossChain(u32, u16);
 s32 spreadVoiceByteParamAcrossChain(u32, u8);
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", applyVoice3DMixParams);
+static inline u8 clampMixByte(u8 value) {
+    if (value > 0x7F) {
+        return 0x7F;
+    }
+    return value;
+}
 
+static inline u16 clampMixPitch(u32 value) {
+    if (value > 0x3FFF) {
+        return 0x3FFF;
+    }
+    return value;
+}
+
+void applyVoice3DMixParams(struct Unk3DAudioNode *node, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler) {
+    s32 voice = node->unk34;
+
+    if (node->unk8 & 0x100000) {
+        spreadVoiceByteParamAcrossChain(voice, clampMixByte(node->unk40 * vol * 127.0f));
+    } else {
+        spreadVoiceByteParamAcrossChain(voice, clampMixByte(vol * 127.0f));
+    }
+    setVoiceParamByHandle(voice, clampMixByte((1.0f + xPan) * 64.0f));
+    applyVoiceCmdByHandle(voice, clampMixByte((1.0f - zPan) * 64.0f));
+    spreadVoiceKeyTransposeAcrossChain(voice, clampMixPitch(doppler * 8192.0f));
+}
 
 struct Unk3DVec {
     f32 x;
@@ -261,7 +330,59 @@ __asm__(".section .rodata\n"
         ".word 0x42FE0000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", play3DSoundEventVariant);
+s32 play3DSoundEventVariant(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, struct Unk3DVecCopy *arg2, f32 arg3, f32 arg4, s32 arg5, u16 arg6, u16 arg7, u8 arg8, u8 arg9) {
+    struct Unk3DAudioNode *node;
+    f32 mix[5];
+    f32 gain1;
+    f32 gain2;
+    s32 key;
+    s32 group;
+
+    if (gMusyXActiveFlag != 0) {
+        /* Two copies on purpose: a single key = arg7 adds an andi that the target does not have. */
+        group = arg7;
+        key = group;
+        factor5MutexAcquire();
+        node = arg0;
+        if (node == NULL) {
+            node = &D_main_bss_80152D20;
+        }
+        gain1 = arg8 / 127.0f;
+        gain2 = arg9 / 127.0f;
+        node->unk8 = arg5;
+        node->pos = *arg1;
+        node->vel = *arg2;
+        node->unk24 = arg3;
+        node->unk3C = arg6;
+        node->unk30 = arg4;
+        node->unk38 = key;
+        node->unk28 = gain1;
+        node->unk2C = gain2;
+        if (arg0 == NULL) {
+            compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+            if (mix[0] != 0.0f) {
+                node->unk34 = ((s32 (*)(u16, u8, u8))bsearchFactor5TableByU16Key)(node->unk3C, 0x7F, 0x40);
+                if (node->unk34 != -1) {
+                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                    factor5MutexRelease();
+                    return node->unk34;
+                }
+            }
+        } else {
+            node->next = D_main_bss_80153414;
+            if (D_main_bss_80153414 != NULL) {
+                D_main_bss_80153414->prev = node;
+            }
+            node->unk34 = -1;
+            node->prev = NULL;
+            D_main_bss_80153414 = node;
+            node->unk3E = 0;
+            node->unk8 |= 0x30000;
+        }
+        factor5MutexRelease();
+    }
+    return -1;
+}
 
 s32 factor5RemoveListNode(struct factor5_list_node *node) {
     struct Unk3DAudioNode *arg0 = (struct Unk3DAudioNode *)node;
