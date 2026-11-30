@@ -129,7 +129,7 @@ void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
 INCLUDE_ASM("asm/nonmatchings/main/544B0", dispatchOverlaySetupByParentAssetName);
 
 #if 0
-// NON_MATCHING: score 7 - only s1/s2 swapped: target keeps the loop counter i in s2 and the 2*i walker for the 0x24 shorts in s1, mine the reverse (tried s16/u8/u32 i, pointer walkers, loop shapes, moving the store)
+// NON_MATCHING: score 7 - only s1/s2 swapped: target keeps the loop counter i in s2 and the 2*i walker for the 0x24 shorts in s1, mine the reverse (tried s16/u8/u32 i, pointer walkers, loop shapes, moving the store). The permuter matched only by reading i uninitialised in the koelsch branch (UB, not accepted); initialising i, or testing self/unused/model/name instead, stays at 7
 void *findModelChildNodeByName(void *, char *);
 void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 extern u16 D_main_bss_80137C70;

@@ -502,8 +502,8 @@ void flashMissionAlertObjectsAndPrint(void) {
         }
     }
     if (D_main_bss_80130B4C & 0x04000000) {
-        sprintf(D_main_bss_80138840, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.unk250[9],
-                gPlayers[0].inner.unk250[10], gPlayers[0].inner.unk250[11]);
+        sprintf(D_main_bss_80138840, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.unk250.m[3][0],
+                gPlayers[0].inner.unk250.m[3][1], gPlayers[0].inner.unk250.m[3][2]);
     }
 }
 

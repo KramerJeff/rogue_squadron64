@@ -97,7 +97,7 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AB2D0", parseDatEventTriggers);
 
 #if 0
-// NON_MATCHING: score 54 - instructions identical; obj/list pointer registers are swapped (target keeps the object in s1, the list cursor in s0). parseDatSpawnPositions is called with a second argument (D_main_bss_80137CE4) that the header omits, hence the cast.
+// NON_MATCHING: score 54 - instructions identical; obj/list pointer registers are swapped (target keeps the object in s1, the list cursor in s0).
 typedef struct DatItem {
     u8 pad0[0x34];
     u16 list[11];
@@ -151,7 +151,7 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
                 s0 = NULL;
                 break;
             }
-            if (s0 != NULL && ((s32 (*)(u8 *, s32))parseDatSpawnPositions)(obj, D_main_bss_80137CE4) == 1) {
+            if (s0 != NULL && parseDatSpawnPositions(obj, D_main_bss_80137CE4) == 1) {
                 s3 = *(u16 *)(obj + 4);
                 if (s2 != 0) {
                     s3 |= 0x4000;

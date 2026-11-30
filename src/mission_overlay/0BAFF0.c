@@ -27,13 +27,13 @@ typedef struct {
     f32 one;                /* 0x04 */
     struct meshdef0 *slot[4]; /* 0x08 */
     struct meshdef0 *mat[4]; /* 0x18 */
-    u16 unk28;              /* 0x28 */
-    u16 unk2A;              /* 0x2A */
-    Mat4x3 m0;              /* 0x2C */
-    Mat4x3 m1;              /* 0x5C */
-    Vec3f v0;               /* 0x8C */
-    Vec3f v1;               /* 0x98 */
-    f32 clr[8];             /* 0xA4 */
+    u16 unk28[2];           /* 0x28 */
+    Mat4x3 m[2];            /* 0x2C */
+    Vec3f v[2];             /* 0x8C */
+    f32 aimYaw[2];          /* 0xA4 */
+    f32 yaw[2];             /* 0xAC */
+    f32 aimPitch[2];        /* 0xB4 */
+    f32 pitch[2];           /* 0xBC */
 } FalconState;
 
 typedef struct {
@@ -47,11 +47,8 @@ typedef struct {
 u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 void clearVec4QuadStruct(Mat4x3);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
+void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconInit);
-
-#if 0
-// NON_MATCHING: score 32 - same 140 insns; the target loads the 1.0f (state->one), 20.0f, 5.0f and 0.5f constants next to their stores instead of hoisting them with the others, so rodata order and float registers differ
 extern s32 D_main_bss_80130B58;
 
 void playerFalconInit(FalconState *state, s32 player, s32 flags) {
@@ -71,7 +68,6 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     p->unk0CC[7] = 3.0f;
     p->unk0CC[8] = 3.0f;
     state->one = 1.0f;
-    p->unk0CC[27] = 20.0f;
     p->unk0CC[9] = 0.0625f;
     p->unk0CC[10] = 0.03125f;
     p->unk0CC[11] = 1.3f;
@@ -90,6 +86,9 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     p->unk0CC[29] = 10.0f;
     p->unk0CC[30] = 60.0f;
     p->unk0CC[31] = 10.0f;
+    /* needed to match: the store order sets each constant's live length, which decides the float registers
+       and which four (1.0, 20, 5, 0.5) lose theirs and get reloaded into $f8 next to their stores */
+    p->unk0CC[27] = 20.0f;
     p->unk0CC[34] = 40.0f;
     *(u32 *)&p->unk0CC[20] = 0;
     p->unk0CC[23] = 0.1f;
@@ -107,9 +106,80 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] = 0;
     bindFalconSubmodelMaterials(p, state);
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", computeFalconFlightTransform);
+extern struct {
+    u8 pad[0x2A0];
+} D_main_bss_8013800C[];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+
+void computeFalconFlightTransform(FalconState *, f32);
+
+void computeFalconFlightTransform(FalconState *state, f32 dt) {
+    struct inner_player_struct *p;
+    f32 speed;
+    f32 tmp;
+    f32 k;
+    f32 thr;
+
+    p = &gPlayers[state->player].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        speed = p->unk0CC[8];
+        k = 0.65625f;
+        if ((D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.brakes1) && !(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust)) {
+            k = 0.0f;
+            speed -= 0.09375f;
+        }
+        tmp = state->one * 2.25f;
+        if (speed < tmp) {
+            speed = tmp;
+        }
+        speed = speed + D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] * 0.1875f;
+        thr = D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)];
+        if (k < thr) {
+            k = thr;
+        }
+        if (D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust) {
+            if (getCraftAnimationSlotFlag(0) == 0) {
+                setCraftAnimationSlotParams(0, 1, 0.0f);
+            }
+        } else if (getCraftAnimationSlotFlag(0) == 1) {
+            if (getCraftAnimationSlotValue(0) == 0.0f) {
+                setCraftAnimationSlotParams(0, 1, 0.5f);
+            }
+        }
+        if (!(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.brakes1) && !(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+            tmp = state->one * 3.0f;
+            speed += 0.09375f;
+            if (tmp < speed) {
+                speed = tmp;
+            }
+        }
+        /* needed to match: both temporaries are set more than once, so sched1 keeps the loads in source
+           order (one, then 5.625), and the product shares the constant's register */
+        thr = state->one;
+        tmp = 5.625f;
+        tmp *= thr;
+        if (tmp < speed) {
+            speed = tmp;
+        }
+        p->unk0CC[8] = speed;
+        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
+            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
+            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        state->one = 1.0f;
+    }
+    updatePlayerCraftPhysics(p, dt);
+    k = 0.65625f;
+    computeBootConfigScaledVec4(state->player, k, k, &D_main_bss_8013800C[state->player], (p->unk0CC[7] - state->one * 2.25f) / (state->one * 3.375f) + 1.0f, dt);
+}
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A5E00);
 
@@ -141,7 +211,7 @@ void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
 
 
 static inline void foldMaterialChain(struct inner_player_struct *p, struct meshdef0 *mat, f32 (*m)[3]) {
-    struct meshdef0 *end = (struct meshdef0 *)((u8 *)p->object + 0xC);
+    struct meshdef0 *end = (struct meshdef0 *)p->object->meshdef0;
     struct meshdef0 *n = mat;
     FalconMat tmp;
 
@@ -160,41 +230,163 @@ void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) 
     s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_tr_2", (s32 *)&s->slot[2]);
     s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_2", (s32 *)&s->slot[3]);
 
-    foldMaterialChain(p, s->mat[0], s->m0);
-    foldMaterialChain(p, s->mat[2], s->m1);
+    foldMaterialChain(p, s->mat[0], s->m[0]);
+    foldMaterialChain(p, s->mat[2], s->m[1]);
 
     if (s->slot[0]->flags & 1) {
-        *(FalconVec *)s->v0 = *(FalconVec *)s->slot[0]->somevector0;
+        *(FalconVec *)s->v[0] = *(FalconVec *)s->slot[0]->somevector0;
     } else {
         zero = 0.0f;
-        s->v0[2] = zero;
-        s->v0[1] = zero;
-        s->v0[0] = zero;
+        s->v[0][2] = zero;
+        s->v[0][1] = zero;
+        s->v[0][0] = zero;
     }
     if (s->slot[2]->flags & 1) {
-        *(FalconVec *)s->v1 = *(FalconVec *)s->slot[2]->somevector0;
+        *(FalconVec *)s->v[1] = *(FalconVec *)s->slot[2]->somevector0;
     } else {
         zero = 0.0f;
-        s->v1[2] = zero;
-        s->v1[1] = zero;
-        s->v1[0] = zero;
+        s->v[1][2] = zero;
+        s->v[1][1] = zero;
+        s->v[1][0] = zero;
     }
     zero = 0.0f;
-    s->unk2A = 0xFFFF;
-    s->unk28 = 0xFFFF;
-    s->clr[3] = zero;
-    s->clr[2] = zero;
-    s->clr[1] = zero;
-    s->clr[0] = zero;
-    s->clr[7] = zero;
-    s->clr[6] = zero;
-    s->clr[5] = zero;
-    s->clr[4] = zero;
+    s->unk28[1] = 0xFFFF;
+    s->unk28[0] = 0xFFFF;
+    s->yaw[1] = zero;
+    s->yaw[0] = zero;
+    s->aimYaw[1] = zero;
+    s->aimYaw[0] = zero;
+    s->pitch[1] = zero;
+    s->pitch[0] = zero;
+    s->aimPitch[1] = zero;
+    s->aimPitch[0] = zero;
 }
+
+u16 acquireLockOnTarget(void *, f32 *, u16, f32, f32, f32, u8);
+void mat3x3InverseInto(Mat4x3, Mat4x3);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+f32 normalize_vector(Vec3f);
+f32 constMinusSinfApprox(f32);
+void addVec3At0x24(Mat4x3, f32, f32, f32);
+void applyScaleToMat3x4(Mat4x3, f32, f32, f32);
+void composeRotationMatrixSlot0(Mat4x3, f32);
+void composeRotationMatrixSlot1(Mat4x3, f32);
+void composeQuatToMat3x4(Mat4x3, Vec4f);
+
+/* inlined copy of integrateFalconFlightPhysics (defined at the end of the file) */
+static inline f32 stepFalconAngle(f32 arg0, f32 arg1, f32 arg2) {
+    f32 d = arg1 - arg0;
+
+    if (fabsfAsm(d) > 0.35f) {
+        if (arg0 < arg1) {
+            if (d > 180.0f) {
+                arg0 += arg2 * -70.0f;
+            } else {
+                arg0 += arg2 * 70.0f;
+            }
+        } else {
+            if (arg0 - arg1 > 180.0f) {
+                arg0 += arg2 * 70.0f;
+            } else {
+                arg0 += arg2 * -70.0f;
+            }
+        }
+    } else {
+        /* the else block sits between the arms and the wrap, so the last arm ends in a jump and jump2
+           cross-jumps the +70 and -70 arms in pairs, as in the target */
+        arg0 = arg1;
+        goto end;
+    }
+    if (arg0 < 0.0f) {
+        arg0 += 360.0f;
+    } else if (360.0f < arg0) {
+        arg0 -= 360.0f;
+    }
+end:
+    return arg0;
+}
+
+static inline void buildFalconSubmodelMatrix(struct meshdef0 *mat, struct meshdef0 *node, f32 angle, s32 axis) {
+    f32 (*mtx)[3] = mat->inner.mtx;
+
+    clearVec4QuadStruct(mtx);
+    if (node->flags & 1) {
+        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+    }
+    if (node->flags & 2) {
+        applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
+    }
+    if (node->flags & 4) {
+        composeQuatToMat3x4(mtx, node->somequat0);
+    }
+    if (axis) {
+        composeRotationMatrixSlot1(mtx, angle);
+    } else {
+        composeRotationMatrixSlot0(mtx, angle);
+    }
+    if ((node->flags & 9) == 9) {
+        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1], node->somevector2[2] + node->somevector0[2]);
+    } else if ((node->flags & 9) == 8) {
+        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+    } else if (node->flags & 1) {
+        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+    }
+}
+
+void playerFalconMainUpdate(struct inner_player_struct *, FalconState *, f32);
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconMainUpdate);
 
-void playerFalconMainUpdate(void *, s32 *, f32);
+#if 0
+// NON_MATCHING: score 14 - arms now cross-jump as in the target; left: the pitch step ends bc1tl+fallthrough where the target has bc1tl; j end+4; swc1 (the yaw step matches). The else-after-wrap layout gets that end but not the arms; two permuter runs tried
+void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 dt) {
+    f32 target[3];
+    f32 local[3];
+    f32 d[3];
+    Mat4x3 m;
+    Mat4x3 inv;
+    u32 i;
+    u16 t;
+    f32 y;
+    f32 len;
+
+    for (i = 0; i < 2; i++) {
+        t = acquireLockOnTarget(&p->posX, target, s->unk28[i], 18.0f, 0.89f, 12.5f, i + 1);
+        if (t != 0xFFFF) {
+            s->unk28[i] = t;
+            mat3x4Multiply(p->object->meshdef0[0].mtx, s->m[i], m);
+            mat3x3InverseInto(inv, m);
+            transformVec3ByMat34(inv, target, local);
+            d[0] = local[0] - s->v[i][0];
+            d[1] = local[1] - s->v[i][1];
+            d[2] = local[2] - s->v[i][2];
+            normalize_vector(d);
+            y = d[1];
+            d[1] = 0.0f;
+            len = normalize_vector(d);
+            s->aimYaw[i] = constMinusSinfApprox(d[2]) * 57.29577637f;
+            if (d[0] < 0.0f) {
+                s->aimYaw[i] = 360.0f - s->aimYaw[i];
+            }
+            if ((y < 0.0f && i == 0) || (0.0f < y && i == 1)) {
+                s->aimPitch[i] = constMinusSinfApprox(len) * 57.29577637f;
+            } else {
+                s->aimPitch[i] = 0.0f;
+            }
+        } else {
+            s->aimYaw[i] = 0.0f;
+            s->aimPitch[i] = 0.0f;
+        }
+        s->yaw[i] = stepFalconAngle(s->yaw[i], s->aimYaw[i], dt);
+        s->pitch[i] = stepFalconAngle(s->pitch[i], s->aimPitch[i], dt);
+    }
+    buildFalconSubmodelMatrix(s->mat[0], s->slot[0], s->yaw[0], 1);
+    buildFalconSubmodelMatrix(s->mat[1], s->slot[1], s->pitch[0], 0);
+    buildFalconSubmodelMatrix(s->mat[2], s->slot[2], s->yaw[1], 1);
+    buildFalconSubmodelMatrix(s->mat[3], s->slot[3], -s->pitch[1], 0);
+}
+#endif
+
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
@@ -218,7 +410,7 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
             p->fire_mode = (p->fire_mode + 1) & 3;
         }
     }
-    playerFalconMainUpdate(p, arg0, dt);
+    playerFalconMainUpdate(p, (FalconState *)arg0, dt);
     tickCraftAnimationSlot(0, dt);
 }
 
@@ -233,8 +425,7 @@ extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109990[];
 
 void *walkMeshdef0List(char *);
-void playerFalconInit(s32 *, s32, s32);
-void computeFalconFlightTransform(s32 *, s32);
+void playerFalconInit(FalconState *, s32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -268,7 +459,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
             hasSlot = 0;
         }
         loadPlayerStartPosition(p, NULL);
-        playerFalconInit(state, (s32)*spawnArgs, hasSlot);
+        playerFalconInit((FalconState *)state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_80109990);
         popNpcSlotFromTail(D_main_bss_80139560[1], self);
@@ -284,7 +475,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, &p->posX);
-        playerFalconInit(state, p->unk0B8, 0x40);
+        playerFalconInit((FalconState *)state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
         return 1;
@@ -298,7 +489,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         freePlayerAuxBuffersIfActive(0);
         return 1;
     case 3:
-        computeFalconFlightTransform(state, *arg2);
+        computeFalconFlightTransform((FalconState *)state, *(f32 *)arg2);
         spawnFalconEngineParticles(state, *(f32 *)arg2);
         return 1;
     case 5:

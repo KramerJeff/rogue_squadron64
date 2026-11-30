@@ -21,6 +21,7 @@
 #include "mission_overlay/0BF800.h"
 #include "controller_settings.h"
 #include "hob.h"
+#include "main/6A6F0.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B64C0", D_mission_overlay_800A5990);
 
@@ -184,7 +185,6 @@ typedef struct {
     LockV3 up;  /* 0x18 */
 } LockFrame;
 extern u16 D_mission_overlay_80109874[];
-void transformMeshPartIntoWorld(u32, void *);
 
 u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 arg4, f32 arg5, u8 arg6) {
     LockV3 d;
@@ -214,7 +214,7 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
             ctx = getNpcContextByIndex(idx);
             if (!(ctx->unk14 & 0x100)) {
                 if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld(ctx->unk0C, &pos);
+                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&pos);
                 } else {
                     pos = *(LockV3 *)ctx->unk08;
                 }

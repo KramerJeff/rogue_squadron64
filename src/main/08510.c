@@ -24,8 +24,13 @@ extern Gfx *D_main_bss_8011A438;
 extern Gfx *D_main_bss_8011A43C;
 extern u8 D_main_bss_8011A440;
 extern Gfx *D_main_bss_8011A448;
-extern Gfx *D_main_bss_8011A44C;
-extern u8 D_main_bss_8011A450;
+// The vertex buffer being filled and its fill count. One struct in the original: the asm reaches the
+// buffer at -4 from a register holding &count.
+struct FaceVtxLoad {
+    Gfx *buf;
+    u8 count;
+};
+extern struct FaceVtxLoad D_main_bss_8011A44C;
 extern s32 D_main_bss_8011A460;
 extern s32 D_main_bss_8011A4A8;
 extern struct DisplayListBuffer **D_main_bss_8011A4AC;
@@ -366,8 +371,8 @@ Gfx *emitAllocatedDLCommand(Gfx *arg0, u32 arg1) {
     }
     recordDeferredDrawRefVariant(arg0, arg1, 0);
     D_main_bss_8011A448 = arg0++;
-    D_main_bss_8011A450 = 0;
-    D_main_bss_8011A44C = allocDLBlockToFillRectList();
+    D_main_bss_8011A44C.count = 0;
+    D_main_bss_8011A44C.buf = allocDLBlockToFillRectList();
     return arg0;
 }
 
@@ -386,13 +391,6 @@ extern struct VtxCacheSlotVtx D_main_bss_80113240[];
 extern struct VtxCacheSlotStamp D_main_bss_80113242[];
 extern u16 D_main_bss_801142C0;
 
-// D_main_bss_8011A44C (vertex buffer) and D_main_bss_8011A450 (its fill count) were one struct in the
-// original: the asm reaches the buffer as -4 off a register holding &D_main_bss_8011A450, and reloads
-// the count after every array store. The struct view and the -4 index reproduce both.
-extern struct { u8 v; } D_main_bss_8011A450_s __asm__("D_main_bss_8011A450");
-extern struct { Gfx *p; } D_main_bss_8011A44C_s __asm__("D_main_bss_8011A44C");
-#define FACE_VTXCNT (D_main_bss_8011A450_s.v)
-#define FACE_VTXBUF (((Gfx **)&D_main_bss_8011A450_s)[-1])
 
 // Same lookup as lookupCachedFaceVerts below, but this caller reaches the stamp as D_main_bss_80113240+2.
 static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
@@ -413,6 +411,10 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
     return missing;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
+
+#if 0
+// NON_MATCHING: score 17 - B6: with one struct for the buffer and its count, gcc reuses the count it loaded for the compare; the target reloads it by its own address (lui/lbu) for the vertex-load command, which only the old second-symbol __asm__ alias reproduced. A volatile read reloads through s3 instead (two lbu, score 3 after relocs)
 Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg5) {
     u8 slots[4];
     u8 i;
@@ -420,47 +422,48 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
 
     missing = lookupCachedFaceVertsA(idx, n, slots);
     if (missing != 0) {
-        if (0x20 - FACE_VTXCNT < missing) {
+        if (0x20 - D_main_bss_8011A44C.count < missing) {
             D_main_bss_8011A448->words.w0 =
                 0x04000000 |
-                (((D_main_bss_8011A450 << 10) | (((D_main_bss_8011A450 * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C_s.p;
+                (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
             D_main_bss_801142C0++;
             if (D_main_bss_801142C0 == 0) {
                 D_main_bss_801142C0 = 1;
             }
             gfx = emitAllocatedDLCommand(gfx, arg5);
             for (i = 0; i < n; i++) {
-                D_main_801132C0[idx[i]] = FACE_VTXCNT;
-                D_main_bss_80113240[FACE_VTXCNT].vtx = idx[i];
-                D_main_bss_80113240[FACE_VTXCNT].stamp = D_main_bss_801142C0;
-                out[i] = (u32)(FACE_VTXBUF + FACE_VTXCNT);
-                slotOut[i] = FACE_VTXCNT;
-                FACE_VTXCNT++;
+                D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
+                slotOut[i] = D_main_bss_8011A44C.count;
+                D_main_bss_8011A44C.count++;
             }
             return gfx;
         }
         for (i = 0; i < n; i++) {
             if (slots[i] == 0xFF) {
-                D_main_801132C0[idx[i]] = FACE_VTXCNT;
-                D_main_bss_80113240[FACE_VTXCNT].vtx = idx[i];
-                D_main_bss_80113240[FACE_VTXCNT].stamp = D_main_bss_801142C0;
-                out[i] = (u32)(FACE_VTXBUF + FACE_VTXCNT);
-                slotOut[i] = FACE_VTXCNT;
-                FACE_VTXCNT++;
+                D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
+                slotOut[i] = D_main_bss_8011A44C.count;
+                D_main_bss_8011A44C.count++;
             } else {
                 slotOut[i] = slots[i];
-                out[i] = (u32)(FACE_VTXBUF + slots[i]);
+                out[i] = (u32)(D_main_bss_8011A44C.buf + slots[i]);
             }
         }
         return gfx;
     }
     for (i = 0; i < n; i++) {
         slotOut[i] = slots[i];
-        out[i] = (u32)(D_main_bss_8011A44C_s.p + slots[i]);
+        out[i] = (u32)(D_main_bss_8011A44C.buf + slots[i]);
     }
     return gfx;
 }
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitFrameRdpInitDl);
 
@@ -562,7 +565,6 @@ extern u16 D_main_bss_8011A90A;
 extern u16 D_main_bss_8011A90C;
 extern u16 D_main_bss_8011A90E;
 extern Gfx *D_main_bss_8011DC5C;
-extern u8 D_main_bss_80128EAD;
 extern u16 D_main_bss_8010DFD6;
 extern u16 D_main_bss_8010D59C;
 
@@ -595,7 +597,7 @@ s32 frameStartReset(void) {
     D_main_bss_8010D59C = 0;
     if (D_main_bss_8011A88C != 0) {
         if (D_main_bss_8011A88D == 1) {
-            if (D_main_bss_8011A88E < D_main_bss_80128EAD) {
+            if (D_main_bss_8011A88E < D_main_bss_80128E98.count) {
                 D_main_80037650 = 1;
                 D_main_bss_8011A88E++;
             } else {
@@ -712,13 +714,9 @@ struct FrameTimeAccum {
     f32 b;
 };
 extern struct { u32 v; } D_main_bss_8011A890;
-extern u8 D_main_bss_8011A8C8;
-extern u8 D_main_bss_8011A8C9;
 extern struct { u32 v; } D_main_bss_8011A8F0;
 extern f32 D_main_bss_8011A8F4;
 extern struct FrameTimeAccum D_main_bss_8011A8F8;
-extern u8 D_main_bss_80128EAE;
-extern u8 D_main_bss_80128EAF;
 void awaitFrameSyncMesgBlock(void);
 void signalFrameSyncMesgNonblock(void);
 void readBufferSwapState(s32 *, s32 *, s32 *);
@@ -731,7 +729,6 @@ extern u32 osClockRateWords[2] __asm__("osClockRate"); // low word of the u64 os
 extern u32 osClockRateWords2[2] __asm__("osClockRate");
 #define CYCLES_TO_SEC2(c) ((f32)(u32)(c) / (f32)osClockRateWords2[1])
 extern volatile f32 D_main_bss_8011A8F4_v __asm__("D_main_bss_8011A8F4");
-extern struct { u8 v; } D_main_bss_8011A8C9_s __asm__("D_main_bss_8011A8C9");
 
 s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
     s32 swapA;
@@ -763,13 +760,15 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
     arg0->unk18 = D_main_bss_8011A8F8.b / D_main_bss_8011A8F4_v;
     arg0->unk1C = getViModePeriod() / 1000.0f;
     D_main_bss_8011A8F0.v = now;
-    if (D_main_bss_8011A8C9_s.v != 0 && D_main_bss_8011A8C8 != 0) {
+    if (D_main_bss_8011A8C8.ackPending != 0 && D_main_bss_8011A8C8.rdpResetPending != 0) {
         if (D_main_bss_8011A900 == -1) {
             dt = 0.0f;
         } else {
             t = CYCLES_TO_SEC2(D_main_bss_80128ED8 - D_main_bss_8011A900);
-            if (D_main_bss_80128EAF - D_main_bss_80128EAE >= 2) {
-                t += getViModePeriod() * 0.001f * (D_main_bss_80128EAF - D_main_bss_80128EAE);
+            // matching trick: a volatile read of the arbiter (the VI thread updates it), so gcc 2.7.2 does not keep
+            // &minRetraces in an s-register across getViModePeriod; the target reloads it by its own address
+            if (((volatile FbArbiter *)&D_main_bss_80128E98)->minRetraces - D_main_bss_80128E98.shownRetraces >= 2) {
+                t += getViModePeriod() * 0.001f * (D_main_bss_80128E98.minRetraces - D_main_bss_80128E98.shownRetraces);
             } else {
                 t += getViModePeriod() * 0.001f;
             }
@@ -789,13 +788,9 @@ void bufferArbiterProducerMark(void);
 void waitOnVideoQueue(void);
 void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
-extern u8 D_main_bss_8011A89D;
-extern u8 D_main_bss_8011A89E;
-extern u8 D_main_bss_80128EAA[];
-extern u8 D_main_bss_80128EAD;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A89E;
+    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -805,19 +800,19 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89D != 0) {
+    if (D_main_bss_8011A89B.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89D = 0;
+        D_main_bss_8011A89B.dpNotify = 0;
         osYieldThread();
     }
     D_main_bss_8011A89A = 0;
     bufferArbiterProducerMark();
-    cnt = &D_main_bss_80128EAD;
+    cnt = &D_main_bss_80128E98.count;
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
         for (i = 0; i < *cnt; i++) {
-            u8 v = D_main_bss_80128EAA[i];
+            u8 v = D_main_bss_80128E98.state[i];
             if (v == 3) {
                 break;
             }
@@ -826,7 +821,7 @@ void bufferArbiterProducerScanWait(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128EAD);
+    } while (i != D_main_bss_80128E98.count);
 }
 
 // Overlay of OSTask_t (PR/sptask.h is not in include/).
@@ -856,12 +851,7 @@ extern u8 rspbootTextStart[];
 extern u8 findModelAnimKeyframeByPhase[]; // splat's name for the end of rspboot
 extern u8 D_main_80112AE0;                    // scheduler message: type byte
 extern struct GspTaskYield *D_main_bss_80112AE4; // scheduler message: task
-// The vertex-cache slot byte. The target .s addresses it as D_main_bss_801142C0 + 0x2, so the submitGfxFrame
-// draft differs only in those relocations until reloc_addrs.txt names it D_main_bss_801142C2.
-extern u8 D_main_bss_801142C2;
-#define SLOT2C2_A D_main_bss_801142C2
-#define SLOT2C2_B D_main_bss_801142C2
-#define SLOT2C2_C D_main_bss_801142C2
+extern u8 D_main_bss_801142C2; // the vertex-cache slot byte
 s32 bufferArbiterAllocSlot(u8);
 s32 getInactiveBufferIndex(void);
 void yieldFromSpThread(void);
@@ -884,10 +874,6 @@ static inline void readDpCounters(u8 pending) {
     D_main_bss_8011DC4C = (f32)c[3] * 0.77034;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", submitGfxFrame);
-
-#if 0
-// NON_MATCHING: score 6 - relocations only: instructions identical; the slot byte is the plain D_main_bss_801142C2 but the target .s names it D_main_bss_801142C0 + 0x2 (needs reloc_addrs.txt overrides, see report)
 s32 submitGfxFrame(void) {
     s32 i;
     s32 slot;
@@ -898,7 +884,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE; // stays out of the beqz delay slot; two locals so each has one known value
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A89E;
+    flagE = &D_main_bss_8011A89B.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -908,7 +894,7 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A89D;
+    flag = &D_main_bss_8011A89B.dpNotify;
     pending = *flag;
     if (D_main_bss_801163C8[D_main_bss_8011A899] != NULL) {
         slot = bufferArbiterAllocSlot(1);
@@ -922,8 +908,8 @@ s32 submitGfxFrame(void) {
             gspTask.ucode = (u64 *)D_main_800377C0;
             gspTask.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A89E = 1;
-            D_main_bss_8011A89D = 1;
+            D_main_bss_8011A89B.gfxSent = 1;
+            D_main_bss_8011A89B.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -938,23 +924,22 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A89E = 0;
+        D_main_bss_8011A89B.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
     }
     (*(u32 *)&D_main_bss_8011A890)++; // matching trick: a non-struct access, so the store stays before the 899 store
     D_main_bss_8011A899 ^= 1;
-    s = SLOT2C2_A;
-    SLOT2C2_B = s + 1;
+    s = D_main_bss_801142C2;
+    D_main_bss_801142C2 = s + 1;
     D_main_bss_80113242[s].stamp = 0;
     if ((u8)(s + 1) == 0x20) {
-        SLOT2C2_C = 0;
+        D_main_bss_801142C2 = 0;
     }
     recordFrameTimestamp();
     return 1;
 }
-#endif
 
 void recordDeferredDrawRefA(u32 arg0, Gfx *arg1) {
     if (arg0 & 0x40000000) {
@@ -1039,34 +1024,6 @@ Gfx *reserveAlignedDLSpace(Gfx *arg0, u8 *arg1, u8 arg2, u32 **arg3, u32 arg4) {
     return arg0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005A0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005A8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005B0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005B8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005C0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005C8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005D0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005D8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005E0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005E8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005F0);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_800005F8);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_80000600);
-
-INCLUDE_RODATA("asm/nonmatchings/main/08510", D_main_80000608);
-
 // A face record as the textured/lit face emitters read it.
 struct TexFace {
     u32 flags;  /* 0x00 */
@@ -1102,7 +1059,40 @@ extern u8 D_main_bss_8011A898;
 INCLUDE_ASM("asm/nonmatchings/main/08510", heapFreeListDequeue);
 
 #if 0
-// NON_MATCHING: score 41 - regalloc/scheduling only: the reserveAlignedDLSpace inline keeps its arg0 in a0 (target copies it to a3), the 8011A440 update is scheduled after the 8011A43C load, n = 3 is set after the flags & 8 test, and the texcoord tail differs by one delay slot
+// NON_MATCHING: score 8 - ctx->flags is loaded before the D_main_bss_8011A440 store where the target keeps it after (needs that store in_struct: 8011A438/43C/440 look like one struct, like FaceVtxLoad), and the join after the w0 if/else schedules the a*5 sll before the w1 reload
+// reserveAlignedDLSpace with the count update before the *arg3 store: inlined, this gives the target order.
+static inline Gfx *reserveAlignedDLSpaceI(Gfx *arg0, u8 *arg1, u8 arg2, u32 **arg3, u32 arg4) {
+    s32 v;
+    u8 *cnt;
+    u32 *g;
+
+    cnt = &D_main_bss_8011A440;
+
+    if (*cnt + arg2 > 0x40) {
+        g = (u32 *)D_main_bss_8011A438;
+        g[0] = ((((D_main_bss_8011A440 * 4) + 0xF) & 0xFFF0) - 1 & 0xFFFF) | 0x02000000;
+        g[1] = (u32)D_main_bss_8011A43C;
+        arg0 = reserveAndEmitDLEntry(arg0, arg4);
+    }
+    v = *cnt * 4;
+    arg1[1] = v;
+    if (arg2 == 1) {
+        arg1[2] = arg1[3] = arg1[0] = v;
+    } else {
+        arg1[2] = v + 4;
+        arg1[3] = v + 8;
+        if (arg2 == 3) {
+            arg1[0] = arg1[1];
+        } else {
+            arg1[0] = v + 0xC;
+        }
+    }
+    v = D_main_bss_8011A440;
+    D_main_bss_8011A440 += arg2;
+    *arg3 = (u32 *)D_main_bss_8011A43C + v;
+    return arg0;
+}
+
 u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev, s32 arg5) {
     u32 out[4];
     u8 slots[4];
@@ -1112,7 +1102,7 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     u32 flags;
     u16 *idx;
     u32 *col;
-    u8 n;
+    s32 n;
     s32 cnt;
     s32 i;
     s32 m;
@@ -1141,9 +1131,8 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
         }
         gDPSetPrimColor(p++, 0x80, 0, 0, 0, 0, ((u8 *)col)[3]);
     }
-    n = (flags & 8) ? 4 : 3;
-    p = emitFaceDLCommands(p, out, slots, n, idx, ctx->unk2C);
-    p = reserveAlignedDLSpace(p, (u8 *)&offs, (flags & 0x30) ? ((flags & 8) ? 4 : 3) : 1, &dst, ctx->unk2C);
+    p = emitFaceDLCommands(p, out, slots, (flags & 8) ? 4 : 3, idx, ctx->unk2C);
+    p = reserveAlignedDLSpaceI(p, (u8 *)&offs, (flags & 0x30) ? ((flags & 8) ? 4 : 3) : 1, &dst, ctx->unk2C);
     if (ctx->flags & 1) {
         f32 *pos = ctx->verts;
         m = (flags & 8) ? 4 : 3;
@@ -1530,7 +1519,14 @@ void emitMaterialTexturedDLAlt(u16 id, s32 arg1, s32 flags, u8 *p3) {
 
 extern u32 D_main_bss_8011A8B8;
 extern u8 D_main_bss_8011A454;
-extern u8 *D_main_bss_8010E8AC;
+// The face depth buckets: one list head per depth and a frame stamp per depth (a head is stale when its stamp is
+// not D_main_bss_8011A454). Both arrays are allocated by buildAndRegisterDefaultMaterial.
+struct FaceBucketNode;
+struct FaceBuckets {
+    struct FaceBucketNode **heads; /* 0x0 */
+    u8 *stamps;                    /* 0x4 */
+};
+extern struct FaceBuckets D_main_bss_8010E8A8;
 extern s32 D_main_bss_80114380;
 extern u8 D_main_bss_8010F8B0[0x400];
 extern s32 D_main_bss_801143A4;
@@ -1541,7 +1537,7 @@ void resetSceneLightsAndMaterials(void) {
 
     D_main_bss_8011A454 = 1;
     for (i = 0; i < *cnt; i++) {
-        D_main_bss_8010E8AC[i] = 0;
+        D_main_bss_8010E8A8.stamps[i] = 0;
     }
     D_main_bss_80114380 = 0;
     for (i = 0; i < 0x400; i++) {
@@ -1569,9 +1565,6 @@ struct FaceBucketNode {
 }; // size 0x8
 extern u32 D_main_bss_8011A8BC;
 extern struct FaceBucketNode *D_main_bss_8010E8B0[0x200];
-extern void *D_main_bss_8010E8A8;
-// Struct view of D_main_bss_8010E8AC: resetVertexCacheSlot reloads it after the node stores (gcc 2.7 MEM_IN_STRUCT).
-extern struct { u8 *p; } D_main_bss_8010E8AC_s __asm__("D_main_bss_8010E8AC");
 
 struct FaceGroup {
     struct FaceGroup *next; /* 0x00 */
@@ -1596,14 +1589,8 @@ struct LitMesh {
 };
 extern u32 D_main_bss_8011437C;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", transformSceneLights);
-
-#if 0
-// NON_MATCHING: score 3 - the 32-word zero loop counter gets v1 where the target has a0 (pointer v0 matches). Ruled out pointer/index/do-while/count-up/s8/s16/inline-helper forms
 void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque, u8 *depth) {
     f32 v[3];
-    s32 i;
-    u32 *z;
     struct SceneLight *l;
     struct FaceGroup *g;
     struct LitFace *face;
@@ -1616,8 +1603,9 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
     s32 b;
     s32 iz;
 
-    for (i = 0x1F; i >= 0; i--) {
-        (&D_main_bss_8011437C)[i - 0x1F] = 0;
+    // needed to match: the counter shares d's pseudo, which puts it in a0
+    for (d = 0x1F; d >= 0; d--) {
+        (&D_main_bss_8011437C)[d - 0x1F] = 0;
     }
     for (l = mesh->lights; l != NULL; l = l->next) {
         transformLightByType(l, lm);
@@ -1627,7 +1615,7 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
         D_main_bss_8011A454 = 1;
     }
     for (k = 0; k < D_main_bss_8011A8BC; k++) {
-        D_main_bss_8010E8AC[D_main_bss_80114380++] = 0;
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
         if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
             D_main_bss_80114380 = 0;
         }
@@ -1690,20 +1678,19 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
                     }
                     node = pool++;
                     node->face = (struct SortFace *)face;
-                    if (D_main_bss_8010E8AC_s.p[d] == D_main_bss_8011A454) {
-                        node->next = ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d];
+                    if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                        node->next = D_main_bss_8010E8A8.heads[d];
                     } else {
                         node->next = NULL;
-                        D_main_bss_8010E8AC_s.p[d] = D_main_bss_8011A454;
+                        D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
                     }
-                    ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d] = node;
+                    D_main_bss_8010E8A8.heads[d] = node;
                 }
             }
             face = (struct LitFace *)((u8 *)face + (*(u8 *)&face->offset & 0x3F) * 4);
         }
     }
 }
-#endif
 
 struct MeshFace {
     u32 flags;  /* 0x00 */
@@ -1768,36 +1755,43 @@ u8 bindFaceVerticesToCache(struct MeshFace *face, u8 *mask, u8 base) {
     return ret;
 }
 
-// Mesh node as renderLitTexturedMeshFaces walks it (processSceneNode passes its SceneMeshNode).
-struct LitTexMesh {
-    u8 pad00[0xC];
-    u32 flags;                         /* 0x0C */
-    struct SceneLight *lights;         /* 0x10 */
-    u8 pad14[0x18];
-    u32 flags2;                        /* 0x2C bit 31 selects the buffer pair */
-    s32 frame;                         /* 0x30 */
-    u8 pad34[0x10];
-    struct DisplayListBuffer *vtx[2];  /* 0x44 cached vertex chunks */
-    struct DisplayListBuffer *col[2];  /* 0x4C cached colour chunks */
-    struct DisplayListBuffer *faces;   /* 0x54 face pointer chunks, -1 separates groups */
+// A scene mesh node. Lit textured meshes use lights and the vtx/col/faces chunks, flat meshes mats and all the
+// chunk lists; processSceneNode walks next/lod and reads lodDist.
+struct SceneMeshNode {
+    struct SceneMeshNode *next;       /* 0x00 */
+    u8 pad04[4];
+    struct SceneMeshNode *lod;        /* 0x08 */
+    u32 flags;                        /* 0x0C */
+    struct SceneLight *lights;        /* 0x10 lit meshes */
+    u8 pad14[8];
+    f32 lodDist;                      /* 0x1C */
+    struct UnlitMat *mats;            /* 0x20 flat meshes */
+    u8 pad24[8];
+    u32 flags2;                       /* 0x2C bit 31 selects the buffer pair */
+    s32 frame;                        /* 0x30 */
+    Gfx *dlA;                         /* 0x34 */
+    Gfx *dlB;                         /* 0x38 */
+    struct DisplayListBuffer *a;      /* 0x3C */
+    struct DisplayListBuffer *aTail;  /* 0x40 */
+    struct DisplayListBuffer *vtx[2]; /* 0x44 cached vertex chunks */
+    struct DisplayListBuffer *col[2]; /* 0x4C cached colour chunks */
+    struct DisplayListBuffer *faces;  /* 0x54 face pointer chunks, -1 separates groups */
+    struct DisplayListBuffer *e;      /* 0x58 */
 };
 extern u32 D_main_bss_80114300[];
 extern s32 D_main_bss_8011A894;
 
-// The draft is a K&R definition with four parameters (a3 is used): processSceneNode calls it with three.
-INCLUDE_ASM("asm/nonmatchings/main/08510", renderLitTexturedMeshFaces);
-
-#if 0
-// NON_MATCHING: score 31 - regalloc only: the face pointer and the vertex slot counter (s0/s1) are swapped, and the first flags2 load/srl/xor use v0/v1 the other way round
+// K&R definition with four parameters (a3 is used): processSceneNode calls it with three.
 s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     f32 (*world)[3];
     f32 (*inv)[3];
-    struct LitTexMesh *mesh;
+    struct SceneMeshNode *mesh;
     s32 arg3;
 {
     u8 mask;
     struct DisplayListBuffer *chunk;
     struct SceneLight *l;
+    u32 f2;
     u32 sel;
     u32 i;
     u16 vpos;
@@ -1819,9 +1813,12 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     for (l = mesh->lights; l != NULL; l = l->next) {
         transformLightByType(l, inv);
     }
-    sel = mesh->flags2 >> 31;
+    // needed to match: one local for the read and the flip makes the srl precede the xor
+    f2 = mesh->flags2;
+    sel = f2 >> 31;
     chunk = mesh->faces;
-    mesh->flags2 ^= 0x80000000;
+    f2 ^= 0x80000000;
+    mesh->flags2 = f2;
     if (chunk != NULL) {
         while (chunk->next != NULL) {
             chunk = chunk->next;
@@ -1845,16 +1842,16 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
             skipB = (mesh->flags >> 7) & 1;
             for (; chunk != NULL; chunk = chunk->prev) {
                 fp = (struct TexFace **)chunk->displayList;
-                for (i = 0; i < 0x40; i++, fp++) {
-                    if (*fp == NULL) {
+                for (i = 0; i < 0x40; i++) {
+                    if (fp[i] == NULL) {
                         break;
                     }
-                    if (*fp != (struct TexFace *)-1) {
+                    if (fp[i] != (struct TexFace *)-1) {
                         if (mesh->flags & 0x20) {
-                            ccnt = ((*fp)->flags & 0x30) ? (((*fp)->flags & 8) ? 4 : 3) : 1;
+                            ccnt = (fp[i]->flags & 0x30) ? ((fp[i]->flags & 8) ? 4 : 3) : 1;
                         }
                         if (mesh->flags & 0x40) {
-                            vcnt = bindFaceVerticesToCache((struct MeshFace *)*fp, &mask, vpos);
+                            vcnt = bindFaceVerticesToCache((struct MeshFace *)fp[i], &mask, vpos);
                         }
                         if ((mesh->flags & 0x20) && cpos + ccnt > 0x40) {
                             cpos = 0;
@@ -1864,8 +1861,8 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
                             vpos = 0;
                             vb = vb->prev;
                         }
-                        if ((skipA && ((*fp)->flags & 0x200)) || (skipB && ((*fp)->flags & 0x400)) || skipA == skipB) {
-                            emitTexturedFaceGeometry(*fp, (u32 *)cb->displayList + cpos, NULL,
+                        if ((skipA && (fp[i]->flags & 0x200)) || (skipB && (fp[i]->flags & 0x400)) || skipA == skipB) {
+                            emitTexturedFaceGeometry(fp[i], (u32 *)cb->displayList + cpos, NULL,
                                                      (struct FaceVtx *)vb->displayList + vpos, NULL, arg3,
                                                      (struct FaceMeshCtx *)mesh, mask, vcnt);
                         }
@@ -1905,13 +1902,13 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
         vpos = 0;
         for (; chunk != NULL; chunk = chunk->prev) {
             fp = (struct TexFace **)chunk->displayList;
-            for (i = 0; i < 0x40; i++, fp++) {
-                if (*fp == NULL) {
+            for (i = 0; i < 0x40; i++) {
+                if (fp[i] == NULL) {
                     break;
                 }
-                if (*fp != (struct TexFace *)-1) {
-                    ccnt = ((*fp)->flags & 0x30) ? (((*fp)->flags & 8) ? 4 : 3) : 1;
-                    vcnt = bindFaceVerticesToCache((struct MeshFace *)*fp, &mask, vpos);
+                if (fp[i] != (struct TexFace *)-1) {
+                    ccnt = (fp[i]->flags & 0x30) ? ((fp[i]->flags & 8) ? 4 : 3) : 1;
+                    vcnt = bindFaceVerticesToCache((struct MeshFace *)fp[i], &mask, vpos);
                     if (cpos + ccnt > 0x40) {
                         cpos = 0;
                         newC = allocDLBlockToListB();
@@ -1922,7 +1919,7 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
                         newV = allocDLBlockToFillRectList();
                         vb = vb->prev;
                     }
-                    emitTexturedFaceGeometry(*fp, (u32 *)newC + cpos, (u32 *)cb->displayList + cpos,
+                    emitTexturedFaceGeometry(fp[i], (u32 *)newC + cpos, (u32 *)cb->displayList + cpos,
                                              (struct FaceVtx *)newV + vpos, (struct FaceVtx *)vb->displayList + vpos,
                                              arg3, (struct FaceMeshCtx *)mesh, mask, vcnt);
                     cpos += ccnt;
@@ -1950,11 +1947,8 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     }
     return 1;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", submitSceneNodeRender);
-
-INCLUDE_ASM("asm/nonmatchings/main/08510", renderFlatMeshFaceGroup);
 
 // Material record walked in step with the patch slots of an unlit mesh.
 struct UnlitMat {
@@ -1976,6 +1970,118 @@ struct UnlitMat {
     u16 matIdx;            /* 0x2C */
     u16 flags;             /* 0x2E */
 };
+
+// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
+struct DrawRefWord12 {
+    u32 v;
+    u8 pad[8];
+}; // size 0xC
+extern struct DrawRefWord12 D_main_bss_80116400[];
+extern struct DrawRefWord12 D_main_bss_80116404[];
+extern struct DrawRefWord12 D_main_bss_80116408[];
+
+s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
+    u8 rs[2];
+    struct UnlitMat *m;
+    u32 flags;
+    Gfx *p;
+    u16 last;
+    u16 lut;
+
+    node->frame = D_main_bss_8011A894;
+    if (node->flags & 8) {
+        D_main_bss_801163FC = &node->a;
+        D_main_bss_8011A7DC = &node->aTail;
+        D_main_bss_8011A4C4 = &node->vtx[0];
+        D_main_bss_8011A4AC = &node->col[0];
+        D_main_bss_8011A4BC = &node->e;
+        D_main_bss_8011A4B8 = &node->faces;
+        node->a = NULL;
+        node->vtx[0] = NULL;
+        node->vtx[1] = NULL;
+        node->col[0] = NULL;
+        node->col[1] = NULL;
+        node->faces = NULL;
+        node->e = NULL;
+        D_main_bss_8011D094[0] = 0x40;
+        D_main_bss_801163BC[0] = 0x40;
+        node->flags2 |= 0xC0000000;
+        node->flags |= 0x10;
+    } else {
+        node->flags2 &= ~0x40000000;
+    }
+    flags = node->flags;
+    p = allocateDisplayListBuffer();
+    D_main_bss_8011DC58 = p;
+    node->dlA = p;
+    node->dlB = NULL;
+    D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)p;
+    D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
+    D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)node;
+    D_main_bss_8011DC58 = appendRdpStateDl(p, flags, &rs[0], &rs[1]);
+    DL_ENSURE();
+    gSPSetGeometryMode(D_main_bss_8011DC58++, 0x2200);
+    last = 0xFFFF;
+    for (m = node->mats; m != NULL; m = m->next) {
+        if (last != m->matIdx) {
+            if (D_main_bss_8011A444[m->matIdx].material_type & 1) {
+                lut = getTextureLUTFieldAt8(D_main_bss_8011A444[m->matIdx].D_80128F08_index);
+            } else {
+                lut = 0;
+            }
+            emitMaterialTexturedDL(m->matIdx, flags, 0, &rs[1], &rs[0]);
+            last = m->matIdx;
+        }
+        if (D_main_bss_8011DC58 + 5 > D_main_bss_801163D4) {
+            gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
+            D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        }
+        if (m->b10 == 2 && m->u16_ == 0 && (*(u32 *)&m->b10 & 0xFFFFFF) == 0x20202 && m->b14 == m->b10 &&
+            (m->u18 | m->u1A | m->u1C | m->u1E) == 0) {
+            s8 *st = m->p24;
+            s32 b = (u8)m->u20;
+            u8 *c = m->p28;
+            u32 *g = (u32 *)D_main_bss_8011DC58;
+            g[0] = 0x05000000 | (b << 16) | ((m->flags & 1) ? 0x300 : 0x200);
+            g[1] = (st[0] << 20) | ((st[4] << 4) & 0xFFFF);
+            g[2] = (st[0x14] << 20) | ((st[0x18] << 4) & 0xFFFF);
+            g[3] = (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3];
+            g[4] = (c[0x10] << 24) | (c[0x11] << 16) | (c[0x12] << 8) | c[0x13];
+            g[5] = (c[0x50] << 24) | (c[0x51] << 16) | (c[0x52] << 8) | c[0x53];
+            g[6] = (c[0x60] << 24) | (c[0x61] << 16) | (c[0x62] << 8) | c[0x63];
+            g[7] = ((lut - 1) << 5) & 0xFFFF;
+            g[8] = (m->u08 << 16) | m->u0A;
+            g[9] = (m->u0C << 16) | ((m->s22 * 4) & 0xFFFF);
+        } else {
+            s32 t = m->u20;
+            s32 sh = m->b15;
+            u32 *g = (u32 *)D_main_bss_8011DC58;
+            g[0] = 0x05000000 | ((t & 0xFF) << 16) | ((sh & 0xF) << 12) | ((m->flags & 1) << 8) | m->b10;
+            g[1] = (m->b11 << 24) | (m->b12 << 16) | (m->b13 << 8) | m->b14;
+            g[2] = (u32)m->p24;
+            g[3] = (u32)m->p28;
+            g[4] = ((m->u20 * m->u20) << 16) | (((((t - 1) >> sh) + 1) * (((t - 1) >> sh) + 1) * 4) & 0xFFFF);
+            g[5] = (m->u16_ << 16) | m->u18;
+            g[6] = (m->u1A << 16) | m->u1C;
+            g[7] = (m->u1E << 16) | ((((lut - 1) << (m->b10 + 5)) / (m->u20 - 1)) & 0xFFFF);
+            g[8] = (m->u08 << 16) | m->u0A;
+            g[9] = (m->u0C << 16) | ((m->s22 << m->b10) & 0xFFFF);
+        }
+        recordDeferredDrawRefA(node->flags2, D_main_bss_8011DC58);
+        D_main_bss_8011DC58 += 5;
+    }
+    DL_ENSURE();
+    gSPEndDisplayList(D_main_bss_8011DC58++);
+    recordDeferredDrawRefB(node->flags2);
+    D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+    D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+    D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A899];
+    D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A899];
+    D_main_bss_8011A4BC = &D_main_bss_8011A4A0[D_main_bss_8011A899];
+    D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
+    return 1;
+}
+
 struct UnlitMesh {
     u8 pad00[0xC];
     u32 flags;                    /* 0x0C */
@@ -2021,9 +2127,9 @@ s32 renderUnlitMeshFaces(s32 arg0, s32 arg1, struct UnlitMesh *mesh) {
                         last = m->matIdx;
                     }
                     if (m->b10 == 2 && m->u16_ == 0 && (*(u32 *)&m->b10 & 0xFFFFFF) == 0x20202 &&
-                        m->b14 == m->b10 && *(u32 *)&m->u18 == 0 && *(u32 *)&m->u1C == 0) {
+                        m->b14 == m->b10 && m->u18 == 0 && m->u1A == 0 && m->u1C == 0 && m->u1E == 0) {
                         s8 *st = m->p24;
-                        s32 b = ((u8 *)&m->u20)[1];
+                        s32 b = (u8)m->u20;
                         u8 *c = m->p28;
                         u32 *g = (u32 *)base[si];
                         g[0] = 0x05000000 | (b << 16) | ((m->flags & 1) ? 0x300 : 0x200);
@@ -2077,7 +2183,7 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
         D_main_bss_8011A454 = 1;
     }
     for (i = 0; i < D_main_bss_8011A8BC; i++) {
-        D_main_bss_8010E8AC[D_main_bss_80114380++] = 0;
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
         if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
             D_main_bss_80114380 = 0;
         }
@@ -2142,13 +2248,13 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
             }
             node = pool++;
             node->face = f;
-            if (D_main_bss_8010E8AC_s.p[d] == D_main_bss_8011A454) {
-                node->next = ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d];
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                node->next = D_main_bss_8010E8A8.heads[d];
             } else {
                 node->next = NULL;
-                D_main_bss_8010E8AC_s.p[d] = D_main_bss_8011A454;
+                D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
             }
-            ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d] = node;
+            D_main_bss_8010E8A8.heads[d] = node;
         }
     }
 }
@@ -2156,7 +2262,7 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildOrientedFaceGeometry);
 
 #if 0
-// NON_MATCHING: score 13 - only the volatile sqrtfAsm differs (target sets vec2Cross2D a0/a1 before sqrt.s); the same code with a non-volatile sqrt.s asm matches
+// NON_MATCHING: score 13 - only the volatile sqrtfAsm differs: the target sets the vec2Cross2D a0/a1 before sqrt.s, and a volatile asm is a scheduling barrier (a non-volatile sqrt.s asm matches). The appendOrientedFaceVert inline keeps the count accesses at constant addresses
 // A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.
 struct OrientedFace {
     u8 pad00[8];
@@ -2182,11 +2288,11 @@ static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-    if (0x20 - D_main_bss_8011A450 < 1) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
         D_main_bss_8011A448->words.w0 =
             0x04000000 |
-            (((D_main_bss_8011A450 << 10) | (((D_main_bss_8011A450 * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-        D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C_s.p;
+            (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+        D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
         D_main_bss_801142C0++;
         if (D_main_bss_801142C0 == 0) {
             D_main_bss_801142C0 = 1;
@@ -2196,7 +2302,15 @@ static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
     return gfx;
 }
 
-#define PUSH_ORIENTED_VERT(k)                                        gfx = flushOrientedFaceVerts(gfx);                               ((struct FaceVtx *)D_main_bss_8011A44C)[D_main_bss_8011A450] = vert;     slot[k] = D_main_bss_8011A450++;
+// Appends one vertex to the vertex load and returns its slot.
+static inline u8 appendOrientedFaceVert(struct FaceVtx *v) {
+    ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = *v;
+    return D_main_bss_8011A44C.count++;
+}
+
+#define PUSH_ORIENTED_VERT(k) \
+    gfx = flushOrientedFaceVerts(gfx); \
+    slot[k] = appendOrientedFaceVert(&vert);
 
 Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3]) {
     f32 pos[3];
@@ -2320,20 +2434,6 @@ struct SceneGraphNode {
     f32 mtx[4][3];                /* 0x1C */
 };
 
-struct SceneMeshNode {
-    struct SceneMeshNode *next; /* 0x00 */
-    u8 pad04[4];
-    struct SceneMeshNode *lod;  /* 0x08 */
-    u32 flags;                  /* 0x0C */
-    u8 pad10[0xC];
-    f32 lodDist;                /* 0x1C */
-    u8 pad20[0xC];
-    u32 flags2;                 /* 0x2C */
-    s32 frame;                  /* 0x30 */
-    Gfx *dlA;                   /* 0x34 */
-    Gfx *dlB;                   /* 0x38 */
-};
-
 struct SceneRenderCtx {
     u8 pad00[4];
     struct SceneLight *lights; /* 0x04 */
@@ -2394,10 +2494,6 @@ s32 processMeshdef1ForLod(struct meshdef1 *arg0, f32 (*arg1)[3], struct SceneRen
 // Struct view (gcc 2.7 MEM_IN_STRUCT): keeps processSceneNode's last frame test after the flags2 store.
 extern struct { s32 v; } D_main_bss_8011A894_s __asm__("D_main_bss_8011A894");
 // Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
-struct DrawRefWord12 {
-    u32 v;
-    u8 pad[8];
-}; // size 0xC
 struct DrawRefWord20 {
     u32 v;
     u8 pad[0x10];
@@ -2406,9 +2502,6 @@ struct DrawRefByte20 {
     u8 v;
     u8 pad[0x13];
 }; // size 0x14
-extern struct DrawRefWord12 D_main_bss_80116400[];
-extern struct DrawRefWord12 D_main_bss_80116404[];
-extern struct DrawRefWord12 D_main_bss_80116408[];
 extern struct DrawRefWord20 D_main_bss_80117C0C[];
 extern struct DrawRefWord20 D_main_bss_80117C10[];
 extern struct DrawRefWord20 D_main_bss_80117C14[];
@@ -2707,21 +2800,16 @@ extern u8 D_main_bss_8011A865;
 extern u8 D_main_bss_8011A866;
 extern u8 D_main_bss_8011A867;
 extern u8 D_main_bss_8011A868;
-extern u8 D_main_bss_8011A89B;
-extern u8 D_main_bss_8011A89C;
-extern u8 D_main_bss_8011A89F;
 extern Gfx *D_main_bss_8011A8C4;
 extern u8 D_main_bss_801142C2;
 extern volatile u32 D_main_bss_8011A8B8_v __asm__("D_main_bss_8011A8B8");
-extern volatile u8 D_main_bss_8011A89D_v __asm__("D_main_bss_8011A89D");
 extern struct { u32 v; } D_main_bss_8011A8B8_s __asm__("D_main_bss_8011A8B8");
 extern struct { u16 v; } D_main_bss_8011A8B4_s __asm__("D_main_bss_8011A8B4");
-extern volatile u8 D_main_bss_8011A89E_v __asm__("D_main_bss_8011A89E");
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
 
 #if 0
-// NON_MATCHING: score 33 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried
+// NON_MATCHING: score 41 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried (33 with separate u8 flag symbols; the SpSchedFlags struct makes gcc keep &dpDone in a register)
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
                                    struct DisplayListBuffer *pool, u32 poolSize, Gfx **dlBufs, u8 *arg10,
                                    s32 arg11, s32 outBuf, s32 outSize, u32 flags, u8 arg15, u16 nMats,
@@ -2784,12 +2872,12 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     n = D_main_bss_8011A8B4 + 1;
     D_main_bss_8011A8B8_s.v = n * 2;
     D_main_bss_8011A8BC = n * 2 / 255 + 2;
-    D_main_bss_8010E8A8 = rs_malloc(n * 8, 0);
-    D_main_bss_8010E8AC = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
+    D_main_bss_8010E8A8.heads = rs_malloc(n * 8, 0);
+    D_main_bss_8010E8A8.stamps = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
     D_main_bss_8011A899 = 0;
     D_main_bss_8011A8C0[0] = dlBufs[0];
     D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
-    D_main_bss_8011A89B = D_main_bss_8011A89D_v = 0;
+    D_main_bss_8011A89B.dpDone = D_main_bss_8011A89B.dpNotify = 0;
     D_main_bss_801142C4 = NULL;
     D_main_bss_8011A454 = 1;
     D_main_bss_8011A870 = 1;
@@ -2799,7 +2887,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A875 = 0xFF;
     D_main_bss_8011A858 = 0x40;
     D_main_bss_8011A871 = ((flags >> 9) ^ 1) & 1;
-    D_main_bss_8011A89C = D_main_bss_8011A89E_v = 0;
+    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent = 0;
     D_main_bss_8011A86C = 0;
     D_main_bss_8011A86D = 0;
     D_main_bss_8011A86E = 0;
@@ -2810,9 +2898,9 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A85C = 0;
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
-    D_main_bss_8011A89F = 0;
-    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the 89E accesses
-        D_main_bss_8010E8AC[j] = 0;
+    D_main_bss_8011A89B.yieldState = 0;
+    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the gfxSent accesses
+        D_main_bss_8010E8A8.stamps[j] = 0;
     }
     D_main_bss_80114380 = 0;
     for (j = 0; j < 0x400; j++) {
@@ -2862,9 +2950,9 @@ void loadDebugAssets(OSId);
 extern OSId D_main_bss_8010E008;
 
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
-// advanceVideoFrame the original reads D_main_bss_80128EAD directly (no free s-register there).
+// advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A89E;
+    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -2873,9 +2961,9 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89D != 0) {
+    if (D_main_bss_8011A89B.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89D = 0;
+        D_main_bss_8011A89B.dpNotify = 0;
         osYieldThread();
     }
     D_main_bss_8011A89A = 0;
@@ -2883,8 +2971,8 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
-        for (i = 0; i < D_main_bss_80128EAD; i++) {
-            u8 v = D_main_bss_80128EAA[i];
+        for (i = 0; i < D_main_bss_80128E98.count; i++) {
+            u8 v = D_main_bss_80128E98.state[i];
             if (v == 3) {
                 break;
             }
@@ -2893,7 +2981,7 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128EAD);
+    } while (i != D_main_bss_80128E98.count);
 }
 
 s32 advanceVideoFrame(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6, s32 arg7, s32 arg8,
@@ -2937,8 +3025,6 @@ s32 initVideoBootWrapper(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 a
 
 extern void *D_main_bss_801163B4;
 extern void *D_main_bss_801143AC;
-extern void *D_main_bss_8010E8A8;
-extern u8 *D_main_bss_8010E8AC;
 void rs_free(void *);
 void selectAndApplyViMode(void);
 
@@ -2951,8 +3037,8 @@ s32 freeRenderSubsystemResources(void) {
     if (D_main_bss_801143AC != NULL) {
         rs_free(D_main_bss_801143AC);
     }
-    rs_free(D_main_bss_8010E8A8);
-    rs_free(D_main_bss_8010E8AC);
+    rs_free(D_main_bss_8010E8A8.heads);
+    rs_free(D_main_bss_8010E8A8.stamps);
     selectAndApplyViMode();
     return 1;
 }

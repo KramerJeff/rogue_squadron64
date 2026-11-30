@@ -32,7 +32,7 @@ void  getControllerSettingsTitle(char*);
 void  loadHelmetModel(void);
 void  applyMenuCheatCode(char*);
 s16   getCraftStatIfThresholdMet(s16);
-void  setMenuAnimGroupFrame(f32);
+void  setMenuAnimGroupFrame(f32, f32);
 void  updateMenuElementTimedPosition(f32, u8);
 void  applyCraftSlotAnimations(f32);
 void  setCraftMaterialTextureByName(u8, char*);

@@ -40,7 +40,7 @@ struct UnkMeshTree;
 void applyFlagsToMeshTreeOrList(struct UnkMeshTree *, struct meshdef1 *, u32, u32);
 struct UnkCleanupMesh;
 void enqueueMeshTypeForCleanup(struct UnkCleanupMesh *);
-u8   checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
+/* checkAndReturnByteFlagAsU8 is declared by its callers: see the comment there. */
 struct UnkNameTreeOwner;
 s32  findNameTreeEntryIndexByName(struct UnkNameTreeOwner *, u8 *, s32 *);
 struct UnkNameTreeOwner;

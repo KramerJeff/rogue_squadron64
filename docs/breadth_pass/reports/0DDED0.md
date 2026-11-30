@@ -33,3 +33,84 @@ Externs: D_mission_overlay_8010AA00 (f32, which is &D_8010A9F4.val), D_mission_o
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## Depth pass (2026-11-30)
+
+**Both remaining functions MATCHED; the file is now fully C** (only the `fake_func_800DFB8C` padding stays
+`INCLUDE_ASM`) and ends in `OBJECT MATCH`. No `INCLUDE_RODATA` line was involved: the strings, the jump table and all
+floats of both functions come from the compiler. No permuter run. `check_func.py -W` shows no warnings in either
+function (the older warnings in the effect-channel functions are unchanged).
+
+Timings (wall clock): briefs, the five sibling reports, both `.s` files and m2c about 25 minutes;
+tickEnemyCraftWithDestruction about 15 minutes (two check runs); npcGroundTransportUpdate: struct work and writing the
+whole handler in one go about 30 minutes (compiled first time, score 132, 1244 vs 1243 insns), then 132 -> 115 -> 68
+-> 3 -> MATCH in four check runs (about 10 minutes).
+
+### tickEnemyCraftWithDestruction (575 per check_func): MATCH (65 -> 159 -> 0)
+- Rewritten with the two inlines that matched tickCraftSplineOrientation (0E0790) and its 0E5080 variant, here
+  `npcSignedYaw` (locals cross/ref/cur, two `return`s) and `npcSignedPitch`, and block-scope locals per branch
+  (branch 1: axis, quat; branch 2: m2, rotated, tvec, flat, quat2, the Dual order). The old union of padded structs
+  and the `toDeg`/`vol` locals are gone: plain `57.29578f` / `0.1f` literals are hoisted out of the loop by loop.c
+  into one rodata entry each, exactly as in the target.
+- That alone gave score 159: the frame was 0x20 too big because branch 2's locals did not reuse branch 1's slots.
+  **The cause was the `goto off`** out of both branches (the shared "stop the engine sound" code). Written as
+  `if (angle > 0.001f) { ... } else { stop sound }` in each branch (cross-jumping merges the two copies into the
+  target's single block), branch 1's locals are freed and merged with the inline chunk, m2 lands at sp+0xD8 and the
+  function matches. New rule for the family: a `goto` out of a block that has its own locals keeps those locals'
+  stack slots from being reused by later blocks; write the duplicated code instead and let cross-jumping merge it.
+
+### npcGroundTransportUpdate (1243 per check_func, 1297 in the queue; one jump table): MATCH
+Score history: 132 (1244 insns) -> 115 (1243) -> 68 -> 3 -> MATCH.
+
+Structs (all local to the file; the eight earlier functions were moved onto them and still match):
+- `struct NpcActor` now has its whole layout: `union NpcFrame frame` at 0 (`Mat4x3` / `NpcMat` / `struct
+  BankingBasis` / `NpcVec3 row[4]`; rows are position, forward, up, velocity; the old `unk24` is `frame.m[3]` and
+  transformCraftDualAnchorsAndApplyMotion's `*(NpcMat *)actor` casts are `actor->frame.mat`), mesh 0x30 (now typed
+  `struct D_main_bss_801394E8_type *`), tmpl 0x34, object 0x38, limb materials/nodes 0x3C-0x5B, radius 0x5C, scale
+  0x60, limb yaw/pitch 0x64/0x6C, four slot ids `u16` 0x74-0x7A, path (`struct CraftNpcCtx *`) 0x7C, bobbing
+  phase/speed 0x80/0x84, engine audio node `u8[0x44]` 0x88, `u16` 0xCC, audio-active 0xCE, kind 0xCF (0 rebel
+  transport, 1 cargo, 2 combat), `s8` out-of-range counter 0xD0, state 0xD1 (0 start, 1 alive, 2 destroyed).
+- `struct NpcTmpl` is the full dat item (type 0x2B/0x2D/0x2E; pos/rot/scale, `u16 unk34[]`, health 0x6C, objective
+  0x70, out-of-range flag 0x88, name offset 0x8C, floats 0x90-0xA4 (0xA4 bobbing amplitude), detail 0xA8, 0xAC, 0xB0,
+  0xB4), same layout as the water craft's `CraftTmpl`.
+- `struct NpcObjState` (object +0x1A8) gained `struct DatNode dat` at 0x48: this handler keeps its dat tree in the
+  object state, not in the context. `struct NpcBobDef` (D_8010AA04) gained the two material-name pairs at 0x00/0x08.
+- New: `struct NpcPathDef` (D_mission_overlay_8010A970, stride 0x1C, same as 0E5080's CraftPathDef), `NpcDrawMsg`,
+  `NpcHitMsg`, `NpcSetMsg`, local copies of `UnkObjectiveArgs`, `DatNode`, `CraftNpcCtx`, `BankingBasis`.
+- `func_mission_overlay_800DE4EC` now takes `(actor, f32 dt)`: the handler passes dt in a1; dt is unused and the
+  function still matches. `D_mission_overlay_8010C0A0` is `f32` (the handler loads/stores it with lwc1/swc1;
+  resetCraftSubsystemGlobal's `= 0.0f` is still `sw zero`).
+
+What decided it (the first draft was written from the npcWaterCraftUpdate sibling and had the right structure):
+- **Three different variables for the object state.** The target keeps `obj->unk1A8` in s2 in message 1, in s0 in
+  messages 2/3/4, and in a0 in message 5's destroy block, so they are three variables: `state` (message 1), `st`
+  (2-4) and a block local in message 5. One shared `st` put arg2 and st in swapped registers (132 -> 68).
+- **Two loop counters.** The material loop in message 1 (s6) and the debris loops in the destroy branch (s0) are
+  different variables (`i` and `k`). Sharing `i` shifted s0/s2/s3 through both loops and left an unfilled delay slot
+  at the end of each debris loop (68 -> 3).
+- **Message 9: `void *obj = ctx->unk38;` read before the `switch (set->unk18)`** and used only by case 8's
+  `getNpcCurrentHealth(obj)`: the target loads `0x38(s1)` into a0 at the switch head. Using `obj` in case 1 as well
+  breaks it (case 1 reloads). The case tree (`slti 4`, `slti 2`, `==1`; `==8`) needs `case 2: case 3: break;`.
+- The bobbing block is `static inline groundTransportBob` (the 0E5080 waterCraftBob, separate zero stores); its
+  freed chunk is reused by the destroy branch's `pos`, `vel`, `mat` (declared in that order, in a block inside case 2).
+- The destroy branch is `switch (ctx->unkCF) { case 0: case 1: ...; default: ... }`: the grouped case range gives the
+  target's `slti 2` + `bltz`. Each arm ends with its own `spawnSplineWalkerCraft(..., 4.0f / 2.5f ...)`;
+  cross-jumping merges the tails from the `mul.s` on, and the 1.5 is shared with the gameStateByteGatedNpcHelper
+  argument through CSE. Branch 2's count is `n = (s16)((s16)rand() % 3) + 3` (sll/sra on both sides of the modulo).
+- The out-of-range tail tests `isNpcWithinActiveReferenceRange(...) != 0 || ctx->unk34->unk88 == 0` (the reverse
+  order of the siblings), then the usual `else if (++counter >= 0x15)`.
+- Message 5's three identical sound cases are written out (cross-jumped in the target; one 0.5 literal).
+- Everything else (the `name` integer add, the `== 1 ? :` slot tables, the objective call through a block-local `t`,
+  `ctx->unk84 = 1.0f` sharing the `1.0f / afloat` register) came straight from the siblings.
+
+### For the NPC handler family
+- New: `goto` out of a block with locals pins those locals' stack slots (see tickEnemyCraftWithDestruction above).
+- New: when one struct field (`obj->unk1A8` here) sits in different registers in different messages, it is a different
+  variable per message; the same holds for loop counters of unrelated loops.
+- New: a field load that the target does at a `switch` head and only one case uses is a local initialised before the
+  switch.
+
+### For the orchestrator
+- `npcGroundTransportUpdate` has no header prototype; main/65540.c declares it as `s32 npcGroundTransportUpdate();`.
+  It could go into include/mission_overlay/0DDED0.h as `s32 npcGroundTransportUpdate(struct D_80130BB8_type *, u16,
+  void *);` (not done: header changes belong to the orchestrator).

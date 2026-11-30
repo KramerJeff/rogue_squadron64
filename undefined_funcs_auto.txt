@@ -1,3 +1,4 @@
+func_mission_overlay_800E9B10 = 0x800E9B10;
 func_800EA01C = 0x800EA01C;
 func_8334B334 = 0x8334B334;
 func_boot_A4000688 = 0xA4000688;

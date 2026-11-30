@@ -18,72 +18,23 @@
 #include "main/04030.h"
 #include "main/56F50.h"
 #include "main/bss_80139020.h"
+#include "main/5A750.h"
+#include "main/61290.h"
+#include "main/65540.h"
+#include "main/700B0.h"
+#include "main/738F0.h"
+#include "main/98960.h"
+#include "mission_overlay/0F09E0.h"
+#include "common_variables.h"
+#include "game_settings.h"
+#include "levels.h"
+#include "main/6A6F0.h"
 
 
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
 
-struct CraftShadowQuad {
-    u8 pad0[8];
-    s32 tex;  /* 0x08 */
-    u8 padC[8];
-    s16 u14;  /* 0x14 */
-    s16 pad16;
-    s16 u18;  /* 0x18 */
-    s16 pad1A;
-    s16 u1C;  /* 0x1C */
-    s16 pad1E;
-    s16 u20;  /* 0x20 */
-    u8 pad22[5];
-    u8 alpha; /* 0x27 */
-}; // size 0x28
-
-struct CraftNpcCtx {
-    f32 unk0;          /* 0x000 */
-    f32 unk4;          /* 0x004 */
-    f32 unk8;          /* 0x008 */
-    f32 unkC;          /* 0x00C */
-    f32 unk10;         /* 0x010 */
-    f32 unk14;         /* 0x014 */
-    f32 unk18;         /* 0x018 */
-    s16 unk1C;         /* 0x01C */
-    s16 unk1E;         /* 0x01E */
-    s32 unk20;         /* 0x020 */
-    s32 unk24;         /* 0x024 */
-    s32 unk28;         /* 0x028 */
-    s32 unk2C;         /* 0x02C */
-    void *unk30;       /* 0x030 */
-    s32 unk34;         /* 0x034 */
-    u8 pad38[0x60 - 0x38];
-    f32 unk60;         /* 0x060 */
-    f32 unk64;         /* 0x064 */
-    f32 unk68;         /* 0x068 */
-    s32 unk6C;         /* 0x06C */
-    s32 unk70;         /* 0x070 */
-    s32 unk74;         /* 0x074 */
-    union {
-        u32 w;
-        struct {
-            u32 hi : 4;
-            u32 mode : 3;
-            u32 lo : 25;
-        } b;
-    } unk78;           /* 0x078 */
-    s32 unk7C;         /* 0x07C */
-    s32 unk80;         /* 0x080 */
-    s32 unk84;         /* 0x084 */
-    s32 unk88;         /* 0x088 */
-    void *unk8C;       /* 0x08C */
-    void *unk90;       /* 0x090 */
-    s32 unk94;         /* 0x094 */
-    u8 pad98[0xC8 - 0x98];
-    s32 unkC8;         /* 0x0C8 */
-    s32 unkCC;         /* 0x0CC */
-    void *unkD0;       /* 0x0D0 */
-    s32 unkD4;         /* 0x0D4 */
-    struct CraftShadowQuad quads[4]; /* 0x0D8 */
-    f32 grid[9][3];    /* 0x178 */
-}; // size 0x1E4
+#include "npc_common.h"
 
 struct SplineWalkerState {
     volatile f32 pos[3];      /* 0x00 */
@@ -132,42 +83,84 @@ struct CurvePathParams {
 extern u8 D_main_800A09C0[];
 
 
-struct DebrisMeshObj {
-    u8 pad0[0x34];
-    f32 scale; /* 0x34 */
-};
-
-struct DebrisMesh {
-    struct DebrisMeshObj *obj; /* 0x00 */
-    u8 pad4[0x28 - 0x4];
-    Mat4x3 mtx;                /* 0x28 */
-};
-
+/* The level dat item a destructible structure is placed from (spawned by main/65540.c). */
 struct DebrisParams {
-    u8 pad0[0x1C];
-    f32 rot[3];            /* 0x1C */
-    f32 scale[3];          /* 0x28 */
+    u16 unk00;
+    u8 pad02[4];
+    u16 unk06;                     /* 0x06: set to 0xFFFF on teardown */
+    u8 pad08[8];
+    f32 pos[3];                    /* 0x10 */
+    f32 rot[3];                    /* 0x1C */
+    f32 scale[3];                  /* 0x28 */
     u8 pad34[0x5C - 0x34];
-    char *name;            /* 0x5C */
-    u8 pad60[0x90 - 0x60];
-    s32 variant;           /* 0x90 */
-    f32 scaleOverride[3];  /* 0x94 */
+    char *name;                    /* 0x5C */
+    u8 pad60[0x6C - 0x60];
+    union {
+        s32 health[4];             /* 0x6C: per difficulty */
+        struct {
+            s32 pad;
+            struct UnkObjectiveArgs args; /* 0x70: objective on destruction */
+        } objective;
+    } u6C;
+    s32 unk88;                     /* 0x88: detail level */
+    s32 unk8C;                     /* 0x8C: wants a fourth slot */
+    s32 variant;                   /* 0x90 */
+    f32 scaleOverride[3];          /* 0x94 */
+    s32 unkA0;                     /* 0xA0: only damaged by others than player 0 */
+    s32 unkA4;                     /* 0xA4: no second slot */
 };
 
+struct DebrisVec3 {
+    f32 v[3];
+};
+
+/* Context of updateDestructionDebrisNpc (self->unk04). */
 struct DebrisState {
-    f32 pos[3];                  /* 0x00 */
-    u8 padC[0x30 - 0xC];
-    struct DebrisMesh *mesh;     /* 0x30 */
-    struct DebrisParams *params; /* 0x34 */
+    Mat4x3 frame;                          /* 0x00: rows position, forward, up, velocity */
+    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct DebrisParams *params;           /* 0x34 */
+    f32 radius;                            /* 0x38 */
+    u16 slot3C;                            /* 0x3C */
+    u16 slot3E;                            /* 0x3E */
+    u16 slot40;                            /* 0x40 */
+    u16 slot42;                            /* 0x42 */
+    u8 outOfRange;                         /* 0x44 */
+    u8 destroyed;                          /* 0x45 */
+    u8 visible;                            /* 0x46 */
+    struct DatNode dat;                    /* 0x48 */
 };
 
-struct DebrisMesh *walkMeshdef0List(char *);
-
-struct BankingBasis {
-    f32 pos[3];  /* 0x00 */
-    f32 fwd[3];  /* 0x0C */
-    f32 up[3];   /* 0x18 */
+/* The projectile of message 5. */
+struct DebrisProjectile {
+    struct DebrisVec3 pos; /* 0x00 */
+    u8 padC[0x20 - 0xC];
+    f32 power;             /* 0x20 */
 };
+
+/* Message 5 (hit). */
+struct DebrisHitMsg {
+    u16 slot;                     /* 0x00: projectile NPC slot */
+    u16 owner;                    /* 0x02 */
+    u16 kind;                     /* 0x04 */
+    u16 damage;                   /* 0x06 */
+    struct DebrisProjectile *proj; /* 0x08 */
+};
+
+/* Message 9. */
+struct DebrisSetMsg {
+    s32 level;  /* 0x00: detail level for sub-kind 8 */
+    u8 pad4[0x14];
+    u8 kind;    /* 0x18 */
+};
+
+/* Message 11. */
+struct DebrisInfoMsg {
+    u16 unk0;
+    u16 type;   /* 0x02 */
+    s32 health; /* 0x04 */
+};
+
+struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 extern u8 D_main_bss_80138058[];
 f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
@@ -668,14 +661,14 @@ __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".section .text\n");
 
-s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
+u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
     f32 scale;
     char *name;
     f32 sx, sy, sz;
-    struct DebrisMesh *mesh;
+    struct D_main_bss_801394E8_type *mesh;
     f32 (*mtx)[3];
 
-    scale = state->mesh->obj->scale;
+    scale = state->mesh->object_entry->afloat;
     releaseMeshAsset(state->mesh);
     switch (state->params->variant) {
         default:
@@ -700,7 +693,7 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
     self->unk0C = 0;
     mesh = walkMeshdef0List(name);
     state->mesh = mesh;
-    mtx = mesh->mtx;
+    mtx = mesh->meshdef0[0].mtx;
     if (state->params->scaleOverride[0] != 0.0f) {
         sx = state->params->scaleOverride[0] * 0.25f;
     } else {
@@ -717,15 +710,318 @@ s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *s
         sz = state->params->scale[2] * scale;
     }
     initVec4TripletFromArgs(mtx, sx, sy, sz);
-    composeRotationMatrixSlot0(state->mesh->mtx, state->params->rot[0]);
-    composeRotationMatrixSlot1(state->mesh->mtx, state->params->rot[1]);
-    composeRotationMatrixSlot2(state->mesh->mtx, state->params->rot[2]);
-    addVec3At0x24(state->mesh->mtx, state->pos[0], state->pos[1], state->pos[2]);
+    composeRotationMatrixSlot0(state->mesh->meshdef0[0].mtx, state->params->rot[0]);
+    composeRotationMatrixSlot1(state->mesh->meshdef0[0].mtx, state->params->rot[1]);
+    composeRotationMatrixSlot2(state->mesh->meshdef0[0].mtx, state->params->rot[2]);
+    addVec3At0x24(state->mesh->meshdef0[0].mtx, state->frame[0][0], state->frame[0][1], state->frame[0][2]);
     popNpcSlotFromTail(D_main_bss_80139560[10], self);
     return 1;
 }
-INCLUDE_ASM("asm/nonmatchings/main/6C310", updateDestructionDebrisNpc);
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-INCLUDE_RODATA("asm/nonmatchings/main/6C310", D_main_8003CAE4);
+extern u16 D_main_bss_8013957C;
+extern s32 D_main_bss_80137CE4;
+extern s32 D_main_bss_80130B50;
+extern s32 D_8010CA20;
+s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
+
+/* The message argument of updateDestructionDebrisNpc. */
+union DebrisMsg {
+    struct DebrisParams tmpl;  /* 1: spawn */
+    f32 dt;                    /* 3: tick */
+    void *render;              /* 4: draw */
+    struct DebrisHitMsg hit;   /* 5: hit */
+    struct DebrisSetMsg set;   /* 9: set */
+    struct DebrisInfoMsg info; /* 11: report type and health */
+};
+
+s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union DebrisMsg *arg) {
+    struct DebrisState *ctx;
+    struct DebrisVec3 hitpos;
+    struct DebrisVec3 at;
+    struct DebrisVec3 dir;
+    struct DebrisVec3 pos;
+    Mat4x3 m;
+    s32 i;
+
+    ctx = self->unk04;
+    switch (msg) {
+    case 1:
+        {
+            f32 s;
+            u8 r;
+
+            self->unk08 = ctx;
+            ctx->params = &arg->tmpl;
+            ctx->frame[0][0] = arg->tmpl.pos[0];
+            ctx->frame[0][1] = arg->tmpl.pos[1];
+            ctx->frame[0][2] = arg->tmpl.pos[2];
+            composeEulerRotationXYZ(ctx->frame, arg->tmpl.rot[0], arg->tmpl.rot[1], arg->tmpl.rot[2]);
+            ctx->outOfRange = 0;
+            ctx->destroyed = 0;
+            ctx->frame[3][0] = ctx->frame[3][1] = ctx->frame[3][2] = 0.0f;
+            ctx->mesh = walkMeshdef0List(arg->tmpl.name);
+            if (ctx->params->scale[1] > ctx->params->scale[0]) {
+                if (ctx->params->scale[2] < ctx->params->scale[1]) {
+                    ctx->mesh->unk08 |= 0x400;
+                    s = ctx->params->scale[1];
+                } else {
+                    ctx->mesh->unk08 |= 0x800;
+                    s = ctx->params->scale[2];
+                }
+            } else if (ctx->params->scale[0] < ctx->params->scale[2]) {
+                ctx->mesh->unk08 |= 0x800;
+                s = ctx->params->scale[2];
+            } else {
+                s = ctx->params->scale[0];
+            }
+            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * s;
+            if (D_main_bss_80130B39 != 0) {
+                r = applyNamedEffectParameterDefault(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
+            } else {
+                r = *(D_main_bss_80137CE4 + ctx->params->u6C.health) <= 0;
+            }
+            if (r == 0) {
+                mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
+                ctx->slot40 = popNpcSlotFromTail(D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 6 : 8], self);
+                if (arg->tmpl.unkA4 == 0) {
+                    ctx->slot3E = popNpcSlotFromTail(
+                        D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 0x13 : arg->tmpl.unk88 == 0 ? 0x14 : 0x15], self);
+                } else {
+                    ctx->slot3E = 0xFFFF;
+                    self->unk14 |= 0x100;
+                }
+                if (arg->tmpl.unk8C != 0) {
+                    ctx->slot42 = popNpcSlotFromTail(D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 0xD : 0xC], self);
+                } else {
+                    ctx->slot42 = 0xFFFF;
+                }
+                ctx->slot3C = popNpcSlotFromTail(D_main_bss_8013957C, self);
+                self->unk0C = (u32)ctx->mesh;
+                ctx->mesh->unk08 |= 0x20;
+            } else {
+                attachDebrisModelVariant(self, ctx);
+            }
+            dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->mesh);
+            ctx->visible = 1;
+        }
+        break;
+    case 2:
+        ctx->params->unk06 = 0xFFFF;
+        if (ctx->destroyed == 0) {
+            parseDatItemCommon(ctx->params, ctx->params->pos);
+        }
+        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+        if (ctx->mesh != NULL) {
+            releaseMeshAsset(ctx->mesh);
+        }
+        return 1;
+    case 3:
+        if (isNpcWithinActiveReferenceRange(ctx->frame[0]) != 0) {
+            ctx->outOfRange = 0;
+        } else if (++ctx->outOfRange >= 0x15) {
+            destroyNpcSlotByIndex(self->unk16);
+            return 1;
+        }
+        if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, arg->dt);
+        }
+        return 1;
+    case 4:
+        ctx->visible = addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->frame, ctx->radius);
+        if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
+            walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)arg);
+        }
+        return 1;
+    case 5:
+        {
+            struct DebrisHitMsg *hit = &arg->hit;
+            s32 *health = ctx->params->u6C.health;
+
+            if (*(D_main_bss_80137CE4 + health) > 0) {
+                if (ctx->params->unkA0 == 0 || hit->owner != getPlayerField2(0)) {
+                    *(D_main_bss_80137CE4 + health) -= hit->damage;
+                }
+                if (hit->proj != NULL) {
+                    struct DebrisProjectile *proj = hit->proj;
+                    u8 spawned = 0;
+
+                    if (D_main_bss_80130B39 == 0 && D_8010CA20 == 0) {
+                        vec3ExtrapolateFirstOrder(proj->pos.v, 0, hitpos.v, 0.2f);
+                    } else {
+                        hitpos = proj->pos;
+                    }
+                    switch (hit->kind) {
+                    case 12:
+                        spawnRandomParticleWithParent((s32)hitpos.v, 0xFFFF, 0.4f, 0);
+                        break;
+                    case 10:
+                    case 11:
+                    case 13:
+                    case 14:
+                        spawnNpcType0xAFromTemplate((s32)hitpos.v, 0.6f);
+                        spawned = 1;
+                        break;
+                    default:
+                        spawnNpcType0xAFromTemplate((s32)hitpos.v, 0.2f);
+                        spawned = 1;
+                        distanceAndDopplerNpcHelper(hitpos.v, 0.05f, 0.2f);
+                    case 8:
+                    case 9:
+                        break;
+                    }
+                    if (spawned != 0 && (s16)((s16)rand() % 100) < 5) {
+                        f32 a;
+                        f32 b;
+
+                        buildRandomCameraFacingOrientation(NULL, dir.v, 0.0f, 0x14, 5, 1);
+                        scaleVec3ByRandomRange(dir.v, -0.7f, -1.5f);
+                        a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
+                        a += 12.0f;
+                        b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f);
+                        b += 0.6f;
+                        spawnDebris1Npc((s32)hitpos.v, (s32)dir.v, a, b,
+                                        fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    }
+                }
+                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                if (*(D_main_bss_80137CE4 + health) <= 0) {
+                    f32 rad;
+                    f32 f;
+                    f32 c;
+                    f32 h;
+                    f32 e;
+                    f32 k;
+                    s32 n;
+
+                    rad = sqrtfAsm(ctx->mesh->object_entry->afloat_list[3]);
+                    transformMeshPartIntoWorld(ctx->mesh, pos.v);
+                    spawnNpcType0xAFromTemplate((s32)pos.v, rad);
+                    f = 1.0f;
+                    if (hit->proj != NULL) {
+                        f = hit->proj->power;
+                    }
+                    if (f > 3.0f) {
+                        zmemcpy((u8 *)m, (u8 *)ctx->frame, sizeof(Mat4x3));
+                        transformLimbStrideAnchorsLocal(self->unk16, m[3], NULL);
+                        gameStateByteGatedNpcHelper(2, (s32)m, 0, 0.8f, 1.0f, 0.4f);
+                    }
+                    if (f > 6.0f) {
+                        f = 6.0f;
+                    }
+                    c = f > 3.0f ? 3.0f : f < 1.0f ? 1.0f : f;
+                    h = f * 0.5f;
+                    if (f < 1.0f) {
+                        f = 1.0f;
+                    }
+                    /* needed to match: the do-while (0) loop notes raise the register priority of n and of the
+                       loop's hoisted 64.0f above c (the weight of a reference grows with loop depth) */
+                    do {
+                        n = (s16)((s16)rand() % 3) + 4;
+                        n *= f;
+                        if ((gCurrentLevel == 3 || gCurrentLevel == 6 || gCurrentLevel == 9 || gCurrentLevel == 13) &&
+                            gGameSettings.unk23 == 0 && n > 12) {
+                            n = 12;
+                        }
+                        for (i = 0; i < n; i++) {
+                            f32 a;
+                            f32 b;
+
+                            composeRandomRotationMatrix(at.v, dir.v, ctx->radius * 0.5f, 0x3C, 0, 0);
+                            at.v[0] += ctx->frame[0][0];
+                            at.v[1] += ctx->frame[0][1];
+                            at.v[2] += ctx->frame[0][2];
+                            scaleVec3ByRandomRange(dir.v, 2.0f, 3.5f);
+                            a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
+                            a += 12.0f;
+                            b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) * c + c;
+                            spawnDebris1Npc((s32)at.v, (s32)dir.v, a, b,
+                                            (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f) * h);
+                        }
+                    } while (0);
+                    e = h * 2.5f;
+                    if (e < 1.0f) {
+                        e = 1.0f;
+                    }
+                    if (e > 3.0f) {
+                        e = 3.0f;
+                    }
+                    transformMeshPartIntoWorld(ctx->mesh, pos.v);
+                    pos.v[1] = wrapAngleToCyclicRange(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
+                    k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
+                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? e / 1.5f : e, c * 0.8f,
+                                                c * 0.8f, k);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                    unregisterAndFreeNpcSlot(ctx->slot3C, self);
+                    unregisterAndFreeNpcSlot(ctx->slot40, self);
+                    if (ctx->slot42 != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot42, self);
+                    }
+                    if (ctx->slot3E != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot3E, self);
+                    }
+                    if (D_main_bss_80130B39 == 0) {
+                        struct DebrisParams *t = ctx->params;
+
+                        datItemSetObjectiveBooleanCount(t->u6C.objective.args.v[2], t->u6C.objective.args.v[3],
+                                                        t->u6C.objective.args.v[0], t->u6C.objective.args.v[1],
+                                                        t->u6C.objective.args.v[4],
+                                                        ctx->params->u6C.objective.args.v[5]);
+                        tallyMidDetailObject(self);
+                        setObjectFlagBit4((void *)self);
+                    }
+                    /* The header declares an s32 return; the target truncates it to u8. */
+                    if (attachDebrisModelVariant(self, ctx) == 0) {
+                        ctx->destroyed = 1;
+                        if (hit->slot != 0xFFFF) {
+                            destroyNpcSlotByIndex(hit->slot);
+                        }
+                        destroyNpcSlotByIndex(self->unk16);
+                        return 1;
+                    }
+                    walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+                }
+            }
+            if (hit->slot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->slot);
+            }
+        }
+        return 1;
+    case 9:
+        {
+            struct DebrisSetMsg *set = &arg->set;
+
+            if (set->kind == 8 && *(D_main_bss_80137CE4 + ctx->params->u6C.health) > 0) {
+                if (ctx->slot3E != 0xFFFF) {
+                    unregisterAndFreeNpcSlot(ctx->slot3E, self);
+                }
+                if (ctx->params->unkA4 == 0) {
+                    ctx->slot3E = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0x17 : 0x16], self);
+                }
+                unregisterAndFreeNpcSlot(ctx->slot40, self);
+                ctx->slot40 = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 7 : 9], self);
+                if (ctx->slot42 != 0xFFFF) {
+                    unregisterAndFreeNpcSlot(ctx->slot42, self);
+                    if (ctx->params->unk8C != 0) {
+                        ctx->slot42 = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0xD : 0xC], self);
+                    }
+                }
+                self->unk14 |= (3 - set->level) << 6;
+            }
+        }
+    case 11:
+        arg->info.type = 0x14;
+        arg->info.health = *(D_main_bss_80137CE4 + ctx->params->u6C.health);
+        return 1;
+    }
+    return 1;
+}
+
+/* Garbage words in the alignment padding after the last literal. */
+__asm__(".section .rodata\n"
+        ".word 0x3C01003F\n"
+        ".word 0x01415824\n"
+        ".section .text\n");
 
 INCLUDE_ASM("asm/nonmatchings/main/6C310", fake_func_8006D8FC);

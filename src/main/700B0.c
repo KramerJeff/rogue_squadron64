@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "main/08510.h"
 
 #include "main/04030.h"
@@ -12,35 +13,13 @@
 #include "main/40F10.h"
 #include "main/738F0.h"
 #include "main/68990.h"
+#include "main/192E0.h"
+#include "player.h"
 
 void rs_free(void *);
+void *rs_malloc(u32, u16);
 
-struct DatNode {
-    u8 unk00;
-    u8 unk01;
-    s16 unk02;
-    u8 unk04;
-    u8 unk05;
-    u8 unk06;
-    u8 unk07;
-    struct DatNode *unk08;
-    void *unk0C;
-    s16 unk10;
-    s16 unk12;
-    s16 unk14;
-    u8 pad16[2];
-    u16 unk18;
-    u16 unk1A;
-    u8 pad1C[8];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s16 unk30;
-    s16 unk32;
-    struct UnkColor4b {
-        u8 r, g, b, a;
-    } unk34;
-}; // size = 0x38
+#include "npc_common.h"
 
 extern u8 D_main_bss_8013A898;
 extern u8 *D_main_bss_8013A89C;
@@ -441,7 +420,406 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/700B0", multiEventTemplateNpcHandler);
+/* One quad of a trail ribbon: four indices into the owner's vertex buffer, texture coordinates and colours. */
+struct UnkSfxQuad {
+    s32 unk00;
+    s32 unk04;
+    s32 unk08;
+    u16 unk0C;
+    u16 unk0E;
+    u16 unk10;
+    u16 unk12;
+    s16 st[4][2];
+    struct UnkColor4b col[4];
+}; // size = 0x34
+
+/* The sfx render node (D_main_8013A670 is the template; multiEventTemplateNpcHandler copies it). */
+struct UnkSfxRoot {
+    struct UnkSfxRoot *unk00; /* draw list link: next */
+    struct UnkSfxRoot *unk04; /* draw list link: prev */
+    s32 unk08;
+    s32 unk0C;
+    void *unk10;
+    s32 unk14;
+    u8 pad18[4];
+    Mat4x3 unk1C;
+    s32 unk4C;
+    s32 unk50;
+    s32 unk54;
+    s32 unk58;
+    s32 unk5C;
+    s32 unk60; /* vertex count */
+    s32 unk64;
+    s32 unk68;
+    void *unk6C;
+    void *unk70; /* vertex buffer */
+    s32 unk74;
+    u8 pad78[0x30];
+    s32 unkA8;
+    s32 unkAC;
+    void *unkB0;
+    s32 unkB4; /* quad count */
+    struct UnkSfxQuad quads[7];
+}; // size = 0x224
+
+extern struct UnkSfxRoot D_main_8013A670;
+
+struct MeVec3 {
+    f32 x, y, z;
+};
+
+union MeFrame {
+    Mat4x3 m;
+    struct MeVec3 row[4];
+};
+
+struct MeVtx {
+    s16 x, y, z, pad;
+};
+
+/* spawnMultiEventNpcWrapper / spawnNpcChildForActivePlayerCell build this. */
+struct UnkMultiEventTemplate {
+    u16 unk00;                 /* npc slot to follow */
+    s16 unk02;                 /* lifetime in 1/210 s steps */
+    u8 unk04;                  /* attach point index */
+    u8 pad05[3];
+    s32 unk08;                 /* attach point id, -1 for none */
+    f32 unk0C;                 /* half width */
+    struct MeVec3 *unk10;      /* offset in the npc frame */
+    struct UnkColor4b *unk14;  /* colour, or a colour per segment if unk19 */
+    u8 unk18;
+    u8 unk19;
+};
+
+/* multiEventTemplateNpcHandler's context (rs_malloc'd, 0x2E0): a trail of up to 8 segments. */
+struct MultiEventState {
+    u16 key;                    /* 0x00 */
+    u16 npc;                    /* 0x02 */
+    u16 count;                  /* 0x04: segments written */
+    u16 life;                   /* 0x06 */
+    u8 active;                  /* 0x08 */
+    u8 done;                    /* 0x09 */
+    u8 fade;                    /* 0x0A */
+    u8 attachIdx;               /* 0x0B */
+    s32 attachId;               /* 0x0C */
+    f32 width;                  /* 0x10 */
+    f32 accum;                  /* 0x14 */
+    f32 rate;                   /* 0x18 */
+    struct MeVec3 last;         /* 0x1C */
+    struct MeVec3 offset;       /* 0x28 */
+    struct UnkColor4b color;    /* 0x34 */
+    struct UnkColor4b *colors;  /* 0x38 */
+    struct UnkSfxRoot root;     /* 0x3C */
+    struct MeVtx verts[16];     /* 0x260: two per segment */
+}; // size = 0x2E0
+
+struct MeCamera {
+    u8 pad00[4];
+    u16 unk04;
+    u8 pad06[0x46];
+    f32 pos[3];
+};
+
+struct MeDrawList {
+    struct UnkSfxRoot *head;
+};
+
+struct MeDrawMsg {
+    struct MeDrawList *list;
+};
+
+extern struct MeCamera *D_main_bss_80138D1C;
+extern s32 D_main_bss_8013A894;
+
+s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
+
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+/* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
+#define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextSlotNpcTypeId((d)->key) : (d)->npc)
+
+/* The mesh the attach point belongs to. Written with the load in each arm (not as ME_TARGET): the inline's return
+ * label puts a block boundary between the `lw a0,12(v0)` and the argument setup, which is what keeps the load
+ * above `move a1,zero` (needed to match; cross-jumping merges the two arms afterwards). */
+static inline void *meAttachOwner(struct MultiEventState *d) {
+    if (d->key != 0xFFFF) {
+        return (void *)getNpcContextByIndex(getNextSlotNpcTypeId(d->key))->unk0C;
+    }
+    return (void *)getNpcContextByIndex(d->npc)->unk0C;
+}
+
+#define MEH_TMPL ((struct UnkMultiEventTemplate *)arg)
+
+s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+    union MeFrame mtx;
+    struct MeVtx prev[2];
+    struct MeVec3 pos;
+    f32 side[3];
+    Mat4x3 mat;
+    struct MultiEventState *data;
+    struct MeDrawMsg *vis;
+    union MeFrame *frame;
+    struct UnkSfxQuad *q;
+    struct MeVtx *v;
+    struct UnkColor4b *c;
+    struct UnkSfxRoot *head;
+    f32 t;
+    f32 r;
+    s32 i;
+    s32 j;
+    s32 n;
+    s32 cur;
+    s32 k;
+    s16 step; /* s16: separate `li 4096` for the dividend and `st`, and the `move t1,v0` step copy (needed to match) */
+    s16 st;
+    s16 key; /* s16 temp: the 0xFFFF arm is `li -1` and the call result is stored unextended (needed to match) */
+
+    data = (struct MultiEventState *)self->unk04;
+    switch (msg) {
+        case 1:
+            data = rs_malloc(0x2E0, 0);
+            self->unk04 = data;
+            key = MEH_TMPL->unk18 == 0 ? findFreeNpcSlotByKey(0xFFFF, MEH_TMPL->unk00) : -1;
+            data->key = key;
+            data->npc = MEH_TMPL->unk00;
+            zmemcpy((u8 *)&data->root, (u8 *)&D_main_8013A670, sizeof(struct UnkSfxRoot));
+            data->root.unk10 = &data->root.unk4C;
+            data->root.unk6C = &data->root.unkA8;
+            data->root.unk70 = data->verts;
+            data->root.unkB0 = data->root.quads;
+            if (MEH_TMPL->unk14 == NULL) {
+                data->color.r = data->color.g = data->color.b = 0xFF;
+                data->color.a = 0x80;
+            } else {
+                data->color = *MEH_TMPL->unk14;
+            }
+            q = data->root.quads;
+            for (i = 0; i < 7; i++) {
+                q->col[0] = data->color;
+                q->col[1] = data->color;
+                q->col[2] = data->color;
+                q->col[3] = data->color;
+                q++;
+            }
+            data->active = 0;
+            data->done = 0;
+            data->fade = 0;
+            data->colors = MEH_TMPL->unk19 != 0 ? MEH_TMPL->unk14 : NULL;
+            data->count = 0;
+            data->life = 6;
+            data->width = MEH_TMPL->unk0C;
+            data->attachId = MEH_TMPL->unk08;
+            data->attachIdx = MEH_TMPL->unk04;
+            if (MEH_TMPL->unk10 != NULL) {
+                data->offset = *MEH_TMPL->unk10;
+            }
+            data->accum = 0.0f;
+            data->rate = 210.0f / MEH_TMPL->unk02;
+            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            D_main_bss_8013A894++;
+            break;
+        case 2:
+            destroyNpcSlotChain(data->key);
+            D_main_bss_8013A894--;
+            break;
+        case 12:
+            data->fade = 0x80;
+            break;
+        case 3:
+            if (data->done != 0 || (data->key != 0xFFFF && getNextSlotNpcTypeId(data->key) == 0xFFFF)) {
+                if (--data->life == 0) {
+                    destroyNpcSlotByIndex(self->unk16);
+                    return 1;
+                }
+                return 1;
+            }
+            data->active = 1;
+            data->accum += data->rate * *(f32 *)arg;
+            if (data->fade != 0) {
+                t = data->fade * 2.0f * *(f32 *)arg; /* `t` reused for the fade step: it is $f6 here as in msg 4 */
+                if (data->root.quads[0].col[0].a <= t) {
+                    destroyNpcSlotByIndex(self->unk16);
+                    return 1;
+                }
+                q = data->root.quads;
+                for (i = 7; i > 0; i--) {
+                    q->col[0].a -= t;
+                    q->col[1].a -= t;
+                    q->col[2].a -= t;
+                    q->col[3].a -= t;
+                    q++;
+                }
+                return 1;
+            }
+            break;
+        case 4:
+            vis = arg;
+            if (data->active != 0 && (data->key == 0xFFFF || getNextSlotNpcTypeId(data->key) != 0xFFFF)) {
+                frame = getNpcContextField8(ME_TARGET(data));
+                if (frame != NULL) {
+                    if (data->count == 0) {
+                        data->last = frame->row[0];
+                        setVec3At0x24(data->root.unk1C, data->last.x, data->last.y, data->last.z);
+                    }
+                    if (data->attachId >= 0) {
+                        computeNamedAttachPointTransform(meAttachOwner(data), 0, data->attachIdx, &data->attachId,
+                                                         mtx.m, 0, 0);
+                        vec3Cross(side, mtx.m[1], mtx.m[2]);
+                        pos = mtx.row[0];
+                    } else {
+                        mat34CrossRowsAndCopyPos(mat, frame->m, 1.0f);
+                        transformVec3ByMat34(mat, &data->offset.x, &pos.x);
+                        side[0] = pos.x - D_main_bss_80138D1C->pos[0];
+                        side[1] = pos.y - D_main_bss_80138D1C->pos[1];
+                        side[2] = pos.z - D_main_bss_80138D1C->pos[2];
+                        vec3Cross(side, frame->m[1], side);
+                        normalize_vector(side);
+                        if (side[0] > 0.0f) {
+                            side[0] = -side[0];
+                            side[1] = -side[1];
+                            side[2] = -side[2];
+                        }
+                    }
+                    pos.x -= data->last.x;
+                    pos.y -= data->last.y;
+                    pos.z -= data->last.z;
+                    if (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z > 4096.0f) {
+                        mtx.m[0][0] = (frame->m[0][0] - data->last.x) * 256.0f;
+                        mtx.m[0][1] = (frame->m[0][1] - data->last.y) * 256.0f;
+                        mtx.m[0][2] = (frame->m[0][2] - data->last.z) * 256.0f;
+                        pos.x -= frame->m[0][0] - data->last.x;
+                        pos.y -= frame->m[0][1] - data->last.y;
+                        pos.z -= frame->m[0][2] - data->last.z;
+                        data->last = frame->row[0];
+                        v = data->verts;
+                        setVec3At0x24(data->root.unk1C, data->last.x, data->last.y, data->last.z);
+                        for (j = 16; j > 0; j--) {
+                            v->x -= mtx.m[0][0];
+                            v->y -= mtx.m[0][1];
+                            v->z -= mtx.m[0][2];
+                            v++;
+                        }
+                    }
+                    side[0] *= data->width;
+                    side[1] *= data->width;
+                    side[2] *= data->width;
+                    if (data->count == 0) {
+                        v = data->verts;
+                        v[0].x = (pos.x - side[0]) * 256.0f;
+                        v[0].y = (pos.y - side[1]) * 256.0f;
+                        v[0].z = (pos.z - side[2]) * 256.0f;
+                        v[1].x = (pos.x + side[0]) * 256.0f;
+                        v[1].y = (pos.y + side[1]) * 256.0f;
+                        v[1].z = (pos.z + side[2]) * 256.0f;
+                        data->accum = 0.0f;
+                        data->count++;
+                    } else if (data->accum > 1.0f) {
+                        prev[0] = data->verts[((data->count - 1) % 8) * 2];
+                        prev[1] = data->verts[((data->count - 1) % 8) * 2 + 1];
+                        mtx.m[1][0] = (pos.x - side[0]) * 256.0f - prev[0].x;
+                        mtx.m[1][1] = (pos.y - side[1]) * 256.0f - prev[0].y;
+                        mtx.m[1][2] = (pos.z - side[2]) * 256.0f - prev[0].z;
+                        mtx.m[2][0] = (pos.x + side[0]) * 256.0f - prev[1].x;
+                        mtx.m[2][1] = (pos.y + side[1]) * 256.0f - prev[1].y;
+                        mtx.m[2][2] = (pos.z + side[2]) * 256.0f - prev[1].z;
+                        for (t = 1.0f; data->accum - t > 0.0f; t += 1.0f) {
+                            r = t / data->accum;
+                            v = &data->verts[(data->count % 8) * 2];
+                            v[0].x = prev[0].x + mtx.m[1][0] * r;
+                            v[0].y = prev[0].y + mtx.m[1][1] * r;
+                            v[0].z = prev[0].z + mtx.m[1][2] * r;
+                            v[1].x = prev[1].x + mtx.m[2][0] * r;
+                            v[1].y = prev[1].y + mtx.m[2][1] * r;
+                            v[1].z = prev[1].z + mtx.m[2][2] * r;
+                            data->count++;
+                        }
+                        data->accum -= t - 1.0f;
+                    }
+                    if (data->accum > 0.0f) {
+                        v = &data->verts[(data->count % 8) * 2];
+                        v[0].x = (pos.x - side[0]) * 256.0f;
+                        v[0].y = (pos.y - side[1]) * 256.0f;
+                        v[0].z = (pos.z - side[2]) * 256.0f;
+                        v[1].x = (pos.x + side[0]) * 256.0f;
+                        v[1].y = (pos.y + side[1]) * 256.0f;
+                        v[1].z = (pos.z + side[2]) * 256.0f;
+                    }
+                    data->active = 0;
+                }
+            }
+            if (data->count >= 2 || (data->count != 0 && data->accum > 0.0f)) {
+                /* `i` segments to draw starting at segment `j`. Each branch keeps the unclamped count in its own
+                 * variable (k / n): the target holds them in a0 / v1 (needed to match). */
+                if (data->accum > 0.0f) {
+                    k = data->count;
+                    i = k;
+                    if (data->life + 1 < i) {
+                        i = data->life + 1;
+                    }
+                    j = k - i;
+                    cur = data->count % 8;
+                } else {
+                    n = data->count - 1;
+                    i = n;
+                    if (data->life < i) {
+                        i = data->life;
+                    }
+                    j = n - i;
+                    cur = n % 8;
+                }
+                v = &data->verts[cur * 2];
+                j %= 8;
+                pos.x = (data->verts[j * 2].x - v->x) * 0.001953125f;
+                pos.y = (data->verts[j * 2].y - v->y) * 0.001953125f;
+                pos.z = (data->verts[j * 2].z - v->z) * 0.001953125f;
+                side[0] = v->x * 0.00390625f + data->last.x + pos.x;
+                side[1] = v->y * 0.00390625f + data->last.y + pos.y;
+                side[2] = v->z * 0.00390625f + data->last.z + pos.z;
+                if (transformVec3ToNpcLocalWithScale(vis->list, NULL, side,
+                                                     sqrtfAsm(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z), NULL)) {
+                    q = data->root.quads;
+                    c = data->colors;
+                    data->root.unkB4 = i;
+                    data->root.unk60 = data->count <= 8 ? data->count * 2 : 16;
+                    step = 0x1000 / i;
+                    st = 0x1000;
+                    for (; i > 0; i--) {
+                        q->unk0C = j * 2;
+                        q->unk0E = j * 2 + 1;
+                        j = (j + 1) % 8;
+                        q->st[0][1] = q->st[1][1] = st;
+                        q->unk12 = j * 2;
+                        q->unk10 = j * 2 + 1;
+                        q->st[2][1] = q->st[3][1] = st - step;
+                        st -= step;
+                        if (c != NULL) {
+                            q->col[0].r = q->col[1].r = c->r;
+                            q->col[0].g = q->col[1].g = c->g;
+                            q->col[0].b = q->col[1].b = c->b;
+                            c++;
+                            q->col[2].r = q->col[3].r = c->r;
+                            q->col[2].g = q->col[3].g = c->g;
+                            q->col[2].b = q->col[3].b = c->b;
+                        }
+                        q++;
+                    }
+                    if (ME_TARGET(data) == getPlayerField2(0) &&
+                        ((D_main_bss_80137F3C.flags & 0x100) || D_main_bss_80138D1C->unk04 == 3)) {
+                        break;
+                    }
+                    head = vis->list->head;
+                    data->root.unk00 = head;
+                    if (head != NULL) {
+                        head->unk04 = &data->root;
+                    }
+                    vis->list->head = &data->root;
+                    data->root.unk04 = NULL;
+                }
+            }
+            break;
+    }
+    return 1;
+}
 
 void *rs_malloc(u32, u16);
 extern struct UnkColor4b D_main_800A0B38[];
@@ -775,43 +1153,6 @@ INCLUDE_RODATA("asm/nonmatchings/main/700B0", strILndHi);
 
 INCLUDE_RODATA("asm/nonmatchings/main/700B0", strILtsrcHi);
 
-struct UnkSfxQuad {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    u8 pad0C[8];
-    s16 st[4][2];
-    u8 col[4][4];
-}; // size = 0x34
-
-struct UnkSfxRoot {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
-    void *unk10;
-    s32 unk14;
-    u8 pad18[4];
-    Mat4x3 unk1C;
-    s32 unk4C;
-    s32 unk50;
-    s32 unk54;
-    s32 unk58;
-    s32 unk5C;
-    s32 unk60;
-    s32 unk64;
-    s32 unk68;
-    void *unk6C;
-    s32 unk70;
-    s32 unk74;
-    u8 pad78[0x30];
-    s32 unkA8;
-    s32 unkAC;
-    void *unkB0;
-    s32 unkB4;
-    struct UnkSfxQuad quads[7];
-};
-
 struct UnkSfxMeshFlag {
     char *name;
     s32 flags;
@@ -825,11 +1166,9 @@ struct UnkSfxMesh {
     } *unk10;
 };
 
-extern struct UnkSfxRoot D_main_8013A670;
 extern struct UnkSfxMeshFlag D_main_800A0C1C[];
 extern void *D_main_bss_8013A8A0;
 extern s32 gCurrentLevel;
-extern u8 D_main_bss_80130B63;
 extern s32 D_main_bss_8013A894;
 void *walkMeshdef0List(char *);
 
@@ -874,22 +1213,22 @@ void loadSfxAsset(void) {
         q->st[0][1] = q->st[1][1] = ((7 - i) << 12) / 7;
         q->st[2][1] = q->st[3][1] = ((6 - i) << 12) / 7;
         q->st[1][0] = q->st[2][0] = 0x1000;
-        q->col[0][0] = 0xFF;
-        q->col[0][1] = 0xFF;
-        q->col[0][2] = 0xFF;
-        q->col[0][3] = 0xFF;
-        q->col[1][0] = 0xFF;
-        q->col[1][1] = 0xFF;
-        q->col[1][2] = 0xFF;
-        q->col[1][3] = 0xFF;
-        q->col[2][0] = 0xFF;
-        q->col[2][1] = 0xFF;
-        q->col[2][2] = 0xFF;
-        q->col[2][3] = 0xFF;
-        q->col[3][0] = 0xFF;
-        q->col[3][1] = 0xFF;
-        q->col[3][2] = 0xFF;
-        q->col[3][3] = 0xFF;
+        q->col[0].r = 0xFF;
+        q->col[0].g = 0xFF;
+        q->col[0].b = 0xFF;
+        q->col[0].a = 0xFF;
+        q->col[1].r = 0xFF;
+        q->col[1].g = 0xFF;
+        q->col[1].b = 0xFF;
+        q->col[1].a = 0xFF;
+        q->col[2].r = 0xFF;
+        q->col[2].g = 0xFF;
+        q->col[2].b = 0xFF;
+        q->col[2].a = 0xFF;
+        q->col[3].r = 0xFF;
+        q->col[3].g = 0xFF;
+        q->col[3].b = 0xFF;
+        q->col[3].a = 0xFF;
         q++;
     }
     D_main_bss_8013A894 = 0;
@@ -900,7 +1239,7 @@ void loadSfxAsset(void) {
             releaseMeshAsset(m);
         }
     }
-    if (D_main_bss_80130B63 != 0) {
+    if (gGameSettings.unk23 != 0) {
         D_main_bss_8013A898 = 0xFF;
     } else {
         switch (gCurrentLevel) {
@@ -980,13 +1319,12 @@ struct UnkDebris1Template {
     u8 pad14[4];
 };
 
-extern u8 D_main_bss_80130B63;
 u32 findLargestFreeHeapChunk(void);
 
 void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
 
-    if (D_main_bss_80130B63 != 0 || findLargestFreeHeapChunk() >= 15000) {
+    if (gGameSettings.unk23 != 0 || findLargestFreeHeapChunk() >= 15000) {
         tmpl.unk00 = arg0;
         tmpl.unk04 = arg1;
         tmpl.unk10 = arg3;
@@ -1040,7 +1378,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     frame.scale.x = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = k;
         tmpl.unk00 = (s32)fp;
         tmpl.unk04 = arg2;
@@ -1072,7 +1410,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     frame.scale.x = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = (s32)fp;
         tmpl.unk04 = arg2;
@@ -1104,7 +1442,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     frame.scale.z = 1.0f;
     orthonormalizeFrame(&frame);
     fp = &frame;
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = arg4;
         tmpl.unk10 = arg5;
         tmpl.unk00 = (s32)fp;
@@ -1118,7 +1456,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
 void gameStateByteGatedNpcHelper(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientedNpcTemplate tmpl;
 
-    if (D_main_bss_80130B63 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = arg1;
         tmpl.unk04 = arg2;
@@ -1129,22 +1467,7 @@ void gameStateByteGatedNpcHelper(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg
     }
 }
 
-struct UnkMultiEventTemplate {
-    u16 unk00;
-    s16 unk02;
-    u8 unk04;
-    u8 pad05[3];
-    s32 unk08;
-    f32 unk0C;
-    s32 unk10;
-    s32 unk14;
-    u8 unk18;
-    u8 unk19;
-};
-
 extern s32 D_main_bss_8013A894;
-s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *, u16, void *);
-
 
 /* tmpl.unk04 (the attach-point index) is left unset, as in the original. multiEventTemplateNpcHandler copies it
  * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind
@@ -1155,18 +1478,18 @@ u16 spawnMultiEventNpcWrapper(u16 arg0, f32 arg1, s32 arg2, s32 arg3, s32 arg4, 
 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
-        if (D_main_bss_80130B63 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
+        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
             tmpl.unk00 = arg0;
             tmpl.unk18 = arg5;
             tmpl.unk19 = arg6;
-            tmpl.unk10 = arg3;
+            tmpl.unk10 = (struct MeVec3 *)arg3;
             tmpl.unk02 = arg2;
             if ((s16)arg2 <= 0) {
                 tmpl.unk02 = 1;
             }
             tmpl.unk08 = -1;
             tmpl.unk0C = arg1;
-            tmpl.unk14 = arg4;
+            tmpl.unk14 = (struct UnkColor4b *)arg4;
             return spawnNpcOfType(multiEventTemplateNpcHandler, &tmpl, 4, ctx->unk19 + 1);
         }
         return 0xFFFF;
@@ -1181,19 +1504,19 @@ u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 
 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
-        if (D_main_bss_80130B63 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
+        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
             if (ctx->unk0C != 0 && computeNamedAttachPointTransform((void *)ctx->unk0C, arg3, arg4, &tmpl.unk08, mtx, 0, 0) != 0) {
                 tmpl.unk04 = arg4;
                 tmpl.unk00 = arg0;
                 tmpl.unk18 = arg6;
                 tmpl.unk19 = 0;
-                tmpl.unk10 = 0;
+                tmpl.unk10 = NULL;
                 tmpl.unk02 = arg2;
                 if ((s16)arg2 <= 0) {
                     tmpl.unk02 = 1;
                 }
                 tmpl.unk0C = arg1;
-                tmpl.unk14 = arg5;
+                tmpl.unk14 = (struct UnkColor4b *)arg5;
                 return spawnNpcOfType(multiEventTemplateNpcHandler, &tmpl, 4, ctx->unk19 + 1);
             }
             goto fail;

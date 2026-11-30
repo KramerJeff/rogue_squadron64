@@ -169,10 +169,6 @@ static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
 #define VW_CTRL(st) (D_mission_overlay_8010BE18[(st)->slot].asStruct)
 #define VW_BOOST(p) (*(f32 *)&(p)->unk190)
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B9600", updateVwingEngineEffect);
-
-#if 0
-// NON_MATCHING: score 9 - unk250[0/3/6] reads use gPlayers+0x254 folded into a1 (offsets 0/0xC/0x18) where ours keeps gPlayers + displacement; 1.0f/st->slot load order in the boot-config call swapped
 void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     VwingVec sp28;
     VwingVec sp38;
@@ -181,15 +177,15 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     struct inner_player_struct *p;
     f32 v;
     f32 *m;
-    struct inner_player_struct *q;
+    f32 one;
 
     p = &gPlayers[st->slot].inner;
-    q = &gPlayers[p->unk0B8].inner;
-    if (q->unk180.flags & 1) {
-        sp48.x = gPlayers[p->unk0B8].inner.unk250[0];
-        v = p->unk0CC[8];
-        sp48.y = gPlayers[p->unk0B8].inner.unk250[3];
-        sp48.z = gPlayers[p->unk0B8].inner.unk250[6];
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        v = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
+        // through the matrix address: the target folds gPlayers+0x250 into one base for the three reads
+        sp48.x = (&gPlayers[p->unk0B8].inner.unk250)->m[0][0];
+        sp48.y = (&gPlayers[p->unk0B8].inner.unk250)->m[1][0];
+        sp48.z = (&gPlayers[p->unk0B8].inner.unk250)->m[2][0];
         sp58.x = 0.0f;
         sp58.y = -1.0f;
         sp58.z = 0.0f;
@@ -279,17 +275,17 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             p->unk0CC[7] = v;
         }
     }
+    // set before the call: reload rematerialises the 1.0 after sched1, so it is loaded before st->slot as in the target
+    one = 1.0f;
     updatePlayerCraftPhysics(p, dt);
     {
         union { f32 f; u32 i; } s; // matching trick: the union makes gcc build 0.375f with lui in a GPR, not a rodata load
-        f32 one = 1.0f;
         s.f = 0.375f;
         computeBootConfigScaledVec4(st->slot, s.f, s.f, &D_main_bss_8013800C[st->slot], one, dt);
     }
     poseVwingNode(st->obj[0], st->node[0], D_mission_overlay_8010BDD8[p->unk0B8][0] * 45.0f);
     poseVwingNode(st->obj[1], st->node[1], D_mission_overlay_8010BDD8[p->unk0B8][0] * -45.0f);
 }
-#endif
 
 void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 arg3, VwingVec *arg4) {
     struct { VwingVec v[4]; } sp20m;
@@ -558,7 +554,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);
-                    mat3x4Multiply((void *)((u8 *)p->object + 0x28), (void *)sp18, (void *)((u8 *)p->object + 0x28));
+                    mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {

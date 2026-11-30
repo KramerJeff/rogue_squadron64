@@ -74,11 +74,6 @@ static inline void releaseSongEvents(struct D_main_bss_80149A00_type *song) {
     }
 }
 
-struct SongBank {
-    u8 *tbl;      /* 0x00 */
-    u8 map[0x80]; /* 0x04 */
-}; // size 0x84, two of them at song+0x4
-
 struct SongFaderPair {
     u8 ch;
     u8 val;
@@ -122,21 +117,30 @@ static inline void songProgramChangeS(struct D_main_bss_80149A00_type *song, u8 
     if (ch != 9) {
         u8 *ent;
 
-        prog = ((struct SongBank *) song->unk004)[0].map[prog];
+        prog = song->banks[0].map[prog];
         if (prog != 0xFF) {
-            ((u32 *) &song->unkE78[2])[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[0].tbl),
+            song->channelProgram[ch] =
+                (ent = (u8 *) ((prog * 8) + (u32) song->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = ((struct SongBank *) song->unk004)[1].map[prog];
+        prog = song->banks[1].map[prog];
         if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[1].tbl);
-            ((u32 *) &song->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+            ent = (u8 *) ((prog * 8) + (u32) song->banks[1].tbl);
+            song->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
+}
+
+// The counter goes through this inline's return value: that is the target's lw v0 / move a0,v0 copy.
+static inline u32 nextSongHandle(void) {
+    u32 h;
+
+    h = D_main_bss_801499F0;
+    D_main_bss_801499F0 = (h + 1) & 0x7FFFFFFF;
+    return h;
 }
 
 static inline u32 assignNewSongHandle(u32 slot) {
@@ -144,8 +148,7 @@ static inline u32 assignNewSongHandle(u32 slot) {
     u32 j;
 
     do {
-        handle = D_main_bss_801499F0;
-        D_main_bss_801499F0 = (handle + 1) & 0x7FFFFFFF;
+        handle = nextSongHandle();
         for (j = 0; j < 8; j++) {
             if (D_main_bss_8014A8C1[j].v == 0 && D_main_bss_80149A00[j].unk000 == handle) {
                 handle = -1;
@@ -154,13 +157,11 @@ static inline u32 assignNewSongHandle(u32 slot) {
         }
     } while (handle == -1);
     D_main_bss_80149A00[slot].unk000 = handle;
-    return handle;
+    // needed to match: assigning the parameter makes the inline copy slot (the target's move a1,s5)
+    slot = handle;
+    return slot;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", startSongSequence);
-
-#if 0
-// NON_MATCHING: score 24 - only the new-handle loop differs: target copies slot (s5->a1) before the loop and the loaded counter (v0->a0) before the increment, which look like inline-param copies; everything above matches
 s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file, struct SongStartOpts *opts) {
     struct D_main_bss_80149A00_type *song;
     u32 slot;
@@ -183,12 +184,12 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
         goto fail;
     }
     song = &D_main_bss_80149A00[slot];
-    ((struct SongBank *) song->unk004)[0].tbl = tbl0;
+    song->banks[0].tbl = tbl0;
     *(u8 *) &song->unkEF0[1] = 0;
-    ((struct SongBank *) song->unk004)[1].tbl = tbl1;
+    song->banks[1].tbl = tbl1;
     song->SNG_file = file;
-    initSongBank(((struct SongBank *) song->unk004)[0].map, ((struct SongBank *) song->unk004)[0].tbl);
-    initSongBank(((struct SongBank *) song->unk004)[1].map, ((struct SongBank *) song->unk004)[1].tbl);
+    initSongBank(song->banks[0].map, song->banks[0].tbl);
+    initSongBank(song->banks[1].map, song->banks[1].tbl);
     song->unkEC4 = slot + 0x17;
     for (i = 0; i < 0x40; i++) {
         song->unk528[i] = song->unkEC4;
@@ -256,10 +257,10 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
     }
     handle = -1;
     for (i = 0xF; i >= 0; i--) {
-        ((u32 *) &song->unkE78[2])[i] = handle;
+        song->channelProgram[i] = handle;
     }
-    tbl = ((struct SongBank *) song->unk004)[0].tbl;
-    map = ((struct SongBank *) song->unk004)[0].map;
+    tbl = song->banks[0].tbl;
+    map = song->banks[0].map;
     for (k = 0; k < 2; k++) {
         for (i = 0; i < 0x80; i++) {
             u8 idx;
@@ -269,12 +270,12 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
             if (idx != 0xFF) {
                 ent = (u8 *) ((idx * 8) + (u32) tbl);
                 if (ent[4] != 0xFF) {
-                    ((u32 *) &song->unkE78[2])[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                    song->channelProgram[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
                 }
             }
         }
-        tbl = ((struct SongBank *) song->unk004)[1].tbl;
-        map = ((struct SongBank *) song->unk004)[1].map;
+        tbl = song->banks[1].tbl;
+        map = song->banks[1].map;
     }
     if (chan != NULL) {
         for (i = 0; i < 0x10; i++) {
@@ -295,7 +296,6 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
 fail:
     return -1;
 }
-#endif
 
 struct SongCmd;
 extern s32 D_main_bss_801499F4;
@@ -326,33 +326,29 @@ static inline struct D_main_bss_801511C0_type *allocSongEvent(void) {
     return ev;
 }
 
-static inline void songProgramChange(u8 ch, u8 prog) {
+// prog comes first and ch is s32: the zero_extend of the u8 ch argument then sits between the prog argument and
+// its parameter copy, so cse does not merge them, and the reused prog keeps that copy alive (the target's move v1,a0)
+static inline void songProgramChange(u8 prog, s32 ch) {
     if (ch != 9) {
-        u8 idx;
         u8 *ent;
 
-        idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[0].map[prog];
-        if (idx != 0xFF) {
-            ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+        prog = D_main_bss_801529C0->banks[0].map[prog];
+        if (prog != 0xFF) {
+            D_main_bss_801529C0->channelProgram[ch] =
+                (ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
-        u8 idx;
         u8 *ent;
 
-        idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[1].map[prog];
-        if (idx != 0xFF) {
-            ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[1].tbl);
-            ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+        prog = D_main_bss_801529C0->banks[1].map[prog];
+        if (prog != 0xFF) {
+            ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
+            D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/94F50", stepActiveSongTracks);
-
-#if 0
-// NON_MATCHING: score 7 - target copies a & 0x7F (a0) to v1 for the inline prog param (ch!=9 arm uses the copy, ch==9 the original); the prog-reusing songProgramChangeS that gives this copy in startSongSequence does not keep it here (see report)
 s32 stepActiveSongTracks(void) {
     s32 i;
     s32 active;
@@ -384,7 +380,7 @@ s32 stepActiveSongTracks(void) {
                     continue;
                 }
                 if ((((u32) a >> 7) & 1) & (b == 0)) {
-                    songProgramChange(ch, ev->unk6 & 0x7F);
+                    songProgramChange(a & 0x7F, ch);
                 } else if ((((u32) a >> 7) & 1) & (b == 1)) {
                     setChannelNoteCell(0x82, ch, D_main_bss_801529CB, a & 0x7F);
                 } else if ((a & 0x80) && (b & 0x80)) {
@@ -399,7 +395,7 @@ s32 stepActiveSongTracks(void) {
                 } else {
                     chan = D_main_bss_801529C0->unk568[i].unk23;
                     if (D_main_bss_801529C0->unk110[chan / 32] & (1 << (chan & 0x1F))) {
-                        voice = ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch];
+                        voice = D_main_bss_801529C0->channelProgram[ch];
                         if (voice != -1) {
                             a += (s8) D_main_bss_801529C0->unk568[i].unk22;
                             a = (a < 0x80) ? ((a < 0) ? 0 : a) : 0x7F;
@@ -440,7 +436,6 @@ s32 stepActiveSongTracks(void) {
     }
     return active;
 }
-#endif
 
 s32 tickScheduledSongEvents(void) {
     s32 temp_v0_3;
@@ -666,21 +661,21 @@ s32 advanceSongRegion(void) {
                             u8 idx;
                             u8 *ent;
 
-                            idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[0].map[ev->unk4];
+                            idx = D_main_bss_801529C0->banks[0].map[ev->unk4];
                             if (idx != 0xFF) {
                                 // ent is assigned inside the store so that the store address is computed first (needed to match)
-                                ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                                    (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+                                D_main_bss_801529C0->channelProgram[ch] =
+                                    (ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
                                      (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
                             }
                         } else {
                             u8 idx;
                             u8 *ent;
 
-                            idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[1].map[ev->unk4];
+                            idx = D_main_bss_801529C0->banks[1].map[ev->unk4];
                             if (idx != 0xFF) {
-                                ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[1].tbl);
-                                ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                                ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
+                                D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
                             }
                         }
                     }

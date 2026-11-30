@@ -63,22 +63,32 @@ s32 allocateNpcSlot(struct D_80130BB8_type *arg0) {
     }
     return tail;
 }
-INCLUDE_ASM("asm/nonmatchings/main/3F160", popNpcSlotFromTail);
 
-#if 0
-// NON_MATCHING: score 11 - same 83 insns; first beqz a1 targets the second null test (nop delay slot, target threads it to the join with move t2,zero) and a2/a3 swapped (slot tail hi vs 0xFFFF)
+/* Priority of an NPC context, 0 for none. Needed to match as an inline written in this order: the
+   int-typed `return 0` becomes a subreg store, so the first jump pass does not turn the if/else into
+   `t2 = 0; if (p) t2 = ...`; that is what lets the first null test of popNpcSlotFromTail branch past
+   both tests with `move t2,zero` in its delay slot, as in the target. */
+static inline u8 npcPriorityOf(struct D_80130BB8_type *p) {
+    if (p == NULL) return 0;
+    return p->unk19;
+}
+
 u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     u8 var_t2;
     u16 var_v1;
     u16 tail;
+    struct D_80130BB8_type *ctx;
+    s32 ffff;
 
     if (arg1 != NULL && arg1->unk1B >= 0x10) return 0xFFFF;
-    var_t2 = arg1 ? arg1->unk19 : 0;
+    ctx = arg1; // needed to match: keeps the second null test from being folded into the first by cse
+    var_t2 = npcPriorityOf(ctx);
     tail = gNpcSlotListTail;
+    ffff = 0xFFFF; // needed to match: gives the 0xFFFF constant a3 and the tail's %hi a2
     if (tail == 0xFFFF) return 0xFFFF;
     gNpcSlotListTail = gNpcSlotList[tail].next_idx;
     if (gNpcSlotListTail != 0xFFFF) {
-        gNpcSlotList[gNpcSlotListTail].prev_idx = 0xFFFF;
+        gNpcSlotList[gNpcSlotListTail].prev_idx = ffff;
     }
     for (var_v1 = arg0; var_v1 != 0xFFFF; var_v1 = gNpcSlotList[var_v1].next_idx) {
         if (gNpcSlotList[var_v1].unk00 == NULL) continue;
@@ -97,7 +107,6 @@ u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     }
     return tail;
 }
-#endif
 
 void unregisterAndFreeNpcSlot(u16 arg0, struct D_80130BB8_type *arg1) {
     s32 var_a0;
@@ -410,7 +419,7 @@ struct InheritedSpawnMsg {
     s16 type;       /* 0x00 */
     s16 parentSlot; /* 0x02 */
     void *unk04;    /* 0x04 */
-    s32 unk08;      /* 0x08 */
+    f32 *unk08;     /* 0x08 position */
     u32 unk0C;      /* 0x0C */
     s32 unk10;      /* 0x10 */
     s16 unk14;      /* 0x14 */
@@ -455,7 +464,7 @@ INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantA);
 // NON_MATCHING: score 3 - extra stores that initialise the msg fields the original leaves unset
 /* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
  * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
-u16 spawnInheritedNpcVariantA(s16 arg0, s32 arg1) {
+u16 spawnInheritedNpcVariantA(u16 arg0, f32 *arg1) {
     struct InheritedSpawnMsg msg;
     f32 dt;
     u16 ret;
@@ -482,16 +491,16 @@ INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantB);
 // NON_MATCHING: score 4 - extra stores that initialise the msg fields the original leaves unset
 /* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
  * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
-u16 spawnInheritedNpcVariantB(s16 arg0, s32 arg1) {
+u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
     struct InheritedSpawnMsg msg;
     f32 dt;
     u16 ret;
 
     msg.parentSlot = arg0;
     msg.type = 0;
-    msg.unk04 = (void *)arg1;
+    msg.unk04 = arg1;
     msg.unk14 = 0;
-    msg.unk08 = 0;
+    msg.unk08 = NULL;
     msg.unk0C = 0;
     msg.unk10 = 0;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
@@ -511,7 +520,7 @@ INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantC);
  * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
  * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). Returning 0xFFFF
  * (no NPC) is a chosen behaviour, not the original one. See docs/breadth_pass/reports/3F160.md. */
-u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
+u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     struct InheritedSpawnMsg msg;
     f32 mtx[12];
     s32 attach;
@@ -520,7 +529,7 @@ u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     u16 ret;
 
     parent = gNpcSlotList[(u16)arg0].unk00;
-    if (computeNamedAttachPointTransform((void *)parent->unk0C, arg1, 0, &attach, mtx, 0, 0) == 0) {
+    if (computeNamedAttachPointTransform((void *)parent->unk0C, (u8 *)arg1, 0, &attach, mtx, 0, 0) == 0) {
         return 0xFFFF;
     }
     msg.type = 1;
@@ -528,7 +537,7 @@ u16 spawnInheritedNpcVariantC(s16 arg0, s32 arg1, s32 arg2) {
     msg.unk0C = parent->unk0C;
     msg.unk04 = mtx;
     msg.unk10 = attach;
-    if (arg2 != 0) {
+    if (arg2 != NULL) {
         msg.unk14 = 1;
         msg.unk08 = arg2;
     } else {

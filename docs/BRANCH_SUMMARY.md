@@ -156,4 +156,239 @@ data has not been checked. Same judgement as `saveLoadDispatcher`; move it to a 
 | Drafts only | `0EA6E0`, `40F10`, `0AB2D0`, `0ADF80`, `7B470`; improved `playWeaponFireSound` 193→52, `computeT16Transform` 121→28 | various |
 | Drain pass ([`DRAIN_TODO.md`](depth_pass/DRAIN_TODO.md)) | `D_main_bss_80139574` → `D_main_bss_80139560[10]` (73 relocs; the 738F0 `__asm__` alias and all four AUDIT sites gone); `D_main_bss_801163DC..F8` → `D_main_bss_801163D8[n]` (52); `D_main_bss_80140A17..95` → `D_main_bss_80140A10 + n` (20; `resetChannelStateRecord`'s ten field views gone); draft relocs for `menuOverlayInit`, `mainGameLoop`, `runModelViewerLoop`; a dozen header prototypes fixed and local copies deleted; C14 fixed (`initPlayerSlotAnimationChannelFull` is `(u16, s8, u16, s16, s16, u8, f32)`, both casts dropped). No draft became a match; scores improved (menuOverlayInit 65→50, mainGameLoop 46→35, partitionFramebufferMemory 56→37). 58 files | see `git log` |
 
+## Drain pass 2 (branch `claude/roadmap-drain-2`, from `origin/master` at `62c2605`)
+
+Every item queued under "Queued for the next drain pass" above, done by the orchestrator alone (no workers).
+
+| Item | Result | Commit |
+|---|---|---|
+| `0xB8B98` HI16 `D_main_bss_80138D18` | `spawnTexturedExplosionBurst` (0B81D0) matches | `f43c30d` |
+| Six `D_main_bss_801142C2` lines at `0xD27C..0xD2C8` | `submitGfxFrame` (08510) matches; 14 `INCLUDE_RODATA` lines deleted | `8c07245` |
+| `D_main_bss_80138458` = `D_main_bss_80138268 + 0x1F0` (also `80138740` = `+ 0x4D8`) | `resetEffectObjectVecQuads` (4D900) matches; `activateSceneNodeAndAudioListener` stays at score 2 (an `addu` order, not the reloc) | `c7ae5e6` |
+| `0x69AD4` LO16 `D_main_bss_80136DC0` | Done; `sampleTerrainAtNpcPosition` 393 -> 392 (the rest is code, stays a draft) | `ad68224` |
+| `D_main_bss_80130B63` = `gGameSettings + 0x23` | 32 reloc lines; all ten C readers use `gGameSettings.unk23`, the extern and 61290's `ExpansionFlagView` cast are gone; 0CFB20's `extern u32 gGameSettings[]` view replaced by `unlockAndSettingsFlags[0]` | `ad68224` |
+| `func_mission_overlay_800E9B10` | Was spimdisasm's split, not a symbol-file entry: fixed with `size:0x114` on `initObjectAnimAndDetail`; tail `INCLUDE_ASM` removed. splat now writes one line to `undefined_funcs_auto.txt`, committed so a split leaves the tree clean | `ad68224` |
+| `parseDatSpawnPositions(u8 *, s32)` | Header and definition; 0AB2D0 draft's cast dropped | `ad68224` |
+
+Gate after the last commit: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh`
+159 files, 0 failing. Not pushed when written; no PR.
+
 <!-- Later sections are appended as work continues. -->
+
+## Phase 3 stage 1: permuter batch (2026-11-29)
+
+`permute_drafts.py --time 600 --parallel 6 -j 2` over 63 drafts. Skipped: the 15 drafts the depth hand-off already
+permuted, the six that correct original-game bugs, the three that read unset values, the four that need the
+declined `sqrt.s` helper, three blocked outside the code, the four giants, and nine with earlier permuter runs.
+Results: 4 reached score 0, 46 improved, 7 unchanged, 6 found nothing better than the draft. Then a seeded pass
+(`--seed --time 1200`) over the 12 improved drafts closest to 0.
+
+| Function | Result | Commit |
+|---|---|---|
+| `partitionFramebufferMemory` (01850) | matches: a named temp for `0x100000` | `e6b2c6b` |
+| `copySaveUnk08` (06560) | matches: `do { memcpy(...); } while (0)` | `1412574` |
+| `runMenuContentStateMachine` (menu_overlay/11B970) | matches: `u16 key`; the permuter's two alias temps were not needed | `30276e6` |
+| `dispatchOverlaySetupByParentAssetName` (544B0) | **not taken**: score 0 only by reading `i` before it is set (UB). Every legal variant stays at 7; noted in the draft | `cba2a0a` |
+| `applyLevelScreenAndCameraSettings` (6B8B0, seeded) | matches. The permuter's 0 dropped one store on one path (it does not score jump targets); the store written in both branches keeps the behaviour and matches | `21d4170` |
+| `setupWalkerSpriteTileQuad` (5AD20) | draft 4 -> 2 (a matrix-pointer temp) | `56ccec0` |
+
+Seeded pass, no other zeros: `popNpcSlotFromTail` 60 -> 15, `writeSaveDataBodyToEeprom` 75 -> 40, `initializeRadar`
+250 -> 195, `parseDatEventTriggers` 210 -> 190, `claimSongSlotForCurrentHandle` 255 -> 215 (permuter units, 10 per
+check_func point). Candidates are in `~/permuter_runs/<func>/` in WSL.
+
+## Phase 1f: B6 and B8 (2026-11-29)
+
+| Item | Result | Commit |
+|---|---|---|
+| B6 (08510) | One `struct FaceVtxLoad { Gfx *buf; u8 count; }` at `D_main_bss_8011A44C`; 58 reloc lines name `8011A450` as `+0x4`; the `__asm__` aliases and the `[-1]` macro are gone. `emitFaceDLCommands` went back to `INCLUDE_ASM` (draft score 17: the target reads the count through two different addresses, which only a second symbol gives) | `5fe2c97` |
+| B8 (1A410) | Real structs: `FbArbiter` at `D_main_bss_80128E98`, `SpSchedFlags` (volatile) at `8011A89B`, `PostSwapFlags` at `8011A8C8`, a `ViModeCopy` union at `80128C90`; `8011A862/864/865` as `D_main_bss_8011A860[]`. 46 reloc lines rename the arbiter in the asm. Every `__asm__` alias and cross-symbol pointer step in the file is gone; all 27 matches kept and `viRetraceHandlerThread` (was a score-2 draft) now matches. **Left:** `08510.c` still declares `8011A8C8/C9`, `89D/89E` and `EAA..EAF` as separate `u8` symbols (one an `__asm__` alias), so `D_main_bss_8011A8C8` had two types across files. **Done:** the structs are in `include/main/bss_801128E0.h` and 08510 uses them (see the 08510 report) | `246917f` |
+
+Gate after `246917f`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
+
+## Phase 3 stage 2: depth wave (four Opus workers, 2026-11-29)
+
+Started after B8 was committed, one worker per file group, sharing this checkout (no builds or splits while they
+ran). Each file was checked with `check_func` (`OBJECT MATCH`) and its diff read before committing. Two struct-cast
+views the workers used were replaced by real declarations (noted in the reports).
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | 6 matched: `postLevelSaveInit`, `updateVwingTrailGeometry`, `readAccountForSelectionScreen`, `transformSceneMeshVertices`, `driveFalconAnimationKeyframes`, `animateMenuSceneTransform`. The menu light's two direction vectors are now fields of `UnkMenuObjColor` (was a cast to a second struct type) | `c8b87ef` |
+| `main/4D900.c` | 4 matched: `activateSceneNodeAndAudioListener`, `computeBootConfigScaledVec4`, `buildEffectObjectWorldTransform` (new, 452 insns), `updateEffectObjectTransformPieces` (after two reloc lines naming `0x51CF4/8` `gPlayers+0x254`). `destroyEffectObjectAndAssets` stays at 12. `D_8010BDD8` is now `struct UnkStickXY[]` (was `f32[]` with a cast view) | `3afc983`, `8193495` |
+| `main/3F160.c` | `popNpcSlotFromTail` matched | `68778ff` |
+| `main/48A50.c` | 3 matched: `clampGridCellLookup`, `allocAndInitGridCellArray`, `getGridCellValueAt`; new drafts `loadLevelTextureCache` (score 1, a loop.c giv) and `processGridCellByDistance` (66) | `d250793` |
+| `mission_overlay/0BAFF0.c` | `playerFalconInit` matched; new drafts `computeFalconFlightTransform` (3) and `playerFalconMainUpdate` (26) | `3c3f41c` |
+| `mission_overlay/0BE650.c` | `triggerNabooEngineEffect` matched; new draft `buildNabooSubmodelTransform` (3) | `5f4311f` |
+
+Leads the 0BAFF0 worker found but did not test in other files: the `thr = ...; if (k < thr) k = thr;` construct
+after the speed line may fix the saved-register numbering in the `computeT16Transform` (0BD840),
+`computeTieInterceptorTransform` (0BC930) and `playWeaponFireSound` (0B4EC0) drafts, and writing the
+`quatFromAxisAngleSafe` call in both arms of its branch (what matched `triggerNabooEngineEffect`) may fix
+`playerXwingFireBlaster` (0B4EC0).
+
+Still queued (header change, needs no worker running): move the 1A410 structs (`PostSwapFlags`, `SpSchedFlags`,
+`FbArbiter`) to a shared header and convert `08510.c`'s separate `u8` declarations and its `__asm__` alias of
+`8011A8C9`.
+
+Gate after `8193495`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
+
+## Phase 1f leftover and depth wave 2 (2026-11-30)
+
+`fecf900` moved `FbArbiter`, `SpSchedFlags`, `PostSwapFlags` and `ViModeCopy` from `1A410.c` to
+`include/main/bss_801128E0.h` and converted `08510.c` to them (three `__asm__` aliases gone, 12 reloc lines for the
+asm). Every match kept; `timeSnapshotFiller` needed a volatile same-type read of the arbiter. The
+`buildAndRegisterDefaultMaterial` draft went 33 -> 41.
+
+Then four Opus workers, 13 functions matched:
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | 4 matched: `tickMenuSelectionActiveState`, `runMenuShipSelectScreen`, `runMenuModelViewerScreen`, `setupCraftPreviewModel`. Orchestrator cleanup: the `VWL` cast view of `D_menu_overlay_800CCC58` (missed in wave 1) replaced by its `dir1` field; `UnkVwingTrailObj` gained `Mat4x3 mat` at 0x28 | `9bef95d` |
+| `mission_overlay/0BD840.c` | `computeT16Transform` | `7864083` |
+| `mission_overlay/0BC930.c` | `computeTieInterceptorTransform` | `f3c4a71` |
+| `mission_overlay/0B4EC0.c` | `playWeaponFireSound`, `playerXwingFireBlaster`; `XwFire` merged into `XwState`, the blaster buffer is `f32[4]` (was a byte struct cast to `f32 *`) | `6f626de` |
+| `mission_overlay/0CFB20.c` | `updatePlayerAtStBehavior`; `spawnScaledBootVec4Effect` 7 -> 6 | `5f26c69` |
+| `mission_overlay/0BAFF0.c` | `computeFalconFlightTransform`; `playerFalconMainUpdate` 26 -> 14 | `4765944` |
+| `mission_overlay/0BE650.c` | `buildNabooSubmodelTransform` | `625ec0c` |
+| `main/738F0.c` | `randomParticleWithParentNpcHandler`, `npcPowerGeneratorHandleDestruction` | `927ba15` |
+| `main/7CEA0.c` | no match; draft notes updated | `61b6e89` |
+
+The trick behind most of the craft matches: sched1 gives top priority to an insn whose destination is set only
+once, so writing a constant or load into a variable assigned more than once (`thr = state->one; tmp = 5.625f;
+tmp *= thr;`) restores the target's order and registers. Details are in the 0BD840 and 0BAFF0 reports.
+
+Gate after `625ec0c`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
+
+## Depth wave 3 (2026-11-30)
+
+Four Opus workers, 14 functions matched (counting the two the orchestrator enabled after symbol fixes):
+
+| File | Result | Commit |
+|---|---|---|
+| `main/4D900.c` | `spawnScatteredDebrisParticles`, `updatePlayerVehicleByControlMode`, `updateEffectObjectOrientationQuat`; new draft `updateMultiNodeAudioListeners` (555, loop givs) | `370db3f` |
+| `main/08510.c` | `renderLitTexturedMeshFaces`, `renderFlatMeshFaceGroup`, then `transformSceneLights` after `8010E8A8/AC` became `struct FaceBuckets` (26 reloc lines, `__asm__` alias gone); `heapFreeListDequeue` 41 -> 8. Orchestrator: three mesh-node views merged into one `SceneMeshNode`, two word/byte casts replaced by field reads | `297305f`, `39c2c88` |
+| `main/94F50.c` | `stepActiveSongTracks`, `startSongSequence` | `6d6ced5` |
+| `main/84830.c` | `evaluateVoiceModulatorRecord`; `isAudioFaderRampActive` 10 -> 8 | `e7de4ff` |
+| `menu_overlay/11B970.c` | `tickMenuSelectionEnterState`, `handleNabooFlightInput`, `postLevelStatScreen`, `allocT16EffectContext` (was 102), then `runMenuRandomBackdropScreen` after a `%lo` reloc line; new draft `updateMenuPerFrame` (18) | `71a4799`, `2c7e9ab` |
+
+Header fixes: `samplePlayerAnimChannel` returns `f32` (the y offset; a caller uses it), `setMenuAnimGroupFrame` takes
+`(f32, f32)`. Both had been called through function-pointer casts.
+
+Still open: `renderLitTexturedMeshFaces` reads a fourth argument its only caller never passes (the original does the
+same; the C keeps it K&R). In `sng.h`, `unkE78[0x10]` is two event pointers followed by per-channel program words, so
+94F50 casts `&unkE78[2]` to `u32 *`; split the field. `8011A8B4/8B8` look like one struct
+(`buildAndRegisterDefaultMaterial` still uses three aliases in its draft).
+
+Gate after `2c7e9ab`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 4: first giants (2026-11-30)
+
+Owner: "keep doing depth passes until I stop you", with a giant in the next pass. Four NPC message handlers over 800
+instructions matched from no draft, each by one Opus worker in one to two hours, with no permuter result used. Each
+report has the structs, what decided the match and timings; read `0D5AD0.md` and `0E7DD0.md` before the next giant.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0D5AD0.c` | giant `npcDebrisFieldUpdate` (886); file all C | `1dc0dbf` |
+| `mission_overlay/0E7DD0.c` | giant `npcGroundTroopUpdate` (1010) and `transformCraftAnchorsApplySubFx3`; file all C | `dab755e` |
+| `mission_overlay/0E5080.c` | giant `npcWaterCraftUpdate` (1055); file all C | `0b9eae9` |
+| `main/7CEA0.c` | giant `npcWordDevastatorUpdate` (1129); 37 `INCLUDE_RODATA` lines gone | `29f4d05` |
+| `main/06560.c` | `initSaveData`; `writeSaveBodyToEeprom` 24 -> 13. Orchestrator: `SaveCopyHeader` gained `header`/`body` fields (byte offsets gone) | `e6c3f2a`, `3cc9ce5` |
+| `cinematic_overlay/1381D0.c` | `cinematicLoopBody` | `077746b` |
+| `main/68990.c` | `sampleTerrainSurfaceAtWorldXz`, `sampleHmpTileHeightBicubic`; `sampleTerrainAtNpcPosition` 392 -> 55 | `99bf92e` |
+| `mission_overlay/0B9600.c` | `updateVwingEngineEffect` after the `player.h` fix below; file all C | `3e46bbd`, `c275a13` |
+| `main/01850.c` | `runVideoFrameTick` after naming `0x47490` as the linker symbol `main_bss_BSS_SIZE` | `1bbbaeb` |
+
+Header and symbol fixes between waves:
+- `player.h`: `inner_player_struct.unk250` is `struct PlayerMtx { f32 m[4][3]; }` and `unk280` a `Struct3f`.
+  `4D900`'s `updateEffectObjectTransformPieces` keeps its byte-address form, with a comment, because the field form
+  changes the base register.
+- `game_config.h`: the video mode block is 10 bytes and the display block has a byte at 0x06 and a u16 at 0x08.
+  `01850`'s four view structs and its `#define` include workaround are gone, and so is `1381D0`'s byte view of
+  `gBootConfig`.
+- `registerTextureAnimSlot` takes `u8` slot arguments.
+- `symbol_files/ignored_symbols.txt`: `0x47490` is `main_bss_BSS_SIZE`. `D_15B0`/`D_1B30`/`D_2EC0` equal the
+  cinematic/mission/menu overlay BSS sizes, so they are probably the same kind of symbol.
+
+**Decided (owner, 2026-11-30):** `writeSaveBodyToEeprom` and `writeSaveDataBodyToEeprom` (06560) are enabled
+with `result` left uninitialised, as in the original (unhandled pfs error codes leave it unset). Each carries a comment
+that we believe this is how the original code worked. This is an owner-approved exception to the no-UB rule for these
+two functions only.
+
+Still open: `sng.h` `unkE78` split (94F50 casts); `8011A8B4/8B8` as one struct (08510 draft aliases);
+`inner_player_struct.object`'s type (`(u8 *)p->object + 0x28` in 0AEFF0/0B9600/0CFB20/0BAFF0).
+
+Gate after `1bbbaeb`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 5: giants (2026-11-30)
+
+Nine giants matched and one drafted, each by one Opus worker from no draft (one to four hours each). Every file below
+except `0CC9A0` is now all C apart from its `fake_func_*` padding line.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0CFB20.c` | `npcAtStUpdate` (1155) | `bc7432e` |
+| `mission_overlay/0EA6E0.c` | `npcAtPtUpdate` (1257, rewritten from the score-457 u8 * draft); 46 `INCLUDE_RODATA` lines gone; `initObjectAnimAndDetail` 58 -> 3 | `d6eb607` |
+| `mission_overlay/0C89C0.c` | `npcTurretUpdate` (1151), `spawnNpcDestructionEffect`, `updateNpcOrientationFromMotion` | `b507d9c` |
+| `mission_overlay/0DDED0.c` | `npcGroundTransportUpdate` (1243), `tickEnemyCraftWithDestruction` | `05bf1b5` |
+| `mission_overlay/0D38A0.c` | `npcShuttleUpdate` (1420) | `4c4827e` |
+| `mission_overlay/0E0790.c` | `npcTrainCarUpdate` (1543) | `e0b5a65` |
+| `main/6C310.c` | `updateDestructionDebrisNpc` (851) | `254b1db` |
+| `main/5D220.c` | `audioCueDispatcherNpcHandler` (1078) | `4a12602` |
+| `main/6A6F0.c` | `collideSegmentAgainstObjectNodes` (917, geometry); its three other functions retyped without byte offsets | `ae4d78c` |
+| `main/700B0.c` | `multiEventTemplateNpcHandler` (1007) | `83661b5` |
+| `mission_overlay/0CC9A0.c` | **draft** `npcAtAtUpdate` (1536, score 25): matches once callers see `checkAndReturnByteFlagAsU8` returning int (see below) | `12bf87b` |
+
+The tricks are in each file's report. The most reusable are stack-slot control (inline bodies and `({ ... })` blocks
+free their slots, block arrays never do), two-arm branches that cross-jumping deletes, one variable per message for
+values the target keeps in different registers, and RTL dumps (`cc1n64 -dS/-dg/-dl/-dscl`) to settle a question
+in minutes.
+
+Queued for the next quiet window (none done yet; all change shared headers):
+- `checkAndReturnByteFlagAsU8`: defined returning `u8` and matches that way, but its callers use the full register
+  (the original callers saw an int declaration). Take the prototype out of `main/56F50.h`, give callers a commented
+  `s32` declaration, enable the AT-AT draft, and drop the `#define ..._hdr` include workarounds in `0CFB20` and
+  `0EA6E0`.
+- Refresh the `build/ref` split so `initObjectAnimAndDetail` (0EA6E0, score 3) can be checked.
+- Prototypes: `attachDebrisModelVariant` returns u8 (6C310.h); `spawnInheritedNpcVariantA/C` and
+  `updateDestructionDebrisNpc`, `npcGroundTransportUpdate` need header prototypes; the 6A6F0 collision functions need
+  a shared header (4D900/5D220/6C310 still declare old `u8 *` / `u32` parameter types).
+- Type unification: the older functions in `0D38A0` (shuttle) and `0E0790` (train) still use partial or byte-offset
+  views; `sng.h` `unkE78`; `inner_player_struct.object`; `8011A8B4/8B8` in 08510.
+
+Gate after `83661b5`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+### Header fixes after wave 5 (2026-11-30)
+
+- `48d516f`: `checkAndReturnByteFlagAsU8` is no longer declared in `main/56F50.h` (defined returning u8; the original
+  callers used the whole return register). Each caller has a commented `s32` declaration, the `#define ..._hdr`
+  include workarounds in `0CFB20`/`0EA6E0` are gone, and the giant **`npcAtAtUpdate` (1536) matches**.
+- `attachDebrisModelVariant` returns `u8` (6C310.h); the `(u8)` cast at its call is gone.
+
+Then the rest of the queue (owner: "do the rest"):
+
+| Change | Commit |
+|---|---|
+| `spawnInheritedNpcVariantA/B/C` declared in `main/3F160.h` (u16 slot, pointer arguments); callers' local prototypes gone, the original-bug drafts keep their scores | `474d41f` |
+| `main/65540.c`: the 25 registered NPC handlers prototyped with the handler signature; 31 `(npc_update)` casts gone | `ca17fb9` |
+| New `include/main/6A6F0.h` for the four segment collision functions and `SegmentSphereHit`; eight files drop conflicting local declarations | `27b9c91` |
+| `initObjectAnimAndDetail` (0EA6E0): scores 3 against the refreshed refs; note corrected | `f129a85` |
+| `sng.h`: two inline `SongBank`s at 0x004 and `channelProgram[16]` at 0xE80 (`unkEB8/EBC` were its last words); 29 casts in 94F50 gone | `6c474ec` |
+| `inner_player_struct.object` is the craft's mesh instance; the four `(u8 *)p->object + 0x28 / 0xC` offsets are fields | `1f792b8` |
+| New `include/npc_common.h` (`UnkObjectiveArgs`, `UnkColor4b`, `DatNode`, `BankingBasis`, `CraftShadowQuad`, `CraftNpcCtx`), replacing copies in 15 files | `79f1954` |
+| `0D38A0`: the older shuttle functions use the giant's `ShuttleCtx`; `ShuttleNpc`/`ShuttleActorRef` and their byte offsets gone | `c44603a` |
+| `0E0790`: the older train functions use `AttachActor`; five partial views and 14 per-difficulty byte-offset reads gone | `2a6d049` |
+
+Deliberately left: the `8011A8B4/8B8` aliases exist only in the uncompiled `buildAndRegisterDefaultMaterial` draft;
+merging those globals would retype the shared `u16 D_main_bss_8011A8B4` that 1EE30's matched code uses. Remaining
+casts are at calls into functions whose prototypes use another file's struct for the same object; each report lists
+them.
+
+Gate after `2a6d049`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.

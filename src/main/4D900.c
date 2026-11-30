@@ -17,34 +17,29 @@
 #include "main/47220.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/100A00.h"
+#include "main/6A6F0.h"
 
 void resetEffectObjectVecQuads(s32);
 void buildEffectObjectWorldTransform(struct UnkEffectObject *, f32);
 void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *, f32);
 extern s32 D_8010CA20;
-extern f32 D_8010BDD8[];
+// The analog stick of each player: an x/y float pair.
+struct UnkStickXY {
+    f32 x;
+    f32 y;
+};
+extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 D_main_bss_8013957C;
-s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 extern s32 D_main_8009DEE0[][4];
 extern u32 D_8010C9E0;
 extern s32 D_main_8009EC10;
 
-struct UnkEffectVec3 {
-    f32 x;
-    f32 y;
-    f32 z;
-};
-
 // A vector with an integer view of its bits.
 union UnkEffectVec3Bits {
-    struct UnkEffectVec3 v;
+    struct Struct3f v;
     s32 bits[3];
-};
-
-struct UnkEffectMtx {
-    f32 m[4][3];
 };
 
 // Cleared as a float, but initEffectObjectFromLevelData stores its level.dat item name here.
@@ -60,16 +55,16 @@ struct UnkEffectObject {
     u16 unk06;
     s32 unk08;
     s32 unk0C;
-    struct UnkEffectVec3 unk10;
-    struct UnkEffectVec3 unk1C;
-    struct UnkEffectMtx unk28;
+    struct Struct3f unk10;
+    struct Struct3f unk1C;
+    struct PlayerMtx unk28;
     union UnkEffectVec3Bits unk58;
-    struct UnkEffectVec3 unk64;
+    struct Struct3f unk64;
     void *unk70;
     void *unk74;
     union UnkEffectVec3Bits unk78;
-    struct UnkEffectVec3 unk84;
-    s32 unk90;
+    struct Struct3f unk84;
+    struct Struct3f *unk90;
     f32 unk94;
     f32 unk98;
     f32 unk9C;
@@ -133,7 +128,7 @@ struct UnkSceneNode {
     f32 unk28;
     f32 unk2C;
     f32 unk30;
-    struct UnkEffectMtx unk34;
+    struct PlayerMtx unk34;
     s32 unk64;
     s32 unk68;
     s32 unk6C;
@@ -146,15 +141,14 @@ extern struct UnkSceneNode D_main_bss_80138D18[];
 extern s32 D_main_bss_80138260;
 extern struct UnkSceneNode *D_main_bss_80138894;
 extern struct UnkEffectObject D_main_bss_80138268[][6];
-// The same table as D_main_bss_80138268 viewed from slot 5 (0x4D8 bytes in).
-extern struct UnkEffectObject D_main_bss_80138740[][6];
 extern struct UnkEffectObject D_main_bss_80138930[][4];
 extern void *D_main_8009EB98[];
 extern u8 D_main_8009EBBC;
 
 void updatePlayerVehicleByControlMode(struct UnkEffectObject *, f32);
 void updateEffectObjectOrientationQuat(struct UnkSceneNode *, struct UnkEffectObject *, f32);
-void updateEffectObjectTransformPieces(void *, s32, void *, f32, s32);
+struct UnkEffectPieceDef;
+void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *, s32, void *, f32, s32);
 void setupCameraMatrices(void *);
 void getConfigFloatPair(f32 *, f32 *);
 f32 sinf(f32);
@@ -171,10 +165,10 @@ extern struct {
 } D_main_bss_80138C18[];
 extern struct {
     u8 pad00[0x24];
-    struct UnkEffectVec3 pos;
+    struct Struct3f pos;
 } D_main_bss_80137A80;
 extern struct {
-    struct UnkEffectMtx mtx;
+    struct PlayerMtx mtx;
     u8 pad30[0x2A0 - 0x30];
 } D_main_bss_8013800C[];
 extern struct {
@@ -298,7 +292,7 @@ void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
 }
 
 void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffectMtx m;
+    struct PlayerMtx m;
     f32 w[4];
     f32 v[4];
     f32 pos[4];
@@ -306,8 +300,8 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     f32 q3[4];
     f32 q1[4];
 
-    m = *(struct UnkEffectMtx *)obj->unk74;
-    *(struct UnkEffectVec3 *)v = obj->unk58.v;
+    m = *(struct PlayerMtx *)obj->unk74;
+    *(struct Struct3f *)v = obj->unk58.v;
     if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
         transformVec3ByMat34(m.m, v, w);
         m.m[3][0] = w[0];
@@ -331,21 +325,241 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     v[1] = 0.0f;
     v[2] = obj->unk94;
     rotateVec3ByMat3x3(m.m, v, v);
-    pos[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
-    pos[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
-    pos[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+    pos[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
+    pos[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
+    pos[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
     v[0] += pos[0];
     v[1] += pos[1];
     v[2] += pos[2];
     obj->unk28.m[3][0] = v[0];
     obj->unk28.m[3][1] = v[1];
     obj->unk28.m[3][2] = v[2];
-    obj->unk10 = *(struct UnkEffectVec3 *)v;
+    obj->unk10 = *(struct Struct3f *)v;
     obj->unkD0 = obj->unkD0 + obj->unkD8 * dt;
     floatModulo(obj->unkD0, 180.0f);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", updatePlayerVehicleByControlMode);
+extern u8 D_main_bss_80138838;
+extern u8 D_main_bss_80137CF4;
+
+void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
+    struct Struct3f v;
+    f32 w[3];
+    f32 u[3];
+    struct PlayerMtx m;
+    f32 d[3];
+    f32 a[3];
+    f32 b[3];
+    struct Struct3f saved;
+    f32 speed = 0.0f;
+    f32 f;
+    f32 cur;
+    f32 diff;
+    f32 step;
+    f32 t;
+    f32 len;
+    struct UnkEffectObject *node;
+
+    if (D_main_bss_80137CF4 != 0) {
+        return;
+    }
+    if (D_main_bss_80138838 != 0 && obj->unk02 != 4) {
+        return;
+    }
+    saved = obj->unk10;
+    switch (obj->unk02) {
+    case 0:
+        buildOrientationFromPosAndAngles(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        break;
+    case 2:
+        v = obj->unk58.v;
+        buildOrientationFromPosAndAngles(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        if (v.x != 0.0f || v.y != 0.0f || v.z != 0.0f) {
+            transformVec3ByMat34(obj->unk28.m, &v.x, w);
+            obj->unk28.m[3][0] = w[0];
+            obj->unk28.m[3][1] = w[1];
+            obj->unk28.m[3][2] = w[2];
+        }
+        break;
+    case 1:
+        if (obj->unk00 & 0x200) {
+            computeAngleToTargetFromTransform(obj->unk70, &obj->unk10.x, &obj->unk1C.x);
+            obj->unk1C.y = 0.0f;
+            obj->unk1C.z = 0.0f;
+            buildOrientationFromPosAndAngles(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        } else {
+            obj->unk28 = *(struct PlayerMtx *)obj->unk70;
+        }
+        if (obj->unk90 != NULL) {
+            obj->unk1C = *obj->unk90;
+            obj->unk10.x = ((struct PlayerMtx *)obj->unk70)->m[3][0];
+            obj->unk10.y = ((struct PlayerMtx *)obj->unk70)->m[3][1];
+            obj->unk10.z = ((struct PlayerMtx *)obj->unk70)->m[3][2];
+        } else {
+            computeAngleToTargetFromTransform(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        }
+        v = obj->unk58.v;
+        if (v.x != 0.0f || v.y != 0.0f || v.z != 0.0f) {
+            transformVec3ByMat34(obj->unk28.m, &v.x, w);
+            obj->unk28.m[3][0] = w[0];
+            obj->unk28.m[3][1] = w[1];
+            obj->unk28.m[3][2] = w[2];
+        }
+        break;
+    case 3:
+        m = *(struct PlayerMtx *)obj->unk70;
+        v = obj->unk58.v;
+        if (v.x != 0.0f || v.y != 0.0f || v.z != 0.0f) {
+            transformVec3ByMat34(m.m, &v.x, w);
+            m.m[3][0] = w[0];
+            m.m[3][1] = w[1];
+            m.m[3][2] = w[2];
+        } else {
+            w[0] = m.m[3][0];
+            w[1] = m.m[3][1];
+            w[2] = m.m[3][2];
+        }
+        if (obj->unkA4 < dt && obj->unkA4 != 0.0f) {
+            v.x = w[0] - obj->unk10.x;
+            v.y = w[1] - obj->unk10.y;
+            v.z = w[2] - obj->unk10.z;
+            clampVec3ToUnitIfLongerThan(&v.x);
+            obj->unk10.x = obj->unk10.x + obj->unk98 * (dt - obj->unkA4) * v.x;
+            obj->unk10.y = obj->unk10.y + obj->unk98 * (dt - obj->unkA4) * v.y;
+            obj->unk10.z = obj->unk10.z + obj->unk98 * (dt - obj->unkA4) * v.z;
+            dt = obj->unkA4;
+            obj->unk28.m[3][1] = obj->unk10.y;
+            obj->unk28.m[3][0] = obj->unk10.x;
+            obj->unk28.m[3][2] = obj->unk10.z;
+        }
+        obj->unkA4 = dt;
+        d[0] = w[0] - obj->unk10.x;
+        d[1] = w[1] - obj->unk10.y;
+        d[2] = w[2] - obj->unk10.z;
+        len = vec3Length(d);
+        if (len > 0.01f) {
+            f = fabsfAsm(len - obj->unk94);
+            if (f > 1.0f) {
+                f = 1.0f;
+            }
+            // step and f are each assigned more than once: that keeps sched1 and the register choices
+            // (unk9C reused for step, |diff| in f's register) as in the target.
+            step = obj->unk9C;
+            speed = f * step;
+            cur = obj->unk98;
+            diff = speed - cur;
+            f = fabsfAsm(diff);
+            step = step * dt;
+            f = f * dt;
+            if (f < step) {
+                step = f;
+            }
+            if (step < 0.01f) {
+                step = 0.0f;
+            }
+            if (diff > 0.0f) {
+                obj->unk98 = cur + step;
+            } else {
+                obj->unk98 = cur - step;
+            }
+            if (speed < obj->unk98) {
+                obj->unk98 = speed;
+            }
+            clampVec3ToUnitIfLongerThan(d);
+            obj->unk10.x = obj->unk10.x + obj->unk98 * dt * d[0];
+            obj->unk10.y = obj->unk10.y + obj->unk98 * dt * d[1];
+            obj->unk10.z = obj->unk10.z + obj->unk98 * dt * d[2];
+            obj->unk28.m[3][1] = obj->unk10.y;
+            obj->unk28.m[3][0] = obj->unk10.x;
+            obj->unk28.m[3][2] = obj->unk10.z;
+        } else {
+            obj->unk28.m[3][0] = m.m[3][0];
+            obj->unk28.m[3][1] = m.m[3][1];
+            obj->unk28.m[3][2] = m.m[3][2];
+            obj->unk10.y = obj->unk28.m[3][1];
+            obj->unk10.x = obj->unk28.m[3][0];
+            obj->unk10.z = obj->unk28.m[3][2];
+        }
+        node = (struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04;
+        if (node->unk02 == 4 && node->unkC0 == obj) {
+            obj->unk98 = speed;
+        }
+        break;
+    case 4:
+        if (obj->unkCC > 0.0f) {
+            break;
+        }
+        t = obj->unkC4 / obj->unkC8;
+        if (t > 1.0) {
+            t = 1.0f;
+        }
+        a[0] = obj->unkBC->unk28.m[3][0];
+        a[1] = obj->unkBC->unk28.m[3][1];
+        a[2] = obj->unkBC->unk28.m[3][2];
+        b[0] = obj->unkC0->unk28.m[3][0];
+        b[1] = obj->unkC0->unk28.m[3][1];
+        b[2] = obj->unkC0->unk28.m[3][2];
+        obj->unk10.x = b[0] - a[0];
+        obj->unk10.y = b[1] - a[1];
+        obj->unk10.z = b[2] - a[2];
+        addScaledVec3ToVec3(&obj->unk10.x, a, t, &obj->unk10.x);
+        obj->unk28.m[3][0] = obj->unk10.x;
+        obj->unk28.m[3][1] = obj->unk10.y;
+        obj->unk28.m[3][2] = obj->unk10.z;
+        if (obj == (struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04) {
+            updateAudioListenerPosFromPlayer();
+        }
+        break;
+    }
+    if (obj->unk04 == 4) {
+        rotateObjectMatrixAboutStoredAxis(obj, dt);
+    }
+    if (obj->unk00 & 8) {
+        v.x = ((struct PlayerMtx *)obj->unk74)->m[0][2];
+        v.y = ((struct PlayerMtx *)obj->unk74)->m[1][2];
+        v.z = ((struct PlayerMtx *)obj->unk74)->m[2][2];
+        v.y = 0.0f;
+        clampVec3ToUnitIfLongerThan(&v.x);
+        u[0] = obj->unk28.m[0][2];
+        u[1] = obj->unk28.m[1][2];
+        u[2] = obj->unk28.m[2][2];
+        u[1] = 0.0f;
+        clampVec3ToUnitIfLongerThan(u);
+        if (vec3Dot(&v.x, u) < 0.0f) {
+            obj->unk10 = saved;
+        } else {
+            transformVec3ByMat34(obj->unk74, &obj->unk78.v.x, w);
+            d[0] = obj->unk10.x - w[0];
+            d[1] = obj->unk10.y - w[1];
+            d[2] = obj->unk10.z - w[2];
+            // The target's block order needs the shared position update below (goto, not a nested if).
+            if (!(vec3Length(d) >= 2.5f)) {
+                goto skip;
+            }
+            clampVec3ToUnitIfLongerThan(d);
+            addScaledVec3ToVec3(&obj->unk10.x, w, 2.5f, d);
+        }
+        obj->unk28.m[3][0] = obj->unk10.x;
+        obj->unk28.m[3][1] = obj->unk10.y;
+        obj->unk28.m[3][2] = obj->unk10.z;
+    }
+skip:
+    // fold merges the two tests into one word test (lw; and 0x04100000), as in the target.
+    if (obj->unk04 == 0 && !(obj->unk00 & 0x400) && !(obj->unk00 & 0x10)) {
+        transformVec3ByMat34(obj->unk74, &obj->unk78.v.x, w);
+        d[0] = obj->unk10.x - w[0];
+        d[1] = obj->unk10.y - w[1];
+        d[2] = obj->unk10.z - w[2];
+        if (vec3Length(d) >= 8.75f) {
+            obj->unk28 = *(struct PlayerMtx *)obj->unk74;
+            obj->unk10.x = obj->unk28.m[3][0];
+            obj->unk10.y = obj->unk28.m[3][1];
+            obj->unk10.z = obj->unk28.m[3][2];
+            updateAudioListenerPosFromPlayer();
+        }
+    }
+    applyPlayerVehicleStateUpdate(obj);
+}
 
 // Returns the first NPC (other than the player's own craft) whose segment object the probe p->q hits.
 static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q, f32 *hit) {
@@ -361,7 +575,7 @@ static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q,
     self = gPlayers[player].unk002;
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
         ctx = getNpcContextByIndex(idx)->unk0C;
-        if (ctx != 0 && idx != self && findSegmentObjectSphereHit(ctx, p, q, hit)) {
+        if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
             return idx;
         }
     }
@@ -377,7 +591,7 @@ void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
     f32 *pos;
 
     if (D_8010CA20 != 5 && obj->unk74 != NULL) {
-        *(struct UnkEffectVec3 *)q = obj->unk78.v;
+        *(struct Struct3f *)q = obj->unk78.v;
         transformVec3ByMat34(obj->unk74, q, p);
         q[0] = obj->unk10.x - p[0];
         q[1] = obj->unk10.y - p[1];
@@ -385,7 +599,7 @@ void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
         if (sampleTerrainAtNpcPosition(p, q, D_main_bss_80138058, hit)) {
             obj->unkB4 = obj->unkB4 + dt;
             if (obj->unkB4 > 0.5f) {
-                obj->unk10 = *(struct UnkEffectVec3 *)hit;
+                obj->unk10 = *(struct Struct3f *)hit;
                 obj->unk28.m[3][0] = obj->unk10.x;
                 obj->unk28.m[3][1] = obj->unk10.y;
                 obj->unk28.m[3][2] = obj->unk10.z;
@@ -430,26 +644,26 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
         pitch = 0.0f;
         yaw = 0.0f;
         if (D_main_bss_80130B88[0].button & D_8010BE1E) {
-            if (fabsfAsm(D_8010BDD8[0]) > 0.1f || fabsfAsm(D_8010BDD8[1]) > 0.1f) {
-                if (fabsfAsm(D_8010BDD8[0]) > 0.1f) {
-                    yaw = D_8010BDD8[0] * -90.0f * dt;
+            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f || fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
+                if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
+                    yaw = D_8010BDD8[0].x * -90.0f * dt;
                 }
-                if (fabsfAsm(D_8010BDD8[1]) > 0.1f) {
-                    pitch = D_8010BDD8[1] * 90.0f * dt;
+                if (fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
+                    pitch = D_8010BDD8[0].y * 90.0f * dt;
                 }
                 goto after;
             }
         }
         if (D_main_bss_80130B88[0].button & D_8010BE38) {
-            if (fabsfAsm(D_8010BDD8[0]) > 0.1f) {
-                roll = D_8010BDD8[0] * -90.0f * dt;
+            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
+                roll = D_8010BDD8[0].x * -90.0f * dt;
             }
         } else {
-            if (fabsfAsm(D_8010BDD8[1]) > 0.1f) {
-                fwd = D_8010BDD8[1] * 2.5;
+            if (fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
+                fwd = D_8010BDD8[0].y * 2.5;
             }
-            if (fabsfAsm(D_8010BDD8[0]) > 0.1f) {
-                yaw = D_8010BDD8[0] * -90.0f * dt;
+            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
+                yaw = D_8010BDD8[0].x * -90.0f * dt;
             }
         }
     after:
@@ -485,7 +699,248 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", updateEffectObjectOrientationQuat);
+extern u8 D_main_bss_80138925;
+extern u8 D_main_bss_80138926;
+void destroyEffectObjectAndAssets(s32, char *);
+
+// Sets angles to the pitch and yaw of the translation from dst to src, and the roll to roll. The callers then
+// rebuild the matrix themselves (the roll-0 caller passes the constant).
+static inline void orientTowardMatrixInline(struct PlayerMtx *dst, struct PlayerMtx *src, f32 *angles, f32 roll) {
+    f32 d[3];
+    f32 len;
+    f32 inv;
+
+    d[0] = src->m[3][0] - dst->m[3][0];
+    d[1] = src->m[3][1] - dst->m[3][1];
+    d[2] = src->m[3][2] - dst->m[3][2];
+    len = vec3Length(d);
+    angles[2] = roll;
+    if (len > 0.0001f) {
+        inv = 1.0f / len;
+        d[0] = inv * d[0];
+        d[1] = inv * d[1];
+        d[2] = inv * d[2];
+        angles[1] = sinfApprox(d[1]) * 57.29578f;
+        angles[0] = atan2Approx(-d[0], d[2]) * 57.29578f;
+    }
+}
+
+void updateEffectObjectOrientationQuat(struct UnkSceneNode *node, struct UnkEffectObject *obj, f32 dt) {
+    struct PlayerMtx m;
+    struct PlayerMtx r;
+    struct Struct3f a;
+    struct Struct3f b;
+    struct Struct3f axis;
+    f32 pos[4];
+    f32 ang[4];
+    f32 angA[4];
+    f32 angB[4];
+    f32 q[4];
+    f32 t;
+    f32 f;
+    struct UnkEffectObject *o;
+
+    if (D_main_bss_80137CF4 != 0) {
+        return;
+    }
+    t = obj->unkC4 / obj->unkC8;
+    if (t > 1.0) {
+        t = 1.0f;
+    }
+    if (obj->unk00 & 0x20) {
+        obj->unkEC = obj->unkEC - dt;
+        if (obj->unkEC <= 0.0f) {
+            if (D_main_8009EBBC != 0 && obj->unk08 == 3) {
+                D_main_8009EBBC = 0;
+                destroyEffectObjectAndAssets(obj->unk0C, NULL);
+            } else {
+                destroyEffectObjectAndAssets(obj->unk0C, obj->unkF0.name);
+            }
+            obj->unkEC = 1000.0f;
+        }
+    }
+    if ((D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) && D_main_bss_80138838 != 0 && (obj->unk00 & 0x80)) {
+        applyObjectLocalToWorldTransform(obj, dt);
+        return;
+    }
+    switch (obj->unk02) {
+    case 2:
+    case 3:
+        m = *(struct PlayerMtx *)obj->unk74;
+        a = obj->unk78.v;
+        transformVec3ByMat34(m.m, &a.x, &b.x);
+        m.m[3][0] = b.x;
+        m.m[3][1] = b.y;
+        m.m[3][2] = b.z;
+        if (obj->unk04 == 1) {
+            a.x = obj->unk28.m[0][2];
+            a.y = obj->unk28.m[1][2];
+            a.z = obj->unk28.m[2][2];
+            clampVec3ToUnitIfLongerThan(&a.x);
+            b.x = obj->unk28.m[3][0];
+            b.y = obj->unk28.m[3][1];
+            b.z = obj->unk28.m[3][2];
+            axis.x = m.m[3][0];
+            axis.y = m.m[3][1];
+            axis.z = m.m[3][2];
+            b.x = axis.x - b.x;
+            b.y = axis.y - b.y;
+            b.z = axis.z - b.z;
+            clampVec3ToUnitIfLongerThan(&b.x);
+            vec3Cross(&axis.x, &a.x, &b.x);
+            clampVec3ToUnitIfLongerThan(&axis.x);
+            f = 90.0f - sinfApprox(vec3Dot(&a.x, &b.x)) * 57.29578f;
+            if (fabsfAsm(f) > 0.01f) {
+                quatFromAxisAngleSafe(q, &axis.x, f);
+                quatToRotationMatrix(q, r.m);
+                r.m[3][0] = 0.0f;
+                r.m[3][1] = 0.0f;
+                r.m[3][2] = 0.0f;
+                a.x = obj->unk28.m[3][0];
+                a.y = obj->unk28.m[3][1];
+                a.z = obj->unk28.m[3][2];
+                mat3x4Multiply(r.m, obj->unk28.m, obj->unk28.m);
+                obj->unk28.m[3][0] = a.x;
+                obj->unk28.m[3][1] = a.y;
+                obj->unk28.m[3][2] = a.z;
+            }
+            a.x = obj->unk28.m[0][2];
+            a.y = obj->unk28.m[1][2];
+            a.z = obj->unk28.m[2][2];
+            clampVec3ToUnitIfLongerThan(&a.x);
+            b.x = m.m[0][2];
+            b.y = m.m[1][2];
+            b.z = m.m[2][2];
+            clampVec3ToUnitIfLongerThan(&b.x);
+            vec3Cross(&axis.x, &b.x, &a.x);
+            clampVec3ToUnitIfLongerThan(&axis.x);
+            f = 90.0f - sinfApprox(vec3Dot(&a.x, &b.x)) * 57.29578f;
+            quatFromAxisAngleSafe(q, &axis.x, -f);
+            b.x = obj->unk28.m[0][1];
+            b.y = obj->unk28.m[1][1];
+            b.z = obj->unk28.m[2][1];
+            clampVec3ToUnitIfLongerThan(&b.x);
+            rotateVec3ByQuat(q, &b.x, &a.x);
+            clampVec3ToUnitIfLongerThan(&a.x);
+            b.x = m.m[0][1];
+            b.y = m.m[1][1];
+            b.z = m.m[2][1];
+            clampVec3ToUnitIfLongerThan(&b.x);
+            f = 90.0f - sinfApprox(vec3Dot(&a.x, &b.x)) * 57.29578f;
+            vec3Cross(&a.x, &a.x, &b.x);
+            b.x = m.m[0][2];
+            b.y = m.m[1][2];
+            b.z = m.m[2][2];
+            clampVec3ToUnitIfLongerThan(&b.x);
+            if (vec3Dot(&a.x, &b.x) < 0.0f) {
+                f = -f;
+            }
+            if (!(gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) ||
+                (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
+                 obj->unkA8 == 0.0f)) {
+                f = f * obj->unkAC;
+            }
+            if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) &&
+                (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
+                obj->unkA8 != 0.0f && !(gPlayers[obj->unk0C].inner.unk180.flags & 2)) {
+                f = f * obj->unkA8;
+            }
+            if (fabsfAsm(f) > 0.01f) {
+                axis.x = obj->unk28.m[0][2];
+                axis.y = obj->unk28.m[1][2];
+                axis.z = obj->unk28.m[2][2];
+                clampVec3ToUnitIfLongerThan(&axis.x);
+                quatFromAxisAngleSafe(q, &axis.x, f);
+                quatToRotationMatrix(q, m.m);
+                m.m[3][0] = 0.0f;
+                m.m[3][1] = 0.0f;
+                m.m[3][2] = 0.0f;
+                a.x = obj->unk28.m[3][0];
+                a.y = obj->unk28.m[3][1];
+                a.z = obj->unk28.m[3][2];
+                mat3x4Multiply(m.m, obj->unk28.m, obj->unk28.m);
+                obj->unk28.m[3][0] = a.x;
+                obj->unk28.m[3][1] = a.y;
+                obj->unk28.m[3][2] = a.z;
+            }
+        } else {
+            orientTowardMatrixInline(&obj->unk28, &m, &obj->unk1C.x, 0.0f);
+            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.x, obj->unk1C.y, 0.0f);
+        }
+        if (obj->unk90 != NULL && obj->unk04 == 2) {
+            obj->unk28.m[0][0] = m.m[0][0];
+            obj->unk28.m[0][1] = m.m[0][1];
+            obj->unk28.m[0][2] = m.m[0][2];
+            obj->unk28.m[1][0] = m.m[1][0];
+            obj->unk28.m[1][1] = m.m[1][1];
+            obj->unk28.m[1][2] = m.m[1][2];
+            obj->unk28.m[2][0] = m.m[2][0];
+            obj->unk28.m[2][1] = m.m[2][1];
+            obj->unk28.m[2][2] = m.m[2][2];
+            computeAngleToTargetFromTransform(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        }
+        break;
+    case 1:
+        if (obj->unk74 == NULL) {
+            break;
+        }
+        m = *(struct PlayerMtx *)obj->unk74;
+        a = obj->unk78.v;
+        if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
+            transformVec3ByMat34(m.m, &a.x, &b.x);
+            m.m[3][0] = b.x;
+            m.m[3][1] = b.y;
+            m.m[3][2] = b.z;
+        }
+        computeAngleToTargetFromTransform(m.m, pos, ang);
+        orientTowardMatrixInline(&obj->unk28, &m, &obj->unk1C.x, ang[2]);
+        buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.x, obj->unk1C.y, obj->unk1C.z);
+        break;
+    case 4:
+        if (obj->unkCC > 0.0f) {
+            obj->unk28 = obj->unkBC->unk28;
+        } else if (t >= 1.0f) {
+            obj->unk00 &= ~1;
+            if (obj->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(obj->unkF4);
+                obj->unkF4 = 0xFFFF;
+            }
+            node->unk04 = (struct UnkCinematicNodeState *)obj->unkC0;
+            obj->unkBC->unk00 &= ~1;
+            o = obj->unkBC;
+            if (o->unkF4 != 0xFFFF) {
+                destroyNpcSlotChain(o->unkF4);
+                o->unkF4 = 0xFFFF;
+            }
+        } else if (obj->unkBC->unk02 == 2 && obj->unkC0->unk02 == obj->unkBC->unk02 &&
+                   obj->unkBC->unk74 == obj->unkC0->unk74) {
+            m = *(struct PlayerMtx *)obj->unkBC->unk74;
+            a = obj->unkBC->unk78.v;
+            if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
+                transformVec3ByMat34(m.m, &a.x, &b.x);
+                m.m[3][0] = b.x;
+                m.m[3][1] = b.y;
+                m.m[3][2] = b.z;
+            }
+            orientTowardMatrixInline(&obj->unk28, &m, &obj->unk1C.x, obj->unk1C.z);
+            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.x, obj->unk1C.y, obj->unk1C.z);
+        } else {
+            computeAngleToTargetFromTransform(obj->unkBC->unk28.m, &a.x, angA);
+            computeAngleToTargetFromTransform(obj->unkC0->unk28.m, &a.x, angB);
+            stepAngleTowardTarget(angA, angB, t, &obj->unk1C.x);
+            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.x, obj->unk1C.y, obj->unk1C.z);
+        }
+        break;
+    default:
+        buildOrientationFromPosAndAngles(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+        break;
+    }
+    computeAngleToTargetFromTransform(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
+    if ((obj->unk00 & 2) || ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x20) && obj->unk04 != 3)) {
+        obj->unk1C.z = 0.0f;
+        buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.x, obj->unk1C.y, obj->unk1C.z);
+    }
+}
 
 void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
     struct UnkEffectObject *cur;
@@ -577,7 +1032,133 @@ void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", buildEffectObjectWorldTransform);
+// Per-craft view limits (see buildEffectObjectWorldTransform): a = yaw limit, b = minimum pitch, c = maximum pitch.
+extern struct {
+    f32 a;
+    f32 b;
+    f32 c;
+} D_mission_overlay_8010A144[];
+u8 getHudSecondaryWeponCount(void);
+u8 isHudSecondaryWeaponActive(void);
+f32 getConfigFloatValue(void);
+
+
+void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
+    struct PlayerMtx m;
+    f32 pos[3];
+    s32 type;
+    f32 z;
+
+    if (obj->unk04 == 3) {
+        obj->unkD4 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].a;
+        obj->unkE4 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].b;
+        obj->unkE8 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].c;
+    } else {
+        obj->unkD4 = 80.0f;
+        obj->unkE4 = -45.0f;
+        obj->unkE8 = 45.0f;
+    }
+    if (obj->unk00 & 0x10) {
+        return;
+    }
+    if (D_main_bss_80138838 != 0) {
+        return;
+    }
+    if (!(gPlayers[obj->unk0C].inner.unk180.flags & 1)) {
+        return;
+    }
+    // An s32 copy of the u16 type: the target compares it signed (slti); a direct u16 compare gives sltiu.
+    if (D_8010CA20 == 0 && (type = obj->unk04) < 4 && type != 0) {
+        if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) {
+            if (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f) {
+                if (D_8010BDD8[obj->unk0C].x != 0.0f) {
+                    obj->unkD0 += -D_8010BDD8[obj->unk0C].x * 90.0f * dt;
+                }
+                if (D_8010BDD8[obj->unk0C].y != 0.0f) {
+                    obj->unkE0 += D_8010BDD8[obj->unk0C].y * 90.0f * dt;
+                }
+            }
+            if ((D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) &&
+                (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f)) {
+                if (((struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04)->unk04 == 3) {
+                    if (obj->unkE0 < obj->unkE4) {
+                        obj->unkE0 = obj->unkE4;
+                    }
+                } else if (fabsfAsm(obj->unkE0) > fabsfAsm(obj->unkE4)) {
+                    if (obj->unkE0 < 0.0f) {
+                        obj->unkE0 = obj->unkE4;
+                    } else {
+                        obj->unkE0 = -obj->unkE4;
+                    }
+                }
+                if (fabsfAsm(obj->unkD0) > obj->unkD4) {
+                    if (obj->unkD0 > 0.0f) {
+                        obj->unkD0 = obj->unkD4;
+                    } else {
+                        obj->unkD0 = -obj->unkD4;
+                    }
+                }
+            }
+        }
+        if (obj->unkE0 > obj->unkE8) {
+            obj->unkE0 = obj->unkE8;
+        }
+        if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x100) ||
+            ((struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04)->unk04 != 3) {
+            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
+                D_8010BDD8[obj->unk0C].x == 0.0f) {
+                if (obj->unkD0 > 0.0f) {
+                    obj->unkD0 = obj->unkD0 - dt * 90.0f;
+                    if (obj->unkD0 < 0.0f) {
+                        obj->unkD0 = 0.0f;
+                    }
+                } else {
+                    obj->unkD0 = obj->unkD0 + dt * 90.0f;
+                    if (obj->unkD0 > 0.0f) {
+                        obj->unkD0 = 0.0f;
+                    }
+                }
+            }
+            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
+                D_8010BDD8[obj->unk0C].y == 0.0f) {
+                if (obj->unkE0 > 0.0f) {
+                    obj->unkE0 = obj->unkE0 - dt * 90.0f;
+                    if (obj->unkE0 < 0.0f) {
+                        obj->unkE0 = 0.0f;
+                    }
+                } else {
+                    obj->unkE0 = obj->unkE0 + dt * 90.0f;
+                    if (obj->unkE0 > 0.0f) {
+                        obj->unkE0 = 0.0f;
+                    }
+                }
+            }
+        }
+        if (gPlayers[obj->unk0C].inner.unk0B4 == 1 && getHudSecondaryWeponCount() &&
+            ((struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04)->unk04 == 3 &&
+            (getConfigFloatValue() > 0.0f || isHudSecondaryWeaponActive())) {
+            obj->unkE0 = 45.0f;
+        }
+    }
+    pos[0] = obj->unk28.m[3][0];
+    pos[1] = obj->unk28.m[3][1];
+    pos[2] = obj->unk28.m[3][2];
+    obj->unk28.m[3][0] = 0.0f;
+    obj->unk28.m[3][1] = 0.0f;
+    obj->unk28.m[3][2] = 0.0f;
+    if (((struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04)->unk04 == 3) {
+        buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, obj->unkE0, obj->unk28.m[3][2]);
+        mat3x4Multiply(((struct PlayerMtx *)obj->unk70)->m, m.m, obj->unk28.m);
+    } else if (D_main_bss_80137CF4 == 0) {
+        // The target reads the just-cleared m[3][2] back (once, into an FPR) for both angles.
+        z = obj->unk28.m[3][2];
+        buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, z, z);
+        mat3x4Multiply(obj->unk28.m, m.m, obj->unk28.m);
+    }
+    obj->unk28.m[3][0] = pos[0];
+    obj->unk28.m[3][1] = pos[1];
+    obj->unk28.m[3][2] = pos[2];
+}
 
 void destroyEffectObjectTypeNpcSlots(f32 dt) {
     struct UnkSceneNode *node;
@@ -670,12 +1251,8 @@ void destroyEffectObjectTypeNpcSlots(f32 dt) {
     }
 }
 
-extern u8 D_main_bss_80138925;
-extern u8 D_main_bss_80138926;
-extern u8 D_main_bss_80137CF4;
-
-// Moves pos by f along (target - vel).
-static inline void approachVec3Inline(f32 *pos, f32 *vel, f32 f, f32 *target) {
+// Moves pos by f along (target - vel). The parameter order sets the order of the pointer setup in the target.
+static inline void approachVec3Inline(f32 *target, f32 f, f32 *vel, f32 *pos) {
     f32 d[3];
 
     d[0] = target[0] - vel[0];
@@ -684,17 +1261,12 @@ static inline void approachVec3Inline(f32 *pos, f32 *vel, f32 f, f32 *target) {
     addScaledVec3ToVec3(pos, vel, f, d);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", computeBootConfigScaledVec4);
-
-#if 0
-// NON_MATCHING: score 66 - a/scale swap f24/f26, the unk04 if-chain block order, gs/pad address spills and the j-indexed pad/config addresses are not recomputed as in the target
 void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 dt) {
     f32 t1[4];
     f32 t2[4];
     struct UnkEffectObject *obj;
     s32 i;
     s32 j;
-    u32 *gs;
 
     if (D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) {
         return;
@@ -702,7 +1274,6 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
     if (D_main_bss_80137CF4 != 0) {
         return;
     }
-    gs = idx + (u32 *)&gGameSettings;
     for (i = 0; i < 6; i++) {
         obj = &D_main_bss_80138268[idx][i];
         if (!(obj->unk00 & 1)) {
@@ -714,15 +1285,19 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
         if (obj->unk74 != mtx) {
             continue;
         }
-        if (obj->unk04 == 2) {
+        switch (obj->unk04) {
+        case 2:
             obj->unk94 = b / 5.0f;
-        } else if (obj->unk04 == obj->unk02) {
+            break;
+        case 3:
             obj->unk94 = b;
-        } else {
+            break;
+        default:
             obj->unk94 = a;
             obj->unk9C = scale * obj->unkA0;
+            break;
         }
-        if (gs[3] & 0x1000000 &&
+        if (gGameSettings.unlockAndSettingsFlags[idx] & 0x1000000 &&
             (D_main_bss_80130B88[idx].button & D_8010BE18[idx].asStruct.roll) &&
             !(gPlayers[idx].inner.unk180.flags & 2) && !(D_main_bss_80138D18[idx].unk04->unk0 & 0x10)) {
             obj->unkA8 = obj->unkA8 + dt;
@@ -739,22 +1314,27 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
         if (gPlayers[j].inner.unk0B4 == 8 && obj->unk08 < 2 &&
             (D_main_bss_80130B88[j].button & D_8010BE18[j].asStruct.roll)) {
             obj->unk94 = b * 0.5f;
-            if ((D_main_bss_80130B88[j].button & D_8010BE18[j].asStruct.brakes2) ||
-                (D_main_bss_80130B88[j].button & D_8010BE18[j].asStruct.brakes3)) {
+            // needed to match: obj->unk0C read again here (j gives one shared address, the target recomputes it),
+            // and two ifs (one || test swaps the f24/f26 registers of a and scale).
+            if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes2) {
+                obj->unk94 = b;
+            } else if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes3) {
                 obj->unk94 = b;
             }
         }
         t1[0] = 0.0f;
         t1[1] = 0.0f;
         t1[2] = obj->unk64.z;
-        t2[0] = 0.0f;
-        t2[1] = 0.0f;
+        // needed to match: the block keeps the t1[0] reload below these two stores (permuter find).
+        do {
+            t2[0] = 0.0f;
+            t2[1] = 0.0f;
+        } while (0);
         t2[2] = obj->unk84.z;
-        approachVec3Inline(&obj->unk58.v.x, &obj->unk64.x, obj->unkA8, t1);
-        approachVec3Inline(&obj->unk78.v.x, &obj->unk84.x, obj->unkA8, t2);
+        approachVec3Inline(t1, obj->unkA8, &obj->unk64.x, &obj->unk58.v.x);
+        approachVec3Inline(t2, obj->unkA8, &obj->unk84.x, &obj->unk78.v.x);
     }
 }
-#endif
 
 void initPlayerVehicleStateTables(void) {
     struct UnkSceneNode *node;
@@ -801,15 +1381,121 @@ void initPlayerVehicleStateTables(void) {
     }
 }
 
+extern s32 D_8010CA1C;
+extern s32 D_8010BEA8[][16];
+// Slot 1 of D_main_bss_80138268 under its own symbol.
+extern struct UnkEffectObject D_main_bss_80138360[][6];
+s32 countTrailingZeros16(u16);
+
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updateMultiNodeAudioListeners);
 
-// The same table as D_main_bss_80138268 viewed from slot 2 (0x1F0 bytes in).
-extern struct UnkEffectObject D_main_bss_80138458[][6];
-
-INCLUDE_ASM("asm/nonmatchings/main/4D900", resetEffectObjectVecQuads);
-
 #if 0
-// NON_MATCHING: score 2 - reloc-blocked: instructions identical, target names D_main_bss_80138268+0x1F0 as D_main_bss_80138458 (needs a reloc_addrs.txt entry)
+// NON_MATCHING: score 555 - loop givs: target keeps i*0x2A0 in a stack slot and rebuilds &gPlayers[i] from a rematerialized gPlayers+4 (-4), with pl and &pl->unk250 as separate givs; here &gPlayers[i] is reduced to its own pointer
+void updateMultiNodeAudioListeners(void) {
+    struct UnkEffectObject *cur;
+    struct UnkEffectObject *obj;
+    u16 buttons;
+    s32 i;
+    struct inner_player_struct *pl;
+    struct player_struct *p;
+
+    for (i = 0; i < 1; i++) {
+        pl = &gPlayers[i].inner;
+        cur = (struct UnkEffectObject *)D_main_bss_80138D18[i].unk04;
+        if (cur->unk00 & 0x10) {
+            if (cur->unk08 != 3) {
+                continue;
+            }
+            if (cur->unk00 & 0x20) {
+                continue;
+            }
+        }
+        p = &gPlayers[i];
+        if (p->unk000 == 0) {
+            continue;
+        }
+        if (p->inner.unk180.flags & 2) {
+            continue;
+        }
+        if (D_main_bss_80137CF4 != 0) {
+            continue;
+        }
+        if (D_main_bss_80138838 != 0) {
+            continue;
+        }
+        if (!(p->inner.unk180.flags & 1)) {
+            continue;
+        }
+        buttons = D_main_bss_80130B88[i].button;
+        if (buttons & D_8010BE18[i].asStruct.drop_camera) {
+            obj = &D_main_bss_80138268[i][5];
+            obj->unk00 &= ~0x400;
+            obj->unk10.x = p->inner.unk250.m[3][0];
+            obj->unk10.y = p->inner.unk250.m[3][1];
+            obj->unk10.z = p->inner.unk250.m[3][2];
+            obj->unk28 = pl->unk250;
+            if (cur != obj) {
+                releaseEffectObjectNpcSlots(i, obj->unk08, 0);
+                D_8010CA1C |= 0x100;
+            }
+            updateAudioListenerPosFromPlayer();
+            D_8010BEA8[i][countTrailingZeros16(D_8010BE18[i].asStruct.drop_camera)] = 0;
+        } else if (buttons & D_8010BE18[i].asStruct.switch_view) {
+            if (cur->unk04 == 0) {
+                D_8010CA1C &= ~0x100;
+            }
+            if (cur->unk00 & 0x10) {
+                if (cur->unk08 != 3) {
+                    continue;
+                }
+                obj = &D_main_bss_80138268[i][pl->unk1C8];
+                releaseEffectObjectNpcSlots(i, obj->unk08, 1);
+                continue;
+            }
+            if (gCurrentLevel == LEVEL_ATST) {
+                if (cur->unk08 >= 4) {
+                    obj = &D_main_bss_80138268[i][2];
+                    startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+                    pl->unk1C8 = obj->unk08;
+                    return;
+                }
+            } else if (cur->unk08 >= 4) {
+                obj = &D_main_bss_80138268[i][0];
+                obj->unk10.x = p->inner.unk250.m[3][0];
+                obj->unk10.y = p->inner.unk250.m[3][1];
+                obj->unk10.z = p->inner.unk250.m[3][2];
+                obj->unk28 = pl->unk250;
+                releaseEffectObjectNpcSlots(i, obj->unk08, 0);
+                pl->unk1C8 = obj->unk08;
+                continue;
+            }
+            obj = &D_main_bss_80138268[i][(cur->unk08 + 1) % 5];
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            pl->unk1C8 = obj->unk08;
+        } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
+            obj = &D_main_bss_80138268[i][0];
+            obj->unk10.x = p->inner.unk250.m[3][0];
+            obj->unk10.y = p->inner.unk250.m[3][1];
+            obj->unk10.z = p->inner.unk250.m[3][2];
+            obj->unk28 = pl->unk250;
+            releaseEffectObjectNpcSlots(i, 0, 0);
+            pl->unk1C8 = 0;
+            D_8010CA1C &= ~0x100;
+        } else if (buttons & D_8010BE18[i].asStruct.close_view) {
+            obj = &D_main_bss_80138360[i][0];
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            pl->unk1C8 = 1;
+            D_8010CA1C &= ~0x100;
+        } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
+            obj = &D_main_bss_80138268[i][2];
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            pl->unk1C8 = 2;
+            D_8010CA1C &= ~0x100;
+        }
+    }
+}
+#endif
+
 void resetEffectObjectVecQuads(s32 arg0) {
     struct UnkEffectObject *obj;
     s32 i;
@@ -931,29 +1617,24 @@ void resetEffectObjectVecQuads(s32 arg0) {
     D_main_8009EBC4 = 0xFFFF;
     clearVec4QuadStruct((void *)&D_main_bss_80137A80);
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", activateSceneNodeAndAudioListener);
-
-#if 0
-// NON_MATCHING: score 2 - b = row + (D_main_bss_80138740-0x4D8 + idx*0xF8) in the target, mine adds the row first; the natural D_main_bss_80138268[arg0][...] form is reloc-blocked (see report)
 void activateSceneNodeAndAudioListener(s32 arg0) {
     struct UnkSceneNode *node;
     struct UnkEffectObject *a;
-    struct UnkEffectObject *b;
     struct UnkSceneNode *nodes;
 
-    a = &D_main_bss_80138740[arg0][0];
+    a = &D_main_bss_80138268[arg0][5];
     nodes = D_main_bss_80138D18;
     a->unk00 |= 0x400;
     node = &nodes[arg0];
     node->unk04 = (struct UnkCinematicNodeState *)a;
     updateEffectObjectOrientationQuat(node, a, 0.0f);
+    // needed to match: the same variable holds both objects (a second pointer variable ends up in s2)
+    a = &D_main_bss_80138268[arg0][gPlayers[arg0].inner.unk1C8];
     startSceneNodeTransitionInline(arg0, (struct UnkEffectObject *)node->unk04,
-                                   &D_main_bss_80138740[arg0][gPlayers[arg0].inner.unk1C8 - 5],
+                                   a,
                                    &gPlayers[arg0].inner.unk250, 1.0f, 1.0f);
 }
-#endif
 
 // One entry of a D_main_8009EB98 table: the starting state of one effect object.
 struct UnkEffectPieceDef {
@@ -968,35 +1649,28 @@ struct UnkEffectPieceDef {
     f32 acc[3];
 }; // size 0x3C
 
-extern struct {
-    f32 a;
-    f32 b;
-    f32 c;
-} D_mission_overlay_8010A144[];
 
-// D_main_bss_8013800C[i] is gPlayers[i].inner.unk250 (0x254 bytes into gPlayers[i]); the target addresses gPlayers
-// relative to it, so the player is reached from that symbol here.
-#define PLAYERS_FROM_8013800C ((struct player_struct *)((u8 *)D_main_bss_8013800C - 0x254))
+// D_main_bss_8013800C[i] is gPlayers[i].inner.unk250 (0x254 bytes into gPlayers[i]). The draft below takes the
+// matrix, the player and unk250[12] all from gPlayers: CSE then derives the player from the matrix address and
+// unk250[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
+// (gPlayers+0x254 here, D_main_bss_8013800C in the target), which needs a reloc_addrs.txt entry.
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", updateEffectObjectTransformPieces);
-
-#if 0
-// NON_MATCHING: score 156 - the two transform tails (case 1 and case 2/3) get cross-jumped into one in mine (18 insns short, frame 8 smaller); the target keeps both
-void updateEffectObjectTransformPieces(void *arg0, s32 idx, void *unused, f32 scale, s32 unused2) {
+void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
+    s32 row;
     f32 v[4];
     f32 w[4];
-    struct UnkEffectPieceDef *def;
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     struct player_struct *pl;
     s32 i;
 
-    def = arg0;
     resetEffectObjectVecQuads(idx);
-    for (i = 0; i < 6; i++, def++) {
-        mtx = &D_main_bss_8013800C[idx].mtx;
-        pl = &PLAYERS_FROM_8013800C[idx];
-        obj = &D_main_bss_80138268[idx][i];
+    for (i = 0, row = idx * 3; i < 6; def++, i++) {
+        // matching trick: the matrix and unk280 addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
+        // takes gPlayers+0x254 as the first base and derives the player and unk280 from it, as the target does
+        mtx = (struct PlayerMtx *)((u8 *)&gPlayers[idx] + 0x254);
+        pl = &gPlayers[idx];
+        obj = &((struct UnkEffectObject (*)[2])D_main_bss_80138268)[row][i];
         obj->unk04 = def->unk00;
         obj->unk02 = def->unk02;
         obj->unk00 = def->unk04;
@@ -1020,22 +1694,22 @@ void updateEffectObjectTransformPieces(void *arg0, s32 idx, void *unused, f32 sc
                 } else {
                     obj->unk74 = NULL;
                     obj->unkD4 = D_mission_overlay_8010A144[pl->inner.unk0B4].a;
-                    obj->unkE8 = 5.0f;
                     obj->unkE4 = D_mission_overlay_8010A144[pl->inner.unk0B4].b;
+                    obj->unkE8 = 5.0f;
                 }
-                obj->unk90 = (s32)&pl->inner.unk250[12];
-                obj->unk28 = *(struct UnkEffectMtx *)obj->unk70;
-                *(struct UnkEffectVec3 *)v = obj->unk58.v;
+                obj->unk90 = (struct Struct3f *)((u8 *)&gPlayers[idx] + 0x284);
+                obj->unk28 = *(struct PlayerMtx *)obj->unk70;
+                *(struct Struct3f *)v = obj->unk58.v;
                 transformVec3ByMat34(obj->unk28.m, v, w);
                 obj->unk28.m[3][0] = w[0];
                 obj->unk28.m[3][1] = w[1];
                 obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffectVec3 *)w;
+                obj->unk10 = *(struct Struct3f *)w;
                 break;
             case 2:
             case 3:
                 if (obj->unk04 == 2) {
-                    obj->unk90 = (s32)&pl->inner.unk250[12];
+                    obj->unk90 = (struct Struct3f *)((u8 *)&gPlayers[idx] + 0x284);
                 }
                 obj->unk70 = mtx;
                 obj->unk74 = mtx;
@@ -1046,7 +1720,7 @@ void updateEffectObjectTransformPieces(void *arg0, s32 idx, void *unused, f32 sc
                 obj->unk28.m[3][0] = w[0];
                 obj->unk28.m[3][1] = w[1];
                 obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffectVec3 *)w;
+                obj->unk10 = *(struct Struct3f *)w;
                 break;
             default:
                 obj->unk74 = D_main_8009EC14;
@@ -1071,11 +1745,10 @@ void updateEffectObjectTransformPieces(void *arg0, s32 idx, void *unused, f32 sc
     D_main_8009EBC4 = 0xFFFF;
     clearVec4QuadStruct((void *)&D_main_bss_80137A80);
 }
-#endif
 
 void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     struct UnkEffectObject *obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
-    struct UnkEffectMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
+    struct PlayerMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
     f32 v[3];
     f32 f;
     f32 g;
@@ -1178,7 +1851,203 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     releaseEffectObjectNpcSlotsVariant(arg0->unk0B8, 1, 0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", spawnScatteredDebrisParticles);
+void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
+    f32 v[3];
+    f32 pos[3];
+    f32 tmp[3];
+    f32 q[4];
+    struct UnkEffectObject *obj;
+    struct PlayerMtx *mtx;
+    struct UnkEffectObject *cur;
+    u16 type;
+    f32 x;
+
+    if (((struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04)->unk04 == 3 && (rand() & 3)) {
+        return;
+    }
+    obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
+    mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
+    obj->unk02 = 0;
+    obj->unk04 = 0;
+    obj->unk00 = 0;
+    clearVec4QuadStruct(obj->unk28.m);
+    obj->unk70 = D_main_8009EC14;
+    obj->unk74 = D_main_8009EC14;
+    obj->unk58.v.x = 0.0f;
+    obj->unk58.v.y = 0.0f;
+    obj->unk58.v.z = 0.0f;
+    obj->unk64.x = 0.0f;
+    obj->unk64.y = 0.0f;
+    obj->unk64.z = 0.0f;
+    obj->unk78.v.x = 0.0f;
+    obj->unk78.v.y = 0.0f;
+    obj->unk78.v.z = 0.0f;
+    obj->unk84.x = 0.0f;
+    obj->unk84.y = 0.0f;
+    obj->unk84.z = 0.0f;
+    obj->unk10.x = 0.0f;
+    obj->unk10.y = 0.0f;
+    obj->unk10.z = 0.0f;
+    obj->unk1C.x = 0.0f;
+    obj->unk1C.y = 0.0f;
+    obj->unk1C.z = 0.0f;
+    obj->unk90 = 0;
+    obj->unk94 = 0.0f;
+    obj->unk98 = 0.0f;
+    obj->unk9C = 0.0f;
+    obj->unkA0 = 0.0f;
+    obj->unkBC = D_main_bss_80138268[0];
+    obj->unkC0 = D_main_bss_80138268[0];
+    obj->unkC4 = 0.0f;
+    obj->unkCC = 0.0f;
+    obj->unkD0 = 0.0f;
+    obj->unkD8 = 0.0f;
+    obj->unkE0 = 0.0f;
+    obj->unkC8 = 1.0f;
+    obj->unkDC = 0.0f;
+    obj->unkD4 = 80.0f;
+    obj->unkE4 = -45.0f;
+    obj->unkE8 = 45.0f;
+    obj->unkA4 = 0.033333335f;
+    obj->unkA8 = 0.0f;
+    obj->unkAC = 0.075f;
+    obj->unkB0 = 10.0f;
+    obj->unkEC = 0.0f;
+    obj->unkF4 = 0xFFFF;
+    obj->unkF0.f = 0.0f;
+    obj->unkB4 = 0.0f;
+    obj->unkB8 = 0.3515625f;
+    obj->unk00 |= 0x53;
+    obj->unk94 = 1.0f;
+    obj->unkB8 = 1.5f;
+    type = rand() & 3;
+    if (((struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04)->unk04 == 2) {
+        type = 3;
+    }
+    v[0] = mtx->m[0][2];
+    v[1] = mtx->m[1][2];
+    v[2] = mtx->m[2][2];
+    switch (type) {
+    case 0:
+    default:
+        obj->unk02 = 2;
+        obj->unk04 = 0;
+        obj->unk00 |= 0x48;
+        obj->unk28 = *mtx;
+        obj->unk78.v.x = 0.0f;
+        obj->unk78.v.y = 0.0f;
+        obj->unk78.v.z = 0.0f;
+        v[1] = 0.0f;
+        clampVec3ToUnitIfLongerThan(v);
+        scaleVec3ByScalar(tmp, arg0->unk0CC[7] + arg0->unk0CC[7], v);
+        pos[0] = mtx->m[3][0];
+        pos[1] = mtx->m[3][1];
+        pos[2] = mtx->m[3][2];
+        pos[0] = tmp[0] + pos[0];
+        pos[1] = tmp[1] + pos[1];
+        pos[2] = tmp[2] + pos[2];
+        quatFromCardinalAxis(q, 1, ((f32)(rand() & 0x7F) - 64.0f) / 0.7111111f);
+        v[1] = 0.0f;
+        clampVec3ToUnitIfLongerThan(v);
+        scaleVec3ByScalar(v, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f, v);
+        rotateVec3ByQuat(q, v, tmp);
+        pos[0] = tmp[0] + pos[0];
+        pos[1] = tmp[1] + pos[1];
+        pos[2] = tmp[2] + pos[2];
+        obj->unk28.m[3][0] = pos[0];
+        obj->unk28.m[3][1] = pos[1];
+        obj->unk28.m[3][2] = pos[2];
+        applyPlayerVehicleStateUpdate(obj);
+        break;
+    case 1:
+        obj->unk02 = 2;
+        obj->unk04 = 4;
+        obj->unk94 = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
+        obj->unkDC = -0.125f;
+        obj->unkD0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
+        if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) < 0.5f) {
+            obj->unkD8 = 45.0f;
+        } else {
+            obj->unkD8 = -45.0f;
+        }
+        obj->unk58.v.x = 0.0f;
+        obj->unk58.v.y = 0.0f;
+        obj->unk58.v.z = 0.0f;
+        obj->unkE0 = 45.0f;
+        cur = (struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04;
+        obj->unk28 = cur->unk28;
+        break;
+    case 2:
+        obj->unk02 = 2;
+        obj->unk04 = 4;
+        obj->unk9C = 5.0f;
+        obj->unk98 = 5.0f;
+        obj->unk94 = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
+        obj->unkDC = 0.0f;
+        obj->unkAC = 0.075f;
+        obj->unk00 |= 0x40;
+        obj->unkD0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
+        obj->unkD8 = 0.0f;
+        if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) < 0.5f) {
+            obj->unkD0 = -obj->unkD0;
+        }
+        obj->unkE0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f);
+        obj->unk58.v.x = 0.0f;
+        obj->unk58.v.y = 0.0f;
+        obj->unk58.v.z = 0.0f;
+        cur = (struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04;
+        obj->unk28 = cur->unk28;
+        break;
+    case 3:
+        obj->unk02 = 3;
+        obj->unk04 = 1;
+        obj->unkDC = 0.0f;
+        obj->unk9C = 6.0f;
+        obj->unk98 = 6.0f;
+        obj->unk94 = 0.625f;
+        x = ((f32)(rand() & 0x7F) - 64.0f) / 21.333334f * 0.25f;
+        obj->unk58.v.y = -0.375f;
+        obj->unk58.v.z = -0.75f;
+        obj->unkAC = 0.05f;
+        obj->unk58.v.x = x;
+        cur = (struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04;
+        obj->unk28 = cur->unk28;
+        break;
+    }
+    // Three identical arms: after reload jump2 cross-jumps them and deletes both branches, but the load of the
+    // node's type stays (the target has it, unused, before the unk10 copy).
+    switch (((struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04)->unk04) {
+    case 3:
+        obj->unk10.x = obj->unk28.m[3][0];
+        obj->unk10.y = obj->unk28.m[3][1];
+        obj->unk10.z = obj->unk28.m[3][2];
+        break;
+    case 2:
+        obj->unk10.x = obj->unk28.m[3][0];
+        obj->unk10.y = obj->unk28.m[3][1];
+        obj->unk10.z = obj->unk28.m[3][2];
+        break;
+    default:
+        obj->unk10.x = obj->unk28.m[3][0];
+        obj->unk10.y = obj->unk28.m[3][1];
+        obj->unk10.z = obj->unk28.m[3][2];
+    }
+    obj->unk64 = obj->unk58.v;
+    applyPlayerVehicleStateUpdate(obj);
+    obj->unk70 = mtx;
+    obj->unk74 = mtx;
+    obj->unk78.v.x = 0.0f;
+    obj->unk78.v.y = 0.0f;
+    obj->unk78.v.z = 0.0f;
+    obj->unk84.x = 0.0f;
+    obj->unk84.y = 0.0f;
+    obj->unk84.z = 0.0f;
+    obj->unk90 = 0;
+    obj->unkA4 = 0.0f;
+    obj->unkB8 = 0.3515625f;
+    obj->unkA0 = obj->unk9C;
+    releaseEffectObjectNpcSlotsVariant(arg0->unk0B8, 1, 0);
+}
 
 // The second argument is never read, but initEffectObjectDefaults passes one in a1.
 void submitActiveEffectObjectRender(s32 idx, f32 unused) {
@@ -1190,18 +2059,18 @@ void submitActiveEffectObjectRender(s32 idx, f32 unused) {
     if (D_main_8009EBBC == 0) {
         obj = &D_main_bss_80138C18[idx].obj;
         if (obj->unk00 & 1) {
-            *(struct UnkEffectMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
+            *(struct PlayerMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
             p[0] = 0;
             p[1] = -1.0f;
             p[2] = 0.75f;
             transformVec3ByMat34(obj->unk70, p, p);
-            q[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
-            q[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
-            q[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+            q[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
+            q[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
+            q[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
             p[0] = p[0] - q[0];
             p[1] = p[1] - q[1];
             p[2] = p[2] - q[2];
-            *(struct UnkEffectVec3 *)r = *(struct UnkEffectVec3 *)p;
+            *(struct Struct3f *)r = *(struct Struct3f *)p;
             r[1] = 0;
             clampVec3ToUnitIfLongerThan(r);
             scaleVec3ByScalar(r, 2.0f, r);
@@ -1221,7 +2090,7 @@ void submitActiveEffectObjectRender(s32 idx, f32 unused) {
 
 void initEffectObjectDefaults(s32 arg0, u16 arg1) {
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     u8 *ctx;
     struct UnkEffectObject *cur;
 
@@ -1389,7 +2258,7 @@ struct UnkLevelDatItem {
     u8 pad02[4];
     u16 npc;
     u8 pad08[8];
-    struct UnkEffectVec3 pos;
+    struct Struct3f pos;
     f32 rot[3];
     u8 pad28[0x38];
     f32 unk60;
@@ -1408,7 +2277,7 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
     struct UnkLevelDatItem *item;
     struct UnkLevelDatItem *item2;
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     char *name;
     u16 npc;
     u8 *ctx;
@@ -1521,7 +2390,7 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
 INCLUDE_ASM("asm/nonmatchings/main/4D900", destroyEffectObjectAndAssets);
 
 #if 0
-// NON_MATCHING: score 12 - regalloc: item2/type are a0/v1 instead of v1/a0 in the switch; type locals, if-chains, arg0 reuse and two permuter runs did not help
+// NON_MATCHING: score 12 - regalloc: item2/type a0/v1 instead of v1/a0; local-alloc gives the case-2 %hi(D_8010C9E0) v1 first (with case 2 as break, the regs are right but the tail is shared); type locals, if-chains, arg0/item reuse, block copies, two permuter runs did not help
 void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
     struct UnkLevelDatItem *item2;
     struct UnkEffectObject *cur;
@@ -1576,7 +2445,7 @@ void deactivateEffectObject(s32 idx) {
 }
 
 void refreshEffectObjectCamerasAndState(void) {
-    struct UnkEffectMtx save;
+    struct PlayerMtx save;
     struct UnkSceneNode *node;
     s32 i;
     s32 *camp;
@@ -1674,11 +2543,10 @@ struct UnkSceneShakeState {
 };
 
 extern s32 D_8010CA20;
-extern f32 D_8010BDD8[];
+extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 D_main_bss_8013957C;
-s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 extern s32 D_main_8009EBC0;
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 

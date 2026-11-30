@@ -77,9 +77,15 @@ struct SNG_file_header {
     u32 unk14;                     /* 0x14 */
 };
 
+// A song's instrument bank: its program table and the program -> table entry map (0xFF unmapped).
+struct SongBank {
+    u8 *tbl;      /* 0x00 */
+    u8 map[0x80]; /* 0x04 */
+}; // size 0x84
+
 struct D_main_bss_80149A00_type {
     u32 unk000;                                      /* 0x000 */
-    u32 unk004[0x042];                               /* 0x004 */
+    struct SongBank banks[2];                        /* 0x004 */
     struct SNG_file_header *SNG_file;                /* 0x10C */
     s32 unk110[0x006];                               /* 0x110 */
     struct D_main_80149A00_unk128_type unk128[0x40]; /* 0x128 */
@@ -89,9 +95,8 @@ struct D_main_bss_80149A00_type {
     struct SNG_unk0C_type *unkE6C;                   /* 0xE6C */
     u32 unkE70;                                      /* 0xE70 */
     u32 unkE74;                                      /* 0xE74 */
-    struct D_main_bss_801511C0_type *unkE78[0x10];   /* 0xE78 */
-    UNIDENTIFIED_TYPE *unkEB8;                       /* 0xEB8 */
-    UNIDENTIFIED_TYPE *unkEBC;                       /* 0xEBC */
+    struct D_main_bss_801511C0_type *unkE78[2];      /* 0xE78 two event lists */
+    u32 channelProgram[0x10];                        /* 0xE80 per-channel program word, -1 when unset */
     u8  unkEC0;                                      /* 0xEC0 */
     u8  unkEC1;                                      /* 0xEC2 */
     u16 unkEC2;                                      /* 0xEC2 */

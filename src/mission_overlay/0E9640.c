@@ -18,6 +18,7 @@
 #include "main/61290.h"
 #include "mission_overlay/0F0980.h"
 #include "mission_overlay/0AB2D0.h"
+#include "main/6A6F0.h"
 
 struct PhasedDatItem;
 struct PhasedCurveCtx;
@@ -48,7 +49,6 @@ struct PhasedCraft {
     s16 outOfRangeTicks;       /* 0xA6 */
 };
 
-extern void transformMeshPartIntoWorld(void *, struct Struct3f *);
 extern void spawnByteAnimDebrisDefault(void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -65,7 +65,7 @@ void runDestructionPhaseSequence(struct PhasedCraft *obj) {
     s32 count;
 
     transformLimbStrideAnchorsLocal(*(u16 *)(obj->actor + 0x198), &limb, 0);
-    transformMeshPartIntoWorld(obj->mesh, &part);
+    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)obj->mesh, (f32 *)&part);
     switch (obj->phase) {
     case 0:
         spawnByteAnimDebrisDefault(obj);

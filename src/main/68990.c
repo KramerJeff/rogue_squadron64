@@ -135,11 +135,8 @@ f32 wrapAngleToCyclicRange(f32 x, f32 z, void *unused, f32 *out) {
     return h;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/68990", sampleTerrainSurfaceAtWorldXz);
-
-#if 0
-// NON_MATCHING: score 5 - only the reload of z (sp+0x7C) is placed later than in the target, in the out-of-range block and before the final out[0..2] stores; tried several store orders and a permuter run
-f32 sampleTerrainSurfaceAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
+/* z is const: its spilled stack home is then read-only (RTX_UNCHANGING), so sched2 may hoist its reloads above the out[] stores */
+f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     s8 n[4][4];
     TerrainNormal nrm[3];
     s32 ix;
@@ -320,16 +317,11 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
     }
     return h;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/68990", sampleHmpTileHeightBicubic);
-
-#if 0
-// NON_MATCHING: score 130 - target keeps 4 separate index givs (5j, 5j+1, 5j+5, 5j+6) where this folds them into one base with offsets, and spills (j+1)-z0; tried 2D/flat indexing, int/float edges, statement orders
 f32 sampleHmpTileHeightBicubic(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, HmpTile *tile) {
     s32 i;
     s32 j;
-    s32 c;
+    s8 c;
     f32 e1;
     f32 e2;
     f32 num;
@@ -346,9 +338,10 @@ f32 sampleHmpTileHeightBicubic(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, H
     best = 1.0f;
     for (j = 0; j < 4; j++) {
         for (i = 0; i < 4; i++) {
-            c = ((s8 *)tile->h)[(j + 1) * 5 + i + 1];
-            e1 = ((s8 *)tile->h)[j * 5 + i + 1] - c;
-            e2 = ((s8 *)tile->h)[(j + 1) * 5 + i] - c;
+            /* e2 is the x slope and e1 the z slope in both triangles. c is loaded inside e2's expression so that
+               the row j + 1 offset dies at c's + 1, which lets loop.c hoist (j + 1) * 5 + 1 into its own giv */
+            e2 = tile->h[j + 1][i] - (c = tile->h[j + 1][i + 1]);
+            e1 = tile->h[j][i + 1] - c;
             num = (((f32)i + 1.0f) - x0) * e2 + ((f32)c - y0) + (((f32)j + 1.0f) - z0) * e1;
             den = e2 * dx + dy + e1 * dz;
             if (num >= 0.0f && num < den) {
@@ -357,11 +350,11 @@ f32 sampleHmpTileHeightBicubic(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, H
                     best = t;
                 }
             }
-            c = ((s8 *)tile->h)[j * 5 + i];
-            e1 = c - ((s8 *)tile->h)[j * 5 + i + 1];
-            e2 = c - ((s8 *)tile->h)[(j + 1) * 5 + i];
-            num = ((f32)i - x0) * e1 + ((f32)c - y0) + ((f32)j - z0) * e2;
-            den = e1 * dx + dy + e2 * dz;
+            c = tile->h[j][i];
+            e2 = c - tile->h[j][i + 1];
+            e1 = c - tile->h[j + 1][i];
+            num = ((f32)i - x0) * e2 + ((f32)c - y0) + ((f32)j - z0) * e1;
+            den = e2 * dx + dy + e1 * dz;
             if (num >= 0.0f && num < den) {
                 t = num / den;
                 if (t < best && (s32)(x0 + dx * t) == i && (s32)(z0 + dz * t) == j) {
@@ -372,12 +365,11 @@ f32 sampleHmpTileHeightBicubic(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, H
     }
     return best;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/68990", sampleTerrainAtNpcPosition);
 
 #if 0
-// NON_MATCHING: score 393 - complete; fp regalloc (t/zero swapped), block layout of the hit tails, and one lw 0x6DC0 that has no %lo reloc in the target (reloc_addrs fix needed)
+// NON_MATCHING: score 55 - complete; the target stores sz (spilled, sp+0x40) and reloads it for the sz == 0.0f test where ours compares f0 (3 insns short), and the f6/f28 reload-register rotation that follows from it
 s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     f32 py;
     f32 dx;
@@ -390,9 +382,6 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     f32 sz;
     f32 tx;
     f32 tz;
-    f32 r1;
-    f32 r2;
-    f32 r3;
     f32 fx1;
     f32 fx2;
     f32 fx3;
@@ -404,6 +393,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     u16 *p;
     s32 outside;
     s32 k;
+    s32 m;
     HmpTile *cell;
 
     t = 0.0f;
@@ -417,8 +407,8 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     }
     dx = dir[0] * 0.5f;
     dz = dir[2] * 0.5f;
-    dy = dir[1] / D_main_bss_80136DC0.heightScale * 256.0f;
     py = (pos[1] - D_main_bss_80136DC0.baseHeight) / D_main_bss_80136DC0.heightScale * 256.0f;
+    dy = dir[1] / D_main_bss_80136DC0.heightScale * 256.0f;
     outside = 0;
     if (px < 0.0f) {
         p = D_main_bss_80136DC0.grid;
@@ -506,13 +496,15 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 } else {
                     fz1 = (pz - (f32)(s32)pz) * 4.0f;
                 }
-                r1 = sampleHmpTileHeightBicubic(fx1, py, fz1, dx * 4.0f, dy, dz * 4.0f, cell);
-                if (!(r1 >= 1.0f)) {
-                    t += r1 - r1 * t;
-                    break;
+                tx = sampleHmpTileHeightBicubic(fx1, py, fz1, dx * 4.0f, dy, dz * 4.0f, cell);
+                if (tx >= 1.0f) {
+                    t = 1.0f;
+                } else {
+                    t += tx - tx * t;
                 }
+            } else {
+                t = 1.0f;
             }
-            t = 1.0f;
             break;
         } else if (tx < tz) {
             cell = (HmpTile *)(D_main_bss_80136DC0.cells + (*p & 0x1FFF) * 0x1E);
@@ -527,9 +519,10 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 } else {
                     fz2 = (pz - (f32)(s32)pz) * 4.0f;
                 }
-                r2 = sampleHmpTileHeightBicubic(fx2, py, fz2, sx * 4.0f, dy * tx, dz * tx * 4.0f, cell);
-                if (r2 < 1.0f) {
-                    t += tx * r2 * (1.0f - t);
+                tz = sampleHmpTileHeightBicubic(fx2, py, fz2, sx * 4.0f, dy * tx, dz * tx * 4.0f, cell);
+                if (tz < 1.0f) {
+                    a = tx; /* permuter find: the extra reference to a swaps the a/b products below into f2/f4 */
+                    t += a * tz * (1.0f - t);
                     break;
                 }
             }
@@ -542,7 +535,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             py += b;
             dy -= b;
             dz -= a;
-            if (!outside || ((k = (s32)px) > 0 && k < D_main_bss_80136DC0.stride)) {
+            if (!outside || ((m = (s32)px) > 0 && m < D_main_bss_80136DC0.stride)) {
                 if (dx >= 0.0f) {
                     p++;
                 } else {
@@ -562,9 +555,9 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 } else {
                     fz3 = (pz - (f32)(s32)pz) * 4.0f;
                 }
-                r3 = sampleHmpTileHeightBicubic(fx3, py, fz3, dx * tz * 4.0f, dy * tz, sz * 4.0f, cell);
-                if (r3 < 1.0f) {
-                    t += tz * r3 * (1.0f - t);
+                tx = sampleHmpTileHeightBicubic(fx3, py, fz3, dx * tz * 4.0f, dy * tz, sz * 4.0f, cell);
+                if (tx < 1.0f) {
+                    t += tz * tx * (1.0f - t);
                     break;
                 }
             }
@@ -577,7 +570,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             dx -= a;
             py += b;
             dy -= b;
-            if (!outside || ((k = (s32)pz) > 0 && k < D_main_bss_80136DC0.rows)) {
+            if (!outside || ((m = (s32)pz) > 0 && m < D_main_bss_80136DC0.rows)) {
                 if (dz >= 0.0f) {
                     p += D_main_bss_80136DC0.stride;
                 } else {
@@ -589,8 +582,8 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     if (t < 1.0f) {
         if (out != NULL) {
             wrapAngleToCyclicRange(pos[0] + dir[0] * t, pos[2] + dir[2] * t, arg2, out);
-            out[6] = t;
             out[7] = sqrtfAsm(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]) * t;
+            out[6] = t;
         }
         return 1;
     }

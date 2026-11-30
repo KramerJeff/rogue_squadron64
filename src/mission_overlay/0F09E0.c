@@ -796,9 +796,7 @@ struct UnkActorRenderDesc {
     struct UnkARVec3 unk10;
 };
 
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 
 s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *arg0, u8 arg1, struct UnkActorRenderDesc *arg2, u8 arg3, struct UnkObjectiveArgs *arg4) {

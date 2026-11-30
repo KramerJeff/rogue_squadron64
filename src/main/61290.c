@@ -1,4 +1,5 @@
 #include "common.h"
+#include "game_settings.h"
 #include "main/bss_80130B10.h"
 
 #include "main/61290.h"
@@ -84,9 +85,6 @@ extern u16 D_main_bss_80139898[];
 
 // Matching trick: reading the byte through a struct member makes gcc 2.8 treat the load as in-struct (MEM_IN_STRUCT),
 // so it is not scheduled above the preceding u16 store through the NPC context.
-struct ExpansionFlagView {
-    u8 flag;
-};
 extern u16 D_main_bss_8013990C[];
 
 s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
@@ -123,7 +121,7 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
         if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
             u16 *tb = (u16 *)D_main_bss_80139870;
             c->f12 = tb[(s32)c->f3C];
-            if (((struct ExpansionFlagView *)&D_main_bss_80130B63)->flag != 0) {
+            if (gGameSettings.unk23 != 0) {
                 f32 t = c->f3C;
                 s32 k = (s32)t;
                 if (k < 0x13 && t - (f32)k > 0.5f) {
@@ -328,7 +326,7 @@ void loadExplosionTextures(void) {
     s32 i;
     u8 t;
 
-    if (D_main_bss_80130B63 == 0) {
+    if (gGameSettings.unk23 == 0) {
         loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
     } else {
         loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, 0);
