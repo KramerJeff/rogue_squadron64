@@ -314,9 +314,10 @@ Header and symbol fixes between waves:
 - `symbol_files/ignored_symbols.txt`: `0x47490` is `main_bss_BSS_SIZE`. `D_15B0`/`D_1B30`/`D_2EC0` equal the
   cinematic/mission/menu overlay BSS sizes, so they are probably the same kind of symbol.
 
-**Needs your attention:** `writeSaveBodyToEeprom` and `writeSaveDataBodyToEeprom` (06560) match exactly when
-`result` is left uninitialised, as in the original; there an error code from the pfs library returns the unset
-value. They stay drafts under the no-UB rule unless you accept it.
+**Decided (owner, 2026-11-30):** `writeSaveBodyToEeprom` and `writeSaveDataBodyToEeprom` (06560) are enabled
+with `result` left uninitialised, as in the original (unhandled pfs error codes leave it unset). Each carries a comment
+that we believe this is how the original code worked. This is an owner-approved exception to the no-UB rule for these
+two functions only.
 
 Still open: `sng.h` `unkE78` split (94F50 casts); `8011A8B4/8B8` as one struct (08510 draft aliases);
 `inner_player_struct.object`'s type (`(u8 *)p->object + 0x28` in 0AEFF0/0B9600/0CFB20/0BAFF0).

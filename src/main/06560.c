@@ -126,12 +126,16 @@ done:
     return result;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", writeSaveBodyToEeprom);
-
-#if 0
-// NON_MATCHING: score 13 - only the result = 0 initialiser differs (extra move s0,zero); with "s32 result;" left unset like the original it is an exact MATCH, but the original then switches on the caller's s0 for osPfsAllocateFile codes 6, >= 10 and < 0 (a real game bug), so it stays a draft
 s32 writeSaveBodyToEeprom(u32 slot, s32 rec, void *hdr, void *body, s32 size) {
-    s32 result = 0;
+    /*
+     * Left uninitialised on purpose: we believe this is how the original code worked. The switch below has no
+     * case for osPfsAllocateFile codes 6 (PFS_ERR_BAD_DATA), 10 (PFS_ERR_ID_FATAL), 11 (PFS_ERR_DEVICE) or
+     * negative values, and the original binary never sets result's register (s0) on those paths, so it then
+     * acts on whatever the caller left there. Initialising it adds a "move s0,zero" the original does not have.
+     * This reads an indeterminate value (undefined behaviour in C); the owner accepted it for this function
+     * and writeSaveDataBodyToEeprom to match the original game (2026-11-30).
+     */
+    s32 result;
     s32 initResult;
     s32 cbRet;
     struct SaveCopyHeader *buf;
@@ -242,14 +246,17 @@ retry:
 end:
     return initResult;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", writeSaveDataBodyToEeprom);
-
-#if 0
-// NON_MATCHING: score 10 - only the result = 0 initialiser differs (extra move s1,zero); with "s32 result;" left unset like the original (osPfsFindFile codes >= 6 or < 0 return the caller's s1) it is an exact MATCH, needs the owner's call on that uninitialised read
 s32 writeSaveDataBodyToEeprom(u32 slot, s32 rec, void *dest, s32 size) {
-    s32 result = 0;
+    /*
+     * Left uninitialised on purpose: we believe this is how the original code worked. The switch below has no
+     * case for osPfsFindFile codes 6 and up or negative values, and the original binary never sets result's
+     * register (s1) on those paths, so it returns (or, if that happens to be 0, reads the file with) whatever
+     * the caller left there. Initialising it adds a "move s1,zero" the original does not have. This reads an
+     * indeterminate value (undefined behaviour in C); the owner accepted it for this function and
+     * writeSaveBodyToEeprom to match the original game (2026-11-30).
+     */
+    s32 result;
     u32 fileSize;
     s32 initResult;
     s32 cbRet;
@@ -318,7 +325,6 @@ restart:
 end:
     return initResult;
 }
-#endif
 
 void copySaveUnk08(u32 slot, u8 *dest) {
     OSPfs *pfs;
