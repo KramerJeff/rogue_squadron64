@@ -81,10 +81,6 @@ void playerT16Init(void *argv, s32 arg1, s32 arg2) {
 }
 
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BD840", computeT16Transform);
-
-#if 0
-// NON_MATCHING: score 28 - same 248 insns, frame matches; saved registers are numbered differently (target e=s2 p=s1 BE18=s3 BEA8=s0, draft BEA8 base lands in s3), dt is moved to $f24 later and the idx register is a2 instead of a1, one mul operand order
 typedef struct {
     s32 idx;
     f32 f4;
@@ -100,25 +96,29 @@ void computeT16Transform(T16State *e, f32 dt) {
     struct inner_player_struct *p;
     f32 speed;
     f32 tmp;
-    f32 fs1;
-    f32 (*bea)[0x10];
-    u16 btn;
+    f32 k;
+    f32 thr;
+    f32 one;
 
     p = &gPlayers[e->idx].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
-        bea = D_mission_overlay_8010BEA8; /* matching trick */
-        fs1 = 0.375f; /* matching trick: dead initial value, the target keeps this load */
+        k = 0.375f;
         if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+            k = 0.0f;
             speed -= 0.3f;
-            fs1 = 0.0f;
         }
         tmp = e->f4 * 1.875f;
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + bea[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
-        countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
+        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
+        /* a max that flow/jump2 later delete (k is reassigned before use); it leaves the second
+           countTrailingZeros16 call and the dead k loads, and sets the saved-register numbering */
+        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)];
+        if (k < thr) {
+            k = thr;
+        }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) {
             if (getCraftAnimationSlotFlag(0) == 0) {
                 setCraftAnimationSlotParams(0, 1, 0.0f);
@@ -129,13 +129,18 @@ void computeT16Transform(T16State *e, f32 dt) {
             }
         }
         if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
-            tmp = e->f4 * 3.0f;
+            one = e->f4;
+            tmp = one * 3.0f;
             speed += 0.3f;
             if (tmp < speed) {
                 speed = tmp;
             }
         }
-        tmp = e->f4 * 6.0f;
+        /* needed to match: one is set in two blocks and tmp holds the 6.0 itself, so sched1 keeps the e->f4
+           load first while 6.0 lives longer (6.0 gets $f2, e->f4 $f0) */
+        one = e->f4;
+        tmp = 6.0f;
+        tmp *= one;
         if (tmp < speed) {
             speed = tmp;
         }
@@ -143,14 +148,9 @@ void computeT16Transform(T16State *e, f32 dt) {
         if (p->unk0CC[9] < speed - p->unk0CC[7]) {
             p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
         } else {
-            /* matching trick: the never-false test keeps fs1 live so gcc does not delete the dead initial loads */
-            if (p->unk0CC || fs1) {
-                p->unk0CC[7] = speed;
-            } else {
-                p->unk0CC[7] = speed;
-            }
+            p->unk0CC[7] = speed;
         }
-        if ((speed - p->unk0CC[7]) < -p->unk0CC[10]) {
+        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
             p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
         } else {
             p->unk0CC[7] = speed;
@@ -158,10 +158,9 @@ void computeT16Transform(T16State *e, f32 dt) {
         e->f4 = 1.0f;
     }
     updatePlayerCraftPhysics(p, dt);
-    fs1 = 0.375f;
-    computeBootConfigScaledVec4(e->idx, fs1, fs1, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 1.875f) / (e->f4 * 4.125f) + 1.0f, dt);
+    k = 0.375f;
+    computeBootConfigScaledVec4(e->idx, k, k, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 1.875f) / (e->f4 * 4.125f) + 1.0f, dt);
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BD840", D_mission_overlay_800A6074);
 
@@ -222,7 +221,7 @@ extern u32 D_mission_overlay_8010CA1C;
 
 void *walkMeshdef0List(char *);
 
-void computeT16Transform(void *, s32);
+void computeT16Transform(T16State *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -286,7 +285,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         freePlayerAuxBuffersIfActive(0);
         return 1;
     case 3:
-        computeT16Transform(state, *(s32 *)arg2);
+        computeT16Transform((T16State *)state, *(f32 *)arg2);
         playerT16MainUpdate(state, *(f32 *)arg2);
         return 1;
     case 5:
