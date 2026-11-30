@@ -2,10 +2,16 @@
 #define PLAYER_H
 
 #include "PR/ultratypes.h"
+#include "common_types.h"
 
 #include "crafts.h"
 #include "factor5_list.h"
 #include "hob.h"
+
+// A 4x3 transform: rows 0-2 are the basis, row 3 the position.
+struct PlayerMtx {
+    f32 m[4][3];
+};
 
 struct inner_player_struct {
     struct object_entry *object;      /* 0x000 */
@@ -63,7 +69,8 @@ struct inner_player_struct {
     u8  unk24D;                       /* 0x24D */
     u8  unk24E;                       /* 0x24E */
     u8  unk24F;                       /* 0x24F */
-    f32 unk250[(0x28C - 0x250) / 4];  /* 0x24C */
+    struct PlayerMtx unk250;          /* 0x250 */
+    struct Struct3f unk280;           /* 0x280 */
     u16 unk28C;                       /* 0x28C */
     u16 unk28A;                       /* 0x28A */
     enum PlayerCraft vehicleId;       /* 0x290 */

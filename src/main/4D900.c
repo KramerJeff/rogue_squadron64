@@ -36,20 +36,10 @@ extern s32 D_main_8009DEE0[][4];
 extern u32 D_8010C9E0;
 extern s32 D_main_8009EC10;
 
-struct UnkEffectVec3 {
-    f32 x;
-    f32 y;
-    f32 z;
-};
-
 // A vector with an integer view of its bits.
 union UnkEffectVec3Bits {
-    struct UnkEffectVec3 v;
+    struct Struct3f v;
     s32 bits[3];
-};
-
-struct UnkEffectMtx {
-    f32 m[4][3];
 };
 
 // Cleared as a float, but initEffectObjectFromLevelData stores its level.dat item name here.
@@ -65,16 +55,16 @@ struct UnkEffectObject {
     u16 unk06;
     s32 unk08;
     s32 unk0C;
-    struct UnkEffectVec3 unk10;
-    struct UnkEffectVec3 unk1C;
-    struct UnkEffectMtx unk28;
+    struct Struct3f unk10;
+    struct Struct3f unk1C;
+    struct PlayerMtx unk28;
     union UnkEffectVec3Bits unk58;
-    struct UnkEffectVec3 unk64;
+    struct Struct3f unk64;
     void *unk70;
     void *unk74;
     union UnkEffectVec3Bits unk78;
-    struct UnkEffectVec3 unk84;
-    struct UnkEffectVec3 *unk90;
+    struct Struct3f unk84;
+    struct Struct3f *unk90;
     f32 unk94;
     f32 unk98;
     f32 unk9C;
@@ -138,7 +128,7 @@ struct UnkSceneNode {
     f32 unk28;
     f32 unk2C;
     f32 unk30;
-    struct UnkEffectMtx unk34;
+    struct PlayerMtx unk34;
     s32 unk64;
     s32 unk68;
     s32 unk6C;
@@ -175,10 +165,10 @@ extern struct {
 } D_main_bss_80138C18[];
 extern struct {
     u8 pad00[0x24];
-    struct UnkEffectVec3 pos;
+    struct Struct3f pos;
 } D_main_bss_80137A80;
 extern struct {
-    struct UnkEffectMtx mtx;
+    struct PlayerMtx mtx;
     u8 pad30[0x2A0 - 0x30];
 } D_main_bss_8013800C[];
 extern struct {
@@ -302,7 +292,7 @@ void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
 }
 
 void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffectMtx m;
+    struct PlayerMtx m;
     f32 w[4];
     f32 v[4];
     f32 pos[4];
@@ -310,8 +300,8 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     f32 q3[4];
     f32 q1[4];
 
-    m = *(struct UnkEffectMtx *)obj->unk74;
-    *(struct UnkEffectVec3 *)v = obj->unk58.v;
+    m = *(struct PlayerMtx *)obj->unk74;
+    *(struct Struct3f *)v = obj->unk58.v;
     if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
         transformVec3ByMat34(m.m, v, w);
         m.m[3][0] = w[0];
@@ -335,16 +325,16 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     v[1] = 0.0f;
     v[2] = obj->unk94;
     rotateVec3ByMat3x3(m.m, v, v);
-    pos[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
-    pos[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
-    pos[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+    pos[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
+    pos[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
+    pos[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
     v[0] += pos[0];
     v[1] += pos[1];
     v[2] += pos[2];
     obj->unk28.m[3][0] = v[0];
     obj->unk28.m[3][1] = v[1];
     obj->unk28.m[3][2] = v[2];
-    obj->unk10 = *(struct UnkEffectVec3 *)v;
+    obj->unk10 = *(struct Struct3f *)v;
     obj->unkD0 = obj->unkD0 + obj->unkD8 * dt;
     floatModulo(obj->unkD0, 180.0f);
 }
@@ -353,14 +343,14 @@ extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80137CF4;
 
 void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffectVec3 v;
+    struct Struct3f v;
     f32 w[3];
     f32 u[3];
-    struct UnkEffectMtx m;
+    struct PlayerMtx m;
     f32 d[3];
     f32 a[3];
     f32 b[3];
-    struct UnkEffectVec3 saved;
+    struct Struct3f saved;
     f32 speed = 0.0f;
     f32 f;
     f32 cur;
@@ -398,13 +388,13 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
             obj->unk1C.z = 0.0f;
             buildOrientationFromPosAndAngles(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
         } else {
-            obj->unk28 = *(struct UnkEffectMtx *)obj->unk70;
+            obj->unk28 = *(struct PlayerMtx *)obj->unk70;
         }
         if (obj->unk90 != NULL) {
             obj->unk1C = *obj->unk90;
-            obj->unk10.x = ((struct UnkEffectMtx *)obj->unk70)->m[3][0];
-            obj->unk10.y = ((struct UnkEffectMtx *)obj->unk70)->m[3][1];
-            obj->unk10.z = ((struct UnkEffectMtx *)obj->unk70)->m[3][2];
+            obj->unk10.x = ((struct PlayerMtx *)obj->unk70)->m[3][0];
+            obj->unk10.y = ((struct PlayerMtx *)obj->unk70)->m[3][1];
+            obj->unk10.z = ((struct PlayerMtx *)obj->unk70)->m[3][2];
         } else {
             computeAngleToTargetFromTransform(obj->unk28.m, &obj->unk10.x, &obj->unk1C.x);
         }
@@ -417,7 +407,7 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
         }
         break;
     case 3:
-        m = *(struct UnkEffectMtx *)obj->unk70;
+        m = *(struct PlayerMtx *)obj->unk70;
         v = obj->unk58.v;
         if (v.x != 0.0f || v.y != 0.0f || v.z != 0.0f) {
             transformVec3ByMat34(m.m, &v.x, w);
@@ -525,9 +515,9 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
         rotateObjectMatrixAboutStoredAxis(obj, dt);
     }
     if (obj->unk00 & 8) {
-        v.x = ((struct UnkEffectMtx *)obj->unk74)->m[0][2];
-        v.y = ((struct UnkEffectMtx *)obj->unk74)->m[1][2];
-        v.z = ((struct UnkEffectMtx *)obj->unk74)->m[2][2];
+        v.x = ((struct PlayerMtx *)obj->unk74)->m[0][2];
+        v.y = ((struct PlayerMtx *)obj->unk74)->m[1][2];
+        v.z = ((struct PlayerMtx *)obj->unk74)->m[2][2];
         v.y = 0.0f;
         clampVec3ToUnitIfLongerThan(&v.x);
         u[0] = obj->unk28.m[0][2];
@@ -561,7 +551,7 @@ skip:
         d[1] = obj->unk10.y - w[1];
         d[2] = obj->unk10.z - w[2];
         if (vec3Length(d) >= 8.75f) {
-            obj->unk28 = *(struct UnkEffectMtx *)obj->unk74;
+            obj->unk28 = *(struct PlayerMtx *)obj->unk74;
             obj->unk10.x = obj->unk28.m[3][0];
             obj->unk10.y = obj->unk28.m[3][1];
             obj->unk10.z = obj->unk28.m[3][2];
@@ -601,7 +591,7 @@ void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
     f32 *pos;
 
     if (D_8010CA20 != 5 && obj->unk74 != NULL) {
-        *(struct UnkEffectVec3 *)q = obj->unk78.v;
+        *(struct Struct3f *)q = obj->unk78.v;
         transformVec3ByMat34(obj->unk74, q, p);
         q[0] = obj->unk10.x - p[0];
         q[1] = obj->unk10.y - p[1];
@@ -609,7 +599,7 @@ void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
         if (sampleTerrainAtNpcPosition(p, q, D_main_bss_80138058, hit)) {
             obj->unkB4 = obj->unkB4 + dt;
             if (obj->unkB4 > 0.5f) {
-                obj->unk10 = *(struct UnkEffectVec3 *)hit;
+                obj->unk10 = *(struct Struct3f *)hit;
                 obj->unk28.m[3][0] = obj->unk10.x;
                 obj->unk28.m[3][1] = obj->unk10.y;
                 obj->unk28.m[3][2] = obj->unk10.z;
@@ -715,7 +705,7 @@ void destroyEffectObjectAndAssets(s32, char *);
 
 // Sets angles to the pitch and yaw of the translation from dst to src, and the roll to roll. The callers then
 // rebuild the matrix themselves (the roll-0 caller passes the constant).
-static inline void orientTowardMatrixInline(struct UnkEffectMtx *dst, struct UnkEffectMtx *src, f32 *angles, f32 roll) {
+static inline void orientTowardMatrixInline(struct PlayerMtx *dst, struct PlayerMtx *src, f32 *angles, f32 roll) {
     f32 d[3];
     f32 len;
     f32 inv;
@@ -736,11 +726,11 @@ static inline void orientTowardMatrixInline(struct UnkEffectMtx *dst, struct Unk
 }
 
 void updateEffectObjectOrientationQuat(struct UnkSceneNode *node, struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffectMtx m;
-    struct UnkEffectMtx r;
-    struct UnkEffectVec3 a;
-    struct UnkEffectVec3 b;
-    struct UnkEffectVec3 axis;
+    struct PlayerMtx m;
+    struct PlayerMtx r;
+    struct Struct3f a;
+    struct Struct3f b;
+    struct Struct3f axis;
     f32 pos[4];
     f32 ang[4];
     f32 angA[4];
@@ -776,7 +766,7 @@ void updateEffectObjectOrientationQuat(struct UnkSceneNode *node, struct UnkEffe
     switch (obj->unk02) {
     case 2:
     case 3:
-        m = *(struct UnkEffectMtx *)obj->unk74;
+        m = *(struct PlayerMtx *)obj->unk74;
         a = obj->unk78.v;
         transformVec3ByMat34(m.m, &a.x, &b.x);
         m.m[3][0] = b.x;
@@ -894,7 +884,7 @@ void updateEffectObjectOrientationQuat(struct UnkSceneNode *node, struct UnkEffe
         if (obj->unk74 == NULL) {
             break;
         }
-        m = *(struct UnkEffectMtx *)obj->unk74;
+        m = *(struct PlayerMtx *)obj->unk74;
         a = obj->unk78.v;
         if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
             transformVec3ByMat34(m.m, &a.x, &b.x);
@@ -924,7 +914,7 @@ void updateEffectObjectOrientationQuat(struct UnkSceneNode *node, struct UnkEffe
             }
         } else if (obj->unkBC->unk02 == 2 && obj->unkC0->unk02 == obj->unkBC->unk02 &&
                    obj->unkBC->unk74 == obj->unkC0->unk74) {
-            m = *(struct UnkEffectMtx *)obj->unkBC->unk74;
+            m = *(struct PlayerMtx *)obj->unkBC->unk74;
             a = obj->unkBC->unk78.v;
             if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
                 transformVec3ByMat34(m.m, &a.x, &b.x);
@@ -1054,7 +1044,7 @@ f32 getConfigFloatValue(void);
 
 
 void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffectMtx m;
+    struct PlayerMtx m;
     f32 pos[3];
     s32 type;
     f32 z;
@@ -1158,7 +1148,7 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
     obj->unk28.m[3][2] = 0.0f;
     if (((struct UnkEffectObject *)D_main_bss_80138D18[obj->unk0C].unk04)->unk04 == 3) {
         buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, obj->unkE0, obj->unk28.m[3][2]);
-        mat3x4Multiply(((struct UnkEffectMtx *)obj->unk70)->m, m.m, obj->unk28.m);
+        mat3x4Multiply(((struct PlayerMtx *)obj->unk70)->m, m.m, obj->unk28.m);
     } else if (D_main_bss_80137CF4 == 0) {
         // The target reads the just-cleared m[3][2] back (once, into an FPR) for both angles.
         z = obj->unk28.m[3][2];
@@ -1440,10 +1430,10 @@ void updateMultiNodeAudioListeners(void) {
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
             obj = &D_main_bss_80138268[i][5];
             obj->unk00 &= ~0x400;
-            obj->unk10.x = p->inner.unk250[9];
-            obj->unk10.y = p->inner.unk250[10];
-            obj->unk10.z = p->inner.unk250[11];
-            obj->unk28 = *(struct UnkEffectMtx *)pl->unk250;
+            obj->unk10.x = p->inner.unk250.m[3][0];
+            obj->unk10.y = p->inner.unk250.m[3][1];
+            obj->unk10.z = p->inner.unk250.m[3][2];
+            obj->unk28 = pl->unk250;
             if (cur != obj) {
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
                 D_8010CA1C |= 0x100;
@@ -1465,40 +1455,40 @@ void updateMultiNodeAudioListeners(void) {
             if (gCurrentLevel == LEVEL_ATST) {
                 if (cur->unk08 >= 4) {
                     obj = &D_main_bss_80138268[i][2];
-                    startSceneNodeTransitionInline(i, cur, obj, pl->unk250, 0.75f, 0.0f);
+                    startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
                     pl->unk1C8 = obj->unk08;
                     return;
                 }
             } else if (cur->unk08 >= 4) {
                 obj = &D_main_bss_80138268[i][0];
-                obj->unk10.x = p->inner.unk250[9];
-                obj->unk10.y = p->inner.unk250[10];
-                obj->unk10.z = p->inner.unk250[11];
-                obj->unk28 = *(struct UnkEffectMtx *)pl->unk250;
+                obj->unk10.x = p->inner.unk250.m[3][0];
+                obj->unk10.y = p->inner.unk250.m[3][1];
+                obj->unk10.z = p->inner.unk250.m[3][2];
+                obj->unk28 = pl->unk250;
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
                 pl->unk1C8 = obj->unk08;
                 continue;
             }
             obj = &D_main_bss_80138268[i][(cur->unk08 + 1) % 5];
-            startSceneNodeTransitionInline(i, cur, obj, pl->unk250, 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
             pl->unk1C8 = obj->unk08;
         } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
             obj = &D_main_bss_80138268[i][0];
-            obj->unk10.x = p->inner.unk250[9];
-            obj->unk10.y = p->inner.unk250[10];
-            obj->unk10.z = p->inner.unk250[11];
-            obj->unk28 = *(struct UnkEffectMtx *)pl->unk250;
+            obj->unk10.x = p->inner.unk250.m[3][0];
+            obj->unk10.y = p->inner.unk250.m[3][1];
+            obj->unk10.z = p->inner.unk250.m[3][2];
+            obj->unk28 = pl->unk250;
             releaseEffectObjectNpcSlots(i, 0, 0);
             pl->unk1C8 = 0;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.close_view) {
             obj = &D_main_bss_80138360[i][0];
-            startSceneNodeTransitionInline(i, cur, obj, pl->unk250, 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
             pl->unk1C8 = 1;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
             obj = &D_main_bss_80138268[i][2];
-            startSceneNodeTransitionInline(i, cur, obj, pl->unk250, 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
             pl->unk1C8 = 2;
             D_8010CA1C &= ~0x100;
         }
@@ -1670,13 +1660,15 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, v
     f32 v[4];
     f32 w[4];
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     struct player_struct *pl;
     s32 i;
 
     resetEffectObjectVecQuads(idx);
     for (i = 0, row = idx * 3; i < 6; def++, i++) {
-        mtx = (struct UnkEffectMtx *)((u8 *)&gPlayers[idx] + 0x254);
+        // matching trick: the matrix and unk280 addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
+        // takes gPlayers+0x254 as the first base and derives the player and unk280 from it, as the target does
+        mtx = (struct PlayerMtx *)((u8 *)&gPlayers[idx] + 0x254);
         pl = &gPlayers[idx];
         obj = &((struct UnkEffectObject (*)[2])D_main_bss_80138268)[row][i];
         obj->unk04 = def->unk00;
@@ -1705,19 +1697,19 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, v
                     obj->unkE4 = D_mission_overlay_8010A144[pl->inner.unk0B4].b;
                     obj->unkE8 = 5.0f;
                 }
-                obj->unk90 = (struct UnkEffectVec3 *)((u8 *)&gPlayers[idx] + 0x284);
-                obj->unk28 = *(struct UnkEffectMtx *)obj->unk70;
-                *(struct UnkEffectVec3 *)v = obj->unk58.v;
+                obj->unk90 = (struct Struct3f *)((u8 *)&gPlayers[idx] + 0x284);
+                obj->unk28 = *(struct PlayerMtx *)obj->unk70;
+                *(struct Struct3f *)v = obj->unk58.v;
                 transformVec3ByMat34(obj->unk28.m, v, w);
                 obj->unk28.m[3][0] = w[0];
                 obj->unk28.m[3][1] = w[1];
                 obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffectVec3 *)w;
+                obj->unk10 = *(struct Struct3f *)w;
                 break;
             case 2:
             case 3:
                 if (obj->unk04 == 2) {
-                    obj->unk90 = (struct UnkEffectVec3 *)((u8 *)&gPlayers[idx] + 0x284);
+                    obj->unk90 = (struct Struct3f *)((u8 *)&gPlayers[idx] + 0x284);
                 }
                 obj->unk70 = mtx;
                 obj->unk74 = mtx;
@@ -1728,7 +1720,7 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, v
                 obj->unk28.m[3][0] = w[0];
                 obj->unk28.m[3][1] = w[1];
                 obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffectVec3 *)w;
+                obj->unk10 = *(struct Struct3f *)w;
                 break;
             default:
                 obj->unk74 = D_main_8009EC14;
@@ -1756,7 +1748,7 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, v
 
 void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     struct UnkEffectObject *obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
-    struct UnkEffectMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
+    struct PlayerMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
     f32 v[3];
     f32 f;
     f32 g;
@@ -1865,7 +1857,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
     f32 tmp[3];
     f32 q[4];
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     struct UnkEffectObject *cur;
     u16 type;
     f32 x;
@@ -2067,18 +2059,18 @@ void submitActiveEffectObjectRender(s32 idx, f32 unused) {
     if (D_main_8009EBBC == 0) {
         obj = &D_main_bss_80138C18[idx].obj;
         if (obj->unk00 & 1) {
-            *(struct UnkEffectMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
+            *(struct PlayerMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
             p[0] = 0;
             p[1] = -1.0f;
             p[2] = 0.75f;
             transformVec3ByMat34(obj->unk70, p, p);
-            q[0] = ((struct UnkEffectMtx *)obj->unk74)->m[3][0];
-            q[1] = ((struct UnkEffectMtx *)obj->unk74)->m[3][1];
-            q[2] = ((struct UnkEffectMtx *)obj->unk74)->m[3][2];
+            q[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
+            q[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
+            q[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
             p[0] = p[0] - q[0];
             p[1] = p[1] - q[1];
             p[2] = p[2] - q[2];
-            *(struct UnkEffectVec3 *)r = *(struct UnkEffectVec3 *)p;
+            *(struct Struct3f *)r = *(struct Struct3f *)p;
             r[1] = 0;
             clampVec3ToUnitIfLongerThan(r);
             scaleVec3ByScalar(r, 2.0f, r);
@@ -2098,7 +2090,7 @@ void submitActiveEffectObjectRender(s32 idx, f32 unused) {
 
 void initEffectObjectDefaults(s32 arg0, u16 arg1) {
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     u8 *ctx;
     struct UnkEffectObject *cur;
 
@@ -2266,7 +2258,7 @@ struct UnkLevelDatItem {
     u8 pad02[4];
     u16 npc;
     u8 pad08[8];
-    struct UnkEffectVec3 pos;
+    struct Struct3f pos;
     f32 rot[3];
     u8 pad28[0x38];
     f32 unk60;
@@ -2285,7 +2277,7 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
     struct UnkLevelDatItem *item;
     struct UnkLevelDatItem *item2;
     struct UnkEffectObject *obj;
-    struct UnkEffectMtx *mtx;
+    struct PlayerMtx *mtx;
     char *name;
     u16 npc;
     u8 *ctx;
@@ -2453,7 +2445,7 @@ void deactivateEffectObject(s32 idx) {
 }
 
 void refreshEffectObjectCamerasAndState(void) {
-    struct UnkEffectMtx save;
+    struct PlayerMtx save;
     struct UnkSceneNode *node;
     s32 i;
     s32 *camp;

@@ -169,10 +169,6 @@ static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
 #define VW_CTRL(st) (D_mission_overlay_8010BE18[(st)->slot].asStruct)
 #define VW_BOOST(p) (*(f32 *)&(p)->unk190)
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B9600", updateVwingEngineEffect);
-
-#if 0
-// NON_MATCHING: score 5 - only the 3 unk250 reads differ; MATCHES once player.h has unk250 as struct PlayerMtx {f32 m[4][3];} (+ f32 unk280[3]) and they read (&gPlayers[p->unk0B8].inner.unk250)->m[k][0], with the flags test as gPlayers[p->unk0B8].inner.unk180.flags (no q) - see report
 void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     VwingVec sp28;
     VwingVec sp38;
@@ -181,16 +177,15 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     struct inner_player_struct *p;
     f32 v;
     f32 *m;
-    struct inner_player_struct *q;
     f32 one;
 
     p = &gPlayers[st->slot].inner;
-    q = &gPlayers[p->unk0B8].inner;
-    if (q->unk180.flags & 1) {
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         v = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
-        sp48.x = gPlayers[p->unk0B8].inner.unk250[0];
-        sp48.y = gPlayers[p->unk0B8].inner.unk250[3];
-        sp48.z = gPlayers[p->unk0B8].inner.unk250[6];
+        // through the matrix address: the target folds gPlayers+0x250 into one base for the three reads
+        sp48.x = (&gPlayers[p->unk0B8].inner.unk250)->m[0][0];
+        sp48.y = (&gPlayers[p->unk0B8].inner.unk250)->m[1][0];
+        sp48.z = (&gPlayers[p->unk0B8].inner.unk250)->m[2][0];
         sp58.x = 0.0f;
         sp58.y = -1.0f;
         sp58.z = 0.0f;
@@ -291,7 +286,6 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     poseVwingNode(st->obj[0], st->node[0], D_mission_overlay_8010BDD8[p->unk0B8][0] * 45.0f);
     poseVwingNode(st->obj[1], st->node[1], D_mission_overlay_8010BDD8[p->unk0B8][0] * -45.0f);
 }
-#endif
 
 void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 arg3, VwingVec *arg4) {
     struct { VwingVec v[4]; } sp20m;
