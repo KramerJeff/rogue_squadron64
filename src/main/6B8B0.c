@@ -356,29 +356,29 @@ INCLUDE_ASM("asm/nonmatchings/main/6B8B0", intersectSegmentWithObjectSphere);
 INCLUDE_ASM("asm/nonmatchings/main/6B8B0", decrypt_ns_hmt);
 
 
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", applyLevelScreenAndCameraSettings);
-
-#if 0
-// NON_MATCHING: score 27 - only the B63 special block differs: target loads gBootConfig address after the B63 test into v0 and keeps the 0x4B000 constant in a1; ours hoists the address into a1 before the test
 void applyLevelScreenAndCameraSettings(void) {
+    struct D_main_800A05D0_type *level;
+
     gBootConfig.unk2C.unk04 = D_main_800A05D0[gGameSettings.currentLevel].unk04 << 10;
-    gBootConfig.unk2C.unk0C = D_main_800A05D0[gGameSettings.currentLevel].unk06 << 10;
-    gBootConfig.unk2C.unk08 = D_main_800A05D0[gGameSettings.currentLevel].unk08 << 10;
+    level = &D_main_800A05D0[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
+    gBootConfig.unk2C.unk0C = level->unk06 << 10;
+    gBootConfig.unk2C.unk08 = level->unk08 << 10;
     gBootConfig.unk2C.unk18 = 0;
     if (gGameSettings.unlockAndSettingsFlags[1] & 1) {
         gBootConfig.unk10.unk2 = 0x200;
         gBootConfig.unk10.unk4 = 0x1C0;
         gBootConfig.unk2C.unk18 = 0x40;
+        gBootConfig.unk10.unk6 = 0x10; // stored at the end of both branches: jump.c merges the two copies and gcc no longer hoists &gBootConfig above the unk23 test
     } else {
         gBootConfig.unk10.unk2 = 0x140;
         gBootConfig.unk10.unk4 = 0xE0;
         gBootConfig.unk2C.unk18 = 0;
         if (gGameSettings.unk23 == 0) goto L_F4;
+        gBootConfig.unk10.unk6 = 0x10;
     }
-    gBootConfig.unk10.unk6 = 0x10;
     if (gGameSettings.unk23 != 0) {
-        gBootConfig.unk2C.unk0C = 0x100000;
         gBootConfig.unk2C.unk08 = 0x40000;
+        gBootConfig.unk2C.unk0C = 0x100000;
         gBootConfig.unk1C.unk0C = 0x40000;
         gBootConfig.unk2C.unk10 = 0x7D0;
         gBootConfig.unk2C.unk12 = 0x7D0;
@@ -399,7 +399,6 @@ L_F4:
         break;
     }
 }
-#endif
 
 s32 isCraftAvailableByIdx(s32 craftId) {
     switch (craftId) {
