@@ -72,12 +72,6 @@ extern f32 D_main_8009FC40[3];
 void loadShieldPalette(void);
 int sprintf(char *, const char *, ...);
 
-INCLUDE_RODATA("asm/nonmatchings/main/65540", D_main_8003B830);
-
-INCLUDE_ASM("asm/nonmatchings/main/65540", load_dat_file_assets);
-
-#if 0
-// NON_MATCHING: score 39 - code identical; the 39 diffs are the unpaired %hi/%lo of strImpStuff/strGnrcStuff/strRebStuff in the target .s (needs reloc_addrs.txt entries); delete the INCLUDE_RODATA line above when enabling
 s32 load_dat_file_assets(void) {
     char buf[0x28];
     u32 i;
@@ -451,7 +445,6 @@ s32 load_dat_file_assets(void) {
     }
     return 1;
 }
-#endif
 
 u16 setupNpcUpdateFunctions(u8 *item) {
     u16 slot;
