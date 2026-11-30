@@ -100,9 +100,10 @@ struct UnkMenuViewPos {
 };
 
 struct UnkMenuView {
-    u8 pad00[4];
+    char *title;
     u8 unk04;
-    u8 pad05[3];
+    u8 unk05;
+    u8 pad06[2];
     char *text[8];
     u8 kind[8];
     struct UnkMenuViewPos pos[9];
@@ -110,7 +111,7 @@ struct UnkMenuView {
     u32 entry[8];
     u8 unk94;
     u8 count;
-    u16 baseY;
+    s16 baseY; // setupMenuData stores negative values (li -35); its two lhu reads cast to u16
     u16 unk98;
     u8 pad9A[2];
     f32 unk9C;
@@ -121,7 +122,7 @@ struct UnkMenuView {
     f32 animX[8];
     f32 animY[8];
     f32 unkF0;
-    u8 padF4[4];
+    f32 unkF4;
 }; // size 0xF8
 
 struct UnkSettingsMenuEntry {
@@ -1324,7 +1325,419 @@ void playerVwingMainUpdate(void *arg0, f32 arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", setupMenuData);
+struct MenuDashString {
+    char c[9];
+}; // "--------" (D_menu_overlay_800A6658), copied by value
+
+struct ConcertHallEntry {
+    char *name;
+    s32 id;
+};
+
+extern struct UnkMenuView gCurrentMenuData;
+extern char D_menu_overlay_800A5FD4[];
+extern struct MenuDashString D_menu_overlay_800A6658;
+extern char D_menu_overlay_800CF050[];
+extern s8 D_menu_overlay_800CF151;
+extern struct ConcertHallEntry D_menu_overlay_800CCE1C[];
+extern u16 languageTextIds[];
+extern u8 gConcertHallDisplayIndex;
+extern u8 D_main_bss_80130B2F;
+extern u8 D_main_bss_80130B46;
+extern s32 D_main_bss_80130B58;
+u8 handleGameSettingsMenu(u8, struct UnkMenuView *, u8, u8, u8);
+s32 strlen(char *);
+
+struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
+    u8 n;
+    struct ui_element_mk2 *v;
+
+    n = 0;
+    gCurrentMenuData.unk05 = kind;
+    gCurrentMenuData.unk04 = kind;
+    gCurrentMenuData.baseY = 0x28;
+    gCurrentMenuData.unkA4 = 0.0f;
+    gCurrentMenuData.unkAC = NULL;
+    do {
+        gCurrentMenuData.pos[n].x = 0;
+        gCurrentMenuData.pos[n].y = 0;
+        gCurrentMenuData.scale[n] = 1.0f;
+        n++;
+    } while (n < 8);
+    gCurrentMenuData.pos[8].y = 0;
+    gCurrentMenuData.pos[8].x = 0;
+    gCurrentMenuData.unk94 = 0;
+    n = 0;
+    switch (kind) {
+    case 0:
+        gCurrentMenuData.title = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.baseY = 0xA5;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA2);
+        gCurrentMenuData.kind[n] = 1;
+        gCurrentMenuData.entry[n] = 1;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA3);
+        gCurrentMenuData.kind[n] = 1;
+        gCurrentMenuData.entry[n] = 2;
+        n++;
+        gCurrentMenuData.pos[0].x = -0x9C;
+        gCurrentMenuData.pos[1].x = -0x8F;
+        break;
+    case 1:
+        gCurrentMenuData.title = getGameOrFrontText(0xA8);
+        gCurrentMenuData.baseY = -0x23;
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.kind[n] = 3;
+        n++;
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.kind[n] = 0;
+        n++;
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.kind[n] = 0;
+        n++;
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.kind[n] = 0;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA9);
+        gCurrentMenuData.kind[n] = 9;
+        n++;
+        cycleAccountLabelText(&gCurrentMenuData);
+        gCurrentMenuData.pos[2].x = -0x46;
+        gCurrentMenuData.pos[3].x = 0x46;
+        gCurrentMenuData.pos[0].y = 0x8C;
+        gCurrentMenuData.pos[1].y = 0x87;
+        gCurrentMenuData.pos[2].y = 0xBB;
+        gCurrentMenuData.pos[3].y = 0x97;
+        gCurrentMenuData.pos[4].y = 0x9F;
+        gCurrentMenuData.scale[0] = 0.9f;
+        gCurrentMenuData.scale[1] = 0.6f;
+        gCurrentMenuData.scale[2] = 0.6f;
+        gCurrentMenuData.scale[3] = 0.6f;
+        break;
+    case 2:
+        gCurrentMenuData.unk05 = 0;
+        gCurrentMenuData.title = getGameOrFrontText(0xA3);
+        if (D_main_bss_80130B58 & 0x180000) {
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAB);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 8;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAC);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 4;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xDB);
+            gCurrentMenuData.kind[n] = 0x1A;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAD);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 7;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAE);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 3;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAF);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 6;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xB0);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 5;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+            gCurrentMenuData.kind[n] = 0x19;
+            n++;
+            gCurrentMenuData.baseY = 0x14;
+            gCurrentMenuData.pos[8].y = 0xA;
+            gCurrentMenuData.pos[7].y = 0x14;
+            gCurrentMenuData.pos[6].y = 0x14;
+            gCurrentMenuData.pos[5].y = 0x14;
+            gCurrentMenuData.pos[4].y = 0x14;
+        } else {
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAB);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 8;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAC);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 4;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAD);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 7;
+            n++;
+            gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAE);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 3;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xAF);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 6;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xB0);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 5;
+            n++;
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+            gCurrentMenuData.kind[n] = 0x19;
+            n++;
+            gCurrentMenuData.baseY = 0x1E;
+            gCurrentMenuData.pos[8].y = 0xA;
+            gCurrentMenuData.pos[7].y = -0xA;
+            gCurrentMenuData.pos[6].y = -0xA;
+            gCurrentMenuData.pos[5].y = -0xA;
+            gCurrentMenuData.pos[4].y = -0xA;
+        }
+        break;
+    case 3:
+        gCurrentMenuData.unk05 = 2;
+        gCurrentMenuData.title = getGameOrFrontText(0xAE);
+        n = handleGameSettingsMenu(port, &gCurrentMenuData, 3, n, 0);
+        sprintf(D_menu_overlay_800CF050, "%s: %s", getGameOrFrontText(0xB2),
+                getGameOrFrontText(languageTextIds[D_main_bss_80130B46]));
+        if ((u8)isViModeTypePal()) { // the caller masks the s32 result to u8
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xB2);
+            gCurrentMenuData.kind[n] = 1;
+            gCurrentMenuData.entry[n] = 9;
+            n++;
+        } else {
+            gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+            n++;
+        }
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB3);
+        gCurrentMenuData.kind[n] = 0xE;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x19;
+        n++;
+        break;
+    case 4:
+        gCurrentMenuData.unk05 = 2;
+        gCurrentMenuData.title = getGameOrFrontText(0xAC);
+        gCurrentMenuData.baseY = -0x5A;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x19;
+        n++;
+        gCurrentMenuData.pos[0].y = 0xFA;
+        break;
+    case 8:
+        gCurrentMenuData.unk05 = 2;
+        gCurrentMenuData.title = getGameOrFrontText(D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk00);
+        gCurrentMenuData.baseY = -0x28;
+        if (D_menu_overlay_800CF150 > 0) {
+            gCurrentMenuData.text[n] = "<<<";
+            gCurrentMenuData.kind[n] = 7;
+            n++;
+        } else {
+            gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+            gCurrentMenuData.kind[n] = 0;
+            n++;
+        }
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 6;
+        n++;
+        if (D_menu_overlay_800CF150 < (u8)hasKasanMoorDefected(D_main_bss_80130B2F)) { // masked to u8 by the caller
+            gCurrentMenuData.text[n] = ">>>";
+            gCurrentMenuData.kind[n] = 8;
+            n++;
+        } else {
+            gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+            gCurrentMenuData.kind[n] = 0;
+            n++;
+        }
+        gCurrentMenuData.pos[0].x = -0x80;
+        gCurrentMenuData.pos[2].x = 0x80;
+        gCurrentMenuData.pos[0].y = 0x10B;
+        gCurrentMenuData.pos[1].y = 0xE7;
+        gCurrentMenuData.pos[2].y = 0xC3;
+        gCurrentMenuData.pos[8].x = D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk10 + 0x80;
+        gCurrentMenuData.pos[8].y = -0xA;
+        {
+            struct UnkMenuView *m = &gCurrentMenuData;
+            u8 sel;
+
+            if (D_menu_overlay_800CF151 != -1 && strlen(m->text[D_menu_overlay_800CF151]) != 0) {
+                sel = D_menu_overlay_800CF151;
+            } else {
+                sel = 1;
+            }
+            m->unk94 = sel;
+        }
+        break;
+    case 5:
+        gCurrentMenuData.unk05 = 2;
+        getControllerSettingsTitle(D_menu_overlay_800CF050);
+        gCurrentMenuData.title = D_menu_overlay_800CF050;
+        gCurrentMenuData.baseY = -0x5A;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x19;
+        n++;
+        gCurrentMenuData.pos[0].y = 0x109;
+        break;
+    case 6:
+        gCurrentMenuData.unk05 = 2;
+        gCurrentMenuData.title = getGameOrFrontText(0xAF);
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB4);
+        gCurrentMenuData.kind[n] = 0x15;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB5);
+        gCurrentMenuData.kind[n] = 0x16;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB6);
+        gCurrentMenuData.kind[n] = 0x17;
+        n++;
+        n = handleGameSettingsMenu(port, &gCurrentMenuData, 6, n, 0);
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB3);
+        gCurrentMenuData.kind[n] = 0xF;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x19;
+        n++;
+        break;
+    case 7:
+        gCurrentMenuData.unk05 = 2;
+        gCurrentMenuData.title = getGameOrFrontText(0xAD);
+        gCurrentMenuData.baseY = -0x19;
+        gCurrentMenuData.text[n] = "12345678";
+        gCurrentMenuData.kind[n] = 0x14;
+        n++;
+        *(struct MenuDashString *)gCurrentMenuData.text[0] = D_menu_overlay_800A6658;
+        gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xB9);
+        gCurrentMenuData.kind[n] = 0x12;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x13;
+        n++;
+        gCurrentMenuData.pos[2].y = 0x8E;
+        gCurrentMenuData.pos[3].x = -4;
+        gCurrentMenuData.pos[3].y = 0xA5;
+        gCurrentMenuData.scale[0] = 1.4f;
+        break;
+    case 9:
+        gCurrentMenuData.unk05 = 3;
+        gCurrentMenuData.title = getGameOrFrontText(0xB2);
+        gCurrentMenuData.text[n] = getGameOrFrontText(0x7A);
+        gCurrentMenuData.kind[n] = 0x18;
+        gCurrentMenuData.entry[n] = 0;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0x7B);
+        gCurrentMenuData.kind[n] = 0x18;
+        gCurrentMenuData.entry[n] = 1;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0x7C);
+        gCurrentMenuData.kind[n] = 0x18;
+        gCurrentMenuData.entry[n] = 2;
+        n++;
+        if (!(flags & 8)) {
+            gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+            gCurrentMenuData.kind[n] = 0x19;
+            n++;
+        }
+        break;
+    case 10:
+        gCurrentMenuData.title = getGameOrFrontText(0xDB);
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xDC);
+        gCurrentMenuData.kind[n] = 1;
+        gCurrentMenuData.entry[n] = 0xB;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xDD);
+        gCurrentMenuData.kind[n] = 1;
+        gCurrentMenuData.entry[n] = 0xC;
+        n++;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 0x19;
+        n++;
+        gCurrentMenuData.scale[0] = 0.9f;
+        gCurrentMenuData.scale[1] = 0.9f;
+        gCurrentMenuData.scale[2] = 0.9f;
+        break;
+    case 11:
+        gCurrentMenuData.title = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.unk05 = 0xA;
+        gCurrentMenuData.text[n] = "<<<";
+        gCurrentMenuData.kind[n] = 0x1B;
+        n++;
+        gCurrentMenuData.text[n] = "MAY THE FORCE BE WITH YOU!!!!";
+        gCurrentMenuData.kind[n] = 0x1D;
+        n++;
+        gCurrentMenuData.text[n] = ">>>";
+        gCurrentMenuData.kind[n] = 0x1C;
+        n++;
+        rs_strcpy((u8 *)gCurrentMenuData.text[1], (u8 *)D_menu_overlay_800CCE1C[gConcertHallDisplayIndex].name);
+        gCurrentMenuData.pos[0].x = -0xC8;
+        gCurrentMenuData.pos[0].y = 0x7D;
+        gCurrentMenuData.pos[1].y = 0x59;
+        gCurrentMenuData.pos[2].x = 0xC8;
+        gCurrentMenuData.pos[2].y = 0x35;
+        gCurrentMenuData.unk94 = 2;
+        gCurrentMenuData.scale[0] = 0.9f;
+        gCurrentMenuData.scale[1] = 0.9f;
+        gCurrentMenuData.scale[2] = 0.9f;
+        break;
+    case 12:
+        gCurrentMenuData.title = D_menu_overlay_800A5FD4;
+        gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
+        gCurrentMenuData.kind[n] = 1;
+        gCurrentMenuData.entry[n] = 0xA;
+        n++;
+        break;
+    }
+    gCurrentMenuData.count = n;
+    gCurrentMenuData.unk98 = 0;
+    n = 0;
+    if (gCurrentMenuData.count != 0) {
+        do {
+            if (strlen(gCurrentMenuData.text[n]) != 0) {
+                gCurrentMenuData.unk98 |= 1 << n;
+            }
+            n++;
+        } while (n < gCurrentMenuData.count);
+    }
+    while (!((gCurrentMenuData.unk98 >> gCurrentMenuData.unk94) & 1) ||
+           gCurrentMenuData.kind[gCurrentMenuData.unk94] == 0) {
+        gCurrentMenuData.unk94++;
+    }
+    n = 0;
+    if (gCurrentMenuData.count != 0) {
+        do {
+            if ((gCurrentMenuData.unk98 >> n) & 1) {
+                s32 y = gCurrentMenuData.pos[n].y;
+
+                if (gCurrentMenuData.kind[n] == 0x19) {
+                    y += 0x12;
+                }
+                gCurrentMenuData.pos[n].y = y;
+            }
+            n++;
+        } while (n < gCurrentMenuData.count);
+    }
+    animateCraftSelectFlags(&gCurrentMenuData, (1 << gCurrentMenuData.count) - 1, 1);
+    setPlayerSlotAnimationFlag(5, gCurrentMenuData.title, 9, (s16)(gCurrentMenuData.pos[8].x - 0x100),
+                               (s16)(gCurrentMenuData.pos[8].y +
+                                     ((u16)gCurrentMenuData.baseY - 0x48 - gCurrentMenuData.count * 0x12)));
+    setPlayerSlotEntryRGB(5, 9, &mainMenuBrightYellowColor);
+    v = getPlayerSlotFieldAt34(5, 9);
+    gCurrentMenuData.unkF0 = v->xpos;
+    gCurrentMenuData.unkF4 = v->ypos;
+    gCurrentMenuData.unk9C = 0.0f;
+    setPlayerSlotAnimationFlag(5, gCurrentMenuData.text[0], 8,
+                               (s16)((f32)gCurrentMenuData.pos[0].x + -256.0f),
+                               (s16)((f32)(gCurrentMenuData.baseY - gCurrentMenuData.count * 0x12) +
+                                          gCurrentMenuData.unk9C + (f32)gCurrentMenuData.pos[0].y));
+    activateAnimationKeyframe(5, 8, 0);
+    setPlayerSlotAnimationFlag(5, gCurrentMenuData.title, 0xA, (s16)(gCurrentMenuData.pos[8].x - 0x100),
+                               (s16)(gCurrentMenuData.pos[8].y +
+                                     ((u16)gCurrentMenuData.baseY - 0x48 - gCurrentMenuData.count * 0x12)));
+    activateAnimationKeyframe(5, 0xA, 0);
+    return &gCurrentMenuData;
+}
 
 u8 handleGameSettingsMenu(u8 arg0, struct UnkMenuView *arg1, u8 arg2, u8 arg3, u8 arg4) {
     u32 i;
