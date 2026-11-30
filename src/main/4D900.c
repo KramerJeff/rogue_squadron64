@@ -1097,10 +1097,6 @@ struct UnkEffectPieceDef {
 // unk250[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
 // (gPlayers+0x254 here, D_main_bss_8013800C in the target), which needs a reloc_addrs.txt entry.
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", updateEffectObjectTransformPieces);
-
-#if 0
-// NON_MATCHING: score 2 - reloc name only: the target names the gPlayers+0x254 %hi/%lo pair at rom 0x51CF4/0x51CF8 D_main_bss_8013800C; needs a reloc_addrs.txt entry (gPlayers addend +0x254)
 void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
     s32 row;
     f32 v[4];
@@ -1189,7 +1185,6 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, v
     D_main_8009EBC4 = 0xFFFF;
     clearVec4QuadStruct((void *)&D_main_bss_80137A80);
 }
-#endif
 
 void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     struct UnkEffectObject *obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
