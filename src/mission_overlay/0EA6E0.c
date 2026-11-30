@@ -26,10 +26,9 @@
 #include "mission_overlay/0F0980.h"
 #include "mission_overlay/0F09E0.h"
 #include "mission_overlay/0F3E90.h"
-/* The header declares it returning u8; the caller here uses the full return register (no andi). */
-#define checkAndReturnByteFlagAsU8 checkAndReturnByteFlagAsU8_hdr
 #include "main/56F50.h"
-#undef checkAndReturnByteFlagAsU8
+// Defined in main/56F50.c returning u8, but the original callers use the whole return register (they saw an
+// int-returning declaration), so callers declare it here and main/56F50.h does not.
 s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }

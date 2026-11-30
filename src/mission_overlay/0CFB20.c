@@ -9,10 +9,9 @@
 #include "main/bss_80139020.h"
 #include "main/04030.h"
 #include "main/5D220.h"
-/* The header declares it returning u8; the caller here uses the full return register (no andi). */
-#define checkAndReturnByteFlagAsU8 checkAndReturnByteFlagAsU8_hdr
 #include "main/56F50.h"
-#undef checkAndReturnByteFlagAsU8
+// Defined in main/56F50.c returning u8, but the original callers use the whole return register (they saw an
+// int-returning declaration), so callers declare it here and main/56F50.h does not.
 s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/1D000.h"
 #include "main/738F0.h"

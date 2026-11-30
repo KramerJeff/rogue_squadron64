@@ -10,6 +10,9 @@
 #include "main/1D000.h"
 #include "main/3F160.h"
 #include "main/56F50.h"
+// Defined in main/56F50.c returning u8, but the original callers use the whole return register (they saw an
+// int-returning declaration), so callers declare it here and main/56F50.h does not.
+s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/5A750.h"
 #include "main/64EA0.h"
 #include "main/bss_80139020.h"

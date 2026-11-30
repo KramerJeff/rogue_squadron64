@@ -9,6 +9,9 @@
 #include "main/1D000.h"
 #include "main/98960.h"
 #include "main/56F50.h"
+// Defined in main/56F50.c returning u8, but the original callers use the whole return register (they saw an
+// int-returning declaration), so callers declare it here and main/56F50.h does not.
+s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/738F0.h"
 #include "main/700B0.h"
 #include "main/61290.h"
@@ -920,10 +923,6 @@ static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", npcAtAtUpdate);
-
-#if 0
-// NON_MATCHING: score 25 - only an extra andi 0xFF after checkAndReturnByteFlagAsU8 (main/56F50.h declares it u8; it needs an s32 return, then this matches)
 s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct UnkAtAtActor *ctx;
     struct AtAtTemplate *tmpl;
@@ -1465,6 +1464,5 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     }
     return 1;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", fake_func_800CEF1C);
