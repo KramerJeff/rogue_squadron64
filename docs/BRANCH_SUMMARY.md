@@ -362,3 +362,17 @@ Queued for the next quiet window (none done yet; all change shared headers):
 
 Gate after `83661b5`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+### Header fixes after wave 5 (2026-11-30)
+
+- `48d516f`: `checkAndReturnByteFlagAsU8` is no longer declared in `main/56F50.h` (defined returning u8; the original
+  callers used the whole return register). Each caller has a commented `s32` declaration, the `#define ..._hdr`
+  include workarounds in `0CFB20`/`0EA6E0` are gone, and the giant **`npcAtAtUpdate` (1536) matches**.
+- `attachDebrisModelVariant` returns `u8` (6C310.h); the `(u8)` cast at its call is gone.
+
+Still queued: `spawnInheritedNpcVariantA/C` prototypes (their definitions are the deliberate original-bug drafts in
+3F160), header prototypes for `updateDestructionDebrisNpc` / `npcGroundTransportUpdate`, a shared header for the
+6A6F0 collision functions, the `initObjectAnimAndDetail` ref split, and the struct unifications listed above.
+
+Gate after these: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files,
+0 failing.
