@@ -149,7 +149,7 @@ extern s32 D_main_bss_80137CE4;
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EA6E0", initObjectAnimAndDetail);
 
 #if 0
-// NON_MATCHING: score 3 - by hand (check_func shows 57: build/ref still splits it at 800E9B10); target loads the second ctx->tmpl into v0 for the addu and copies it to s0 in the jal delay slot, mine loads it straight into s0
+// NON_MATCHING: score 3 - target loads the second ctx->tmpl into v0 for the addu and copies it to s0 in the jal delay slot, mine loads it straight into s0
 void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
