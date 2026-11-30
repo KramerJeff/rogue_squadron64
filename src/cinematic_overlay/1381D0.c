@@ -47,6 +47,10 @@ struct account_data;
 #include "main/7A8E0.h"
 #include "main/61290.h"
 #include "main/bss_80130B10.h"
+#include "main/5D220.h"
+#include "main/738F0.h"
+#include "main/94F50.h"
+#include "main/97D20.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;
@@ -130,7 +134,7 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
 void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1);
 s32 cinematicStageAdvancer(void *arg0, void *arg1, f32 arg2);
 void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewport *arg1, f32 arg2);
-s8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 arg2, f32 t, s32 arg4);
+u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 arg2, f32 t, u8 arg4);
 void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1);
 void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_file_constant *arg1, f32 arg2, f32 arg3);
 void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
@@ -1265,6 +1269,8 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A52FC);
 
+// These six are the keyword strings, their table and the {1, 1, 1} scale of spawnCutsceneEffectsAndCues case 8. The
+// draft below emits them itself (local initializers), so delete these six lines when it is enabled.
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A5300);
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCinRedbox1);
@@ -1277,7 +1283,256 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5320);
 
+// The default "up" vector and particle colour every effect spawn starts from. Both stay assembly-owned rodata:
+// spawnCutsceneDebrisField (still assembly) also reads D_cinematic_overlay_800A52FC, and 52F0 comes before it.
+extern struct CinematicVec3 D_cinematic_overlay_800A52F0;
+extern struct rgba D_cinematic_overlay_800A52FC;
+extern u16 D_cinematic_overlay_800AF6E8[];
+extern u16 D_cinematic_overlay_800AF6BE;
+extern s32 D_cinematic_overlay_800AF6BC;
+extern u8 D_cinematic_overlay_800B1A30;
+
+struct KeywordHolder;
+s32 matchKeywordWithPriority(struct KeywordHolder **arg0, u8 *arg1, s32 arg2);
+void spawnByteAnimDebrisDefault(f32 *);
+void spawnCutsceneDebrisField(struct cuts_0058_type *);
+void spawnNpcBurstAlongSegment(u8, u8, f32 *, f32 *);
+void scheduleCutsceneActionSlot(u16 arg0, f32 arg1, f32 arg2, f32 arg3);
+void despawnCutsceneNpcSlot(u8);
+
+#define CUE_ENTRY(e) (&gCutsceneEntries[(e)->unk08])
+
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneEffectsAndCues);
+
+#if 0
+// NON_MATCHING: score 17 - instructions identical; only reloc-blocked: target .s has raw 0x800B/0x1900 for the hoisted %hi/%lo(gCutsceneEntries) (17 reloc_addrs.txt entries, see report); enabling also needs the six INCLUDE_RODATA lines D_800A5300..D_cinematic_overlay_800A5320 above deleted
+u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue, f32 t, u8 silent) {
+    struct CinematicVec3 up;
+    struct rgba col;
+    Vec3f rot;
+    Vec3f dir;
+    struct cuts_0058_type *e;
+    f32 f;
+    f32 a;
+    f32 b;
+    u32 i;
+    s32 k;
+    s32 h;
+    s32 r;
+    u16 id;
+    u16 mapped;
+    u8 ret;
+
+    up = D_cinematic_overlay_800A52F0;
+    col = D_cinematic_overlay_800A52FC;
+    ret = cue;
+    while (D_cinematic_overlay_800B0B20 < 200) {
+        if (time < file->unk0058[D_cinematic_overlay_800B0B20].unk04) {
+            break;
+        }
+        e = &file->unk0058[D_cinematic_overlay_800B0B20];
+        switch (e->sub_type) {
+            case 0:
+                if (silent == 0) {
+                    playSpeechClip(e->unk08, e->unk0C ? (u8)e->unk0C : 0x7F, 0.0f, 3);
+                }
+                break;
+            case 4:
+                ret = (u8)e->unk08;
+                D_cinematic_overlay_800B09B0 = 3;
+                break;
+            case 3:
+                if (silent == 0) {
+                    e->unk14 &= 3;
+                    D_cinematic_overlay_800B1A20[e->unk14] =
+                        bsearchFactor5TableByU16Key(D_cinematic_overlay_800AF6E8[e->unk08], e->unk0C ? (u8)e->unk0C : 0x7F,
+                                                    e->unk10 ? (u8)e->unk10 : 0x40);
+                }
+                break;
+            case 5:
+                if (e->unk0C != 0) {
+                    f = (f32)e->unk0C / 500.0f;
+                } else {
+                    f = 1.0f;
+                }
+                switch (e->unk10) {
+                    case 0:
+                        spawnNpcType0xAFromTemplate((s32)CUE_ENTRY(e)->unk070, f);
+                        spawnByteAnimDebrisDefault(CUE_ENTRY(e)->unk070);
+                        break;
+                    case 1:
+                        spawnRandomParticleWithParent((s32)CUE_ENTRY(e)->unk070, 0xFFFF, f, 0);
+                        break;
+                    case 2:
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 0.7f);
+                        f *= 0.9f;
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 1.4f);
+                        f *= 0.9f;
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 2.1f);
+                        break;
+                    case 3:
+                        for (i = 0, k = 0; i < 8; i++) {
+                            composeRandomRotationMatrix(rot, dir, 1.0f, 15, 75, k);
+                            k += 45;
+                            scaleVec3ByRandomRange(dir, 0.3f, 0.8f);
+                            // needed to match: (s16) rand(), as the other callers in this file (rand is u16 in
+                            // main/04030.h); the u16 form makes the loop one insn shorter and loop.c then hoists 75
+                            a = ((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f + 14.0f;
+                            b = ((f32)((s16)rand() & 0x7F) - 64.0f) * 0.00390625f + 0.7f;
+                            spawnDebris1Npc((s32)CUE_ENTRY(e)->unk070, (s32)dir, a, b, 0.8f);
+                        }
+                        break;
+                    case 4:
+                        spawnWaterSprayDebrisAndBurst(CUE_ENTRY(e)->unk070, f / 10.0f, f, f / 10.0f, f, 1.0f);
+                        break;
+                }
+                break;
+            case 7:
+                CUE_ENTRY(e)->unk000 = 1;
+                if (e->unk08 < file->unk13D8_active_count) {
+                    despawnCutsceneNpcSlot((u8)e->unk08);
+                }
+                break;
+            case 6:
+                CUE_ENTRY(e)->unk000 = 0;
+                break;
+            case 1:
+                e->unk10 &= 3;
+                h = D_cinematic_overlay_800B1A10[e->unk10];
+                if (h == -1) {
+                    id = gCutsceneIdMappingTable[e->unk08].unk0;
+                    mapped = lookupCutsceneIdMapping(id);
+                    r = playSongById(mapped, id, (struct SNG_file_header *)findAudioChannelById(id), NULL);
+                    if (r != h) {
+                        D_cinematic_overlay_800B1A10[e->unk10] = r;
+                        queueAudioVoiceCmd(e->unk0C ? (u8)e->unk0C : 0x7F, D_cinematic_overlay_800AF6BE,
+                                           D_cinematic_overlay_800B1A10[e->unk10], 0);
+                        D_cinematic_overlay_800B1A30 = e->unk0C ? (u8)e->unk0C : 0x7F;
+                    }
+                }
+                break;
+            case 2:
+                e->unk08 &= 3;
+                {
+                    s32 v = D_cinematic_overlay_800B1A10[e->unk08];
+
+                    if (v != -1) {
+                        queueAudioVoiceCmd(0, D_cinematic_overlay_800AF6BE, v, 1);
+                        D_cinematic_overlay_800B1A10[e->unk08] = -1;
+                    }
+                }
+                break;
+            case 8:
+                if (e->unk0C < 15) {
+                    char *keywords[4] = { "a", "b", "a_b", "c_d" };
+                    Vec3f scale = { 1.0f, 1.0f, 1.0f };
+                    Mat4x3 m;
+
+                    if (CUE_ENTRY(e)->unk050 != NULL) {
+                        if (e->unk10 != 0) {
+                            f = (f32)e->unk10 / 10.0f;
+                        } else {
+                            f = 2.5f;
+                        }
+                        if (e->unk0C == 13) {
+                            extractOrthonormalFrameFromStruct(m, CUE_ENTRY(e)->unk088);
+                            m[3][0] = 0.0f;
+                            m[3][1] = 0.0f;
+                            m[3][2] = 0.0f;
+                            m[0][0] += m[3][0];
+                            m[0][1] += 0.1f;
+                            m[0][2] += m[3][2];
+                            dispatchCueByCategory(e->unk0C, 0xFFFF, m[0], scale, 1, f, 1.0f);
+                        } else {
+                            if (gCurrentLevel == 0x13) {
+                                scale[0] += scale[0];
+                                scale[1] += scale[1];
+                                scale[2] += scale[2];
+                            }
+                            for (i = 0; i < 8; i++) {
+                                // the caller masks the result to a byte (andi 0xFF): the original saw a u8 return type
+                                if ((u8)matchKeywordWithPriority((struct KeywordHolder **)CUE_ENTRY(e)->unk050,
+                                                                 (u8 *)keywords[i >> 1], i & 1) != 0) {
+                                    if (lookupHmtTextureByName(CUE_ENTRY(e)->unk050, (u8 *)keywords[i >> 1], i & 1,
+                                                               m[0], NULL, 0) != 0) {
+                                        m[3][0] = 0.0f;
+                                        m[3][1] = 0.0f;
+                                        m[3][2] = 0.0f;
+                                        if (CUE_ENTRY(e)->unk002 == 11) {
+                                            m[1][1] = 0.5f;
+                                            normalize_vector(m[1]);
+                                        }
+                                        dispatchCueByCategory(e->unk0C, 0xFFFF, m[0], scale, 1, f, 1.0f);
+                                    }
+                                }
+                            }
+                        }
+                        if (e->unk14 != 0) {
+                            bsearchFactor5TableByU16Key((u16)e->unk14, 0x7F, 0x40);
+                        }
+                    }
+                }
+                break;
+            case 9:
+                D_cinematic_overlay_800AF6BC = e->unk08;
+                break;
+            case 10:
+                D_cinematic_overlay_800B0B1C = 1;
+                break;
+            case 11:
+                if (e->unk10 != 0) {
+                    scheduleCutsceneActionSlot((u16)e->unk08, (f32)e->unk0C, t,
+                                               (f32)(time + e->unk10) / (file->unk0054 * file->unk0050));
+                }
+                break;
+            case 12:
+                {
+                    s32 v = D_cinematic_overlay_800B1A20[e->unk08];
+
+                    if (v != -1) {
+                        stopVoiceByHandleLocked(v);
+                        D_cinematic_overlay_800B1A20[e->unk08] = -1;
+                    }
+                }
+                break;
+            case 13:
+                CUE_ENTRY(e)->unk068 = (f32)e->unk0C / 10.0f;
+                break;
+            case 14:
+                playSimpleAudioCmd((u8)e->unk08, (u16)e->unk0C, 0xFD);
+                break;
+            case 15:
+                spawnCutsceneDebrisField(e);
+                break;
+            case 16:
+                spawnNpcBurstAlongSegment((u8)e->unk08, (u8)e->unk0C, NULL, NULL);
+                break;
+            case 17:
+                setGridLayerScrollBounds((f32)e->unk08, (f32)e->unk0C);
+                break;
+            case 19:
+                D_cinematic_overlay_800B0B22 = (u16)e->unk08;
+                break;
+            case 20:
+                destroyAllNpcsInSlotChain(3);
+                break;
+            case 21:
+                D_cinematic_overlay_800B0B24 = (u16)e->unk08;
+                break;
+            case 22:
+                D_cinematic_overlay_800B0B14 = e->unk08 != 0;
+                break;
+        }
+        if (++D_cinematic_overlay_800B0B20 == file->unk0058_active_count) {
+            break;
+        }
+    }
+    return ret;
+}
+#endif
 
 struct cuts_0058_flags {
     u32 sub_type; /* 0x00 */
