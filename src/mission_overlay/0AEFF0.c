@@ -403,7 +403,324 @@ void playCutsceneObjectImpactSound(struct inner_player_struct *arg0) {
     }
 }
 
+/* sampleTerrainSurfaceAtWorldXz output: 10 floats, the surface normal at +0xC */
+struct TerrainSample {
+    f32 unk00[3];
+    struct Struct3f normal; /* 0x0C */
+    f32 unk18[4];
+};
+
+/* inner_player_struct 0x1A4: two smoothed ground normals (u32 unk1A4[6] in player.h) */
+struct PlayerNormalView {
+    u8 pad000[0x1A4];
+    struct Struct3f n[2];
+};
+
+struct CutsceneCamSlot {
+    u16 unk0;
+    u16 unk2;
+    u16 unk4;
+};
+
+extern struct CutsceneCamSlot *D_main_bss_80138D1C;
+extern f32 D_mission_overlay_8010B7A4;
+extern f32 D_mission_overlay_8010BC6C;
+extern f32 D_mission_overlay_8010BC70;
+f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
+f32 sampleTerrainSurfaceAtWorldXz(f32, f32, void *, f32 *);
+/* the callers saw a u16 first parameter (lhu); defined with s16 in main/738F0.c */
+void spawnGatedDistanceEffectPair(u16, void *, f32, f32, f32, f32, f32, s32, f32);
+f32 sinf(f32);
+f32 cosf(f32);
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", tickCutsceneObject);
+
+#if 0
+// NON_MATCHING: score 4 - only the 0.4f default (a, $f20) is scheduled before the posX/posZ argument loads of wrapAngleToCyclicRange instead of after; a/b order, thresh placement, split h, arg locals, inline, do-while(0) and a permuter run did not fix it
+void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32 *arg3, f32 *arg4, u8 *arg5,
+                        u8 *arg6) {
+    struct TerrainSample ground[2];
+    f32 ang[4];
+    struct Struct3f tmp;
+    f32 p[3];
+    f32 axis[3];
+    f32 q[4];
+    u8 buf[12];
+    f32 a;
+    f32 b;
+    f32 thresh;
+    f32 h;
+    f32 s;
+    f32 depth;
+    f32 lo;
+    f32 hi;
+    f32 lim;
+    f32 cur;
+    f32 d;
+    f32 f;
+    f32 t;
+    u32 i;
+
+    rs_memset(buf, 0, 0xC);
+    if (arg0->unk24C != 0 && D_mission_overlay_8010CA20 == 0 &&
+        (((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 1)) {
+        updateActive3DAudioSource((struct Unk3DAudioSource *)&arg0->unk208, (struct Unk3DVec *)&arg0->posX,
+                                  (struct Unk3DVec *)&arg0->unk010, 0x7D);
+    }
+    a = 0.4f;
+    b = 0.7f;
+    h = wrapAngleToCyclicRange(arg0->posX, arg0->posZ, D_main_bss_80138058, 0) - arg0->posY;
+    thresh = 0.2f;
+    switch (arg0->unk0B4) {
+        case 0:
+        case 1:
+            break;
+        case 2:
+            a = 0.2f;
+            break;
+        case 3:
+            thresh = 0.3f;
+            break;
+        case 4:
+            thresh = 0.25f;
+            a = -0.2f;
+            b = 0.2f;
+            if (h < thresh) {
+                if (D_main_bss_80138D1C->unk4 != 3) {
+                    spawnGatedDistanceEffectPair(arg0->unk0B6, &arg0->posX, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
+                }
+                playCutsceneObjectImpactSound(arg0);
+            } else if (arg0->unk24C != 0) {
+                arg0->unk24C = 0;
+                factor5RemoveListNode(&arg0->unk208);
+            }
+            thresh = -10.0f;
+            break;
+        case 5:
+            thresh = 0.4f;
+            a = 1.0f;
+            b = 1.8f;
+            break;
+        case 6:
+            a = 0.2f;
+            b = 0.5f;
+            break;
+        case 7:
+            a = 0.5f;
+            thresh = 0.4f;
+            b = 1.0f;
+            break;
+        case 8:
+            a = b = 0.2f;
+            break;
+    }
+    if (h < thresh) {
+        if (D_main_bss_80138D1C->unk4 != 3) {
+            spawnGatedDistanceEffectPair(arg0->unk0B6, &arg0->posX, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
+        }
+        playCutsceneObjectImpactSound(arg0);
+    } else if (arg0->unk24C != 0) {
+        arg0->unk24C = 0;
+        factor5RemoveListNode(&arg0->unk208);
+    }
+    switch (arg0->unk0B4) {
+        case 3:
+        case 4:
+            f = arg0->unk0CC[7] * dt;
+            p[0] = arg0->posX + arg0->unk010 * f;
+            p[1] = arg0->posY + arg0->unk014 * f;
+            p[2] = arg0->posZ + arg0->unk018 * f;
+            depth = -sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[0]);
+            lo = arg0->unk0CC[15] + depth;
+            hi = -D_mission_overlay_8010B7A4;
+            lim = -D_mission_overlay_8010B7A0;
+            if (lo > lim) {
+                lo = lim;
+            }
+            arg0->unk0CC[13] = -arg0->posY;
+            f = arg0->unk0CC[7] * dt * 10.0f;
+            p[0] = arg0->posX + arg0->unk010 * f;
+            p[1] = arg0->posY + arg0->unk014 * f;
+            p[2] = arg0->posZ + arg0->unk018 * f;
+            sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[1]);
+            break;
+        default:
+            arg0->unk0CC[13] = -arg0->posY;
+            hi = -D_mission_overlay_8010B7A4;
+            lo = -D_mission_overlay_8010B7A0;
+            break;
+    }
+    d = lo - 2.5f;
+    cur = arg0->unk0CC[13];
+    if (d <= cur) {
+        if (cur < lo) {
+            f = 1.0f - (cur - d) / 2.5f;
+        } else {
+            f = 0.0f;
+        }
+        if (arg0->unk014 < 0.0f && 0.0f < arg0->unk0CC[7]) {
+            tmp = *(struct Struct3f *)&arg0->unk010;
+            arg0->unk014 *= f;
+            normalize_vector(&arg0->unk010);
+            vec3Cross(axis, (f32 *)&tmp, &arg0->unk010);
+            quatFromAxisAngleSafe(q, axis, constMinusSinfApprox(vec3Dot((f32 *)&tmp, &arg0->unk010)) * 57.295776f);
+            rotateVec3ByQuat(q, (f32 *)&tmp, &arg0->unk010);
+            tmp = *(struct Struct3f *)&arg0->unk01C;
+            rotateVec3ByQuat(q, (f32 *)&tmp, &arg0->unk01C);
+            *arg2 *= f;
+            if (arg0->unk0CC[4] < 0.0f) {
+                arg0->unk0CC[4] *= f;
+            }
+        }
+        if (f == 0.0f) {
+            arg0->posY += (arg0->unk0CC[13] - lo) * 0.5f;
+        }
+    } else if (arg0->unk0B4 == 3 || arg0->unk0B4 == 4) {
+        f32 top;
+        f32 bottom;
+
+        depth = -depth - arg0->posY;
+        if (arg0->unk0B4 == 4) {
+            top = 0.5f;
+            bottom = 0.25f;
+        } else {
+            top = 0.7f;
+            bottom = 0.35f;
+        }
+        if (depth <= top) {
+            if (bottom < depth) {
+                f = (top - depth) / (top - bottom);
+            } else {
+                f = 1.0f;
+            }
+            if (arg0->unk1BC != 0) {
+                for (i = 0; i < 2; i++) {
+                    if (((struct PlayerNormalView *)arg0)->n[i].x < ground[i].normal.x) {
+                        ((struct PlayerNormalView *)arg0)->n[i].x += dt * 0.5f;
+                        if (ground[i].normal.x < ((struct PlayerNormalView *)arg0)->n[i].x) {
+                            ((struct PlayerNormalView *)arg0)->n[i].x = ground[i].normal.x;
+                        }
+                    } else if (ground[i].normal.x < ((struct PlayerNormalView *)arg0)->n[i].x) {
+                        ((struct PlayerNormalView *)arg0)->n[i].x -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)arg0)->n[i].x < ground[i].normal.x) {
+                            ((struct PlayerNormalView *)arg0)->n[i].x = ground[i].normal.x;
+                        }
+                    }
+                    if (((struct PlayerNormalView *)arg0)->n[i].y < ground[i].normal.y) {
+                        ((struct PlayerNormalView *)arg0)->n[i].y += dt * 0.5f;
+                        if (ground[i].normal.y < ((struct PlayerNormalView *)arg0)->n[i].y) {
+                            ((struct PlayerNormalView *)arg0)->n[i].y = ground[i].normal.y;
+                        }
+                    } else if (ground[i].normal.y < ((struct PlayerNormalView *)arg0)->n[i].y) {
+                        ((struct PlayerNormalView *)arg0)->n[i].y -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)arg0)->n[i].y < ground[i].normal.y) {
+                            ((struct PlayerNormalView *)arg0)->n[i].y = ground[i].normal.y;
+                        }
+                    }
+                    if (((struct PlayerNormalView *)arg0)->n[i].z < ground[i].normal.z) {
+                        ((struct PlayerNormalView *)arg0)->n[i].z += dt * 0.5f;
+                        if (ground[i].normal.z < ((struct PlayerNormalView *)arg0)->n[i].z) {
+                            ((struct PlayerNormalView *)arg0)->n[i].z = ground[i].normal.z;
+                        }
+                    } else if (ground[i].normal.z < ((struct PlayerNormalView *)arg0)->n[i].z) {
+                        ((struct PlayerNormalView *)arg0)->n[i].z -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)arg0)->n[i].z < ground[i].normal.z) {
+                            ((struct PlayerNormalView *)arg0)->n[i].z = ground[i].normal.z;
+                        }
+                    }
+                    normalize_vector((f32 *)&((struct PlayerNormalView *)arg0)->n[i]);
+                }
+            } else {
+                ((struct Struct3f *)arg0->unk1A4)[0] = ground[0].normal;
+                ((struct Struct3f *)arg0->unk1A4)[1] = ground[1].normal;
+                arg0->unk1BC = 1;
+            }
+            tmp.x = sinf(*arg3 * -0.017453292f);
+            tmp.y = 0.0f;
+            tmp.z = cosf(*arg3 * -0.017453292f);
+            ang[0] = -sinfApprox(vec3Dot((f32 *)arg0->unk1A4, (f32 *)&tmp)) * 57.295776f;
+            ang[1] = -sinfApprox(vec3Dot((f32 *)&arg0->unk1A4[3], (f32 *)&tmp)) * 57.295776f;
+            t = tmp.z;
+            tmp.z = -tmp.x;
+            tmp.x = t;
+            ang[2] = -sinfApprox(vec3Dot((f32 *)arg0->unk1A4, (f32 *)&tmp)) * 57.295776f;
+            ang[3] = -sinfApprox(vec3Dot((f32 *)&arg0->unk1A4[3], (f32 *)&tmp)) * 57.295776f;
+            ang[0] = ang[0] * 0.6f + ang[1] * 0.4f;
+            ang[2] = -(ang[2] * 0.6f + ang[3] * 0.4f);
+            if (0.0f < arg0->unk0CC[4]) {
+                arg0->unk0CC[4] = 0.0f;
+            }
+            if (D_mission_overlay_8010BDD8[0][1] < -0.2f) {
+                D_mission_overlay_8010BC6C = 0.0f;
+            } else {
+                if (D_mission_overlay_8010BC6C != f) {
+                    if (D_mission_overlay_8010BC6C < f) {
+                        D_mission_overlay_8010BC6C += dt * 1.25f;
+                        if (f < D_mission_overlay_8010BC6C) {
+                            D_mission_overlay_8010BC6C = f;
+                        }
+                    } else {
+                        D_mission_overlay_8010BC6C -= dt * 1.25f;
+                        if (D_mission_overlay_8010BC6C < f) {
+                            D_mission_overlay_8010BC6C = f;
+                        }
+                    }
+                }
+                *arg5 = 0;
+                *arg2 = (1.0f - D_mission_overlay_8010BC6C) * *arg2 + ang[0] * D_mission_overlay_8010BC6C;
+            }
+            if (fabsfAsm(D_mission_overlay_8010BDD8[0][0]) > 0.2f) {
+                D_mission_overlay_8010BC70 = 0.0f;
+            } else {
+                if (D_mission_overlay_8010BC70 != f) {
+                    if (D_mission_overlay_8010BC70 < f) {
+                        D_mission_overlay_8010BC70 += dt;
+                        if (f < D_mission_overlay_8010BC70) {
+                            D_mission_overlay_8010BC70 = f;
+                        }
+                    } else {
+                        D_mission_overlay_8010BC70 -= dt;
+                        if (D_mission_overlay_8010BC70 < f) {
+                            D_mission_overlay_8010BC70 = f;
+                        }
+                    }
+                }
+                *arg6 = 0;
+                *arg4 = (1.0f - D_mission_overlay_8010BC70) * *arg4 + ang[2] * D_mission_overlay_8010BC70;
+            }
+            if (f == 1.0f) {
+                arg0->posY -= (bottom - depth) * 0.5f;
+            }
+        }
+    } else if (cur < hi - 2.5f) {
+        if (cur < hi) {
+            f = 1.0f - (hi - cur) / 2.5f;
+        } else {
+            f = 0.0f;
+        }
+        if (0.0f < arg0->unk014 && 0.0f < arg0->unk0CC[7]) {
+            tmp = *(struct Struct3f *)&arg0->unk010;
+            arg0->unk014 *= f;
+            normalize_vector(&arg0->unk010);
+            vec3Cross(axis, (f32 *)&tmp, &arg0->unk010);
+            quatFromAxisAngleSafe(q, axis, constMinusSinfApprox(vec3Dot((f32 *)&tmp, &arg0->unk010)) * 57.295776f);
+            rotateVec3ByQuat(q, (f32 *)&tmp, &arg0->unk010);
+            tmp = *(struct Struct3f *)&arg0->unk01C;
+            rotateVec3ByQuat(q, (f32 *)&tmp, &arg0->unk01C);
+            *arg2 *= f;
+            if (0.0f < arg0->unk0CC[4]) {
+                arg0->unk0CC[4] *= f;
+            }
+        }
+        if (f == 0.0f) {
+            arg0->posY -= (arg0->unk0CC[13] - hi) * 0.5f;
+        }
+    }
+    gPlayers[arg0->unk0B8].inner.unk250.m[3][0] = arg0->posX;
+    gPlayers[arg0->unk0B8].inner.unk250.m[3][1] = arg0->posY;
+    gPlayers[arg0->unk0B8].inner.unk250.m[3][2] = arg0->posZ;
+}
+#endif
 
 struct SceneObjectEntry {
     u16 type;          /* 0x00 */
@@ -956,24 +1273,20 @@ static inline u8 playSpeechClipOncePerLevelInline(u32 arg0, u16 arg1) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", tickCinematicObjectStateMachine);
-
-#if 0
-// NON_MATCHING: score 2 - only the incoming mtc1 a1,f6 is scheduled after move s1,a0 instead of before addiu sp; decl/statement order and a permuter run did not help
-s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) {
-    f32 hp;
-    f32 newHp;
-    u8 shielded;
-
-    hp = arg0->currentHealth;
-    shielded = 0;
+static inline u8 isShieldActiveInline(struct inner_player_struct *arg0) {
     if (arg0->advancedShieldTimer > 0.0f) {
-        shielded = 1;
         if (arg0->advancedShieldTimer == 1.0f) {
             arg0->advancedShieldTimer -= 0.01f;
         }
+        return 1;
     }
-    newHp = hp - (shielded ? 0.0f : arg1);
+    return 0;
+}
+
+s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) {
+    f32 newHp;
+
+    newHp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : arg1);
     arg0->currentHealth = newHp;
     if (newHp <= 0.0f) {
         spawnNpcDestructionDebris(arg0);
@@ -1025,7 +1338,6 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
 end:
     return 0;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", updatePlayerCraftPhysics);
 
@@ -1037,8 +1349,6 @@ void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
 }
 
 extern u32 D_main_bss_80130B18;
-extern s32 D_mission_overlay_8010BC6C;
-extern s32 D_mission_overlay_8010BC70;
 
 void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
     f32 shield;

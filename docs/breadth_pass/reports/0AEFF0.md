@@ -148,3 +148,40 @@ Not changed (C before 9543262): in `tryPlaySpatialSoundWithGates`, `scale` is un
   (`playerXwingInit` ... `playerNabooStarfighterInit`, `playerAtStInit` = 0), all in 0-8, and the switch covers
   0-8. The target has no default (an out-of-range id would use the stale `$f20`); adding `default:` moves the
   jump-table branch target (score 1). Left as is with a comment.
+
+## Depth pass (giants wave): tickCutsceneObject, tickCinematicObjectStateMachine
+
+### tickCinematicObjectStateMachine (514): MATCH
+The score-2 draft (incoming `mtc1 a1,$f6` scheduled after `move s1,a0`) matched once the shield test became a
+`static inline u8 isShieldActiveInline(arg0)` (the build-check fork's `tcInv`) used as
+`newHp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : arg1);`. With the test as an inline the incoming
+`mtc1 a1` lands before `addiu sp` as in the target. The rest of the earlier draft (gotos for the crossjumped tails,
+`playSpeechClipOncePerLevelInline`) is unchanged.
+
+### tickCutsceneObject (810, no earlier draft, fork has INCLUDE_ASM): new draft, score 4
+Signature from the caller in updatePlayerCraftPhysics: `(player, f32 dt, f32 *a2, f32 *a3, f32 *a4, u8 *a5, u8 *a6)`.
+What decided the structure (first compile 224 -> 4):
+- The first switch needs `case 0: case 1: break;` (jump table starts at 0, not 2).
+- The second `switch (unk0B4) { case 3: case 4: ... default: ... }` is a real switch (signed `>4`, `<3` tests); the
+  later `unk0B4 == 3 || unk0B4 == 4` is fold's `(u32)(x - 3) < 2` range check.
+- The ground-normal smoothing loop: `u32 i` (biv elimination gives `sltu`), the normals read through a cast view
+  `((struct PlayerNormalView *)arg0)->n[i]` (0x1A4 stays a displacement), `ground[i].normal` indexed directly (a
+  `g = &ground[i]` pointer is not strength-reduced), no local copy of the view pointer (that costs a saved reg).
+- `f` (the fade factor, $f22) is reused for the look-ahead scale `unk0CC[7] * dt`; `unk0CC[13] = -posY` must come
+  before the second look-ahead (a store through arg0 after p[0] kills CSE of p[0] and reloads it).
+- In the sinf/cosf heading block the swap is `t = tmp.z; tmp.z = -tmp.x; tmp.x = t;`.
+- `57.295776f` (0x42652EE0), not `57.29578f` (0x42652EE1, used elsewhere in the file).
+- spawnGatedDistanceEffectPair is called with a `lhu` first argument: local prototype with `u16` (defined `s16` in
+  main/738F0.c; no header declares it). D_main_bss_80138D1C is a local extern (pointer to a slot whose u16 at +4 is
+  compared to 3). D_mission_overlay_8010BC6C/8010BC70 are f32 (the old local `extern s32` in front of
+  initPlayerCraftMovementMode was removed; that function still matches with the float stores).
+Left: the 0.4f default (`a`, $f20) is scheduled before the `posX`/`posZ` argument loads of wrapAngleToCyclicRange
+instead of after them (0.7f is already after). sched1 picks it by "potential hazard"; tried: a/b order (5),
+a/b after the memset (8), thresh before the call (64), `h` split in two statements, arguments through locals,
+declaration order, an inline for the ground height, `do {} while (0)` around the call (48). One permuter run.
+One 900 s permuter run (2 threads) found nothing better than base. The draft sits under the INCLUDE_ASM; its helper
+structs, externs and prototypes stay outside the `#if 0` (initPlayerCraftMovementMode now uses the f32 externs).
+When enabling it no INCLUDE_RODATA line has to go: the function's rodata is inside its `.s`.
+
+Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics, fake_func), OBJECT MATCH.
+Nothing needed outside this file.
