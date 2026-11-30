@@ -74,11 +74,6 @@ static inline void releaseSongEvents(struct D_main_bss_80149A00_type *song) {
     }
 }
 
-struct SongBank {
-    u8 *tbl;      /* 0x00 */
-    u8 map[0x80]; /* 0x04 */
-}; // size 0x84, two of them at song+0x4
-
 struct SongFaderPair {
     u8 ch;
     u8 val;
@@ -122,19 +117,19 @@ static inline void songProgramChangeS(struct D_main_bss_80149A00_type *song, u8 
     if (ch != 9) {
         u8 *ent;
 
-        prog = ((struct SongBank *) song->unk004)[0].map[prog];
+        prog = song->banks[0].map[prog];
         if (prog != 0xFF) {
-            ((u32 *) &song->unkE78[2])[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[0].tbl),
+            song->channelProgram[ch] =
+                (ent = (u8 *) ((prog * 8) + (u32) song->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = ((struct SongBank *) song->unk004)[1].map[prog];
+        prog = song->banks[1].map[prog];
         if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) song->unk004)[1].tbl);
-            ((u32 *) &song->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+            ent = (u8 *) ((prog * 8) + (u32) song->banks[1].tbl);
+            song->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
@@ -189,12 +184,12 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
         goto fail;
     }
     song = &D_main_bss_80149A00[slot];
-    ((struct SongBank *) song->unk004)[0].tbl = tbl0;
+    song->banks[0].tbl = tbl0;
     *(u8 *) &song->unkEF0[1] = 0;
-    ((struct SongBank *) song->unk004)[1].tbl = tbl1;
+    song->banks[1].tbl = tbl1;
     song->SNG_file = file;
-    initSongBank(((struct SongBank *) song->unk004)[0].map, ((struct SongBank *) song->unk004)[0].tbl);
-    initSongBank(((struct SongBank *) song->unk004)[1].map, ((struct SongBank *) song->unk004)[1].tbl);
+    initSongBank(song->banks[0].map, song->banks[0].tbl);
+    initSongBank(song->banks[1].map, song->banks[1].tbl);
     song->unkEC4 = slot + 0x17;
     for (i = 0; i < 0x40; i++) {
         song->unk528[i] = song->unkEC4;
@@ -262,10 +257,10 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
     }
     handle = -1;
     for (i = 0xF; i >= 0; i--) {
-        ((u32 *) &song->unkE78[2])[i] = handle;
+        song->channelProgram[i] = handle;
     }
-    tbl = ((struct SongBank *) song->unk004)[0].tbl;
-    map = ((struct SongBank *) song->unk004)[0].map;
+    tbl = song->banks[0].tbl;
+    map = song->banks[0].map;
     for (k = 0; k < 2; k++) {
         for (i = 0; i < 0x80; i++) {
             u8 idx;
@@ -275,12 +270,12 @@ s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file
             if (idx != 0xFF) {
                 ent = (u8 *) ((idx * 8) + (u32) tbl);
                 if (ent[4] != 0xFF) {
-                    ((u32 *) &song->unkE78[2])[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                    song->channelProgram[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
                 }
             }
         }
-        tbl = ((struct SongBank *) song->unk004)[1].tbl;
-        map = ((struct SongBank *) song->unk004)[1].map;
+        tbl = song->banks[1].tbl;
+        map = song->banks[1].map;
     }
     if (chan != NULL) {
         for (i = 0; i < 0x10; i++) {
@@ -337,19 +332,19 @@ static inline void songProgramChange(u8 prog, s32 ch) {
     if (ch != 9) {
         u8 *ent;
 
-        prog = ((struct SongBank *) D_main_bss_801529C0->unk004)[0].map[prog];
+        prog = D_main_bss_801529C0->banks[0].map[prog];
         if (prog != 0xFF) {
-            ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+            D_main_bss_801529C0->channelProgram[ch] =
+                (ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = ((struct SongBank *) D_main_bss_801529C0->unk004)[1].map[prog];
+        prog = D_main_bss_801529C0->banks[1].map[prog];
         if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[1].tbl);
-            ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+            ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
+            D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
@@ -400,7 +395,7 @@ s32 stepActiveSongTracks(void) {
                 } else {
                     chan = D_main_bss_801529C0->unk568[i].unk23;
                     if (D_main_bss_801529C0->unk110[chan / 32] & (1 << (chan & 0x1F))) {
-                        voice = ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch];
+                        voice = D_main_bss_801529C0->channelProgram[ch];
                         if (voice != -1) {
                             a += (s8) D_main_bss_801529C0->unk568[i].unk22;
                             a = (a < 0x80) ? ((a < 0) ? 0 : a) : 0x7F;
@@ -666,21 +661,21 @@ s32 advanceSongRegion(void) {
                             u8 idx;
                             u8 *ent;
 
-                            idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[0].map[ev->unk4];
+                            idx = D_main_bss_801529C0->banks[0].map[ev->unk4];
                             if (idx != 0xFF) {
                                 // ent is assigned inside the store so that the store address is computed first (needed to match)
-                                ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] =
-                                    (ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[0].tbl),
+                                D_main_bss_801529C0->channelProgram[ch] =
+                                    (ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
                                      (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
                             }
                         } else {
                             u8 idx;
                             u8 *ent;
 
-                            idx = ((struct SongBank *) D_main_bss_801529C0->unk004)[1].map[ev->unk4];
+                            idx = D_main_bss_801529C0->banks[1].map[ev->unk4];
                             if (idx != 0xFF) {
-                                ent = (u8 *) ((idx * 8) + (u32) ((struct SongBank *) D_main_bss_801529C0->unk004)[1].tbl);
-                                ((u32 *) &D_main_bss_801529C0->unkE78[2])[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                                ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
+                                D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
                             }
                         }
                     }
