@@ -2894,12 +2894,6 @@ void loadMenuSceneModelAndMaterials(void **);
 void animateMenuSceneTransform(void **, f32, f32, f32);
 void setMenuObjectColorPreset(s32, u8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6EB8);
-
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuRandomBackdropScreen);
-
-#if 0
-// NON_MATCHING: score 1 - code identical; only the target's unpaired %lo at rom 0x126E24 (lw a2,-0xF90(s1), D_menu_overlay_800CF070) differs; enable after a reloc_addrs.txt entry, and delete the D_menu_overlay_800A6EB8 INCLUDE_RODATA line
 void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u8 arg3) {
     char buf[16];
     s32 tracks[4] = { 0x35, 0x36, 0x36, 0x37 };
@@ -2942,7 +2936,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
     kind = postLevelStatScreen(arg1, arg2, arg3);
     setMenuObjectColorPreset((s32)D_menu_overlay_800CF0FC, kind);
     createMenuTextLabels(kind == 0);
-    ((void (*)(f32, f32))setMenuAnimGroupFrame)(scene, scene);
+    setMenuAnimGroupFrame(scene, scene);
     D_menu_overlay_800CF070 = playSongById(0x1D, tracks[arg3], (struct SNG_file_header *)findAudioChannelById(tracks[arg3]), 0);
     D_menu_overlay_800CF074 = scene;
     for (;;) {
@@ -2975,7 +2969,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
             if (frame > 1.0f) {
                 frame = 1.0f;
             }
-            ((void (*)(f32, f32))setMenuAnimGroupFrame)(frame, dt);
+            setMenuAnimGroupFrame(frame, dt);
             D_menu_overlay_800CFE34->rgba.a = (1.0f - frame) * 255.0f;
             if (frame == 1.0f) {
                 setLookupEntryField5ByKey(D_menu_overlay_800CF078, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 0);
@@ -2996,7 +2990,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
                 state = 5;
                 beginSceneRenderFrame(8);
             }
-            ((void (*)(f32, f32))setMenuAnimGroupFrame)(frame, dt);
+            setMenuAnimGroupFrame(frame, dt);
             break;
         case 5:
             zoom += dt * 0.5f;
@@ -3071,7 +3065,6 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
     while (!anyAudioSlotActive()) {
     }
 }
-#endif
 
 extern struct UnkHelmetMatInner *D_menu_overlay_800CFE20[];
 extern u16 D_menu_overlay_800CFA6C;
@@ -4747,7 +4740,7 @@ void updateUiSpriteScrollAndAlpha(struct some_ui_list_root *arg0, f32 arg1, f32 
     layoutHudSpriteScreenRect(arg0, arg0, (void *)(D_menu_overlay_800CFA68 + 0x60), 0.0f);
 }
 
-void setMenuAnimGroupFrame(f32 arg0) {
+void setMenuAnimGroupFrame(f32 arg0, f32 dt) { // callers pass the frame step too; it is unused
     u8 var_s0;
     u8 var_s1;
 
