@@ -652,7 +652,6 @@ struct NamedEmitterCtx_7CEA0 {
 extern u8 D_main_bss_80130B39;
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 void transformVec3ByMat34(void *, f32 *, f32 *);
-u16 spawnInheritedNpcVariantB(u16, void *);
 int sprintf(char *, const char *, ...);
 struct VortexSelf_7CEA0;
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);

@@ -901,7 +901,6 @@ void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
-u16 spawnInheritedNpcVariantC(u16, char *, f32 *);
 void spawnNpcWithRandomRotation(f32 *);
 u16 spawnHeavyMechSubEffect(struct AtAtHeavyMechTmpl *, struct D_80130BB8_type *, char *);
 

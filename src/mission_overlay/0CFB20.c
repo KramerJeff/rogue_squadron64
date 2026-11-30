@@ -673,7 +673,6 @@ void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-u16 spawnInheritedNpcVariantA(u16, f32 *);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 void npcInitFromTemplate(struct AtStOwner *arg0);
 
