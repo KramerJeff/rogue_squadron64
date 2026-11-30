@@ -751,7 +751,305 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
     return ret;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FCA20", updatePlayerHudFrame);
+/* The per-player vehicle slots (stride 0x144, see initPlayerVehicleStateTables). */
+struct HudVehicleSlotState {
+    /* 0x00 */ u8 pad00[4];
+    /* 0x04 */ u16 mode;
+    /* 0x06 */ u8 pad06[0x22];
+    /* 0x28 */ Mat4x3 mtx;
+};
+
+struct HudVehicleSlot {
+    /* 0x000 */ u8 active;
+    /* 0x001 */ u8 pad001[3];
+    /* 0x004 */ struct HudVehicleSlotState *state;
+    /* 0x008 */ u8 pad008[0x13C];
+};
+
+extern struct HudVehicleSlot D_main_bss_80138D18[];
+
+/* The view a HUD frame is drawn into: screen size, field of view, view matrix and the ui_element draw list. */
+struct HudCam {
+    /* 0x00 */ u8 pad00[8];
+    /* 0x08 */ struct ui_element *tail;
+    /* 0x0C */ u8 pad0C[4];
+    /* 0x10 */ s32 width;
+    /* 0x14 */ s32 height;
+    /* 0x18 */ u8 pad18[8];
+    /* 0x20 */ f32 fov;
+    /* 0x24 */ f32 nearZ;
+    /* 0x28 */ f32 farZ;
+    /* 0x2C */ Mat4x3 mtx;
+};
+
+struct HudByte2 {
+    u8 x, y;
+};
+
+struct HudFloat2 {
+    f32 x, y;
+};
+
+extern struct HudByte2 D_mission_overlay_8010B3F0[];
+extern struct HudFloat2 D_mission_overlay_8010B3FC[];
+u8 isCameraTransitionIdle(void);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+f32 cosf(f32);
+f32 sinf(f32);
+
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+static inline void setCrosshairRingColor(struct rgba *c, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha) {
+    if (on) {
+        if (bomb) {
+            c->r = 0;
+            c->g = 0xFF;
+            c->b = 0;
+            c->a = (1.0f - fade / 200.0f) * 100.0f;
+        } else if (seeker) {
+            c->r = 0;
+            c->g = 0xFF;
+            c->b = 0;
+            c->a = (1.0f - fade / 190.0f) * 100.0f;
+        } else {
+            c->r = 0;
+            c->g = 0xFF;
+            c->b = 0;
+            c->a = 100;
+        }
+    }
+    c->a = c->a * alpha;
+}
+
+/* Positions the crosshair rings (and the seeker lock and bomb markers) of HUD instance idx in the view *cam. */
+void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
+    f32 pts[3][3]; /* only two points are used; three set the frame layout (v at sp+0x38) */
+    Vec3f v;
+    struct HudInstance *h;
+    f32 sx;
+    f32 sy;
+    f32 f;
+    f32 s;
+    f32 ys;
+    f32 *m;
+    u32 i;
+    u8 seeker;
+    u8 bomb;
+
+    if (D_mission_overlay_8010CA1C & 0x100) {
+        return;
+    }
+    h = (struct HudInstance *)&D_mission_overlay_8010CA30[idx];
+    if (h->crosshairOnOff && getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER && !isCameraTransitionIdle()) {
+        return;
+    }
+    sx = (f32)(*cam)->width / 320.0f;
+    sy = (f32)(*cam)->height / 240.0f;
+    if (h->crosshairOnOff || ((h->secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES ||
+                               h->secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS) &&
+                              h->secondaryWeaponState != 0)) {
+        if (getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER) {
+            v[0] = aim[6] * 0.35f;
+            v[1] = aim[7] * 0.35f;
+            v[2] = aim[8] * 0.35f;
+        } else if (getPlayerVehicleId(0) == CRAFT_T16) {
+            v[0] = aim[6] * 0.7f;
+            v[1] = aim[7] * 0.7f;
+            v[2] = aim[8] * 0.7f;
+        } else {
+            v[0] = v[1] = v[2] = 0.0f;
+        }
+        if (D_main_bss_80138D18[0].state->mode != 3) {
+            pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
+            pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
+            pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
+            pts[1][0] = aim[0] + v[0] + aim[3] * 6.0f;
+            pts[1][1] = aim[1] + v[1] + aim[4] * 6.0f;
+            pts[1][2] = aim[2] + v[2] + aim[5] * 6.0f;
+        } else {
+            for (i = 0; i < 1; i++) {
+                if (D_main_bss_80138D18[i].active) {
+                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    break;
+                }
+            }
+            if (getPlayerVehicleId(0) != CRAFT_SNOWSPEEDER) {
+                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
+                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f;
+                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+            } else {
+                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
+                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f + 0.2f;
+                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+            }
+        }
+        f = (*cam)->fov * 0.008726646f;
+        f = cosf(f) / sinf(f);
+        for (i = 0; i < 2; i++) {
+            transformVec3ByMat34((*cam)->mtx, pts[i], v);
+            pts[i][0] = v[0] * f / v[2] * 0.75f;
+            pts[i][1] = v[1] * f / v[2];
+            pts[i][2] = v[2];
+        }
+        h->elements[0].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 16.0f;
+        h->elements[0].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 16.0f;
+        h->elements[0].width_scale = (f32)(*cam)->width * 0.003125f;
+        h->elements[0].height_scale = (f32)(*cam)->height * 0.004166667f;
+        seeker = h->secondaryWeaponState != 0;
+        bomb = 0;
+        if (h->secondaryWeapon == SECONDARY_WEAPON_BOMBS) {
+            bomb = seeker;
+        }
+        setCrosshairRingColor(&h->elements[0].rgba, h->crosshairOnOff, bomb, seeker, h->fade, h->alpha_scaling);
+        h->elements[0].prev = (*cam)->tail;
+        if (h->elements[0].prev != NULL) {
+            (*cam)->tail->next = &h->elements[0];
+        }
+        h->elements[0].next = NULL;
+        (*cam)->tail = &h->elements[0];
+        h->elements[1].xpos = (f32)((*cam)->width / 2) * pts[1][0] - sx * 8.0f;
+        h->elements[1].ypos = (f32)((*cam)->height / 2) * pts[1][1] - sy * 8.0f;
+        h->elements[1].width_scale = (f32)(*cam)->width * 0.003125f;
+        h->elements[1].height_scale = (f32)(*cam)->height * 0.004166667f;
+        seeker = h->secondaryWeaponState != 0;
+        bomb = 0;
+        if (h->secondaryWeapon == SECONDARY_WEAPON_BOMBS) {
+            bomb = seeker;
+        }
+        setCrosshairRingColor(&h->elements[1].rgba, h->crosshairOnOff, bomb, seeker, h->fade, h->alpha_scaling);
+        h->elements[1].prev = (*cam)->tail;
+        if (h->elements[1].prev != NULL) {
+            (*cam)->tail->next = &h->elements[1];
+        }
+        h->elements[1].next = NULL;
+        (*cam)->tail = &h->elements[1];
+    }
+    switch (h->secondaryWeapon) {
+    case SECONDARY_WEAPON_SEEKER_MISSILES:
+    case SECONDARY_WEAPON_SEEKER_TORPEDOS:
+        if (h->secondaryWeaponState == 0) {
+            break;
+        }
+        if (D_main_bss_80138D18[0].state->mode != 3) {
+            pts[0][0] = aim[0] + aim[3] * 2.0f;
+            pts[0][1] = aim[1] + aim[4] * 2.0f;
+            pts[0][2] = aim[2] + aim[5] * 2.0f;
+            pts[1][0] = aim[0] + aim[3] * 6.0f;
+            pts[1][1] = aim[1] + aim[4] * 6.0f;
+            pts[1][2] = aim[2] + aim[5] * 6.0f;
+        } else {
+            for (i = 0; i < 1; i++) {
+                if (D_main_bss_80138D18[i].active) {
+                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    break;
+                }
+            }
+            if (getPlayerVehicleId(0) != CRAFT_SNOWSPEEDER) {
+                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
+                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f;
+                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+            } else {
+                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
+                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f + 0.2f;
+                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+            }
+        }
+        f = (*cam)->fov * 0.008726646f;
+        f = cosf(f) / sinf(f);
+        for (i = 0; i < 2; i++) {
+            transformVec3ByMat34((*cam)->mtx, pts[i], v);
+            pts[i][0] = v[0] * f / v[2] * 0.75f;
+            pts[i][1] = v[1] * f / v[2];
+            pts[i][2] = v[2];
+        }
+        h->elements[8].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 16.0f;
+        h->elements[8].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 16.0f;
+        h->elements[8].width_scale = (f32)(*cam)->width * 0.003125f;
+        h->elements[8].height_scale = (f32)(*cam)->height * 0.004166667f;
+        h->elements[8].rgba.a = h->fade * h->alpha_scaling;
+        h->elements[8].prev = (*cam)->tail;
+        if (h->elements[8].prev != NULL) {
+            (*cam)->tail->next = &h->elements[8];
+        }
+        h->elements[8].next = NULL;
+        (*cam)->tail = &h->elements[8];
+        h->elements[9].xpos = (f32)((*cam)->width / 2) * pts[1][0] - sx * 8.0f;
+        h->elements[9].ypos = (f32)((*cam)->height / 2) * pts[1][1] - sy * 8.0f;
+        h->elements[9].width_scale = (f32)(*cam)->width * 0.003125f;
+        h->elements[9].height_scale = (f32)(*cam)->height * 0.004166667f;
+        h->elements[9].rgba.a = h->elements[8].rgba.a;
+        h->elements[9].prev = (*cam)->tail;
+        if (h->elements[9].prev != NULL) {
+            (*cam)->tail->next = &h->elements[9];
+        }
+        h->elements[9].next = NULL;
+        (*cam)->tail = &h->elements[9];
+        if (!h->locked || getNextSlotNpcTypeId(h->lockSlot) == 0xFFFF) {
+            break;
+        }
+        *(struct HudVec3 *)pts[0] = h->targetPos;
+        f = (*cam)->fov * 0.008726646f;
+        f = cosf(f) / sinf(f);
+        transformVec3ByMat34((*cam)->mtx, pts[0], v);
+        if (v[2] < 0.1f) {
+            goto lost;
+        }
+        pts[0][0] = v[0] * f / v[2] * 0.75f;
+        pts[0][1] = v[1] * f / v[2];
+        pts[0][2] = v[2];
+        if (fabsfAsm(pts[0][0]) > 1.1f || fabsfAsm(pts[0][1]) > 1.1f) {
+        lost:
+            destroyNpcSlotChain(h->lockSlot);
+            h->locked = 0;
+            h->target = 0xFFFF;
+            break;
+        }
+        s = f * 3.0f / pts[0][2];
+        s = (s < 1.0f) ? 1.0f : (s > 5.0f) ? 5.0f : s;
+        ys = s * (f32)(*cam)->height / 240.0f;
+        s = s * ((f32)(*cam)->width / 320.0f);
+        for (i = 0; i < 5; i++) {
+            h->elements[i + 3].xpos = (f32)((*cam)->width / 2) * pts[0][0] + D_mission_overlay_8010B3FC[i].x * s -
+                                      D_mission_overlay_8010B3F0[i].x * sx;
+            h->elements[i + 3].ypos = (f32)((*cam)->height / 2) * pts[0][1] + D_mission_overlay_8010B3FC[i].y * ys -
+                                      D_mission_overlay_8010B3F0[i].y * sy;
+            h->elements[i + 3].width_scale = (f32)(*cam)->width * 0.003125f;
+            h->elements[i + 3].height_scale = (f32)(*cam)->height * 0.004166667f;
+            h->elements[i + 3].prev = (*cam)->tail;
+            if (h->elements[i + 3].prev != NULL) {
+                (*cam)->tail->next = &h->elements[i + 3];
+            }
+            h->elements[i + 3].next = NULL;
+            (*cam)->tail = &h->elements[i + 3];
+        }
+        break;
+    case SECONDARY_WEAPON_BOMBS:
+        if (h->secondaryWeaponState == 0 || !h->hasImpact) {
+            break;
+        }
+        f = (*cam)->fov * 0.008726646f;
+        f = cosf(f) / sinf(f);
+        transformVec3ByMat34((*cam)->mtx, &h->targetPos.x, pts[0]);
+        if ((*cam)->nearZ < pts[0][2] && pts[0][2] < (*cam)->farZ) {
+            pts[0][0] = pts[0][0] * f / pts[0][2] * 0.75f;
+            pts[0][1] = pts[0][1] * f / pts[0][2];
+            if (fabsfAsm(pts[0][0]) < 1.1f && fabsfAsm(pts[0][1]) < 1.1f) {
+                h->elements[2].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 10.0f;
+                h->elements[2].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 10.0f;
+                h->elements[2].width_scale = (f32)(*cam)->width * 0.003125f;
+                h->elements[2].height_scale = (f32)(*cam)->height * 0.004166667f;
+                h->elements[2].rgba.a = h->fade;
+                h->elements[2].prev = (*cam)->tail;
+                if (h->elements[2].prev != NULL) {
+                    (*cam)->tail->next = &h->elements[2];
+                }
+                h->elements[2].next = NULL;
+                (*cam)->tail = &h->elements[2];
+            }
+        }
+        break;
+    }
+}
 
 void teardownHudInstancesAndUnbindNpcs(void) {
     struct factor5_list_node *var_s1_2;
@@ -788,19 +1086,6 @@ struct HudCueArgs {
     /* 0x15 */ u8 pad15[0xB];
 };
 
-/* The per-player vehicle slots (stride 0x144, see initPlayerVehicleStateTables); only the mode at +4 is read. */
-struct HudVehicleSlotState {
-    /* 0x00 */ u8 pad00[4];
-    /* 0x04 */ u16 mode;
-};
-
-struct HudVehicleSlot {
-    /* 0x000 */ u8 pad000[4];
-    /* 0x004 */ struct HudVehicleSlotState *state;
-    /* 0x008 */ u8 pad008[0x13C];
-};
-
-extern struct HudVehicleSlot D_main_bss_80138D18[];
 extern f32 D_mission_overlay_8010B44C[];
 extern f32 D_mission_overlay_8010B454[];
 extern f32 D_mission_overlay_8010B45C[];
