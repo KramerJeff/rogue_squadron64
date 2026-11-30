@@ -37,6 +37,7 @@
 #include "menu_overlay/12CA40.h"
 #include "main/1A410.h"
 #include "main/700B0.h"
+#include "save.h"
 
 // Interim BSS externs
 extern struct some_ui_list_root *D_menu_overlay_800CF078;
@@ -1331,7 +1332,7 @@ struct MenuDashString {
 
 struct ConcertHallEntry {
     char *name;
-    s32 id;
+    char *sfx;
 };
 
 extern struct UnkMenuView gCurrentMenuData;
@@ -1803,6 +1804,10 @@ void updateMenuPerFrame(struct UnkMenuView *arg0, f32 arg1, f32 arg2, u8 arg3, u
     f32 p;
     f32 q;
     f32 v;
+    f32 w;
+    f32 y;
+    f32 d;
+    s16 x;
 
     arg0->unkA0 += arg1 + arg1;
     p = sinf(arg0->unkA0 * 3.1415927f + 3.1415927f);
@@ -2923,6 +2928,10 @@ extern struct NabooLight D_menu_overlay_800CCBF4;
 u8 handleNabooFlightInput(void **list, struct NabooT16Ctx *ctx, u8 pad, f32 fade, f32 dt, u8 inputOn, u16 craft,
                           u8 wobble) {
     f32 v;
+    f32 w;
+    f32 y;
+    f32 d;
+    s16 x;
     f32 a;
     f32 t;
     f32 k;
@@ -3183,75 +3192,234 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
     return ret & 0xFFFF;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6DC0);
+struct EliteRoguesState {
+    u8 state;  /* 0x00 */
+    s8 start;  /* 0x01 first table entry on the page (0 or 5) */
+    s8 dir;    /* 0x02 page step, 1 or -1 */
+    u8 pad03;
+    f32 timer; /* 0x04 */
+    f32 x[20]; /* 0x08 */
+    f32 y[20]; /* 0x58 */
+};
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6DCC);
+extern char D_menu_overlay_800CF260[];
+extern struct some_texture_context *D_menu_overlay_800CF114;
+extern struct rgba D_menu_overlay_800CC898;
+extern struct rgba mainMenuWhiteColor;
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", eliteRoguesMenuHandler);
+void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesState *st, u8 port, f32 dt, f32 fade) {
+    char buf[128];
+    char medals[3][48];
+    u16 xs[6] = { 0x2D, 0x5A, 0x140, 0x168, 0x190, 0 };
+    u16 ys[4] = { 0x13D, 0x165, 0x18D, 0 };
+    struct rgba col;
+    char name[4];
+    f32 level;
+    f32 t;
+    f32 u;
+    f32 off;
+    f32 v;
+    f32 w;
+    f32 y;
+    f32 d;
+    char *p;
+    char *sfx;
+    s8 i;
+    s8 j; // row counter of the name loop, reused by the bright-yellow loop
+    s8 k; // the name loop has its own counter (s4); sharing i puts it in i's register
+    s8 dir;
+    u32 rank;
+    s32 n;
+    u32 q;
+    struct ui_element_mk2 *el;
+    struct ui_element *hl;
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6DF8);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E24);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E28);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E2C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E30);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E34);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E38);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E3C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E40);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E44);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E48);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E4C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E50);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E54);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E58);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E5C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E60);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E64);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E68);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E6C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E70);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E74);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E78);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E7C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E80);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E84);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E88);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E8C);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E90);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E94);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E98);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6E9C);
+    level = 0.0f;
+    switch (st->state) {
+    case 0:
+        setPlayerSlotPointerAndFlag(0xB, xs, 5);
+        setPlayerSlotPointerAndFlag(5, xs, 5);
+        setMenuOverlayHeaderState(1, 0, 0);
+        buf[0] = 0;
+        D_menu_overlay_800CF260[0] = 0;
+        medals[2][0] = 0;
+        medals[1][0] = 0;
+        medals[0][0] = 0;
+        j = 0;
+        for (k = st->start; k < st->start + 5; k++) {
+            // rank = (bronze + 2 * silver + 4 * gold) / 4; the (u8) cast gives the target's lbu of the low byte
+            rank = (u32)(((u8)scores[k].medals.as_short & 0x1F) + ((scores[k].medals.as_short >> 5) & 0x1F) * 2 +
+                    ((scores[k].medals.as_short >> 10) & 0x1F) * 4) >> 2;
+            if (rank >= 16) {
+                rank = 15;
+            }
+            sprintf(D_menu_overlay_800CF260 + strlen(D_menu_overlay_800CF260), "\t\t%s\t\t\t\n\t\t%s",
+                    getGameOrFrontText(scores[k].current_level), getGameOrFrontText(rank + 0x92) + 1);
+            D_menu_overlay_800CF260[strlen(D_menu_overlay_800CF260) - 1] = 0;
+            sprintf(D_menu_overlay_800CF260 + strlen(D_menu_overlay_800CF260), "\n\n");
+            p = buf + strlen(buf);
+            // a call in each arm (cross-jumped into one jal); a plain id variable lets jump2 fold the arms
+            if (k == 0) {
+                sfx = getGameOrFrontText(0xBF);
+            } else if (k == 1) {
+                sfx = getGameOrFrontText(0xC0);
+            } else if (k == 2) {
+                sfx = getGameOrFrontText(0xC1);
+            } else {
+                sfx = getGameOrFrontText(0xC2);
+            }
+            sprintf(p, "%d%s\n\n\n", k + 1, sfx);
+            sprintf(medals[0] + strlen(medals[0]), "%d\n\n\n", scores[k].medals.as_bit_field.golds);
+            sprintf(medals[1] + strlen(medals[1]), "%d\n\n\n", scores[k].medals.as_bit_field.silvers);
+            sprintf(medals[2] + strlen(medals[2]), "%d\n\n\n", scores[k].medals.as_bit_field.bronzes);
+            name[0] = scores[k].name[0];
+            name[1] = scores[k].name[1];
+            name[2] = scores[k].name[2];
+            name[3] = 0;
+            setPlayerSlotAnimationFlag(5, name, j + 1, -0xB4, j * 51 - 110);
+            j++;
+        }
+        setPlayerSlotAnimationFlag(0xB, D_menu_overlay_800CF260, 1, -0xDC, -0x6E);
+        setPlayerSlotAnimationFlag(0xB, buf, 2, -0xD1, -0x66);
+        setMenuOverlayHeaderState(2, 0x200, 0);
+        for (i = 0; i < 3; i++) {
+            // the third column sits one pixel further right; `+ (i == 2)` becomes the target's set-then-overwrite
+            setPlayerSlotAnimationFlag(0xB, medals[i], i + 3, ys[i] - 0x1C5 + (i == 2), -0x66);
+        }
+        setMenuOverlayHeaderState(1, 0, 0);
+        for (j = 0; j < 5; j++) {
+            samplePlayerAnimChannel(5, j + 1, 0.71f);
+            setPlayerSlotEntryRGB(5, j + 1, &mainMenuBrightYellowColor);
+        }
+        for (i = 1; i < 6; i++) {
+            setPlayerSlotEntryRGB(0xB, i, &mainMenuGreyColor);
+            samplePlayerAnimChannel(0xB, i, 1.0f);
+        }
+        setPlayerSlotPointerAndFlag(8, ys, 7);
+        setPlayerSlotAnimationFlag(8, "\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2",
+                                   1, -0xC4, -0x5E);
+        relocateLookupEntryToNewKey(D_menu_overlay_800CF078, getPlayerSlotFieldAt34(8, 1), 0x19);
+        setPlayerSlotEntryRGB(8, 1, &mainMenuWhiteColor);
+        samplePlayerAnimChannel(8, 1, 1.0f);
+        setMenuOverlayHeaderState(2, 0x200, 0);
+        clearPlayerSlotPointerAndFlag(0xB);
+        clearPlayerSlotPointerAndFlag(8);
+        clearPlayerSlotPointerAndFlag(5);
+        for (i = 0; i < 5; i++) {
+            el = getPlayerSlotFieldAt34(0xB, i + 1);
+            st->x[i] = el->xpos;
+            st->y[i] = el->ypos;
+            el = getPlayerSlotFieldAt34(5, i + 1);
+            st->x[i + 5] = el->xpos;
+            st->y[i + 5] = el->ypos;
+            if (i < 1) {
+                el = getPlayerSlotFieldAt34(8, i + 1);
+                st->x[i + 10] = el->xpos;
+                st->y[i + 10] = el->ypos;
+            }
+        }
+        st->state = 1;
+    case 1:
+        v = st->timer + dt * 1.2717f;
+        st->timer = v;
+        if (v > 1.0f) {
+            st->timer = 1.0f;
+        }
+        level = st->timer * 254.0f;
+        if (st->timer == 1.0f) {
+            st->timer = 0.0f;
+            st->state = 2;
+        }
+        break;
+    case 2:
+        dir = 1;
+        st->timer += dt;
+        level = 254.0f;
+        if (getControllerNewButtonsPressed(port) & 0xA00A00) {
+            dir = -1;
+            st->timer = 10.0f;
+        }
+        if (getControllerNewButtonsPressed(port) & 0x500500) {
+            st->timer = 10.0f;
+        }
+        if (st->timer >= 10.0f) {
+            bsearchFactor5TableByU16Key(0x7B, 0x3C, 0x40);
+            st->dir = dir;
+            st->timer = 0.0f;
+            st->state = 3;
+        }
+        break;
+    case 3:
+        v = st->timer + dt * 1.2717f;
+        st->timer = v;
+        if (v > 1.0f) {
+            st->timer = 1.0f;
+        }
+        level = (1.0f - st->timer) * 254.0f;
+        if (st->timer == 1.0f) {
+            st->start += st->dir * 5;
+            if (st->start >= 10) {
+                st->start = 0;
+            }
+            if (st->start < 0) {
+                st->start = 5;
+            }
+            st->timer = 0.0f;
+            st->state = 0;
+        }
+        break;
+    }
+    for (i = 0; i < 8; i++) {
+        setLookupEntryField5ByKey(D_menu_overlay_800CF080, getPlayerSlotFieldAt34(0xB, i), 0);
+    }
+    t = level * fade / 254.0f;
+    for (i = 0; i < 5; i++) {
+        off = quadraticEaseInOut(1.0f - t) * 350.0f;
+        if (st->state == 3) {
+            off = -off;
+        }
+        activateAnimationKeyframe(0xB, i + 1, 0xFF);
+        el = getPlayerSlotFieldAt34(0xB, i + 1);
+        y = st->y[i];
+        if (i < 2) {
+            d = -off; // a separate negation: `y + -off` folds to sub.s, the target has neg.s + add.s
+            el->ypos = y + d;
+        } else {
+            el->ypos = y + off;
+        }
+        activateAnimationKeyframe(5, i + 1, 0xFE);
+        getPlayerSlotFieldAt34(5, i + 1)->ypos = st->y[i + 5] + off;
+        if (i < 1) {
+            activateAnimationKeyframe(8, i + 1, 0xFE);
+            getPlayerSlotFieldAt34(8, i + 1)->ypos = st->y[i + 10] + off;
+        }
+    }
+    for (i = 0; i < 5; i++) {
+        w = quadraticEaseInOut(sinf(D_menu_overlay_800CF074 / 10.0f + (f32)(4 - i) * 3.1415927f / 3.0f) * 0.5f + 0.5f);
+        u = 1.0f - w;
+        col.r = mainMenuDimYellowColor.r * w + u * 255.0f;
+        col.g = mainMenuDimYellowColor.g * w + u * 255.0f;
+        col.b = mainMenuDimYellowColor.b * w + u * 255.0f;
+        setPlayerSlotEntryRGB(5, i + 1, &col);
+    }
+    if (gGameSettings.unk24 != 0) {
+        hl = getStructField0xC(D_menu_overlay_800CF114);
+        n = gGameSettings.unk24 - 1;
+        if (n >= st->start && n < st->start + 5) {
+            hl->flags |= 3;
+            hl->rgba = D_menu_overlay_800CC898;
+            hl->width_scale = 3.9f;
+            hl->height_scale = 2.55f;
+            hl->xpos = hl->width_scale * -64.0f;
+            hl->ypos = hl->height_scale * -16.0f - 93.0f + (f32)(gGameSettings.unk24 - st->start - 1) * 51.0f;
+            q = (sinf(D_menu_overlay_800CF074 / 5.5f) * 15.0f + 75.0f) * level / 254.0f * fade;
+            hl->rgba.a = q;
+            setLookupEntryField5ByKey(D_menu_overlay_800CF078, (struct ui_element_mk2 *)hl, (q & 0xFF) != 0);
+        } else {
+            setLookupEntryField5ByKey(D_menu_overlay_800CF078, (struct ui_element_mk2 *)hl, 0);
+        }
+    }
+}
 
 void tickMenuOptionEntry(u8 arg0) {
     u8 var_a1;
@@ -4401,6 +4569,7 @@ void transformSceneMeshVertices(struct EnvMapMesh *arg0, Mat4x3 mtx, Vec3f eye, 
     f32 *nrm;
     s16 *v;
     f32 d;
+    s16 x;
 
     for (i = 0; i < 64; i++) {
         D_menu_overlay_800CFA80[i] = 0xFFFF;
