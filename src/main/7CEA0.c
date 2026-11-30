@@ -1269,7 +1269,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnWorldDevastatorVacuumDebris);
 
 #if 0
-// NON_MATCHING: score 4 - burst 2 only: target loads the constant 1 for unk6C into v1 above the abs.s and stores it before unk68; mine loads it into v0 after the unk68 store; every unk6C position swept, permuter x3
+// NON_MATCHING: score 4 - burst 2 only: target loads the constant 1 for unk6C into v1 above the abs.s and stores it before unk68; mine loads it into v0 after the unk68 store; every unk6C and unk68 position swept, do{}while(0) barrier at every statement, a C04 local set in both bursts (54), permuter x3
 void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
     struct HmtTex_7CEA0 tex;
     f32 pos[3];
@@ -2238,7 +2238,7 @@ f32 cosf(f32);
 INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitTimedEffect);
 
 #if 0
-// NON_MATCHING: score 3 - regalloc: target loads ctx->unk34 into a2 and copies to s1, mine loads s1 and copies to a2 (cse keeps the load canonical); copy before call, decl swaps, split do-while, comma copy in the arg, cse block split, permuter 900s ruled out
+// NON_MATCHING: score 3 - regalloc: target loads ctx->unk34 into a2 and copies to s1, mine loads s1 and copies to a2 (cse keeps the load canonical); copy before call, decl swaps, split do-while, comma copy in the arg, cse block split, permuter 900s ruled out; a do{}while(0) end between copy and uses makes data canonical in cse1 but cse2 merges it back
 void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
     struct TimedEffectCtx *ctx = arg0->unk4;
     struct TimedEffectData *p;

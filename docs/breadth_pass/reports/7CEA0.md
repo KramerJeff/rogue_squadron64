@@ -207,3 +207,29 @@ the register choice.
 - Reusable trick (both matches here): when the target has a cross-jumped tail, or a loop invariant hoisted only
   partly, write the shared code out in every branch. Cross-jumping merges it back, and the duplicates change
   loop.c's movable savings and which pseudos are block-local for local-alloc.
+
+## Depth pass (2026-11-30)
+
+Assigned: npcSpawnInitTimedEffect, spawnWorldDevastatorVacuumDebris. Neither matched; both drafts unchanged
+(comments extended). File ends `OBJECT MATCH`. Nothing needed outside the file.
+
+### npcSpawnInitTimedEffect - unchanged, score 3
+Cause, from the cse/cse2/lreg dumps: the target needs the loaded ctx->unk34 pseudo (dies at the a2 argument,
+so local-alloc ties it to a2) and a separate long-lived copy made before the call (`move s1,a2` in the jal delay
+slot). cse's `make_regs_eqv` keeps the older register canonical unless the copy lives beyond the current cse
+block. In cse1 a `do { } while (0)` end is a block boundary (`cse_end_of_basic_block` stops at
+NOTE_INSN_LOOP_END before loop.c), so `do { obj = ...; p = ctx->unk34; ctx->unk1B2 = 0; data = p; } while (0);`
+followed by the call and the uses of `data` keeps `data` canonical in cse1. cse2 (rerun after loop) ignores loop
+notes, sees one block and merges the copy again. With `--cflags=-fno-rerun-cse-after-loop` the result is
+`lw a2` + `move s2,a2` (close to the target: s1/s2 swapped and the copy before the arg setup), which confirms
+the mechanism. An unused C label does not help (jump1 deletes it before cse). Not found: a legitimate source
+form that gives cse2 a block boundary there without emitting code.
+
+### spawnWorldDevastatorVacuumDebris - unchanged, score 4
+The burst-2 constant 1 for unk6C is in v1 in the target and placed right after the rand() call; mine is a
+birthing `li v0,1` sunk by sched1 to just above the sb, so local-alloc gives it v0. For v1 its live range must
+overlap the C04 value (v0), i.e. in sched1 it must not be sunk: a pseudo set more than once. Tried: unk68 at
+every position (4 at best), an empty `do { } while (0);` barrier before every statement of burst 2 (8 at best),
+a `void *c04` local set in both bursts (non-birthing; moves the C04 load to the top: 54). A local for the
+constant 1 cannot be shared with burst 1 (there the 1 is the seg-store constant in s0, and s0 is `slot` in
+burst 2). No permuter run (three already, structure not changed).
