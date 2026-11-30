@@ -143,10 +143,6 @@ void mainBootstrapWorker(s32 *arg0) {
     D_main_bss_8010FCB0->entry(arg0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/01850", partitionFramebufferMemory);
-
-#if 0
-// NON_MATCHING: score 37 - D_main_bss_801163D8 is now one s32[9] array (relocs match); aligned_color/aligned_z sit in t0/t1 swapped throughout
 s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 width, s16 height, s16 depth, u8 zbuffer) {
     s32 aligned_color;
     s32 aligned_z;
@@ -158,6 +154,7 @@ s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16
     s32 prev;
     s32 cur;
     u32 rem;
+    u32 oneMiB; // a named temp for 0x100000 makes gcc give aligned_color/aligned_z the target's registers
     u32 mem;
 
     if (depth >= 0x18) {
@@ -188,9 +185,10 @@ s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16
         rem = 0;
         cur = 0;
     } else {
-        D_main_bss_801163D8[0] = top - (aligned_color + 0x100000);
-        rem = 0x100000 - aligned_z;
-        cur = top - 0x100000;
+        oneMiB = 0x100000;
+        D_main_bss_801163D8[0] = top - (aligned_color + oneMiB);
+        rem = oneMiB - aligned_z;
+        cur = top - oneMiB;
     }
     D_main_bss_801163D8[1] = D_main_bss_801163D8[0] - aligned_color;
     if (D_main_bss_8010FCB0->unk19 != 0) {
@@ -253,7 +251,6 @@ s32 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16
     *arg1 = mem;
     return 0;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/01850", thread3_video_handle);
 
