@@ -137,10 +137,6 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
 void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f32 dt);
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", cinematicLoopBody);
-
-#if 0
-// NON_MATCHING: score 20 - complete, same size; regalloc only: hi(D_800B0AFC) is rematerialised in v0 (target: spill reg t1), and t0/t1 swap in three reloads (see report)
 void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     struct CinematicLoopCtx ctx;
     f32 dtArg;
@@ -160,7 +156,6 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     f32 t;
     f32 speed;
     f32 r;
-    f32 fadeTime;
     s32 extroBit;
     struct CinematicVec3 *slots;
 
@@ -296,11 +291,10 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         }
         skip = done;
         if ((D_cinematic_overlay_800B0B28 >= gCurrentCutsceneFile->unk0044 - 10 || skip) && !(u8)isCinematicActive()) {
-            fadeTime = 16.0f;
-            if (D_main_bss_80130B38 != 0) {
-                fadeTime = 6.0f;
-            }
-            cinematicInitializer(D_cinematic_overlay_800B0AFC, (struct CinematicViewport *)&ctx, fadeTime);
+            // needed to match: the fade time as a ternary in the argument list (a fadeTime local set by an if
+            // leaves %hi(D_800B0AFC) in v0 and swaps the t0/t1 reloads; this way it is reloaded in t1 as in the target)
+            cinematicInitializer(D_cinematic_overlay_800B0AFC, (struct CinematicViewport *)&ctx,
+                                 D_main_bss_80130B38 != 0 ? 6.0f : 16.0f);
             playSimpleAudioCmd(0, D_main_bss_80130B38 ? 0x546 : 0x12C, 0xFD);
             playSimpleAudioCmd(0, 0x12C, 0xFE);
         }
@@ -375,7 +369,6 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     }
     clearDeferredClearRequest();
 }
-#endif
 
 #if 0
 // Due to string re-use in the rodata section, this can't be fully matched until a couple other functions
