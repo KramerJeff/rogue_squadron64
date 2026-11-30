@@ -35,19 +35,13 @@ extern u32         D_main_bss_8011DC54;
 extern Gfx        *D_main_bss_8011DC58;
 extern s32         D_main_bss_80128E90;
 extern s32         D_main_bss_80128E94;
-extern OSViMode    D_main_bss_80128D50[];
+extern OSViMode    D_main_bss_80128D50[4];   // the four VI modes swapBufferWithViMode chooses from
 extern OSMesgQueue D_main_bss_80128D10;
-extern OSViMode    D_main_bss_80128C90;
-// nonmatching D_main_bss_80128CC0, 0x2
-// nonmatching D_main_bss_80128CC2, 0x12
-// nonmatching D_main_bss_80128CD4, 0x2
-// nonmatching D_main_bss_80128CD6, 0xA
+// D_main_bss_80128C90 (the current VI mode) is declared in main/1A410.c
 extern OSMesgQueue D_main_bss_80128CF0;
-extern u8          D_main_bss_80128D2C;
+extern volatile u8 D_main_bss_80128D2C;      // VI field being shown (osViGetCurrentField)
 extern u32         D_main_bss_80128D34;
-extern s32         D_main_bss_80128EB4;
-extern s32         D_main_bss_80128EB8;
-extern s32         D_main_bss_80128EBC;
+// 0x80128E98..0x80128ED7 is the frame buffer arbiter, declared in main/1A410.c
 extern s32         D_main_bss_80128ED8;
 extern u32         D_main_bss_80128EDC;
 extern u32         D_main_bss_80128EE0;
