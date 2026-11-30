@@ -261,3 +261,26 @@ tmp *= thr;`) restores the target's order and registers. Details are in the 0BD8
 
 Gate after `625ec0c`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing. Pushed; no PR.
+
+## Depth wave 3 (2026-11-30)
+
+Four Opus workers, 14 functions matched (counting the two the orchestrator enabled after symbol fixes):
+
+| File | Result | Commit |
+|---|---|---|
+| `main/4D900.c` | `spawnScatteredDebrisParticles`, `updatePlayerVehicleByControlMode`, `updateEffectObjectOrientationQuat`; new draft `updateMultiNodeAudioListeners` (555, loop givs) | `370db3f` |
+| `main/08510.c` | `renderLitTexturedMeshFaces`, `renderFlatMeshFaceGroup`, then `transformSceneLights` after `8010E8A8/AC` became `struct FaceBuckets` (26 reloc lines, `__asm__` alias gone); `heapFreeListDequeue` 41 -> 8. Orchestrator: three mesh-node views merged into one `SceneMeshNode`, two word/byte casts replaced by field reads | `297305f`, `39c2c88` |
+| `main/94F50.c` | `stepActiveSongTracks`, `startSongSequence` | `6d6ced5` |
+| `main/84830.c` | `evaluateVoiceModulatorRecord`; `isAudioFaderRampActive` 10 -> 8 | `e7de4ff` |
+| `menu_overlay/11B970.c` | `tickMenuSelectionEnterState`, `handleNabooFlightInput`, `postLevelStatScreen`, `allocT16EffectContext` (was 102), then `runMenuRandomBackdropScreen` after a `%lo` reloc line; new draft `updateMenuPerFrame` (18) | `71a4799`, `2c7e9ab` |
+
+Header fixes: `samplePlayerAnimChannel` returns `f32` (the y offset; a caller uses it), `setMenuAnimGroupFrame` takes
+`(f32, f32)`. Both had been called through function-pointer casts.
+
+Still open: `renderLitTexturedMeshFaces` reads a fourth argument its only caller never passes (the original does the
+same; the C keeps it K&R). In `sng.h`, `unkE78[0x10]` is two event pointers followed by per-channel program words, so
+94F50 casts `&unkE78[2]` to `u32 *`; split the field. `8011A8B4/8B8` look like one struct
+(`buildAndRegisterDefaultMaterial` still uses three aliases in its draft).
+
+Gate after `2c7e9ab`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
