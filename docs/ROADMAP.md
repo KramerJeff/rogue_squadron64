@@ -231,8 +231,8 @@ Suggested order:
    (3,641). Expect each to end as a draft first; most are big `switch` state machines, so split the work by case
    and keep the draft compiling.
 
-The depth brief needs a giants section before this starts: how to build a draft in pieces, how to read
-`check_func.py` output of this size, and when to stop and leave a scored draft.
+The giants sections now exist (2026-11-30): `docs/depth_pass/WORKER_BRIEF.md` ("Giants") for workers and
+`docs/depth_pass/HANDOFF.md` ("Giants: one worker per function") for the orchestrator.
 
 ## Phase 6: beyond functions
 

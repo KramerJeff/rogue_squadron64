@@ -18,7 +18,7 @@ user's screen. Run every Python command inside WSL.
 ## What is different from the breadth pass
 
 - You work on the functions named in your message, in the order given, and nothing else in the file.
-- Functions up to 800 instructions are in scope.
+- Functions up to 800 instructions are in scope, and a giant when your message names one (see "Giants" below).
 - There is no "dozen attempts" limit. Stay on a function while you are still learning something from each
   attempt; move on when three or four consecutive attempts that were each a different idea change nothing.
 - You may run the permuter, within the limits below.
@@ -72,6 +72,77 @@ Size is what makes these hard; work in stages and keep the function compiling at
 
 If you run out of road, leave it as a draft in the standard format. A complete, compiling draft of a 500-instruction
 function with a score under about 100 is a useful result; an abandoned half-translation is not, so do not leave one.
+
+## Giants (over 800 instructions)
+
+Since 2026-11-30, 17 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
+`0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
+
+**How to work.**
+1. Read the `.s`, the m2c draft and, above all, a **matched sibling**. For NPC handlers (`npc*Update`, `*NpcHandler`)
+   a matched handler of the same shape gives the idioms m2c cannot: slot-table selection, `ctx->tmpl` reloads for
+   stack arguments, the rand/fabs debris loop, the destroy/return tails. Shared structs are in
+   `include/npc_common.h`.
+2. Collect every callee's prototype from `include/` before writing. Then write the **whole** draft in one go with
+   typed structs. Typing up front avoids a struct rework later. A first draft that compiles at score 80-200 is
+   normal.
+3. Fix **structure** first: instruction-count deltas, switch decision trees, block order, branch-likely versus
+   branch+jump, frame size. Register allocation in a handler this size usually falls into place once the structure
+   is right.
+4. Filter `check_func.py <file> <func>` output: drop the `... matching ...` and `warning:` lines and read only the
+   `!`/`<`/`>` rows.
+5. Answer allocation or stack questions with RTL dumps instead of check round trips. Compile a scratch `.c` with
+   `cc1n64 -dS -dg -dl -dscl` under wibo and read the global-alloc order. The harness in
+   `~/rs64_work/giant_shuttle/{cc.sh,dump.sh,alloc.sh}` does this.
+
+**Starting from the `build-check` fork.** A read-only clone is at `~/rs64_work/build-check-fork` (commit `b470215`).
+When it has C for your function, use it as a map only:
+- Every `__asm__("name")` alias becomes the real function name, with this tree's declaration or a cast.
+- `__asm__` rodata strings become literals, `u8 *` byte offsets become struct fields, and `__asm__("" :: "r"(x))`
+  barriers become legal C or a scored draft.
+- Register asm variables are never ported.
+- Three of the four fork-led giants in wave 6 matched this way.
+
+**Tricks that decided giant matches.**
+- **Stack slots.** A block-local whose address is taken moves out one block level after every expression statement
+  at its level, and is freed when the block at its current level ends. Inline bodies and `({ ... })` blocks free
+  their slots, and so do braced blocks with no expression statement after the use. Block arrays never free theirs.
+  `if (c) stmt;` without braces puts `stmt` at the enclosing level, so braces matter. Full rule:
+  `reports/0CC9A0.md`.
+- **Identical-arms branches.** cross-jumping and jump2 delete them, so they cost no code. Before that they keep a
+  variable live and split blocks for cse and sched1. If the target needs a value live where no use shows, try one.
+  The same goes for a dead store that ends up deleted (`name = NULL;` in `65540`).
+- **A tail that some arms must skip** is a `goto` past it, not a duplicated tail: the duplicate doubles the
+  register references before global allocation.
+- **One variable per message** for values the target keeps in different registers. One function-level counter
+  shared by several cases is one pseudo; block-local counters are separate saved registers.
+- **Every `case` returning itself** (`destroyNpcSlotByIndex(self->unk16); return 1;` written out at each site) adds
+  references that fix global-alloc priority, and jump2 merges the copies again.
+- **Statement order sets the schedule.** The order of independent stores and overrides decides sched1/sched2 and
+  which floats land in which registers. When a handful of orders are plausible, enumerate them with a script against
+  a scratch copy (`7B470` tried about 730), sequentially, not in parallel with other workers' compiles.
+- **Inline helpers with constant float arguments.** A float literal call argument that shows up as `lui aN` /
+  `sw zero` instead of `lwc1`/`mfc1` wants a `static inline` taking the constant (`0E7DD0`, `0AB6E0`).
+- **String order in `.rodata` reveals inlines.** Strings are emitted where an inline's body is expanded, so an
+  out-of-order string means a `static inline` defined just before the giant (`0E7DD0`: score 83 -> 18).
+- **Integer address arithmetic** (`(T *)(i * 4 + (s32)base)`) when the pointer form puts the base first in the
+  `addu`. This is owner-approved, with a comment on the line.
+- **Garbage words in rodata alignment padding** after the file's last literal go in a `.word` `__asm__` block at the
+  end of the file, as in `4A300`, `61FC0` and `5FA70`. This is the only `__asm__` data allowed, and never to dodge a
+  relocation.
+
+**Diffs that are not your code.**
+- **Only relocation differences left** (code identical, `%hi`/`%lo` unpaired in the target `.s`): that is a splat
+  problem. List the exact `reloc_addrs.txt` lines in your report, in the shape
+  `rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff`, and leave a draft. The orchestrator adds them, re-splits and
+  enables the draft (`65540`: 39 lines, then an exact match).
+- **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
+  the original callers saw a different prototype. Use a commented local declaration in your file and report it.
+  Do not change the definition; that broke `5D220`.
+
+**Housekeeping.** Never run Python on the Windows side. When you finish, kill any background `until ...; sleep`
+loops or permuter runs you started. Three were left running in wave 6.
 
 ## Register allocation
 
