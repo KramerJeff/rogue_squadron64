@@ -444,3 +444,32 @@ struct); 0FCA20 uses a local full-layout `HudInstance` view with two casts until
 
 Gate after `87375c2`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 8: giants (2026-11-30)
+
+Four Opus workers; each took 5 to 12 minutes. Every giant matched, three of them ported from the `build-check` fork.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0C0390.c` | giant `initOrUpdatePauseScreenDim` (788, fork; matched on the first compile with a local `PauseScreenHud` view) | `77dc978` |
+| `cinematic_overlay/1381D0.c` | giant `spawnCutsceneDebrisField` (1057, fork's `dfImpl`); `D_cinematic_overlay_800A52F0/52FC` are now `static const` C objects | `2cd8d2b` |
+| `menu_overlay/11B970.c` | giant `setupMenuData` (1105, fork); `UnkMenuView.baseY` is `s16` | `07e9477` |
+| `mission_overlay/0FCA20.c` | giant `updatePlayerHudFrame` (1094, from the assembly); file all C | `4d5bfb9` |
+| `include/mission_overlay/0FCA20.h` | `updatePlayerHudFrame` prototyped; ten local declarations gone, 0CFB20 includes the header, two `(s32)` mesh arguments are now `(void *)`. Stale symbol `mallocCraftSelectionData` (a float literal of the giant) removed | `79f947a` |
+
+New lessons are in the depth worker brief ("Giants": renamed fork functions, fork callee types, chained assignments,
+halfword signedness, shared constants, nested-ternary clamps, rodata order, frame holes) and the hand-off (fork name
+search, moving prototypes into headers).
+
+Queued for a quiet window (shared headers; each is used by one `.c` file today but `hud.h` is included widely):
+- `hud.h` `hud_struct`: 0x008 u8 + pad, 0x020/0x20C/0x214/0x218 f32, 0x208 u16, 0x21C a 12-byte struct (0FCA20 has the
+  full layout as a local `HudInstance` view).
+- `hud.h` `func_800C0084_type`: fields at 0x258/0x25C/0x260 and 0x7BC-0x7C5 are inside `rest01`/`rest02`;
+  `current_entry` (0xD68) s16, `unkD6C` u8, `unkD78/D7C` f32; the `vertices` comment says 0xD58 for a field at 0xD48
+  (0C0390 has the full layout as a local `PauseScreenHud`).
+- `main/3F160.h`: `findActiveNpcInSlotChain` / `revalidateNpcSlotIterator` are declared `u16`; 1381D0's caller uses an
+  `s32` return (local `_hdr` rename). Probably the same caller/definition split as `checkAndReturnByteFlagAsU8`.
+- `spawnEffectNpcWithRampedScaleExt` (738F0) has no header; 1381D0 needs `u16 arg1` where the definition has `s16`.
+
+Gate after `79f947a`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.

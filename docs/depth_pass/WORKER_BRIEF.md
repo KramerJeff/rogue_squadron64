@@ -75,7 +75,7 @@ function with a score under about 100 is a useful result; an abandoned half-tran
 
 ## Giants (over 800 instructions)
 
-Since 2026-11-30, 21 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+Since 2026-11-30, 25 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
 This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
 `0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
 
@@ -102,8 +102,16 @@ When it has C for your function, use it as a map only:
 - `__asm__` rodata strings become literals, `u8 *` byte offsets become struct fields, and `__asm__("" :: "r"(x))`
   barriers become legal C or a scored draft.
 - Register asm variables are never ported.
-- Three of the four fork-led giants in wave 6 and all four in wave 7 matched this way, two of them on the first
+- Three of the four fork-led giants in wave 6 and all of them in waves 7 and 8 matched this way, several on the first
   compile once the fork's byte offsets were mapped onto this tree's types.
+- The fork may have the function under another name (`spawnCutsceneDebrisField` is `dfImpl` there). Search by
+  address or by a distinctive callee before deciding there is no lead.
+- When the fork declares a callee through an alias with a different return or parameter type than this tree's
+  header, keep the fork's type as a commented local prototype. Where a header declares the callee, rename the header
+  one away with `#define name name_hdr` around the include. In `1381D0` that difference was the whole remaining
+  score.
+- Keep the fork's chained assignments (`cnt = s->field = 1;`). A seemingly dead `addu vN, sK, zero` right after a
+  constant is set comes from one (`0C0390`: score 37 without it).
 
 **Tricks that decided giant matches.**
 - **Stack slots.** A block-local whose address is taken moves out one block level after every expression statement
@@ -139,6 +147,15 @@ When it has C for your function, use it as a map only:
   `&gTable[idx]` does the reverse (`0FCA20`).
 - **A replacement for an `__asm__` barrier**: an extra reference that raises a pseudo's allocation priority, such as
   `case 0x32: if (flag) subtype = 0xFFFF; break;` next to `default` (`47220`). Find it with `-dg`/`-dl` dumps.
+- **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field
+  `s16` and cast the reads the target does with `lhu` back to `(u16)`, rather than casting at the stores (`11B970`).
+- **A constant shared by several products** in one branch: a literal at each use (CSE'd into one load) schedules
+  after the first operand load, while a named local (`k = 0.35f`) loads first. That can decide whether two arms
+  cross-jump as in the target (`0FCA20`).
+- **A clamp with a temporary and `mov.s` pairs** is a nested ternary: `s = (s < lo) ? lo : (s > hi) ? hi : s;`.
+- **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first.
+- **A hole in the frame before a local** can be an oversized local array (`f32 pts[3][3]` with two points used, in
+  `0FCA20`); comment it.
 - **Garbage words in rodata alignment padding** after the file's last literal go in a `.word` `__asm__` block at the
   end of the file, as in `4A300`, `61FC0` and `5FA70`. This is the only `__asm__` data allowed, and never to dodge a
   relocation.

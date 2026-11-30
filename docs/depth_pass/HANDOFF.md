@@ -17,7 +17,7 @@ Counts at `57491e7` (2026-11-29):
 |---|---|---|
 | Near-miss drafts (`#if 0 // NON_MATCHING: score N`) | 52 | 21 have score 10 or less, 15 are 11-30, 10 are 31-80, 6 are above 80 or unscored |
 | Functions of 201-800 instructions with no draft | 108 | 43,506 instructions |
-| Functions over 800 instructions ("giants") | 51 | one worker per function; see "Giants" below (33 left after wave 7, 2026-11-30) |
+| Functions over 800 instructions ("giants") | 51 | one worker per function; see "Giants" below (29 left after wave 8, 2026-11-30) |
 | Out of scope: smaller functions with no draft | 82 | breadth pass work |
 
 The live lists come from a tool, not from this file:
@@ -130,7 +130,7 @@ drafts and lower scores, and a draft that is one register pair away is where the
 ### Giants: one worker per function (since 2026-11-30)
 
 Waves of four Opus workers on functions over 800 instructions have been the best-yielding depth work. In waves 4 to
-7, 21 giants matched and 1 ended as a score-2 draft. Each wave is logged in `docs/BRANCH_SUMMARY.md`. What workers
+8, 25 giants matched and 1 ended as a score-2 draft. Each wave is logged in `docs/BRANCH_SUMMARY.md`. What workers
 learned is in the worker brief's "Giants" section; **add each wave's new lessons there** (worker-side) or here
 (orchestrator-side), not only in the per-file reports.
 
@@ -139,7 +139,8 @@ learned is in the worker brief's "Giants" section; **add each wave's new lessons
 1. Giants whose file is otherwise all C or nearly so. The file's structs and helpers make the giant readable.
 2. Giants with C in the `build-check` fork. The clone is at `~/rs64_work/build-check-fork`; re-clone per
    `docs/port_pass/HANDOFF.md` if it is gone. A scratch script that finds each name's definition there and counts the
-   `__asm__` lines in its body sorts the leads quickly.
+   `__asm__` lines in its body sorts the leads quickly. A search by name misses renamed functions
+   (`spawnCutsceneDebrisField` is `dfImpl` there), so never tell a worker the fork has no C; say "not found by name".
 3. NPC handlers (`npc*Update`, `*NpcHandler`, the handlers registered in `main/65540.c`). Matched siblings make
    them the cheapest.
 
@@ -173,7 +174,11 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
   A target label at `sym+N` (`D_main_bss_801375EC`) is folded by `addend:+0xN` reloc lines, not by a symbol size.
 - *Prototype requests.* Try them, then check every file that includes the header. When the definition and a caller
   need different parameter types (`checkAndReturnByteFlagAsU8`, `findNpcInScaledBoxRegionExcludingPair`), leave no
-  header prototype and keep commented local declarations.
+  header prototype and keep commented local declarations. When moving a prototype into a header, find **every**
+  local declaration form (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter
+  lists) and add the header's `#include` where a caller lacks it. A caller left with no declaration still compiles
+  and matches through an implicit declaration, so `check_func.py` will not catch it. Grep the check output for
+  `^OBJECT`: a file that fails to compile prints no `OBJECT` line, and its last line may be a warning.
 - *Gate.* Full `make`, then the hash, `--snapshot` and `check_all.sh`. Log the wave in `BRANCH_SUMMARY.md`.
 - *Push.* Ask the owner before each push unless they have said otherwise in the current session.
 
