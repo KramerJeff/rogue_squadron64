@@ -1519,7 +1519,14 @@ void emitMaterialTexturedDLAlt(u16 id, s32 arg1, s32 flags, u8 *p3) {
 
 extern u32 D_main_bss_8011A8B8;
 extern u8 D_main_bss_8011A454;
-extern u8 *D_main_bss_8010E8AC;
+// The face depth buckets: one list head per depth and a frame stamp per depth (a head is stale when its stamp is
+// not D_main_bss_8011A454). Both arrays are allocated by buildAndRegisterDefaultMaterial.
+struct FaceBucketNode;
+struct FaceBuckets {
+    struct FaceBucketNode **heads; /* 0x0 */
+    u8 *stamps;                    /* 0x4 */
+};
+extern struct FaceBuckets D_main_bss_8010E8A8;
 extern s32 D_main_bss_80114380;
 extern u8 D_main_bss_8010F8B0[0x400];
 extern s32 D_main_bss_801143A4;
@@ -1530,7 +1537,7 @@ void resetSceneLightsAndMaterials(void) {
 
     D_main_bss_8011A454 = 1;
     for (i = 0; i < *cnt; i++) {
-        D_main_bss_8010E8AC[i] = 0;
+        D_main_bss_8010E8A8.stamps[i] = 0;
     }
     D_main_bss_80114380 = 0;
     for (i = 0; i < 0x400; i++) {
@@ -1558,9 +1565,6 @@ struct FaceBucketNode {
 }; // size 0x8
 extern u32 D_main_bss_8011A8BC;
 extern struct FaceBucketNode *D_main_bss_8010E8B0[0x200];
-extern void *D_main_bss_8010E8A8;
-// Struct view of D_main_bss_8010E8AC: resetVertexCacheSlot reloads it after the node stores (gcc 2.7 MEM_IN_STRUCT).
-extern struct { u8 *p; } D_main_bss_8010E8AC_s __asm__("D_main_bss_8010E8AC");
 
 struct FaceGroup {
     struct FaceGroup *next; /* 0x00 */
@@ -1585,10 +1589,6 @@ struct LitMesh {
 };
 extern u32 D_main_bss_8011437C;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", transformSceneLights);
-
-#if 0
-// NON_MATCHING: score 0, but only through the pre-existing D_main_bss_8010E8AC_s __asm__ alias (not accepted): needs D_main_bss_8010E8A8/8010E8AC as one struct (then the instructions are identical); without the view, plain D_main_bss_8010E8AC[d] scores 52
 void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque, u8 *depth) {
     f32 v[3];
     struct SceneLight *l;
@@ -1615,7 +1615,7 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
         D_main_bss_8011A454 = 1;
     }
     for (k = 0; k < D_main_bss_8011A8BC; k++) {
-        D_main_bss_8010E8AC[D_main_bss_80114380++] = 0;
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
         if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
             D_main_bss_80114380 = 0;
         }
@@ -1678,20 +1678,19 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
                     }
                     node = pool++;
                     node->face = (struct SortFace *)face;
-                    if (D_main_bss_8010E8AC_s.p[d] == D_main_bss_8011A454) {
-                        node->next = ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d];
+                    if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                        node->next = D_main_bss_8010E8A8.heads[d];
                     } else {
                         node->next = NULL;
-                        D_main_bss_8010E8AC_s.p[d] = D_main_bss_8011A454;
+                        D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
                     }
-                    ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d] = node;
+                    D_main_bss_8010E8A8.heads[d] = node;
                 }
             }
             face = (struct LitFace *)((u8 *)face + (*(u8 *)&face->offset & 0x3F) * 4);
         }
     }
 }
-#endif
 
 struct MeshFace {
     u32 flags;  /* 0x00 */
@@ -2184,7 +2183,7 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
         D_main_bss_8011A454 = 1;
     }
     for (i = 0; i < D_main_bss_8011A8BC; i++) {
-        D_main_bss_8010E8AC[D_main_bss_80114380++] = 0;
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
         if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
             D_main_bss_80114380 = 0;
         }
@@ -2249,13 +2248,13 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
             }
             node = pool++;
             node->face = f;
-            if (D_main_bss_8010E8AC_s.p[d] == D_main_bss_8011A454) {
-                node->next = ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d];
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                node->next = D_main_bss_8010E8A8.heads[d];
             } else {
                 node->next = NULL;
-                D_main_bss_8010E8AC_s.p[d] = D_main_bss_8011A454;
+                D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
             }
-            ((struct FaceBucketNode **)D_main_bss_8010E8A8)[d] = node;
+            D_main_bss_8010E8A8.heads[d] = node;
         }
     }
 }
@@ -2873,8 +2872,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     n = D_main_bss_8011A8B4 + 1;
     D_main_bss_8011A8B8_s.v = n * 2;
     D_main_bss_8011A8BC = n * 2 / 255 + 2;
-    D_main_bss_8010E8A8 = rs_malloc(n * 8, 0);
-    D_main_bss_8010E8AC = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
+    D_main_bss_8010E8A8.heads = rs_malloc(n * 8, 0);
+    D_main_bss_8010E8A8.stamps = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
     D_main_bss_8011A899 = 0;
     D_main_bss_8011A8C0[0] = dlBufs[0];
     D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
@@ -2901,7 +2900,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
     D_main_bss_8011A89B.yieldState = 0;
     for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the gfxSent accesses
-        D_main_bss_8010E8AC[j] = 0;
+        D_main_bss_8010E8A8.stamps[j] = 0;
     }
     D_main_bss_80114380 = 0;
     for (j = 0; j < 0x400; j++) {
@@ -3026,8 +3025,6 @@ s32 initVideoBootWrapper(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 a
 
 extern void *D_main_bss_801163B4;
 extern void *D_main_bss_801143AC;
-extern void *D_main_bss_8010E8A8;
-extern u8 *D_main_bss_8010E8AC;
 void rs_free(void *);
 void selectAndApplyViMode(void);
 
@@ -3040,8 +3037,8 @@ s32 freeRenderSubsystemResources(void) {
     if (D_main_bss_801143AC != NULL) {
         rs_free(D_main_bss_801143AC);
     }
-    rs_free(D_main_bss_8010E8A8);
-    rs_free(D_main_bss_8010E8AC);
+    rs_free(D_main_bss_8010E8A8.heads);
+    rs_free(D_main_bss_8010E8A8.stamps);
     selectAndApplyViMode();
     return 1;
 }
