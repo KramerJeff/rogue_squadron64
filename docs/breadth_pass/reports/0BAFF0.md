@@ -44,3 +44,60 @@ Matched `integrateFalconFlightPhysics` (54), `bindFalconSubmodelMaterials` (151)
 - `bindFalconSubmodelMaterials`: the two material-chain loops are one `static inline foldMaterialChain(p, mat, m)` called twice (`clearVec4QuadStruct(m)`, then for each list node up to the sentinel `object + 0xC`: copy `m` to a stack `FalconMat` struct and `mat3x4Multiply(node->mtx, tmp, m)`). Written inline in the function the s3/s4 registers came out swapped. Local `FalconState` (the 0xC4-byte state block malloc'd by `playerFalconUpdate`) and `FalconMat`/`FalconVec` wrappers (struct copy of 0x30 bytes / 3 floats) are defined at the top of the file. The vec3 copy is a struct copy of `somevector0`; the zero branch needs a `f32 zero` local to get `mtc1` + `swc1`.
 - `playerFalconInit`: draft under `INCLUDE_ASM`. All 140 instructions match in kind; the remaining differences are float register numbering and rodata order. The target loads 1.0f (`state->one`), 20.0f, 5.0f and 0.5f next to their stores (reusing `$f8`) while hoisting every other constant above the stores. Moving the source statements for these four only changes which stores are scheduled early; one ordering (the four moved to just before `blaster_to_fire = 0`) gives a matching rodata but score 53. Not permuted.
 - Header notes: `playerFalconInit`/`bindFalconSubmodelMaterials` are not in `0BAFF0.h`; local `lookupHmtMaterialByName(void *, char *, s32 *)` is declared locally (three other files declare it three different ways; a header in `main/56F50.h` would be right). `clearVec4QuadStruct`/`mat3x4Multiply` are declared locally although `main/1D000.h`/`main/192E0.h` have them (not included to avoid touching other includes).
+
+## Depth pass 2 (2026-11-29)
+
+### playerFalconInit: MATCHED (140)
+
+The constant registers are decided by local-alloc priority (`2 refs / live length`), not by the scheduler. sched1
+hoists every `li.s` to the top of the block in first-use order; the four single-use constants with the longest
+lives lose their register, reload rematerialises them in `$f8` next to their stores, and sched2 pulls that chain
+up. The source order that reproduces this (checked against the `-da` dumps: `.sched`, `.lreg`, `.greg`):
+`state->one = 1.0f` right after `unk0CC[8] = 3.0f` (it is also the store the integer zero stores cannot cross),
+`unk0CC[27] = 20.0f` moved to just before `unk0CC[34] = 40.0f` (one insn between the `2.0f` and `40.0f` uses
+makes 40's life one longer, so it ranks after the 2.0 group), everything else in field order. Commented in the C.
+The draft needed `playerFalconInit(FalconState *, ...)` and a `bindFalconSubmodelMaterials` prototype; the two
+callers in `playerFalconUpdate` cast `state`.
+
+### computeFalconFlightTransform: NEW DRAFT (248) score 3
+
+Same family as computeT16Transform (0BD840), computeTieInterceptorTransform (0BC930), playWeaponFireSound (0B4EC0)
+and buildNabooSubmodelTransform (0BE650). Two findings that fix the saved-register problem all those drafts have:
+- The lone second `countTrailingZeros16(...)` and the "dead" `k = 0.65625f / k = 0.0f` loads are what is left of
+  `thr = D_8010BEA8[idx][countTrailingZeros16(...)]; if (k < thr) k = thr;` (a max). `k` is reassigned before the
+  final call, so flow deletes `k = thr`, jump2 then deletes the empty branch and its compare and load, leaving the
+  call. Until then the branch splits the block (the BE18 base becomes a global pseudo: s3, not s1), keeps `k` live
+  across the calls (fs1), and the BEA8 high part is evaluated before the first call (`lui s0` in the delay slot).
+  No `bea` pointer and no `if (p->unk0CC || k)` trick are needed. Direct `D_8010BEA8[idx][...]` indexing.
+- Prototype is now `(FalconState *, f32)`; the caller passes `*(f32 *)arg2` (playerFalconUpdate still matches).
+Left: `tmp = state->one * 5.625f` gets `one` in $f2 and the constant in $f0 (target the reverse; the result is
+$f2 in both). Tried: `5.625f * one`, `tmp = 5.625f; tmp *= one` (registers right, but the constant load then
+comes before the `one` load: score 2 with an `f32 one` local, kept out because it is no better), a separate
+variable for the clamp. The same $f0/$f2 swap is the last difference in buildNabooSubmodelTransform (its `6.0f`
+clamp) and in the T16 draft ("one mul operand order"), so it is probably one more construct in the shared source.
+Permuter: one 900 s run in this form found nothing better (an earlier, aborted run was on the older
+bea/`p->unk0CC || k` version and is in `~/permuter_runs/computeFalconFlightTransform.old1`).
+
+### playerFalconMainUpdate: NEW DRAFT (527) score 26
+
+Complete. `FalconState` now has `u16 unk28[2]; Mat4x3 m[2]; Vec3f v[2]; f32 aimYaw[2], yaw[2], aimPitch[2],
+pitch[2]` (same offsets; bindFalconSubmodelMaterials still matches) so the loop's three pointer givs (s0/s2/s3 +
+the 0x2C+0x30i offset in s5) come out as in the target. Loop over `u32 i < 2`: `acquireLockOnTarget(&p->posX,
+target, s->unk28[i], 18, 0.89, 12.5, i + 1)` (local prototype with `void *`/`f32 *` for 0B64C0's local structs),
+`mat3x4Multiply(object + 0x28, s->m[i], m)`, inverse, transform, aim yaw/pitch from two normalizes, then two
+inlined angle steps; after the loop four `buildFalconSubmodelMatrix` calls (static inline; quat before rotation,
+Slot1/Slot0 chosen by a constant argument). `p` lives in its stack home (all s-regs are used), as in the target.
+The step is a separate `static inline stepFalconAngle` (integrateFalconFlightPhysics is defined later in the file
+and its ternary shape gives one shared multiply; the target has `arg0 += arg2 * 70` / `* -70` in separate arms).
+Left (the only difference, in both inlined steps): with the nested if/else the target's jump2 cross-jump merges
+the first arm's `+70` copy into the else arm's copy (`bc1f` to it, `j` to the -70 copy); ours keeps both +70
+copies (+2 insns each). Tried: swapping either or both arms (`!(x > 180)`), `else if`, goto layouts (these make CSE
+merge the two 180.0 loads and loop.c hoist them), one combined `?:`/`||` condition (same), ternaries inside the
+arms. Not permuted.
+
+### Declarations added
+
+`acquireLockOnTarget`, `mat3x3InverseInto`, `transformVec3ByMat34`, `normalize_vector`, `constMinusSinfApprox`,
+`addVec3At0x24`, `applyScaleToMat3x4`, `composeRotationMatrixSlot0/1`, `composeQuatToMat3x4` (local prototypes,
+types as in `main/1D000.h`/`main/192E0.h`), `D_main_bss_8013800C` (0x2A0-stride view), `updatePlayerCraftPhysics`,
+`computeBootConfigScaledVec4`.
