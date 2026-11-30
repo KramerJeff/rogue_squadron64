@@ -101,3 +101,35 @@ arms. Not permuted.
 `addVec3At0x24`, `applyScaleToMat3x4`, `composeRotationMatrixSlot0/1`, `composeQuatToMat3x4` (local prototypes,
 types as in `main/1D000.h`/`main/192E0.h`), `D_main_bss_8013800C` (0x2A0-stride view), `updatePlayerCraftPhysics`,
 `computeBootConfigScaledVec4`.
+
+## Depth pass (2026-11-30)
+
+### computeFalconFlightTransform: MATCHED (248)
+The 5.625 clamp is `thr = state->one; tmp = 5.625f; tmp *= thr;` (reusing the existing `thr` and `tmp` locals).
+Mechanism (from the `-dS`/`-dl`/`-dg` dumps): sched1 boosts a ready insn whose destination pseudo is set exactly
+once, so with `tmp = state->one * 5.625f` both loads are boosted, stay in source order, the constant has the
+shorter life and local-alloc gives it `$f0`. With both values in multi-set variables neither is boosted, the
+`one` load stays first, and the product shares the constant's register (`$f2`). The 0BD840 worker found the same
+for the T16 6.0 clamp (coordinator lead), arrived after this match. Tried on the way: `5.625f * one`, a fresh
+`one` local (block-local, or also set in the 3.0 block), `k`/`thr` holding 5.625 (score 2: registers right, load
+order wrong), ternary/inline clamp forms.
+
+### playerFalconMainUpdate: draft, score 26 -> 14
+Root cause of the angle-step difference, from the `-dg`/`-dJ` dumps: jump2 cross-jumps each arm's `j wrap` first
+against the code that falls into the wrap label. With the arms followed directly by the wrap code, the -70 arm (A)
+matches the last arm (D) completely, but the +70 arms then match only D's final `add.s` (1 insn is enough for the
+fall-through case), so both keep their own multiply. In the target the +70 arms merged with each other instead,
+which needs the fall-through match to fail: the code right before the wrap must not end in that `add.s`.
+`stepFalconAngle` is now `if (|d| > 0.35) { arms } else { arg0 = arg1; goto end; } wrap; end: return arg0;`: the
+else block sits between the arms and the wrap, the last arm ends in a jump, and both pairs merge as in the target.
+The yaw step now matches completely. Left (pitch step only): the target's wrap ends `bc1tl end; sub.s; j end+4;
+swc1 (delay)` where ours falls through into the store. The original layout (else after the wrap) produces exactly
+that end, so the target seems to have the else after the wrap for this step, but then the arms do not merge.
+Tried: wrap after the if (15), returns in the arms/else (30-53), else-first, an explicit `else goto end` / `goto end`
+after the wrap, two different helpers for yaw and pitch (18), ternary forms (the fold distributes `arg2 * (c ? k1 :
+k2)` into the arms, 32). Permuter: one 900 s run on the old form (nothing below base), one on this form (nothing).
+Note: the ternary `integrateFalconFlightPhysics` at the end of the file is probably the out-of-line copy of the
+same helper; making it a non-static inline (deferred output) changes its codegen (23) and puts
+`rodata_pad_0BAFF0` before its literals, so it stays a separate function.
+
+Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing needed outside the file.

@@ -115,10 +115,6 @@ void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
 void computeFalconFlightTransform(FalconState *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", computeFalconFlightTransform);
-
-#if 0
-// NON_MATCHING: score 3 - only tmp = state->one * 5.625f differs: one and the constant swap $f0/$f2 (product in $f2 in both); see the report for what was tried
 void computeFalconFlightTransform(FalconState *state, f32 dt) {
     struct inner_player_struct *p;
     f32 speed;
@@ -159,7 +155,11 @@ void computeFalconFlightTransform(FalconState *state, f32 dt) {
                 speed = tmp;
             }
         }
-        tmp = state->one * 5.625f;
+        /* needed to match: both temporaries are set more than once, so sched1 keeps the loads in source
+           order (one, then 5.625), and the product shares the constant's register */
+        thr = state->one;
+        tmp = 5.625f;
+        tmp *= thr;
         if (tmp < speed) {
             speed = tmp;
         }
@@ -180,7 +180,6 @@ void computeFalconFlightTransform(FalconState *state, f32 dt) {
     k = 0.65625f;
     computeBootConfigScaledVec4(state->player, k, k, &D_main_bss_8013800C[state->player], (p->unk0CC[7] - state->one * 2.25f) / (state->one * 3.375f) + 1.0f, dt);
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0BAFF0", D_mission_overlay_800A5E00);
 
@@ -292,14 +291,18 @@ static inline f32 stepFalconAngle(f32 arg0, f32 arg1, f32 arg2) {
                 arg0 += arg2 * -70.0f;
             }
         }
-        if (arg0 < 0.0f) {
-            arg0 += 360.0f;
-        } else if (360.0f < arg0) {
-            arg0 -= 360.0f;
-        }
     } else {
+        /* the else block sits between the arms and the wrap, so the last arm ends in a jump and jump2
+           cross-jumps the +70 and -70 arms in pairs, as in the target */
         arg0 = arg1;
+        goto end;
     }
+    if (arg0 < 0.0f) {
+        arg0 += 360.0f;
+    } else if (360.0f < arg0) {
+        arg0 -= 360.0f;
+    }
+end:
     return arg0;
 }
 
@@ -335,7 +338,7 @@ void playerFalconMainUpdate(struct inner_player_struct *, FalconState *, f32);
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconMainUpdate);
 
 #if 0
-// NON_MATCHING: score 26 - in both inlined angle steps jump2 cross-jumps only the shared add, so the first arm keeps its own +70 multiply (the target jumps into the else arm's copy); arm orders, goto and ?: forms tried
+// NON_MATCHING: score 14 - arms now cross-jump as in the target; left: the pitch step ends bc1tl+fallthrough where the target has bc1tl; j end+4; swc1 (the yaw step matches). The else-after-wrap layout gets that end but not the arms; two permuter runs tried
 void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 dt) {
     f32 target[3];
     f32 local[3];
