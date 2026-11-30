@@ -85,7 +85,93 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     arg0[8] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 6);
 }
 
+extern struct {
+    u8 pad[0x2A0];
+} D_main_bss_8013800C[];
+extern f32 D_mission_overlay_8010BDD8[4][2];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+
+static inline void buildNabooSubmodelMatrix(struct meshdef0 *mat, struct meshdef0 *node, f32 angle) {
+    f32 (*mtx)[3] = mat->inner.mtx;
+
+    clearVec4QuadStruct(mtx);
+    if (node->flags & 1) {
+        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+    }
+    if (node->flags & 2) {
+        applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
+    }
+    composeRotationMatrixSlot0(mtx, angle);
+    if (node->flags & 4) {
+        composeQuatToMat3x4(mtx, node->somequat0);
+    }
+    if ((node->flags & 9) == 9) {
+        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1], node->somevector2[2] + node->somevector0[2]);
+    } else if ((node->flags & 9) == 8) {
+        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+    } else if (node->flags & 1) {
+        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+    }
+}
+
+void buildNabooSubmodelTransform(s32 *, f32);
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BE650", buildNabooSubmodelTransform);
+
+#if 0
+// NON_MATCHING: score 3 - only the 6.0f clamp constant is in $f0 where the target has $f2 (same as the 5.625 clamp in 0BAFF0); tmp/MIN/ternary forms, a later k test and a permuter run did not move it
+void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
+    struct inner_player_struct *p;
+    f32 speed;
+    f32 k;
+    f32 tmp;
+
+    p = &gPlayers[arg0[0]].inner;
+    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
+        speed = p->unk0CC[8];
+        k = 0.375f;
+        if ((D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.brakes1) && !(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)) {
+            k = 0.0f;
+            speed -= 0.3f;
+        }
+        p->unk0CC[21] = 60.0f;
+        if (speed < 1.6875f) {
+            speed = 1.6875f;
+        }
+        speed = speed + D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] * 0.3f;
+        tmp = D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)];
+        if (k < tmp) {
+            k = tmp;
+        }
+        if (!(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.brakes1) && !(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+            speed += 0.3f;
+            if (3.0f < speed) {
+                speed = 3.0f;
+            }
+        }
+        if (6.0f < speed) {
+            speed = 6.0f;
+        }
+        p->unk0CC[8] = speed;
+        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
+            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
+            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        } else {
+            p->unk0CC[7] = speed;
+        }
+    }
+    k = 0.375f;
+    updatePlayerCraftPhysics(p, dt);
+    computeBootConfigScaledVec4(arg0[0], k, k, &D_main_bss_8013800C[arg0[0]], (p->unk0CC[7] - 1.6875f) / 4.3125f + 1.0f, dt);
+    buildNabooSubmodelMatrix((struct meshdef0 *)arg0[7], (struct meshdef0 *)arg0[5], D_mission_overlay_8010BDD8[p->unk0B8][0] * 45.0f);
+    buildNabooSubmodelMatrix((struct meshdef0 *)arg0[8], (struct meshdef0 *)arg0[6], D_mission_overlay_8010BDD8[p->unk0B8][0] * -45.0f);
+}
+#endif
 
 typedef struct {
     u8 pad0[4];
@@ -115,55 +201,44 @@ extern f32 D_mission_overlay_80109A60[3];
 void accumulateVectorInObjectFrame(void *, void *, void *);
 void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BE650", triggerNabooEngineEffect);
-
-#if 0
-// NON_MATCHING: score 47 - regalloc: target keeps 8 saved regs (tmp/dirA/axis pointers in s0/s1/s2, quat pointer reuses s1, dirA re-addressed as sp+0x2C in the rotate calls); this draft needs a 9th (s8) and a differently numbered set
 void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
-    struct {
-        NabooVec pos;     /* 0x20 */
-        NabooVec dirA;    /* 0x2C */
-        NabooVec dirB;    /* 0x38 */
-        u8 pad[0xC];
-        NabooVec tmp;     /* 0x50 */
-        u8 pad1[4];
-        NabooVec axis;    /* 0x60 */
-        u8 pad2[4];
-        f32 quat[4];      /* 0x70 */
-    } s;
+    u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
     s32 idx = arg1 & 1;
     struct inner_player_struct *p = &gPlayers[arg0->playerIdx].inner;
+    Mat4x3 m; /* position, forward, up, filled by lookupHmtTextureByName */
+    f32 dir[3];
+    f32 axis[3];
+    f32 quat[4];
     f32 ang;
-    f32 scale;
 
-    lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, (u8 *)"a_b", idx, &s.pos.x, 0, 0);
+    lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, name, idx, m[0], 0, 0);
     if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 == 3) {
-        accumulateVectorInObjectFrame(&s.pos, &D_mission_overlay_80109AB4[idx], p);
+        accumulateVectorInObjectFrame(m[0], &D_mission_overlay_80109AB4[idx], p);
     }
     if (arg0->lockTarget != 0xFFFF) {
-        s.tmp.x = arg0->lockPos.x - s.pos.x;
-        s.tmp.y = arg0->lockPos.y - s.pos.y;
-        s.tmp.z = arg0->lockPos.z - s.pos.z;
-        normalize_vector(&s.tmp.x);
-        ang = constMinusSinfApprox(vec3Dot(&s.dirA.x, &s.tmp.x)) * 57.29577637f;
-        vec3Cross(&s.axis.x, &s.dirA.x, &s.tmp.x);
-        scale = 0.8f;
+        dir[0] = arg0->lockPos.x - m[0][0];
+        dir[1] = arg0->lockPos.y - m[0][1];
+        dir[2] = arg0->lockPos.z - m[0][2];
+        normalize_vector(dir);
+        ang = constMinusSinfApprox(vec3Dot(m[1], dir)) * 57.29577637f;
+        vec3Cross(axis, m[1], dir);
+        /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
+           addresses across the branch, while the axis address computed before it is reused */
         if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 != 3) {
-            scale = 0.4f;
+            quatFromAxisAngleSafe(quat, axis, ang * 0.4f);
+        } else {
+            quatFromAxisAngleSafe(quat, axis, ang * 0.8f);
         }
-        ang *= scale;
-        quatFromAxisAngleSafe(s.quat, &s.axis.x, ang);
-        s.tmp = s.dirA;
-        rotateVec3ByQuat(s.quat, &s.tmp.x, &s.dirA.x);
-        s.tmp = s.dirB;
-        rotateVec3ByQuat(s.quat, &s.tmp.x, &s.dirB.x);
+        *(NabooVec *)dir = *(NabooVec *)m[1];
+        rotateVec3ByQuat(quat, dir, m[1]);
+        *(NabooVec *)dir = *(NabooVec *)m[2];
+        rotateVec3ByQuat(quat, dir, m[2]);
     }
-    dispatchCueByCategory(2, p->unk0B6, &s.pos.x, D_mission_overlay_80109A60, 1, 15.0f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_80109A60, 1, 15.0f, p->blasterDamageMultiplier);
     if (arg2 != NULL) {
-        *arg2 = s.pos;
+        *arg2 = *(NabooVec *)m[0];
     }
 }
-#endif
 
 void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
     f32 sp28[3];
@@ -214,7 +289,6 @@ extern u8 D_mission_overlay_80109AAC[];
 
 void *walkMeshdef0List(char *);
 
-void buildNabooSubmodelTransform(s32 *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
