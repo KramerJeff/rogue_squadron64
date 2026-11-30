@@ -133,3 +133,19 @@ same helper; making it a non-static inline (deferred output) changes its codegen
 `rodata_pad_0BAFF0` before its literals, so it stays a separate function.
 
 Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing needed outside the file.
+
+## Depth pass (2026-11-30, wave 4)
+
+### playerFalconMainUpdate: UNCHANGED, score 14
+- Read the jump2 dumps (`-dgJ`). With the else block after the wrap (the layout the target's pitch step has:
+  wrap, `j end`, else, end), the -70 arm A cross-jumps fully with the arm D that falls into the wrap label, and
+  the two +70 arms B and C each match only D's final `add.s` (a one-insn fall-through match is accepted), so each
+  keeps its own `mul.s`. The target pitch step has B and C merged with each other, so in the target the code
+  falling into the wrap label must not have ended in that `add.s` at jump2 time; no source form found for that.
+- Tried a separate helper for the pitch step only (yaw keeps the current one): wrap inside the if with else after
+  (18), inverted inner tests (31), inverted outer test (33), else first (22), goto skip/end layout (18), else-
+  between with inverted inner tests (23), the arms in an inline returning the value (47), shared arms through
+  gotos (133). No permuter run (no structural improvement).
+- Note: the draft still has `(f32 (*)[3])((u8 *)p->object + 0x28)` (byte offset into the object); the same form is
+  in matched code in 0AEFF0/0B9600/0CFB20. The proper fix is the type of `inner_player_struct.object` (it points
+  to something with a 4x3 matrix at 0x28, not a `struct object_entry`).
