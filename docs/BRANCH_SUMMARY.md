@@ -233,3 +233,31 @@ Still queued (header change, needs no worker running): move the 1A410 structs (`
 
 Gate after `8193495`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing. Pushed; no PR.
+
+## Phase 1f leftover and depth wave 2 (2026-11-30)
+
+`fecf900` moved `FbArbiter`, `SpSchedFlags`, `PostSwapFlags` and `ViModeCopy` from `1A410.c` to
+`include/main/bss_801128E0.h` and converted `08510.c` to them (three `__asm__` aliases gone, 12 reloc lines for the
+asm). Every match kept; `timeSnapshotFiller` needed a volatile same-type read of the arbiter. The
+`buildAndRegisterDefaultMaterial` draft went 33 -> 41.
+
+Then four Opus workers, 13 functions matched:
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | 4 matched: `tickMenuSelectionActiveState`, `runMenuShipSelectScreen`, `runMenuModelViewerScreen`, `setupCraftPreviewModel`. Orchestrator cleanup: the `VWL` cast view of `D_menu_overlay_800CCC58` (missed in wave 1) replaced by its `dir1` field; `UnkVwingTrailObj` gained `Mat4x3 mat` at 0x28 | `9bef95d` |
+| `mission_overlay/0BD840.c` | `computeT16Transform` | `7864083` |
+| `mission_overlay/0BC930.c` | `computeTieInterceptorTransform` | `f3c4a71` |
+| `mission_overlay/0B4EC0.c` | `playWeaponFireSound`, `playerXwingFireBlaster`; `XwFire` merged into `XwState`, the blaster buffer is `f32[4]` (was a byte struct cast to `f32 *`) | `6f626de` |
+| `mission_overlay/0CFB20.c` | `updatePlayerAtStBehavior`; `spawnScaledBootVec4Effect` 7 -> 6 | `5f26c69` |
+| `mission_overlay/0BAFF0.c` | `computeFalconFlightTransform`; `playerFalconMainUpdate` 26 -> 14 | `4765944` |
+| `mission_overlay/0BE650.c` | `buildNabooSubmodelTransform` | `625ec0c` |
+| `main/738F0.c` | `randomParticleWithParentNpcHandler`, `npcPowerGeneratorHandleDestruction` | `927ba15` |
+| `main/7CEA0.c` | no match; draft notes updated | `61b6e89` |
+
+The trick behind most of the craft matches: sched1 gives top priority to an insn whose destination is set only
+once, so writing a constant or load into a variable assigned more than once (`thr = state->one; tmp = 5.625f;
+tmp *= thr;`) restores the target's order and registers. Details are in the 0BD840 and 0BAFF0 reports.
+
+Gate after `625ec0c`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
