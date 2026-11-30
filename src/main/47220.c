@@ -525,10 +525,6 @@ struct dat_file_header *loadDatFile(s32 levelDir) {
     return NULL;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/47220", updateActiveGridCellState);
-
-#if 0
-// NON_MATCHING: score 6 - instructions identical; relocs differ: target names D_main_bss_801375D8+0x14/+0x18 as D_main_bss_801375EC/F0 (needs D_main_bss_801375D8 size:0x20 in symbol_files)
 void updateActiveGridCellState(Vec3f pos) {
     s32 x0;
     s32 x1;
@@ -629,7 +625,6 @@ void updateActiveGridCellState(Vec3f pos) {
         }
     }
 }
-#endif
 
 extern s32 D_8010CA1C;
 extern Vec3f D_main_bss_801375F8;

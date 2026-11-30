@@ -1269,20 +1269,6 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A52FC);
 
-// These six are the keyword strings, their table and the {1, 1, 1} scale of spawnCutsceneEffectsAndCues case 8. The
-// draft below emits them itself (local initializers), so delete these six lines when it is enabled.
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A5300);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCinRedbox1);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A5308);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A530C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5310);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5320);
-
 // The default "up" vector and particle colour every effect spawn starts from. Both stay assembly-owned rodata:
 // spawnCutsceneDebrisField (still assembly) also reads D_cinematic_overlay_800A52FC, and 52F0 comes before it.
 extern struct CinematicVec3 D_cinematic_overlay_800A52F0;
@@ -1302,10 +1288,6 @@ void despawnCutsceneNpcSlot(u8);
 
 #define CUE_ENTRY(e) (&gCutsceneEntries[(e)->unk08])
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneEffectsAndCues);
-
-#if 0
-// NON_MATCHING: score 17 - instructions identical; only reloc-blocked: target .s has raw 0x800B/0x1900 for the hoisted %hi/%lo(gCutsceneEntries) (17 reloc_addrs.txt entries, see report); enabling also needs the six INCLUDE_RODATA lines D_800A5300..D_cinematic_overlay_800A5320 above deleted
 u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue, f32 t, u8 silent) {
     struct CinematicVec3 up;
     struct rgba col;
@@ -1532,7 +1514,6 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
     }
     return ret;
 }
-#endif
 
 struct cuts_0058_flags {
     u32 sub_type; /* 0x00 */

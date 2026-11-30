@@ -659,3 +659,26 @@ rom:0x65A60 reloc:MIPS_LO16 symbol:strImpStuff
 rom:0x65A80 reloc:MIPS_LO16 symbol:strImpStuff
 rom:0x65A90 reloc:MIPS_LO16 symbol:strRebStuff
 rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
+rom:0x13AEA4 reloc:MIPS_HI16 symbol:gCutsceneEntries
+rom:0x13B054 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B07C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B0B8 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B0F8 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B148 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B19C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B288 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B2F0 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B34C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B39C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B52C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B594 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B688 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B6D0 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B710 reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x13B88C reloc:MIPS_LO16 symbol:gCutsceneEntries
+rom:0x48018 reloc:MIPS_HI16 symbol:D_main_bss_801375D8 addend:+0x18
+rom:0x48024 reloc:MIPS_LO16 symbol:D_main_bss_801375D8 addend:+0x18
+rom:0x48048 reloc:MIPS_HI16 symbol:D_main_bss_801375D8 addend:+0x14
+rom:0x48054 reloc:MIPS_LO16 symbol:D_main_bss_801375D8 addend:+0x14
+rom:0x48084 reloc:MIPS_HI16 symbol:D_main_bss_801375D8 addend:+0x18
+rom:0x48090 reloc:MIPS_LO16 symbol:D_main_bss_801375D8 addend:+0x18
