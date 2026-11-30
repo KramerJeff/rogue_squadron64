@@ -323,3 +323,42 @@ Still open: `sng.h` `unkE78` split (94F50 casts); `8011A8B4/8B8` as one struct (
 
 Gate after `1bbbaeb`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 5: giants (2026-11-30)
+
+Nine giants matched and one drafted, each by one Opus worker from no draft (one to four hours each). Every file below
+except `0CC9A0` is now all C apart from its `fake_func_*` padding line.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0CFB20.c` | `npcAtStUpdate` (1155) | `bc7432e` |
+| `mission_overlay/0EA6E0.c` | `npcAtPtUpdate` (1257, rewritten from the score-457 u8 * draft); 46 `INCLUDE_RODATA` lines gone; `initObjectAnimAndDetail` 58 -> 3 | `d6eb607` |
+| `mission_overlay/0C89C0.c` | `npcTurretUpdate` (1151), `spawnNpcDestructionEffect`, `updateNpcOrientationFromMotion` | `b507d9c` |
+| `mission_overlay/0DDED0.c` | `npcGroundTransportUpdate` (1243), `tickEnemyCraftWithDestruction` | `05bf1b5` |
+| `mission_overlay/0D38A0.c` | `npcShuttleUpdate` (1420) | `4c4827e` |
+| `mission_overlay/0E0790.c` | `npcTrainCarUpdate` (1543) | `e0b5a65` |
+| `main/6C310.c` | `updateDestructionDebrisNpc` (851) | `254b1db` |
+| `main/5D220.c` | `audioCueDispatcherNpcHandler` (1078) | `4a12602` |
+| `main/6A6F0.c` | `collideSegmentAgainstObjectNodes` (917, geometry); its three other functions retyped without byte offsets | `ae4d78c` |
+| `main/700B0.c` | `multiEventTemplateNpcHandler` (1007) | `83661b5` |
+| `mission_overlay/0CC9A0.c` | **draft** `npcAtAtUpdate` (1536, score 25): matches once callers see `checkAndReturnByteFlagAsU8` returning int (see below) | `12bf87b` |
+
+The tricks are in each file's report. The most reusable are stack-slot control (inline bodies and `({ ... })` blocks
+free their slots, block arrays never do), two-arm branches that cross-jumping deletes, one variable per message for
+values the target keeps in different registers, and RTL dumps (`cc1n64 -dS/-dg/-dl/-dscl`) to settle a question
+in minutes.
+
+Queued for the next quiet window (none done yet; all change shared headers):
+- `checkAndReturnByteFlagAsU8`: defined returning `u8` and matches that way, but its callers use the full register
+  (the original callers saw an int declaration). Take the prototype out of `main/56F50.h`, give callers a commented
+  `s32` declaration, enable the AT-AT draft, and drop the `#define ..._hdr` include workarounds in `0CFB20` and
+  `0EA6E0`.
+- Refresh the `build/ref` split so `initObjectAnimAndDetail` (0EA6E0, score 3) can be checked.
+- Prototypes: `attachDebrisModelVariant` returns u8 (6C310.h); `spawnInheritedNpcVariantA/C` and
+  `updateDestructionDebrisNpc`, `npcGroundTransportUpdate` need header prototypes; the 6A6F0 collision functions need
+  a shared header (4D900/5D220/6C310 still declare old `u8 *` / `u32` parameter types).
+- Type unification: the older functions in `0D38A0` (shuttle) and `0E0790` (train) still use partial or byte-offset
+  views; `sng.h` `unkE78`; `inner_player_struct.object`; `8011A8B4/8B8` in 08510.
+
+Gate after `83661b5`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
