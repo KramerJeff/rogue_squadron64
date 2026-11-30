@@ -28,6 +28,7 @@ s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/65540.h"
 #include "mission_overlay/0F0980.h"
 #include "common_variables.h"
+#include "main/6A6F0.h"
 
 /* Same layout as in mission_overlay/0F09E0.c. */
 struct UnkObjectiveArgs {
@@ -250,7 +251,6 @@ struct AtStPlayer {
 extern u8 D_main_bss_80138058[];
 extern u16 D_main_bss_8013957C;
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-s32 findSegmentObjectSphereHit(u32, AtStVec3 *, f32 *, u8 *);
 
 void advanceAtStEffectPhaseSound(struct AtStActor *arg0, f32 arg1, u8 arg2) {
     f32 *times;
@@ -495,7 +495,6 @@ void clearModelAnimChannelEntry(s32);
 void releaseModelAnimSlot(s32);
 extern AtStColor D_mission_overlay_800A705C;
 extern char D_mission_overlay_800A7060[];
-void transformMeshPartIntoWorld(u32, void *);
 void spawnByteAnimDebrisDefault(struct AtStActor *);
 u8 *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
@@ -520,7 +519,7 @@ void npcAtStHandleDestruction(struct AtStActor *arg0) {
     }
     pos = arg0->frame.row[0];
     if (arg0->unk34->unkA8 == 0) {
-        transformMeshPartIntoWorld((u32)arg0->unk30, &pos);
+        transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)arg0->unk30, (f32 *)&pos);
     }
     s = arg0->unk54 * 2.0f;
     spawnNpcType0xAFromTemplate(&pos, arg0->unk50 * 4.0f);
@@ -1162,7 +1161,6 @@ typedef struct {
     Mat4x3 m;
 } AtStMtx;
 
-void transformMeshPartIntoWorld(u32, void *);
 
 s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
     f32 buf[12];
@@ -1204,7 +1202,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
             mtx = *(AtStMtx *)ctx->unk08;
         } else {
             mtx = *(AtStMtx *)ctx->unk08;
-            transformMeshPartIntoWorld(ctx->unk0C, &mtx);
+            transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&mtx);
         }
         computeAnchorRelativePositionByDistanceRatio(buf, mtx.m, 10.0f, &axis.x);
         *(AtStVec3 *)&mtx.m[0] = axis;
@@ -1261,7 +1259,7 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *arg0, f32 dt) {
     while (idx != 0xFFFF) {
         if (idx != arg0->unk72) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit(obj, &pos, dir, hit)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, &pos, dir, (struct SegmentSphereHit *)hit)) {
                 return 1;
             }
         }
@@ -1646,7 +1644,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 struct AtStHeavyMechTmpl tmpl;
                 AtStVec3 pos;
 
-                transformMeshPartIntoWorld((u32)pl->unk30, &pos);
+                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)pl->unk30, (f32 *)&pos);
                 pos.y -= 0.12f;
                 spawnByteAnimDebrisDefault((struct AtStActor *)pl);
                 spawnDestructionEffectBurst(&pos, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);

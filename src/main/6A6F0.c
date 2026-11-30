@@ -5,6 +5,7 @@
 #include "main/1D000.h"
 #include "main/192E0.h"
 #include "main/bss_80139020.h"
+#include "main/6A6F0.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -16,22 +17,6 @@ struct ObjCollShape {
     f32 min[3];     /* 0x04: box min corner / cylinder base centre */
     f32 max[3];     /* 0x10: box max corner / cylinder height, squared radius */
 }; /* size 0x1C */
-
-/* A named node of a HOB object (the list at object_entry unknown_offsets[0], ended by an empty name). */
-struct ObjNamedNode {
-    char name[8];   /* 0x00 */
-    u8 pad08;
-    u8 node;        /* 0x09 */
-}; /* size 0x0A */
-
-struct SegmentSphereHit {
-    struct Struct3f pos;        /* 0x00 */
-    f32 delta[3];               /* 0x0C */
-    f32 t;                      /* 0x18 */
-    f32 distance;               /* 0x1C */
-    f32 unk20;                  /* 0x20 */
-    struct ObjNamedNode *part;  /* 0x24 */
-};
 
 f32 *intersectSegmentWithObjectSphere(struct D_main_bss_801394E8_type *, f32 *, struct Struct3f *, f32 *);
 

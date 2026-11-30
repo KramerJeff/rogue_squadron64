@@ -21,6 +21,7 @@
 #include "mission_overlay/0F3E90.h"
 #include "mission_overlay/0AB2D0.h"
 #include "main/6C310.h"
+#include "main/6A6F0.h"
 
 typedef struct {
     f32 x, y, z;
@@ -1614,7 +1615,6 @@ void npcSpawnInitTimedEffect(struct TimedEffectOwner *);
 void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *);
 s32 registerTextureAnimSlot(char *, u8, u8, f32, u16);
 void setPlayerSlotPositionVec3(u8, void *);
-void transformMeshPartIntoWorld(void *, f32 *);
 void spawnNpcWithRandomRotation(f32 *);
 void concatChildTransformAlongChain(void *, f32 *);
 u16 spawnHeavyMechSubEffect(struct WdHeavyTmpl_7CEA0 *, struct D_80130BB8_type *, char *);

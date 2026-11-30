@@ -23,6 +23,7 @@
 #include "mission_overlay/0EDD50.h"
 #include "mission_overlay/0F0980.h"
 #include "mission_overlay/0F3E90.h"
+#include "main/6A6F0.h"
 
 /* Same layout as in mission_overlay/0F09E0.c. */
 struct UnkObjectiveArgs {
@@ -635,7 +636,6 @@ typedef struct {
 } CraftColor;
 
 extern CraftColor D_mission_overlay_800A8304;
-void transformMeshPartIntoWorld(void *, CraftVec3 *);
 void spawnByteAnimDebrisDefault(struct CraftActor *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -655,7 +655,7 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
 
     switch (actor->unk99) {
     case 0:
-        transformMeshPartIntoWorld(actor->unk30, &pos);
+        transformMeshPartIntoWorld(actor->unk30, (f32 *)&pos);
         s = actor->unk70 * 13.333f;
         spawnNpcType0xAFromTemplate(&pos, actor->unk6C * 2.5f);
         spawnByteAnimDebrisDefault(actor);
@@ -688,7 +688,7 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         spawnWaterSprayDebrisAndBurst(actor, s * 1.5f, s * 2.5f, s * 3.0f, s * 6.0f, 1.0f);
         break;
     case 1:
-        transformMeshPartIntoWorld(actor->unk30, &pos);
+        transformMeshPartIntoWorld(actor->unk30, (f32 *)&pos);
         s = actor->unk70 * 40.0f;
         spawnNpcType0xAFromTemplate(&pos, actor->unk6C * 2.5f);
         spawnByteAnimDebrisDefault(actor);

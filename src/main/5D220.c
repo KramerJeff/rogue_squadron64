@@ -18,8 +18,8 @@
 #include "main/4A300.h"
 #include "factor5_list.h"
 #include "levels.h"
+#include "main/6A6F0.h"
 
-s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 
 u8 D_main_8009ECF0[] = {
     0x20,
@@ -116,7 +116,6 @@ struct CueTracker {
     u8 active;                            /* 0x11C */
 }; // size 0x120
 
-void transformMeshPartIntoWorld(u32, f32 *);
 void vec3Cross(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
 
@@ -136,7 +135,7 @@ void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
             ctx = getNpcContextByIndex(idx);
             blk = *(struct Blk30 *)ctx->unk08;
             if (ctx->unk0C != 0) {
-                transformMeshPartIntoWorld(ctx->unk0C, (f32 *)&blk);
+                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&blk);
             }
             d.x = ((f32 *)&blk)[0] - arg0->frame.r.pos.x;
             d.y = ((f32 *)&blk)[1] - arg0->frame.r.pos.y;
@@ -279,7 +278,7 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit(obj, arg0, box, arg4)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
                 if (arg4[6] < bestDist) {
                     bestDist = arg4[6];
                     best = idx;
@@ -662,7 +661,6 @@ struct NpcEffectMsg {
     s32 unk8;
 };
 
-void transformMeshPartIntoWorld(u32, f32 *);
 
 void collectNearbyNpcsForEffect(struct EffectSource *arg0, u16 arg1) {
     struct findActiveNpcInSlotChain_arg1 iter;
@@ -682,7 +680,7 @@ void collectNearbyNpcsForEffect(struct EffectSource *arg0, u16 arg1) {
         if (idx != arg1) {
             obj = getNpcContextByIndex(idx)->unk0C;
             if (obj != 0) {
-                transformMeshPartIntoWorld(obj, d);
+                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)obj, d);
                 d[0] -= arg0->pos[0];
                 d[1] -= arg0->pos[1];
                 d[2] -= arg0->pos[2];
@@ -1160,7 +1158,7 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit(obj, arg0, box, arg4)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
                 if (arg4[6] < bestDist) {
                     bestDist = arg4[6];
                     best = idx;
@@ -1185,7 +1183,7 @@ u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, u16 arg
     while (idx != 0xFFFF) {
         if (idx != arg1 && (arg3 == 0xFFFF || arg3 != idx)) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit(obj, arg0, box, arg5)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, arg5)) {
                 return idx;
             }
         }
@@ -1263,7 +1261,7 @@ s32 findNpcAlongDirectionRay(struct RayCaster *arg0, s32 arg1, f32 *arg2, u16 ar
     while (idx != 0xFFFF) {
         if (arg0->selfIdx != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit(obj, arg0->pos, D_main_bss_801395A0, D_main_bss_801395B0)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0->pos, D_main_bss_801395A0, (struct SegmentSphereHit *)D_main_bss_801395B0)) {
                 arg2[0] = D_main_bss_801395B0[3];
                 arg2[1] = D_main_bss_801395B0[4];
                 arg2[2] = D_main_bss_801395B0[5];

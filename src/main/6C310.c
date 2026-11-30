@@ -28,6 +28,7 @@
 #include "common_variables.h"
 #include "game_settings.h"
 #include "levels.h"
+#include "main/6A6F0.h"
 
 
 // Interim BSS externs
@@ -823,7 +824,6 @@ extern s32 D_main_bss_80137CE4;
 extern s32 D_main_bss_80130B50;
 extern s32 D_8010CA20;
 s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
-void transformMeshPartIntoWorld(u8 *, void *);
 
 /* The message argument of updateDestructionDebrisNpc. */
 union DebrisMsg {
@@ -995,7 +995,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Debr
                     s32 n;
 
                     rad = sqrtfAsm(ctx->mesh->object_entry->afloat_list[3]);
-                    transformMeshPartIntoWorld((u8 *)ctx->mesh, pos.v);
+                    transformMeshPartIntoWorld(ctx->mesh, pos.v);
                     spawnNpcType0xAFromTemplate((s32)pos.v, rad);
                     f = 1.0f;
                     if (hit->proj != NULL) {
@@ -1046,7 +1046,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Debr
                     if (e > 3.0f) {
                         e = 3.0f;
                     }
-                    transformMeshPartIntoWorld((u8 *)ctx->mesh, pos.v);
+                    transformMeshPartIntoWorld(ctx->mesh, pos.v);
                     pos.v[1] = wrapAngleToCyclicRange(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
                     spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? e / 1.5f : e, c * 0.8f,

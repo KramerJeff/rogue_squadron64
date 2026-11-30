@@ -17,6 +17,7 @@
 #include "main/47220.h"
 #include "mission_overlay/0AEFF0.h"
 #include "mission_overlay/100A00.h"
+#include "main/6A6F0.h"
 
 void resetEffectObjectVecQuads(s32);
 void buildEffectObjectWorldTransform(struct UnkEffectObject *, f32);
@@ -31,7 +32,6 @@ extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 D_main_bss_8013957C;
-s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 extern s32 D_main_8009DEE0[][4];
 extern u32 D_8010C9E0;
 extern s32 D_main_8009EC10;
@@ -575,7 +575,7 @@ static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q,
     self = gPlayers[player].unk002;
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
         ctx = getNpcContextByIndex(idx)->unk0C;
-        if (ctx != 0 && idx != self && findSegmentObjectSphereHit(ctx, p, q, hit)) {
+        if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
             return idx;
         }
     }
@@ -2547,7 +2547,6 @@ extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 D_main_bss_8013957C;
-s32 findSegmentObjectSphereHit(u32, f32 *, f32 *, void *);
 extern s32 D_main_8009EBC0;
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
