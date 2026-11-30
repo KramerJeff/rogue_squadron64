@@ -41,7 +41,7 @@ done.
 
 | ID | Where | Problem | Notes |
 |---|---|---|---|
-| B6 | `FACE_VTXBUF`, `src/main/08510.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Confirmed.** Needs the real preceding symbol or a struct covering both. |
+| B6 | `FACE_VTXBUF`, `src/main/08510.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Fixed** (phase 1f): one `struct FaceVtxLoad` at `D_main_bss_8011A44C`, reloc lines for the asm. `emitFaceDLCommands` went back to `INCLUDE_ASM` (draft, score 17: the target reads the count through two different addresses). |
 | B8 | `src/main/1A410.c` (about `:450-710`) | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Confirmed** at `:452-456`; the analyzer reports similar accesses at `:507`, `:559`, `:581`, `:676`, `:706`. Needs one struct for the block. |
 | B9 | `src/mission_overlay/0AEFF0.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Fixed locally** with a `PlayerPosView` cast in `0AEFF0.c` (still a struct pun). **To do (header):** declare the position in `struct inner_player_struct` (`include/player.h`) as a `Vec3f`, or 0x04-0x33 as a 3x4 frame, since many sites pass `&p->posX` as a whole frame. About 128 `posX/posY/posZ` uses in 10 files (`0AEFF0`, `0B4EC0`, `0BAFF0`, `0BC930`, `0BD840`, `0CFB20`, `0FAE50`, `4D900`, `6C310`, ...) then change, and the `PlayerPosView` cast goes. SN gcc rejects anonymous unions, so the names cannot be kept. |
 

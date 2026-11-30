@@ -24,8 +24,13 @@ extern Gfx *D_main_bss_8011A438;
 extern Gfx *D_main_bss_8011A43C;
 extern u8 D_main_bss_8011A440;
 extern Gfx *D_main_bss_8011A448;
-extern Gfx *D_main_bss_8011A44C;
-extern u8 D_main_bss_8011A450;
+// The vertex buffer being filled and its fill count. One struct in the original: the asm reaches the
+// buffer at -4 from a register holding &count.
+struct FaceVtxLoad {
+    Gfx *buf;
+    u8 count;
+};
+extern struct FaceVtxLoad D_main_bss_8011A44C;
 extern s32 D_main_bss_8011A460;
 extern s32 D_main_bss_8011A4A8;
 extern struct DisplayListBuffer **D_main_bss_8011A4AC;
@@ -366,8 +371,8 @@ Gfx *emitAllocatedDLCommand(Gfx *arg0, u32 arg1) {
     }
     recordDeferredDrawRefVariant(arg0, arg1, 0);
     D_main_bss_8011A448 = arg0++;
-    D_main_bss_8011A450 = 0;
-    D_main_bss_8011A44C = allocDLBlockToFillRectList();
+    D_main_bss_8011A44C.count = 0;
+    D_main_bss_8011A44C.buf = allocDLBlockToFillRectList();
     return arg0;
 }
 
@@ -386,13 +391,6 @@ extern struct VtxCacheSlotVtx D_main_bss_80113240[];
 extern struct VtxCacheSlotStamp D_main_bss_80113242[];
 extern u16 D_main_bss_801142C0;
 
-// D_main_bss_8011A44C (vertex buffer) and D_main_bss_8011A450 (its fill count) were one struct in the
-// original: the asm reaches the buffer as -4 off a register holding &D_main_bss_8011A450, and reloads
-// the count after every array store. The struct view and the -4 index reproduce both.
-extern struct { u8 v; } D_main_bss_8011A450_s __asm__("D_main_bss_8011A450");
-extern struct { Gfx *p; } D_main_bss_8011A44C_s __asm__("D_main_bss_8011A44C");
-#define FACE_VTXCNT (D_main_bss_8011A450_s.v)
-#define FACE_VTXBUF (((Gfx **)&D_main_bss_8011A450_s)[-1])
 
 // Same lookup as lookupCachedFaceVerts below, but this caller reaches the stamp as D_main_bss_80113240+2.
 static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
@@ -413,6 +411,10 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
     return missing;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
+
+#if 0
+// NON_MATCHING: score 17 - B6: with one struct for the buffer and its count, gcc reuses the count it loaded for the compare; the target reloads it by its own address (lui/lbu) for the vertex-load command, which only the old second-symbol __asm__ alias reproduced. A volatile read reloads through s3 instead (two lbu, score 3 after relocs)
 Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg5) {
     u8 slots[4];
     u8 i;
@@ -420,47 +422,48 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
 
     missing = lookupCachedFaceVertsA(idx, n, slots);
     if (missing != 0) {
-        if (0x20 - FACE_VTXCNT < missing) {
+        if (0x20 - D_main_bss_8011A44C.count < missing) {
             D_main_bss_8011A448->words.w0 =
                 0x04000000 |
-                (((D_main_bss_8011A450 << 10) | (((D_main_bss_8011A450 * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C_s.p;
+                (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
             D_main_bss_801142C0++;
             if (D_main_bss_801142C0 == 0) {
                 D_main_bss_801142C0 = 1;
             }
             gfx = emitAllocatedDLCommand(gfx, arg5);
             for (i = 0; i < n; i++) {
-                D_main_801132C0[idx[i]] = FACE_VTXCNT;
-                D_main_bss_80113240[FACE_VTXCNT].vtx = idx[i];
-                D_main_bss_80113240[FACE_VTXCNT].stamp = D_main_bss_801142C0;
-                out[i] = (u32)(FACE_VTXBUF + FACE_VTXCNT);
-                slotOut[i] = FACE_VTXCNT;
-                FACE_VTXCNT++;
+                D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
+                slotOut[i] = D_main_bss_8011A44C.count;
+                D_main_bss_8011A44C.count++;
             }
             return gfx;
         }
         for (i = 0; i < n; i++) {
             if (slots[i] == 0xFF) {
-                D_main_801132C0[idx[i]] = FACE_VTXCNT;
-                D_main_bss_80113240[FACE_VTXCNT].vtx = idx[i];
-                D_main_bss_80113240[FACE_VTXCNT].stamp = D_main_bss_801142C0;
-                out[i] = (u32)(FACE_VTXBUF + FACE_VTXCNT);
-                slotOut[i] = FACE_VTXCNT;
-                FACE_VTXCNT++;
+                D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
+                slotOut[i] = D_main_bss_8011A44C.count;
+                D_main_bss_8011A44C.count++;
             } else {
                 slotOut[i] = slots[i];
-                out[i] = (u32)(FACE_VTXBUF + slots[i]);
+                out[i] = (u32)(D_main_bss_8011A44C.buf + slots[i]);
             }
         }
         return gfx;
     }
     for (i = 0; i < n; i++) {
         slotOut[i] = slots[i];
-        out[i] = (u32)(D_main_bss_8011A44C_s.p + slots[i]);
+        out[i] = (u32)(D_main_bss_8011A44C.buf + slots[i]);
     }
     return gfx;
 }
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", emitFrameRdpInitDl);
 
@@ -2144,11 +2147,11 @@ static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-    if (0x20 - D_main_bss_8011A450 < 1) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
         D_main_bss_8011A448->words.w0 =
             0x04000000 |
-            (((D_main_bss_8011A450 << 10) | (((D_main_bss_8011A450 * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-        D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C_s.p;
+            (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+        D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
         D_main_bss_801142C0++;
         if (D_main_bss_801142C0 == 0) {
             D_main_bss_801142C0 = 1;
@@ -2158,7 +2161,7 @@ static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
     return gfx;
 }
 
-#define PUSH_ORIENTED_VERT(k)                                        gfx = flushOrientedFaceVerts(gfx);                               ((struct FaceVtx *)D_main_bss_8011A44C)[D_main_bss_8011A450] = vert;     slot[k] = D_main_bss_8011A450++;
+#define PUSH_ORIENTED_VERT(k)                                        gfx = flushOrientedFaceVerts(gfx);                               ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = vert;     slot[k] = D_main_bss_8011A44C.count++;
 
 Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3]) {
     f32 pos[3];
