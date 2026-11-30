@@ -8,32 +8,75 @@
 #include "main/98960.h"
 #include "main/56F50.h"
 #include "main/55250.h"
+#include "main/02420.h"
+#include "main/04030.h"
+#include "main/47220.h"
+#include "main/61290.h"
+#include "main/65540.h"
+#include "main/67690.h"
+#include "main/6C310.h"
+#include "main/700B0.h"
+#include "main/738F0.h"
+#include "main/bss_80130B10.h"
+#include "main/bss_80139020.h"
+#include "common_variables.h"
+#include "mission_overlay/0AB2D0.h"
+#include "mission_overlay/0ECD10.h"
+#include "mission_overlay/0EDD50.h"
+#include "mission_overlay/0F0980.h"
+#include "mission_overlay/0F3E90.h"
 
 typedef struct {
     f32 x, y, z;
 } AttVec3;
 
+/* obj->unk1A8: the object state createAndInitObject allocates (0xE0 bytes). */
 struct AttachState {
-    u8 pad0[0x8];
+    f32 unk0;       /* 0x00: bobbing phase */
+    f32 unk4;       /* 0x04: bobbing speed */
     f32 unk8;
     f32 unkC;
-    f32 unk10[3];
-    f32 unk1C[3];
-    u8 unk28[0xB0 - 0x28];
-    u8 unkB0;
-    u8 padB1[0xB3 - 0xB1];
+    f32 unk10[3];   /* 0x10: per-limb flash ramp */
+    f32 unk1C[3];   /* 0x1C: per-limb flash amount */
+    u8 unk28[0x44]; /* 0x28: audio node */
+    u8 unk6C[0x44]; /* 0x6C: engine audio node */
+    u8 unkB0;       /* 0xB0: audio 0x28 active */
+    u8 unkB1;       /* 0xB1: audio 0x6C active */
+    u8 unkB2;       /* 0xB2: audio 0x6C parameter */
     u8 unkB3;
     u8 unkB4[4];
 };
 
+/* Same layout as in mission_overlay/0F09E0.c. */
+struct UnkObjectiveArgs {
+    s32 v[6];
+};
+
+/* The level dat item (types 0x2F-0x31, 0x34, 0x35 for the train cars). */
 struct CraftTemplate {
-    u8 pad0[0x6C];
-    s32 unk6C;
-    u8 pad70[0x90 - 0x70];
+    u16 type;                           /* 0x00 */
+    u8 pad02[0xE];
+    f32 pos[3];                         /* 0x10 */
+    f32 rot[3];                         /* 0x1C */
+    f32 scale[3];                       /* 0x28 */
+    u16 unk34[0x1C];                    /* 0x34 */
+    s32 unk6C;                          /* 0x6C: health */
+    struct UnkObjectiveArgs objective;  /* 0x70: on destruction */
+    s32 unk88;                          /* 0x88: destroy when out of range */
+    s32 nameOffset;                     /* 0x8C */
     f32 unk90;
-    u8 pad94[0xA4 - 0x94];
-    s32 unkA4;
-    u8 padA8[0xE4 - 0xA8];
+    f32 unk94;
+    f32 unk98;
+    f32 unk9C;
+    f32 unkA0;                          /* 0xA0: bobbing amplitude */
+    s32 unkA4;                          /* 0xA4: detail level */
+    s32 unkA8;                          /* 0xA8: fourth slot wanted */
+    struct UnkObjectiveArgs objective2; /* 0xAC: when the hatch hit points run out */
+    s32 unkC4;                          /* 0xC4: hatch hit points, per difficulty */
+    s32 unkC8;
+    s32 unkCC;
+    s32 unkD0;
+    u8 padD4[0xE4 - 0xD4];
     f32 unkE4;
     f32 unkE8;
     f32 unkEC;
@@ -43,7 +86,10 @@ struct CraftTemplate {
     f32 unk10C;
     f32 unk110;
     f32 unk114;
-    u8 pad118[0x128 - 0x118];
+    s32 unk118;
+    s32 unk11C;                         /* 0x11C: objective boolean (engine) */
+    s32 unk120;                         /* 0x120: objective count */
+    s32 unk124;                         /* 0x124: objective count threshold */
     s32 unk128;
     s32 unk12C;
     s32 unk130;
@@ -58,12 +104,24 @@ struct AttachObj {
 
 struct DebrisBone;
 
+/* Same layout as in main/6C310.c (only the start is used here). */
+struct CraftNpcCtx {
+    f32 unk0;
+    f32 unk4;
+    f32 unk8;
+    f32 unkC;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+};
+
+/* The train car NPC context (self->unk04). Rows 0..3 of the frame: position, forward, up, velocity. */
 struct AttachActor {
-    u8 pad0[0xC];
-    AttVec3 unkC;
-    u8 pad18[0x24 - 0x18];
-    f32 unk24[3];
-    void *unk30;
+    f32 unk0[3];                        /* 0x00: position */
+    AttVec3 unkC;                       /* 0x0C: forward */
+    AttVec3 unk18;                      /* 0x18: up */
+    f32 unk24[3];                       /* 0x24: velocity */
+    struct D_main_bss_801394E8_type *unk30; /* 0x30: mesh */
     struct CraftTemplate *unk34;
     struct AttachObj *unk38;
     void *unk3C[3];
@@ -72,21 +130,32 @@ struct AttachActor {
     struct DebrisBone *unk60[3];
     struct DebrisBone *unk6C[3];
     struct DebrisBone *unk78[3];
-    s32 unk84;
-    f32 unk88;
+    f32 unk84;                          /* 0x84: radius */
+    f32 unk88;                          /* 0x88: scale */
     f32 unk8C[3];
     f32 unk98[3];
-    u8 padA4[0xB1 - 0xA4];
-    u8 unkB1;
-    u8 unkB2;
-    u8 padB3;
-    s16 unkB4;
+    struct CraftNpcCtx *unkA4;          /* 0xA4: path */
+    u16 unkA8;                          /* 0xA8: npc slot ids */
+    u16 unkAA;
+    u16 unkAC;
+    u16 unkAE;
+    s8 unkB0;                           /* 0xB0: out-of-range counter */
+    u8 unkB1;                           /* 0xB1: hatch destroyed */
+    u8 unkB2;                           /* 0xB2: 0 engine, 1 defense, 2 container, 3 r_engine, 4 r_cargo */
+    s8 unkB3;                           /* 0xB3: explosions left */
+    s16 unkB4;                          /* 0xB4: 0 start, 1 alive, 2 burning, 3 wait, 4 falling */
     s16 unkB6;
-    u8 padB8[0xC6 - 0xB8];
-    u8 unkC6;
+    f32 unkB8;
+    f32 unkBC;
+    f32 unkC0;                          /* 0xC0: explosion timer */
+    u8 unkC4;
+    u8 unkC5;
+    u8 unkC6;                           /* 0xC6: ready to fall */
     u8 unkC7;
     u16 unkC8;
-    u8 padCA[0xFC - 0xCA];
+    u16 unkCA[16];                      /* 0xCA: the cars behind the engine */
+    u8 unkEA[16];
+    s16 unkFA;
     u8 unkFC;
     u8 unkFD;
 };
@@ -142,8 +211,8 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A7F94);
 
-extern s32 D_mission_overlay_8010C0B0;
-extern s32 D_mission_overlay_8010C0B4;
+extern f32 D_mission_overlay_8010C0B0; /* last speech time */
+extern f32 D_mission_overlay_8010C0B4; /* last speech time */
 s32 playAttachmentMaterialSoundVariantA(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentMaterialSoundVariantB(struct AttachOwner *arg0, s32 arg1);
 s32 playAttachmentCueWithSlotIter(struct AttachOwner *arg0);
@@ -190,7 +259,7 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
                                     50.0f, 0);
         actor->unkFC = 3;
         actor->unkFD = 0;
-        D_mission_overlay_8010C0B4 = 0;
+        D_mission_overlay_8010C0B4 = 0.0f;
         break;
     case 1:
         i = D_main_bss_80137CE4;
@@ -210,7 +279,7 @@ void applyCraftAnimAndDetailParams(struct AttachOwner *arg0, struct AttachState 
     case 3:
         actor->unkFC = kind;
         actor->unkFD = 0;
-        D_mission_overlay_8010C0B0 = 0;
+        D_mission_overlay_8010C0B0 = 0.0f;
         break;
     }
 }
@@ -483,7 +552,9 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
 }
 
 struct DebrisDef {
-    u8 pad0[0x24];
+    char *unk0[3];  /* 0x00: limb material names (the 3C, 48 and 54 parts) */
+    char *unkC[3];
+    char *unk18[3];
     AttVec3 unk24[3];
     f32 unk48[3];
     f32 unk54[3];
@@ -965,7 +1036,8 @@ static inline void debrisBoneEnd(AttMat *m, struct DebrisBone *bone) {
     }
 }
 
-void buildDebrisTransformStack(struct AttachActor *actor) {
+/* dt is unused, but npcTrainCarUpdate passes it (mfc1 a1). */
+void buildDebrisTransformStack(struct AttachActor *actor, f32 dt) {
     struct AttachState *state = actor->unk38->unk1A8;
     AttMat *m;
     struct DebrisBone *bone;
@@ -1000,7 +1072,7 @@ void buildDebrisTransformStack(struct AttachActor *actor) {
             }
         }
     }
-    mat34CrossRowsAndCopyPos((u8 *)actor->unk30 + 0x28, actor, actor->unk88);
+    mat34CrossRowsAndCopyPos(actor->unk30->meshdef0[0].mtx, actor, actor->unk88);
 }
 
 
@@ -1064,9 +1136,20 @@ s32 slerpFrameTowardTargetAxis(struct SlerpFrame *frame, f32 dt) {
     return 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A8084);
+struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0E0790", D_mission_overlay_800A8090);
+/* Swaps a destroyed car's mesh for its wreck. An inline defined here: its strings sit before
+   tickWalkerCraftWithLimbsAndDestruction's literals in .rodata. */
+static inline void trainCarSwapToWreckMesh(struct AttachActor *ctx) {
+    releaseMeshAsset(ctx->unk30);
+    if (ctx->unkB2 == 3 || ctx->unkB2 == 4) {
+        ctx->unk30 = walkMeshdef0List("r_tr_dst");
+    } else {
+        ctx->unk30 = walkMeshdef0List("tr_destro");
+    }
+    getNpcContextByIndex(ctx->unk38->unk198)->unk0C = (u32)ctx->unk30;
+    mat34CrossRowsAndCopyPos(ctx->unk30->meshdef0[0].mtx, ctx, ctx->unk88);
+}
 
 struct WalkerBurstTemplate {
     f32 unk00;
@@ -1143,7 +1226,581 @@ void tickWalkerCraftWithLimbsAndDestruction(struct AttachActor *arg0) {
     assignNpcTargetAndPosition(idx, arg0->unk38->unk198, offset, 0.3f);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0E0790", npcTrainCarUpdate);
+/* Path parameters per car kind (D_mission_overlay_8010AB14, stride 0x1C). */
+struct CraftPathDef {
+    f32 unk00; /* 0x00: path unk14 */
+    f32 unk04; /* 0x04: path unk10 */
+    f32 unk08; /* 0x08 */
+    f32 unk0C; /* 0x0C */
+    f32 unk10; /* 0x10: path unk4, scaled */
+    f32 unk14; /* 0x14: path unk18 */
+    u16 unk18;
+    u16 unk1A; /* 0x1A */
+};
+
+/* Message 4 (draw). */
+struct CraftDrawMsg {
+    struct UnkRenderCtx *render; /* 0x00 */
+    s32 unk04;
+    struct CraftNode **nodes;    /* 0x08 */
+};
+
+/* Message 5 (hit). */
+struct CraftHitMsg {
+    u16 unk00;    /* 0x00: projectile slot */
+    u16 unk02;    /* 0x02: shooter */
+    u16 unk04;    /* 0x04: 0xB own fire, 0xC hatch hit */
+    u16 unk06;    /* 0x06: damage */
+    f32 *unk08;   /* 0x08 */
+};
+
+/* Message 9: the layout after the first word depends on the sub-kind at 0x18. */
+struct CraftSetMsg {
+    union {
+        s32 asInt;
+        f32 asFloat;
+    } unk00;      /* 0x00 */
+    union {
+        s32 asInt;
+        f32 asFloat;
+    } unk04;      /* 0x04 */
+    union {
+        struct {
+            u8 unk08;
+            u8 unk09;
+            u8 unk0A;
+        } b;
+        f32 asFloat;
+    } unk08;      /* 0x08 */
+    f32 unk0C;    /* 0x0C */
+    u8 unk10;     /* 0x10 */
+    u8 pad11[7];
+    u8 unk18;     /* 0x18: sub-kind */
+    u8 pad19[3];
+};
+
+extern f32 D_mission_overlay_8010AB00[];
+extern struct CraftPathDef D_mission_overlay_8010AB14[];
+void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
+void zmemcpy(u8 *, u8 *, u32);
+u8 *lookupHmtMaterialByName(void *, char *, s32 *);
+f32 sinf(f32);
+
+/* The engine (kind 0) or the rebel engine (kind 3) checks the cars behind it, last first: the dead ones are told
+   to fall (message 9, sub-kind 10), up to the first one still alive. */
+static inline void trainCarCheckDeadCars(struct AttachActor *ctx) {
+    struct CraftSetMsg set;
+    s32 i;
+
+    tickTrainCarStateMachine((TrainCar *)ctx);
+    if ((ctx->unkB2 == 0 || ctx->unkB2 == 3) && ctx->unkFD == 1) {
+        for (i = ctx->unkFA - 1; i >= 0; i--) {
+            if (ctx->unkEA[i] == 1) {
+                if (getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(ctx->unkCA[i])->unk10) > 0) {
+                    break;
+                }
+                set.unk18 = 10;
+                ctx->unkEA[i] = 0;
+                slotDispatcherIter(ctx->unkCA[i], 9, &set);
+            }
+        }
+    }
+}
+
+/* Bobs the car up and down. */
+static inline void trainCarBob(struct AttachActor *ctx, f32 dt) {
+    struct AttachState *st = ctx->unk38->unk1A8;
+
+    st->unk0 += dt * st->unk4;
+    if (st->unk0 > 1.0f) {
+        st->unk0 -= 2.0f;
+    }
+    ctx->unk0[1] += sinf(st->unk0 * 3.1415927f) * ctx->unk34->unkA0 * 0.25f;
+}
+
+/* Stops both audio loops. */
+static inline void trainCarStopAudio(struct AttachActor *ctx) {
+    struct AttachState *st;
+
+    st = ctx->unk38->unk1A8;
+    if (st->unkB0 == 1) {
+        st->unkB0 = 0;
+        factor5RemoveListNode((void *)st->unk28);
+    }
+    st = ctx->unk38->unk1A8;
+    if (st->unkB1 == 1) {
+        st->unkB1 = 0;
+        factor5RemoveListNode((void *)st->unk6C);
+    }
+}
+
+s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+    struct AttachActor *ctx;
+    struct CraftTemplate *tmpl;
+    struct AttachState *st;
+    char *name;
+    f32 inv;
+    f32 dt;
+    f32 step;
+    s32 i;
+    s32 j;
+
+    ctx = self->unk04;
+    switch (msg) {
+    case 1:
+        ctx->unk34 = arg2;
+        tmpl = arg2;
+        switch (tmpl->type) {
+        case 0x2F:
+        default:
+            ctx->unkB2 = 0;
+            name = "tr_engine";
+            break;
+        case 0x30:
+            ctx->unkB2 = 1;
+            name = "tr_defense";
+            break;
+        case 0x31:
+            ctx->unkB2 = 2;
+            name = "tr_container";
+            break;
+        case 0x34:
+            ctx->unkB2 = 3;
+            name = "r_tr_engine";
+            break;
+        case 0x35:
+            ctx->unkB2 = 4;
+            name = "r_tr_cargo";
+            break;
+        }
+        ctx->unk30 = walkMeshdef0List(name);
+        ctx->unk30->unk04 = D_mission_overlay_8010AB00;
+        if (ctx->unkB2 == 0) {
+            ctx->unkC8 = loadAssetIntoNewSlot("trn_eng_topmain", "imp_stuff/trainhatch");
+        }
+        ctx->unk0[0] = tmpl->pos[0];
+        ctx->unk0[1] = tmpl->pos[1];
+        ctx->unk0[2] = tmpl->pos[2];
+        composeEulerRotationXYZ((void *)ctx, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        ctx->unk24[0] = ctx->unk24[1] = ctx->unk24[2] = 0.0f;
+        inv = 1.0f / ctx->unk30->object_entry->afloat;
+        ctx->unk88 = inv * tmpl->scale[0];
+        initVec4TripletFromArgs(ctx->unk30->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        composeRotationMatrixSlot0(ctx->unk30->meshdef0[0].mtx, tmpl->rot[0]);
+        composeRotationMatrixSlot1(ctx->unk30->meshdef0[0].mtx, tmpl->rot[1]);
+        composeRotationMatrixSlot2(ctx->unk30->meshdef0[0].mtx, tmpl->rot[2]);
+        addVec3At0x24(ctx->unk30->meshdef0[0].mtx, ctx->unk0[0], ctx->unk0[1], ctx->unk0[2]);
+        ctx->unk84 = ctx->unk30->object_entry->afloat_list[2] * ctx->unk88;
+        self->unk08 = ctx;
+        self->unk0C = (u32)ctx->unk30;
+        ctx->unkB0 = 0;
+        for (i = 0; i < 3; i++) {
+            if (D_mission_overlay_8010AC90[ctx->unkB2].unk0[i] != NULL) {
+                ctx->unk3C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk0[i],
+                                                        (s32 *)&ctx->unk60[i]);
+            } else {
+                ctx->unk3C[i] = NULL;
+            }
+            if (D_mission_overlay_8010AC90[ctx->unkB2].unkC[i] != NULL) {
+                ctx->unk48[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unkC[i],
+                                                        (s32 *)&ctx->unk6C[i]);
+            } else {
+                ctx->unk48[i] = NULL;
+            }
+            if (D_mission_overlay_8010AC90[ctx->unkB2].unk18[i] != NULL) {
+                ctx->unk54[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk18[i],
+                                                        (s32 *)&ctx->unk78[i]);
+            } else {
+                ctx->unk54[i] = NULL;
+            }
+        }
+        ctx->unkA8 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        ctx->unkAA = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0x17 : 0x16], self);
+        ctx->unkAC = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 7 : 9], self);
+        if (tmpl->unkA8 != 0) {
+            ctx->unkAE = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0xD : 0xC], self);
+        } else {
+            ctx->unkAE = 0xFFFF;
+        }
+        createAndInitObject((struct UnkPooledObject **)&ctx->unk38, 0xE0, self, (void *)applyCraftAnimAndDetailParams,
+                            NULL);
+        st = ctx->unk38->unk1A8;
+        st->unk0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f);
+        st->unkB0 = 0;
+        st->unkB1 = 0;
+        st->unk4 = 1.0f;
+        /* Integer add: a char * add puts the operands of the addu the other way round. */
+        name = (char *)(tmpl->nameOffset + (s32)tmpl);
+        if (*name != '-') {
+            initActorAsType1((struct UnkType1Actor *)ctx->unk38, getLevelDatItemByName(name), st->unkC,
+                             ctx->unk34->unk9C, ctx->unk34->unk94, ctx->unk34->unk98, 0.0f);
+            updateObjectFlags110((struct UnkType1Actor *)ctx->unk38, 3, 0);
+            {
+                struct AttachState *s = ctx->unk38->unk1A8;
+
+                if (ctx->unkB2 == 0 || ctx->unkB2 == 3) {
+                    s->unkB1 = 1;
+                    s->unkB2 = 0x78;
+                    play3DSoundEventVariant((void *)s->unk6C, (void *)ctx, (void *)ctx->unk24, 10.0f, 0.6f, 0xF, 0x45, 1,
+                                            0x78, 0);
+                }
+            }
+        }
+        ctx->unkA4 = allocateAndInitCraftNpcContext(D_mission_overlay_8010AB14[ctx->unkB2].unk0C * ctx->unk88,
+                                                    D_mission_overlay_8010AB14[ctx->unkB2].unk08 * ctx->unk88,
+                                                    D_mission_overlay_8010AB14[ctx->unkB2].unk1A);
+        ctx->unkA4->unk14 = D_mission_overlay_8010AB14[ctx->unkB2].unk00;
+        ctx->unkA4->unk4 = D_mission_overlay_8010AB14[ctx->unkB2].unk10 * ctx->unk88;
+        ctx->unkA4->unk10 = D_mission_overlay_8010AB14[ctx->unkB2].unk04;
+        ctx->unkA4->unk18 = D_mission_overlay_8010AB14[ctx->unkB2].unk14;
+        break;
+    case 2:
+        trainCarStopAudio(ctx);
+        if (ctx->unkA4 != NULL) {
+            rs_free(ctx->unkA4);
+        }
+        initActorRenderDescriptorIfUninit((struct UnkActorRenderOwner *)ctx->unk38,
+                                          getNpcCurrentHealth((struct UnkNpcHealth *)ctx->unk38) < 1,
+                                          (struct UnkActorRenderDesc *)ctx->unk34, 0, &ctx->unk34->objective);
+        clearPendingAndDestroyChildNpc((void **)&ctx->unk38);
+        releaseMeshAsset(ctx->unk30);
+        return 1;
+    case 3:
+        dt = *(f32 *)arg2;
+        step = dt * 4.0f;
+        st = ctx->unk38->unk1A8;
+        for (j = 0; j < 3; j++) {
+            if (st->unk10[j] < 1.0f) {
+                st->unk10[j] += step;
+                if (st->unk10[j] > 1.0f) {
+                    st->unk10[j] = 1.0f;
+                    st->unk1C[j] = 0.0f;
+                } else if (st->unk10[j] < 0.2f) {
+                    st->unk1C[j] = st->unk10[j] * 5.0f;
+                } else {
+                    st->unk1C[j] = 1.0f - (st->unk10[j] - 0.2f) * 1.25f;
+                }
+            }
+        }
+        switch (ctx->unkB4) {
+        case 0:
+            ctx->unkB4 = 1;
+        case 1:
+            func_mission_overlay_800AA6D0((struct MovingPoint *)ctx, dt, ctx->unk34->unk34);
+            dispatchEffectByActorType((struct UnkType1Actor *)ctx->unk38, dt);
+            trainCarBob(ctx, dt);
+            buildDebrisTransformStack(ctx, dt);
+            switch (ctx->unkB2) {
+            case 3:
+                trainCarCheckDeadCars(ctx);
+                break;
+            case 0:
+                trainCarCheckDeadCars(ctx);
+            case 1:
+                if (ctx->unkB1 == 0) {
+                    func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkC8, ctx->unk34->unkCC, dt);
+                    tickCraftSplineOrientationDual(ctx, dt);
+                    transformCraftAnchorsAndApplySubFx(ctx, dt);
+                }
+                break;
+            }
+            break;
+        case 2:
+            dispatchEffectByActorType((struct UnkType1Actor *)ctx->unk38, dt);
+            trainCarBob(ctx, dt);
+            buildDebrisTransformStack(ctx, dt);
+            if (ctx->unkC5 == 0) {
+                ctx->unkC5 = 1;
+                tickWalkerCraftWithLimbsAndDestruction(ctx);
+            } else {
+                ctx->unkC0 -= dt;
+                if (ctx->unkC0 <= 0.0f) {
+                    ctx->unkC0 = (s16)((s16)rand() % 4) * 0.033333335f;
+                    if (--ctx->unkB3 > 0) {
+                        f32 pos[3];
+
+                        pos[0] = ctx->unk0[0] + ((f32)(rand() & 0x7F) - 64.0f) / 640.0f;
+                        pos[1] = ctx->unk0[1] - 0.6f;
+                        pos[2] = ctx->unk0[2] + ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
+                        spawnNpcType0xAFromTemplate((s32)pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f);
+                        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
+                    } else {
+                        spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk84 * 3.0f);
+                        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
+                        if (ctx->unkB2 == 0 || ctx->unkB2 == 3) {
+                            ctx->unkC6 = 1;
+                        } else {
+                            trainCarSwapToWreckMesh(ctx);
+                        }
+                        /* Two stores (cross-jumped): a ternary keeps the value in v1. */
+                        if (ctx->unkC6 == 0) {
+                            ctx->unkB4 = 3;
+                        } else {
+                            ctx->unkB4 = 4;
+                        }
+                        ctx->unkB8 = 0.0f;
+                        ctx->unkBC = 0.0f;
+                        ctx->unkC4 = (rand() & 1) ? 2 : 5;
+                    }
+                }
+            }
+            break;
+        case 4:
+            {
+                u8 landed;
+
+                landed = slerpFrameTowardTargetAxis((struct SlerpFrame *)ctx, dt);
+                buildDebrisTransformStack(ctx, dt);
+                if (landed == 1) {
+                    f32 pos[3];
+                    f32 dir[3];
+                    Mat4x3 frame;
+                    s32 k;
+                    s32 n;
+                    f32 a;
+                    f32 b;
+
+                    n = (s16)((s16)rand() % 5) + 5;
+                    for (k = 0; k < n; k++) {
+                        composeRandomRotationMatrix(pos, dir, ctx->unk84 * 0.5f, 0x5A, 0, 0);
+                        pos[0] += ctx->unk0[0];
+                        pos[1] += ctx->unk0[1];
+                        pos[2] += ctx->unk0[2];
+                        scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
+                        a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f * 5.0f);
+                        a += 20.0f;
+                        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f);
+                        b += 2.0f;
+                        spawnDebris1Npc((s32)pos, (s32)dir, a, b,
+                                        fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                    }
+                    spawnDestructionEffectBurst((f32 *)ctx, 0xFFFF, 2.0f, 1.5f, 1.2f, 0.8f);
+                    zmemcpy((u8 *)frame, (u8 *)ctx, 0x30);
+                    transformLimbStrideAnchorsLocal(self->unk16, frame[3], pos);
+                    frame[0][0] += pos[0];
+                    frame[0][1] += pos[1];
+                    frame[0][2] += pos[2];
+                    gameStateByteGatedNpcHelper(2, (s32)frame, 0, ctx->unk84 * 0.7f, ctx->unk84 * 1.1f, 0.5f);
+                    spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk84 * 3.5f);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
+                    destroyNpcSlotByIndex(self->unk16);
+                    return 1;
+                }
+            }
+            break;
+        case 3:
+            dispatchEffectByActorType((struct UnkType1Actor *)ctx->unk38, dt);
+            trainCarBob(ctx, dt);
+            buildDebrisTransformStack(ctx, dt);
+            if (ctx->unkC6 != 0) {
+                ctx->unkB4 = 4;
+            }
+            break;
+        }
+        if (ctx->unk34->unk88 == 0 || isNpcWithinActiveReferenceRange(ctx->unk0) != 0) {
+            ctx->unkB0 = 0;
+        } else if (++ctx->unkB0 >= 0x15) {
+            destroyNpcSlotByIndex(self->unk16);
+            return 1;
+        }
+        destroyObjectOwnedNpcSlot((struct UnkOwnedNpcObject *)ctx->unk38);
+        return 1;
+    case 4:
+        {
+            struct CraftDrawMsg *draw = arg2;
+
+            st = ctx->unk38->unk1A8;
+            if (st->unkB0 != 0) {
+                updateActive3DAudioSource((void *)st->unk28, (void *)ctx, (void *)ctx->unk24, 0x6E);
+            }
+            if (st->unkB1 != 0) {
+                updateActive3DAudioSource((void *)st->unk6C, (void *)ctx, (void *)ctx->unk24, st->unkB2);
+            }
+            addNpcToVisibilityBucket(draw->render, ctx->unk30, (void *)ctx, ctx->unk84);
+            if (ctx->unkA4 != NULL) {
+                advanceNpcOnCurvedPath(draw->nodes, draw->render, (void *)ctx, ctx->unkA4);
+            }
+        }
+        return 1;
+    case 5:
+        {
+            struct CraftHitMsg *hit = arg2;
+            s32 *hp;
+            s32 kind;
+
+            if (hit->unk00 != 0xFFFF) {
+                s32 clip;
+                f32 *last;
+
+                clip = -1;
+                last = NULL;
+                kind = ctx->unkB2;
+                if (kind >= 0) {
+                    if (kind < 3) {
+                        if (hit->unk04 != 0xC && getPlayerField2(0) == hit->unk02) {
+                            clip = 0x15D;
+                            last = &D_mission_overlay_8010C0B4;
+                        }
+                    } else if (kind < 5) {
+                        if (getPlayerField2(0) == hit->unk02) {
+                            clip = 0xC4;
+                            if (rand() & 1) {
+                                clip = 0xAA;
+                            }
+                            last = &D_mission_overlay_8010C0B0;
+                        }
+                    } else {
+                        /* Other kinds skip the speech check (one shared check, so clip/last get s3/s0). */
+                        goto speechDone;
+                    }
+                    if (clip != -1 && D_main_bss_80130BA4 - *last >= 10.0f) {
+                        *last = D_main_bss_80130BA4;
+                        playSpeechClip(clip, 0x73, 0, 2);
+                    }
+                }
+            }
+        speechDone:
+            switch (hit->unk04) {
+            case 0xC:
+                if (hit->unk08 != NULL) {
+                    f32 pos[3];
+
+                    vec3ExtrapolateFirstOrder(hit->unk08, 0, pos, 0.05f);
+                    spawnRandomScaleColoredEffectAltVariant((s32)pos, 0.4f);
+                }
+                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 18.0f, 0.3f, 0, 0x35, 0x78, 0x50);
+                if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                    func_mission_overlay_800EFD6C(500);
+                }
+                /* The base is computed before the unkB1 test and indexed index-first (addu idx,base). */
+                hp = &ctx->unk34->unkC4;
+                if (ctx->unkB1 == 0) {
+                    if ((*(D_main_bss_80137CE4 + hp) -= hit->unk06) <= 0) {
+                        struct CraftTemplate *t;
+                        s32 k;
+
+                        ctx->unkB1 = 1;
+                        t = ctx->unk34;
+                        datItemSetObjectiveBooleanCount(t->objective2.v[2], t->objective2.v[3], t->objective2.v[0],
+                                                        t->objective2.v[1], t->objective2.v[4],
+                                                        ctx->unk34->objective2.v[5]);
+                        for (k = 0; k < 6; k++) {
+                            spawnRandomParticleWithParent(0, self->unk16, 0.4f, 1);
+                        }
+                    }
+                }
+                break;
+            case 0xB:
+                if (hit->unk02 == self->unk16) {
+                    break;
+                }
+            default:
+                if (getNpcCurrentHealth((struct UnkNpcHealth *)ctx->unk38) > 0) {
+                    extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
+                    if (ctx->unkB2 == 0) {
+                        struct CraftTemplate *t = ctx->unk34;
+
+                        if (t->unk11C != 0 && gObjectiveBooleans[t->unk11C - 1] == 0) {
+                            break;
+                        }
+                        if (t->unk120 != 0 && gObjectiveCounts[t->unk120 - 1] < t->unk124) {
+                            break;
+                        }
+                    }
+                    if (ctx->unkB2 == 3) {
+                        struct CraftTemplate *t = ctx->unk34;
+
+                        if (t->unkC8 != 0 && gObjectiveBooleans[t->unkC8 - 1] == 0) {
+                            break;
+                        }
+                        if (t->unkCC != 0 && gObjectiveCounts[t->unkCC - 1] < t->unkD0) {
+                            break;
+                        }
+                    }
+                    if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                        func_mission_overlay_800EFD6C(500);
+                    }
+                    if (dealDamageToNpc((struct UnkNpcHealth *)ctx->unk38, hit->unk06) <= 0) {
+                        ctx->unkB4 = 2;
+                        ctx->unkB3 = (s16)rand() % 8 + 10;
+                        ctx->unkC5 = 0;
+                        ctx->unkC0 = 0.0f;
+                        unregisterAndFreeNpcSlot(ctx->unkA8, self);
+                        if (ctx->unkAE != 0xFFFF) {
+                            unregisterAndFreeNpcSlot(ctx->unkAE, self);
+                        }
+                        {
+                            struct CraftTemplate *t = ctx->unk34;
+
+                            datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
+                                                            t->objective.v[1], t->objective.v[4],
+                                                            ctx->unk34->objective.v[5]);
+                        }
+                        tallyMidDetailObject(self);
+                        clearPendingChildNpc((struct UnkPendingChildOwner *)ctx->unk38);
+                        setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                        trainCarStopAudio(ctx);
+                    }
+                }
+                break;
+            }
+            if (hit->unk00 != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->unk00);
+            }
+        }
+        return 1;
+    case 9:
+        {
+            struct CraftSetMsg *set = arg2;
+
+            switch (set->unk18) {
+            case 1:
+                setType1ActorParams((struct UnkType1Actor *)ctx->unk38, set->unk00.asFloat, set->unk08.b.unk09,
+                                    set->unk08.b.unk0A, set->unk08.b.unk08, set->unk04.asInt);
+                return 1;
+            case 10:
+                ctx->unkC6 = 1;
+                break;
+            case 5:
+                if ((ctx->unkB2 == 0 || ctx->unkB2 == 3) && ctx->unkFD != 0) {
+                    s32 k;
+
+                    for (k = 0; k < ctx->unkFA; k++) {
+                        if (ctx->unkEA[k] == 1) {
+                            slotDispatcherIter(ctx->unkCA[k], 9, set);
+                        }
+                    }
+                }
+                updateType1AnimRamp((struct UnkType1Actor *)ctx->unk38, set->unk04.asFloat, set->unk08.asFloat,
+                                    set->unk0C, set->unk10);
+                return 1;
+            case 2: /* no-op: five labels make gcc emit the target's jump table */
+                break;
+            case 8:
+                if (getNpcCurrentHealth((struct UnkNpcHealth *)ctx->unk38) > 0) {
+                    unregisterAndFreeNpcSlot(ctx->unkAA, self);
+                    ctx->unkAA = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    unregisterAndFreeNpcSlot(ctx->unkAC, self);
+                    ctx->unkAC = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    if (ctx->unkAE != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->unkAE, self);
+                        if (ctx->unk34->unkA8 != 0) {
+                            ctx->unkAE = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                        }
+                    }
+                    setObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38, set->unk00.asInt);
+                }
+                return 1;
+            }
+        }
+        break;
+    case 7:
+        dispatchSlotAction5IfActive((s32)self, arg2);
+        break;
+    }
+    return 1;
+}
 
 
 
