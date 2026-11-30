@@ -625,7 +625,7 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
 INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceAndDopplerNpcHelper);
 
 #if 0
-// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer/u16* forms of the load, float locals for the constants, count if/else, four permuter runs
+// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer/u16* forms of the load, float locals for the constants, count if/else, four permuter runs, a do{}while(0) barrier at every statement (best 7)
 u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     struct UnkBurstVariantTemplate tmpl;
     f32 dist;
@@ -1074,11 +1074,6 @@ struct UnkParentParticleVis {
     struct UnkParticleNode **head;
 };
 
-
-INCLUDE_ASM("asm/nonmatchings/main/738F0", randomParticleWithParentNpcHandler);
-
-#if 0
-// NON_MATCHING: score 1 - only the addiu s0,s1,92 (&s->mesh) is placed later than in the target: sched1's register-pressure rule sinks it to its first use (sw s0,0x20) unless the 0x49000000 store goes through mesh, which makes it 12(s0). Two permuter runs; malloc temps, self reload, s->mesh forms tried
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct UnkParentParticleState *s = self->unk04;
     struct UnkParentParticleArgs *args;
@@ -1091,9 +1086,17 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
         case 1:
             args = arg;
             s = rs_malloc(0x110, 0);
-            mesh = &s->mesh;
-            self->unk04 = s;
-            mesh->unk0C = 0x49000000;
+            // needed to match: the do/while(0) keeps the &s->mesh addiu first (sched1 would sink it to its use)
+            do {
+                mesh = &s->mesh;
+            } while (0);
+            {
+                // needed to match: the flag constant is loaded before the self->unk04 store
+                u32 meshFlags = 0x49000000;
+
+                self->unk04 = s;
+                s->mesh.unk0C = meshFlags;
+            }
             s->mesh.facegroup_pointer = (struct facegroup *)&s->unkB8;
             s->node.unk0C = 0;
             s->node.unk08 = 0;
@@ -1187,7 +1190,6 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
     }
     return 1;
 }
-#endif
 
 void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
 void vec3Cross(Vec3f, Vec3f, Vec3f);
@@ -1603,14 +1605,6 @@ extern struct UnkLevelDatView D_main_bss_801375D8;
 extern struct UnkColor4 D_main_8003D220;
 extern struct UnkColor4 D_main_8003D224;
 
-static inline void spawnExplosionNpcJitteredInline(struct UnkExplosionTemplate *t, f32 scale) {
-    t->scale = scale + ((rand() & 0x7F) - 64.0f) / 640.0f;
-    if (t->scale <= 0.0f) {
-        t->scale = 0.001f;
-    }
-    spawnNpcOfType(explosionEffectNpcHandler, t, 1, 10);
-}
-
 static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
     Vec3f delta;
     struct UnkCameraView *view = &D_main_bss_80138D1C->view;
@@ -1621,10 +1615,6 @@ static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
     return vec3Length(delta);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", npcPowerGeneratorHandleDestruction);
-
-#if 0
-// NON_MATCHING: score 8 - the &tmpl parameter of spawnExplosionNpcJitteredInline is hoisted into s0 (it is the extra loop invariant that keeps the 0.001f load inside the spawn loop, as in the target); without the inline the 0.001f is hoisted (score 17). Two permuter runs; local/param forms of the scale store tried
 void npcPowerGeneratorHandleDestruction(void) {
     Vec3f d;
     Vec3f cam;
@@ -1705,9 +1695,17 @@ void npcPowerGeneratorHandleDestruction(void) {
             tmpl.pos = tpos;
             tpos[1] = ep[1];
             for (i = 0; i < count; i++) {
-                tpos[0] = ep[0] + ((rand() & 0x7F) - 64.0f) / 106.666664f;
+                // needed to match: the do/while(0) splits cse1's block, so 64.0f/106.67f are loaded twice
+                // at loop time; the larger loop keeps loop.c from hoisting the 0.001f below
+                do {
+                    tpos[0] = ep[0] + ((rand() & 0x7F) - 64.0f) / 106.666664f;
+                } while (0);
                 tpos[2] = ep[2] + ((rand() & 0x7F) - 64.0f) / 106.666664f;
-                spawnExplosionNpcJitteredInline(&tmpl, scale);
+                tmpl.scale = scale + ((rand() & 0x7F) - 64.0f) / 640.0f;
+                if (tmpl.scale <= 0.0f) {
+                    tmpl.scale = 0.001f;
+                }
+                spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
             }
             spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, (s32)&color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
@@ -1731,7 +1729,6 @@ void npcPowerGeneratorHandleDestruction(void) {
         }
     }
 }
-#endif
 
 u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3, f32 arg4, s32 arg5) {
     struct UnkBurstVariantTemplate tmpl;
