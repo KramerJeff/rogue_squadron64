@@ -565,7 +565,6 @@ extern u16 D_main_bss_8011A90A;
 extern u16 D_main_bss_8011A90C;
 extern u16 D_main_bss_8011A90E;
 extern Gfx *D_main_bss_8011DC5C;
-extern u8 D_main_bss_80128EAD;
 extern u16 D_main_bss_8010DFD6;
 extern u16 D_main_bss_8010D59C;
 
@@ -598,7 +597,7 @@ s32 frameStartReset(void) {
     D_main_bss_8010D59C = 0;
     if (D_main_bss_8011A88C != 0) {
         if (D_main_bss_8011A88D == 1) {
-            if (D_main_bss_8011A88E < D_main_bss_80128EAD) {
+            if (D_main_bss_8011A88E < D_main_bss_80128E98.count) {
                 D_main_80037650 = 1;
                 D_main_bss_8011A88E++;
             } else {
@@ -715,13 +714,9 @@ struct FrameTimeAccum {
     f32 b;
 };
 extern struct { u32 v; } D_main_bss_8011A890;
-extern u8 D_main_bss_8011A8C8;
-extern u8 D_main_bss_8011A8C9;
 extern struct { u32 v; } D_main_bss_8011A8F0;
 extern f32 D_main_bss_8011A8F4;
 extern struct FrameTimeAccum D_main_bss_8011A8F8;
-extern u8 D_main_bss_80128EAE;
-extern u8 D_main_bss_80128EAF;
 void awaitFrameSyncMesgBlock(void);
 void signalFrameSyncMesgNonblock(void);
 void readBufferSwapState(s32 *, s32 *, s32 *);
@@ -734,7 +729,6 @@ extern u32 osClockRateWords[2] __asm__("osClockRate"); // low word of the u64 os
 extern u32 osClockRateWords2[2] __asm__("osClockRate");
 #define CYCLES_TO_SEC2(c) ((f32)(u32)(c) / (f32)osClockRateWords2[1])
 extern volatile f32 D_main_bss_8011A8F4_v __asm__("D_main_bss_8011A8F4");
-extern struct { u8 v; } D_main_bss_8011A8C9_s __asm__("D_main_bss_8011A8C9");
 
 s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
     s32 swapA;
@@ -766,13 +760,15 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
     arg0->unk18 = D_main_bss_8011A8F8.b / D_main_bss_8011A8F4_v;
     arg0->unk1C = getViModePeriod() / 1000.0f;
     D_main_bss_8011A8F0.v = now;
-    if (D_main_bss_8011A8C9_s.v != 0 && D_main_bss_8011A8C8 != 0) {
+    if (D_main_bss_8011A8C8.ackPending != 0 && D_main_bss_8011A8C8.rdpResetPending != 0) {
         if (D_main_bss_8011A900 == -1) {
             dt = 0.0f;
         } else {
             t = CYCLES_TO_SEC2(D_main_bss_80128ED8 - D_main_bss_8011A900);
-            if (D_main_bss_80128EAF - D_main_bss_80128EAE >= 2) {
-                t += getViModePeriod() * 0.001f * (D_main_bss_80128EAF - D_main_bss_80128EAE);
+            // matching trick: a volatile read of the arbiter (the VI thread updates it), so gcc 2.7.2 does not keep
+            // &minRetraces in an s-register across getViModePeriod; the target reloads it by its own address
+            if (((volatile FbArbiter *)&D_main_bss_80128E98)->minRetraces - D_main_bss_80128E98.shownRetraces >= 2) {
+                t += getViModePeriod() * 0.001f * (D_main_bss_80128E98.minRetraces - D_main_bss_80128E98.shownRetraces);
             } else {
                 t += getViModePeriod() * 0.001f;
             }
@@ -792,13 +788,9 @@ void bufferArbiterProducerMark(void);
 void waitOnVideoQueue(void);
 void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
-extern u8 D_main_bss_8011A89D;
-extern u8 D_main_bss_8011A89E;
-extern u8 D_main_bss_80128EAA[];
-extern u8 D_main_bss_80128EAD;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A89E;
+    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -808,19 +800,19 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89D != 0) {
+    if (D_main_bss_8011A89B.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89D = 0;
+        D_main_bss_8011A89B.dpNotify = 0;
         osYieldThread();
     }
     D_main_bss_8011A89A = 0;
     bufferArbiterProducerMark();
-    cnt = &D_main_bss_80128EAD;
+    cnt = &D_main_bss_80128E98.count;
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
         for (i = 0; i < *cnt; i++) {
-            u8 v = D_main_bss_80128EAA[i];
+            u8 v = D_main_bss_80128E98.state[i];
             if (v == 3) {
                 break;
             }
@@ -829,7 +821,7 @@ void bufferArbiterProducerScanWait(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128EAD);
+    } while (i != D_main_bss_80128E98.count);
 }
 
 // Overlay of OSTask_t (PR/sptask.h is not in include/).
@@ -892,7 +884,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE; // stays out of the beqz delay slot; two locals so each has one known value
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A89E;
+    flagE = &D_main_bss_8011A89B.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -902,7 +894,7 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A89D;
+    flag = &D_main_bss_8011A89B.dpNotify;
     pending = *flag;
     if (D_main_bss_801163C8[D_main_bss_8011A899] != NULL) {
         slot = bufferArbiterAllocSlot(1);
@@ -916,8 +908,8 @@ s32 submitGfxFrame(void) {
             gspTask.ucode = (u64 *)D_main_800377C0;
             gspTask.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A89E = 1;
-            D_main_bss_8011A89D = 1;
+            D_main_bss_8011A89B.gfxSent = 1;
+            D_main_bss_8011A89B.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -932,7 +924,7 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A89E = 0;
+        D_main_bss_8011A89B.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
@@ -2672,21 +2664,16 @@ extern u8 D_main_bss_8011A865;
 extern u8 D_main_bss_8011A866;
 extern u8 D_main_bss_8011A867;
 extern u8 D_main_bss_8011A868;
-extern u8 D_main_bss_8011A89B;
-extern u8 D_main_bss_8011A89C;
-extern u8 D_main_bss_8011A89F;
 extern Gfx *D_main_bss_8011A8C4;
 extern u8 D_main_bss_801142C2;
 extern volatile u32 D_main_bss_8011A8B8_v __asm__("D_main_bss_8011A8B8");
-extern volatile u8 D_main_bss_8011A89D_v __asm__("D_main_bss_8011A89D");
 extern struct { u32 v; } D_main_bss_8011A8B8_s __asm__("D_main_bss_8011A8B8");
 extern struct { u16 v; } D_main_bss_8011A8B4_s __asm__("D_main_bss_8011A8B4");
-extern volatile u8 D_main_bss_8011A89E_v __asm__("D_main_bss_8011A89E");
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
 
 #if 0
-// NON_MATCHING: score 33 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried
+// NON_MATCHING: score 41 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried (33 with separate u8 flag symbols; the SpSchedFlags struct makes gcc keep &dpDone in a register)
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
                                    struct DisplayListBuffer *pool, u32 poolSize, Gfx **dlBufs, u8 *arg10,
                                    s32 arg11, s32 outBuf, s32 outSize, u32 flags, u8 arg15, u16 nMats,
@@ -2754,7 +2741,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A899 = 0;
     D_main_bss_8011A8C0[0] = dlBufs[0];
     D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
-    D_main_bss_8011A89B = D_main_bss_8011A89D_v = 0;
+    D_main_bss_8011A89B.dpDone = D_main_bss_8011A89B.dpNotify = 0;
     D_main_bss_801142C4 = NULL;
     D_main_bss_8011A454 = 1;
     D_main_bss_8011A870 = 1;
@@ -2764,7 +2751,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A875 = 0xFF;
     D_main_bss_8011A858 = 0x40;
     D_main_bss_8011A871 = ((flags >> 9) ^ 1) & 1;
-    D_main_bss_8011A89C = D_main_bss_8011A89E_v = 0;
+    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent = 0;
     D_main_bss_8011A86C = 0;
     D_main_bss_8011A86D = 0;
     D_main_bss_8011A86E = 0;
@@ -2775,8 +2762,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A85C = 0;
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
-    D_main_bss_8011A89F = 0;
-    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the 89E accesses
+    D_main_bss_8011A89B.yieldState = 0;
+    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the gfxSent accesses
         D_main_bss_8010E8AC[j] = 0;
     }
     D_main_bss_80114380 = 0;
@@ -2827,9 +2814,9 @@ void loadDebugAssets(OSId);
 extern OSId D_main_bss_8010E008;
 
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
-// advanceVideoFrame the original reads D_main_bss_80128EAD directly (no free s-register there).
+// advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A89E;
+    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -2838,9 +2825,9 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89D != 0) {
+    if (D_main_bss_8011A89B.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89D = 0;
+        D_main_bss_8011A89B.dpNotify = 0;
         osYieldThread();
     }
     D_main_bss_8011A89A = 0;
@@ -2848,8 +2835,8 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
-        for (i = 0; i < D_main_bss_80128EAD; i++) {
-            u8 v = D_main_bss_80128EAA[i];
+        for (i = 0; i < D_main_bss_80128E98.count; i++) {
+            u8 v = D_main_bss_80128E98.state[i];
             if (v == 3) {
                 break;
             }
@@ -2858,7 +2845,7 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128EAD);
+    } while (i != D_main_bss_80128E98.count);
 }
 
 s32 advanceVideoFrame(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6, s32 arg7, s32 arg8,
