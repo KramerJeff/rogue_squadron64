@@ -370,9 +370,24 @@ files, 0 failing.
   include workarounds in `0CFB20`/`0EA6E0` are gone, and the giant **`npcAtAtUpdate` (1536) matches**.
 - `attachDebrisModelVariant` returns `u8` (6C310.h); the `(u8)` cast at its call is gone.
 
-Still queued: `spawnInheritedNpcVariantA/C` prototypes (their definitions are the deliberate original-bug drafts in
-3F160), header prototypes for `updateDestructionDebrisNpc` / `npcGroundTransportUpdate`, a shared header for the
-6A6F0 collision functions, the `initObjectAnimAndDetail` ref split, and the struct unifications listed above.
+Then the rest of the queue (owner: "do the rest"):
 
-Gate after these: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files,
-0 failing.
+| Change | Commit |
+|---|---|
+| `spawnInheritedNpcVariantA/B/C` declared in `main/3F160.h` (u16 slot, pointer arguments); callers' local prototypes gone, the original-bug drafts keep their scores | `474d41f` |
+| `main/65540.c`: the 25 registered NPC handlers prototyped with the handler signature; 31 `(npc_update)` casts gone | `ca17fb9` |
+| New `include/main/6A6F0.h` for the four segment collision functions and `SegmentSphereHit`; eight files drop conflicting local declarations | `27b9c91` |
+| `initObjectAnimAndDetail` (0EA6E0): scores 3 against the refreshed refs; note corrected | `f129a85` |
+| `sng.h`: two inline `SongBank`s at 0x004 and `channelProgram[16]` at 0xE80 (`unkEB8/EBC` were its last words); 29 casts in 94F50 gone | `6c474ec` |
+| `inner_player_struct.object` is the craft's mesh instance; the four `(u8 *)p->object + 0x28 / 0xC` offsets are fields | `1f792b8` |
+| New `include/npc_common.h` (`UnkObjectiveArgs`, `UnkColor4b`, `DatNode`, `BankingBasis`, `CraftShadowQuad`, `CraftNpcCtx`), replacing copies in 15 files | `79f1954` |
+| `0D38A0`: the older shuttle functions use the giant's `ShuttleCtx`; `ShuttleNpc`/`ShuttleActorRef` and their byte offsets gone | `c44603a` |
+| `0E0790`: the older train functions use `AttachActor`; five partial views and 14 per-difficulty byte-offset reads gone | `2a6d049` |
+
+Deliberately left: the `8011A8B4/8B8` aliases exist only in the uncompiled `buildAndRegisterDefaultMaterial` draft;
+merging those globals would retype the shared `u16 D_main_bss_8011A8B4` that 1EE30's matched code uses. Remaining
+casts are at calls into functions whose prototypes use another file's struct for the same object; each report lists
+them.
+
+Gate after `2a6d049`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
