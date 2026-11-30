@@ -18,6 +18,9 @@
 #include "main/61290.h"
 #include "main/68990.h"
 #include "mission_overlay/0F0980.h"
+#include "mission_overlay/0F3E90.h"
+#include "mission_overlay/0AB2D0.h"
+#include "main/6C310.h"
 
 typedef struct {
     f32 x, y, z;
@@ -728,7 +731,131 @@ void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D708);
+struct VacuumSeg_7CEA0 {
+    Vec3s_7CEA0 pos;
+    f32 vel[3];
+    f32 unk18;
+    f32 unk1C;
+    u8 unk20;
+};
+
+/* Same layout as in mission_overlay/0F09E0.c. */
+struct UnkObjectiveArgs {
+    s32 v[6];
+};
+
+/* Same layout as in main/700B0.c. */
+struct DatNode {
+    u8 unk00;
+    u8 unk01;
+    s16 unk02;
+    u8 unk04;
+    u8 unk05;
+    u8 unk06;
+    u8 unk07;
+    struct DatNode *unk08;
+    void *unk0C;
+    s16 unk10;
+    s16 unk12;
+    s16 unk14;
+    u8 pad16[2];
+    u16 unk18;
+    u16 unk1A;
+    u8 pad1C[8];
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    s16 unk30;
+    s16 unk32;
+    struct {
+        u8 r, g, b, a;
+    } unk34;
+}; // size = 0x38
+
+/* The level dat item a World Devastator is placed from. */
+struct WdTemplate_7CEA0 {
+    u8 unk00[0x10];
+    f32 pos[3];                         /* 0x10 */
+    f32 rot[3];                         /* 0x1C */
+    f32 scale[3];                       /* 0x28 */
+    u16 unk34[0x1E];                    /* 0x34: to func_mission_overlay_800AA6D0 */
+    struct UnkObjectiveArgs objective;  /* 0x70: on death */
+    s32 unk88;                          /* 0x88: destroy when out of range */
+    s32 nameOffset;                     /* 0x8C */
+    f32 unk90;                          /* 0x90 */
+    f32 unk94;                          /* 0x94 */
+    f32 unk98;                          /* 0x98 */
+    f32 unk9C;                          /* 0x9C */
+    f32 unkA0;                          /* 0xA0: setType1ActorField40 */
+    f32 swayAmp;                        /* 0xA4 */
+    u8 padA8[0xB4 - 0xA8];
+    s32 detail;                         /* 0xB4: detail level */
+    s32 unkB8;                          /* 0xB8 */
+    u8 padBC[4];
+    struct UnkObjectiveArgs objective2; /* 0xC0: when the shield generator is destroyed */
+};
+
+/* Rows: position, forward, up, velocity. */
+union WdFrame_7CEA0 {
+    Mat4x3 m;
+    Vec3s_7CEA0 row[4];
+};
+
+/* World Devastator context (rs_malloc 0x2F4 in message 1). The leading part is shared with
+ * npcQuatOrientedMultiPhaseUpdate, npcWalkerUpdate, submitOrientedEffectMesh and the emitter spawners, which view it
+ * through their own partial structs. */
+struct WdCtx_7CEA0 {
+    union WdFrame_7CEA0 frame;             /* 0x000 */
+    struct D_main_bss_801394E8_type *mesh; /* 0x030 */
+    struct WdTemplate_7CEA0 *tmpl;         /* 0x034 */
+    void *obj;                             /* 0x038 */
+    f32 radius;                            /* 0x03C */
+    f32 scale;                             /* 0x040 */
+    f32 unk44;                             /* 0x044 */
+    u8 pad48[4];
+    u16 unk4C;                             /* 0x04C: NPC slot ids */
+    u16 unk4E;
+    u16 unk50;
+    u16 unk52;
+    f32 sway;                              /* 0x054: -1..1 */
+    f32 swaySpeed;                         /* 0x058 */
+    u8 pad5C[0xD9 - 0x5C];
+    u8 unkD9;                              /* 0x0D9: set by npcQuatOrientedMultiPhaseUpdate */
+    u8 padDA[2];
+    f32 vacuumDot;                         /* 0x0DC */
+    f32 vacuumRange;                       /* 0x0E0 */
+    f32 vacuumPull;                        /* 0x0E4 */
+    s32 partHealth[4];                     /* 0x0E8 */
+    u8 shieldUp;                           /* 0x0F8 */
+    u8 partsDead;                          /* 0x0F9: bit per destroyed part */
+    s16 partsDeadCount;                    /* 0x0FA */
+    u16 vortex[4];                         /* 0x0FC */
+    u16 deadVortex[4];                     /* 0x104 */
+    u16 shieldPart[4];                     /* 0x10C */
+    u16 unk114[4];                         /* 0x114 */
+    u16 unk11C[4];                         /* 0x11C */
+    s32 outOfRange;                        /* 0x124 */
+    u8 audio1[0x44];                       /* 0x128 */
+    u8 audio2[0x44];                       /* 0x16C */
+    u8 audio1Active;                       /* 0x1B0 */
+    u8 audio2Active;                       /* 0x1B1 */
+    s16 state;                             /* 0x1B2 */
+    s16 emitterCount;                      /* 0x1B4 */
+    u16 emitter[0x20];                     /* 0x1B6 */
+    u16 shieldGen;                         /* 0x1F6 */
+    union WdFrame_7CEA0 savedFrame;        /* 0x1F8 */
+    struct VacuumSeg_7CEA0 seg[4];         /* 0x228 */
+    f32 vacuumTimer;                       /* 0x2B8 */
+    struct DatNode dat;                    /* 0x2BC */
+}; // size = 0x2F4
+
+/* Looks up the World Devastator's "vacu0" node (the vacuum mouth: position row, then facing row). The target has
+ * the "vacu0" string here, between the literals of spawnNamedTexturedEmitterNpc and
+ * npcQuatOrientedMultiPhaseUpdate: an inline's strings are emitted where it is defined. Message 4 calls
+ * lookupHmtTextureByName directly (through this inline its out pointer would be kept in a saved register). */
+static inline void wdLookupVacuumNode(struct WdCtx_7CEA0 *ctx, f32 *out) {
+    lookupHmtTextureByName(ctx->mesh, (u8 *)"vacu0", 0, out, NULL, 0);
+}
 
 struct QuatPhaseCtx_7CEA0 {
     f32 unk00[3];
@@ -1246,14 +1373,6 @@ s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct
     return 1;
 }
 
-struct VacuumSeg_7CEA0 {
-    Vec3s_7CEA0 pos;
-    f32 vel[3];
-    f32 unk18;
-    f32 unk1C;
-    u8 unk20;
-};
-
 struct VacuumCtx_7CEA0 {
     u8 pad00[0x30];
     void *unk30;
@@ -1409,79 +1528,522 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcWordDevastatorUpdate);
+/* The actor object (ctx->obj); only the "do not re-orient" flag at 0x112 is read here. */
+struct WdObj_7CEA0 {
+    u8 pad000[0x112];
+    u8 unk112;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D8C0);
+/* Message 3. */
+struct WdTickMsg_7CEA0 {
+    f32 dt;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", jtbl_main_8003D8C8);
+/* Message 9 sent to slots (same layout as VortexEvent_7CEA0). */
+struct WdEvent_7CEA0 {
+    u16 unk00;
+    u16 unk02;
+    u8 pad04[0x18 - 0x4];
+    u8 unk18;
+    u8 pad19[3];
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D904);
+/* Message 4. */
+struct WdDrawMsg_7CEA0 {
+    struct UnkRenderCtx *renderCtx;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D908);
+/* What hit us (message 5): position first, the name of the part hit at 0x24. */
+struct WdHitSrc_7CEA0 {
+    f32 pos[3];
+    u8 pad0C[0x24 - 0xC];
+    char *part;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D90C);
+/* Message 5. */
+struct WdHitMsg_7CEA0 {
+    u16 unk00;
+    u16 unk02;
+    u16 unk04;
+    u16 damage;
+    struct WdHitSrc_7CEA0 *src;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D910);
+/* Message 9. */
+struct WdSetMsg_7CEA0 {
+    union {
+        f32 asFloat;
+        struct {
+            u16 sender;
+            s16 kind;
+        } ev;
+    } unk00;
+    s32 unk04;
+    u8 unk08;
+    u8 unk09;
+    u8 unk0A;
+    u8 pad0B[0x18 - 0xB];
+    u8 unk18;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", jtbl_main_8003D918);
+/* Message 15: a part's heavy-mech effect has finished at pos. */
+struct WdPartDoneMsg_7CEA0 {
+    u16 slot;
+    u8 pad02[2];
+    Vec3s_7CEA0 pos;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D92C);
+/* Same layout as AtStHeavyMechTmpl in mission_overlay/0CFB20.c. */
+struct WdHeavyTmpl_7CEA0 {
+    u16 parent;
+    u8 pad02[2];
+    char *name;
+    f32 unk08[3];
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D930);
+extern u8 D_main_bss_8013A980;
+void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
+struct TimedEffectOwner;
+void npcSpawnInitTimedEffect(struct TimedEffectOwner *);
+void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *);
+s32 registerTextureAnimSlot(char *, u8, u8, f32, u16);
+void setPlayerSlotPositionVec3(u8, void *);
+void transformMeshPartIntoWorld(void *, f32 *);
+void spawnNpcWithRandomRotation(f32 *);
+void concatChildTransformAlongChain(void *, f32 *);
+u16 spawnHeavyMechSubEffect(struct WdHeavyTmpl_7CEA0 *, struct D_80130BB8_type *, char *);
+void spawnByteAnimDebrisDefault(f32 *);
+u8 *lookupHmtMaterialByName(void *, char *, void *);
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D934);
+/* Message 3, state 3. An inline: its scale vector is a stack temporary that is freed again, so message 4's locals
+ * start at the bottom of the frame as in the target. */
+static inline void wdFallUpdate(struct WdCtx_7CEA0 *ctx, f32 dt) {
+    f32 scale[3];
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D938);
+    submitOrientedEffectMesh((void *)ctx, dt);
+    scale[0] = scale[2] = ctx->scale;
+    scale[1] = ctx->unk44;
+    mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx, scale);
+}
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D93C);
+/* Message 3, states 0 and 1, after the movement update: the sway, the vacuum pull, and the switch to state 2 once
+ * npcQuatOrientedMultiPhaseUpdate reports all four parts destroyed. An inline: its locals are one stack temporary
+ * at the bottom of the frame that is freed afterwards (messages 4 and 5 reuse it), and inside an inline the
+ * addresses of v and w are recomputed for every call. Written in the handler, cse keeps &v in a saved register. */
+static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct D_80130BB8_type *self) {
+    union {
+        Mat4x3 m;
+        struct WdEvent_7CEA0 ev;
+    } u;
+    f32 v[3];
+    Vec3s_7CEA0 w;
+    s32 i;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D940);
+    mat34CrossRowsAndCopyPos(u.m, ctx, 1.0f);
+    u.m[3][2] = 0.0f;
+    u.m[3][1] = 0.0f;
+    u.m[3][0] = 0.0f;
+    v[2] = 0.0f;
+    v[0] = 0.0f;
+    v[1] = sinf(ctx->sway * 3.1415927f) * ctx->tmpl->swayAmp * 0.25f;
+    transformVec3ByMat34(u.m, &v[0], &w.x);
+    ctx->frame.m[0][0] += w.x;
+    ctx->frame.m[0][1] += w.y;
+    ctx->frame.m[0][2] += w.z;
+    mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx, ctx->scale);
+    spawnWorldDevastatorVacuumDebris((void *)ctx);
+    wdLookupVacuumNode(ctx, u.m[0]);
+    {
+        f32 *p = getCraftRecordByIdx(0);
+        f32 dist;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D944);
+        v[0] = p[0] - u.m[0][0];
+        v[1] = p[1] - u.m[0][1];
+        v[2] = p[2] - u.m[0][2];
+        dist = normalize_vector(&v[0]);
+        if (vec3Dot(u.m[1], &v[0]) > ctx->vacuumDot && dist < ctx->vacuumRange) {
+            dist = ctx->vacuumRange - dist;
+            dist *= ctx->vacuumPull;
+            dist = dist * -dist;
+            v[0] *= dist;
+            v[1] *= dist;
+            v[2] *= dist;
+            setPlayerSlotPositionVec3(0, &v[0]);
+        }
+    }
+    if (ctx->unkD9 != 0) {
+        u.ev.unk18 = 0x10;
+        u.ev.unk00 = self->unk16;
+        u.ev.unk02 = 0;
+        for (i = 0; i < 4; i++) {
+            if (ctx->vortex[i] != 0xFFFF) {
+                slotDispatcherIter(ctx->vortex[i], 9, &u.ev);
+                ctx->vortex[i] = 0xFFFF;
+            }
+        }
+        ctx->state = 2;
+        if (ctx->audio2Active == 1) {
+            ctx->audio2Active = 0;
+            factor5RemoveListNode((void *)ctx->audio2);
+        }
+        {
+            struct WdTemplate_7CEA0 *t = ctx->tmpl;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D948);
+            datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
+                                            t->objective.v[1], t->objective.v[4], ctx->tmpl->objective.v[5]);
+        }
+        unregisterAndFreeNpcSlot(ctx->unk4E, self);
+        ctx->unk4E = 0xFFFF;
+        setObjectFlagBit4((void *)self);
+        tallyMidDetailObject(self);
+    }
+}
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D94C);
+s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+    struct WdCtx_7CEA0 *ctx;
+    struct WdTemplate_7CEA0 *tmpl;
+    f32 dt;
+    s32 i;
+    s32 j;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D950);
+    ctx = self->unk04;
+    switch (msg) {
+    case 1:
+        tmpl = arg2;
+        ctx = rs_malloc(0x2F4, 0);
+        self->unk04 = ctx;
+        self->unk14 |= 0x100;
+        ctx->tmpl = tmpl;
+        ctx->mesh = walkMeshdef0List("wrld_dvstr");
+        if (D_main_bss_8013A980 == 0) {
+            D_main_bss_8013A980 = 1;
+            registerTextureAnimSlot("vacuum", 0x80, 0x10, 10.0f, 1);
+            registerTextureAnimSlot("vacuum", 0x90, 0x10, 25.0f, 1);
+            registerTextureAnimSlot("vacuum", 0xA0, 0x10, 25.0f, 1);
+            registerTextureAnimSlot("vacuum", 0xB0, 0x10, 25.0f, 1);
+        }
+        ctx->frame.m[0][0] = tmpl->pos[0];
+        ctx->frame.m[0][1] = tmpl->pos[1];
+        ctx->frame.m[0][2] = tmpl->pos[2];
+        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
+        {
+            f32 inv = 1.0f / ctx->mesh->object_entry->afloat;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D954);
+            ctx->scale = inv * tmpl->scale[0];
+            initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
+                                    inv * tmpl->scale[2]);
+        }
+        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        self->unk08 = ctx;
+        self->unk0C = (u32)ctx->mesh;
+        ctx->unk4C = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        ctx->unk4E = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0x19 : 0x18], self);
+        ctx->unk50 = popNpcSlotFromTail(D_main_bss_80139560[5], self);
+        if (tmpl->unkB8 != 0) {
+            ctx->unk52 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+        } else {
+            ctx->unk52 = 0xFFFF;
+        }
+        ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
+        ctx->outOfRange = 0;
+        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)npcSpawnInitTimedEffect, NULL);
+        spawnDatDrivenAudioVisualEmitters((void *)ctx);
+        spawnNamedTexturedEmitterNpc((void *)ctx, NULL);
+        {
+            /* Integer add: a char * add puts the operands of the addu the other way round. */
+            char *name = (char *)(tmpl->nameOffset + (s32)tmpl);
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D958);
+            if (*name != '-') {
+                void *item = getLevelDatItemByName(name);
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D95C);
+                initActorAsType1(ctx->obj, item, ctx->tmpl->unk90, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98,
+                                 0.0f);
+                setType1ActorField40(ctx->obj, ctx->tmpl->unkA0);
+                updateObjectFlags110(ctx->obj, 4, 0);
+            }
+        }
+        ctx->audio1Active = 1;
+        play3DSoundEventVariant((void *)ctx->audio1, (void *)ctx, (void *)ctx->frame.m[3], 34.0f, 0.8f, 7, 0x38, 1,
+                                0x7F, 0x50);
+        ctx->audio2Active = 1;
+        play3DSoundEventVariant((void *)ctx->audio2, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.6f, 7, 0x14, 1,
+                                0x78, 0x28);
+        dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->mesh);
+        return 1;
+    case 2:
+        for (i = 0; i < ctx->emitterCount; i++) {
+            if (ctx->emitter[i] != 0xFFFF) {
+                destroyNpcSlotByIndex(ctx->emitter[i]);
+            }
+        }
+        for (i = 0; i < 4; i++) {
+            if (ctx->shieldPart[i] != 0xFFFF) {
+                destroyNpcSlotByIndex(ctx->shieldPart[i]);
+            }
+            if (ctx->vortex[i] != 0xFFFF) {
+                destroyNpcSlotByIndex(ctx->vortex[i]);
+            }
+        }
+        if (ctx->shieldGen != 0xFFFF) {
+            destroyNpcSlotByIndex(ctx->shieldGen);
+        }
+        if (ctx->audio1Active == 1) {
+            factor5RemoveListNode((void *)ctx->audio1);
+        }
+        if (ctx->audio2Active == 1) {
+            factor5RemoveListNode((void *)ctx->audio2);
+        }
+        initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0,
+                                          &ctx->tmpl->objective);
+        clearPendingAndDestroyChildNpc(&ctx->obj);
+        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+        releaseMeshAsset(ctx->mesh);
+        return 1;
+    case 3:
+        dt = ((struct WdTickMsg_7CEA0 *)arg2)->dt;
+        switch (ctx->state) {
+        case 0:
+            ctx->state = 1;
+            /* fall through */
+        case 1:
+            func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
+            dispatchEffectByActorType(ctx->obj, dt);
+            if (((struct WdObj_7CEA0 *)ctx->obj)->unk112 == 0) {
+                composeEulerRotationXYZ(ctx->frame.m, ctx->tmpl->rot[0], ctx->tmpl->rot[1], ctx->tmpl->rot[2]);
+            }
+            ctx->savedFrame = ctx->frame;
+            npcQuatOrientedMultiPhaseUpdate((void *)ctx, dt);
+            ctx->sway += dt * ctx->swaySpeed;
+            if (ctx->sway > 1.0f) {
+                ctx->sway -= 2.0f;
+            }
+            wdSwayAndVacuum(ctx, self);
+            break;
+        case 2:
+            func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
+            npcWalkerUpdate((void *)ctx, dt);
+            npcQuatOrientedMultiPhaseUpdate((void *)ctx, dt);
+            mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx, ctx->scale);
+            break;
+        case 3:
+            wdFallUpdate(ctx, dt);
+            break;
+        case 4:
+            spawnNpcType0xAFromTemplate((s32)ctx, ctx->radius * 3.0f);
+            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+            destroyNpcSlotByIndex(self->unk16);
+            return 1;
+        }
+        if (ctx->tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
+            ctx->outOfRange = 0;
+        } else if (++ctx->outOfRange >= 0x15) {
+            destroyNpcSlotByIndex(self->unk16);
+            return 1;
+        }
+        if (ctx->dat.unk00 != 0xFF) {
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, ((struct WdTickMsg_7CEA0 *)arg2)->dt);
+        }
+        destroyObjectOwnedNpcSlot(ctx->obj);
+        return 1;
+    case 4:
+        {
+            struct WdDrawMsg_7CEA0 *draw = arg2;
+            f32 node[4][3];
+            f32 v[3];
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D960);
+            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame.m, ctx->radius) != 0 &&
+                ctx->dat.unk00 != 0xFF) {
+                walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, arg2);
+            }
+            if (ctx->audio1Active != 0) {
+                transformMeshPartIntoWorld(ctx->mesh, v);
+                updateActive3DAudioSource((void *)ctx->audio1, (void *)v, (void *)ctx->frame.m[3], 0x7F);
+            }
+            if (ctx->audio2Active != 0) {
+                lookupHmtTextureByName(ctx->mesh, (u8 *)"vacu0", 0, node[0], NULL, 0);
+                updateActive3DAudioSource((void *)ctx->audio2, (void *)node[0], (void *)ctx->frame.m[3], 0x78);
+            }
+            for (j = 0; j < 4; j++) {
+                if (ctx->unk11C[j] != 0xFFFF) {
+                    slotDispatcherIter(ctx->unk11C[j], 0xE, arg2);
+                }
+            }
+        }
+        return 1;
+    case 5:
+        {
+            struct WdHitMsg_7CEA0 *hit = arg2;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D964);
+            if (hit->src != NULL) {
+                if (ctx->shieldUp == 0) {
+                    extrapolateNpcPositionForCurrentMode((void *)hit);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x2A, 0x7F, 0x50);
+                } else {
+                    f32 at[3];
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D968);
+                    vec3ExtrapolateFirstOrder(hit->src->pos, 0, at, 0.2f);
+                    spawnRandomScaleColoredEffectFromCaller(at, 0.2f, 0.8f, NULL);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
+                }
+                if (ctx->state < 3) {
+                    char *name = hit->src->part;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D96C);
+                    if (name != NULL && name[0] == 'f' && name[1] == '_' && ctx->shieldUp == 0) {
+                        s32 idx = name[3] - '1';
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D970);
+                        if (ctx->partHealth[idx] > 0 && (ctx->partHealth[idx] -= hit->damage) <= 0) {
+                            if (ctx->vortex[idx] != 0xFFFF) {
+                                struct WdEvent_7CEA0 ev;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D974);
+                                ev.unk18 = 0x10;
+                                ev.unk00 = self->unk16;
+                                ev.unk02 = 0;
+                                slotDispatcherIter(ctx->vortex[idx], 9, &ev);
+                                ctx->deadVortex[idx] = ctx->vortex[idx];
+                                ctx->vortex[idx] = 0xFFFF;
+                            }
+                            if (ctx->unk114[idx] != 0xFFFF) {
+                                struct WdHeavyTmpl_7CEA0 ht;
+                                f32 mtx[4][3];
+                                f32 *p;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D978);
+                                spawnNpcWithRandomRotation((void *)&ht);
+                                p = getNpcContextField8(ctx->unk114[idx]);
+                                concatChildTransformAlongChain(lookupHmtMaterialByName(ctx->mesh, name, NULL), mtx[0]);
+                                ht.unk20 = p[0] - mtx[3][0];
+                                ht.unk24 = p[1] - mtx[3][1];
+                                ht.unk28 = p[2] - mtx[3][2];
+                                ht.unk08[0] = 0.0f;
+                                ht.unk08[1] = 0.3f;
+                                ht.unk08[2] = 0.0f;
+                                ht.unk14 = 1.2f;
+                                ht.unk2C = 45.0f;
+                                ht.unk18 = -1.0f;
+                                ctx->unk11C[idx] = spawnHeavyMechSubEffect(&ht, self, name);
+                                destroyNpcSlotByIndex(ctx->unk114[idx]);
+                                ctx->unk114[idx] = 0xFFFF;
+                                ctx->partsDead |= 1 << idx;
+                                ctx->partsDeadCount++;
+                            }
+                        }
+                    }
+                }
+            }
+            if (hit->unk00 != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->unk00);
+            }
+        }
+        return 1;
+    case 15:
+        {
+            struct WdPartDoneMsg_7CEA0 *done = arg2;
+            s32 k;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D97C);
+            for (k = 0; k < 4; k++) {
+                if (ctx->unk11C[k] == done->slot) {
+                    Vec3s_7CEA0 pos;
+                    f32 p2[3];
+                    f32 v2[3];
+                    u8 col[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+                    f32 spread;
+                    f32 a;
+                    f32 b;
+                    s32 n;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D980);
+                    ctx->unk11C[k] = 0xFFFF;
+                    if (ctx->deadVortex[k] != 0xFFFF) {
+                        destroyNpcSlotByIndex(ctx->deadVortex[k]);
+                        ctx->deadVortex[k] = 0xFFFF;
+                    }
+                    /* spread and n are variables in the target: 4.0 * 0.5 is computed at run time and the loop
+                     * compares against a register. n is set just before the loop. */
+                    spread = 4.0f;
+                    pos = done->pos;
+                    spawnNpcType0xAFromTemplate((s32)&pos, 15.0f);
+                    spawnByteAnimDebrisDefault(&pos.x);
+                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+                    /* 3.6000001f: the rodata word is 0x40666667, one ulp above 3.6f (probably a folded product in the original). */
+                    spawnOrientedNpc(2, (void *)&pos, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
+                    spawnOrientedNpc(1, (void *)&pos, NULL, (s32)col, 2.25f, 5.7f, 2.0f, 1.0f);
+                    n = 40;
+                    for (j = 0; j < n; j++) {
+                        composeRandomRotationMatrix(p2, v2, spread * 0.5f, 0x3C, 0, 0);
+                        p2[0] += pos.x;
+                        p2[1] += pos.y;
+                        p2[2] += pos.z;
+                        scaleVec3ByRandomRange(v2, 1.5f, 2.8f);
+                        a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
+                        b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f) + 2.8f;
+                        spawnDebris1Npc((s32)p2, (s32)v2, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    }
+                    return 1;
+                }
+            }
+        }
+        return 1;
+    case 9:
+        {
+            struct WdSetMsg_7CEA0 *set = arg2;
+            s32 kind = set->unk18;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D984);
+            switch (kind) {
+            case 1:
+                setType1ActorParams(ctx->obj, set->unk00.asFloat, set->unk09, set->unk0A, set->unk08, set->unk04);
+                return 1;
+            case 15:
+                switch (set->unk00.ev.kind) {
+                case 0:
+                    for (i = 0; i < ctx->emitterCount; i++) {
+                        if (ctx->emitter[i] == set->unk00.ev.sender) {
+                            ctx->emitter[i] = 0xFFFF;
+                        }
+                    }
+                    return 1;
+                case 1:
+                    ctx->shieldGen = 0xFFFF;
+                    ctx->shieldUp = 0;
+                    for (i = 0; i < 4; i++) {
+                        if (ctx->shieldPart[i] != 0xFFFF) {
+                            destroyNpcSlotByIndex(ctx->shieldPart[i]);
+                            ctx->shieldPart[i] = 0xFFFF;
+                        }
+                    }
+                    {
+                        struct WdTemplate_7CEA0 *t = ctx->tmpl;
 
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D988);
-
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D98C);
-
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D990);
-
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D994);
-
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D998);
-
-INCLUDE_RODATA("asm/nonmatchings/main/7CEA0", D_main_8003D99C);
+                        datItemSetObjectiveBooleanCount(t->objective2.v[2], t->objective2.v[3], t->objective2.v[0],
+                                                        t->objective2.v[1], t->objective2.v[4],
+                                                        ctx->tmpl->objective2.v[5]);
+                    }
+                    return 1;
+                case 2:
+                    for (i = 0; i < 4; i++) {
+                        if (ctx->deadVortex[i] == set->unk00.ev.sender) {
+                            ctx->deadVortex[i] = 0xFFFF;
+                        }
+                    }
+                    return 1;
+                }
+            }
+        }
+        break;
+    case 7:
+        dispatchSlotAction5IfActive((s32)self, arg2);
+        break;
+    }
+    return 1;
+}
 
 /* position, forward, up and velocity vectors at the start of an emitter object */
 struct AvFrame_7CEA0 {

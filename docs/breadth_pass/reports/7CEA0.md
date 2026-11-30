@@ -233,3 +233,88 @@ every position (4 at best), an empty `do { } while (0);` barrier before every st
 a `void *c04` local set in both bursts (non-birthing; moves the C04 load to the top: 54). A local for the
 constant 1 cannot be shared with burst 1 (there the 1 is the seg-store constant in s0, and s0 is `slot` in
 burst 2). No permuter run (three already, structure not changed).
+
+## Depth pass 2 (2026-11-30): npcWordDevastatorUpdate giant
+
+**npcWordDevastatorUpdate (1129 insns, two jump tables) MATCHED.** File ends `OBJECT MATCH`, 21 functions in C
+(only spawnWorldDevastatorVacuumDebris and npcSpawnInitTimedEffect stay as drafts, unchanged). All 36
+`INCLUDE_RODATA` lines of the giant are gone, and so is `D_main_8003D708` ("vacu0", see below); strings, the
+`{0xFF,0xFF,0xFF,0xFF}` colour initializer, both jump tables and all floats now come from the compiler.
+
+Score history: first compiling draft 304 (1170 insns: callees without prototypes passed floats as doubles) -> 198
+(prototypes) -> 58 (stack layout) -> 29 (loop variables, store order) -> 2 (inline helpers) -> MATCH.
+
+### Structs (local to the file)
+- `WdCtx_7CEA0` (0x2F4, rs_malloc in message 1): `union WdFrame_7CEA0 frame` (Mat4x3 / 4 row vectors), mesh 0x30,
+  `WdTemplate_7CEA0 *tmpl` 0x34, obj 0x38, radius 0x3C, scale 0x40, 0x44, slot ids 0x4C-0x52, sway phase/speed
+  0x54/0x58, 0xD9 (set by npcQuatOrientedMultiPhaseUpdate: all parts down), vacuum dot/range/pull 0xDC-0xE4, part
+  health `s32[4]` 0xE8, shield-up flag 0xF8, dead-part bits 0xF9 / count 0xFA, slot arrays `u16[4]` at 0xFC (vortex),
+  0x104 (dead vortex), 0x10C (shield parts), 0x114, 0x11C (heavy-mech effect per part), out-of-range counter 0x124,
+  two 0x44 audio nodes 0x128/0x16C with flags 0x1B0/0x1B1, state `s16` 0x1B2 (0 start, 1 active, 2 walking, 3
+  falling, 4 explode), emitter count `s16` 0x1B4 + `u16[0x20]` 0x1B6, shield generator slot 0x1F6, saved frame
+  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct DatNode` 0x2BC. The other functions of the
+  file still view this object through their own partial structs; calls pass `(void *)ctx`.
+- `WdTemplate_7CEA0` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, objective 0x70 (death), 0x88
+  out-of-range flag, name offset 0x8C, actor floats 0x90-0xA0, sway amplitude 0xA4, detail 0xB4, 0xB8, objective2
+  0xC0 (shield generator destroyed).
+- Messages: `WdTickMsg_7CEA0` (3), `WdDrawMsg_7CEA0` (4), `WdHitMsg_7CEA0` + `WdHitSrc_7CEA0` (5; the part name at
+  src+0x24, "f_?<n>"), `WdSetMsg_7CEA0` (9; union of the float for kind 1 and sender/sub-kind for kind 15),
+  `WdPartDoneMsg_7CEA0` (15), `WdEvent_7CEA0` (sent with message 9), `WdHeavyTmpl_7CEA0` (same layout as
+  AtStHeavyMechTmpl in 0CFB20), `WdObj_7CEA0` (only the byte at 0x112).
+- `UnkObjectiveArgs` and `DatNode` copied from 0F09E0 / 700B0 as the siblings do. `VacuumSeg_7CEA0` moved above
+  them (unchanged).
+- Added includes `mission_overlay/0F3E90.h`, `mission_overlay/0AB2D0.h`, `main/6C310.h`; local prototypes for
+  composeEulerRotationXYZ (5A750.h clashes with this file's local mat34 prototypes), setPlayerSlotPositionVec3,
+  transformMeshPartIntoWorld, spawnNpcWithRandomRotation, concatChildTransformAlongChain, spawnHeavyMechSubEffect,
+  spawnByteAnimDebrisDefault, registerTextureAnimSlot (see below).
+
+### What decided the match
+- **Stack layout: block locals are permanent, inline frames are reusable.** Tested with small files compiled by
+  the same cc1: in SN gcc 2.8.1 a block-scope array normally keeps its slot (in the tests a later block reused it
+  only when the earlier switch case ended in `return`), but an inline function's locals are one stack temporary
+  that is freed after the call, and
+  later locals are carved out of it (best fit, split). The target frame (0xD0 of locals) needs msg 3's matrix,
+  vector and output at 0x28/0x58/0x68, msg 4's node/vector at 0x28/0x58, msg 5's `at` at 0x68 and msg 15's pos at
+  0x68 with p2/v2/col at 0x78/0x88/0x98. That comes out exactly with: no function-level arrays; msg 3 states 0/1
+  tail in `static inline wdSwayAndVacuum` (locals `union { Mat4x3 m; WdEvent ev; } u; f32 v[3]; Vec3s w;`), msg 3
+  state 3 in `static inline wdFallUpdate` (its scale vector); plain block locals elsewhere, msg 15 declaring pos
+  first.
+- **Inline locals also fixed the last extra instruction.** Written in the handler, `&v` (frame offset 0x30) is a
+  pseudo per call and cse1 merges them into one saved register (`addiu s0,sp,88; move a1,s0`). Inside an inline the
+  frame base is const-substituted and every call gets its own `addiu aN,sp,88`, as in the target. (Offset-0 objects
+  are always direct; inline *parameters* holding an offset-0 address do get a saved register as soon as they are
+  loaded through, which is why the "vacu0" lookup in message 4 is a direct call, not the inline.)
+- **"vacu0" lives at 0x3D708, between spawnNamedTexturedEmitterNpc's and npcQuatOrientedMultiPhaseUpdate's
+  literals**: `static inline wdLookupVacuumNode(ctx, out)` defined there (used by wdSwayAndVacuum). Same trick as the
+  0E7DD0 string order.
+- The loop count and radius of the msg 15 debris burst are variables (`slt s0,s5`, run-time `4.0 * 0.5`): `spread =
+  4.0f` before the first spawn call and `n = 40` just before the loop (n anywhere earlier leaves `li s5,40` one slot
+  too early: score 2).
+- The 3.6 passed to the first spawnOrientedNpc is 0x40666667 in rodata (one ulp above 3.6f): written `3.6000001f`
+  with a comment; it is probably a folded product in the original (e.g. 2.4f * 1.5f).
+- Loop variables: messages 2, 3 (inline), 9 share `i` (s1); message 4 and the msg 15 inner loop use a second
+  function-level `j` (s0); the msg 15 outer loop has its own block-local `k` (a0).
+- Message 5 template stores: `unk2C = 45.0f` before `unk18 = -1.0f` (literal order -1, 0.3, 1.2, 45).
+- Out-of-range tail `tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(...) != 0` exactly as the siblings;
+  `char *name = (char *)(tmpl->nameOffset + (s32)tmpl)` in a block local to message 1; objective calls through a
+  block-local `t = ctx->tmpl` (a function-wide pointer put it in s2).
+- Permuter: one 900 s run at score 29 (before the inline insight) found nothing; not needed afterwards.
+
+### Shared with the sibling giants (0D5AD0, 0E7DD0)
+Same NPC handler skeleton (1 init, here from the template only, 2 teardown, 3 tick with an inner
+state switch and the shared out-of-range tail, 4 draw, 5 hit, 9 set, 7 dispatchSlotAction5IfActive), the
+`popNpcSlotFromTail(D_main_bss_80139560[cond == 1 ? a : b])` selection, `createAndInitObject`, the integer-add
+name pointer, the objective-args calls, and an inline whose strings set the rodata order. New here: inline
+functions also decide the stack layout and address-register sharing.
+
+### Timings (wall clock, approximate)
+Briefs, reports, .s, m2c (needed the two jtbl .s files passed as extra m2c inputs) and prototypes: 40 min; whole draft
+in one go: 25 min (compiled first time, 304); 304 -> 29: 40 min; the `&v` register and stack layout: about 2 h, most
+of it spent before building a small test-file harness for the compiler (`cc1n64` under wibo on a scratch .c), which
+settled the slot-reuse and address-cse rules in a few minutes; 2 -> match: 10 min.
+
+### For the orchestrator
+- `registerTextureAnimSlot` is declared `(char *, s8, s8, f32, u16)` in include/main/55250.h and its definition in
+  main/55250.c, but the only caller passes 0x80/0x90/0xA0/0xB0 as positive values (`li a1,0x80`); with s8 they
+  would be sign-extended. This file uses a local prototype with `u8, u8`. Suggest changing header and definition
+  to u8 (the definition only stores them with sb, so 55250.c should still match), then this local prototype can go.
