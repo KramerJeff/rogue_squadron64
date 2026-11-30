@@ -167,7 +167,7 @@ void resetTextureAnimSlots(void) {
     }
 }
 
-s32 registerTextureAnimSlot(char *arg0, s8 arg1, s8 arg2, f32 arg3, u16 arg4) {
+s32 registerTextureAnimSlot(char *arg0, u8 arg1, u8 arg2, f32 arg3, u16 arg4) {
     f32 v;
     u16 tex;
     u16 attr;
