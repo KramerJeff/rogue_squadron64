@@ -15,27 +15,29 @@ struct GridCellNode {
     u16 unk04;      /* 0x04 */
     u16 unk06;      /* 0x06 */
     u16 unk08;      /* 0x08 */
-    u16 unk0A;      /* 0x0A */
-    u16 unk0C;      /* 0x0C */
-    u16 unk0E;      /* 0x0E */
-    u16 unk10;      /* 0x10 */
-    u16 unk12;      /* 0x12 */
-    u16 flags;      /* 0x14 */
+    union {
+        u16 slot[6];    /* 0x0A: slot[0..4]; slot[5] is s.flags */
+        struct {
+            u16 pad[5];
+            u16 flags;  /* 0x14 */
+        } s;
+    } u;
     u16 index;      /* 0x16 */
     s16 col;        /* 0x18 */
     s16 row;        /* 0x1A */
-    u8 pad1C[2];
-    u16 unk1E;      /* 0x1E */
-    u8 pad20[0x15];
+    u16 unk1C;      /* 0x1C: texture map entry of the tile, 0xFFFF for none */
+    u16 unk1E;      /* 0x1E: gDoublyLinkedNodePool12 node, 0xFFFF for none */
+    u8 pad20[0x10];
+    u8 unk30[5];    /* 0x30 */
     u8 unk35;       /* 0x35 */
-    u8 pad36[0xA];
+    u16 unk36[5];   /* 0x36 */
     s16 unk40;      /* 0x40 */
     s16 unk42;      /* 0x42 */
-    u8 pad44[4];
+    s8 *unk44;      /* 0x44: the tile's height_values */
     void *unk48;    /* 0x48 */
-    u8 pad4C[2];
+    u16 unk4C;      /* 0x4C */
     u16 unk4E;      /* 0x4E */
-    u8 pad50[4];
+    f32 unk50;      /* 0x50 */
     struct {
         u8 unk0;
         u8 unk1;
@@ -47,8 +49,35 @@ struct GridCellNode {
 struct GridLayerNode {
     u16 prev;       /* 0x00 */
     u16 next;       /* 0x02 */
-    u8 unk04[8];
+    u16 materialId; /* 0x04 */
+    u16 tlutId;     /* 0x06 */
+    u16 unk08;      /* 0x08 */
+    u8 isLoaded;    /* 0x0A */
+    u8 pad0B;
 }; // size = 0xC
+
+struct HudTextureRef {
+    u8 unk00[4];
+    u16 materialId;     /* 0x04 */
+    u16 tlutId;         /* 0x06 */
+    u8 unk08[2];
+    u8 isLoaded;        /* 0x0A */
+};
+
+struct HudTextureRequest {
+    u8 unk00[0x14];
+    struct HudTextureRef *texture; /* 0x14 */
+    s32 index;                     /* 0x18 */
+    u8 busySlot;                   /* 0x1C */
+}; // size = 0x20
+
+/* Scratch block loadLevelTextureCache builds its placeholder textures in. */
+struct LevelTexCache {
+    struct texture_entry tex;  /* 0x0000 */
+    struct material_entry mat; /* 0x0034 */
+    u8 pixels[0x1000];         /* 0x0058 */
+    u8 palette[0x314];         /* 0x1058 */
+}; // size = 0x136C
 
 extern struct GridCellNode *D_main_bss_80137A5C;
 extern struct GridLayerNode *D_main_bss_80137614;
@@ -63,27 +92,19 @@ extern u16 *D_main_bss_80137A4C;
 extern void *D_main_bss_80137A54;
 extern void *D_main_bss_80137A68[2];
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", allocAndInitGridCellArray);
-
-#if 0
-// NON_MATCHING: score 44 - regalloc/scheduling: in the target the malloc result and the 3-cell init pointer share a0 and the loop counters a1 (here a0/a2 swapped); the A4C table loop keeps a copy of the bound in a2 and the pointer in a0
 void allocAndInitGridCellArray(s32 count) {
     s32 i;
     s32 j;
-    s32 k;
     struct GridCellNode *cell;
-    struct GridCellNode *cells;
     struct GridCellNode *head;
-    u16 *table;
-    u16 val;
-    s32 n;
     void *buf;
 
-    cells = rs_malloc(count * sizeof(struct GridCellNode), 0);
-    D_main_bss_80137A5C = cells;
+    /* The loops write through the globals rather than through locals: gcc hoists the global loads
+       out of the loops and then reuses the stored value, which is what gives the target's registers. */
+    D_main_bss_80137A5C = rs_malloc(count * sizeof(struct GridCellNode), 0);
     D_main_bss_80137610 = count;
-    for (k = 0; k < count; k++) {
-        cells[k].index = k;
+    for (i = 0; i < count; i++) {
+        D_main_bss_80137A5C[i].index = i;
     }
     for (i = 5; i < count; i++) {
         cell = &D_main_bss_80137A5C[i];
@@ -101,25 +122,24 @@ void allocAndInitGridCellArray(s32 count) {
         for (j = 24; j >= 0; j--) {
             cell->unk54[j].unk3 = 0xFF;
         }
-        cell->unk12 = 0;
-        cell->unk10 = 0;
-        cell->unk0E = 0;
-        cell->unk0C = 0;
-        cell->unk0A = 0;
+        cell->u.slot[4] = 0;
+        cell->u.slot[3] = 0;
+        cell->u.slot[2] = 0;
+        cell->u.slot[1] = 0;
+        cell->u.slot[0] = 0;
     }
     head = D_main_bss_80137A5C;
     head[5].prev = 3;
     head[count - 1].next = 4;
     for (i = 0; i < 3; i++) {
-        head->next = 0xFFFF;
-        head->prev = 0xFFFF;
-        head->unk04 = 0xFFFF;
-        head->unk06 = 0xFFFF;
-        head->unk08 = 0xFFFF;
-        head++;
+        head[i].next = 0xFFFF;
+        head[i].prev = 0xFFFF;
+        head[i].unk04 = 0xFFFF;
+        head[i].unk06 = 0xFFFF;
+        head[i].unk08 = 0xFFFF;
     }
-    D_main_bss_80137A70 = count * 2;
     cell = &D_main_bss_80137A5C[3];
+    D_main_bss_80137A70 = count * 2;
     cell->next = 5;
     D_main_bss_80137A5C[3].prev = 0xFFFF;
     cell->unk04 = 0xFFFF;
@@ -132,13 +152,9 @@ void allocAndInitGridCellArray(s32 count) {
     cell->unk06 = 0xFFFF;
     cell->unk08 = 0xFFFF;
     D_main_bss_80137A54 = rs_malloc((count * 8 + count * 2 + 1) * 12, 0);
-    table = rs_malloc(D_main_bss_80137A70 * 2, 0);
-    D_main_bss_80137A4C = table;
-    n = D_main_bss_80137A70;
-    val = 1;
-    for (i = 0; i < n; i++) {
-        *table++ = val;
-        val += 5;
+    D_main_bss_80137A4C = rs_malloc(D_main_bss_80137A70 * 2, 0);
+    for (i = 0; i < D_main_bss_80137A70; i++) {
+        D_main_bss_80137A4C[i] = i * 5 + 1;
     }
     D_main_bss_80137A58 = D_main_bss_80137A72;
     D_main_bss_80137A60 = count / 10;
@@ -146,9 +162,83 @@ void allocAndInitGridCellArray(s32 count) {
     D_main_bss_80137A68[0] = buf;
     D_main_bss_80137A68[1] = (u8 *)buf + D_main_bss_80137A60 * 100;
 }
-#endif
+
+int sprintf(char *, const char *, ...);
+void rs_free(void *);
+extern struct HudTextureRequest D_main_bss_80137620[];
+extern u8 D_main_bss_80137A20[];
+extern OSId D_main_bss_80137A40;
+extern void *D_main_bss_80137A48;
+void hudDisplayUpdateWorker(OSId *arg0);
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", loadLevelTextureCache);
+
+#if 0
+// NON_MATCHING: score 1 - only the pixel loop differs: the target strength-reduces its address (addiu v0,v0,-1 in the bgez delay slot) where gcc here recomputes cache + i (loop.c: giv "not worth while", benefit 0); loop forms, index casts and pointer forms tried
+void loadLevelTextureCache(s32 arg0) {
+    struct LevelTexCache *cache;
+    s32 i;
+    u16 id;
+    struct GridLayerNode *node;
+    struct GridLayerNode *layers;
+    struct GridLayerNode *tail;
+
+    D_main_bss_80137A44 = (u32)(getLoadedTextureCount() - arg0) / 0x840 + 4;
+    D_main_bss_80137614 = rs_malloc(D_main_bss_80137A44 * sizeof(struct GridLayerNode), 0);
+    for (i = 5; i < D_main_bss_80137A44; i++) {
+        layers = D_main_bss_80137614;
+        layers[i].prev = i - 1;
+        layers[i].next = i + 1;
+    }
+    D_main_bss_80137614[5].prev = 3;
+    D_main_bss_80137614[D_main_bss_80137A44 - 1].next = 4;
+    node = D_main_bss_80137614;
+    for (i = 0; i < 3; i++) {
+        node->next = 0xFFFF;
+        node->prev = 0xFFFF;
+        node++;
+    }
+    tail = D_main_bss_80137614;
+    tail[3].prev = 0xFFFF;
+    tail[3].next = 5;
+    tail[4].prev = D_main_bss_80137A46 - 1;
+    tail[4].next = 0xFFFF;
+    cache = rs_malloc(sizeof(struct LevelTexCache), 0);
+    for (i = 0xFFF; i >= 0; i--) {
+        cache->pixels[i] = i;
+    }
+    for (i = 0; i < 0x100; i++) {
+        cache->palette[i * 3] = cache->palette[i * 3 + 1] = cache->palette[i * 3 + 2] = i << 4;
+    }
+    cache->mat.material_type = 1;
+    cache->mat.alwaysa = 1;
+    cache->tex.one = 1;
+    cache->tex.pixel_offsets[0] = cache->pixels;
+    cache->tex.height = 0x40;
+    cache->tex.width = 0x40;
+    cache->tex.flags_type = 0x20;
+    cache->tex.plte_offset = cache->palette;
+    cache->mat.zero = 0;
+    cache->tex.texture_name_offset = cache->mat.material_name;
+    cache->mat.misc_float = 0.2f;
+    cache->mat.one = 1.0f;
+    for (i = 5; i < D_main_bss_80137A44; i++) {
+        sprintf(cache->mat.material_name, "ltex_cache_%d", i);
+        D_main_bss_80137614[i].materialId = registerHmtTextureInTable(&cache->mat, &cache->tex, 0);
+        D_main_bss_80137614[i].tlutId = getTextureAttrBySlot(D_main_bss_80137614[i].materialId);
+        D_main_bss_80137614[i].unk08 = 0xFFFF;
+    }
+    rs_free(cache);
+    D_main_bss_80137A48 = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "level/tex", 0);
+    for (i = 0; i < 0x20; i++) {
+        D_main_bss_80137A20[i] = 0;
+        D_main_bss_80137620[i].busySlot = i;
+    }
+    D_main_bss_80137A40 = registerServiceWorker(0x42, 0x800, 10, hudDisplayUpdateWorker);
+    startServiceWorker(D_main_bss_80137A40);
+    getLoadedTextureCount();
+}
+#endif
 
 /* Entries 3 and 4 are list heads, 5.. are chained. */
 void buildGridCellAdjacencyTable(void) {
@@ -177,22 +267,119 @@ void buildGridCellAdjacencyTable(void) {
     tail[4].next = 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", getGridCellValueAt);
-
 extern struct hmp_context D_main_bss_80136DC0;
 extern u16 D_main_bss_80136DFA;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
+extern u16 D_main_bss_80136FC0;
 struct GridCellNode *getGridCellValueAt(s32, s32, s32);
+struct GridCellNode *clampGridCellLookup(s32, s32);
 void processGridCellByDistance(struct GridCellNode *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", clampGridCellLookup);
+/* Returns a cell for an in-range (col, row); out of range goes to clampGridCellLookup. With mode set, the
+   cell already registered for that map entry is returned. Otherwise a cell is taken from the list headed by
+   entry 3, released from what it held before, and set up for the new position. The `& 0x1FFF) == 0xFFFF`
+   test can never be true; it is in the original. */
+struct GridCellNode *getGridCellValueAt(s32 col, s32 row, s32 mode) {
+    s32 idx;
+    s32 entryIdx;
+    s32 link;
+    u16 i;
+    struct GridCellNode *cells;
+    struct GridCellNode *cell;
+    struct hmp_tile *tile;
 
-#if 0
-// NON_MATCHING: score 43 - regalloc: x/y swapped (target x=s2, y=s1; col=s4, row=s3 now match); the target returns the new cell via move v0,a1 late (here an early copy) and an idx temp lands in v1 instead of v0
+    if (col < 0 || col >= D_main_bss_80136DC0.width || row < 0 || row >= D_main_bss_80136DC0.height) {
+        return clampGridCellLookup(col, row);
+    }
+    idx = col + row * D_main_bss_80136DC0.width;
+    i = D_main_bss_80136DC0.unk08[idx];
+    entryIdx = i;
+    if (entryIdx != 0xFFFF && (i & 0x8000) && mode) {
+        return (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
+    }
+    if ((D_main_bss_80136DC0.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
+        return NULL;
+    }
+    cells = D_main_bss_80137A5C;
+    cell = &cells[cells[3].next];
+    while (cell->unk06 != 0xFFFF && cell->unk08 == 0xFFFF) {
+        cell = &D_main_bss_80137A5C[cell->next];
+    }
+    if (cell->index == 4 || D_main_bss_80136FC0 == 0xFFFF) {
+        return NULL;
+    }
+    if (cell->unk1E != 0xFFFF) {
+        if (cell->u.s.flags & 0x20) {
+            link = cell->unk04;
+            if (link != 0xFFFF) {
+                D_main_bss_80137A5C[link].unk06 = cell->unk06;
+            }
+            link = cell->unk06;
+            if (link != 0xFFFF) {
+                D_main_bss_80137A5C[link].unk04 = cell->unk04;
+            }
+            for (i = 0; i < 5; i++) {
+                cell->u.slot[i] = 0;
+            }
+        } else {
+            i = cell->unk1E;
+            if (gDoublyLinkedNodePool12[i].prev != 0xFFFF) {
+                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[i].prev].next = gDoublyLinkedNodePool12[i].next;
+            } else {
+                D_main_bss_80136DC0.unk08[cell->col + cell->row * D_main_bss_80136DC0.width] = gDoublyLinkedNodePool12[i].next;
+            }
+            if (gDoublyLinkedNodePool12[i].next != 0xFFFF) {
+                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[i].next].prev = gDoublyLinkedNodePool12[i].prev;
+            }
+            gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = i;
+            gDoublyLinkedNodePool12[i].next = D_main_bss_80136FC0;
+            D_main_bss_80136FC0 = i;
+            if (!(cell->u.s.flags & 0x40)) {
+                i = 0;
+                if (cell->u.slot[0] != 0) {
+                    /* needed to match: the block-scoped local keeps gcc from rotating this loop (exit test
+                       stays at the top), and the second exit is a goto to done so that the back jump is
+                       not inverted */
+                    for (;;) {
+                        u16 slot;
+
+                        if (i >= 5) {
+                            break;
+                        }
+                        slot = D_main_bss_80137A58++;
+                        D_main_bss_80137A4C[slot] = cell->u.slot[i];
+                        cell->u.slot[i] = 0;
+                        i++;
+                        /* at i == 5 this reads the flags word, as the original does */
+                        if (cell->u.slot[i] == 0) {
+                            goto done;
+                        }
+                    }
+                }
+            } else {
+                for (i = 0; i < 5; i++) {
+                    cell->u.slot[i] = 0;
+                }
+            }
+        }
+done:
+        cell->unk1E = 0xFFFF;
+    }
+    cell->col = col;
+    cell->row = row;
+    tile = &D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[idx] & 0x1FFF];
+    cell->unk50 = (tile->min_height + (tile->max_height - tile->min_height) * 0.5f) * D_main_bss_80136DC0.unk10 *
+                  0.00390625f * 0.5f;
+    cell->u.s.flags = 3;
+    return cell;
+}
+
+/* Clamps (col, row) into the height map and returns the cell for it, creating it when missing. As in the
+   original, an in-range col with row >= 0 always clamps y to the last row. D_main_bss_80136DFA is
+   D_main_bss_80136DC0.height; the asm names it separately. */
 struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     s32 x;
     s32 y;
-    s32 idx;
     s32 lim;
     s32 entryIdx;
     s32 inRange;
@@ -200,103 +387,284 @@ struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     u16 entry;
     struct GridCellNode *head;
     struct GridCellNode *cell;
-    struct GridCellNode *cells;
 
-    {
-        if (col < 0) {
+    if (col < 0) {
+        /* needed to match: the do-while (0) makes flow weight the references inside it as loop
+           references, which gives row a higher allocation priority than col (row s3, col s4) */
+        do {
             x = 0;
             if (row >= 0) {
                 lim = D_main_bss_80136DFA;
                 y = row;
                 goto clampY;
             }
-            goto zeroY;
-        }
-        inRange = col < D_main_bss_80136DC0.width;
-        if (!inRange) {
-            x = D_main_bss_80136DC0.width - 1;
-            if (row >= 0) {
-                lim = D_main_bss_80136DC0.height;
-                y = row;
+        } while (0);
+        y = 0;
+        goto done;
+    }
+    inRange = col < D_main_bss_80136DC0.width;
+    if (!inRange) {
+        x = D_main_bss_80136DC0.width - 1;
+        if (row >= 0) {
+            lim = D_main_bss_80136DC0.height;
+            y = row;
 clampY:
-                if (row >= lim) {
-                    y = lim - 1;
-                }
-            } else {
-                goto zeroY;
+            if (row >= lim) {
+                y = lim - 1;
             }
-        } else if (row < 0) {
-            x = 0;
-            if (col >= 0) {
-                x = col;
-                if (!inRange) {
-                    x = D_main_bss_80136DC0.width - 1;
-                }
-            }
-zeroY:
-            y = 0;
         } else {
-            x = 0;
-            if (col >= 0) {
-                x = col;
-                if (!inRange) {
-                    x = D_main_bss_80136DC0.width - 1;
-                }
-            }
-            y = D_main_bss_80136DFA - 1;
+            y = 0;
         }
-        entry = D_main_bss_80136DC0.unk08[x + y * D_main_bss_80136DC0.width];
-        entryIdx = entry;
-        if (entryIdx != 0xFFFF && (entry & 0x8000)) {
-            head = (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
-            cur = head->unk06;
-            if (cur != 0xFFFF) {
-                cells = D_main_bss_80137A5C;
-                idx = (u16)cur;
-                do {
-                    if (row) {
-                        cell = &cells[idx];
-                    } else {
-                        cell = &cells[idx];
-                    }
-                    if (cell->col == col && cell->row == row) {
-                        break;
-                    }
-                    cur = cell->unk06;
-                    idx = (u16)cur;
-                } while (cur != 0xFFFF);
-                if (cur != 0xFFFF) {
-                    return cell;
-                }
+    } else if (row < 0) {
+        x = 0;
+        if (col >= 0) {
+            x = col;
+            if (!inRange) {
+                x = D_main_bss_80136DC0.width - 1;
             }
-            processGridCellByDistance(head, 1.0f);
-            cell = getGridCellValueAt(x, y, 0);
-            if (cell == NULL) {
-                return NULL;
+        }
+        y = 0;
+    } else {
+        x = 0;
+        if (col >= 0) {
+            x = col;
+            if (!inRange) {
+                x = D_main_bss_80136DC0.width - 1;
             }
-            cell->col = col;
-            cell->row = row;
-            cell->flags |= 0x20;
-            cell->unk06 = head->unk06;
-            if (cell->unk06 != 0xFFFF) {
-                D_main_bss_80137A5C[head->unk06].unk04 = cell->index;
+        }
+        y = D_main_bss_80136DFA - 1;
+    }
+done:
+    entry = D_main_bss_80136DC0.unk08[x + y * D_main_bss_80136DC0.width];
+    entryIdx = entry;
+    if (entryIdx != 0xFFFF && (entry & 0x8000)) {
+        head = (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
+        cur = head->unk06;
+        while (cur != 0xFFFF) {
+            cell = &D_main_bss_80137A5C[(u16)cur];
+            if (cell->col == col && cell->row == row) {
+                break;
             }
+            cur = cell->unk06;
+        }
+        if (cur != 0xFFFF) {
+            return cell;
+        }
+        processGridCellByDistance(head, 1.0f);
+        cell = getGridCellValueAt(x, y, 0);
+        if (cell == NULL) {
+            return NULL;
+        }
+        cell->col = col;
+        cell->row = row;
+        cell->u.s.flags |= 0x20;
+        cell->unk06 = head->unk06;
+        if (cell->unk06 != 0xFFFF) {
+            D_main_bss_80137A5C[head->unk06].unk04 = cell->index;
+        }
+        /* needed to match: the do-while (0) keeps the scheduler from moving the return value copy
+           (move v0,a1) above these stores */
+        do {
             cell->unk08 = head->index;
             cell->unk04 = cell->unk08;
             head->unk06 = cell->index;
-            return cell;
-        }
-        head = getGridCellValueAt(x, y, 1);
-        if (head == NULL) {
-            return NULL;
-        }
-        processGridCellByDistance(head, 1.0f);
-        return clampGridCellLookup(col, row);
+        } while (0);
+        return cell;
     }
+    head = getGridCellValueAt(x, y, 1);
+    if (head == NULL) {
+        return NULL;
+    }
+    processGridCellByDistance(head, 1.0f);
+    return clampGridCellLookup(col, row);
 }
-#endif
+
+extern u16 *D_main_bss_80136DCC; /* D_main_bss_80136DC0.tex_pointer; the asm names it separately */
+extern s32 D_main_8009DED0;
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", processGridCellByDistance);
+
+#if 0
+// NON_MATCHING: score 66 - one insn short (target computes unk1C << 1 into a1 and copies it to t1) and regalloc of short temps (0xFFFF constant a2, pool node pointers); to enable, replace the INCLUDE_RODATA D_main_8003A810 line with the three padding words given in the 48A50 report; the two do-while (0) give i s0
+void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
+    u32 i;
+    u16 slot;
+    u16 entry;
+    u16 tileIdx;
+    s32 e;
+    struct GridCellNode *cells;
+    struct GridCellNode *link;
+    struct GridLayerNode *layer;
+    struct hmp_tile *tile;
+    u16 *map;
+    u16 *tex;
+
+    if (dist < 0.8f) {
+        if (cell->prev == 3) {
+            return;
+        }
+        if (dist < 0.5f) {
+            return;
+        }
+    }
+    if (cell->unk1E != 0xFFFF) {
+        if (cell->next != 0xFFFF) {
+            D_main_bss_80137A5C[cell->next].prev = cell->prev;
+        }
+        cells = D_main_bss_80137A5C;
+        cells[cell->prev].next = cell->next;
+        cell->next = cells[0].next;
+        if (cell->next != 0xFFFF) {
+            cells[cell->next].prev = cell->index;
+        }
+        cell->prev = 0;
+        D_main_bss_80137A5C[0].next = cell->index;
+        if (cell->u.s.flags & 0x20) {
+            processGridCellByDistance(&D_main_bss_80137A5C[cell->unk08], 1.0f);
+        }
+    } else {
+        i = cell->col + cell->row * D_main_bss_80136DC0.width;
+        cells = D_main_bss_80137A5C;
+        slot = D_main_bss_80136FC0;
+        cells[cell->next].prev = cell->prev;
+        cells[cell->prev].next = cell->next;
+        cell->next = cells[0].next;
+        if (cell->next != 0xFFFF) {
+            cells[cell->next].prev = cell->index;
+        }
+        cell->prev = 0;
+        D_main_bss_80137A5C[0].next = cell->index;
+        if (cell->u.s.flags & 0x20) {
+            link = &D_main_bss_80137A5C[cell->unk08];
+            i = link->col + link->row * D_main_bss_80136DC0.width;
+            cell->unk1E = link->unk1E;
+            processGridCellByDistance(link, 1.0f);
+        } else {
+            cell->unk08 = 0xFFFF;
+            cell->unk06 = 0xFFFF;
+            cell->unk04 = 0xFFFF;
+            if (gDoublyLinkedNodePool12[slot].next != 0xFFFF) {
+                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[slot].next].prev = gDoublyLinkedNodePool12[slot].prev;
+            }
+            if (gDoublyLinkedNodePool12[slot].prev != 0xFFFF) {
+                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[slot].prev].next = gDoublyLinkedNodePool12[slot].next;
+            } else {
+                D_main_bss_80136FC0 = gDoublyLinkedNodePool12[slot].next;
+            }
+            gDoublyLinkedNodePool12[slot].next = D_main_bss_80136DC0.unk08[i];
+            if (gDoublyLinkedNodePool12[slot].next != 0xFFFF) {
+                gDoublyLinkedNodePool12[D_main_bss_80136DC0.unk08[i]].prev = slot;
+            }
+            gDoublyLinkedNodePool12[slot].prev = 0xFFFF;
+            gDoublyLinkedNodePool12[slot].unk04 = 0;
+            do {
+                gDoublyLinkedNodePool12[slot].unk06 = i;
+            } while (0);
+            D_main_bss_80136DC0.unk08[i] = slot | 0x8000;
+            gDoublyLinkedNodePool12[slot].ukn08 = (u32)cell;
+            cell->unk1E = slot;
+        }
+        do {
+            tileIdx = D_main_bss_80136DC0.tile_indices[i];
+        } while (0);
+        tile = &D_main_bss_80136DC0.tiles[tileIdx & 0x1FFF];
+        if (tileIdx & 0x8000) {
+            cell->u.s.flags |= 4;
+        }
+        if (D_main_bss_80136DC0.tile_indices[i] & 0x4000) {
+            cell->u.s.flags |= 8;
+        }
+        if (tile->flags & 8) {
+            cell->u.s.flags |= 0x40;
+        }
+        if (tile->flags & 0x10) {
+            cell->u.s.flags |= 0x80;
+        }
+        cell->unk44 = tile->height_values;
+        cell->unk30[4] = 0;
+        cell->unk30[3] = 0;
+        cell->unk30[2] = 0;
+        cell->unk30[1] = 0;
+        cell->unk30[0] = 0;
+        cell->unk36[4] = 0;
+        cell->unk36[3] = 0;
+        cell->unk36[2] = 0;
+        cell->unk36[1] = 0;
+        cell->unk36[0] = 0;
+        cell->unk54[0].unk3 = 1;
+        cell->unk4C = 0;
+        cell->unk1C = tile->texmap_idx;
+    }
+    if (cell->unk1C == 0xFFFF) {
+        return;
+    }
+    entry = cell->unk1C;
+    slot = entry << 1;
+    tex = (u16 *)D_main_bss_80136DC0.tex_pointer;
+    if (tex[slot] & 0x8000) {
+        tex[slot] |= 0x4000;
+        tex = (u16 *)D_main_bss_80136DC0.tex_pointer;
+        slot = (tex[slot] & 0x3FFF) << 1;
+        entry = tex[slot | 1];
+        if (entry != 0xFFFF) {
+            layer = &D_main_bss_80137614[entry & 0x3FFF];
+            if (layer->isLoaded) {
+                tex[(cell->unk1C << 1) | 1] = layer->materialId;
+            }
+        }
+    }
+    map = D_main_bss_80136DCC;
+    entry = map[(u16)(slot | 1)];
+    e = entry;
+    if (e != 0xFFFF) {
+        layer = &D_main_bss_80137614[e & 0x3FFF];
+        if (!layer->isLoaded) {
+            return;
+        }
+        if (layer->next != 0xFFFF) {
+            D_main_bss_80137614[layer->next].prev = layer->prev;
+        }
+        D_main_bss_80137614[layer->prev].next = layer->next;
+        layer->next = D_main_bss_80137614[0].next;
+        if (layer->next != 0xFFFF) {
+            D_main_bss_80137614[layer->next].prev = entry;
+        }
+        D_main_bss_80137614[0].next = entry;
+        layer->prev = 0;
+        cell->unk4C = layer->materialId;
+        return;
+    }
+    for (i = 0; i < 0x20; i++) {
+        if (D_main_bss_80137A20[i] == 0) {
+            break;
+        }
+    }
+    entry = D_main_bss_80137614[3].next;
+    if (entry == 4 || i >= 0x20) {
+        return;
+    }
+    layer = &D_main_bss_80137614[entry];
+    ((u16 *)D_main_bss_80136DC0.tex_pointer)[(u16)(slot | 1)] = entry;
+    if (layer->unk08 != 0xFFFF) {
+        ((u16 *)D_main_bss_80136DC0.tex_pointer)[layer->unk08 | 1] = 0xFFFF;
+    }
+    D_main_bss_80137614[layer->next].prev = layer->prev;
+    D_main_bss_80137614[layer->prev].next = layer->next;
+    layer->next = D_main_bss_80137614[0].next;
+    if (layer->next != 0xFFFF) {
+        D_main_bss_80137614[layer->next].prev = entry;
+    }
+    D_main_bss_80137614[0].next = entry;
+    layer->prev = 0;
+    layer->unk08 = slot;
+    layer->isLoaded = 0;
+    D_main_bss_80137A20[i] = 1;
+    D_main_bss_80137620[i].texture = (struct HudTextureRef *)layer;
+    D_main_bss_80137620[i].index = ((u16 *)D_main_bss_80136DC0.tex_pointer)[layer->unk08];
+    sendServiceMessage(D_main_bss_80138920, D_main_bss_80137A40, (struct D_80111100_type *)&D_main_bss_80137620[i], 0);
+    D_main_8009DED0++;
+}
+#endif
 
 void recycleGridCellToFreeList(void) {
     s32 i;
@@ -374,21 +742,6 @@ void teardownGridLayerWorker(void) {
     unregisterServiceWorker(D_main_bss_80137A40);
     teardownAssetDma(D_main_bss_80138920, D_main_bss_80137A48);
 }
-
-struct HudTextureRef {
-    u8 unk00[4];
-    u16 materialId;     /* 0x04 */
-    u16 tlutId;         /* 0x06 */
-    u8 unk08[2];
-    u8 isLoaded;        /* 0x0A */
-};
-
-struct HudTextureRequest {
-    u8 unk00[0x14];
-    struct HudTextureRef *texture; /* 0x14 */
-    s32 index;                     /* 0x18 */
-    u8 busySlot;                   /* 0x1C */
-};
 
 extern u8 D_main_bss_80137A20[];
 
