@@ -642,13 +642,14 @@ f32 cosf(f32);
 INCLUDE_ASM("asm/nonmatchings/main/5AD20", setupWalkerSpriteTileQuad);
 
 #if 0
-// NON_MATCHING: score 4 - the y + 1 temp in the last branch lands in a3 instead of v1 (the "(a = y + 1)" is only there to raise a's allocation priority; without it a and x trade a3/t0, score 52), and li s8,2 is hoisted one slot early
+// NON_MATCHING: score 2 - the y + 1 temp in the last branch lands in a3 instead of v1 (the "(a = y + 1)" is only there to raise a's allocation priority; without it a and x trade a3/t0, score 52); the mp matrix-pointer temp (from the permuter) fixed the early li s8,2
 void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker, f32 *view) {
     f32 dir[3];
     f32 tmp[3];
     f32 proj[3];
     f32 m[12];
     f32 pts[3][3];
+    f32 (*mp)[3];
     struct SkyRect *r;
     s32 marginY;
     s32 marginX;
@@ -691,6 +692,7 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
     f1 = ctx->cam->fov * 0.008726646f;
     f2 = cosf(f1) / sinf(f1);
     for (i = 0; i < 3; i++) {
+        mp = (f32 (*)[3])m;
         if (i != 0) {
             angle = 0.0f;
             if (i == 2) {
@@ -699,7 +701,7 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
         } else {
             angle = -25.0f;
         }
-        buildRotationMatrixSlot1((f32 (*)[3])m, angle);
+        buildRotationMatrixSlot1(mp, angle);
         addVec3At0x24((f32 (*)[3])m, *(f32 *)(walker->mesh + 0x4C), *(f32 *)(walker->mesh + 0x50),
                       *(f32 *)(walker->mesh + 0x54));
         transformVec3ByMat34((f32 (*)[3])m, dir, tmp);
