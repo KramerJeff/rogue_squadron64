@@ -117,15 +117,12 @@ static inline void buildNabooSubmodelMatrix(struct meshdef0 *mat, struct meshdef
 
 void buildNabooSubmodelTransform(s32 *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BE650", buildNabooSubmodelTransform);
-
-#if 0
-// NON_MATCHING: score 3 - only the 6.0f clamp constant is in $f0 where the target has $f2 (same as the 5.625 clamp in 0BAFF0); tmp/MIN/ternary forms, a later k test and a permuter run did not move it
 void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
     struct inner_player_struct *p;
     f32 speed;
     f32 k;
     f32 tmp;
+    f32 lim;
 
     p = &gPlayers[arg0[0]].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
@@ -144,14 +141,18 @@ void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
         if (k < tmp) {
             k = tmp;
         }
-        if (!(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.brakes1) && !(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        /* needed to match (permuter find): 3.0 and 6.0 share tmp, which gives the 6.0 clamp $f2; lim is
+           set once, so local-alloc moves its load next to the use and sched1 keeps it after the unk0CC[7] load */
+        lim = 3.0f;
+        if (!(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.brakes1) && !(D_main_bss_80130B88[arg0[0]].button & D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust) && p->unk0CC[7] < (tmp = lim)) {
             speed += 0.3f;
-            if (3.0f < speed) {
-                speed = 3.0f;
+            if (tmp < speed) {
+                speed = tmp;
             }
         }
-        if (6.0f < speed) {
-            speed = 6.0f;
+        tmp = 6.0f;
+        if (tmp < speed) {
+            speed = tmp;
         }
         p->unk0CC[8] = speed;
         if (p->unk0CC[9] < speed - p->unk0CC[7]) {
@@ -171,7 +172,6 @@ void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
     buildNabooSubmodelMatrix((struct meshdef0 *)arg0[7], (struct meshdef0 *)arg0[5], D_mission_overlay_8010BDD8[p->unk0B8][0] * 45.0f);
     buildNabooSubmodelMatrix((struct meshdef0 *)arg0[8], (struct meshdef0 *)arg0[6], D_mission_overlay_8010BDD8[p->unk0B8][0] * -45.0f);
 }
-#endif
 
 typedef struct {
     u8 pad0[4];
