@@ -126,7 +126,7 @@ done:
 INCLUDE_ASM("asm/nonmatchings/main/06560", writeSaveBodyToEeprom);
 
 #if 0
-// NON_MATCHING: score 24 - tail layout: the shared retry/return blocks after the callback switch and one early-return move differ; result is initialised to 0 here, the original leaves it unset for osPfsAllocateFile codes 6 and >= 10
+// NON_MATCHING: score 13 - only the result = 0 initialiser differs (extra move s0,zero); with "s32 result;" left unset like the original it is an exact MATCH, but the original then switches on the caller's s0 for osPfsAllocateFile codes 6, >= 10 and < 0 (a real game bug), so it stays a draft
 s32 writeSaveBodyToEeprom(u32 slot, s32 rec, void *hdr, void *body, s32 size) {
     s32 result = 0;
     s32 initResult;
@@ -141,7 +141,7 @@ s32 writeSaveBodyToEeprom(u32 slot, s32 rec, void *hdr, void *body, s32 size) {
 restart:
     initResult = initMemoryPack(slot);
     if (initResult != 0) {
-        return initResult;
+        goto end;
     }
     rs_memset(ext, 0, 4);
     if (rec != 0) {
@@ -192,27 +192,22 @@ allocate:
             if (cbRet != 0) {
                 goto allocate;
             }
-            return result;
+            break;
         case 6:
             if (cbRet == 0) {
                 break;
             }
             if (osPfsDeleteFile(&D_main_bss_80112730[slot], gGamesaveAsset.company_code,
                                 gGamesaveAsset.game_code, (u8 *)gGamesaveAsset.game_name, ext) == 0) {
-                goto restart;
+                goto allocate;
             }
             result = 5;
             if (D_main_bss_801126F0 != NULL) {
                 D_main_bss_801126F0(result);
-                return result;
             }
             break;
         case 7:
-retry:
-            if (cbRet != 0) {
-                goto restart;
-            }
-            break;
+            goto retry;
         case 2:
         case 3:
         case 4:
@@ -221,21 +216,27 @@ retry:
         default:
             break;
         }
-        return result;
-    }
-    buf = gSaveDataBuffer;
-    rs_memset(buf, 0, fileSize);
-    bodyDst = (u8 *)buf + 0x18;
-    memcpy(bodyDst, body, size);
-    hdrDst = (u8 *)buf + 8;
-    memcpy(hdrDst, hdr, 0x10);
-    buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
-    buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
-    if (osPfsReadWriteFile(&D_main_bss_80112730[slot], fileNo, 1, 0, fileSize, gSaveDataBuffer) != 0) {
+    } else {
+        buf = gSaveDataBuffer;
+        rs_memset(buf, 0, fileSize);
+        bodyDst = (u8 *)buf + 0x18;
+        memcpy(bodyDst, body, size);
+        hdrDst = (u8 *)buf + 8;
+        memcpy(hdrDst, hdr, 0x10);
+        buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
+        buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
+        if (osPfsReadWriteFile(&D_main_bss_80112730[slot], fileNo, 1, 0, fileSize, gSaveDataBuffer) == 0) {
+            goto end;
+        }
         result = 5;
         cbRet = D_main_bss_801126F0 != NULL ? D_main_bss_801126F0(result) : 0;
-        goto retry;
+retry:
+        if (cbRet != 0) {
+            goto restart;
+        }
     }
+    return result;
+end:
     return initResult;
 }
 #endif
@@ -243,7 +244,7 @@ retry:
 INCLUDE_ASM("asm/nonmatchings/main/06560", writeSaveDataBodyToEeprom);
 
 #if 0
-// NON_MATCHING: score 10 - initResult/fileSize swap s3/s4 and one extra early-return move; result is initialised to 0 here, the original leaves it unset for osPfsFindFile codes >= 6 (returns the caller's s1)
+// NON_MATCHING: score 10 - only the result = 0 initialiser differs (extra move s1,zero); with "s32 result;" left unset like the original (osPfsFindFile codes >= 6 or < 0 return the caller's s1) it is an exact MATCH, needs the owner's call on that uninitialised read
 s32 writeSaveDataBodyToEeprom(u32 slot, s32 rec, void *dest, s32 size) {
     s32 result = 0;
     u32 fileSize;
@@ -257,7 +258,7 @@ s32 writeSaveDataBodyToEeprom(u32 slot, s32 rec, void *dest, s32 size) {
 restart:
     initResult = initMemoryPack(slot);
     if (initResult != 0) {
-        return initResult;
+        goto end;
     }
     rs_memset(ext, 0, 4);
     if (rec != 0) {
@@ -311,6 +312,7 @@ restart:
         return 4;
     }
     memcpy(dest, body, size);
+end:
     return initResult;
 }
 #endif
@@ -345,10 +347,6 @@ void copySaveUnk08(u32 slot, u8 *dest) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", initSaveData);
-
-#if 0
-// NON_MATCHING: score 32 - first write-failure callback block is merged differently, tmp/asset-pointer s2/s3 swapped, gcc caches the lui of D_main_bss_801126F0 in s1
 u8 initSaveData(void *asset, s32 (*callback)(s32)) {
     u32 hdr[8];
     u8 *tmp;
@@ -407,10 +405,7 @@ readHeader:
         return 0;
     }
     if (bcmp(hdr, D_main_bss_80112700, 0x20) != 0) {
-        cbRet = 0;
-        if (D_main_bss_801126F0 != NULL) {
-            cbRet = D_main_bss_801126F0(8);
-        }
+        cbRet = D_main_bss_801126F0 != NULL ? D_main_bss_801126F0(8) : 0; // ternary here, not if (cb): otherwise gcc keeps the lui of the callback pointer for the cb(2) below
         if (cbRet == 1) {
             goto readHeader;
         }
@@ -423,43 +418,40 @@ readHeader:
             }
             tmp = rs_malloc(gGamesaveAsset.save_file_size, 8);
             rs_memset(tmp, 0, gGamesaveAsset.save_file_size);
-            i = 0;
-            if (gGamesaveAsset.data_copy_count != 0) {
-                do {
-                    off = i * (gGamesaveAsset.save_data_size + 0x18) + 0x20;
-                    rec = tmp + off;
-                    ((u32 *)rec)[1] = adler32(adler32(0, NULL, 0), rec + 8, 0x10);
-                    ((u32 *)rec)[0] = adler32(adler32(0, NULL, 0), rec + 0x18, gGamesaveAsset.save_data_size);
-                    i++;
-                } while (i < gGamesaveAsset.data_copy_count);
+            for (i = 0; i < gGamesaveAsset.data_copy_count; i++) {
+                off = i * (gGamesaveAsset.save_data_size + 0x18) + 0x20;
+                rec = tmp + off;
+                ((u32 *)rec)[1] = adler32(adler32(0, NULL, 0), rec + 8, 0x10);
+                ((u32 *)rec)[0] = adler32(adler32(0, NULL, 0), rec + 0x18, gGamesaveAsset.save_data_size);
             }
 writeHeader:
             waitForSerialIdle();
             if (osEepromLongWrite(D_main_bss_801126E0, 0, tmp, D_main_bss_801126C4) != 0) {
                 releaseSerialLock();
+                cbRet = D_main_bss_801126F0 != NULL ? D_main_bss_801126F0(9) : 0; // ternary here, if (cb) in the next failure path: cross-jumping then merges only the call, as in the target
+                if (cbRet == 1) {
+                    goto writeHeader;
+                }
+                D_main_bss_801126EC = 0;
+                D_main_bss_80112720 = 2;
+                rs_free(tmp);
+                return 0;
+            }
+            r = osEepromLongWrite(D_main_bss_801126E0, 0, (u8 *)hdr, 0x20);
+            releaseSerialLock();
+            if (r != 0) {
                 cbRet = 0;
                 if (D_main_bss_801126F0 != NULL) {
                     cbRet = D_main_bss_801126F0(9);
                 }
-            } else {
-                r = osEepromLongWrite(D_main_bss_801126E0, 0, (u8 *)hdr, 0x20);
-                releaseSerialLock();
-                if (r == 0) {
-                    goto writeOk;
+                if (cbRet == 1) {
+                    goto writeHeader;
                 }
-                cbRet = 0;
-                if (D_main_bss_801126F0 != NULL) {
-                    cbRet = D_main_bss_801126F0(9);
-                }
+                D_main_bss_801126EC = 0;
+                D_main_bss_80112720 = 2;
+                rs_free(tmp);
+                return 0;
             }
-            if (cbRet == 1) {
-                goto writeHeader;
-            }
-            D_main_bss_801126EC = 0;
-            D_main_bss_80112720 = 2;
-            rs_free(tmp);
-            return 0;
-writeOk:
             rs_free(tmp);
             goto readHeader;
         }
@@ -469,7 +461,6 @@ done:
     D_main_bss_801126ED = 0;
     return 1;
 }
-#endif
 
 s32 freeSaveDataBuffer(void) {
     rs_free(gSaveDataBuffer);
