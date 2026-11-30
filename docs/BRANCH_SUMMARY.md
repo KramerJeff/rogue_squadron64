@@ -205,3 +205,31 @@ check_func point). Candidates are in `~/permuter_runs/<func>/` in WSL.
 
 Gate after `246917f`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing. Pushed; no PR.
+
+## Phase 3 stage 2: depth wave (four Opus workers, 2026-11-29)
+
+Started after B8 was committed, one worker per file group, sharing this checkout (no builds or splits while they
+ran). Each file was checked with `check_func` (`OBJECT MATCH`) and its diff read before committing. Two struct-cast
+views the workers used were replaced by real declarations (noted in the reports).
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | 6 matched: `postLevelSaveInit`, `updateVwingTrailGeometry`, `readAccountForSelectionScreen`, `transformSceneMeshVertices`, `driveFalconAnimationKeyframes`, `animateMenuSceneTransform`. The menu light's two direction vectors are now fields of `UnkMenuObjColor` (was a cast to a second struct type) | `c8b87ef` |
+| `main/4D900.c` | 4 matched: `activateSceneNodeAndAudioListener`, `computeBootConfigScaledVec4`, `buildEffectObjectWorldTransform` (new, 452 insns), `updateEffectObjectTransformPieces` (after two reloc lines naming `0x51CF4/8` `gPlayers+0x254`). `destroyEffectObjectAndAssets` stays at 12. `D_8010BDD8` is now `struct UnkStickXY[]` (was `f32[]` with a cast view) | `3afc983`, `8193495` |
+| `main/3F160.c` | `popNpcSlotFromTail` matched | `68778ff` |
+| `main/48A50.c` | 3 matched: `clampGridCellLookup`, `allocAndInitGridCellArray`, `getGridCellValueAt`; new drafts `loadLevelTextureCache` (score 1, a loop.c giv) and `processGridCellByDistance` (66) | `d250793` |
+| `mission_overlay/0BAFF0.c` | `playerFalconInit` matched; new drafts `computeFalconFlightTransform` (3) and `playerFalconMainUpdate` (26) | `3c3f41c` |
+| `mission_overlay/0BE650.c` | `triggerNabooEngineEffect` matched; new draft `buildNabooSubmodelTransform` (3) | `5f4311f` |
+
+Leads the 0BAFF0 worker found but did not test in other files: the `thr = ...; if (k < thr) k = thr;` construct
+after the speed line may fix the saved-register numbering in the `computeT16Transform` (0BD840),
+`computeTieInterceptorTransform` (0BC930) and `playWeaponFireSound` (0B4EC0) drafts, and writing the
+`quatFromAxisAngleSafe` call in both arms of its branch (what matched `triggerNabooEngineEffect`) may fix
+`playerXwingFireBlaster` (0B4EC0).
+
+Still queued (header change, needs no worker running): move the 1A410 structs (`PostSwapFlags`, `SpSchedFlags`,
+`FbArbiter`) to a shared header and convert `08510.c`'s separate `u8` declarations and its `__asm__` alias of
+`8011A8C9`.
+
+Gate after `8193495`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
