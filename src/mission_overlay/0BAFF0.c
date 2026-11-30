@@ -211,7 +211,7 @@ void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
 
 
 static inline void foldMaterialChain(struct inner_player_struct *p, struct meshdef0 *mat, f32 (*m)[3]) {
-    struct meshdef0 *end = (struct meshdef0 *)((u8 *)p->object + 0xC);
+    struct meshdef0 *end = (struct meshdef0 *)p->object->meshdef0;
     struct meshdef0 *n = mat;
     FalconMat tmp;
 
@@ -354,7 +354,7 @@ void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 d
         t = acquireLockOnTarget(&p->posX, target, s->unk28[i], 18.0f, 0.89f, 12.5f, i + 1);
         if (t != 0xFFFF) {
             s->unk28[i] = t;
-            mat3x4Multiply((f32 (*)[3])((u8 *)p->object + 0x28), s->m[i], m);
+            mat3x4Multiply(p->object->meshdef0[0].mtx, s->m[i], m);
             mat3x3InverseInto(inv, m);
             transformVec3ByMat34(inv, target, local);
             d[0] = local[0] - s->v[i][0];

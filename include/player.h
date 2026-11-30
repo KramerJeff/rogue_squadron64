@@ -8,13 +8,15 @@
 #include "factor5_list.h"
 #include "hob.h"
 
+struct D_main_bss_801394E8_type;
+
 // A 4x3 transform: rows 0-2 are the basis, row 3 the position.
 struct PlayerMtx {
     f32 m[4][3];
 };
 
 struct inner_player_struct {
-    struct object_entry *object;      /* 0x000 */
+    struct D_main_bss_801394E8_type *object; /* 0x000 the craft's mesh instance */
     f32 posX;                         /* 0x004 */
     f32 posY;                         /* 0x008 */
     f32 posZ;                         /* 0x00C */

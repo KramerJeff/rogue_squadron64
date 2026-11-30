@@ -1711,7 +1711,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
         }
         pos = &ps->posX;
-        mat34CrossRowsAndCopyPos((u8 *)ps->object + 0x28, pos, 0.2f);
+        mat34CrossRowsAndCopyPos(ps->object->meshdef0[0].mtx, pos, 0.2f);
         mat34CrossRowsAndCopyPos(D_main_bss_8013800C, pos, 1.0f);
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {

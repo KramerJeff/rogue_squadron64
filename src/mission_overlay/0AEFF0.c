@@ -5,6 +5,7 @@
 #include "hmp.h"
 #include "levels.h"
 #include "player.h"
+#include "main/bss_80139020.h"
 
 #include "main/033C0.h"
 #include "main/1D000.h"
@@ -578,7 +579,7 @@ static inline void updateCraftScaledMatrix(struct inner_player_struct *arg0) {
     } else {
         initVec4TripletFromArgs(scaleMtx, 0.0125f, 0.0125f, 0.0125f);
     }
-    mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)((u8 *)arg0->object + 0x28));
+    mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)arg0->object->meshdef0[0].mtx);
     D_main_bss_8013803C[arg0->unk0B8].v = *(struct UnkVec3f *)arg0->unk0CC;
 }
 

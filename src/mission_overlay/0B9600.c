@@ -554,7 +554,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);
-                    mat3x4Multiply((void *)((u8 *)p->object + 0x28), (void *)sp18, (void *)((u8 *)p->object + 0x28));
+                    mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
