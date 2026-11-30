@@ -358,10 +358,6 @@ static inline u32 clampUnipolar(u32 x) {
     return r;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", evaluateVoiceModulatorRecord);
-
-#if 0
-// NON_MATCHING: score 10 - case 2 clamp: target bnezl's into case 1's -0x2000 arm (cross-jumped) and tests value < 0x2000 with 0x1FFF preset; this test order (>= 0x2000 first) is the closest of ~40 clamp/case-order forms
 s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
     u32 i;
     s32 value = 0;
@@ -385,18 +381,36 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
             }
             v = (v * ((struct UnkModSource *)arg1)[i].scale) >> 8;
             v = clampBipolar(v);
+            // case 0 first and the -0x2000 arm last in both clamps: that is the order in which cross-jumping
+            // merges case 2's -0x2000 arm into case 1's and case 1's upper test into case 2's, as in the target
             switch (((struct UnkModSource *)arg1)[i].combine) {
+                case 0:
+                    value = v;
+                    break;
                 case 1:
                     value += v;
-                    if (value < -0x2000) v = -0x2000; else if (value >= 0x2000) v = 0x1FFF; else v = value;
+                    if (value >= -0x2000) {
+                        if (value < 0x2000) {
+                            v = value;
+                        } else {
+                            v = 0x1FFF;
+                        }
+                    } else {
+                        v = -0x2000;
+                    }
                     value = v;
                     break;
                 case 2:
                     value = (value * v) >> 13;
-                    if (value < -0x2000) v = -0x2000; else if (value >= 0x2000) v = 0x1FFF; else v = value;
-                    value = v;
-                    break;
-                case 0:
+                    if (value >= -0x2000) {
+                        if (value < 0x2000) {
+                            v = value;
+                        } else {
+                            v = 0x1FFF;
+                        }
+                    } else {
+                        v = -0x2000;
+                    }
                     value = v;
                     break;
             }
@@ -423,7 +437,6 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
     }
     return (u16)value;
 }
-#endif
 
 s32 evaluateVoiceModulatorRecord(u8 *, u8 *);
 
@@ -1259,7 +1272,7 @@ static inline s32 isVoiceLowerPriority(s32 a, s32 b) {
 INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
 #if 0
-// NON_MATCHING: score 20 - regalloc in the inlined priority compare only: AE[i]/AE[best] land in v1/v0 (target v0/v1) and the A8 pair loads best first; the do-while nests are loop-depth weights that fix i/offset (t0/t1) and arg0/bound (t8/t9)
+// NON_MATCHING: score 20 - regalloc in the inlined priority compare only: AE[i]/AE[best] land in v1/v0 (target v0/v1) and the A8 pair loads best first; the do-while nests are loop-depth weights that fix i/offset (t0/t1) and arg0/bound (t8/t9); any loop inside the inline breaks the A8 giv
 s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 limit;
     s32 keyCount;
@@ -3524,15 +3537,18 @@ void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
 INCLUDE_ASM("asm/nonmatchings/main/84830", isAudioFaderRampActive);
 
 #if 0
-// NON_MATCHING: score 10 - target keeps v0 = 0 live through both tests (B2C byte in a0, B24 in v1, offset a1); every return/&&/ternary/if form leaves v0 free, so the B24 load takes v0 and the second return needs beqzl/move
+// NON_MATCHING: score 8 - regalloc: target has v0 unavailable to the block-local regs (4 in v1, B2C byte in a0, B24 in v1, offset a1) so r=0 stays in v0 through both tests; reusing r for B24 got 10 -> 8, ~30 return/ternary/goto/return-type forms do not free v0
 u32 isAudioFaderRampActive(u8 arg0) {
-    if (D_main_bss_80141B2C[arg0].unk00 == 4) {
-        return 0;
+    u32 r;
+
+    r = 0;
+    if (D_main_bss_80141B2C[arg0].unk00 != 4) {
+        r = D_main_bss_80141B24[arg0].unk00;
+        if (r != 0) {
+            r = D_main_bss_80141B20[arg0].unk00 < 0;
+        }
     }
-    if (D_main_bss_80141B24[arg0].unk00 == 0) {
-        return 0;
-    }
-    return D_main_bss_80141B20[arg0].unk00 < 0;
+    return r;
 }
 #endif
 
