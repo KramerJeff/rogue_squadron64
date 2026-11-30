@@ -17,7 +17,7 @@ Counts at `57491e7` (2026-11-29):
 |---|---|---|
 | Near-miss drafts (`#if 0 // NON_MATCHING: score N`) | 52 | 21 have score 10 or less, 15 are 11-30, 10 are 31-80, 6 are above 80 or unscored |
 | Functions of 201-800 instructions with no draft | 108 | 43,506 instructions |
-| Functions over 800 instructions ("giants") | 51 | one worker per function; see "Giants" below (37 left on 2026-11-30) |
+| Functions over 800 instructions ("giants") | 51 | one worker per function; see "Giants" below (33 left after wave 7, 2026-11-30) |
 | Out of scope: smaller functions with no draft | 82 | breadth pass work |
 
 The live lists come from a tool, not from this file:
@@ -130,7 +130,7 @@ drafts and lower scores, and a draft that is one register pair away is where the
 ### Giants: one worker per function (since 2026-11-30)
 
 Waves of four Opus workers on functions over 800 instructions have been the best-yielding depth work. In waves 4 to
-6, 17 giants matched and 1 ended as a score-2 draft. Each wave is logged in `docs/BRANCH_SUMMARY.md`. What workers
+7, 21 giants matched and 1 ended as a score-2 draft. Each wave is logged in `docs/BRANCH_SUMMARY.md`. What workers
 learned is in the worker brief's "Giants" section; **add each wave's new lessons there** (worker-side) or here
 (orchestrator-side), not only in the per-file reports.
 
@@ -164,10 +164,13 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
   `git status` before acting on the second copy.
 
 **Orchestrator fixes after the wave** (only with no worker running):
-- *Relocation-only drafts.* Append the worker's lines to `reloc_addrs.txt`, re-split with
+- *Relocation-only drafts.* **Re-split while the draft is still `INCLUDE_ASM`**: splat only writes `.s` files for
+  functions that still have an `INCLUDE_ASM` line, so switching the draft on first leaves the old `.s` (and the old
+  `build/ref`) in place. Append the worker's lines to `reloc_addrs.txt`, re-split with
   `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then
   `git checkout -- roguesquadron.ld undefined_syms_auto.txt`. Run `make`, check the hash, run
   `check_func.py --snapshot`, then switch the draft on (delete its `INCLUDE_RODATA` if the worker says so) and check.
+  A target label at `sym+N` (`D_main_bss_801375EC`) is folded by `addend:+0xN` reloc lines, not by a symbol size.
 - *Prototype requests.* Try them, then check every file that includes the header. When the definition and a caller
   need different parameter types (`checkAndReturnByteFlagAsU8`, `findNpcInScaledBoxRegionExcludingPair`), leave no
   header prototype and keep commented local declarations.

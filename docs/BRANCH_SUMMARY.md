@@ -420,3 +420,27 @@ Tried and left:
 
 Gate after `c14e162`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 7: giants with fork leads (2026-11-30)
+
+Four Opus workers, each starting from the `build-check` fork's C; each took 7 to 19 minutes. Every giant matched.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0FCA20.c` | giant `tickHudInstanceTargetingAndSpawns` (767), `findNearestTargetableNpcInRange` (193), `dispatchHudInstanceWeaponEffect` (486; the fork's register pin replaced by a block-local base pointer) | `d76a722` |
+| `main/738F0.c` | giant `func_main_80077AF0` (1235), the power generator NPC handler (dat item type 74) | `228d877` |
+| `main/47220.c` | giant `loadDatFile` (761; the fork's `__asm__` barrier replaced by an extra reference), `parseDatItemSubtypes1To5` (214), then `updateActiveGridCellState` (270) after 6 addend relocs; file all C | `746ec50`, `e76cdcd` |
+| `cinematic_overlay/1381D0.c` | giant `spawnCutsceneEffectsAndCues` (763) after 17 `gCutsceneEntries` relocs; six `INCLUDE_RODATA` lines gone | `5d1d3bb`, `e76cdcd` |
+| `include/mission_overlay/0FCA20.h` | real prototypes for `tickHudInstanceTargetingAndSpawns` and `dispatchHudInstanceWeaponEffect`; the wrong one in `0B4EC0.h`, 0FCA20's `#define` rename and nine local declarations gone | `87375c2` |
+
+Orchestrator lessons (now in `docs/depth_pass/HANDOFF.md`): re-split while a relocation-blocked draft is still
+`INCLUDE_ASM` (splat writes no `.s` for functions without one); a label at `sym+N` needs `addend:` reloc lines, a
+symbol size does not fold it. Worker lessons (spill-slot order, loop-hoisting threshold, block-local base pointer,
+barrier replacement, masked returns) are in the depth worker brief's "Giants" section.
+
+Still open: `hud.h` `hud_struct` types (0x008 u8 + pad, 0x020/0x20C/0x214/0x218 f32, 0x208 u16, 0x21C a 12-byte
+struct); 0FCA20 uses a local full-layout `HudInstance` view with two casts until it is fixed. `strCb1` in
+`symbol_files/main_overlay.txt` now only labels a compiler-emitted string (harmless).
+
+Gate after `87375c2`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.

@@ -75,7 +75,7 @@ function with a score under about 100 is a useful result; an abandoned half-tran
 
 ## Giants (over 800 instructions)
 
-Since 2026-11-30, 17 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+Since 2026-11-30, 21 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
 This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
 `0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
 
@@ -102,7 +102,8 @@ When it has C for your function, use it as a map only:
 - `__asm__` rodata strings become literals, `u8 *` byte offsets become struct fields, and `__asm__("" :: "r"(x))`
   barriers become legal C or a scored draft.
 - Register asm variables are never ported.
-- Three of the four fork-led giants in wave 6 matched this way.
+- Three of the four fork-led giants in wave 6 and all four in wave 7 matched this way, two of them on the first
+  compile once the fork's byte offsets were mapped onto this tree's types.
 
 **Tricks that decided giant matches.**
 - **Stack slots.** A block-local whose address is taken moves out one block level after every expression statement
@@ -128,6 +129,16 @@ When it has C for your function, use it as a map only:
   out-of-order string means a `static inline` defined just before the giant (`0E7DD0`: score 83 -> 18).
 - **Integer address arithmetic** (`(T *)(i * 4 + (s32)base)`) when the pointer form puts the base first in the
   `addu`. This is owner-approved, with a comment on the line.
+- **Spill slots follow the order pseudos are created.** When two spill slots are swapped, declare the variables in
+  the other order (`738F0`: `idx` before `alive`).
+- **Loop-invariant hoisting has a size threshold.** gcc's `loop.c` doubles the outer loop's `insn_count` after it
+  sees a candidate that an inner loop already moved. One extra RTL insn in an inner loop can therefore stop or allow
+  a constant being hoisted. Read the `-dL` dump. In `1381D0`, `(s16)rand()` made the inner loop 59 insns instead of
+  58, which kept `75` in the loop as the target does.
+- **A block-local base pointer** (`struct T *base = gTable; p = &base[idx];`) loads the base before the index, where
+  `&gTable[idx]` does the reverse (`0FCA20`).
+- **A replacement for an `__asm__` barrier**: an extra reference that raises a pseudo's allocation priority, such as
+  `case 0x32: if (flag) subtype = 0xFFFF; break;` next to `default` (`47220`). Find it with `-dg`/`-dl` dumps.
 - **Garbage words in rodata alignment padding** after the file's last literal go in a `.word` `__asm__` block at the
   end of the file, as in `4A300`, `61FC0` and `5FA70`. This is the only `__asm__` data allowed, and never to dodge a
   relocation.
@@ -136,13 +147,19 @@ When it has C for your function, use it as a map only:
 - **Only relocation differences left** (code identical, `%hi`/`%lo` unpaired in the target `.s`): that is a splat
   problem. List the exact `reloc_addrs.txt` lines in your report, in the shape
   `rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff`, and leave a draft. The orchestrator adds them, re-splits and
-  enables the draft (`65540`: 39 lines, then an exact match).
+  enables the draft (`65540`: 39 lines, `1381D0`: 17 lines, then exact matches). The same goes for a target that
+  names `sym+0x14` as its own label (`D_main_bss_801375EC` instead of `D_main_bss_801375D8 + 0x14`). A symbol size
+  in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead (`47220`).
+- **A caller masks a return value** (`andi 0xFF` after the call) that the definition returns as `s32`: the original
+  caller saw a `u8` return. Use a commented `(u8)` cast at the call.
 - **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
   the original callers saw a different prototype. Use a commented local declaration in your file and report it.
   Do not change the definition; that broke `5D220`.
 
-**Housekeeping.** Never run Python on the Windows side. When you finish, kill any background `until ...; sleep`
-loops or permuter runs you started. Three were left running in wave 6.
+**Housekeeping.** Never run Python on the Windows side. In wave 7, two of four workers still slipped. Keep every
+scratch file in your own `~/rs64_work/<dir>/`: the session scratchpad is shared by all workers, and they overwrite
+each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or permuter runs you
+started. Three were left running in wave 6.
 
 ## Register allocation
 
