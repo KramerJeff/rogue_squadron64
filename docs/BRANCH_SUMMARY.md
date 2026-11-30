@@ -174,3 +174,34 @@ Gate after the last commit: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`,
 159 files, 0 failing. Not pushed when written; no PR.
 
 <!-- Later sections are appended as work continues. -->
+
+## Phase 3 stage 1: permuter batch (2026-11-29)
+
+`permute_drafts.py --time 600 --parallel 6 -j 2` over 63 drafts. Skipped: the 15 drafts the depth hand-off already
+permuted, the six that correct original-game bugs, the three that read unset values, the four that need the
+declined `sqrt.s` helper, three blocked outside the code, the four giants, and nine with earlier permuter runs.
+Results: 4 reached score 0, 46 improved, 7 unchanged, 6 found nothing better than the draft. Then a seeded pass
+(`--seed --time 1200`) over the 12 improved drafts closest to 0.
+
+| Function | Result | Commit |
+|---|---|---|
+| `partitionFramebufferMemory` (01850) | matches: a named temp for `0x100000` | `e6b2c6b` |
+| `copySaveUnk08` (06560) | matches: `do { memcpy(...); } while (0)` | `1412574` |
+| `runMenuContentStateMachine` (menu_overlay/11B970) | matches: `u16 key`; the permuter's two alias temps were not needed | `30276e6` |
+| `dispatchOverlaySetupByParentAssetName` (544B0) | **not taken**: score 0 only by reading `i` before it is set (UB). Every legal variant stays at 7; noted in the draft | `cba2a0a` |
+| `applyLevelScreenAndCameraSettings` (6B8B0, seeded) | matches. The permuter's 0 dropped one store on one path (it does not score jump targets); the store written in both branches keeps the behaviour and matches | `21d4170` |
+| `setupWalkerSpriteTileQuad` (5AD20) | draft 4 -> 2 (a matrix-pointer temp) | `56ccec0` |
+
+Seeded pass, no other zeros: `popNpcSlotFromTail` 60 -> 15, `writeSaveDataBodyToEeprom` 75 -> 40, `initializeRadar`
+250 -> 195, `parseDatEventTriggers` 210 -> 190, `claimSongSlotForCurrentHandle` 255 -> 215 (permuter units, 10 per
+check_func point). Candidates are in `~/permuter_runs/<func>/` in WSL.
+
+## Phase 1f: B6 and B8 (2026-11-29)
+
+| Item | Result | Commit |
+|---|---|---|
+| B6 (08510) | One `struct FaceVtxLoad { Gfx *buf; u8 count; }` at `D_main_bss_8011A44C`; 58 reloc lines name `8011A450` as `+0x4`; the `__asm__` aliases and the `[-1]` macro are gone. `emitFaceDLCommands` went back to `INCLUDE_ASM` (draft score 17: the target reads the count through two different addresses, which only a second symbol gives) | `5fe2c97` |
+| B8 (1A410) | in progress (Opus worker) | |
+
+Gate after `5fe2c97`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing. Pushed; no PR.
