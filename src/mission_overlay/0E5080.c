@@ -25,10 +25,7 @@
 #include "mission_overlay/0F3E90.h"
 #include "main/6A6F0.h"
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* The level dat item a water craft is placed from (type 0x3E assault boat, 0x40 waveskimmer). */
 struct CraftTmpl {
@@ -57,52 +54,6 @@ struct CraftTmpl {
     f32 unkD0;
     f32 unkD4;
     f32 unkD8;
-};
-
-/* Same layout as in main/700B0.c. */
-struct DatNode {
-    u8 unk00;
-    u8 unk01;
-    s16 unk02;
-    u8 unk04;
-    u8 unk05;
-    u8 unk06;
-    u8 unk07;
-    struct DatNode *unk08;
-    void *unk0C;
-    s16 unk10;
-    s16 unk12;
-    s16 unk14;
-    u8 pad16[2];
-    u16 unk18;
-    u16 unk1A;
-    u8 pad1C[8];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s16 unk30;
-    s16 unk32;
-    struct UnkColor4b {
-        u8 r, g, b, a;
-    } unk34;
-}; // size = 0x38
-
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;  /* 0x00 */
-    f32 unk4;  /* 0x04 */
-    f32 unk8;  /* 0x08 */
-    f32 unkC;  /* 0x0C */
-    f32 unk10; /* 0x10 */
-    f32 unk14; /* 0x14 */
-    f32 unk18; /* 0x18 */
-};
-
-/* Same layout as in main/6C310.c. */
-struct BankingBasis {
-    f32 pos[3]; /* 0x00 */
-    f32 fwd[3]; /* 0x0C */
-    f32 up[3];  /* 0x18 */
 };
 
 struct CraftRow {

@@ -739,38 +739,7 @@ struct VacuumSeg_7CEA0 {
     u8 unk20;
 };
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
-
-/* Same layout as in main/700B0.c. */
-struct DatNode {
-    u8 unk00;
-    u8 unk01;
-    s16 unk02;
-    u8 unk04;
-    u8 unk05;
-    u8 unk06;
-    u8 unk07;
-    struct DatNode *unk08;
-    void *unk0C;
-    s16 unk10;
-    s16 unk12;
-    s16 unk14;
-    u8 pad16[2];
-    u16 unk18;
-    u16 unk1A;
-    u8 pad1C[8];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s16 unk30;
-    s16 unk32;
-    struct {
-        u8 r, g, b, a;
-    } unk34;
-}; // size = 0x38
+#include "npc_common.h"
 
 /* The level dat item a World Devastator is placed from. */
 struct WdTemplate_7CEA0 {

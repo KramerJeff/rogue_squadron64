@@ -46,10 +46,7 @@ typedef struct {
     u8 pad[0x20 - 0x15];
 } ImpactSlotArgs;
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* The level dat item a turret is placed from (type 0xD, 0x1E, 0x28, 0x41 or 0x42). */
 struct TurretTmpl {

@@ -259,10 +259,7 @@ struct AtAtMaterial {
     f32 unk80;
 };
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* The level dat item an AT-AT is placed from. */
 struct AtAtTemplate {
@@ -288,17 +285,6 @@ struct AtAtTemplate {
     s32 unkAC;
     u8 padB0[0xDC - 0xB0];             /* 0xB0: per-difficulty arrays */
     f32 unkDC;                         /* 0xDC: health fraction kept when the legs give way */
-};
-
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
 };
 
 struct UnkAtAtActor {

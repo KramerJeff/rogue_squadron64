@@ -34,67 +34,7 @@
 // Interim BSS externs
 extern u16 D_main_bss_8013A528[14];
 
-struct CraftShadowQuad {
-    u8 pad0[8];
-    s32 tex;  /* 0x08 */
-    u8 padC[8];
-    s16 u14;  /* 0x14 */
-    s16 pad16;
-    s16 u18;  /* 0x18 */
-    s16 pad1A;
-    s16 u1C;  /* 0x1C */
-    s16 pad1E;
-    s16 u20;  /* 0x20 */
-    u8 pad22[5];
-    u8 alpha; /* 0x27 */
-}; // size 0x28
-
-struct CraftNpcCtx {
-    f32 unk0;          /* 0x000 */
-    f32 unk4;          /* 0x004 */
-    f32 unk8;          /* 0x008 */
-    f32 unkC;          /* 0x00C */
-    f32 unk10;         /* 0x010 */
-    f32 unk14;         /* 0x014 */
-    f32 unk18;         /* 0x018 */
-    s16 unk1C;         /* 0x01C */
-    s16 unk1E;         /* 0x01E */
-    s32 unk20;         /* 0x020 */
-    s32 unk24;         /* 0x024 */
-    s32 unk28;         /* 0x028 */
-    s32 unk2C;         /* 0x02C */
-    void *unk30;       /* 0x030 */
-    s32 unk34;         /* 0x034 */
-    u8 pad38[0x60 - 0x38];
-    f32 unk60;         /* 0x060 */
-    f32 unk64;         /* 0x064 */
-    f32 unk68;         /* 0x068 */
-    s32 unk6C;         /* 0x06C */
-    s32 unk70;         /* 0x070 */
-    s32 unk74;         /* 0x074 */
-    union {
-        u32 w;
-        struct {
-            u32 hi : 4;
-            u32 mode : 3;
-            u32 lo : 25;
-        } b;
-    } unk78;           /* 0x078 */
-    s32 unk7C;         /* 0x07C */
-    s32 unk80;         /* 0x080 */
-    s32 unk84;         /* 0x084 */
-    s32 unk88;         /* 0x088 */
-    void *unk8C;       /* 0x08C */
-    void *unk90;       /* 0x090 */
-    s32 unk94;         /* 0x094 */
-    u8 pad98[0xC8 - 0x98];
-    s32 unkC8;         /* 0x0C8 */
-    s32 unkCC;         /* 0x0CC */
-    void *unkD0;       /* 0x0D0 */
-    s32 unkD4;         /* 0x0D4 */
-    struct CraftShadowQuad quads[4]; /* 0x0D8 */
-    f32 grid[9][3];    /* 0x178 */
-}; // size 0x1E4
+#include "npc_common.h"
 
 struct SplineWalkerState {
     volatile f32 pos[3];      /* 0x00 */
@@ -142,39 +82,6 @@ struct CurvePathParams {
 
 extern u8 D_main_800A09C0[];
 
-
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
-
-/* Same layout as in main/700B0.c. */
-struct DatNode {
-    u8 unk00;
-    u8 unk01;
-    s16 unk02;
-    u8 unk04;
-    u8 unk05;
-    u8 unk06;
-    u8 unk07;
-    struct DatNode *unk08;
-    void *unk0C;
-    s16 unk10;
-    s16 unk12;
-    s16 unk14;
-    u8 pad16[2];
-    u16 unk18;
-    u16 unk1A;
-    u8 pad1C[8];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s16 unk30;
-    s16 unk32;
-    struct UnkColor4b {
-        u8 r, g, b, a;
-    } unk34;
-}; // size = 0x38
 
 /* The level dat item a destructible structure is placed from (spawned by main/65540.c). */
 struct DebrisParams {
@@ -254,12 +161,6 @@ struct DebrisInfoMsg {
 };
 
 struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-
-struct BankingBasis {
-    f32 pos[3];  /* 0x00 */
-    f32 fwd[3];  /* 0x0C */
-    f32 up[3];   /* 0x18 */
-};
 
 extern u8 D_main_bss_80138058[];
 f32 wrapAngleToCyclicRange(f32, f32, void *, void *);

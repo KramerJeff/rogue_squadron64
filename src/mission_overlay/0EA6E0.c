@@ -37,28 +37,7 @@ struct AtPtVec3 {
     f32 x, y, z;
 };
 
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;  /* 0x00 */
-    f32 unk4;  /* 0x04 */
-    f32 unk8;  /* 0x08 */
-    f32 unkC;  /* 0x0C */
-    f32 unk10; /* 0x10 */
-    f32 unk14; /* 0x14 */
-    f32 unk18; /* 0x18 */
-};
-
-/* Same layout as in main/6C310.c. */
-struct BankingBasis {
-    f32 pos[3]; /* 0x00 */
-    f32 fwd[3]; /* 0x0C */
-    f32 up[3];  /* 0x18 */
-};
-
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* Rows: position, forward, up, velocity. */
 typedef union {

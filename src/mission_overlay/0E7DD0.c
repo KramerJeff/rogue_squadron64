@@ -36,23 +36,7 @@ typedef struct {
     f32 m[12];
 } AttachMtx;
 
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;  /* 0x00 */
-    f32 unk4;  /* 0x04 */
-    f32 unk8;  /* 0x08 */
-    f32 unkC;  /* 0x0C */
-    f32 unk10; /* 0x10 */
-    f32 unk14; /* 0x14 */
-    f32 unk18; /* 0x18 */
-};
-
-/* Same layout as in main/6C310.c. */
-struct BankingBasis {
-    f32 pos[3]; /* 0x00 */
-    f32 fwd[3]; /* 0x0C */
-    f32 up[3];  /* 0x18 */
-};
+#include "npc_common.h"
 
 struct GtVec3 {
     f32 x, y, z;
@@ -84,9 +68,7 @@ struct GtTemplate {
     s32 unk64;                    /* 0x64: objective count (1-based) */
     s32 unk68;                    /* 0x68: count threshold */
     u8 unk6C[4];
-    struct UnkObjectiveArgs {
-        s32 v[6];
-    } objective;                  /* 0x70 */
+    struct UnkObjectiveArgs objective;                  /* 0x70 */
     s32 unk88;                    /* 0x88: destroy when out of range */
     s32 nameOffset;               /* 0x8C */
     f32 unk90;                    /* 0x90 */

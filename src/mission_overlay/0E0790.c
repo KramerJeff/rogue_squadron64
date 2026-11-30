@@ -47,10 +47,7 @@ struct AttachState {
     u8 unkB4[4];
 };
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* The level dat item (types 0x2F-0x31, 0x34, 0x35 for the train cars). */
 struct CraftTemplate {
@@ -103,17 +100,6 @@ struct AttachObj {
 };
 
 struct DebrisBone;
-
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-};
 
 /* The train car NPC context (self->unk04). Rows 0..3 of the frame: position, forward, up, velocity. */
 struct AttachActor {

@@ -30,10 +30,7 @@ s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "common_variables.h"
 #include "main/6A6F0.h"
 
-/* Same layout as in mission_overlay/0F09E0.c. */
-struct UnkObjectiveArgs {
-    s32 v[6];
-};
+#include "npc_common.h"
 
 /* The level dat item an AT-ST is placed from. */
 struct AtStTemplate {
@@ -96,17 +93,6 @@ struct AtStModel {
 struct AtStHmtNode {
     u8 pad00[0x1C];
     Mat4x3 mtx;                  /* 0x1C */
-};
-
-/* Same layout as in main/6C310.c (only the start is used here). */
-struct CraftNpcCtx {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
 };
 
 /* Rows: position, forward, up, velocity. */
