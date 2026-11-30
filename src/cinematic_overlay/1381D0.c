@@ -1444,13 +1444,6 @@ struct CinematicViewSetup {
     f32 unk28; /* 0x28 */
 };
 
-struct game_config_bytes {
-    u8 pad00[0x18];
-    u8 unk18; /* 0x18 */
-    u8 pad19[0x9];
-    u8 unk22; /* 0x22 */
-};
-
 struct CinematicVideoMode {
     u16 unk0;
     u16 unk2;
@@ -1494,10 +1487,10 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
     gBootConfig.unk10.unk6 = 0x10;
     gBootConfig.unk1C.unk04 = 0x10;
     gBootConfig.unk1C.unk05 = 0xE;
-    ((struct game_config_bytes *)&gBootConfig)->unk22 = 7;
+    gBootConfig.unk1C.unk06 = 7;
     gBootConfig.unk1C.unk00 = 0x5622;
     gBootConfig.unk10.unk2 = 0x280;
-    ((struct game_config_bytes *)&gBootConfig)->unk18 = 2;
+    gBootConfig.unk10.unk8 = 2;
     h8 = D_cinematic_overlay_800B09B8;
     h4 = D_cinematic_overlay_800B09B4;
     gBootConfig.unk2C.unk14 = h8;
