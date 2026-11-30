@@ -392,3 +392,31 @@ them.
 
 Gate after `2a6d049`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 6: giants, branch `claude/depth-giants` (2026-11-30)
+
+Four Opus workers, one file each, three of them started from the `build-check` fork's C (aliases replaced by real
+declarations). Each took 10 to 45 minutes.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/5FA70.c` | giant `guidedEffectNpcHandler` (815) and `steerOrientationTowardTarget` (388, from the fork); file all C | `d2e1dd1` |
+| `main/7B470.c` | giant `npcShieldUpdate` (840) and `heavyAttachedAudioEmitterNpcHandler` (404, from the fork); `transformMeshVerticesForNpc` 98 -> 77 | `8e6a576` |
+| `main/65540.c` | giant `load_dat_file_assets` (669, from the fork) after 39 `reloc_addrs.txt` entries pair its prefix-string `%hi/%lo`; file all C | `1cc0e3e`, `e2fb6bf` |
+| `mission_overlay/0AB6E0.c` | **draft** giant `composeEffectObjectTransformMatrix` (1367, score 2): one sched1 swap (`lui a1,0x3d40` vs `lw v0,0(s2)`) in the final call block | `addcb9d` |
+| `main/7CEA0.c` | `heavyAttachedAudioEmitterNpcHandler` declared with the handler signature; K&R declaration and cast gone | `c14e162` |
+
+Tricks used, all owner-approved classes: integer address arithmetic for a palette pointer (7B470, commented) and for
+`gPlayers` addressing (0AB6E0 draft); a dead `name = NULL;` that keeps a pseudo live (65540, commented); garbage
+rodata padding words in an `__asm__` `.word` block, as in 4A300/61FC0 (5FA70).
+
+Tried and left:
+- `findNpcInScaledBoxRegionExcludingPair` (5D220): 5FA70 needs its excluded-index argument as `s32` (no `andi`), but
+  the definition only matches with `u16` (score 9 with `s32`). Same pattern as `checkAndReturnByteFlagAsU8`: callers
+  keep commented local declarations; no header prototype.
+- `walkMeshdef0List` (56F50) is declared locally in about 20 files with six return types (`u8 *`, `void *`,
+  `struct D_main_bss_801394E8_type *`, `struct UnkMeshRoot *`, `struct MeshListObj *`); a header prototype needs a
+  cleanup pass over those callers.
+
+Gate after `c14e162`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
