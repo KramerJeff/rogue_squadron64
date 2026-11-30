@@ -81,10 +81,6 @@ void playerTieInterceptorInit(void *argv, s32 arg1, s32 arg2) {
     *(u16 *)(arg0 + 2) = 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BC930", computeTieInterceptorTransform);
-
-#if 0
-// NON_MATCHING: score 39 - saved registers for e, p and the BE18 base are rotated (target s2, s1, s3) and the BEA8 base is loaded before the first countTrailingZeros16 call instead of after it
 typedef struct {
     s32 idx;
     f32 f4;
@@ -99,14 +95,15 @@ void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 void computeTieInterceptorTransform(TieState *e, f32 dt) {
     struct inner_player_struct *p;
     f32 speed;
-    f32 k;
     f32 tmp;
-    u16 btn;
+    f32 k;
+    f32 thr;
+    f32 one;
 
     p = &gPlayers[e->idx].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
-        k = 0.375f; /* matching trick: dead initial value, the target keeps these loads */
+        k = 0.375f;
         if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
             k = 0.0f;
             speed -= 0.225f;
@@ -116,16 +113,25 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
             speed = tmp;
         }
         speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.45f;
-        countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust);
-        btn = D_main_bss_80130B88[e->idx].button;
-        if (!(btn & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(btn & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
-            tmp = e->f4 * 3.375f;
+        /* a max that flow/jump2 later delete (k is reassigned before use); it leaves the second
+           countTrailingZeros16 call and the dead k loads, and sets the saved-register numbering */
+        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)];
+        if (k < thr) {
+            k = thr;
+        }
+        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
+            one = e->f4;
+            tmp = one * 3.375f;
             speed += 0.225f;
             if (tmp < speed) {
                 speed = tmp;
             }
         }
-        tmp = e->f4 * 4.5f;
+        /* needed to match: one is set in two blocks and tmp holds the 4.5 itself, so sched1 keeps the e->f4
+           load first while 4.5 lives longer */
+        one = e->f4;
+        tmp = 4.5f;
+        tmp *= one;
         if (tmp < speed) {
             speed = tmp;
         }
@@ -133,12 +139,7 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
         if (p->unk0CC[9] < speed - p->unk0CC[7]) {
             p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
         } else {
-            /* matching trick: the never-false test keeps k live so gcc does not delete the dead initial loads */
-            if (p->unk0CC || k) {
-                p->unk0CC[7] = speed;
-            } else {
-                p->unk0CC[7] = speed;
-            }
+            p->unk0CC[7] = speed;
         }
         if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
             p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
@@ -151,7 +152,6 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
     k = 0.375f;
     computeBootConfigScaledVec4(e->idx, k, k, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 2.25f) / (e->f4 * 2.25f) + 1.0f, dt);
 }
-#endif
 
 typedef struct {
     s32 idx;
@@ -276,7 +276,7 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
 
 extern u8 D_mission_overlay_801099BC[];
 extern u32 D_mission_overlay_8010CA1C;
-void computeTieInterceptorTransform(void *, s32);
+void computeTieInterceptorTransform(TieState *, f32);
 
 void *walkMeshdef0List(char *);
 
@@ -344,7 +344,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         freePlayerAuxBuffersIfActive(0);
         return 1;
     case 3:
-        computeTieInterceptorTransform(state, *(s32 *)arg2);
+        computeTieInterceptorTransform((TieState *)state, *(f32 *)arg2);
         computeTieInterceptorOrientation(state, *arg2);
         return 1;
     case 5:
