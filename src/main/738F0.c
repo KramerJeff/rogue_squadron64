@@ -23,6 +23,11 @@
 #include "main/98960.h"
 #include "dat.h"
 #include "main/5A750.h"
+#include "mission_overlay/0ECD10.h"
+#include "main/47220.h"
+#include "main/65540.h"
+#include "mission_overlay/0F0980.h"
+#include "npc_common.h"
 
 struct UnkColor4 {
     u8 r, g, b, a;
@@ -2179,7 +2184,506 @@ void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
     buildNpcAnchoredCameraEffectTransform(arg0, transform, arg1, arg2);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", func_main_80077AF0);
+/* func_main_80077AF0: the power generator (level.dat item type 74). Its spinning base / main transmitter / top, eight
+ * coils ("cb_trns1".."cb_trns8", each with its own health and child NPC "cb1".."cb8") and an energy beam
+ * ("engybeam"). Destroying all eight coils sets state 1: the parts spin down, two heavy-mech effects spawn debris
+ * bursts (spawnDebrisBurstFromTemplate) and the NPC is removed once both are done. */
+
+/* The level.dat item. */
+struct PgTemplate {
+    struct dat_item_header header;
+    f32 pos[3];                         /* 0x10 */
+    f32 rot[3];                         /* 0x1C */
+    f32 scale[3];                       /* 0x28 */
+    u8 pad34[0x5C - 0x34];
+    char *meshName;                     /* 0x5C */
+    u8 pad60[0x70 - 0x60];
+    struct UnkObjectiveArgs objective;  /* 0x70: on destruction */
+    s32 destroyOutOfRange;              /* 0x88 */
+    s32 detail;                         /* 0x8C */
+    s32 extraSlot;                      /* 0x90 */
+    f32 spinSpeed;                      /* 0x94 */
+};
+
+struct PgVec3 {
+    f32 x, y, z;
+};
+
+/* The context, 0x214 bytes (rs_malloc in message 1). */
+struct PgCtx {
+    Mat4x3 frame;                            /* 0x000: position, forward, up, velocity */
+    struct D_main_bss_801394E8_type *mesh;   /* 0x030 */
+    Mat4x3 beamMtx;                          /* 0x034: the "03" anchor of the beam */
+    struct D_main_bss_801394E8_type *beam;   /* 0x064: "engybeam" */
+    struct PgTemplate *tmpl;                 /* 0x068 */
+    void *obj;                               /* 0x06C */
+    struct meshdef0_inner *node[3];          /* 0x070: "base", "maintrns", "top_top" */
+    struct meshdef0_inner *coilNode[8];      /* 0x07C */
+    struct meshdef0 *joint[3];               /* 0x09C */
+    struct meshdef0 *coilJoint[8];           /* 0x0A8 */
+    f32 beamScale[3];                        /* 0x0C8 */
+    s32 coilHealth[8];                       /* 0x0D4 */
+    u16 coilSlot[8];                         /* 0x0F4 */
+    u16 fx[2];                               /* 0x104: heavy-mech effects of state 1 */
+    u16 debris[2];                           /* 0x108: the ones whose debris burst is pending */
+    struct PgVec3 debrisPos[2];              /* 0x10C */
+    u8 debrisDone;                           /* 0x124: counted by spawnDebrisBurstFromTemplate */
+    u8 state;                                /* 0x125: 0 running, 1 destroyed */
+    s16 coilsDown;                           /* 0x126 */
+    f32 radius;                              /* 0x128 */
+    f32 scale;                               /* 0x12C */
+    f32 angleMain;                           /* 0x130 */
+    f32 angleBase;                           /* 0x134 */
+    f32 angleCoil;                           /* 0x138 */
+    f32 t;                                   /* 0x13C: spin-down time */
+    f32 ease;                                /* 0x140 */
+    u16 slot144;                             /* 0x144 */
+    u16 slot146;                             /* 0x146 */
+    u16 slot148;                             /* 0x148 */
+    u16 slot14A;                             /* 0x14A */
+    s32 outOfRange;                          /* 0x14C */
+    u8 audio[0x88];                          /* 0x150 */
+    u8 audioActive;                          /* 0x1D8 */
+    struct DatNode dat;                      /* 0x1DC */
+};
+
+/* Same layout as WdHeavyTmpl_7CEA0 in main/7CEA0.c. */
+struct PgHeavyTmpl {
+    u16 parent;
+    u8 pad02[2];
+    char *name;
+    f32 unk08[3];
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+};
+
+struct PgTickMsg {
+    f32 dt;
+};
+
+struct PgDrawMsg {
+    struct UnkRenderCtx *renderCtx;
+};
+
+struct PgHitSrc {
+    f32 pos[3];
+    u8 pad0C[0x24 - 0xC];
+    char *part;
+};
+
+struct PgHitMsg {
+    u16 slot;
+    u16 unk02;
+    u16 unk04;
+    u16 damage;
+    struct PgHitSrc *src;
+};
+
+/* Message 15: a heavy-mech effect reports where its debris should burst. */
+struct PgDebrisMsg {
+    u16 slot;
+    u8 pad02[2];
+    struct PgVec3 pos;
+};
+
+u8 *lookupHmtMaterialByName(void *, char *, void *);
+void spawnNpcWithRandomRotation(f32 *);
+u16 spawnHeavyMechSubEffect(struct PgHeavyTmpl *, struct D_80130BB8_type *, char *);
+int sprintf(char *, const char *, ...);
+f32 quadraticEaseInOut(f32);
+extern u8 D_main_bss_80130BA0;
+extern u8 D_main_bss_80130B39;
+
+/* Rebuilds a joint's matrix from its node: pivot, scale and rotation, then (after the caller's own rotation) the
+ * translation. */
+static inline void pgJointBegin(struct meshdef0 *m, f32 (*mtx)[3]) {
+    clearVec4QuadStruct(mtx);
+    if (m->flags & 1) {
+        addVec3At0x24(mtx, -m->somevector0[0], -m->somevector0[1], -m->somevector0[2]);
+    }
+    if (m->flags & 2) {
+        applyScaleToMat3x4(mtx, m->somevector1[0], m->somevector1[1], m->somevector1[2]);
+    }
+    if (m->flags & 4) {
+        composeQuatToMat3x4(mtx, m->somequat0);
+    }
+}
+
+static inline void pgJointEnd(struct meshdef0 *m, f32 (*mtx)[3]) {
+    if ((m->flags & 9) == 9) {
+        addVec3At0x24(mtx, m->somevector2[0] + m->somevector0[0], m->somevector2[1] + m->somevector0[1],
+                      m->somevector2[2] + m->somevector0[2]);
+    } else if ((m->flags & 9) == 8) {
+        addVec3At0x24(mtx, m->somevector2[0], m->somevector2[1], m->somevector2[2]);
+    } else if (m->flags & 1) {
+        addVec3At0x24(mtx, m->somevector0[0], m->somevector0[1], m->somevector0[2]);
+    }
+}
+
+static inline u8 pgIsAlive(struct PgCtx *ctx) {
+    if (D_main_bss_80130B39 == 0) {
+        return getNpcCurrentHealth(ctx->obj) > 0;
+    }
+    return 1;
+}
+
+/* Stack layout: block locals whose address is passed to a call keep their slot for the rest of the function (the
+ * "cb_trns1" name at sp+0x28); those of a block that ends normally are freed and reused by later messages, which
+ * is why message 1's template and texts sit in the inner block. */
+s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+    struct PgCtx *ctx = (struct PgCtx *)self->unk04;
+
+    switch (msg) {
+    case 1:
+        {
+            struct PgTemplate *tmpl = arg2;
+            char name[16];
+            f32 inv;
+            s32 i;
+
+            ctx = rs_malloc(0x214, 0);
+            self->unk04 = (void *)ctx;
+            self->unk14 |= 0x100;
+            ctx->tmpl = tmpl;
+            ctx->mesh = (struct D_main_bss_801394E8_type *)walkMeshdef0List(tmpl->meshName);
+            ctx->beam = (struct D_main_bss_801394E8_type *)walkMeshdef0List("engybeam");
+            applyFlagsToMeshTreeOrList((struct UnkMeshTree *)ctx->beam, 0, 0x10000, 0);
+            ctx->frame[0][0] = tmpl->pos[0];
+            ctx->frame[0][1] = tmpl->pos[1];
+            ctx->frame[0][2] = tmpl->pos[2];
+            composeEulerRotationXYZ(ctx->frame, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+            ctx->frame[3][0] = ctx->frame[3][1] = ctx->frame[3][2] = 0.0f;
+            inv = 1.0f / ctx->mesh->object_entry->afloat;
+            ctx->scale = inv * tmpl->scale[0];
+            initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
+                                    inv * tmpl->scale[2]);
+            composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+            composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+            composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+            addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame[0][0], ctx->frame[0][1], ctx->frame[0][2]);
+            self->unk08 = (void *)ctx;
+            self->unk0C = (u32)ctx->mesh;
+            ctx->node[0] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "base", &ctx->joint[0]);
+            ctx->node[1] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "maintrns", &ctx->joint[1]);
+            ctx->node[2] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "top_top", &ctx->joint[2]);
+            strcpy(name, "cb_trns1");
+            for (i = 0; i < 8; i++) {
+                ctx->coilNode[i] =
+                    (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, name, &ctx->coilJoint[i]);
+                name[7]++;
+            }
+            strcpy(name, "cb1");
+            for (i = 0; i < 8; i++) {
+                ctx->coilSlot[i] = spawnInheritedNpcVariantC(self->unk16, name, NULL);
+                name[2]++;
+            }
+            lookupHmtTextureByName(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
+            ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
+            ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
+            ctx->beamScale[0] = ctx->scale * 1.8f;
+            ctx->beamScale[1] = 1.5f;
+            ctx->beamScale[2] = ctx->scale * 1.8f;
+            ctx->slot148 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 7 : 9], self);
+            if (tmpl->extraSlot != 0) {
+                ctx->slot14A = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+            } else {
+                ctx->slot14A = 0xFFFF;
+            }
+            ctx->slot144 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+            ctx->slot146 = popNpcSlotFromTail(
+                D_main_bss_80139560[tmpl->detail == 1 ? 0x13 : tmpl->detail == 0 ? 0x14 : 0x15], self);
+            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
+            ctx->angleMain = 0.0f;
+            ctx->angleBase = 0.0f;
+            ctx->angleCoil = 0.0f;
+            ctx->t = 0.0f;
+            ctx->ease = 0.0f;
+            ctx->debrisDone = 0;
+            ctx->coilsDown = 0;
+            ctx->outOfRange = 0;
+            ctx->debris[0] = ctx->debris[1] = ctx->fx[0] = ctx->fx[1] = 0xFFFF;
+            ctx->audioActive = 1;
+            play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
+                                    0x7F, 0x3C);
+            if (D_main_bss_80130B39 == 0) {
+                createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self,
+                                    (void *)initSpawnedNpcHealthAndDetail, NULL);
+            } else {
+                ctx->state = 0;
+                if (D_main_bss_80130BA0 != 0) {
+                    struct PgHeavyTmpl ht;
+                    char tag[4]; /* the coil's NPC name "cb<n>", filled in but never used */
+                    char text[16];
+
+                    for (i = 0; i < 7; i++) {
+                        ctx->coilHealth[i] = -1;
+                        tag[0] = 'c';
+                        tag[1] = 'b';
+                        tag[2] = i + '1';
+                        tag[3] = 0;
+                        spawnNpcWithRandomRotation((f32 *)&ht);
+                        ht.unk18 = 0.0f;
+                        sprintf(text, "cb_trns%d", i + 1);
+                        spawnHeavyMechSubEffect(&ht, self, text);
+                        destroyNpcSlotByIndex(ctx->coilSlot[i]);
+                        ctx->coilSlot[i] = 0xFFFF;
+                    }
+                    ctx->coilHealth[7] = 1;
+                    ctx->coilsDown = 7;
+                }
+            }
+            dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->mesh);
+            return 1;
+        }
+    case 2:
+        if (ctx->audioActive == 1) {
+            ctx->audioActive = 0;
+            factor5RemoveListNode((void *)ctx->audio);
+        }
+        if (D_main_bss_80130B39 == 0) {
+            initActorRenderDescriptorIfUninit(ctx->obj, ctx->state == 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
+            clearPendingAndDestroyChildNpc(&ctx->obj);
+        }
+        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+        releaseMeshAsset(ctx->mesh);
+        return 1;
+    case 3:
+        {
+            f32 dt = ((struct PgTickMsg *)arg2)->dt;
+            f32 d;
+
+            npcPowerGeneratorHandleDestruction();
+            switch (ctx->state) {
+            case 0:
+                d = ctx->tmpl->spinSpeed * dt * 30.0f;
+                ctx->angleBase = floatModulo(ctx->angleBase + d, 360.0f);
+                ctx->angleMain = floatModulo(ctx->angleMain - d, 360.0f);
+                ctx->angleCoil = floatModulo(ctx->angleCoil + (d + d), 360.0f);
+                break;
+            case 1:
+                {
+                    f32 e;
+
+                    ctx->t += dt / 1.5f;
+                    if (ctx->t > 1.0f) {
+                        ctx->t = 1.0f;
+                    }
+                    e = quadraticEaseInOut(ctx->t);
+                    ctx->ease = e;
+                    d = ctx->tmpl->spinSpeed * dt * 30.0f * (1.0f - e);
+                    ctx->angleBase = floatModulo(ctx->angleBase + d, 360.0f);
+                    ctx->angleMain = floatModulo(ctx->angleMain - d, 360.0f);
+                    if (ctx->debris[0] != 0xFFFF) {
+                        ctx->debrisPos[0].y -= 6.0f;
+                        spawnDebrisBurstFromTemplate((struct UnkDebrisBurstOwner *)ctx, 0);
+                    }
+                    if (ctx->debris[1] != 0xFFFF) {
+                        spawnDebrisBurstFromTemplate((struct UnkDebrisBurstOwner *)ctx, 1);
+                    }
+                    if (ctx->debrisDone == 2) {
+                        destroyNpcSlotByIndex(self->unk16);
+                        return 1;
+                    }
+                }
+                break;
+            }
+            if (ctx->tmpl->destroyOutOfRange == 0 || isNpcWithinActiveReferenceRange(ctx->frame[0]) != 0) {
+                ctx->outOfRange = 0;
+            } else if (++ctx->outOfRange >= 0x15) {
+                destroyNpcSlotByIndex(self->unk16);
+                return 1;
+            }
+            if (ctx->dat.unk00 != 0xFF) {
+                walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
+            }
+            if (D_main_bss_80130B39 == 0) {
+                destroyObjectOwnedNpcSlot(ctx->obj);
+            }
+            return 1;
+        }
+    case 4:
+        {
+            struct PgDrawMsg *draw = arg2;
+            f32 scale[3];
+            struct meshdef0 *m;
+            f32 (*mtx)[3];
+            s32 i;
+
+            m = ctx->joint[0];
+            mtx = ctx->node[0]->mtx;
+            pgJointBegin(m, mtx);
+            composeRotationMatrixSlot1(mtx, ctx->angleBase);
+            pgJointEnd(m, mtx);
+            m = ctx->joint[1];
+            mtx = ctx->node[1]->mtx;
+            pgJointBegin(m, mtx);
+            composeRotationMatrixSlot1(mtx, ctx->angleMain);
+            pgJointEnd(m, mtx);
+            m = ctx->joint[2];
+            mtx = ctx->node[2]->mtx;
+            pgJointBegin(m, mtx);
+            addVec3At0x24(mtx, 0.0f, ctx->ease + ctx->ease, 0.0f);
+            pgJointEnd(m, mtx);
+            for (i = 0; i < 8; i++) {
+                if (ctx->coilHealth[i] > 0) {
+                    m = ctx->coilJoint[i];
+                    mtx = ctx->coilNode[i]->mtx;
+                    pgJointBegin(m, mtx);
+                    composeRotationMatrixSlot1(mtx, ctx->angleCoil);
+                    pgJointEnd(m, mtx);
+                }
+            }
+            mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame, ctx->scale);
+            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame, ctx->radius) != 0 &&
+                ctx->dat.unk00 != 0xFF) {
+                walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
+            }
+            lookupHmtTextureByName(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
+            ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
+            ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
+            scale[0] = ctx->beamScale[0] * (1.0f - ctx->ease);
+            scale[1] = ctx->beamScale[1] * (1.0f - ctx->ease);
+            scale[2] = ctx->beamScale[2] * (1.0f - ctx->ease);
+            if (scale[1] > 0.0f) {
+                mat34CrossRowsAndCopyPosPtr(ctx->beam->meshdef0[0].mtx, ctx->beamMtx, scale);
+                addNpcToVisibilityBucket(draw->renderCtx, ctx->beam, ctx->beamMtx, ctx->radius);
+            }
+            for (i = 0; i < 2; i++) {
+                if (ctx->fx[i] != 0xFFFF) {
+                    slotDispatcherIter(ctx->fx[i], 0xE, arg2);
+                }
+            }
+            if (ctx->audioActive != 0) {
+                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 0x7F);
+            }
+        }
+        return 1;
+    case 5:
+        {
+            struct PgHitMsg *hit = arg2;
+            struct PgHeavyTmpl ht;
+            Mat4x3 m;
+            char tag[4];
+            s32 idx; /* declared before alive: both are spilled, and idx's stack slot comes first */
+            s32 alive = pgIsAlive(ctx);
+
+            if (alive == 1) {
+                char *name;
+                u8 c0;
+                u8 c1;
+
+                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+                if (hit->src != NULL && (name = hit->src->part) != NULL && (c0 = name[0]) == 'c' &&
+                    (c1 = name[1]) == 'b' && name[2] == '_') {
+                    u8 c7 = name[7];
+                    idx = c7 - '1';
+
+                    if (ctx->coilHealth[idx] > 0) {
+                        play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                        if ((ctx->coilHealth[idx] -= hit->damage) <= 0) {
+                            tag[0] = c0;
+                            tag[1] = c1;
+                            tag[2] = c7;
+                            tag[3] = 0;
+                            lookupHmtTextureByName(ctx->mesh, (u8 *)tag, 0, m[0], NULL, 0);
+                            spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.3f, ctx->scale * 1.9f, 0.8f,
+                                             0.6f);
+                            spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.1f, ctx->scale + ctx->scale,
+                                             0.8f, 0.5f);
+                            spawnOrientedNpc(3, (void *)m, NULL, 0, ctx->scale * 0.9f, ctx->scale * 2.2f, 0.8f,
+                                             0.45f);
+                            spawnNpcType0xAFromTemplate((s32)m, ctx->scale * 4.0f);
+                            play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.6f, 0, 0x23, 0x7D, 0x50);
+                            if (ctx->coilSlot[idx] != 0xFFFF) {
+                                destroyNpcSlotByIndex(ctx->coilSlot[idx]);
+                            }
+                            ctx->coilSlot[idx] = 0xFFFF;
+                            spawnNpcWithRandomRotation((f32 *)&ht);
+                            ht.unk18 = 0.0f;
+                            spawnHeavyMechSubEffect(&ht, self, name);
+                            if (++ctx->coilsDown == 8) {
+                                ctx->state = alive;
+                                spawnNpcWithRandomRotation((f32 *)&ht);
+                                ht.unk20 = 0.0f;
+                                ht.unk24 = 0.0f;
+                                ht.unk28 = 0.0f;
+                                ht.unk08[2] = 0.5f;
+                                ht.unk08[0] = -0.5f;
+                                ht.unk08[1] = -2.8f;
+                                ht.unk14 = 2.4f;
+                                ht.unk2C = 5.0f;
+                                ht.unk18 = 2.5f;
+                                ctx->fx[0] = spawnHeavyMechSubEffect(&ht, self, "maintrns");
+                                ht.unk08[2] = 0.9f;
+                                ht.unk14 = 1.3f;
+                                ht.unk08[0] = 0.2f;
+                                ht.unk08[1] = 0.2f;
+                                ht.unk2C = 45.0f;
+                                ht.unk18 = 3.4f;
+                                ctx->fx[1] = spawnHeavyMechSubEffect(&ht, self, "base");
+                                if (D_main_bss_80130B39 == 0) {
+                                    unregisterAndFreeNpcSlot(ctx->slot146, self);
+                                    unregisterAndFreeNpcSlot(ctx->slot148, self);
+                                    if (ctx->slot14A != 0xFFFF) {
+                                        unregisterAndFreeNpcSlot(ctx->slot14A, self);
+                                    }
+                                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                                    {
+                                        struct PgTemplate *t = ctx->tmpl;
+
+                                        datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3],
+                                                                        t->objective.v[0], t->objective.v[1],
+                                                                        t->objective.v[4], ctx->tmpl->objective.v[5]);
+                                    }
+                                    tallyMidDetailObject(self);
+                                    setObjectFlagBit4((void *)self);
+                                }
+                                if (ctx->audioActive == 1) {
+                                    ctx->audioActive = 0;
+                                    factor5RemoveListNode((void *)ctx->audio);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 18.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                }
+            }
+            if (hit->slot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->slot);
+            }
+            return 1;
+        }
+    case 15:
+        {
+            struct PgDebrisMsg *done = arg2;
+            s32 i;
+
+            for (i = 0; i < 2; i++) {
+                if (ctx->fx[i] == done->slot) {
+                    ctx->debris[i] = ctx->fx[i];
+                    ctx->debrisPos[i] = done->pos;
+                    done->slot = 0xFFFF;
+                    return 1;
+                }
+            }
+            return 1;
+        }
+    case 7:
+        if (D_main_bss_80130B39 == 0) {
+            dispatchSlotAction5IfActive((s32)self, arg2);
+        }
+        break;
+    }
+    return 1;
+}
 
 struct UnkDebrisBurstOwner {
     u8 pad000[0x104];
