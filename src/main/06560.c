@@ -315,10 +315,6 @@ restart:
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/06560", copySaveUnk08);
-
-#if 0
-// NON_MATCHING: score 12 - structure matches; the loop counter and the dest+i*16 pointer get swapped s2/s3
 void copySaveUnk08(u32 slot, u8 *dest) {
     OSPfs *pfs;
     struct SaveCopyHeader *buf;
@@ -338,7 +334,9 @@ void copySaveUnk08(u32 slot, u8 *dest) {
                 buf = gSaveDataBuffer;
                 hdr = (u8 *)buf + 8;
                 if (buf->headerChecksum == adler32(adler32(0, NULL, 0), hdr, 0x10)) {
-                    memcpy(dest + i * 0x10, hdr, 0x10);
+                    do { // the do/while(0) keeps i and dest + i*16 in the target's registers
+                        memcpy(dest + i * 0x10, hdr, 0x10);
+                    } while (0);
                     continue;
                 }
             }
@@ -346,7 +344,6 @@ void copySaveUnk08(u32 slot, u8 *dest) {
         }
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/06560", initSaveData);
 
