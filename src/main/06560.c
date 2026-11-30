@@ -30,9 +30,12 @@ extern OSContStatus gControllerStatuses[];
 extern OSContStatus *D_main_bss_801126E8;
 
 /* Header + body checksum block that precedes each saved copy of the save body. */
+// One copy of a save record: two adler32 checksums, the 0x10-byte header, then save_data_size bytes of body.
 struct SaveCopyHeader {
     /* 0x00 */ u32 bodyChecksum;
     /* 0x04 */ u32 headerChecksum;
+    /* 0x08 */ u8 header[0x10];
+    /* 0x18 */ u8 body[0];
 };
 
 void *memcpy(void *, const void *, u32);
@@ -219,9 +222,9 @@ allocate:
     } else {
         buf = gSaveDataBuffer;
         rs_memset(buf, 0, fileSize);
-        bodyDst = (u8 *)buf + 0x18;
+        bodyDst = buf->body;
         memcpy(bodyDst, body, size);
-        hdrDst = (u8 *)buf + 8;
+        hdrDst = buf->header;
         memcpy(hdrDst, hdr, 0x10);
         buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
         buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
@@ -304,10 +307,10 @@ restart:
         return result;
     }
     buf = gSaveDataBuffer;
-    if (buf->headerChecksum != adler32(adler32(0, NULL, 0), (u8 *)buf + 8, 0x10)) {
+    if (buf->headerChecksum != adler32(adler32(0, NULL, 0), buf->header, 0x10)) {
         return 4;
     }
-    body = (u8 *)buf + 0x18;
+    body = buf->body;
     if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, D_main_bss_801126C8)) {
         return 4;
     }
@@ -334,7 +337,7 @@ void copySaveUnk08(u32 slot, u8 *dest) {
                               (u8 *)gGamesaveAsset.game_name, ext, &fileNo) == 0
                 && osPfsReadWriteFile(pfs, fileNo, 0, 0, 0x20, gSaveDataBuffer) == 0) {
                 buf = gSaveDataBuffer;
-                hdr = (u8 *)buf + 8;
+                hdr = buf->header;
                 if (buf->headerChecksum == adler32(adler32(0, NULL, 0), hdr, 0x10)) {
                     do { // the do/while(0) keeps i and dest + i*16 in the target's registers
                         memcpy(dest + i * 0x10, hdr, 0x10);
@@ -353,7 +356,7 @@ u8 initSaveData(void *asset, s32 (*callback)(s32)) {
     s32 i;
     s32 r;
     s32 cbRet;
-    u8 *rec;
+    struct SaveCopyHeader *rec;
     s32 off;
 
     D_main_bss_801126F0 = callback;
@@ -420,9 +423,9 @@ readHeader:
             rs_memset(tmp, 0, gGamesaveAsset.save_file_size);
             for (i = 0; i < gGamesaveAsset.data_copy_count; i++) {
                 off = i * (gGamesaveAsset.save_data_size + 0x18) + 0x20;
-                rec = tmp + off;
-                ((u32 *)rec)[1] = adler32(adler32(0, NULL, 0), rec + 8, 0x10);
-                ((u32 *)rec)[0] = adler32(adler32(0, NULL, 0), rec + 0x18, gGamesaveAsset.save_data_size);
+                rec = (struct SaveCopyHeader *)(tmp + off);
+                rec->headerChecksum = adler32(adler32(0, NULL, 0), rec->header, 0x10);
+                rec->bodyChecksum = adler32(adler32(0, NULL, 0), rec->body, gGamesaveAsset.save_data_size);
             }
 writeHeader:
             waitForSerialIdle();
@@ -486,9 +489,9 @@ s32 saveLoadDispatcher(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 s
     case 1:
         buf = gSaveDataBuffer;
         rs_memset((u8 *)buf, 0, gSaveDataBodySize);
-        bodyDst = (u8 *)buf + 0x18;
+        bodyDst = buf->body;
         memcpy(bodyDst, body, size);
-        hdrDst = (u8 *)buf + 8;
+        hdrDst = buf->header;
         memcpy(hdrDst, hdr, 0x10);
         buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
         buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
@@ -522,10 +525,10 @@ s32 loadOrSaveEepromRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size) {
         osEepromLongRead(D_main_bss_801126E0, ((u32)(rec * gSaveDataBodySize + 0x20) >> 3) & 0xFF,
                          gSaveDataBuffer, gSaveDataBodySize);
         buf = gSaveDataBuffer;
-        if (buf->headerChecksum != adler32(adler32(0, NULL, 0), (u8 *)buf + 8, 0x10)) {
+        if (buf->headerChecksum != adler32(adler32(0, NULL, 0), buf->header, 0x10)) {
             result = 4;
         } else {
-            body = (u8 *)buf + 0x18;
+            body = buf->body;
             if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, D_main_bss_801126C8)) {
                 result = 4;
             } else {
@@ -561,7 +564,7 @@ void loadOrSaveAllEepromRecords(s32 mode, u32 slot, u8 *dest) {
             off = ((u32)(i * gSaveDataBodySize + 0x20) >> 3) & 0xFF;
             osEepromLongRead(D_main_bss_801126E0, off, gSaveDataBuffer, 0x18);
             buf = gSaveDataBuffer;
-            hdr = (u8 *)buf + 8;
+            hdr = buf->header;
             if (buf->headerChecksum != adler32(adler32(0, NULL, 0), hdr, 0x10)) {
                 rs_memset(dest + i * 0x10, 0, 0x10);
             } else {
