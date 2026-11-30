@@ -719,20 +719,20 @@ extern u8 D_main_bss_80130B92;
 void orthonormalizeFrameAndSnapToZero(Mat4x3);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", updatePlayerAtStBehavior);
-
-#if 0
-// NON_MATCHING: score 2 - scheduling only (sched1): the stick load (lwc1 $f20) goes before the unk64 load and mtc1 zero instead of after; unk64 temps, volatile forms, dead-zone shapes and two permuter runs tried
 void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
     f32 quat[4];
     f32 stick;
     f32 sx;
     f32 k;
     s32 pad;
+    volatile f32 *row;
 
     pad = 0;
     if (!(D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.brakes1)) {
-        stick = D_mission_overlay_8010BDD8[pad][1];
+        // Both stick reads are volatile: the sx read then depends on the stick read in the scheduler,
+        // which gives the target's load order (unk64, 0.0f, stick, sx).
+        row = D_mission_overlay_8010BDD8[pad];
+        stick = row[1];
         sx = *(volatile f32 *)&D_mission_overlay_8010BDD8[pad][0];
         if (arg0->unk64 == 0.0f) {
             if (fabsf(stick) < 0.1f) {
@@ -740,6 +740,11 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
             }
             arg0->unk60 = stick * ((D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.thrust) ? 5.0f : 3.0f);
         } else {
+            // Dead (k is reassigned before use): keeps sx live out of the first block for sched1, and
+            // jump2 deletes the empty branch, leaving only the volatile sx load.
+            if (sx < 0.0f) {
+                k = sx;
+            }
             arg0->unk64 -= dt;
             if (arg0->unk64 < 0.0f) {
                 arg0->unk64 = 0.0f;
@@ -912,7 +917,6 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
         }
     }
 }
-#endif
 
 struct AtStCraftCtx {
     u8 pad00[0x04];
@@ -975,11 +979,12 @@ void mat3x4Multiply(f32 *, f32 *, u8 *);
 void updatePlayerHudFrame(s32, void *, f32 *);
 
 static inline void bootScaleInl(f32 *dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, D_main_bss_8013800C, 1.0f, *dt); }
+static inline void bootScaleV(f32 dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, D_main_bss_8013800C, 1.0f, dt); }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", playerAtStUpdate);
 
 #if 0
-// NON_MATCHING: score 4 - case 3 only: *dt should load first into $f2 and be stored to 0x14 before the 1.0f store; sched1 sinks the load below the 1.0f store so both use $f0. Helper shapes, by-value/nested inlines and two permuter runs tried
+// NON_MATCHING: score 4 - case 3 only: *dt should load first into $f2 and be stored to 0x14 before move a2 and the 1.0f store; the *dt load depends on the 0x10 store (may-alias), and a by-value helper loads it first but keeps the stores in arg order (9). Helper shapes and two permuter runs tried
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->unk04;
     struct inner_player_struct *ps;
@@ -1210,9 +1215,9 @@ void npcInitFromTemplate(struct AtStOwner *arg0) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", spawnScaledBootVec4Effect);
 
 #if 0
-// NON_MATCHING: score 7 - arg1 should be copied mtc1 a1,$f4 at entry and stored with swc1; here it is stored with sw a1 (plus a dead spill); enabling needs the D_mission_overlay_800A73B8 INCLUDE_RODATA swapped for a const u32 rodata_pad_0CFB20[] = { 0x8FBE0008 }
+// NON_MATCHING: score 6 - arg1 should be copied mtc1 a1,$f4 at entry and stored with swc1; here it is stored with sw a1 (and sw ra lands late); store order is right; enabling needs the D_mission_overlay_800A73B8 INCLUDE_RODATA swapped for a const u32 rodata_pad_0CFB20[] = { 0x8FBE0008 }
 void spawnScaledBootVec4Effect(s32 arg0, f32 arg1) {
-    bootScaleInl(&arg1);
+    bootScaleV(arg1);
 }
 #endif
 
