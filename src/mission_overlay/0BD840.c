@@ -222,7 +222,6 @@ void *walkMeshdef0List(char *);
 
 void computeT16Transform(T16State *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

@@ -467,7 +467,6 @@ void mat3x4Multiply(void *, void *, void *);
 void updateVwingEngineEffect(struct VwingState *, f32);
 void tickVwingEngineAudio(struct VwingState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

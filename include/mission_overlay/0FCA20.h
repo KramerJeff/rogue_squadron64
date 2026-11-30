@@ -20,5 +20,8 @@ u8   tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_b
 /* Fires weapon `weapon` from HUD instance idx for NPC owner at target. */
 void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_bss_801394E8_type *model, s32 weapon,
                                      s32 side, u16 target);
+struct HudCam;
+/* Draws player idx's HUD frame (crosshair, rings, vehicle slots) for camera *cam aiming at aim. */
+void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim);
 
 #endif

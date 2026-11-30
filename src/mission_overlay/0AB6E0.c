@@ -568,7 +568,6 @@ extern struct UnkVehicleSlotState *D_mission_overlay_8010B6D0;
 extern u8 D_mission_overlay_8010964C[];
 void *walkMeshdef0List(char *);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 void advanceCameraTransitionOnCue(s32);

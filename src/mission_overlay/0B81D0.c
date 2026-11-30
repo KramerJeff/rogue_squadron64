@@ -332,7 +332,6 @@ extern u8 D_mission_overlay_801098DC[];
 void *walkMeshdef0List(char *);
 void spawnTexturedExplosionBurst(YwingState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

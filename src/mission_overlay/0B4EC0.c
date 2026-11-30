@@ -418,7 +418,6 @@ extern u32 D_mission_overlay_8010CA1C;
 void *walkMeshdef0List(char *);
 void playWeaponFireSound(XwState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 
