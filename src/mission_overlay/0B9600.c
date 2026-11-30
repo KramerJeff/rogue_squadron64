@@ -172,7 +172,7 @@ static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B9600", updateVwingEngineEffect);
 
 #if 0
-// NON_MATCHING: score 9 - unk250[0/3/6] reads use gPlayers+0x254 folded into a1 (offsets 0/0xC/0x18) where ours keeps gPlayers + displacement; 1.0f/st->slot load order in the boot-config call swapped
+// NON_MATCHING: score 5 - only the 3 unk250 reads differ; MATCHES once player.h has unk250 as struct PlayerMtx {f32 m[4][3];} (+ f32 unk280[3]) and they read (&gPlayers[p->unk0B8].inner.unk250)->m[k][0], with the flags test as gPlayers[p->unk0B8].inner.unk180.flags (no q) - see report
 void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     VwingVec sp28;
     VwingVec sp38;
@@ -182,12 +182,13 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     f32 v;
     f32 *m;
     struct inner_player_struct *q;
+    f32 one;
 
     p = &gPlayers[st->slot].inner;
     q = &gPlayers[p->unk0B8].inner;
     if (q->unk180.flags & 1) {
+        v = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
         sp48.x = gPlayers[p->unk0B8].inner.unk250[0];
-        v = p->unk0CC[8];
         sp48.y = gPlayers[p->unk0B8].inner.unk250[3];
         sp48.z = gPlayers[p->unk0B8].inner.unk250[6];
         sp58.x = 0.0f;
@@ -279,10 +280,11 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             p->unk0CC[7] = v;
         }
     }
+    // set before the call: reload rematerialises the 1.0 after sched1, so it is loaded before st->slot as in the target
+    one = 1.0f;
     updatePlayerCraftPhysics(p, dt);
     {
         union { f32 f; u32 i; } s; // matching trick: the union makes gcc build 0.375f with lui in a GPR, not a rodata load
-        f32 one = 1.0f;
         s.f = 0.375f;
         computeBootConfigScaledVec4(st->slot, s.f, s.f, &D_main_bss_8013800C[st->slot], one, dt);
     }
