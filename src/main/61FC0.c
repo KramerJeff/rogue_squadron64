@@ -351,7 +351,7 @@ INCLUDE_ASM("asm/nonmatchings/main/61FC0", samplePlayerAnimChannel);
 
 #if 0
 // NON_MATCHING: score 36 - only FP regalloc left: midx/midy/minx in f2/f4/f0 vs target f4/f0/f2 (permuter 600s, store reorder, using midx in xpos, midy operand order: no gain)
-void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
+f32 samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
     s16 var_s2;
     s16 var_s3;
@@ -382,6 +382,7 @@ void samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     temp_s1->height_scale = arg2;
     temp_s1->xpos = temp_s6->unk098[arg1].x + (temp_ft1 * ((var_s3 - var_s4) * 0.5f + var_s4));
     temp_s1->ypos = midy * 0.5f + temp_s6->unk098[arg1].y;
+    return midy * 0.5f;
 }
 #endif
 

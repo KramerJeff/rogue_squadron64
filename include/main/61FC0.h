@@ -8,7 +8,7 @@
 void loadCharTextureSet(u32, u16, u16, u16);
 void loadFontAsset(u8);
 void activateAnimationKeyframe(u16, u16, u8);
-void samplePlayerAnimChannel(u16, u16, f32);
+f32 samplePlayerAnimChannel(u16, u16, f32); // returns the y offset it applied
 struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16, s16);
 s16  resolvePlayerAnimChannelKeyValue(u16, u16);
 void initAllPlayerSlots(void);
