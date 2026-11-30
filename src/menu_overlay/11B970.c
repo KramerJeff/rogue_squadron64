@@ -2809,10 +2809,6 @@ void initMenuScreenRenderContext(void) {
     initFormatMessageWorker(5);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", runMenuContentStateMachine);
-
-#if 0
-// NON_MATCHING: score 5 - only the float->u32 conversion of unkC*arg1*254: target converts into a2 then moves to s2 (mfc1 a2 / or a2 / move s2,a2), we convert straight into s2
 struct UnkMenuContent {
     u8 *unk0;
     s32 unk4;
@@ -2835,7 +2831,7 @@ extern s8 D_menu_overlay_800CFE3C;
 void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2) {
     f32 temp;
     s32 enter;
-    u32 key;
+    u16 key; // u16 (not u32/u8) gives the target's convert-into-a2-then-move sequence
     f32 fk;
     u8 i;
     u8 *p;
@@ -2907,7 +2903,6 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
         }
     }
 }
-#endif
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A70F4);
 
