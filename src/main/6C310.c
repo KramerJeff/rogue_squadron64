@@ -759,7 +759,7 @@ __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".section .text\n");
 
-s32 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
+u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
     f32 scale;
     char *name;
     f32 sx, sy, sz;
@@ -1071,7 +1071,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Debr
                         setObjectFlagBit4((void *)self);
                     }
                     /* The header declares an s32 return; the target truncates it to u8. */
-                    if ((u8)attachDebrisModelVariant(self, ctx) == 0) {
+                    if (attachDebrisModelVariant(self, ctx) == 0) {
                         ctx->destroyed = 1;
                         if (hit->slot != 0xFFFF) {
                             destroyNpcSlotByIndex(hit->slot);

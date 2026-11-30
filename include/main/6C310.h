@@ -26,7 +26,7 @@ s32  stubNpcHandler(struct D_80130BB8_type *, u16, void *);
 u16  spawnStubMarkerNpc(f32, f32, f32, f32, s16);
 f32 *getPlayerCraftRecordByIdx(s32);
 u16 *getPlayerRecordTargetBuffer(s32);
-s32  attachDebrisModelVariant(struct D_80130BB8_type *, struct DebrisState *);
+u8   attachDebrisModelVariant(struct D_80130BB8_type *, struct DebrisState *);
 
 extern u16 D_main_bss_8013A528[14];
 
