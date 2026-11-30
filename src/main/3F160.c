@@ -63,22 +63,32 @@ s32 allocateNpcSlot(struct D_80130BB8_type *arg0) {
     }
     return tail;
 }
-INCLUDE_ASM("asm/nonmatchings/main/3F160", popNpcSlotFromTail);
 
-#if 0
-// NON_MATCHING: score 11 - same 83 insns; first beqz a1 targets the second null test (nop delay slot, target threads it to the join with move t2,zero) and a2/a3 swapped (slot tail hi vs 0xFFFF)
+/* Priority of an NPC context, 0 for none. Needed to match as an inline written in this order: the
+   int-typed `return 0` becomes a subreg store, so the first jump pass does not turn the if/else into
+   `t2 = 0; if (p) t2 = ...`; that is what lets the first null test of popNpcSlotFromTail branch past
+   both tests with `move t2,zero` in its delay slot, as in the target. */
+static inline u8 npcPriorityOf(struct D_80130BB8_type *p) {
+    if (p == NULL) return 0;
+    return p->unk19;
+}
+
 u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     u8 var_t2;
     u16 var_v1;
     u16 tail;
+    struct D_80130BB8_type *ctx;
+    s32 ffff;
 
     if (arg1 != NULL && arg1->unk1B >= 0x10) return 0xFFFF;
-    var_t2 = arg1 ? arg1->unk19 : 0;
+    ctx = arg1; // needed to match: keeps the second null test from being folded into the first by cse
+    var_t2 = npcPriorityOf(ctx);
     tail = gNpcSlotListTail;
+    ffff = 0xFFFF; // needed to match: gives the 0xFFFF constant a3 and the tail's %hi a2
     if (tail == 0xFFFF) return 0xFFFF;
     gNpcSlotListTail = gNpcSlotList[tail].next_idx;
     if (gNpcSlotListTail != 0xFFFF) {
-        gNpcSlotList[gNpcSlotListTail].prev_idx = 0xFFFF;
+        gNpcSlotList[gNpcSlotListTail].prev_idx = ffff;
     }
     for (var_v1 = arg0; var_v1 != 0xFFFF; var_v1 = gNpcSlotList[var_v1].next_idx) {
         if (gNpcSlotList[var_v1].unk00 == NULL) continue;
@@ -97,7 +107,6 @@ u16 popNpcSlotFromTail(u16 arg0, struct D_80130BB8_type *arg1) {
     }
     return tail;
 }
-#endif
 
 void unregisterAndFreeNpcSlot(u16 arg0, struct D_80130BB8_type *arg1) {
     s32 var_a0;
