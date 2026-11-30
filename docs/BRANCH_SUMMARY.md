@@ -284,3 +284,42 @@ same; the C keeps it K&R). In `sng.h`, `unkE78[0x10]` is two event pointers foll
 
 Gate after `2c7e9ab`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 4: first giants (2026-11-30)
+
+Owner: "keep doing depth passes until I stop you", with a giant in the next pass. Four NPC message handlers over 800
+instructions matched from no draft, each by one Opus worker in one to two hours, with no permuter result used. Each
+report has the structs, what decided the match and timings; read `0D5AD0.md` and `0E7DD0.md` before the next giant.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0D5AD0.c` | giant `npcDebrisFieldUpdate` (886); file all C | `1dc0dbf` |
+| `mission_overlay/0E7DD0.c` | giant `npcGroundTroopUpdate` (1010) and `transformCraftAnchorsApplySubFx3`; file all C | `dab755e` |
+| `mission_overlay/0E5080.c` | giant `npcWaterCraftUpdate` (1055); file all C | `0b9eae9` |
+| `main/7CEA0.c` | giant `npcWordDevastatorUpdate` (1129); 37 `INCLUDE_RODATA` lines gone | `29f4d05` |
+| `main/06560.c` | `initSaveData`; `writeSaveBodyToEeprom` 24 -> 13. Orchestrator: `SaveCopyHeader` gained `header`/`body` fields (byte offsets gone) | `e6c3f2a`, `3cc9ce5` |
+| `cinematic_overlay/1381D0.c` | `cinematicLoopBody` | `077746b` |
+| `main/68990.c` | `sampleTerrainSurfaceAtWorldXz`, `sampleHmpTileHeightBicubic`; `sampleTerrainAtNpcPosition` 392 -> 55 | `99bf92e` |
+| `mission_overlay/0B9600.c` | `updateVwingEngineEffect` after the `player.h` fix below; file all C | `3e46bbd`, `c275a13` |
+| `main/01850.c` | `runVideoFrameTick` after naming `0x47490` as the linker symbol `main_bss_BSS_SIZE` | `1bbbaeb` |
+
+Header and symbol fixes between waves:
+- `player.h`: `inner_player_struct.unk250` is `struct PlayerMtx { f32 m[4][3]; }` and `unk280` a `Struct3f`.
+  `4D900`'s `updateEffectObjectTransformPieces` keeps its byte-address form, with a comment, because the field form
+  changes the base register.
+- `game_config.h`: the video mode block is 10 bytes and the display block has a byte at 0x06 and a u16 at 0x08.
+  `01850`'s four view structs and its `#define` include workaround are gone, and so is `1381D0`'s byte view of
+  `gBootConfig`.
+- `registerTextureAnimSlot` takes `u8` slot arguments.
+- `symbol_files/ignored_symbols.txt`: `0x47490` is `main_bss_BSS_SIZE`. `D_15B0`/`D_1B30`/`D_2EC0` equal the
+  cinematic/mission/menu overlay BSS sizes, so they are probably the same kind of symbol.
+
+**Needs your attention:** `writeSaveBodyToEeprom` and `writeSaveDataBodyToEeprom` (06560) match exactly when
+`result` is left uninitialised, as in the original; there an error code from the pfs library returns the unset
+value. They stay drafts under the no-UB rule unless you accept it.
+
+Still open: `sng.h` `unkE78` split (94F50 casts); `8011A8B4/8B8` as one struct (08510 draft aliases);
+`inner_player_struct.object`'s type (`(u8 *)p->object + 0x28` in 0AEFF0/0B9600/0CFB20/0BAFF0).
+
+Gate after `1bbbaeb`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
