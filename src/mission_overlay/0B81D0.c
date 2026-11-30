@@ -255,7 +255,6 @@ typedef struct {
 extern char D_mission_overlay_800A5B9C[];
 extern f32 D_mission_overlay_801098B0[3];
 extern EffectCueVec D_mission_overlay_801098E4[];
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 /* Texture-space scratch for lookupHmtTextureByName; only the first vector is used here. */
 typedef struct {

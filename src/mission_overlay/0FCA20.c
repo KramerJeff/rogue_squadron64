@@ -19,11 +19,7 @@
 #include "main/6C310.h"
 #include "main/84830.h"
 #include "main/98960.h"
-/* 0B4EC0.h declares tickHudInstanceTargetingAndSpawns as (s32, f32, void *, void *, u8, void *, s32); the
-   definition takes a u8 index (andi 0xFF) and a u16 key (lhu), so the header prototype is renamed away here. */
-#define tickHudInstanceTargetingAndSpawns tickHudInstanceTargetingAndSpawns_hdr
 #include "mission_overlay/0B4EC0.h"
-#undef tickHudInstanceTargetingAndSpawns
 #include "mission_overlay/0FAE50.h"
 #include "mission_overlay/0FCA20.h"
 

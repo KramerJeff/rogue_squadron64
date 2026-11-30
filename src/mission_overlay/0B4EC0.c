@@ -323,7 +323,6 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 void playerXwingFireBlaster(XwState *, u32, f32 *);
 

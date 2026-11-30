@@ -215,7 +215,6 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
     struct inner_player_struct *p;

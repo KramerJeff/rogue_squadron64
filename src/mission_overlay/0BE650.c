@@ -199,7 +199,6 @@ extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
 void accumulateVectorInObjectFrame(void *, void *, void *);
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */

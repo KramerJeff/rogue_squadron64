@@ -173,7 +173,6 @@ typedef struct {
 
 extern char D_mission_overlay_800A6074[];
 extern f32 D_mission_overlay_80109A48[3];
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 void playerT16MainUpdate(s32 *arg0, f32 dt) {
     u8 tex[0x30];

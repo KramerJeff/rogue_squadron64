@@ -387,7 +387,6 @@ void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 d
 }
 #endif
 
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
     u16 out[2];
