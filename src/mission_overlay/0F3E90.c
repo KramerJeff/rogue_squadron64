@@ -9,6 +9,8 @@
 #include "main/47220.h"
 #include "main/08120.h"
 #include "main/66660.h"
+#include "main/6C310.h"
+#include "main/5A750.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -57,6 +59,8 @@ struct UnkType1Actor {
     u8 unk112;
     u8 pad113[0x85];
     u16 unk198;
+    u8 pad19A[0xA];
+    u8 unk1A4;
 };
 
 struct UnkType1RampTarget {
@@ -625,9 +629,403 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
     return 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0F3E90", D_mission_overlay_800A8BB8);
+/* One timed event of a type-1 animation: when unk30 reaches `time`, command `cmdIdx` runs. */
+struct UnkType1Event {
+    f32 time;
+    u16 unk4;
+    u16 cmdIdx;
+};
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType1Effect);
+/* Entry of the table at (u8 *)src + 0xD4 + src->unkD8. */
+struct UnkType1CmdRef {
+    u16 unk0;
+    u16 idx;
+};
+
+struct UnkType1Src {
+    u8 pad00[0x10];
+    u8 unk10[0xC];
+    s32 unk1C;
+    struct UnkType1Vec3 *unk20;
+    f32 unk24;
+    s32 unk28;
+    struct UnkType1Event *unk2C;
+    u8 pad30[0x10];
+    s32 unk40;
+    s32 unk44;
+    s32 unk48;
+    s32 unk4C;
+    s32 unk50;
+    u8 pad54[0x84];
+    s32 unkD8;
+};
+
+struct UnkType1Anim {
+    s32 unk00;
+    struct UnkType1Vec3 *unk04;
+    struct UnkType1Vec3 *unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    struct UnkVec3f unk18;
+    struct UnkType1Src *unk24;
+    struct UnkType1Src *unk28;
+    f32 unk2C;
+    f32 unk30;
+    s32 unk34;
+    f32 unk38;
+    s32 unk3C;
+    f32 unk40;
+    f32 unk44;
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    f32 unk58;
+    f32 unk5C;
+    f32 unk60;
+    f32 unk64;
+    f32 unk68;
+    f32 unk6C;
+    f32 unk70;
+    f32 unk74;
+    f32 unk78;
+    f32 unk7C;
+    f32 unk80;
+    f32 unk84;
+    f32 unk88;
+    u8 pad8C[4];
+    f32 unk90;
+    u8 pad94[4];
+    f32 unk98;
+    f32 unk9C;
+    f32 unkA0;
+    u8 padA4[4];
+    f32 unkA8;
+    u8 padAC[4];
+    f32 unkB0;
+    f32 unkB4;
+    f32 unkB8;
+    f32 unkBC[4];
+    f32 unkCC;
+    struct UnkVec3f unkD0;
+    f32 unkDC;
+    f32 unkE0;
+    f32 unkE4;
+    f32 unkE8;
+    f32 unkEC;
+    f32 unkF0;
+    f32 unkF4;
+    f32 unkF8;
+    u8 unkFC;
+    u8 unkFD;
+    u8 unkFE;
+    u8 padFF;
+    s32 unk100;
+    f32 unk104;
+};
+
+struct UnkSlotEvent5 {
+    u16 unk00;
+    u16 unk02;
+    u16 unk04;
+    u16 unk06;
+    s32 unk08;
+};
+
+/* The level DAT header: +0x3C is the type-7 entry table (effect commands). */
+struct UnkType1LevelDat {
+    u8 pad00[0x3C];
+    struct UnkEffectCmd **cmds;
+};
+extern struct UnkType1LevelDat *D_main_bss_801375D8;
+
+void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
+f32 sampleTerrainSurfaceAtWorldXz(f32, f32, void *, f32 *);
+f32 sinf(f32);
+
+s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
+    Mat4x3 rm;
+    struct UnkVec3f prev;
+    struct UnkEffectEvent msg;
+    struct UnkType1Anim *s;
+    struct UnkNpcFrame *m;
+    u8 stop;
+    u8 fired;
+    f32 t;
+
+    s = (struct UnkType1Anim *)&arg0->sub;
+    stop = 0;
+    m = getNpcContextField8(arg0->unk198);
+    prev = s->unkD0;
+    fired = 0;
+    t = s->unk104;
+    if (t != 0.0f || (*(s32 *)&s->unkFC & 0xFF00FF00) != 0) { /* unkFC and unkFE tested as one word */
+        if (t > 0.0f) {
+            t -= dt;
+            s->unk104 = t;
+            if (t > 0.0f) {
+                goto stopped;
+            }
+            s->unk104 = 0.0f;
+        }
+        if (s->unkFC != 0 && gObjectiveBooleans[s->unkFC - 1] != s->unkFD) {
+            stop = 1;
+            goto anim;
+        }
+        if (s->unkFE != 0 && gObjectiveCounts[s->unkFE - 1] < s->unk100) {
+        stopped:
+            stop = 1;
+            goto anim;
+        }
+        if (arg0->unk110 & 2) {
+            s->unkFE = 0;
+            s->unkFC = 0;
+            msg.kind = 3;
+            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
+        }
+    }
+    if (s->unk48 != s->unk50) {
+        s->unk58 += s->unk5C * dt;
+        if (s->unk58 >= 1.0f) {
+            s->unk48 = s->unk50;
+        } else {
+            s->unk48 = s->unk4C + sinf(s->unk58 * 3.1415927f * 0.5f) * s->unk54;
+        }
+        s->unk2C = s->unk48 / s->unk24->unk24;
+        if (arg0->unk110 & 1) {
+            msg.kind = 2;
+            msg.u0.f = s->unk48;
+            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
+        }
+    }
+    s->unk30 += s->unk2C * dt;
+    if (s->unk30 > 1.0f) {
+        struct UnkType1Src *cur;
+        struct UnkType1Src *nx;
+        f32 saved;
+        s->unk34++;
+        cur = s->unk24;
+        if (cur->unk40 != 0) {
+            gObjectiveCounts[cur->unk40 - 1] += cur->unk44;
+        }
+        if (cur->unk48 != 0) {
+            gObjectiveBooleans[cur->unk48 - 1] = cur->unk4C;
+        }
+        /* the callers saw a u8 return */
+        if (!(u8)resolveScriptedNameTokenList((struct UnkScriptOwner *)arg0, (struct UnkScriptActor *)s)) {
+            arg0->unk1A4 = 1;
+            return 0;
+        }
+        nx = s->unk28;
+        s->unk30 = (s->unk30 - 1.0f) / s->unk2C * (s->unk48 / nx->unk24);
+        saved = s->unk14;
+        {
+            f32 dd = nx->unk24;
+            s->unk2C = s->unk48 / dd;
+        }
+        s->unk24 = nx;
+        s->unk28 = NULL;
+        s->unk00 = nx->unk1C;
+        s->unk04 = s->unk24->unk20;
+        s->unk08 = s->unk24->unk20 + s->unk00;
+        setupActorAnchorTransformType1(s, s->unk24->unk10, &s->unkD0, (struct UnkAnchorTransform *)&s->unk0C,
+                                       s->unk30);
+        s->unk14 = saved;
+        s->unk3C = 0;
+        if (s->unk24->unk28 != 0) {
+            s->unk40 = s->unk24->unk2C->time;
+        } else {
+            s->unk40 = 10.0f;
+        }
+    }
+anim:
+    buildPositionAndCallTransformHelper(s, s->unk24->unk10, &s->unkD0, &s->unk0C, s->unk44, 1.0f, s->unk30);
+    m->vel.v[0] = (s->unkD0.v[0] - prev.v[0]) / dt;
+    m->vel.v[1] = (s->unkD0.v[1] - prev.v[1]) / dt;
+    m->vel.v[2] = (s->unkD0.v[2] - prev.v[2]) / dt;
+    buildRotationMatrixSlot2(rm, s->unk14);
+    composeRotationMatrixSlot0(rm, s->unk0C);
+    composeRotationMatrixSlot1(rm, s->unk10);
+    m->up.v[0] = rm[0][1];
+    m->up.v[1] = rm[1][1];
+    m->up.v[2] = rm[2][1];
+    m->fwd.v[0] = rm[0][2];
+    m->fwd.v[1] = rm[1][2];
+    m->fwd.v[2] = rm[2][2];
+    if (arg0->unk110 & 8) {
+        struct UnkVec3f up = { { 0.0f, 1.0f, 0.0f } };
+        Vec3f c1;
+        Vec3f c2;
+        Vec4f q;
+        vec3Cross(c1, m->up.v, m->fwd.v);
+        vec3Cross(c2, up.v, c1);
+        normalize_vector(c2);
+        vec3Cross(up.v, c1, c2);
+        normalize_vector(up.v);
+        quatFromAxisAngle(q, c1, sinfApprox(vec3Dot(m->fwd.v, up.v)) * 57.29578f);
+        rotateVec3ByQuat(q, m->up.v, up.v);
+        m->up = up;
+        rotateVec3ByQuat(q, m->fwd.v, up.v);
+        m->fwd = up;
+    }
+    if (s->unk30 >= s->unk40) {
+        struct UnkType1Src *p = s->unk24;
+        s32 idx;
+        /* the table sits at a byte offset from the source */
+        struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->unkD8 + 0xD4));
+        fired = updateNpcEffectIntensity((struct UnkEffectActor *)arg0,
+                                         D_main_bss_801375D8->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
+        idx = s->unk3C + 1;
+        s->unk3C = idx;
+        if (idx < s->unk24->unk28) {
+            s->unk40 = s->unk24->unk2C[idx].time;
+        } else {
+            s->unk40 = 10.0f;
+        }
+    }
+    if (s->unkDC > 0.0f) {
+        Vec3f off;
+        Vec3f v;
+        Vec4f q;
+        v[0] = 0.0f;
+        v[1] = s->unkDC * 0.25f;
+        v[2] = 0.0f;
+        quatFromAxisAngle(q, m->fwd.v, -s->unkE0);
+        rotateVec3ByQuat(q, v, off);
+        m->pos.v[0] = s->unkD0.v[0] + off[0];
+        m->pos.v[1] = s->unkD0.v[1] + off[1];
+        m->pos.v[2] = s->unkD0.v[2] + off[2];
+    } else {
+        m->pos = s->unkD0;
+    }
+    if (s->unkE8 > 0.0f) {
+        s->unkEC += dt * s->unkF0;
+        if (s->unkEC < 1.0f) {
+            Vec3f w;
+            Vec4f q;
+            f32 k;
+            w[2] = 0.0f;
+            w[0] = 0.0f;
+            k = 1.0f - (cosf((s->unkEC + s->unkEC) * 3.1415927f) + 1.0f) * 0.5f;
+            w[1] = -s->unkE8 * k;
+            quatFromAxisAngle(q, m->fwd.v, s->unkE4);
+            rotateVec3ByQuat(q, w, w);
+            m->pos.v[0] += w[0];
+            m->pos.v[1] += w[1];
+            m->pos.v[2] += w[2];
+            if (wrapAngleToCyclicRange(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) < m->pos.v[1]) {
+                struct UnkSlotEvent5 msg2;
+                msg2.unk00 = 0xFFFF;
+                msg2.unk02 = 0xFFFF;
+                msg2.unk04 = 7;
+                msg2.unk06 = 0xFFFF;
+                msg2.unk08 = 0;
+                slotDispatcherIter(arg0->unk198, 5, (UNIDENTIFIED_TYPE *)&msg2);
+            }
+        } else {
+            s->unkE8 = 0.0f;
+        }
+    }
+    if (!stop) {
+        computeRandomizedOrientationFrame(arg0, (struct UnkOrientState *)s, m, dt);
+    }
+    if (s->unkF8 != 0.0f || s->unkF4 != 0.0f) {
+        Vec3f w;
+        Vec4f q;
+        f32 ang;
+        f32 *ax;
+        if (s->unkF4 > 0.0f) {
+            s->unkF8 += s->unkF4 * dt;
+            if (s->unkF8 > 1.0f) {
+                s->unkF8 = 1.0f;
+                s->unkF4 = 0.0f;
+            }
+        } else if (s->unkF4 < 0.0f) {
+            s->unkF8 += s->unkF4 * dt;
+            if (s->unkF8 < 0.0f) {
+                s->unkF8 = 0.0f;
+                s->unkF4 = 0.0f;
+            }
+        }
+        ax = w;
+        vec3Cross(ax, m->up.v, m->fwd.v);
+        if (s->unk24->unk50 == 0) {
+            quatFromAxisAngle(q, ax, constMinusSinfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+        } else {
+            quatFromAxisAngle(q, ax, -constMinusSinfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+        }
+        rotateVec3ByQuat(q, m->fwd.v, w);
+        m->fwd = *(struct UnkVec3f *)w;
+        rotateVec3ByQuat(q, m->up.v, w);
+        m->up = *(struct UnkVec3f *)w;
+    }
+    if (fired) {
+        slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&D_mission_overlay_8010C480);
+        return 1;
+    }
+    if (arg0->unk110 & 4) {
+        if (!(arg0->unk110 & 0x10)) {
+            m->pos.v[1] = wrapAngleToCyclicRange(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) - s->unk38 * 0.25f;
+        } else {
+            f32 terr[10];
+            struct UnkVec3f c;
+            Vec4f q;
+            f32 ang;
+            m->pos.v[1] = sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr) -
+                          s->unk38 * 0.25f;
+            ang = constMinusSinfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+            if (ang > 0.0001f) {
+                if (dt * 30.0f < ang) {
+                    ang = dt * 30.0f;
+                }
+                vec3Cross(c.v, s->unk18.v, &terr[3]);
+                quatFromAxisAngleSafe(q, c.v, ang);
+                rotateVec3ByQuat(q, s->unk18.v, c.v);
+                s->unk18 = c;
+            } else {
+                s->unk18 = *(struct UnkVec3f *)&terr[3];
+            }
+            ang = constMinusSinfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+            if (ang > 0.0001f) {
+                vec3Cross(c.v, m->up.v, s->unk18.v);
+                quatFromAxisAngleSafe(q, c.v, ang);
+                rotateVec3ByQuat(q, m->fwd.v, c.v);
+                m->fwd = c;
+                rotateVec3ByQuat(q, m->up.v, c.v);
+                m->up = c;
+            }
+        }
+    } else if (arg0->unk110 & 0x10) {
+        f32 terr[10];
+        struct UnkVec3f c;
+        Vec4f q;
+        f32 ang;
+        sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr);
+        ang = constMinusSinfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+        if (ang > 0.0001f) {
+            if (dt * 30.0f < ang) {
+                ang = dt * 30.0f;
+            }
+            vec3Cross(c.v, s->unk18.v, &terr[3]);
+            quatFromAxisAngleSafe(q, c.v, ang);
+            rotateVec3ByQuat(q, s->unk18.v, c.v);
+            s->unk18 = c;
+        } else {
+            s->unk18 = *(struct UnkVec3f *)&terr[3];
+        }
+        ang = constMinusSinfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+        if (ang > 0.0001f) {
+            vec3Cross(c.v, m->up.v, s->unk18.v);
+            quatFromAxisAngleSafe(q, c.v, ang);
+            rotateVec3ByQuat(q, m->fwd.v, c.v);
+            m->fwd = c;
+            rotateVec3ByQuat(q, m->up.v, c.v);
+            m->up = c;
+        }
+    }
+    return 0;
+}
 
 struct UnkType2Target {
     u8 pad00[0x10];
@@ -920,8 +1318,14 @@ struct UnkType4Item {
     struct UnkType1Vec3 unk28;
 };
 
+union UnkType4Vec {
+    struct UnkType1Vec3 v;
+    f32 f[3];
+};
+
 struct UnkType4Sub {
-    u8 pad00[0x18];
+    union UnkType4Vec unk00;
+    union UnkType4Vec unk0C;
     f32 unk18;
     f32 unk1C;
     f32 unk20;
@@ -932,9 +1336,20 @@ struct UnkType4Sub {
     f32 unk34;
     f32 unk38;
     f32 unk3C;
-    u8 pad40[8];
-    f32 unk48[4];
-    u8 pad58[0x3E];
+    f32 unk40;
+    f32 unk44;
+    f32 unk48[4]; /* the first words of the UnkEffectGrid at actor+0x50 */
+    u8 pad58[0x18];
+    union UnkType4Vec unk70;
+    f32 unk7C;
+    f32 unk80;
+    f32 unk84;
+    f32 unk88;
+    f32 unk8C;
+    u16 unk90;
+    s16 unk92;
+    s8 unk94;
+    s8 unk95;
     u8 unk96;
     u8 pad97;
     struct UnkType1Vec3 unk98;
@@ -958,14 +1373,16 @@ struct UnkType4Sub {
     union {
         struct UnkType1Vec3 v;
         f32 f;
+        f32 a[3];
     } unkE0;
-    u16 unkEC;
-    u8 padEE[4];
+    s16 unkEC;
+    u8 padEE[2];
+    u16 unkF0;
     s16 unkF2;
-    s32 unkF4;
+    f32 unkF4;
     f32 unkF8;
-    u8 padFC[4];
-    s32 unk100;
+    f32 unkFC;
+    f32 unk100;
 };
 
 
@@ -1642,90 +2059,414 @@ s32 spawnAndUpdateEffectActors(struct UnkEffectGridOwner *arg0, s32 arg1, f32 *o
     return ret;
 }
 
+/* Message 9 kind 6 sent to the actor's slot. */
+struct UnkType4Event {
+    u16 unk00;
+    u16 unk02;
+    u8 pad04[0x14];
+    u8 kind;
+};
+
+struct UnkType4Cam {
+    u16 unk00;
+    u8 pad02[6];
+    s32 unk08;
+};
+extern struct UnkType4Cam *D_main_bss_80138D1C;
+
+struct UnkType4Npc {
+    u8 pad00[0x48];
+    f32 unk48;
+};
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType4Effect);
+
+#if 0
+// NON_MATCHING: score 50 - code identical (0 when the stray text label D_mission_overlay_800F93B0 is folded in); that label must go from the target (see report)
+void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
+    Vec3f d;
+    Vec3f c;
+    Vec3f t;
+    Vec3f e;
+    Vec4f q;
+    Vec4f q2;
+    Vec4f q1;
+    struct UnkType4Event msg;
+    struct UnkSlotEvent5 msg5;
+    f32 a;
+    f32 b;
+    struct UnkType4Sub *s;
+    struct UnkNpcFrame *ctx;
+    struct UnkEffectGrid *grid;
+    f32 *vel;
+    u8 tracking;
+    u32 dir;
+    f32 k;
+    f32 lvl;
+    f32 zero;
+    f32 ground;
+    f32 turn;
+    f32 ang;
+
+    s = (struct UnkType4Sub *)&arg0->sub;
+    grid = &((struct UnkEffectGridOwner *)arg0)->grid;
+    ctx = getNpcContextField8(arg0->unk198);
+    if (!(getNpcContextByIndex(getPlayerField2(0))->unk14 & 0x10)) {
+        s->unk00.v = *(struct UnkType1Vec3 *)getCraftRecordByIdx(0);
+        vel = getPlayerCraftRecordByIdx(0);
+        tracking = 1;
+    } else {
+        vel = (f32 *)&s->unk98;
+        s->unk00.v = s->unk98;
+        tracking = 0;
+    }
+    /* the original callers passed dt to both */
+    ((void (*)(struct UnkType1Actor *, f32))renderNpcAnchoredProceduralEffect)(arg0, dt);
+    dir = ((s32(*)(struct UnkType1Actor *, f32, f32 *, f32 *))spawnAndUpdateEffectActors)(arg0, dt, &a, &b);
+    k = s->unk34 * 0.4f;
+    s->unk24 = s->unk1C;
+    if (dir < 8) {
+        if (s->unk96 == 0) {
+        activate:
+            s->unk96 = 1;
+            s->unk95 = dir;
+            s->unk94 = dir;
+            s->unk90 = 1;
+            s->unk92 = 0;
+            s->unk88 = grid->cells[3][1] * (grid->scale / 255.0f);
+            if (s->unk88 < grid->threshold) {
+                s->unk2C = s->unk20 / 3.0f;
+            }
+            s->unk7C = 0.0f;
+            s->unk8C = 0.2f;
+            s->unk80 = a;
+            s->unk84 = b;
+            vec3Cross(e, ctx->up.v, ctx->fwd.v);
+            quatFromAxisAngle(q1, e, a);
+            quatFromAxisAngle(q2, ctx->up.v, b);
+            quatMultiply(q2, q1, q);
+            rotateVec3ByQuat(q, ctx->fwd.v, t);
+            s->unk70.f[0] = ctx->pos.v[0] + t[0] * s->unk20 * k * s->unk34;
+            s->unk70.f[1] = ctx->pos.v[1] + t[1] * s->unk20 * k * s->unk34;
+            s->unk70.f[2] = ctx->pos.v[2] + t[2] * s->unk20 * k * s->unk34;
+            s->unk0C.v = s->unk70.v;
+            s->unkFC = grid->scale / s->unk20;
+        } else {
+            s->unk7C += dt;
+            lvl = grid->cells[3][1] * (grid->scale / 255.0f);
+            if (dir == s->unk94) {
+                s->unk90++;
+                s->unk8C -= dt;
+                if (s->unk8C <= 0.0f) {
+                    s->unk8C = 0.2f;
+                    if (s->unk88 < lvl) {
+                        k = s->unk34 * 0.4f;
+                    } else {
+                        k = s->unk34;
+                        s->unk24 = 100.0f;
+                    }
+                    goto activate;
+                }
+                s->unk92 = 0;
+                s->unk95 = s->unk94;
+            } else if (dir == s->unk95) {
+                s->unk92++;
+                if (s->unk92 >= 20 || lvl < 1.0f) {
+                    goto activate;
+                }
+            } else {
+                s->unk95 = dir;
+                s->unk92 = 1;
+            }
+        }
+    } else {
+        if (s->unk96 != 0) {
+            s->unkFC -= dt;
+            if (s->unkFC > 0.0f) {
+                s->unk70.f[0] = ctx->pos.v[0] + ctx->fwd.v[0] * s->unk20 * k * s->unk34;
+                s->unk70.f[1] = ctx->pos.v[1] + ctx->fwd.v[1] * s->unk20 * k * s->unk34;
+                s->unk70.f[2] = ctx->pos.v[2] + ctx->fwd.v[2] * s->unk20 * k * s->unk34;
+                s->unk0C.v = s->unk70.v;
+            } else {
+                s->unk96 = 0;
+            }
+        } else {
+            s->unk0C.v = s->unk00.v;
+        }
+        s->unk2C = 0.0f;
+    }
+    ground = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
+    if (ground <= ctx->pos.v[1] + 0.5f) {
+        s->unk0C.f[0] = ctx->pos.v[0];
+        s->unk0C.f[1] = ground - 10.0f;
+        s->unk0C.f[2] = ctx->pos.v[2];
+        s->unk24 = 100.0f;
+    }
+    if (s->unkEC != 0) switch (s->unkEC) { /* the guard gives the target's ==0 / ==1 / !=2 test chain */
+        case 2:
+            t[0] = ctx->pos.v[0] - s->unkC8.f[0];
+            t[1] = ctx->pos.v[1] - s->unkC8.f[1];
+            t[2] = ctx->pos.v[2] - s->unkC8.f[2];
+            lvl = vec3Length(t);
+            if (s->unkF2 == 1) {
+                ang = s->unkE0.f - 4.0f;
+                if (ang <= 0.0f) {
+                    ang = 0.5f;
+                }
+                if (lvl < ang) {
+                    s->unkF2 = 0;
+                } else {
+                    s->unk0C.v = s->unkD4.v;
+                }
+                break;
+            }
+            if (s->unkE0.f <= lvl) {
+                s->unkF2 = 1;
+                goto snap;
+            }
+            break;
+        case 1:
+            if (s->unkF2 == 1) {
+                f32 ex;
+                f32 ey;
+                f32 ez;
+                ex = s->unkE0.a[0] * 0.5f - 4.0f;
+                if (ex <= 0.0f) {
+                    ex = 0.5f;
+                }
+                ey = s->unkE0.a[1] * 0.5f - 4.0f;
+                if (ey <= 0.0f) {
+                    ey = 0.5f;
+                }
+                ez = s->unkE0.a[2] * 0.5f - 4.0f;
+                if (ez <= 0.0f) {
+                    ez = 0.5f;
+                }
+                if (s->unkD4.f[0] - ex < ctx->pos.v[0] && ctx->pos.v[0] < s->unkD4.f[0] + ex &&
+                    s->unkD4.f[1] - ey < ctx->pos.v[1] && ctx->pos.v[1] < s->unkD4.f[1] + ey &&
+                    s->unkD4.f[2] - ez < ctx->pos.v[2] && ctx->pos.v[2] < s->unkD4.f[2] + ez) {
+                    s->unkF2 = 0;
+                    break;
+                }
+                goto snap;
+            }
+            if (ctx->pos.v[0] < s->unkC8.f[0] || s->unkC8.f[0] + s->unkE0.a[0] < ctx->pos.v[0] ||
+                ctx->pos.v[1] < s->unkC8.f[1] || s->unkC8.f[1] + s->unkE0.a[1] < ctx->pos.v[1] ||
+                ctx->pos.v[2] < s->unkC8.f[2] || s->unkC8.f[2] + s->unkE0.a[2] < ctx->pos.v[2]) {
+                s->unkF2 = 1;
+            snap:
+                s->unk0C.v = s->unkD4.v;
+            }
+            break;
+    }
+    d[0] = s->unk00.f[0] - ctx->pos.v[0];
+    d[1] = s->unk00.f[1] - ctx->pos.v[1];
+    d[2] = s->unk00.f[2] - ctx->pos.v[2];
+    if (s->unk100 > 0.0f) {
+        s->unk100 -= dt;
+        if (s->unk100 < 0.0f) {
+            s->unk100 = 0.0f;
+        }
+    }
+    if (tracking) {
+        s->unk28 = vec3Length(d);
+        if (vec3Dot(d, ctx->fwd.v) >= 0.0f) {
+            u8 near;
+            turn = 1.0f;
+            k = grid->scale + 0.1f;
+            near = 0;
+            if (D_main_bss_80138D1C->unk08 >= 4 || (D_main_bss_80138D1C->unk00 & 0x10)) {
+                near = 1;
+            }
+            if (near) {
+                if (k < 3.0f) {
+                    k = 3.0f;
+                }
+                if (s->unk28 <= k) {
+                    s->unk30 = vec3Length(&vel[9]);
+                    if (s->unk18 + 1.0f < s->unk30) {
+                        s->unk30 = s->unk18 + 1.0f;
+                    }
+                } else if (s->unk28 >= 18.0f) {
+                    s->unk30 = s->unk18 + 1.0f;
+                } else {
+                    s->unk30 = 0.0f;
+                }
+            } else {
+                if (s->unk100 > 0.0f) {
+                    lvl = s->unk34 + 4.0f;
+                } else {
+                    lvl = 3.0f;
+                }
+                if (k < lvl) {
+                    k = lvl;
+                }
+                if (s->unk28 <= k) {
+                    s->unk30 = vec3Length(&vel[9]);
+                    if (s->unk100 > 0.0f) {
+                        s->unk30 = s->unk30 - s->unk30 / 0.075f;
+                    } else {
+                        s->unk100 = s->unk34 + 2.0f;
+                    }
+                    if (s->unk18 + 1.0f < s->unk30) {
+                        s->unk30 = s->unk18 + 1.0f;
+                    }
+                } else if (s->unk28 >= 18.0f) {
+                    s->unk30 = s->unk18 + 1.0f;
+                } else if (s->unk100 == 0.0f) {
+                    s->unk30 = 0.0f;
+                } else {
+                    s->unk100 = 0.0f;
+                }
+            }
+        } else {
+            turn = s->unk38;
+            s->unk30 = 0.0f;
+        }
+    } else {
+        s->unk30 = 0.0f;
+        turn = 1.0f;
+        s->unk28 = 1000000.0f;
+    }
+    if (s->unk20 != s->unk3C) {
+        s->unk40 -= dt;
+        if (s->unk40 > 0.0f) {
+            s->unk20 += s->unk44 * dt;
+        } else {
+            s->unk20 = s->unk3C;
+        }
+    } else {
+        if (s->unk30 == 0.0f && s->unk2C == 0.0f) {
+            lvl = 0.0f;
+        } else if (s->unk30 == 0.0f && s->unk2C != 0.0f) {
+            lvl = s->unk2C;
+        } else if (s->unk30 != 0.0f && s->unk2C == 0.0f) {
+            lvl = s->unk30;
+        } else {
+            lvl = (s->unk30 < s->unk2C) ? s->unk2C : s->unk30;
+        }
+        if (lvl != 0.0f) {
+            s->unk3C = lvl;
+            if (lvl < 1.0f) {
+                s->unk3C = 1.0f;
+            }
+            if (s->unk3C > s->unk20) {
+                s->unk40 = (s->unk34 + s->unk34) * 0.5f;
+            } else {
+                s->unk40 = s->unk34 * 0.5f;
+            }
+            s->unk44 = (s->unk3C - s->unk20) / s->unk40;
+        } else if (s->unk3C != s->unk18) {
+            s->unk3C = s->unk18;
+            if (s->unk3C < 1.0f) {
+                s->unk3C = 1.0f;
+            }
+            if (s->unk3C > s->unk20) {
+                s->unk40 = (s->unk34 + s->unk34) * 0.5f;
+            } else {
+                s->unk40 = s->unk34 * 1.8f * 0.5f;
+            }
+            s->unk44 = (s->unk3C - s->unk20) / s->unk40;
+        } else {
+            s->unk20 = s->unk3C;
+        }
+    }
+    d[0] = s->unk0C.f[0] - ctx->pos.v[0];
+    d[1] = s->unk0C.f[1] - ctx->pos.v[1];
+    d[2] = s->unk0C.f[2] - ctx->pos.v[2];
+    lvl = vec3Length(d);
+    zero = 0.0f;
+    if (lvl != zero) {
+        normalize_vector(d);
+        ang = constMinusSinfApprox(vec3Dot(d, ctx->fwd.v)) * 57.29578f;
+        if (ang != zero) {
+            if (s->unk24 * turn * dt < ang) {
+                ang = s->unk24 * turn * dt;
+            }
+            vec3Cross(c, ctx->fwd.v, d);
+            quatFromAxisAngleSafe(q, c, ang);
+            rotateVec3ByQuat(q, ctx->fwd.v, c);
+            ctx->fwd = *(struct UnkVec3f *)c;
+            rotateVec3ByQuat(q, ctx->up.v, c);
+            ctx->up = *(struct UnkVec3f *)c;
+            orthonormalizeFrameAndSnapToZero((Vec3f *)ctx);
+            s->unkF4 = zero;
+        } else {
+            s->unkF4 += dt;
+            if (s->unkF8 < lvl && s->unkF4 > 0.5f) {
+                quatFromAxisAngle(q, ctx->up.v, ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (s->unk24 * dt)));
+                rotateVec3ByQuat(q, ctx->fwd.v, c);
+                ctx->fwd = *(struct UnkVec3f *)c;
+                rotateVec3ByQuat(q, ctx->up.v, c);
+                ctx->up = *(struct UnkVec3f *)c;
+                orthonormalizeFrameAndSnapToZero((Vec3f *)ctx);
+            }
+        }
+        s->unkF8 = lvl;
+    }
+    ctx->vel.v[0] = ctx->fwd.v[0] * s->unk20;
+    ctx->vel.v[1] = ctx->fwd.v[1] * s->unk20;
+    ctx->vel.v[2] = ctx->fwd.v[2] * s->unk20;
+    ctx->pos.v[0] += ctx->vel.v[0] * dt;
+    ctx->pos.v[1] += ctx->vel.v[1] * dt;
+    ctx->pos.v[2] += ctx->vel.v[2] * dt;
+    d[0] = 0.0f;
+    d[1] = 1.0f;
+    d[2] = 0.0f;
+    vec3Cross(t, ctx->up.v, ctx->fwd.v);
+    vec3Cross(e, d, ctx->fwd.v);
+    lvl = vec3Length(e);
+    if (lvl > 0.000001f) {
+        e[0] /= lvl;
+        e[1] /= lvl;
+        e[2] /= lvl;
+        vec3Cross(d, ctx->fwd.v, e);
+        normalize_vector(d);
+        ang = -sinfApprox(vec3Dot(t, d)) * 57.29578f;
+        if (fabsfAsm(ang) > s->unk24 * dt) {
+            f32 lim = s->unk24 * dt;
+            if (ang < 0.0f) {
+                lim = -lim;
+            }
+            ang = lim;
+        }
+        quatFromAxisAngle(q, ctx->fwd.v, ang);
+        rotateVec3ByQuat(q, ctx->up.v, e);
+        ctx->up = *(struct UnkVec3f *)e;
+    }
+    if (ground <= ctx->pos.v[1]) {
+    send:
+        msg.kind = 6;
+        msg.unk00 = 0xFFFF;
+        msg.unk02 = 0xFFFF;
+        slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
+    } else if (grid->cells[3][1] == 0 && s->unkF0 != 0xFFFF) {
+        struct UnkType4Npc **o = (struct UnkType4Npc **)getNpcContextByIndex(s->unkF0)->unk0C;
+        if (o != NULL) {
+            lvl = 3.0f - (*o)->unk48;
+            if (lvl > 0.0f) {
+                msg5.unk00 = 0xFFFF;
+                msg5.unk02 = 0xFFFF;
+                msg5.unk04 = 0;
+                msg5.unk06 = lvl * 66.666664f;
+                msg5.unk08 = 0;
+                slotDispatcherIter(s->unkF0, 5, (UNIDENTIFIED_TYPE *)&msg5);
+            }
+        }
+        goto send;
+    }
+}
+#endif
 
 void clearObjectField112(struct UnkType1Actor *arg0) {
     arg0->unk112 = 0;
 }
 
-struct UnkType1Src {
-    u8 pad00[0x10];
-    u8 unk10[0xC];
-    s32 unk1C;
-    struct UnkType1Vec3 *unk20;
-    f32 unk24;
-    s32 unk28;
-    f32 *unk2C;
-};
-
-struct UnkType1Anim {
-    s32 unk00;
-    struct UnkType1Vec3 *unk04;
-    struct UnkType1Vec3 *unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    struct UnkType1Src *unk24;
-    s32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    f32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    u8 pad4C[4];
-    f32 unk50;
-    u8 pad54[0xC];
-    f32 unk60;
-    f32 unk64;
-    f32 unk68;
-    f32 unk6C;
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
-    u8 pad8C[4];
-    f32 unk90;
-    u8 pad94[4];
-    f32 unk98;
-    f32 unk9C;
-    f32 unkA0;
-    u8 padA4[4];
-    f32 unkA8;
-    u8 padAC[4];
-    f32 unkB0;
-    f32 unkB4;
-    f32 unkB8;
-    f32 unkBC[4];
-    f32 unkCC;
-    struct UnkType1Vec3 unkD0;
-    f32 unkDC;
-    f32 unkE0;
-    u8 padE4[4];
-    f32 unkE8;
-    u8 padEC[8];
-    f32 unkF4;
-    f32 unkF8;
-    u8 unkFC;
-    u8 padFD;
-    u8 unkFE;
-    u8 padFF[5];
-    s32 unk104;
-};
-
 
 s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                      f32 arg6) {
     struct UnkType1Anim *s = (struct UnkType1Anim *)&arg0->sub;
-    struct UnkType1Vec3 *pos;
+    struct UnkVec3f *pos;
 
     arg0->unk112 = 1;
     s->unk24 = arg1;
@@ -1736,14 +2477,14 @@ s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 a
     s->unk14 = 0.0f;
     s->unk10 = 0.0f;
     s->unk0C = 0.0f;
-    s->unk34 = 0.0f;
-    s->unk20 = 0.0f;
-    s->unk18 = 0.0f;
-    s->unk1C = 1.0f;
+    s->unk34 = 0;
+    s->unk18.v[2] = 0.0f;
+    s->unk18.v[0] = 0.0f;
+    s->unk18.v[1] = 1.0f;
     s->unk48 = arg2;
     s->unk50 = arg2;
     s->unk2C = arg2 / arg1->unk24;
-    s->unk104 = 0;
+    s->unk104 = 0.0f;
     s->unk30 = arg3 * s->unk2C;
     s->unkFC = 0;
     s->unkFE = 0;
@@ -1751,11 +2492,11 @@ s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 a
         s->unk30 = 0.0f;
     }
     if (arg1->unk28 != 0) {
-        s->unk40 = *arg1->unk2C;
+        s->unk40 = arg1->unk2C->time;
     } else {
         s->unk40 = 10.0f;
     }
-    s->unk3C = 0.0f;
+    s->unk3C = 0;
     s->unk44 = arg6;
     s->unk38 = 0.0f;
     pos = getNpcContextField8(arg0->unk198);
@@ -1803,14 +2544,14 @@ u8 initActorAsType1WithAnchor(struct UnkType1Actor *arg0, struct UnkType1Src *ar
     s->unk14 = 0.0f;
     s->unk10 = 0.0f;
     s->unk0C = 0.0f;
-    s->unk34 = 0.0f;
-    s->unk20 = 0.0f;
-    s->unk18 = 0.0f;
-    s->unk1C = 1.0f;
+    s->unk34 = 0;
+    s->unk18.v[2] = 0.0f;
+    s->unk18.v[0] = 0.0f;
+    s->unk18.v[1] = 1.0f;
     s->unk48 = arg2;
     s->unk50 = arg2;
     s->unk2C = arg2 / arg1->unk24;
-    s->unk104 = 0;
+    s->unk104 = 0.0f;
     s->unk30 = arg3 * s->unk2C;
     s->unkFC = 0;
     s->unkFE = 0;
@@ -1818,11 +2559,11 @@ u8 initActorAsType1WithAnchor(struct UnkType1Actor *arg0, struct UnkType1Src *ar
         s->unk30 = 0.0f;
     }
     if (arg1->unk28 != 0) {
-        s->unk40 = *arg1->unk2C;
+        s->unk40 = arg1->unk2C->time;
     } else {
         s->unk40 = 10.0f;
     }
-    s->unk3C = 0.0f;
+    s->unk3C = 0;
     s->unk44 = arg6;
     s->unk38 = 0.0f;
     setupActorAnchorTransformType1(s, arg1->unk10, getNpcContextField8(arg0->unk198), &s->unk0C, s->unk30);
@@ -1930,7 +2671,7 @@ s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3
     return 0;
 }
 
-void executeActorType1Effect(struct UnkType1Actor *, f32);
+s32 executeActorType1Effect(struct UnkType1Actor *, f32);
 void executeActorType4Effect(struct UnkType1Actor *, f32);
 
 void dispatchEffectByActorType(struct UnkType1Actor *arg0, f32 arg1) {
@@ -2057,14 +2798,6 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg
 
 u16 findNpcInScaledBoxRegionExcludingPair(void *, u16, f32, u16, u16, s32);
 extern u16 D_main_bss_8013957C;
-
-struct UnkSlotEvent5 {
-    u16 unk00;
-    u16 unk02;
-    u16 unk04;
-    u16 unk06;
-    s32 unk08;
-};
 
 u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {
     struct UnkSlotEvent5 ev5;
