@@ -3788,10 +3788,6 @@ static inline s16 sineLookupInline(u32 a) {
     return -D_main_800A0F58[0x3FF - (a & 0x3FF)];
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", tickAllAudioChannels);
-
-#if 0
-// NON_MATCHING: score 2 - code identical; only the sweep loop's %hi/%lo pair (rom 0x8D800/0x8D804) differs: the target names it D_main_bss_8013D8CC, this emits D_main_8013D880+0x4C (two addend lines in reloc_addrs.txt fix it)
 void tickAllAudioChannels(void) {
     s32 i;
     u32 mp;
@@ -4065,7 +4061,6 @@ void tickAllAudioChannels(void) {
         }
     }
 }
-#endif
 
 extern s32 D_main_bss_8013ACC8;
 extern s32 D_main_bss_8013C448;
