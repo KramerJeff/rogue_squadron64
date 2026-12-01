@@ -85,26 +85,24 @@ struct MenuModeEntry {
 extern struct MenuModeEntry D_menu_overlay_800CD2B0[];
 
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/12CA40", menuOverlayInit);
-
-#if 0
-// NON_MATCHING: score 50 - instruction-for-instruction the same shape except register numbering in the D_menu_overlay_800CD2B0 entry block (base t0/idx v0 in target, a0/v1 here); the D_menu_overlay_800CFF50 relocations are fixed in reloc_addrs.txt
 void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
+    u16 e;
     struct MenuModeEntry *t;
+    struct MenuModeEntry *base;
     u32 flags;
-    u32 idx;
     u32 x;
 
     D_menu_overlay_800CFF50 = arg1;
     D_main_bss_80130B3A = 1;
+    base = D_menu_overlay_800CD2B0; // needed to match: hoisted base gives the t0 table register
     zmemcpy(D_menu_overlay_800CFF60, (u8 *)&gBootConfig, 0x50);
     initNewAndPreviousButtonsPressed();
     do {
         tickMusyXIfActive();
         while (!anyAudioSlotActive()) {
         }
-        t = D_menu_overlay_800CD2B0;
-        t += D_menu_overlay_800CFF50;
+        // needed to match: integer add keeps the offset as the first addu operand
+        t = (struct MenuModeEntry *)(D_menu_overlay_800CFF50 * sizeof(struct MenuModeEntry) + (u32)base);
         gBootConfig.unk10.unk2 = t->u0;
         gBootConfig.unk10.unk4 = t->u2;
         gBootConfig.unk10.unk6 = 0x10;
@@ -120,9 +118,10 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         ((struct BootConfigBytes *)&gBootConfig)->u22 = t->uA;
         gBootConfig.unk1C.unk00 = t->uC;
         ((struct BootConfigView *)&gBootConfig)->u18 = t->u18;
+        e = t->uE; // needed to match: load uE before the 0x400/0x200 stores
         gBootConfig.unk2C.unk10 = 0x400;
         gBootConfig.unk2C.unk12 = 0x200;
-        ((struct BootConfigView *)&gBootConfig)->u24 = t->uE;
+        ((struct BootConfigView *)&gBootConfig)->u24 = e;
         if (arg0->unk23 == 1) {
             gBootConfig.unk2C.unk08 = x << 11;
         }
@@ -241,7 +240,6 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
     zmemcpy((u8 *)&gBootConfig, D_menu_overlay_800CFF60, 0x50);
     D_main_bss_80130B3A = 0;
 }
-#endif
 
 u8 drawRadarIcon(struct GameSettings *arg0, s32 arg1) {
     s32 temp_v0;
