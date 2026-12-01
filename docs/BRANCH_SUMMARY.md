@@ -575,3 +575,11 @@ No workers. Item 1 under "Ready for the next session" above is done.
 - `func_mission_overlay_800FA250` (277) matches after `D_8009EC44` became a normal symbol; 0FAE50 is all C.
 - `hangarInitialize`: 11 -> 4 after seven `MIPS_LO16` lines; still a draft.
 - `try_enable_drafts.py --all` enabled nothing else.
+
+Permuter batch on the same branch: 51 drafts, 600 s each, 6 at a time (about 90 minutes). Skipped: drafts that
+correct an original-game bug, `thread3_video_handle`, `rs_main`, `emitProfilerBarSegment`, and the ones the depth
+hand-off lists as already through two passes. 2 reached 0 and both are committed: `samplePlayerAnimChannel`
+(main/61FC0) and `findModelAnimKeyframeByPhase` (main/832A0). 34 improved without matching, 15 did not move. The
+candidates are in `~/permuter_runs/`; log in `~/rs64_work/permute_20261201.log`. Lowest improved scores (permuter
+scale, for a `--seed` pass): `normalize_vector` 10 (needs the declined sqrt helper), `allocateSynthVoice` 50,
+`updateMenuPerFrame` 735 -> 100, `spawnScaledBootVec4Effect` 110, `loadLevelTextureCache` 120.
