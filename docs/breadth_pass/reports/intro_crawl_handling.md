@@ -105,3 +105,7 @@ a variable assigned on only one path plus a `volatile` pad, which is not usable.
 - Missing prototypes declared locally: `buildPositionAndCallTransformHelper`, `setupCameraMatrices`,
   `updateAnimatedTextureStreaming`, `strlen` (unsigned compare, so `u32`), `walkMeshdef0List`,
   `allocAndSetupModelInstance`.
+
+## Original-bug reproduction (2026-12-01)
+
+`runModelViewerSoundDemo`: **MATCH**. The added `if (m == NULL) return;` is gone: with a craft count of zero the original reads the matrix through NULL (the counts are all non-zero).
