@@ -41,10 +41,6 @@ typedef struct {
 } HalfImg;
 
 // xi/yi count output texels; x/y are the source coordinates, stepped with integer truncation.
-INCLUDE_ASM("asm/nonmatchings/main/7ACF0", downscaleImageHalfResBoxFilter);
-
-#if 0
-// NON_MATCHING: score 1 - the fmt&0x8000 branch must land on the w/h stores, which would read unset w2/h2 (original bug)
 s32 downscaleImageHalfResBoxFilter(HalfImg *img) {
     s32 uw = img->w << 16;
     s32 w = uw >> 16;
@@ -123,19 +119,18 @@ s32 downscaleImageHalfResBoxFilter(HalfImg *img) {
                 out[idx++] = ((u8 *)px)[3];
                 out[idx] = ((u8 *)px)[5];
                 rs_free(buf);
-                /* Original bug: the target also runs these two stores when fmt has bit 0x8000 set
-                 * (the branch at 0x7AEE8 lands on them), with w2 ($fp) and h2 (sp+0x26) never set. */
-                img->w = w2;
-                img->h = h2;
-                return 1;
             }
+            /* Original game bug, kept to match: the target also runs these two stores when fmt has bit 0x8000
+             * set (the branch at 0x7AEE8 lands on them), with w2 ($fp) and h2 (sp+0x26) never set. */
+            img->w = w2;
+            img->h = h2;
             return 1;
         }
     }
     return 0;
 }
-#endif
+
+const u32 rodata_pad_7ACF0[] = { 0xDF4F0090, 0xDF500098 };
 
 INCLUDE_ASM("asm/nonmatchings/main/7ACF0", fake_func_8007A86C);
 
-INCLUDE_RODATA("asm/nonmatchings/main/7ACF0", D_main_8003D4F4);
