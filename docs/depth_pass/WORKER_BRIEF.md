@@ -139,6 +139,14 @@ When it has C for your function, use it as a map only:
   out-of-order string means a `static inline` defined just before the giant (`0E7DD0`: score 83 -> 18).
 - **Integer address arithmetic** (`(T *)(i * 4 + (s32)base)`) when the pointer form puts the base first in the
   `addu`. This is owner-approved, with a comment on the line.
+  gcc puts the pointer operand first in a pointer `+` whatever form you write: `&base[i]`, `i + base`, a local index
+  and byte arithmetic all failed on `menuOverlayInit` (12CA40). The integer `+` keeps the order you write.
+- **Hoist a table base into a local before the loop** (`base = D_table;`) when the target keeps it in a temporary
+  register instead of reloading it. The base, index and entry registers then fell into place (`menuOverlayInit`:
+  score 6 -> 1).
+- **A field copied into a local ahead of unrelated stores** (`e = t->uE;` before two constant stores, used later) can
+  bring back the missing instruction and its `bnel`. Check the instruction count first (`menuOverlayInit`: 318 -> 319,
+  score 50 -> 46 on its own; it is required, since taking it out again gives 29).
 - **Spill slots follow the order pseudos are created.** When two spill slots are swapped, declare the variables in
   the other order (`738F0`: `idx` before `alive`).
 - **Loop-invariant hoisting has a size threshold.** gcc's `loop.c` doubles the outer loop's `insn_count` after it

@@ -588,3 +588,7 @@ Seeded pass on the same branch: the 18 closest drafts from that batch, 2400 s ea
 `hangarVehicleDisplayNpcHandler` (mission_overlay/0C70B0) is committed. `spawnScaledBootVec4Effect` was rejected: its
 candidate reads uninitialised locals. 10 others improved and 6 did not move. Best lead left: `menuOverlayInit`
 (menu_overlay/12CA40), permuter score 735 -> 10; try its candidate's edits by hand against the repo draft.
+
+`menuOverlayInit` (menu_overlay/12CA40, the `menuOverlayInit` lead above) matches. One Opus worker, about five minutes,
+with three edits: a hoisted `u16` copy of `t->uE`, the table base in a local, and the entry address as integer
+arithmetic. Lessons are in the depth worker brief. 105 functions left in asm.
