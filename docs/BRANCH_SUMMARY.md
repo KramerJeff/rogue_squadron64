@@ -583,3 +583,8 @@ hand-off lists as already through two passes. 2 reached 0 and both are committed
 candidates are in `~/permuter_runs/`; log in `~/rs64_work/permute_20261201.log`. Lowest improved scores (permuter
 scale, for a `--seed` pass): `normalize_vector` 10 (needs the declined sqrt helper), `allocateSynthVoice` 50,
 `updateMenuPerFrame` 735 -> 100, `spawnScaledBootVec4Effect` 110, `loadLevelTextureCache` 120.
+
+Seeded pass on the same branch: the 18 closest drafts from that batch, 2400 s each (about two hours). 2 reached 0.
+`hangarVehicleDisplayNpcHandler` (mission_overlay/0C70B0) is committed. `spawnScaledBootVec4Effect` was rejected: its
+candidate reads uninitialised locals. 10 others improved and 6 did not move. Best lead left: `menuOverlayInit`
+(menu_overlay/12CA40), permuter score 735 -> 10; try its candidate's edits by hand against the repo draft.

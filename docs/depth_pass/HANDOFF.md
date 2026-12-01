@@ -87,6 +87,11 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   `setNewAndPreviousButtonsPressed`, `spawnWorldDevastatorVacuumDebris`, `npcSpawnInitTimedEffect`,
   `hangarInitialize`, `composeEffectObjectTransformMatrix`, `playerFalconMainUpdate`, `tickCutsceneObject`,
   `playerAtStUpdate`, `initObjectAnimAndDetail`.
+- After a `--seed` pass, compare the final candidate's function with the repo draft, not only `diff.txt`: the match can
+  need an edit from each pass (`hangarVehicleDisplayNpcHandler`: 2 and 14 with one edit, 0 with both). The same
+  comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
+- The 2026-12-01 seeded pass (2400 s each) did not move `normalize_vector`, `loadLevelTextureCache`, `mainGameLoop`,
+  `allocateSynthVoice`, `sampleTerrainAtNpcPosition` or `updateMenuPerFrame`.
 - `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
   `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in 56F50.c
   and `computeGridTileEdgeAdjacencyMasks` in 42AF0.c, are not picked up.
