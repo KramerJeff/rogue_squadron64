@@ -458,10 +458,6 @@ static inline u16 spawnNpcOfTypeInline(npc_update arg0, void *arg1, u32 arg2, u8
     return temp_s0->unk16;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantA);
-
-#if 0
-// NON_MATCHING: score 3 - extra stores that initialise the msg fields the original leaves unset
 /* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
  * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantA(u16 arg0, f32 *arg1) {
@@ -473,8 +469,6 @@ u16 spawnInheritedNpcVariantA(u16 arg0, f32 *arg1) {
     msg.type = 2;
     msg.unk08 = arg1;
     msg.unk14 = 0;
-    msg.unk0C = 0;
-    msg.unk10 = 0;
     msg.unk04 = NULL;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
     if (ret != 0xFFFF) {
@@ -483,13 +477,9 @@ u16 spawnInheritedNpcVariantA(u16 arg0, f32 *arg1) {
     }
     return ret;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantB);
-
-#if 0
-// NON_MATCHING: score 4 - extra stores that initialise the msg fields the original leaves unset
-/* Original bug: the target never sets msg.unk0C or msg.unk10, but spawnChildNpcWithTransform copies both
+/* Original bug: the target never sets msg.unk0C or msg.unk10 (nor msg.unk08, presumably read only when
+ * unk14 is set), but spawnChildNpcWithTransform copies both
  * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
     struct InheritedSpawnMsg msg;
@@ -500,9 +490,6 @@ u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
     msg.type = 0;
     msg.unk04 = arg1;
     msg.unk14 = 0;
-    msg.unk08 = NULL;
-    msg.unk0C = 0;
-    msg.unk10 = 0;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)arg0].unk00->unk19 + 1);
     if (ret != 0xFFFF) {
         dt = 0.033333335f;
@@ -510,16 +497,11 @@ u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
     }
     return ret;
 }
-#endif
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnInheritedNpcVariantC);
-
-#if 0
-// NON_MATCHING: score 17 - the added check for a failed attach point lookup (3 more insns, two saved registers swap)
 /* Original bug: the target ignores the result of computeNamedAttachPointTransform ($v0 is overwritten at 0x8003FA78).
  * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
- * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). Returning 0xFFFF
- * (no NPC) is a chosen behaviour, not the original one. See docs/breadth_pass/reports/3F160.md. */
+ * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). This version
+ * keeps that behaviour. See docs/breadth_pass/reports/3F160.md. */
 u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     struct InheritedSpawnMsg msg;
     f32 mtx[12];
@@ -529,9 +511,9 @@ u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     u16 ret;
 
     parent = gNpcSlotList[(u16)arg0].unk00;
-    if (computeNamedAttachPointTransform((void *)parent->unk0C, (u8 *)arg1, 0, &attach, mtx, 0, 0) == 0) {
-        return 0xFFFF;
-    }
+    // original game bug, kept to match: the result is ignored. On failure mtx and attach stay unset and are
+    // copied into the spawn message.
+    computeNamedAttachPointTransform((void *)parent->unk0C, (u8 *)arg1, 0, &attach, mtx, 0, 0);
     msg.type = 1;
     msg.parentSlot = arg0;
     msg.unk0C = parent->unk0C;
@@ -550,7 +532,6 @@ u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     }
     return ret;
 }
-#endif
 
 void freeNpcSlotArray(void) {
     rs_free(gNpcSlotList);
