@@ -440,39 +440,39 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
 
 s32 evaluateVoiceModulatorRecord(u8 *, u8 *);
 
-u16 evaluateVoiceModulatorRecordZero(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordZero(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0xC0);
 }
 
-u16 evaluateVoiceModulatorRecordOne(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordOne(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0xD2);
 }
 
-u16 evaluateVoiceModulatorRecordTwo(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordTwo(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0xE4);
 }
 
-u16 evaluateVoiceModulatorRecordThree(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordThree(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0xF6);
 }
 
-u16 evaluateVoiceModulatorRecordFour(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordFour(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x108);
 }
 
-u16 evaluateVoiceModulatorRecordFive(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordFive(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x11A);
 }
 
-u16 evaluateVoiceModulatorRecordSix(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordSix(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x12C);
 }
 
-u16 evaluateVoiceModulatorRecordSeven(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordSeven(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x13E);
 }
 
-u16 evaluateVoiceModulatorRecordEight(u8 *arg0) {
+inline u16 evaluateVoiceModulatorRecordEight(u8 *arg0) {
     return evaluateVoiceModulatorRecord(arg0, arg0 + 0x150);
 }
 
@@ -1086,11 +1086,18 @@ struct UnkVoicePoolEntry {
     s32 unk28;
     u8 pad2C[2];
     u8 unk2E;
-    u8 pad2F[0x21];
+    u8 pad2F[0x15];
+    s32 sweepOff[2];
+    u8 sweepNum[2];
+    u8 pad4E[2];
     u8 unk50;
     u8 pad51[0x13];
     s32 unk64;
-    u8 pad68[0x51];
+    u8 pad68[0x1C];
+    s32 sweepAdd[2];
+    u8 pad8C[0x20];
+    u8 sweepCnt[2];
+    u8 padAE[0xB];
     u8 unkB9;
     u8 padBA[0xC2];
 };
@@ -3257,7 +3264,7 @@ static inline void setChannelByteParamAltInline(u8 arg0, u8 arg1, s32 arg2) {
     }
 }
 
-void refreshVoicePlaybackRate(struct UnkPlaybackVoice *arg0) {
+inline void refreshVoicePlaybackRate(struct UnkPlaybackVoice *arg0) {
     if (arg0->unkA0 != 1) {
         arg0->unk94 = arg0->unk98;
     } else {
@@ -3375,10 +3382,11 @@ struct UnkChannelVoice {
     u16 unk6C;
     u8 unk6E;
     u8 unk6F;
-    u8 pad70[0x24];
+    s32 unk70;
+    u8 pad74[0x20];
     s32 unk94;
     s32 unk98;
-    u8 pad9C[4];
+    s32 unk9C;
     u8 unkA0;
     u8 padA1[0x13];
     u16 unkB4;
@@ -3655,7 +3663,409 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
 }
 #endif
 
+
+struct UnkAudioFader {
+    u8 unk00;
+    u8 unk01[0x27];
+};
+
+extern struct UnkAudioFader D_main_bss_80141B2C[];
+
+struct UnkAudioFaderWord {
+    s32 unk00;
+    u8 pad04[0x24];
+};
+
+extern struct UnkAudioFaderWord D_main_bss_80141B24[];
+
+struct UnkFaderWordB {
+    s32 unk00;
+    u8 pad04[0x24];
+};
+
+extern struct UnkFaderWordB D_main_bss_80141B18[];
+extern struct UnkFaderWordB D_main_bss_80141B1C[];
+extern struct UnkFaderWordB D_main_bss_80141B30[];
+extern struct UnkAudioFaderWord D_main_bss_80141B20[];
+
+extern struct UnkFaderWordB D_main_bss_80141B28[];
+extern struct UnkAudioFader D_main_bss_80141B2D[];
+
+extern u8 D_main_bss_801483C8;
+
+/* tickAllAudioChannels: MusyX's per-frame voice handler (LFOs, vibrato, sweeps, portamento, pitch bend, volume
+   and pan sweeps, then the 32 faders). Field views of the voice pool and the fader table. */
+struct UnkPoolLfoWord {
+    struct {
+        u32 unk0;
+        u8 pad4[8];
+    } e[2];
+    u8 pad18[0x164];
+};
+
+struct UnkPoolLfoHalf {
+    struct {
+        s16 unk0;
+        u8 pad2[0xA];
+    } e[2];
+    u8 pad18[0x164];
+};
+
+struct UnkPoolUWord {
+    u32 unk00;
+    u8 pad04[0x178];
+};
+
+extern struct UnkPoolLfoWord D_main_bss_8013D9E4[]; /* +0x164 */
+extern struct UnkPoolLfoWord D_main_bss_8013D9E8[]; /* +0x168 */
+extern struct UnkPoolLfoHalf D_main_bss_8013D9EC[]; /* +0x16C */
+extern struct UnkPoolUWord D_main_bss_8013D8F4[]; /* +0x74 */
+extern struct UnkPoolUWord D_main_bss_8013D8F8[]; /* +0x78 */
+extern struct UnkPoolWord D_main_bss_8013D8FC[]; /* +0x7C */
+extern struct UnkPoolWord D_main_bss_8013D8C4[]; /* +0x44 */
+extern struct UnkPoolWord D_main_bss_8013D8C8[]; /* +0x48 */
+extern struct UnkPoolUWord D_main_bss_8013D924[]; /* +0xA4 */
+extern struct UnkPoolWord D_main_bss_8013D8BC[]; /* +0x3C */
+extern struct UnkPoolWord D_main_bss_8013D928[]; /* +0xA8 */
+extern struct UnkPoolWord D_main_bss_8013D8B8[]; /* +0x38 */
+extern struct UnkPoolHalf D_main_bss_8013D934[]; /* +0xB4 */
+extern struct UnkPoolByte D_main_bss_8013D8EE[]; /* +0x6E */
+extern struct UnkPoolByte D_main_bss_8013D8EF[]; /* +0x6F */
+extern struct UnkPoolByte D_main_bss_8013D900[]; /* +0x80 */
+extern struct UnkPoolByte D_main_bss_8013D901[]; /* +0x81 */
+extern struct UnkPoolWord D_main_bss_8013D930[]; /* +0xB0 */
+extern struct UnkPoolWord D_main_bss_8013D90C[]; /* +0x8C */
+extern struct UnkPoolWord D_main_bss_8013D910[]; /* +0x90 */
+extern struct UnkPoolWord D_main_bss_8013D8B0[]; /* +0x30 */
+extern struct UnkPoolByte D_main_bss_8013D93A[]; /* +0xBA */
+extern struct UnkPoolByte D_main_bss_8013D8AF[]; /* +0x2F */
+extern u8 D_main_bss_80141AD8[];
+extern struct UnkFaderWordB D_main_bss_80141B34[];
+extern struct UnkFaderWordB D_main_bss_80141B38[];
+extern struct UnkFaderWordB D_main_bss_80141B3C[];
+extern s32 D_main_bss_8013B03C;
+extern s32 D_main_bss_8013C454;
+
+void tickAudioChannel(struct UnkChannelVoice *);
+void musyxTriggerVoiceAttack(s32);
+void musyxStopVoice(s32);
+void noopHandler_80092388(s32);
+void musyxSetVoicePitchBend(s32, u16);
+void setVoiceModulationParams(s32, s32, s32, s32, s32);
+u16 scaleByPitchTableA(u16, u8);
+u16 scaleByPitchTableB(u16, u8);
+void computeNoteRatePairFromTableA(u16, u32 *, u32 *, u16);
+void computeNoteRatePairFromTableB(u16, u32 *, u32 *, u16);
+
+/* The portamento glide between the previous and the current pitch. */
+static inline u32 portamentoPitchInline(struct UnkChannelVoice *sv) {
+    u32 p;
+    u32 r;
+
+    if ((sv->unk24 & 0x800) && (u32)sv->unk94 < (u32)sv->unk98) {
+        p = ((u32)sv->unk94 << 8) / ((u32)sv->unk98 >> 8);
+        sv->unk94 += D_main_bss_8013ACC8;
+        r = p * ((u32)sv->unk70 >> 16) + (0x10000 - p) * ((u32)sv->unk9C >> 16);
+    } else {
+        r = sv->unk70;
+    }
+    return r;
+}
+
+/* MusyX's sndSin: a quarter-wave table, 0x1000 steps per period. */
+static inline s16 sineLookupInline(u32 a) {
+    u32 x = a & 0xFFF;
+
+    if (x < 0x400) {
+        return D_main_800A0F58[x];
+    }
+    if (x < 0x800) {
+        return D_main_800A0F58[0x3FF - (a & 0x3FF)];
+    }
+    if (x < 0xC00) {
+        return -D_main_800A0F58[a & 0x3FF];
+    }
+    return -D_main_800A0F58[0x3FF - (a & 0x3FF)];
+}
+
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAllAudioChannels);
+
+#if 0
+// NON_MATCHING: score 2 - code identical; only the sweep loop's %hi/%lo pair (rom 0x8D800/0x8D804) differs: the target names it D_main_bss_8013D8CC, this emits D_main_8013D880+0x4C (two addend lines in reloc_addrs.txt fix it)
+void tickAllAudioChannels(void) {
+    s32 i;
+    u32 mp;
+    u32 mv;
+    s32 j;
+    struct UnkChannelVoice *sv;
+    u32 pitch;
+    s32 bend;
+    s32 t;
+    u32 lo;
+    u32 hi;
+    u32 base;
+    s32 v;
+    s32 frac;
+    s32 vib;
+    u32 m;
+    s32 vol;
+    s32 pan;
+    s32 span;
+    s32 fx;
+    u8 midi;
+    u32 flags;
+    u8 idx;
+
+    for (i = 0; i < D_main_bss_80141AD0; i++) {
+        sv = (struct UnkChannelVoice *)&D_main_8013D880[i]; // a long-lived giv (s5); the short &D_main_8013D880[i] uses stay s1 + fp
+        if (D_main_8013D880[i].unk00 != 0) {
+            tickAudioChannel(sv);
+        }
+        if (D_main_bss_8013D939_b[i].unk00 != 0) {
+            continue;
+        }
+        for (j = 0; j < 2; j++) {
+            if (D_main_bss_8013D9E8[i].e[j].unk0 != 0) {
+                D_main_bss_8013D9E4[i].e[j].unk0 += D_main_bss_8013ACC8;
+                D_main_bss_8013D9EC[i].e[j].unk0 = sineLookupInline(
+                    ((D_main_bss_8013D9E4[i].e[j].unk0 % D_main_bss_8013D9E8[i].e[j].unk0) << 4) /
+                    (D_main_bss_8013D9E8[i].e[j].unk0 >> 8));
+            }
+        }
+        if (D_main_bss_8013D8A4[i].unk00 & 0x2000) {
+            D_main_bss_8013D8F4[i].unk00 += D_main_bss_8013ACC8;
+            D_main_bss_8013D8FC[i].unk00 = sineLookupInline(
+                ((D_main_bss_8013D8F4[i].unk00 % D_main_bss_8013D8F8[i].unk00) << 4) / (D_main_bss_8013D8F8[i].unk00 >> 8));
+        }
+        // through the pool symbol itself: cse anchors the four field addresses on D_main_8013D880+0x4C
+        for (j = 0; j < 2; j++) {
+            if (D_main_8013D880[i].sweepNum[j] != 0) {
+                if (--D_main_8013D880[i].sweepCnt[j] == 0) {
+                    D_main_8013D880[i].sweepCnt[j] = D_main_8013D880[i].sweepNum[j];
+                    D_main_8013D880[i].sweepOff[j] = 0;
+                } else {
+                    D_main_8013D880[i].sweepOff[j] += D_main_8013D880[i].sweepAdd[j];
+                }
+            }
+        }
+        if (D_main_bss_8013D8CE[i].unk00 != 0xFF && evaluateVoiceModulatorRecordSix((u8 *)&D_main_8013D880[i]) > 0x1F80) {
+            D_main_bss_8013D8A4[i].unk00 |= 0x4000000;
+        } else {
+            D_main_bss_8013D8A4[i].unk00 &= ~0x4000000;
+        }
+        // nested ifs: with && the two flag tests are folded into one andi 0x1010
+        flags = D_main_bss_8013D8A4[i].unk00;
+        if (!(flags & 0x1000)) {
+            if (!(flags & 0x10)) {
+                if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
+                    if (evaluateVoiceModulatorRecordSeven((u8 *)&D_main_8013D880[i]) <= 0x1F80) {
+                        D_main_bss_8013D8A4[i].unk00 &= ~0x800;
+                        setChannelByteParamAltInline(D_main_bss_8013D8CE[i].unk00, D_main_bss_8013D8CF[i].unk00, 0);
+                    } else {
+                        if (!(D_main_bss_8013D8A4[i].unk00 & 0x800)) {
+                            refreshVoicePlaybackRate((struct UnkPlaybackVoice *)&D_main_8013D880[i]);
+                        }
+                        D_main_bss_8013D8A4[i].unk00 |= 0x800;
+                    }
+                }
+            }
+        }
+        flags = D_main_bss_8013D8A4[i].unk00;
+        if (flags & 0x20) {
+            D_main_bss_8013D8A4[i].unk00 = (flags & ~0x20) | 0x10;
+            musyxTriggerVoiceAttack(i);
+            D_main_bss_8013B03C++;
+        }
+        flags = D_main_bss_8013D8A4[i].unk00;
+        if (flags & 0x80) {
+            if (!(flags & 0x4000000)) {
+                D_main_bss_8013D8A4[i].unk00 = flags & ~0x90;
+                musyxStopVoice(i);
+                D_main_bss_8013C454++;
+            }
+        }
+        flags = D_main_bss_8013D8A4[i].unk00;
+        if (flags & 0x40000) {
+            D_main_bss_8013D8A4[i].unk00 = flags & ~0x40000;
+            noopHandler_80092388(i);
+        }
+        if (D_main_bss_8013D8A8[i].unk00 != 0) {
+            D_main_bss_8013D8A8[i].unk00 -= D_main_bss_8013D8AC[i].unk00 * D_main_bss_8013ACC8;
+        }
+        if (D_main_bss_8013D8A4[i].unk00 & 0x8000) {
+            D_main_bss_8013D8B8[i].unk00 = D_main_bss_8013D928[i].unk00 - (D_main_bss_8013D924[i].unk00 >> 8) * D_main_bss_8013D8BC[i].unk00;
+            if (D_main_bss_8013D8B8[i].unk00 < 0) {
+                D_main_bss_8013D8B8[i].unk00 = 0;
+            }
+            if ((u32)D_main_bss_8013D8B8[i].unk00 > 0x7F0000) {
+                D_main_bss_8013D8B8[i].unk00 = 0x7F0000;
+            }
+            D_main_bss_8013D924[i].unk00 -= D_main_bss_8013ACC8;
+            if (D_main_bss_8013D924[i].unk00 == 0) {
+                D_main_bss_8013D8A4[i].unk00 &= ~0x8000;
+                D_main_bss_8013D8B8[i].unk00 = D_main_bss_8013D928[i].unk00;
+            }
+        }
+        pitch = portamentoPitchInline(sv);
+        if (D_main_bss_8013D8A4[i].unk00 & 0x20010) {
+            if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
+                bend = D_main_bss_8013D934[i].unk00 = evaluateVoiceModulatorRecordThree((u8 *)&D_main_8013D880[i]);
+            } else {
+                goto noBend; // bend = 0x2000 is not threaded past the test below as in the target
+            }
+        } else {
+            bend = D_main_bss_8013D934[i].unk00;
+        }
+        if (bend != 0x2000) {
+            bend -= 0x2000;
+            if (bend < 0) {
+                bend = -bend * D_main_bss_8013D8EE[i].unk00;
+                frac = bend & 0x7F;
+                computeNoteRatePairFromTableB(bend >> 7, &lo, &hi, pitch >> 16);
+                pitch = lo - (((lo - hi) * frac) >> 7);
+            } else {
+                bend = bend * D_main_bss_8013D8EF[i].unk00;
+                frac = bend & 0x7F;
+                computeNoteRatePairFromTableA(bend >> 7, &lo, &hi, pitch >> 16);
+                pitch = lo + (((hi - lo) * frac) >> 7);
+            }
+            if ((s32)pitch < 0) {
+                pitch = 0;
+            } else if (pitch > 0xFFFF) {
+                pitch = 0xFFFF0000;
+            } else {
+                pitch <<= 16;
+            }
+        }
+    noBend:
+        if (D_main_bss_8013D8A4[i].unk00 & 0x2000) {
+            base = pitch >> 16;
+            if (D_main_bss_8013D8FC[i].unk00 < 0) {
+                v = scaleByPitchTableB(base, D_main_bss_8013D900[i].unk00);
+                if (D_main_bss_8013D901[i].unk00 != 0) {
+                    v -= ((v - scaleFixedPointByRatioB(v)) * D_main_bss_8013D901[i].unk00) / 100;
+                }
+                vib = (D_main_bss_8013D8FC[i].unk00 * (s32)(base - v)) >> 12;
+            } else {
+                v = scaleByPitchTableA(base, D_main_bss_8013D900[i].unk00);
+                if (D_main_bss_8013D901[i].unk00 != 0) {
+                    v += ((scaleFixedPointByRatioA(v) - v) * D_main_bss_8013D901[i].unk00) / 100;
+                }
+                vib = (D_main_bss_8013D8FC[i].unk00 * (s32)(v - base)) >> 12;
+            }
+            if ((D_main_bss_8013D8A4[i].unk00 & 0x4000) && D_main_bss_8013D8CE[i].unk00 != 0xFF) {
+                m = evaluateVoiceModulatorRecordFive((u8 *)&D_main_8013D880[i]) >> 7;
+            } else {
+                m = 0x40;
+            }
+            t = (pitch >> 16) + (vib >> 6) * m;
+            if (t > 0x7FFF) {
+                pitch = 0x7FFF0000;
+            } else if (t >= 0) {
+                pitch += (vib << 10) * m;
+            } else {
+                pitch = 0;
+            }
+        }
+        pitch += D_main_bss_8013D8C4[i].unk00 + D_main_bss_8013D8C8[i].unk00;
+        if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
+            // the modulator values go through their own locals: the target masks them before the other operand
+            mp = evaluateVoiceModulatorRecordFour((u8 *)&D_main_8013D880[i]);
+            pitch = ((pitch >> 16) * mp) >> 13;
+        } else {
+            pitch >>= 16;
+        }
+        musyxSetVoicePitchBend(i, pitch);
+        if (D_main_bss_8013D8A4[i].unk00 & 0x10000) {
+            D_main_bss_8013D8B0[i].unk00 = D_main_bss_8013D910[i].unk00 - ((u32)D_main_bss_8013D930[i].unk00 >> 8) * D_main_bss_8013D90C[i].unk00;
+            if (D_main_bss_8013D8B0[i].unk00 < 0) {
+                D_main_bss_8013D8B0[i].unk00 = 0;
+            }
+            if (D_main_bss_8013D8B0[i].unk00 > 0x7F0000) {
+                D_main_bss_8013D8B0[i].unk00 = 0x7F0000;
+            }
+            D_main_bss_8013D930[i].unk00 -= D_main_bss_8013ACC8;
+            if (D_main_bss_8013D930[i].unk00 <= 0) {
+                D_main_bss_8013D8A4[i].unk00 &= ~0x10000;
+                D_main_bss_8013D8B0[i].unk00 = D_main_bss_8013D910[i].unk00;
+            }
+        }
+        idx = D_main_bss_8013D93A[i].unk00;
+        vol = D_main_bss_8013D8B0[i].unk00;
+        vol = (vol >> 7) * (s16)(D_main_bss_80141B30[idx].unk00 >> 16);
+        vol = (vol >> 7) * (s16)(D_main_bss_80141B18[idx].unk00 >> 16);
+        pan = D_main_bss_8013D8B8[i].unk00;
+        midi = D_main_bss_8013D8CE[i].unk00;
+        vol = (vol >> 7) * (s16)(D_main_bss_80141B18[D_main_bss_8013D8D0[i].unk00 ? 22 : 21].unk00 >> 16);
+        if (D_main_bss_8013D8AF[i].unk00 != 0xFF) {
+            vol = (vol >> 7) * D_main_bss_80141AD8[D_main_bss_8013D8AF[i].unk00];
+        }
+        if (midi != 0xFF) {
+            mv = evaluateVoiceModulatorRecordZero((u8 *)&D_main_8013D880[i]);
+            vol = (vol >> 7) * (mv >> 7);
+            if (pan != 0x800000) {
+                pan += ((evaluateVoiceModulatorRecordOne((u8 *)&D_main_8013D880[i]) >> 7) - 0x40) << 16;
+                pan = (pan < 0) ? 0 : (pan > 0x7F0000) ? 0x7F0000 : pan;
+            }
+            span = evaluateVoiceModulatorRecordTwo((u8 *)sv) << 9;
+            if (span > 0x7F0000) {
+                span = 0x7F0000;
+            }
+        } else {
+            span = 0;
+        }
+        if (D_main_bss_801483C8 != 0) {
+            pan = 0x400000;
+            span = 0;
+        }
+        if (midi != 0xFF) {
+            fx = ((evaluateVoiceModulatorRecordEight((u8 *)sv) >> 7) * vol) >> 7;
+            if (fx > 0x7F0000) {
+                fx = 0x7F0000;
+            }
+        } else {
+            fx = 0;
+        }
+        D_main_bss_8013D93E[i].unk00 = vol >> 8;
+        setVoiceModulationParams(i, vol, pan, span, fx);
+    }
+    for (i = 0; i < 0x20; i++) {
+        if (D_main_bss_80141B24[i].unk00 != 0) {
+            D_main_bss_80141B18[i].unk00 = D_main_bss_80141B1C[i].unk00 - (D_main_bss_80141B24[i].unk00 >> 8) * D_main_bss_80141B20[i].unk00;
+            if (D_main_bss_80141B18[i].unk00 < 0) {
+                D_main_bss_80141B18[i].unk00 = 0;
+            }
+            D_main_bss_80141B24[i].unk00 -= D_main_bss_8013ACC8;
+            if (D_main_bss_80141B24[i].unk00 <= 0) {
+                D_main_bss_80141B24[i].unk00 = 0;
+                D_main_bss_80141B18[i].unk00 = D_main_bss_80141B1C[i].unk00;
+                switch (D_main_bss_80141B2D[i].unk00) {
+                    case 1:
+                        tickSongSequence(D_main_bss_80141B28[i].unk00);
+                        break;
+                    case 2:
+                        stopSongByHandle(D_main_bss_80141B28[i].unk00);
+                        break;
+                    case 3:
+                        setSongParamPairCmd(D_main_bss_80141B28[i].unk00, 0, 0);
+                        break;
+                }
+            }
+        }
+        if (D_main_bss_80141B3C[i].unk00 != 0) {
+            D_main_bss_80141B30[i].unk00 = D_main_bss_80141B34[i].unk00 - (D_main_bss_80141B3C[i].unk00 >> 8) * D_main_bss_80141B38[i].unk00;
+            if (D_main_bss_80141B30[i].unk00 < 0) {
+                D_main_bss_80141B30[i].unk00 = 0;
+            }
+            D_main_bss_80141B3C[i].unk00 -= D_main_bss_8013ACC8;
+            if (D_main_bss_80141B3C[i].unk00 <= 0) {
+                D_main_bss_80141B3C[i].unk00 = 0;
+                D_main_bss_80141B30[i].unk00 = D_main_bss_80141B34[i].unk00;
+            }
+        }
+    }
+}
+#endif
 
 extern s32 D_main_bss_8013ACC8;
 extern s32 D_main_bss_8013C448;
@@ -3758,38 +4168,10 @@ void setMusyXChannelSlotByte(s32 arg0, s32 arg1) {
     D_main_bss_80148C58[arg0 & 0xF] = arg1;
 }
 
-extern u8 D_main_bss_801483C8;
-
 void setMusyXVoiceTickGate(u8 arg0) {
     D_main_bss_801483C8 = arg0;
 }
 
-struct UnkAudioFader {
-    u8 unk00;
-    u8 unk01[0x27];
-};
-
-extern struct UnkAudioFader D_main_bss_80141B2C[];
-
-struct UnkAudioFaderWord {
-    s32 unk00;
-    u8 pad04[0x24];
-};
-
-extern struct UnkAudioFaderWord D_main_bss_80141B24[];
-
-struct UnkFaderWordB {
-    s32 unk00;
-    u8 pad04[0x24];
-};
-
-extern struct UnkFaderWordB D_main_bss_80141B18[];
-extern struct UnkFaderWordB D_main_bss_80141B1C[];
-extern struct UnkFaderWordB D_main_bss_80141B30[];
-extern struct UnkAudioFaderWord D_main_bss_80141B20[];
-
-extern struct UnkFaderWordB D_main_bss_80141B28[];
-extern struct UnkAudioFader D_main_bss_80141B2D[];
 
 /* Ramp A of one fader (the counterpart of setFaderRampEntry). Passing &time keeps it in a stack slot. */
 static inline void setFaderRampA(u32 idx, u8 vol, u32 *time, u16 dur) {
@@ -4000,8 +4382,8 @@ extern struct UnkPoolWord D_main_bss_8013D8C8[];
 extern struct UnkPoolByte D_main_bss_8013D8CC[];
 extern struct UnkPoolByte D_main_bss_8013D8CD[];
 extern struct UnkPoolByte D_main_bss_8013D93A[];
-extern struct UnkPoolWord D_main_bss_8013D9E8[];
-extern struct UnkPoolHalf D_main_bss_8013D9EC[];
+extern struct UnkPoolLfoWord D_main_bss_8013D9E8[];
+extern struct UnkPoolLfoHalf D_main_bss_8013D9EC[];
 extern struct UnkPoolWord D_main_bss_8013D9F4[];
 extern struct UnkPoolHalf D_main_bss_8013D9F8[];
 extern struct UnkPoolWord D_main_bss_8013D914[];
@@ -4036,8 +4418,8 @@ void resetMusyXEngineState(s32 arg0) {
         D_main_bss_8013D8CD[i].unk00 = 0;
         D_main_bss_8013D939[i].unk000 = 0;
         D_main_bss_8013D93A[i].unk00 = 0x17;
-        D_main_bss_8013D9E8[i].unk00 = 0;
-        D_main_bss_8013D9EC[i].unk00 = 0;
+        D_main_bss_8013D9E8[i].e[0].unk0 = 0;
+        D_main_bss_8013D9EC[i].e[0].unk0 = 0;
         D_main_bss_8013D9F4[i].unk00 = 0;
         D_main_bss_8013D9F8[i].unk00 = 0;
         D_main_bss_8013D914[i].unk00 = 0x1F4;
