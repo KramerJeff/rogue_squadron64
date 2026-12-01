@@ -78,6 +78,15 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   `spawnDistanceScaledDebrisBurst`, `extrapolateNpcPositionForCurrentMode`, `distanceAndDopplerNpcHelper`,
   `soundMacroOpGosubRandomLoop`, `isAudioFaderRampActive`, `soundMacroPlayRandomKeyNote`, `loadJfifAsset`,
   `spawnAtAtFootstepDustBurst` (improved, far from zero).
+- A score-0 candidate that `check_func.py` still scores above 0 may only be missing rodata. Read the `PROBLEM:` lines:
+  an `extern` constant whose word belongs to the function's own rodata has to become a literal
+  (`findModelAnimKeyframeByPhase`: permuter 0, check 2, match with `4096.0f`).
+- The 2026-12-01 batch (600 s each) did not move these at all; skip them too unless the draft has changed since:
+  `convertMat3x4ToQuat`, `transformVec3ToNpcLocalWithScale`, `emitGridCellTileStripDiagonal`,
+  `destroyEffectObjectAndAssets`, `dispatchOverlaySetupByParentAssetName`, `setupWalkerSpriteTileQuad`,
+  `setNewAndPreviousButtonsPressed`, `spawnWorldDevastatorVacuumDebris`, `npcSpawnInitTimedEffect`,
+  `hangarInitialize`, `composeEffectObjectTransformMatrix`, `playerFalconMainUpdate`, `tickCutsceneObject`,
+  `playerAtStUpdate`, `initObjectAnimAndDetail`.
 - `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
   `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in 56F50.c
   and `computeGridTileEdgeAdjacencyMasks` in 42AF0.c, are not picked up.
