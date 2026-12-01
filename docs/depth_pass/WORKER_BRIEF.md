@@ -75,7 +75,7 @@ function with a score under about 100 is a useful result; an abandoned half-tran
 
 ## Giants (over 800 instructions)
 
-Since 2026-11-30, 25 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+Since 2026-11-30, 31 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
 This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
 `0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
 
@@ -142,7 +142,30 @@ When it has C for your function, use it as a map only:
 - **Loop-invariant hoisting has a size threshold.** gcc's `loop.c` doubles the outer loop's `insn_count` after it
   sees a candidate that an inner loop already moved. One extra RTL insn in an inner loop can therefore stop or allow
   a constant being hoisted. Read the `-dL` dump. In `1381D0`, `(s16)rand()` made the inner loop 59 insns instead of
-  58, which kept `75` in the loop as the target does.
+  58, which kept `75` in the loop as the target does. Loading bytes into `u8` locals before multiplying adds RTL
+  insns without changing the code, which also moves the threshold (`jfif_handling`).
+- **A constant or base pointer held in one register for the whole function** (an `li t1, 0x3FF` or
+  `addiu aN, s8, off` in the entry block, used by every repeated block) is a named local set at the top
+  (`9CED0`: about 35 instructions each).
+- **Global-alloc priorities can tie exactly**, and then the lower pseudo number wins. Swapping the operands of one
+  expression (`(row >> vs) * w1 + (col >> hs)`) lengthens a live range by one insn and breaks the tie
+  (`jfif_handling`: 122 -> 88).
+- **`do { } while (0)` around a block** raises its references by one loop-depth weight before global allocation.
+  Use it when two long-lived pseudos have each other's saved registers (`11B970` `menuSubtype02Handler`).
+- **A jump table that starts at case 0** needs explicit `case 0: case 1: break;` even when those cases do nothing;
+  otherwise gcc bases the table at the lowest case (`0AEFF0`: 224 -> 116).
+- **`sltu` instead of `slt` on a loop counter** that biv elimination turned into a pointer compare: declare the
+  counter `u32` (`0AEFF0`).
+- **A set-before-branch that is one instruction short**: jump2 merged an if/else-if chain of constant assignments.
+  Put the call in each arm instead of assigning a variable; cross-jumping merges the calls back (`11B970`
+  `eliteRoguesMenuHandler`).
+- **A scan starting on a byte known to be non-zero** is `for (i = start; buf[i]; i++)`: the first test is dropped
+  and the loop keeps its own copy of the address. `do`/`while` gets the sharing wrong (`0C0390`).
+- **`x + (c ? 0.0f : K)`** loads `x` before the branch with one add after it (`0C0390`).
+- **A call argument set too late**: passing an equivalent expression (`mesh->mtx` instead of `m`) can move its
+  `move` into the branch delay slot (`0C0390`, found by the permuter).
+- **Check float literals by their hex.** `57.295776f` (0x42652EE0) and `57.29578f` are different constants
+  (`0AEFF0`).
 - **A block-local base pointer** (`struct T *base = gTable; p = &base[idx];`) loads the base before the index, where
   `&gTable[idx]` does the reverse (`0FCA20`).
 - **A replacement for an `__asm__` barrier**: an extra reference that raises a pseudo's allocation priority, such as
@@ -166,17 +189,23 @@ When it has C for your function, use it as a map only:
   `rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff`, and leave a draft. The orchestrator adds them, re-splits and
   enables the draft (`65540`: 39 lines, `1381D0`: 17 lines, then exact matches). The same goes for a target that
   names `sym+0x14` as its own label (`D_main_bss_801375EC` instead of `D_main_bss_801375D8 + 0x14`). A symbol size
-  in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead (`47220`).
+  in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead (`47220`). `11B970`'s
+  `menuSubtype02Handler` needed 9 `MIPS_LO16` lines.
+- **A `D_*` label inside your function** (`alabel` in the target `.s`; `check_func.py` reports it MISSING and splits
+  the function there): something elsewhere computes that address. Scan the ROM for `lui`/`addiu` or `lui`/`lw`
+  pairs that produce it. In `0F3E90` it was padding words in another file's `fake_func`. Score your draft with a
+  wrapper that merges the label back, and report the address. The orchestrator ignores it with
+  `// ignore:true segment:<overlay>` in `ignored_symbols.txt`.
 - **A caller masks a return value** (`andi 0xFF` after the call) that the definition returns as `s32`: the original
   caller saw a `u8` return. Use a commented `(u8)` cast at the call.
 - **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
   the original callers saw a different prototype. Use a commented local declaration in your file and report it.
   Do not change the definition; that broke `5D220`.
 
-**Housekeeping.** Never run Python on the Windows side. In wave 7, two of four workers still slipped. Keep every
-scratch file in your own `~/rs64_work/<dir>/`: the session scratchpad is shared by all workers, and they overwrite
-each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or permuter runs you
-started. Three were left running in wave 6.
+**Housekeeping.** Never run Python on the Windows side; in waves 7 to 10, one or two workers per wave still
+slipped. Keep every scratch file in your own `~/rs64_work/<dir>/`: the session scratchpad is shared by all workers,
+and they overwrite each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or
+permuter runs you started. Three were left running in wave 6.
 
 ## Register allocation
 

@@ -473,3 +473,36 @@ Queued for a quiet window (shared headers; each is used by one `.c` file today b
 
 Gate after `79f947a`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth waves 9 and 10: giants (2026-11-30)
+
+Wave 9 was stopped after its four workers at the owner's request (usage limit); wave 10 ran after usage reset, with
+wave 9's last worker counted as one of its four slots.
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | giant `eliteRoguesMenuHandler` (822, from an old m2c draft in `docs/save_data`); 35 `INCLUDE_RODATA` lines gone | `2eba9c3` |
+| `mission_overlay/0F3E90.c` | giant `executeActorType1Effect` (858, the fork's `executeActorType1EffectS`); giant `executeActorType4Effect` (1079) after an ignored stray label | `1117312`, `8716faf` |
+| `mission_overlay/0AEFF0.c` | `tickCinematicObjectStateMachine` (514); **draft** giant `tickCutsceneObject` (810, score 4: one float default scheduled two slots early) | `62923c0` |
+| `mission_overlay/0C0390.c` | giant `runPauseMenuStateMachine` (1401, from m2c, three permuter runs) | `51f0d09` |
+| `main/9CED0.c` | giant `decodeAndFillVoiceBlock` (946, the GSM frame unpacker; 2.7.2); file all C | `cc9ab06` |
+| `menu_overlay/11B970.c` | giant `menuSubtype02Handler` (966) after 9 `reloc_addrs.txt` lines | `86da2f2`, `8716faf` |
+| `menu_overlay/jfif_handling.c` | **draft** giant `buildDebrisMeshFromCells` (923, score 88: register allocation only) | `1f0ac26` |
+
+Orchestrator fixes: `D_mission_overlay_800F93B0` ignored in the mission overlay (padding words of `lv_4.c`'s
+`fake_func` read as `lui`/`addiu` and put a label inside `executeActorType4Effect`); 9 `MIPS_LO16` lines for
+`gConcertHallDisplayIndex`. Both drafts matched unchanged after the re-split.
+
+New lessons are in the depth worker brief ("Giants") and the hand-off (stray labels, batching drafts, pacing).
+
+Still open: `D_mission_overlay_80109F24` is sized 0x58 but `runPauseMenuStateMachine` reads +0x70..+0x78 (local
+`PauseLight` view); `decodeAndFillVoiceBlock` is declared `void` in `main/9BB60.c` but returns `s32` 0 (unused). The
+wave 8 header queue (`hud.h`, `3F160.h`, `spawnEffectNpcWithRampedScaleExt`) is unchanged.
+
+20 giants are left, 3 of them drafts (`composeEffectObjectTransformMatrix` 2, `tickCutsceneObject` 4,
+`buildDebrisMeshFromCells` 88). The rest are mostly the largest: the `08510` renderer (2.7.2 `-O3`), the `84830`
+audio tickers, `menuControllerInput` (3645), the hangar pair, `updatePlayerCraftPhysics`, `handleHUD`,
+`initVideoSubsystem`, `loadTextureTile`, `parseImageFile`, `stepObjectOrientationTowardTarget`.
+
+Gate after `8716faf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
