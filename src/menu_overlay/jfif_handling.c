@@ -997,7 +997,305 @@ void allocCellGeometryBuffer(JfifState *s) {
     }
 }
 
+// Colour-convert the decoded component planes into one output tile (4/8-bit grey, RGBA5551 or RGB888),
+// decoding more MCU rows first when the tile reaches past the decoded band.
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", buildDebrisMeshFromCells);
+
+#if 0
+// NON_MATCHING: score 88 - insns and frame match; regalloc: averaging address temps (q0 t1 not a0) push dx to t0 not t1, generic cb/cr a2/t1 not t0/v1, generic hs/vs andi order swapped
+s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
+    s16 n;
+    s16 i;
+    u8 *rl;
+    u8 *gl;
+    u8 *bl;
+    s32 w0;
+    s32 w1;
+    u32 x;
+    u16 row;
+    u16 col;
+    u8 hs;
+    u8 vs;
+    u16 sx;
+    u16 sy;
+    u16 y;
+    s16 dx;
+    s16 dy;
+    u32 cb;
+    u32 cr;
+    s32 p;
+    u16 flags;
+    u32 mode;
+    u8 r, g, b;
+
+    if (*(s32 *)&s->unk7E8 == *(s32 *)&s->width) {
+        return 0;
+    }
+    if (s->unk7EE < s->unk7EA + s->outH) {
+        n = s->unk7EE - s->unk7EA;
+        if (n > 0) {
+            for (i = 0; i < s->ncomps; i++) {
+                zmemcpy(s->comp[i].buf, (u8 *)s->comp[i].buf + s->comp[i].width * s->outH, n * s->comp[i].width);
+            }
+            s->unk7EC = n;
+        } else {
+            s->unk7EC = 0;
+        }
+        while (s->unk7EE < s->unk7EA + s->outH) {
+            rebuildDebrisCellGeometry(s);
+            s->unk7EE += s->mcuRows;
+        }
+    }
+    rl = gl = bl = NULL;
+    if (s->mode == 2) {
+        flags = s->flags;
+        rl = s->range54;
+        if (flags & 1) {
+            rl += s->adjust[0];
+        }
+        gl = s->range54;
+        if (flags & 2) {
+            gl += s->adjust[1];
+        }
+        bl = s->range54;
+        if (flags & 4) {
+            bl += s->adjust[2];
+        }
+    } else if (s->mode == 3) {
+        flags = s->flags;
+        rl = s->range50;
+        if (flags & 1) {
+            rl += s->adjust[0];
+        }
+        gl = s->range50;
+        if (flags & 2) {
+            gl += s->adjust[1];
+        }
+        bl = s->range50;
+        if (flags & 4) {
+            bl += s->adjust[2];
+        }
+    }
+    mode = s->mode;
+    w0 = s->comp[0].width;
+    x = 0;
+    if (mode == 4 || mode == 5) {
+        if (mode == 4) {
+            for (row = 0; row < s->heightAlign; row++) {
+                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                    y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                    if (col & 1) {
+                        dst[x++] |= y & 0xF0;
+                    } else {
+                        dst[x] = y >> 4;
+                    }
+                }
+            }
+        } else {
+            for (row = 0; row < s->heightAlign; row++) {
+                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                    dst[x++] = ((u8 *)s->comp[0].buf)[col + row * w0];
+                }
+            }
+        }
+    } else {
+        hs = s->maxH - s->comp[1].h;
+        vs = s->maxV - s->comp[1].v;
+        w1 = s->comp[1].width;
+        if (mode == 2 && (s->flags & 8)) {
+            if (s->flags & 0x80) {
+                for (row = 0; row < s->heightAlign; row++) {
+                    for (col = 0; col < s->widthAlign; col++) {
+                        sy = (row * s->height) / s->scaleDivH;
+                        sx = s->unk7E8 + (col * s->width) / s->scaleDivW;
+                        y = ((u8 *)s->comp[0].buf)[sx + sy * w0];
+                        {
+                            u32 cb2 = ((u8 *)s->comp[1].buf)[(sx >> hs) + (sy >> vs) * w1];
+                            u32 cr2 = ((u8 *)s->comp[2].buf)[(sx >> hs) + (sy >> vs) * w1];
+                            r = rl[y + s->buf7D8[cr2]];
+                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
+                            b = bl[y + s->buf7DC[cb2]];
+                        }
+                        ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
+                    }
+                }
+            } else {
+                for (row = 0; row < s->heightAlign; row++) {
+                    for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                        y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                        {
+                            u32 cb2 = ((u8 *)s->comp[1].buf)[(col >> hs) + (row >> vs) * w1];
+                            u32 cr2 = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
+                            r = rl[y + s->buf7D8[cr2]];
+                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
+                            b = bl[y + s->buf7DC[cb2]];
+                        }
+                        ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
+                    }
+                }
+            }
+        } else if (mode == 2 && (s->flags & 0x10)) {
+            if (s->flags & 0x80) {
+                for (row = 0; row < s->heightAlign; row++) {
+                    if (row != 0 && row != s->heightAlign - 1) {
+                        dy = (row & 1) ? 1 : -1;
+                    } else {
+                        dy = 0;
+                    }
+                    for (col = 0; col < s->widthAlign; col++) {
+                        sy = (row * s->height) / s->scaleDivH;
+                        sx = s->unk7E8 + (col * s->width) / s->scaleDivW;
+                        p = (sx >> hs) + (sy >> vs) * w1;
+                        y = ((u8 *)s->comp[0].buf)[sx + sy * w0];
+                        dx = 0;
+                        if (sx != 0 && sx != s->widthAlign - 1) {
+                            dx = (sx & 1) ? 1 : -1;
+                        }
+                        {
+                            u32 cb2, cr2;
+                            u8 *cbp;
+                            u8 *crp;
+                            u8 *b0, *b1, *b2, *q0, *q1, *q2;
+                            cbp = s->comp[1].buf;
+                            crp = s->comp[2].buf;
+                            b0 = cbp + p;
+                            q0 = crp + p;
+                            p += dx;
+                            b1 = cbp + p;
+                            q1 = crp + p;
+                            p += dy * w1;
+                            b2 = cbp + p;
+                            q2 = crp + p;
+                            {
+                                u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
+                                cb2 = v0 * 10;
+                                cr2 = w0_ * 10;
+                                cb2 += v1 * 3;
+                                cr2 += w1_ * 3;
+                                cb2 += v2 * 3;
+                                cr2 += w2_ * 3;
+                            }
+                            cb2 >>= 4;
+                            cr2 >>= 4;
+                            r = rl[y + s->buf7D8[cr2]];
+                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
+                            b = bl[y + s->buf7DC[cb2]];
+                        }
+                        ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
+                    }
+                }
+            } else {
+                for (row = 0; row < s->heightAlign; row++) {
+                    if (row != 0 && row != s->heightAlign - 1) {
+                        dy = (row & 1) ? 1 : -1;
+                    } else {
+                        dy = 0;
+                    }
+                    for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                        y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                        p = (col >> hs) + (row >> vs) * w1;
+                        if (col != 0 && col != s->widthAlign - 1) {
+                            dx = (col & 1) ? 1 : -1;
+                        } else {
+                            dx = 0;
+                        }
+                        {
+                            u32 cb2, cr2;
+                            u8 *cbp;
+                            u8 *crp;
+                            u8 *b0, *b1, *b2, *q0, *q1, *q2;
+                            cbp = s->comp[1].buf;
+                            crp = s->comp[2].buf;
+                            b0 = cbp + p;
+                            q0 = crp + p;
+                            p += dx;
+                            b1 = cbp + p;
+                            q1 = crp + p;
+                            p += dy * w1;
+                            b2 = cbp + p;
+                            q2 = crp + p;
+                            {
+                                u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
+                                cb2 = v0 * 10;
+                                cr2 = w0_ * 10;
+                                cb2 += v1 * 3;
+                                cr2 += w1_ * 3;
+                                cb2 += v2 * 3;
+                                cr2 += w2_ * 3;
+                            }
+                            cb2 >>= 4;
+                            cr2 >>= 4;
+                            r = rl[y + s->buf7D8[cr2]];
+                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
+                            b = bl[y + s->buf7DC[cb2]];
+                        }
+                        ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
+                    }
+                }
+            }
+        } else {
+            for (row = 0; row < s->heightAlign; row++) {
+                if (row != 0 && row != s->heightAlign - 1) {
+                    dy = (row & 1) ? 1 : -1;
+                } else {
+                    dy = 0;
+                }
+                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                    y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                    if ((s->flags & 0x18) == 8) {
+                        // operand order here only moves the hs/vs zero-extensions in the preheader; it breaks a
+                        // global-alloc priority tie so hs lands in s7 and the 0x10 row products in s6
+                        cb = ((u8 *)s->comp[1].buf)[(row >> vs) * w1 + (col >> hs)];
+                        cr = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
+                    } else {
+                        p = (col >> hs) + (row >> vs) * w1;
+                        if (col != 0 && col != s->widthAlign - 1) {
+                            dx = (col & 1) ? 1 : -1;
+                        } else {
+                            dx = 0;
+                        }
+                        {
+                            u8 *cbp;
+                            u8 *crp;
+                            u8 *b0, *b1, *b2, *q0, *q1, *q2;
+                            cbp = s->comp[1].buf;
+                            crp = s->comp[2].buf;
+                            b0 = cbp + p;
+                            q0 = crp + p;
+                            p += dx;
+                            b1 = cbp + p;
+                            q1 = crp + p;
+                            p += dy * w1;
+                            b2 = cbp + p;
+                            q2 = crp + p;
+                            {
+                                u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
+                                cr = v0 * 10;
+                                cr += v1 * 3;
+                                cr += v2 * 3;
+                                cb = cr >> 4;
+                                cr = w0_ * 10;
+                                cr += w1_ * 3;
+                                cr += w2_ * 3;
+                                cr >>= 4;
+                            }
+                        }
+                    }
+                    dst[x++] = rl[y + s->buf7D8[cr]];
+                    dst[x++] = gl[y + ((s->buf7E4[cb] + s->buf7E0[cr]) >> 16)];
+                    dst[x++] = bl[y + s->buf7DC[cb]];
+                }
+            }
+        }
+    }
+    s->unk7E8 += s->outW;
+    if (s->unk7E8 == s->width) {
+        s->unk7E8 = 0;
+        s->unk7EA += s->outH;
+    }
+    return 1;
+}
+#endif
 
 void cloneCellBufferWithAlloc(JfifState *s) {
     s32 size = 0x580;
