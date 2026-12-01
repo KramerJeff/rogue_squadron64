@@ -15,7 +15,11 @@
 #include "main/08510.h"
 #include "main/1D000.h"
 #include "main/3F160.h"
+#include "main/544B0.h"
+#include "main/562A0.h"
+#include "main/5A750.h"
 #include "main/67690.h"
+#include "main/6B8B0.h"
 #include "main/6E500.h"
 #include "main/84830.h"
 #include "mission_overlay/0BF800.h"
@@ -284,21 +288,59 @@ struct PauseMenuEntry {
     /* 0x4 */ s16 arg;
 }; // size = 0x6
 
+/*
+ * A pause-menu text element (hud.h's struct ui_element, 0x30 bytes). The menu code links them through 0x00 as the
+ * forward link and 0x04 as the back link, the reverse of hud.h's prev/next names, so this view names them by use.
+ */
+struct PauseMenuElem {
+    /* 0x00 */ struct PauseMenuElem *next;
+    /* 0x04 */ struct PauseMenuElem *prev;
+    /* 0x08 */ u16 count;
+    /* 0x0A */ u16 unk0A;
+    /* 0x0C */ u16 *texIds;
+    /* 0x10 */ struct xy_offset *xy;
+    /* 0x14 */ u32 flags;
+    /* 0x18 */ f32 xpos;
+    /* 0x1C */ f32 ypos;
+    /* 0x20 */ f32 zpos;
+    /* 0x24 */ f32 xscale;
+    /* 0x28 */ f32 yscale;
+    /* 0x2C */ struct rgba rgba;
+}; // size = 0x30
+
+/* The rotating medal model shown on the pause screen (HUD + 0x250). */
+struct PauseMedalObj {
+    /* 0x00 */ u8 pad00[0xC];
+    /* 0x0C */ struct meshdef0_inner mesh;
+};
+
+/* HUD + 0x254 points at this model's pointer; +0x10 is its light. */
+struct PauseMedalModel {
+    /* 0x00 */ u8 pad00[0x10];
+    /* 0x10 */ void *light;
+};
+
 struct PauseScreenHud {
-    /* 0x000 */ u8 pad000[0x234];
+    /* 0x000 */ u8 pad000[0x38];
+    /* 0x038 */ u16 barTexId; // hud_texture_ids[0x1C]
+    /* 0x03A */ u8 pad03A[0x234 - 0x3A];
     /* 0x234 */ s32 player;
-    /* 0x238 */ u8 pad238[0x20];
+    /* 0x238 */ u8 pad238[0x250 - 0x238];
+    /* 0x250 */ struct PauseMedalObj *medal;
+    /* 0x254 */ struct PauseMedalModel **medalModel;
     /* 0x258 */ u8 dimState;
     /* 0x25C */ f32 dimFade;
     /* 0x260 */ f32 dimPhase;
-    /* 0x264 */ u8 pad264[0x7BC - 0x264];
+    /* 0x264 */ struct PauseMenuElem menu_elements[16];
+    /* 0x564 */ u16 menu_texture_ids[0x12C];
     /* 0x7BC */ u16 savedBFA8[4];
     /* 0x7C4 */ u8 objectiveSpeechIdx;
     /* 0x7C5 */ u8 objectiveSpoken;
-    /* 0x7C6 */ u8 pad7C6[0xC78 - 0x7C6];
+    /* 0x7C6 */ struct xy_offset menu_xy[0x12C];
+    /* 0xC76 */ u8 padC76[2];
     struct {
-        /* 0xC78 */ void *next_meshdef0_pointer;
-        /* 0xC7C */ void *prev_meshdef0_pointer;
+        /* 0xC78 */ struct meshdef0_inner *next_meshdef0_pointer;
+        /* 0xC7C */ struct meshdef0_inner *prev_meshdef0_pointer;
         /* 0xC80 */ void *unknown_meshdef0_pointer0;
         /* 0xC84 */ void *unknown_meshdef0_pointer1;
         /* 0xC88 */ struct meshdef1 *meshdef1_pointer;
@@ -688,7 +730,454 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", runPauseMenuStateMachine);
+/* Render context handed to handleHUD and on to the pause menu. */
+struct PauseRenderTarget {
+    /* 0x00 */ u8 pad00[4];
+    /* 0x04 */ void *unk04;
+    /* 0x08 */ struct PauseMenuElem *uiHead;
+    /* 0x0C */ u8 pad0C[8];
+    /* 0x14 */ s32 height;
+    /* 0x18 */ u8 pad18[0xC];
+    /* 0x24 */ f32 depth;
+};
+
+struct PauseRenderCtx {
+    /* 0x00 */ struct PauseRenderTarget *ui;
+    /* 0x04 */ u8 pad04[8];
+    /* 0x0C */ struct meshdef0_inner **meshList;
+    /* 0x10 */ struct meshdef0_inner **overlayList;
+};
+
+struct PauseCamera {
+    /* 0x00 */ u8 pad00[0x28];
+    /* 0x28 */ Mat4x3 mtx;
+};
+
+struct PauseLight {
+    /* 0x00 */ u8 pad00[0x70];
+    /* 0x70 */ Vec3f dir;
+};
+
+extern struct {
+    void *unk0;
+    struct PauseCamera *cam;
+} D_main_bss_80138D18;
+extern struct PauseLight D_mission_overlay_80109F24;
+extern u16 D_main_bss_80139014;
+extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
+extern u8 D_main_bss_80130B16; // gMissionState.hiddenObjectiveFlags
+// Defined in main/61FC0.c; no header declares it yet.
+void measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
+int sprintf(char *, const char *, ...);
+
+void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
+    char buf[80];
+    Mat4x3 frame;
+    Vec3f rot;
+    s32 tmp = 0;
+    s32 sel;
+    s32 maxw;
+    s32 lineH = 0;
+    s32 barW = 0;
+    s32 onOffW = 0;
+    s32 top = 0;
+    struct PauseMenuEntry *menu;
+    struct PauseMenuElem *elem;
+    s32 n;
+    s32 y;
+    u16 *ids;
+    s32 k;
+    s32 col;
+    s32 wrap = 27; // a variable, not a literal: the target compares against 27 rematerialised in t8
+    u16 fl;
+
+    if (D_main_bss_80138838 != 0) {
+        return;
+    }
+    if (D_main_bss_80130B62 == 0) {
+        pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFE) | 0x4000;
+    } else {
+        pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFF) | 0x4001;
+    }
+    if (s->current_menu != 0) {
+        if (s->current_menu != 1) {
+            if (s->current_menu == 2) {
+                menu = pauseMenuAudioSettings;
+            } else {
+                menu = pauseMenuAbortLevel;
+            }
+        } else {
+            menu = pauseMenuGameSettings;
+        }
+    } else {
+        menu = pauseMenuMissionObjectives;
+    }
+    y = 0;
+    maxw = 0;
+    sel = 0;
+    n = 0;
+    for (; menu->flags != 0xFFFF; n++, menu++) {
+        elem = &s->menu_elements[n];
+        if (n != 0) {
+            elem->prev = &s->menu_elements[n - 1];
+        } else {
+            elem->prev = NULL;
+        }
+        elem->next = &s->menu_elements[n + 1];
+        elem->count = elem->unk0A = 1;
+        elem->texIds = (n == 0) ? s->menu_texture_ids : elem->prev->texIds + elem->prev->count;
+        elem->xy = (n == 0) ? s->menu_xy : elem->prev->xy + elem->prev->count;
+        elem->flags = 0x32;
+        elem->zpos = ctx->ui->depth;
+        elem->rgba.r = 0xE1;
+        elem->yscale = 1.0f;
+        elem->xscale = 1.0f;
+        elem->rgba.g = 0xAF;
+        elem->rgba.b = 0;
+        elem->rgba.a = 0xFF;
+        if (lineH == 0) {
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
+            lineH = elem->xy[elem->count - 1].y;
+        }
+        if (onOffW == 0) {
+            sprintf(buf, "%sA", getGameOrFrontText(0x2C));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            onOffW = elem->xy[elem->count - 1].x;
+            sprintf(buf, "%sA", getGameOrFrontText(0x2D));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            if (onOffW < elem->xy[elem->count - 1].x) {
+                onOffW = elem->xy[elem->count - 1].x;
+            }
+        }
+        if (barW == 0) {
+            barW = 100;
+        }
+        if (menu->flags & 0x4000) {
+            elem->rgba.r = 0xA0;
+            elem->rgba.g = 0x7D;
+            elem->rgba.b = 0;
+        }
+        if (menu->flags & 0x8000) {
+            elem->rgba.r = 0xFF;
+            elem->rgba.g = 0xFF;
+            elem->rgba.b = 0xFF;
+        }
+        if (menu->flags & 1) {
+            if (s->current_entry == sel) {
+                // One block-local temporary per channel: the call must come before the byte load, and a shared
+                // temporary allocates the sum the other way round.
+                {
+                    f32 w = sinf(2.0f * (s->text_highlight_timer * 3.1415927f)) * 40.0f;
+                    elem->rgba.r = elem->rgba.r + w;
+                }
+                {
+                    f32 w = sinf(2.0f * (s->text_highlight_timer * 3.1415927f)) * 40.0f;
+                    elem->rgba.g = elem->rgba.g + w;
+                }
+            }
+            sel++;
+        }
+        fl = menu->flags;
+        if (fl & 0x10) {
+            if (missionObjectiveTextIds[gCurrentLevel][menu->action] == 0 ||
+                ((D_main_bss_80130B16 >> menu->action) & 1)) {
+                n--;
+                continue;
+            }
+            if (s->objectiveSpoken == menu->action) {
+                elem->rgba.r = cosf(2.0f * (s->text_highlight_timer * 3.1415927f)) * 30.0f + 160.0f;
+                elem->rgba.g = cosf(2.0f * (s->text_highlight_timer * 3.1415927f)) * 30.0f + 125.0f;
+            }
+            sprintf(buf, "# %s", getGameOrFrontText(missionObjectiveTextIds[gCurrentLevel][menu->action]));
+            k = 2;
+            for (col = 0; buf[k] != '\0'; k++, col++) {
+                if (col > wrap) {
+                    for (col = k; col > 0; col--) {
+                        if (buf[col] == ' ') {
+                            // Starting the scan at the space (known non-zero) lets cse drop the loop's
+                            // first test; the duplicated test also keeps its buf address out of s3.
+                            for (tmp = col; buf[tmp] != '\0'; tmp++) {
+                            }
+                            while (col < tmp) {
+                                buf[tmp + 3] = buf[tmp];
+                                tmp--;
+                            }
+                            buf[col++] = '\n';
+                            buf[col++] = ' ';
+                            buf[col++] = ' ';
+                            buf[col] = ' ';
+                            k += 3;
+                            col = k - col;
+                            break;
+                        }
+                    }
+                }
+            }
+            buf[k++] = 'A';
+            buf[k++] = '\n';
+            buf[k] = 'A';
+            buf[k + 1] = '\0';
+            if ((D_main_bss_80130B15 >> menu->action) & 1) {
+                buf[0] = '$';
+                elem->rgba.r = 0x46;
+                elem->rgba.g = 0xE1;
+                elem->rgba.b = 0x46;
+            }
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            elem->ypos = y;
+            elem->count -= 2;
+            for (k = 0; k <= elem->count; k++) {
+                if (maxw < elem->xy[k].x) {
+                    maxw = elem->xy[k].x;
+                }
+            }
+            top = y + elem->xy[elem->count + 1].y;
+            y += lineH / 3;
+        } else if (fl & 0x1000) {
+            n--;
+            y += menu->action * lineH / 2;
+            continue;
+        } else if (fl & 0xE) {
+            if (fl & 4) {
+                tmp = gGameSettings.unlockAndSettingsFlags[s->player] & (1 << menu->arg);
+            } else if (fl & 8) {
+                tmp = gGameSettings.unlockAndSettingsFlags[1] & (1 << menu->arg);
+            } else if (fl & 2) {
+                tmp = D_mission_overlay_8010CA1C & (1 << menu->arg);
+            } else {
+                tmp = 1;
+            }
+            if (menu->flags & 0x100) {
+                tmp = !tmp;
+            }
+            if ((menu->flags & 8) && menu->arg == 4 && gGameSettings.speechVolume == 0) {
+                tmp = 0;
+            }
+            sprintf(buf, "%s  A", getGameOrFrontText(menu->action));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            if (maxw < elem->xy[elem->count - 1].x + onOffW) {
+                maxw = elem->xy[elem->count - 1].x + onOffW;
+            }
+            sprintf(buf, "%s\n%sAAA", getGameOrFrontText(menu->action), getGameOrFrontText(tmp ? 0x2C : 0x2D));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            elem->ypos = y;
+            elem->count -= 2;
+        } else if (fl & 0x400) {
+            sprintf(buf, "%sAA\nA%sAA", getGameOrFrontText(0x36), getGameOrFrontText(0x37));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            elem->ypos = y;
+            elem->count -= 2;
+            y -= elem->xy[elem->count + 1].y;
+        } else if (fl & 0x800) {
+            sprintf(buf, "O\nAA");
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            *elem->texIds = s->barTexId;
+            elem->ypos = y;
+            if (menu->arg == 0) {
+                if (menu->action == 0) {
+                    tmp = gGameSettings.musicVolume;
+                } else if (menu->action == 1) {
+                    tmp = gGameSettings.soundFxVolume;
+                } else {
+                    tmp = gGameSettings.speechVolume;
+                }
+                elem->rgba.a = 0xFF;
+                elem->xscale = barW * 0.0625f / 127.0f * tmp;
+                if (elem->xscale < 0.01f) {
+                    elem->xscale = 1.0f;
+                    elem->rgba.a = 0;
+                }
+                elem->xpos = -barW / 2;
+                elem->yscale = 0.8f;
+                elem->flags |= 1;
+                elem->ypos += 1.0f;
+                y -= elem->xy[elem->count - 1].y;
+            } else {
+                elem->yscale = 1.0f;
+                elem->rgba.b = 0;
+                elem->rgba.g = 0;
+                elem->rgba.r = 0;
+                elem->rgba.a = 0x7F;
+                elem->xscale = (barW + 2.0f) * 0.0625f;
+                elem->xpos = -(barW + 2) / 2;
+                elem->flags |= 1;
+            }
+            elem->count -= 2;
+        } else {
+            sprintf(buf, "%sA\nA", getGameOrFrontText(menu->action));
+            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            elem->count -= 2;
+            if (menu->action == 0x31) {
+                elem->xpos = -(getBootConfigField12() * 50) / 320;
+            } else if (menu->action == 0x32) {
+                elem->xpos = getBootConfigField12() * 50 / 320 - elem->xy[elem->count].x;
+            } else {
+                elem->xpos = -elem->xy[elem->count].x / 2;
+            }
+            elem->ypos = y;
+        }
+        y += elem->xy[elem->count + 1].y;
+    }
+    if (s->current_menu == 0 && top == 0) {
+        top = s->menu_elements[1].ypos;
+    }
+    if (top > 0) {
+        y -= top;
+        tmp = (ctx->ui->height / 2 - top) / 2 + ctx->ui->height / 10;
+        if (tmp < 16) {
+            tmp = 16;
+        }
+        tmp -= ctx->ui->height / 2;
+    }
+    if (s->current_menu != 0) {
+        if (s->current_menu != 1) {
+            if (s->current_menu == 2) {
+                menu = pauseMenuAudioSettings;
+            } else {
+                menu = pauseMenuAbortLevel;
+            }
+        } else {
+            menu = pauseMenuGameSettings;
+        }
+    } else {
+        menu = pauseMenuMissionObjectives;
+    }
+    for (n = 0; menu->flags != 0xFFFF; n++, menu++) {
+        elem = &s->menu_elements[n];
+        if (menu->flags & 0x1000) {
+            n--;
+            continue;
+        }
+        if (menu->flags & 0x10) {
+            if (missionObjectiveTextIds[gCurrentLevel][menu->action] == 0 ||
+                ((gMissionState.hiddenObjectiveFlags >> menu->action) & 1)) {
+                n--;
+                continue;
+            }
+            elem->xpos = -maxw / 2;
+        } else if (menu->flags & 0xE) {
+            elem->count--;
+            for (k = 0; k < elem->count; k++) {
+                if (elem->xy[0].y < elem->xy[k].y) {
+                    break;
+                }
+            }
+            for (; k < elem->count; k++) {
+                elem->xy[k].x = maxw - (elem->xy[elem->count].x - elem->xy[k].x);
+                elem->xy[k].y = elem->xy[0].y;
+            }
+            elem->xpos = -maxw / 2;
+        } else if (menu->flags & 0x400) {
+            for (k = 0; k < elem->count; k++) {
+                if (elem->xy[0].y < elem->xy[k].y) {
+                    break;
+                }
+            }
+            ids = elem->texIds;
+            ids[k] = 0xFFFF;
+            ids[k - 1] = 0xFFFF;
+            ids[k - 2] = 0xFFFF;
+            elem->xpos = -barW / 2 - elem->xy[k - 1].x;
+            tmp = elem->xy[k - 1].x + barW;
+            for (; k < elem->count; k++) {
+                elem->xy[k].x += tmp;
+                elem->xy[k].y = elem->xy[0].y;
+            }
+        }
+        if (top > 0) {
+            if (elem->ypos < top) {
+                elem->ypos = tmp + elem->ypos;
+            } else {
+                elem->ypos = ((ctx->ui->height / 2 - y) / 2 - top) + elem->ypos;
+            }
+        } else {
+            elem->ypos += -y / 2;
+        }
+    }
+    if (n > 0 && s->dimState == 3) {
+        if ((s->menu_elements[n - 1].next = ctx->ui->uiHead) != NULL) {
+            s->menu_elements[n - 1].next->prev = &s->menu_elements[n - 1];
+        }
+        s->menu_elements[0].prev = NULL;
+        ctx->ui->uiHead = s->menu_elements;
+    }
+    {
+        f32 f1;
+        f32 f2;
+        f32 s1;
+        f32 s2;
+        f32 s3;
+        f32 s4;
+        f32 (*m)[3];
+        struct meshdef0_inner *mesh;
+
+        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18.cam->mtx);
+        frame[0][0] += frame[1][0];
+        frame[0][1] += frame[1][1];
+        frame[0][2] += frame[1][2];
+        mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18.cam->mtx, 0x30);
+        addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
+                      s->mini_meshdef0.mtx[2][2]);
+        f1 = 2.0f * s->dimFade;
+        if (f1 > 1.0f) {
+            f1 = 1.0f;
+        }
+        s->face.vertex_colors.a = f1 * 128.0f;
+        s->mini_meshdef0.next_meshdef0_pointer = *ctx->meshList;
+        if (s->mini_meshdef0.next_meshdef0_pointer != NULL) {
+            s->mini_meshdef0.next_meshdef0_pointer->prev_meshdef0_pointer =
+                (struct meshdef0 *)&s->mini_meshdef0;
+        }
+        s->mini_meshdef0.prev_meshdef0_pointer = NULL;
+        *ctx->meshList = (struct meshdef0_inner *)&s->mini_meshdef0;
+        f1 = (1.0f - (cosf(s->dimFade * 3.1415927f) + 1.0f) * 0.5f) * 0.18f;
+        f2 = (1.0f - (cosf(s->dimFade * 3.1415927f) + 1.0f) * 0.5f) * 360.0f;
+        if (f1 > 0.01f) {
+            // needed to match: through a temporary, the light's lui lands in sinf's delay slot, not bc1f's
+            {
+                f32 t = sinf(s->dimPhase);
+                D_mission_overlay_80109F24.dir[0] = t;
+            }
+            n = 0; // n doubles as the flip flag (the target keeps it in n's register, s6)
+            D_mission_overlay_80109F24.dir[1] = cosf(s->dimPhase);
+            D_mission_overlay_80109F24.dir[2] = 0.0f;
+            normalize_vector(D_mission_overlay_80109F24.dir);
+            if (f2 > 90.0f && f2 < 270.0f) {
+                n = 1;
+            }
+            // Both sines of each pair are taken before the products (separate temporaries match the registers).
+            s1 = sinf(s->medal_timer * 30.0f / 39.0f);
+            s2 = sinf(s->medal_timer * 30.0f / 67.0f);
+            rot[0] = (s1 * 2.5f + s2 * 1.2f) * 0.8f;
+            s3 = sinf(s->medal_timer * 30.0f / 47.0f);
+            s4 = sinf(s->medal_timer * 30.0f / 53.0f);
+            rot[1] = f2 + (s3 * 2.5f + s4 * 1.1f) * 0.8f;
+            rot[2] = 0.0f;
+            m = s->medal->mesh.mtx;
+            mesh = &s->medal->mesh;
+            initVec4TripletFromArgs(m, f1, f1, f1);
+            composeRotationMatrixSlot0(m, rot[0]);
+            // needed to match: mesh->mtx (not m) loads a0 before the conditional, as the target does
+            composeRotationMatrixSlot1(mesh->mtx, rot[1] + (n ? 0.0f : 180.0f));
+            addVec3At0x24(mesh->mtx, 0.0f, 0.0f, 1.0f);
+            if ((s->medal->mesh.next_meshdef0_pointer = (struct meshdef0 *)*ctx->overlayList) != NULL) {
+                s->medal->mesh.next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)&s->medal->mesh;
+            }
+            *ctx->overlayList = &s->medal->mesh;
+            s->medal->mesh.prev_meshdef0_pointer = NULL;
+            if (s->medalModel != NULL) {
+                (*s->medalModel)->light = &D_mission_overlay_80109F24;
+                rot[0] = cosf(s->medal_timer * 30.0f * 1.1f * 3.1415927f / 180.0f) * 0.1f;
+                rot[1] = sinf(s->medal_timer * 30.0f * 1.3f * 3.1415927f / 180.0f) * 0.1f;
+                rot[2] = sinf(s->medal_timer * 30.0f * 3.1415927f / 180.0f) * 0.1f - 0.0f; // target subtracts 0.0f
+                trackResourceListWithMappingTables((struct OverlayMeshModel *)*s->medalModel,
+                                                   (f32 *)s->medal->mesh.mtx, rot);
+            }
+            ctx->ui->unk04 = NULL;
+        }
+    }
+}
 
 void spawnHudNpc(void) {
     s32 var_a0;
@@ -763,4 +1252,8 @@ s32 probeNumberedAssetFilename(char *arg0, char *arg1, s32 arg2) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C0390", fake_func_800C41AC);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0C0390", D_mission_overlay_800A6724);
+// Garbage words in the .rodata alignment padding after runPauseMenuStateMachine's last literal (1.3f).
+__asm__(".section .rodata\n"
+        ".word 0xA3C20000\n"
+        ".word 0x93C20000\n"
+        ".section .text\n");
