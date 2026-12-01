@@ -185,3 +185,71 @@ When enabling it no INCLUDE_RODATA line has to go: the function's rodata is insi
 
 Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics, fake_func), OBJECT MATCH.
 Nothing needed outside this file.
+
+## Depth pass (giants wave): updatePlayerCraftPhysics
+
+### updatePlayerCraftPhysics (1733): new draft, score 1 = instructions identical, blocked on one relocation
+No fork lead (INCLUDE_ASM there too). First full draft 614 (13 insns short), then 437 -> 225 -> 96 -> 64 -> 1.
+The only remaining diff is the `lw $v0, 0xB50($v0)` at rom 0xB37F0: its `lui` (0xB37EC) sits in a `bc1fl` delay
+slot, so spimdisasm left the `%lo` unpaired (the same problem integrateCraftVelocityAndCollide had). With the draft
+enabled, `check_func.py` shows nothing else, no PROBLEM lines, and every other function still matches. To finish:
+add to `reloc_addrs.txt`
+
+    rom:0xB37EC reloc:MIPS_HI16 symbol:D_main_bss_80130B50
+    rom:0xB37F0 reloc:MIPS_LO16 symbol:D_main_bss_80130B50
+
+re-split, then enable the draft (remove the INCLUDE_ASM line and the `#if 0` / comment / `#endif`; no INCLUDE_RODATA
+line has to go, the rodata and the 9-entry jump table are inside the `.s`).
+
+Structure (the function is the player craft's per-frame flight model): shield timer decay; stick x/y with dead zones
+(the y branch subtracts `unk0CC[23]`, the x dead zone, an original bug kept as is); squared response unless craft 3/4;
+`decayWeaponCooldownTimer` and `advancePitchTowardTarget` inlined (a `static inline` copy of the latter, which works on
+currentHealth/maxHealth); dispatch on the 0x08/0x10/0x20/0x40 player flags; roll/yaw/pitch rate accumulation; the bank
+angle (`-asin(side . up) * 180 / pi`, computed twice); auto-level and D_mission_overlay_801096B9 logic;
+`computeCraftSelectTurnFromInput`, `tickCutsceneObject`, `integrateCraftVelocityAndCollide`,
+`stepObjectOrientationTowardTarget` and its crash/scrape handling (inlined isShieldActiveInline and
+scheduleSceneFormatMessageTimedInline 7/4/5/6); bank auto-centering; `floatModulo` wraps; pitch limit; the 9-entry jump
+table (craft 3/4 rebuild the matrix from yaw/pitch, the others multiply by an euler delta); velocity, then the shared
+`updateCraftScaledMatrix` inline.
+
+Helpers added outside the `#if 0` (unused while it is off): `struct CraftFrame` (posX..unk030 as pos/fwd/up/vel,
+`arg0 + 4` is held in s6 from the prologue), local externs for D_main_bss_80137CE4/80138838/80130B88 and prototypes for
+func_mission_overlay_800AA6D0 and tickCutsceneObject, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
+`playCraftSound3DInline`.
+
+What decided it, in order of points:
+- **fabsf is fabsfAsm everywhere** (437 from 589): every `abs.s` stays where the source puts it and is recomputed
+  after each branch.
+- **Bank vectors are function-level arrays, their addresses in block-local pointers** (`{ f32 *pr = right, *pu = up,
+  *pf = fwd; ... }` around each bank computation): 456 -> 225. The target keeps the three addresses in s0-s2 across the
+  calls; caller arrays passed straight to an inline, or arrays local to an inline, give `addiu aN, sp` at every use
+  (inline parameters that are frame addresses are substituted) and, as inline locals, free their slot so the scale
+  matrix lands at sp+0x98 instead of sp+0xD8.
+- **Frame hole**: the target frame has 0x60 unused bytes between the inlined scale matrix (sp+0xD8) and the
+  address-taken pitch/yaw/roll/level/hit (sp+0x168, placed by purge_addressof after everything else). A function-level
+  pad is allocated before the inline's slot, so the pad is a braced block with an unused `f32 unused[0x18]` after the
+  `updateCraftScaledMatrix(arg0)` call (commented). 225 -> 97 with the rotY spill now right (sp+0x178).
+- `damp = fabsfAsm(rotX) * dt; damp *= ...;` as two statements: damp then conflicts with bank, which spills rotY as in
+  the target.
+- The zero that the shield block compares against is a separate register copied into damp (`mtc1 zero,$f6` ...
+  `mov.s $f30,$f6`): an initializer `f32 target = 0.0f;` creates that zero first, then `damp = 0.0f` is CSE'd to a copy.
+- Scale block as duplicated arms `if (rotX < 0) { if (inverted) {X} } else if (!inverted) {X}` (crossjumped later):
+  with a `goto` into one shared arm, the rotX<0 && !inverted path is not jump-threaded past the second `inverted` test.
+- Stick blocks read `D_mission_overlay_8010BDD8[i][k]` each time (no `x` local): pseudo order gives x f2 / deadzone f4.
+- Separate variables where the target has separate registers: `t = sx * k11` recomputed before `rotX -= t * k19 * k11`,
+  `x` for the rotY increment, `t = -bank * k26; t *= dt;`, a ternary for the 801096B9 pitch command, chain
+  `rotY = rotX = rotZ = 0.0f` (rotX copy before the rotY spill store).
+- `&((struct UnkPlayerMtx *)&gPlayers[0].inner.unk250)[idx]` for the case-2 matrix (`idx*0x2A0 + (gPlayers+0x254)`).
+- **The 24.0f in case 2** (64 -> 1, also fixed the 1.0f register and a 2-instruction shift): a direct call with a float
+  constant in a register argument first loads it into a pseudo (calls.c precomputes "expensive" arguments). CSE then
+  merged the two 24.0f of case 2 (head sound and hit sound) into one pseudo that lived in $f20 across the calls
+  (`lwc1` + `mfc1 a3`). Proved by perturbing one constant (score 22). Routing all five play3DSoundEvent calls through
+  `static inline playCraftSound3DInline(arg0, f32 vol, f32 range, ...)` passes the constants as inline parameters;
+  substituted parameters skip the precompute pseudo, so each call gets `lui a3, 0x41c0` as in the target.
+- Not tried / not needed: permuter. Tried and dropped: one bank inline with pointer parameters (352), an inline for
+  the hit/no-hit block (no change), `do {} while (0)` around the case-2 head (112, it ends the CSE region and loses s5).
+
+tickCutsceneObject left as it was (score 4); nothing here suggests a fix for its remaining 0.4f scheduling.
+
+Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics score-1 draft,
+fake_func), OBJECT MATCH.

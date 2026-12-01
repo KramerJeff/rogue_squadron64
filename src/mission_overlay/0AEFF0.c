@@ -1339,7 +1339,567 @@ end:
     return 0;
 }
 
+/* inner_player_struct from posX on, as the frame passed to func_mission_overlay_800AA6D0 */
+struct CraftFrame {
+    Vec3f pos; /* 0x00: posX */
+    Vec3f fwd; /* 0x0C: unk010 */
+    Vec3f up;  /* 0x18: unk01C */
+    Vec3f vel; /* 0x24: unk028 */
+};
+
+extern s32 D_main_bss_80137CE4;
+extern u8 D_main_bss_80138838;
+extern OSContPad D_main_bss_80130B88[];
+s32 func_mission_overlay_800AA6D0(struct MovingPoint *, f32, u16 *);
+void tickCutsceneObject(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
+
+/* advancePitchTowardTarget, inlined */
+static inline void advancePitchTowardTargetInline(struct inner_player_struct *arg0, f32 arg1) {
+    if (!(arg0->currentHealth <= 0.0f) && D_main_bss_80137CE4 != 3 && arg0->currentHealth != arg0->maxHealth &&
+        D_mission_overlay_801096B8 != 0) {
+        switch (arg0->unk0B4) {
+            case 0:
+            case 1:
+            case 5:
+            case 8:
+                arg0->currentHealth += arg0->maxHealth / 180.0f * arg1;
+                if (arg0->currentHealth > arg0->maxHealth) {
+                    arg0->currentHealth = arg0->maxHealth;
+                }
+                break;
+        }
+    }
+}
+
+/* rebuilds right and up around fwd */
+static inline void orthogonalizeCraftAxesInline(f32 *right, f32 *up, f32 *fwd) {
+    vec3Cross(right, up, fwd);
+    normalize_vector(right);
+    vec3Cross(up, fwd, right);
+    normalize_vector(up);
+}
+
+/* play3DSoundEvent at the craft's position and velocity. As inline parameters the float constants reach the call
+ * directly (lui a3), so the two 24.0f arguments in case 2 are not CSE'd into one call-saved FPR. */
+static inline void playCraftSound3DInline(struct inner_player_struct *arg0, f32 vol, f32 range, s32 arg5, u16 id, u8 arg7,
+                                          u8 arg8) {
+    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&arg0->posX, (struct Unk3DVecCopy *)&arg0->unk028, vol, range, arg5, id,
+                     arg7, arg8);
+}
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", updatePlayerCraftPhysics);
+
+#if 0
+// NON_MATCHING: score 1 - code identical; only the lw at rom 0xB37F0 differs: the target .s has a bare 0xB50($v0) because its lui (0xB37EC, bc1fl delay slot) is unpaired; needs MIPS_HI16/LO16 reloc_addrs lines for D_main_bss_80130B50
+void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
+    Vec3f a;
+    Vec3f b;
+    Vec3f c;
+    f32 mat[4][4];
+    Vec3f fwd;
+    Vec3f up;
+    Vec3f right;
+    Vec3f side;
+    struct CraftFrame *frame = (struct CraftFrame *)&arg0->posX;
+    struct UnkPlayerMtx *mtx;
+    f32 pitch;
+    f32 yaw;
+    f32 roll;
+    u8 level;
+    u8 hit;
+    u8 inverted;
+    u8 r;
+    u16 flags;
+    s32 n;
+    f32 x;
+    f32 sx;
+    f32 sy;
+    f32 damp;
+    f32 rotX;
+    f32 rotY;
+    f32 rotZ;
+    f32 bank;
+    f32 ang;
+    f32 t;
+    f32 hp;
+    f32 dot;
+    f32 cur;
+    f32 target = 0.0f;
+    f32 step;
+
+    inverted = 0;
+    level = 0;
+    damp = 0.0f;
+    if (D_mission_overlay_8010CA20 == 7) {
+        return;
+    }
+    if (arg0->advancedShieldTimer > 0.0f && arg0->advancedShieldTimer < 1.0f) {
+        arg0->advancedShieldTimer -= dt;
+        if (arg0->advancedShieldTimer < 0.0f) {
+            arg0->advancedShieldTimer = 0.0f;
+        }
+    }
+    if (fabsfAsm(D_mission_overlay_8010BDD8[arg0->unk0B8][0]) > arg0->unk0CC[23]) {
+        if (D_mission_overlay_8010BDD8[arg0->unk0B8][0] > 0.0f) {
+            sx = D_mission_overlay_8010BDD8[arg0->unk0B8][0] - arg0->unk0CC[23];
+        } else {
+            sx = D_mission_overlay_8010BDD8[arg0->unk0B8][0] + arg0->unk0CC[23];
+        }
+    } else {
+        sx = 0.0f;
+    }
+    if (fabsfAsm(D_mission_overlay_8010BDD8[arg0->unk0B8][1]) > arg0->unk0CC[24]) {
+        if (D_mission_overlay_8010BDD8[arg0->unk0B8][1] > 0.0f) {
+            sy = D_mission_overlay_8010BDD8[arg0->unk0B8][1] - arg0->unk0CC[23];
+        } else {
+            sy = D_mission_overlay_8010BDD8[arg0->unk0B8][1] + arg0->unk0CC[24];
+        }
+    } else {
+        sy = 0.0f;
+    }
+    if (D_main_bss_80138D18[arg0->unk0B8].unk4->unk4 == 2 || D_main_bss_80138D18[arg0->unk0B8].unk4->unk4 == 3) {
+        sx *= 0.85f;
+        sy *= 0.85f;
+    }
+    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x40)) {
+        switch (arg0->unk0B4) {
+            case 3:
+            case 4:
+                break;
+            default:
+                sx *= fabsfAsm(sx);
+                sy *= fabsfAsm(sy);
+                break;
+        }
+    }
+    mtx = &D_main_bss_8013800C[arg0->unk0B8];
+    if (D_mission_overlay_801096B0 > 0.0f) {
+        D_mission_overlay_801096B0 -= dt;
+    }
+    if (D_main_bss_80138838 != 0 && (D_main_bss_80138D18[arg0->unk0B8].unk4->unk0 & 0x80)) {
+        return;
+    }
+    flags = *(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0);
+    if (flags & 8) {
+        updateSplineCraftTransform(arg0, dt);
+        return;
+    }
+    if (flags & 0x10) {
+        computeOrientedTransformFromQuat(arg0, dt);
+        return;
+    }
+    if (flags & 0x20) {
+        return;
+    }
+    if (flags & 0x40) {
+        arg0->unk184 -= dt;
+        if (arg0->unk184 <= 0.0f) {
+            arg0->unk180.flags = 1;
+        }
+    }
+    advancePitchTowardTargetInline(arg0, dt);
+
+    rotY = rotX = rotZ = 0.0f;
+    yaw = arg0->unk0CC[0];
+    pitch = arg0->unk0CC[1];
+    roll = arg0->unk0CC[2];
+    a[0] = mtx->m[0];
+    a[1] = mtx->m[3];
+    a[2] = mtx->m[6];
+    b[0] = 0.0f;
+    b[1] = -1.0f;
+    b[2] = 0.0f;
+    if (vec3Dot(a, b) > 0.0f) {
+        inverted = 1;
+    }
+    t = sx * arg0->unk0CC[11];
+    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
+        (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        rotZ = t * arg0->unk0CC[17] * arg0->unk0CC[12];
+        if (arg0->unk0B4 == 0 || arg0->unk0B4 == 5) {
+            rotZ *= 1.2f;
+        }
+    } else {
+        rotZ -= -t * arg0->unk0CC[17] * arg0->unk0CC[12];
+    }
+    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
+        !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        t = sx * arg0->unk0CC[11];
+        rotX -= t * arg0->unk0CC[19] * arg0->unk0CC[11];
+        switch (arg0->unk0B4) {
+            case 0:
+            case 1:
+            case 2:
+            case 5:
+            case 6:
+            case 7:
+            case 8:
+                up[0] = 0.0f;
+                up[1] = 1.0f;
+                up[2] = 0.0f;
+                fwd[0] = mtx->m[2];
+                fwd[1] = mtx->m[5];
+                fwd[2] = mtx->m[8];
+                {
+                    /* the target keeps these three addresses in s0-s2 across the calls */
+                    f32 *pr = right;
+                    f32 *pu = up;
+                    f32 *pf = fwd;
+
+                    orthogonalizeCraftAxesInline(pr, pu, pf);
+                    side[0] = mtx->m[0];
+                    side[1] = mtx->m[3];
+                    side[2] = mtx->m[6];
+                    bank = -sinfApprox(vec3Dot(side, pu)) * 180.0f / 3.1415927f;
+                }
+                if (fabsfAsm(bank) >= arg0->unk0CC[21]) {
+                    rotX *= 0.5f;
+                }
+                damp = fabsfAsm(rotX) * dt;
+                damp *= fabsfAsm(sx) * 2.5f * (fabsfAsm(bank) / arg0->unk0CC[21]);
+                break;
+        }
+        if (rotX < 0.0f) {
+            if (inverted) {
+                rotX *= 0.5f;
+                rotZ *= 1.5f;
+            }
+        } else if (!inverted) {
+            rotX *= 0.5f;
+            rotZ *= 1.5f;
+        }
+    }
+    if ((inverted && sx > 0.0f) || (!inverted && sx < 0.0f)) {
+        damp = 0.0f;
+    }
+    x = arg0->unk0CC[18] * arg0->unk0CC[11] * -(sy * arg0->unk0CC[11]);
+    if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 4) {
+        x = -x;
+    }
+    rotY += x;
+    arg0->unk0CC[2] += arg0->unk0CC[28];
+    if (arg0->unk0CC[28] > 0.0f) {
+        arg0->unk0CC[28] -= arg0->unk0CC[29];
+        if (arg0->unk0CC[28] < 0.0f) {
+            arg0->unk0CC[28] = 0.0f;
+        }
+    } else {
+        arg0->unk0CC[28] += arg0->unk0CC[29];
+        if (arg0->unk0CC[28] > 0.0f) {
+            arg0->unk0CC[28] = 0.0f;
+        }
+    }
+    arg0->unk0CC[1] += arg0->unk0CC[32];
+    if (arg0->unk0CC[32] > 0.0f) {
+        arg0->unk0CC[32] -= arg0->unk0CC[33];
+        if (arg0->unk0CC[32] < 0.0f) {
+            arg0->unk0CC[32] = 0.0f;
+        }
+    } else {
+        arg0->unk0CC[32] += arg0->unk0CC[33];
+        if (arg0->unk0CC[32] > 0.0f) {
+            arg0->unk0CC[32] = 0.0f;
+        }
+    }
+    if (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2)) {
+        arg0->unk0CC[3] = rotX;
+        arg0->unk0CC[4] = rotY;
+        arg0->unk0CC[5] = rotZ;
+    }
+    arg0->unk0CC[3] *= dt;
+    arg0->unk0CC[4] *= dt;
+    arg0->unk0CC[5] *= dt;
+    a[0] = mtx->m[2];
+    a[1] = mtx->m[5];
+    a[2] = mtx->m[8];
+    a[1] = 0.0f;
+    clampVec3ToUnitIfLongerThan(a);
+    b[0] = mtx->m[2];
+    b[1] = mtx->m[5];
+    b[2] = mtx->m[8];
+    ang = 90.0f - sinfApprox(vec3Dot(a, b)) * 57.29578f;
+    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 1) && sy == 0.0f && sx == 0.0f &&
+        !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        if (fabsfAsm(ang) > 60.0f && (mtx->m[5] < 0.0f || gGameSettings.currentLevel == LEVEL_TALORAAN)) {
+            D_mission_overlay_801096B9 = 1;
+        }
+        if (fabsfAsm(ang) < 0.5f) {
+            D_mission_overlay_801096B9 = 0;
+        }
+    } else {
+        D_mission_overlay_801096B9 = 0;
+    }
+    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 2) && sy == 0.0f && sx == 0.0f) {
+        if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
+            (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+            level = 0;
+        } else {
+            level = 1;
+        }
+    }
+    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000)) {
+        if (sy == 0.0f && sx == 0.0f) {
+            level = 1;
+        } else {
+            level = 0;
+        }
+    }
+    if (fabsfAsm(ang) >= 75.0f) {
+        level = 0;
+    }
+    if (fabsfAsm(ang) >= 60.0f) {
+        arg0->unk0CC[3] = 0.0f;
+    }
+    if (fabsfAsm(ang) >= 45.0f) {
+        damp *= 1.0f - (fabsfAsm(ang) - 45.0f) / 45.0f;
+    }
+    arg0->unk0CC[4] -= damp;
+    computeCraftSelectTurnFromInput(arg0, dt);
+    tickCutsceneObject(arg0, dt, &pitch, &yaw, &roll, &D_mission_overlay_801096B9, &level);
+    if (gPlayers[arg0->unk0B8].inner.unk180.flags & 2) {
+        D_mission_overlay_801096B9 = 1;
+        level = 1;
+    } else if (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.look_around) {
+        arg0->unk0CC[3] = 0.0f;
+        arg0->unk0CC[4] = 0.0f;
+        arg0->unk0CC[5] = 0.0f;
+    }
+    arg0->unk0CC[4] += arg0->unk0CC[32];
+    arg0->unk0CC[5] += arg0->unk0CC[28];
+    up[0] = 0.0f;
+    up[1] = 1.0f;
+    up[2] = 0.0f;
+    fwd[0] = mtx->m[2];
+    fwd[1] = mtx->m[5];
+    fwd[2] = mtx->m[8];
+    {
+        /* the target keeps these three addresses in s0-s2 across the calls */
+        f32 *pr = right;
+        f32 *pu = up;
+        f32 *pf = fwd;
+
+        orthogonalizeCraftAxesInline(pr, pu, pf);
+        side[0] = mtx->m[0];
+        side[1] = mtx->m[3];
+        side[2] = mtx->m[6];
+        bank = -sinfApprox(vec3Dot(side, pu)) * 180.0f / 3.1415927f;
+    }
+    integrateCraftVelocityAndCollide(arg0, dt);
+    *(struct UnkVec3f *)a = *(struct UnkVec3f *)&arg0->unk010;
+    r = stepObjectOrientationTowardTarget(arg0, dt, &pitch, &yaw, &roll, &hit);
+    switch (r) {
+        case 1:
+            D_mission_overlay_801096B9 = 0;
+            if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x800000) {
+                break;
+            }
+            if (gPlayers[arg0->unk0B8].inner.unk180.flags & 0x78) {
+                break;
+            }
+            hp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : 20.0f);
+            arg0->currentHealth = hp;
+            if (hp <= 0.0f) {
+                if (hit == 0) {
+                    spawnSceneDebrisAndEffectCluster(arg0, hit);
+                    n = rand() & 3;
+                    if (n >= 3) {
+                        n = 2;
+                    }
+                    playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? n + 0x116 : n + 0x1FE, 0x73, 0.0f, 0x30);
+                } else {
+                    spawnNpcDestructionDebris(arg0);
+                }
+                despawnCraftAnimationSlotNpcsAndMarkStopping(0);
+            } else if (hit == 0) {
+                playCraftSound3DInline(arg0, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                scheduleSceneFormatMessageTimedInline(arg0, 7);
+            } else {
+                dot = vec3Dot(a, &arg0->unk010);
+                if (dot > 0.9961946f) {
+                    scheduleSceneFormatMessageTimedInline(arg0, 4);
+                } else if (dot > 0.9659258f) {
+                    scheduleSceneFormatMessageTimedInline(arg0, 5);
+                } else {
+                    scheduleSceneFormatMessageTimedInline(arg0, 6);
+                }
+                playCraftSound3DInline(arg0, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+            }
+            break;
+        case 2:
+            D_mission_overlay_801096B9 = 0;
+            playCraftSound3DInline(arg0, 24.0f, 0.5f, 0, 0x22, 0x7E, 0x32);
+            if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x800000) {
+                break;
+            }
+            if (gPlayers[arg0->unk0B8].inner.unk180.flags & 0x78) {
+                break;
+            }
+            if (hit == 0) {
+                playCraftSound3DInline(arg0, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+            } else {
+                playCraftSound3DInline(arg0, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                if (isTerrainCellBlockedAtWorldXz(arg0->posX, arg0->posZ, D_main_bss_80138058) != 1) {
+                    arg0->unk014 = 0.0f;
+                    normalize_vector(&arg0->unk010);
+                    arg0->unk01C = 0.0f;
+                    arg0->unk020 = 1.0f;
+                    arg0->unk024 = 0.0f;
+                    orthonormalizeFrame((void *)&arg0->posX);
+                    mat34CrossRowsAndCopyPos((void *)&((struct UnkPlayerMtx *)&gPlayers[0].inner.unk250)[arg0->unk0B8], (void *)&arg0->posX, 1.0f);
+                    spawnSplineWalkerCraft(&arg0->posX, 0.375f, 0.46875f, 12);
+                }
+            }
+            spawnSceneDebrisAndEffectCluster(arg0, hit);
+            n = rand() & 3;
+            if (n >= 3) {
+                n = 2;
+            }
+            playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? n + 0x116 : n + 0x1FE, 0x73, 0.0f, 0x30);
+            despawnCraftAnimationSlotNpcsAndMarkStopping(0);
+            orthonormalizeFrame((void *)&arg0->posX);
+            break;
+    }
+    if (arg0->unk020 < 0.0f) {
+        bank = (inverted ? 180.0f : -180.0f) - bank;
+    }
+    t = -bank * arg0->unk0CC[26];
+    t *= dt;
+    if (level != 0 && fabsfAsm(bank) > 0.1f) {
+        arg0->unk0CC[5] = t;
+    }
+    if (gPlayers[arg0->unk0B8].inner.unk180.flags & 2) {
+        arg0->unk0CC[5] = t;
+    }
+    if (D_mission_overlay_801096B9 != 0) {
+        a[0] = mtx->m[2];
+        a[1] = mtx->m[5];
+        a[2] = mtx->m[8];
+        a[1] = 0.0f;
+        clampVec3ToUnitIfLongerThan(a);
+        b[0] = mtx->m[2];
+        b[1] = mtx->m[5];
+        b[2] = mtx->m[8];
+        ang = 90.0f - sinfApprox(vec3Dot(a, b)) * 57.29578f;
+        arg0->unk0CC[4] = (arg0->unk014 < 0.0f ? ang * arg0->unk0CC[25] : -ang * arg0->unk0CC[25]) * dt;
+    }
+    cur = arg0->unk0CC[5];
+    target = bank + cur;
+    if (!(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll) &&
+        (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000)) {
+        if (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
+            !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.look_around)) {
+            if (fabsfAsm(mtx->m[5]) < 0.4f) {
+                t = 0.0f;
+                if (D_mission_overlay_8010BDD8[arg0->unk0B8][1] < 0.5f) {
+                    t = 1.0f;
+                }
+                if (fabsfAsm(t) != 0.0f) {
+                    target = -sx * arg0->unk0CC[21] * arg0->unk0CC[12];
+                    if (sx != 0.0f) {
+                        step = fabsfAsm(target - bank) * dt;
+                        if (step < fabsfAsm(cur)) {
+                            arg0->unk0CC[5] = step;
+                        }
+                        arg0->unk0CC[5] = fabsfAsm(arg0->unk0CC[5]);
+                        if (target < bank) {
+                            arg0->unk0CC[5] = -arg0->unk0CC[5];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
+        (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
+         !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll) &&
+         level == 0)) {
+        if (fabsfAsm(target) >= arg0->unk0CC[21]) {
+            if ((inverted && sx < 0.0f) || (!inverted && sx > 0.0f)) {
+                if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) || fabsfAsm(mtx->m[5]) < 0.3f) {
+                    if (inverted) {
+                        arg0->unk0CC[5] = (arg0->unk0CC[21] - fabsfAsm(bank)) * dt;
+                    } else {
+                        arg0->unk0CC[5] = -(arg0->unk0CC[21] - fabsfAsm(bank)) * dt;
+                    }
+                }
+            }
+        }
+    }
+    if (fabsfAsm(arg0->unk0CC[3]) < 0.1f) {
+        arg0->unk0CC[3] = 0.0f;
+    }
+    if (fabsfAsm(arg0->unk0CC[4]) < 0.1f) {
+        arg0->unk0CC[4] = 0.0f;
+    }
+    if (fabsfAsm(arg0->unk0CC[5]) < 0.1f) {
+        arg0->unk0CC[5] = 0.0f;
+    }
+    arg0->unk0CC[0] = yaw + arg0->unk0CC[3];
+    floatModulo(arg0->unk0CC[0], 180.0f);
+    arg0->unk0CC[1] = pitch + arg0->unk0CC[4];
+    floatModulo(arg0->unk0CC[1], 180.0f);
+    arg0->unk0CC[2] = roll + arg0->unk0CC[5];
+    floatModulo(arg0->unk0CC[2], 180.0f);
+    a[0] = mtx->m[2];
+    a[1] = mtx->m[5];
+    a[2] = mtx->m[8];
+    b[0] = 0.0f;
+    b[1] = -1.0f;
+    b[2] = 0.0f;
+    ang = sinfApprox(vec3Dot(a, b)) * 57.29578f;
+    if (arg0->unk0CC[22] < ang && arg0->unk0CC[4] < 0.0f) {
+        arg0->unk0CC[4] = 0.0f;
+        arg0->unk0CC[1] = pitch;
+    }
+    if (ang < -arg0->unk0CC[22] && arg0->unk0CC[4] > 0.0f) {
+        arg0->unk0CC[4] = 0.0f;
+        arg0->unk0CC[1] = pitch;
+    }
+    switch (arg0->unk0B4) {
+        case 3:
+        case 4:
+            buildTransformMatrixFromEulerAngles((void *)mtx, arg0->unk0CC[0], arg0->unk0CC[1], 0.0f);
+            break;
+        case 0:
+        case 1:
+        case 2:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        default:
+            buildTransformMatrixFromEulerAngles((void *)mat, arg0->unk0CC[3], arg0->unk0CC[4], arg0->unk0CC[5]);
+            mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
+            break;
+    }
+    switch (arg0->unk0B4) {
+        case 3:
+        case 4:
+            buildTransformMatrixFromEulerAngles((void *)mat, 0.0f, 0.0f, arg0->unk0CC[2]);
+            mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
+            break;
+    }
+    c[0] = mtx->m[2];
+    c[1] = mtx->m[5];
+    c[2] = mtx->m[8];
+    clampVec3ToUnitIfLongerThan(c);
+    frame->vel[0] = arg0->unk0CC[7] * c[0];
+    frame->vel[1] = arg0->unk0CC[7] * c[1];
+    frame->vel[2] = arg0->unk0CC[7] * c[2];
+    *(struct UnkVec3f *)frame->fwd = *(struct UnkVec3f *)c;
+    func_mission_overlay_800AA6D0((struct MovingPoint *)frame, dt, arg0->unk034);
+    addScaledVec3ToVec3(frame->pos, frame->pos, dt, frame->vel);
+    frame->up[0] = mtx->m[1];
+    frame->up[1] = mtx->m[4];
+    frame->up[2] = mtx->m[7];
+    updateCraftScaledMatrix(arg0);
+    {
+        /* needed to match: the target frame has 0x60 unused bytes between the inlined scale matrix (sp+0xD8)
+         * and pitch/yaw/roll (sp+0x168); an array declared here is placed after the inline's slot */
+        f32 unused[0x18];
+    }
+}
+#endif
 
 void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
     D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.pause;
