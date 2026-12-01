@@ -566,3 +566,12 @@ functions left in asm (about 48,000 instructions), 95.0% of functions and 82.9% 
    `submitSceneNodeRender`, `renderLitMeshFaceGroup`, `drawSubtitleText`, `setupCameraMatrices`), then
    `loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` (reuse 110410's new structs), and
    `menuControllerInput` (3641).
+
+## Reloc drain, branch `claude/reloc-drain-3` (2026-12-01)
+
+No workers. Item 1 under "Ready for the next session" above is done.
+
+- `tickAllAudioChannels` (main/84830, 1005) matches after its two addend lines (14 giants left).
+- `func_mission_overlay_800FA250` (277) matches after `D_8009EC44` became a normal symbol; 0FAE50 is all C.
+- `hangarInitialize`: 11 -> 4 after seven `MIPS_LO16` lines; still a draft.
+- `try_enable_drafts.py --all` enabled nothing else.
