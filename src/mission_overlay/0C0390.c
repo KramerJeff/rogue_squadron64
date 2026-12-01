@@ -439,13 +439,13 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
  * 0C0390.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
  */
-s32 handleHUD(struct D_80130BB8_type *self, s32 msg, UNIDENTIFIED_TYPE *arg2) {
+s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
     char buf[24];
     struct HudState *hud = (struct HudState *)self->unk04;
     char *name;
     s32 i; // one variable for every probe result, the radar loop, the weapon count and the draw loop (s3)
 
-    switch ((u16)msg) {
+    switch (msg) {
     case 1: {
         Mat4x3 *mtx;
         s32 y;

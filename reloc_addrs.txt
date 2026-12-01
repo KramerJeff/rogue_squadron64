@@ -691,3 +691,49 @@ rom:0x12A9C4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
 rom:0x12A9E8 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
 rom:0x12A9F4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
 rom:0x12AAE4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x8CB3C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CB40 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CB8C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CB90 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CBBC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CBC0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CBF0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CBF4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CC0C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CC10 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CC40 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CC44 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CC9C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CCA0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CCD0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CCD4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CD48 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CD4C reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CD94 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CD98 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CDCC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x5
+rom:0x8CDD0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x5
+rom:0x8CDFC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CE00 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CEE0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CEE4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CF18 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CF1C reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8CF34 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x1
+rom:0x8CF38 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x1
+rom:0x8CFE4 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CFE8 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8CFEC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x7
+rom:0x8CFF0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x7
+rom:0x8D0B8 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8D0BC reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8D0F4 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8D0F8 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8D280 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8D284 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
+rom:0x8D2F8 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8D2FC reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
+rom:0x8D3C0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8D3C4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0xB37EC reloc:MIPS_HI16 symbol:D_main_bss_80130B50
+rom:0xB37F0 reloc:MIPS_LO16 symbol:D_main_bss_80130B50

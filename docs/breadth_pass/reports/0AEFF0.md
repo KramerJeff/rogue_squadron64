@@ -253,3 +253,5 @@ tickCutsceneObject left as it was (score 4); nothing here suggests a fix for its
 
 Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics score-1 draft,
 fake_func), OBJECT MATCH.
+
+**Orchestrator (2026-11-30):** the two `D_main_bss_80130B50` lines went into `reloc_addrs.txt`; after the re-split the draft matched unchanged and `updatePlayerCraftPhysics` (1733) MATCHES.

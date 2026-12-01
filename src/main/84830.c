@@ -3396,7 +3396,7 @@ struct UnkChannelVoice {
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioChannel);
 
 #if 0
-// NON_MATCHING: score 104 - 44 of the diff rows are relocs only (target names D_main_bss_8013ACC1..7, needs reloc_addrs addend lines, see report); the rest: the default "done = 0" block (target: last, at C8E4, not cross-jumped into) and lui 0x4000 scheduled before the BB/24 loads, which shift every later branch offset
+// NON_MATCHING: score 60 - (104 before the ACC0 addend relocs went in) what is left: the default "done = 0" block (target: last, at C8E4, not cross-jumped into) and lui 0x4000 scheduled before the BB/24 loads, which shift every later branch offset
 void tickAudioChannel(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;

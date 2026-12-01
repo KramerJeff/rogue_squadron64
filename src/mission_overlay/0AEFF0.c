@@ -1387,10 +1387,6 @@ static inline void playCraftSound3DInline(struct inner_player_struct *arg0, f32 
                      arg7, arg8);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", updatePlayerCraftPhysics);
-
-#if 0
-// NON_MATCHING: score 1 - code identical; only the lw at rom 0xB37F0 differs: the target .s has a bare 0xB50($v0) because its lui (0xB37EC, bc1fl delay slot) is unpaired; needs MIPS_HI16/LO16 reloc_addrs lines for D_main_bss_80130B50
 void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     Vec3f a;
     Vec3f b;
@@ -1899,7 +1895,6 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
         f32 unused[0x18];
     }
 }
-#endif
 
 void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
     D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.pause;
