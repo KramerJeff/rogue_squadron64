@@ -286,21 +286,17 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ADF80", emitEffectParticlesAlongPath);
-
-#if 0
-// NON_MATCHING: score 8 - one extra instruction: idx is initialised here and is never set up in the target
 /* Bug in the original: idx ($s1) is only written when a point is closer than 1000. With all four points that
  * far away and maxDist >= 1000 the game compares and stores the caller's $s1. The only caller passes 3.2f, so
- * the game returns before reading it. This version starts idx at 0. i is also reused for the expected next point. */
+ * the game returns before reading it. This version leaves it unset too. i is also reused for the expected next point. */
 s32 emitEffectParticlesAlongPath(f32 *origin, u8 *state, f32 *pts, f32 maxDist, u8 *lapCount) {
     Vec3f d;
     f32 best = 1000.0f;
     f32 len;
     u8 i;
-    u8 idx;
+    u8 idx; /* original game bug, kept to match: unset if all four points are 1000 or more away */
 
-    for (i = 0, idx = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         d[0] = pts[i * 12] - origin[0];
         d[1] = pts[i * 12 + 1] - origin[1];
         d[2] = pts[i * 12 + 2] - origin[2];
@@ -359,7 +355,6 @@ s32 emitEffectParticlesAlongPath(f32 *origin, u8 *state, f32 *pts, f32 maxDist, 
             return 0;
     }
 }
-#endif
 
 extern char D_mission_overlay_800A53E0[];
 extern u8 D_mission_overlay_800A53F8[];
