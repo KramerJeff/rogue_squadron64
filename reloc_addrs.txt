@@ -682,3 +682,12 @@ rom:0x48048 reloc:MIPS_HI16 symbol:D_main_bss_801375D8 addend:+0x14
 rom:0x48054 reloc:MIPS_LO16 symbol:D_main_bss_801375D8 addend:+0x14
 rom:0x48084 reloc:MIPS_HI16 symbol:D_main_bss_801375D8 addend:+0x18
 rom:0x48090 reloc:MIPS_LO16 symbol:D_main_bss_801375D8 addend:+0x18
+rom:0x12A964 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A970 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A98C reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A9A8 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A9B8 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A9C4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A9E8 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12A9F4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex
+rom:0x12AAE4 reloc:MIPS_LO16 symbol:gConcertHallDisplayIndex

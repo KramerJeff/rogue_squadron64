@@ -2079,10 +2079,6 @@ struct UnkType4Npc {
     f32 unk48;
 };
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F3E90", executeActorType4Effect);
-
-#if 0
-// NON_MATCHING: score 50 - code identical (0 when the stray text label D_mission_overlay_800F93B0 is folded in); that label must go from the target (see report)
 void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
     Vec3f d;
     Vec3f c;
@@ -2456,7 +2452,6 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
         goto send;
     }
 }
-#endif
 
 void clearObjectField112(struct UnkType1Actor *arg0) {
     arg0->unk112 = 0;

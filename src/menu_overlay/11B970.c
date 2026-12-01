@@ -4859,10 +4859,6 @@ static inline void relayoutMenuRows(struct UnkMenuView *arg0, u32 mask, u8 mode)
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", menuSubtype02Handler);
-
-#if 0
-// NON_MATCHING: score 9 - instructions identical; only relocs: the target's 9 unpaired %lo(gConcertHallDisplayIndex) at -0x1C3(s6) need reloc_addrs.txt lines
 void menuSubtype02Handler(u8 port) {
     struct rgba color;
     u8 done;
@@ -5205,7 +5201,6 @@ void menuSubtype02Handler(u8 port) {
     finalizeCurrentSpeechBuffer();
     shutdownSongAssetLoadWorker();
 }
-#endif
 
 extern u8 D_main_bss_80130B62;
 u16 load_full_header_image(char *);
