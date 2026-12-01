@@ -19,7 +19,7 @@ than a match, and the ROM must still match.** In order of preference:
 1. Write correct C that still matches (real types and fields, the real containing symbol, a union, a fixed prototype).
 2. If the only remaining difference is relocation names, keep the correct C and add `reloc_addrs.txt` entries.
 3. If no legitimate form matches, restore `INCLUDE_ASM` and keep the corrected C below it as a `NON_MATCHING` draft.
-   This is likely wherever the original game has the bug. Say in a comment what behaviour you chose.
+   This is likely wherever the original game has the bug. Say in a comment what behaviour you chose. Exception (owner, 2026-12-01): where the original game has the bug, reproduce it in C with a comment instead (section 4).
 
 Finish with `python3 tools/check_func.py <file.c>` ending in `OBJECT MATCH`. After a header change, run the full
 build, hash check and `bash tools/check_all.sh`. Do not rename functions or globals. Delete an item here when it is
@@ -51,12 +51,19 @@ done.
 |---|---|---|---|
 | C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/0EDD50.c` | Calls `parseLoadedSndSection` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `1381D0.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
 
-## 4. Original game bugs, already moved to assembly
+## 4. Original game bugs
 
 These were ported, then returned to `INCLUDE_ASM` because no legitimate C matched. The ROM keeps the original
 behaviour. Each has a corrected draft next to it and a note in its file's report under
 [`docs/breadth_pass/reports/`](../breadth_pass/reports/). The open work is finding legitimate C that matches. **A
 draft that picks a replacement value or behaviour is a choice, not a proven fix.**
+
+**Update 2026-12-01 (owner decision):** where the original game has the bug, the C now **reproduces** it, with a
+`// original game bug, kept to match` comment. These nine are now in C and match: `freeTextureDataSlot`,
+`emitEffectParticlesAlongPath`, `runModelViewerSoundDemo`, `downscaleImageHalfResBoxFilter`,
+`spawnInheritedNpcVariantA`, `B` and `C`, `computeNamedAttachPointTransform` and `getSpeechPlaybackElapsedTime`.
+The table below describes the original behaviour that the C now keeps. `heavyAttachedAudioEmitterNpcHandler` is
+still a draft (score 99).
 
 | Function | File | Draft score | Original problem and reach |
 |---|---|---:|---|

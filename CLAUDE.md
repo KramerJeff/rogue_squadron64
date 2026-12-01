@@ -120,6 +120,11 @@ Rules:
 - **No inline assembly in code**, except the two helpers described in the breadth worker brief: `sqrtfAsm`
   (`sqrt.s` without a NaN check) and `fabsfAsm` (an `abs.s` the compiler will not schedule across). Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
   symbol-file or yaml fix.
+- **Original-game bugs are reproduced, with a comment** (owner decision, 2026-12-01). When the target assembly shows
+  that the original reads an unset value, skips a check or reads past a table, write C that does the same and say so:
+  `// original game bug, kept to match: <what>`. This covers only behaviour you can point to in the target assembly.
+  It does not allow reading an unset variable to steer register allocation, and it never allows inline assembly or
+  `__asm__` aliases. List each one in `docs/code_audit/ISSUES.md` section 4.
 - Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
   alignment padding.
 - If a shared header declaration is wrong, prefer fixing the header and re-checking every file that includes it

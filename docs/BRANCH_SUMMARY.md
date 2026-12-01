@@ -598,3 +598,14 @@ now: `tickProgressChannel` 150, `claimSongSlotForCurrentHandle` 115, then 230-39
 `emitFaceDLCommands`, `dealDamagetoDatItem`, `renderRadarSweep`, `initializeRadar`, `parseDatEventTriggers`. Two
 passes in a row found nothing new on these; further random search is unlikely to pay. A worker reading the assembly is
 the next step for them, starting with `tickProgressChannel`.
+
+## Original-game bugs reproduced (2026-12-01)
+
+Owner decision: reproduce the original game's bugs in C with a `// original game bug, kept to match` comment when the
+target assembly shows them (rule in CLAUDE.md, README, the depth brief and `docs/code_audit/ISSUES.md` section 4). No
+workers: the nine drafts that only differed by their deliberate fix matched once the fix was taken out:
+`freeTextureDataSlot`, `emitEffectParticlesAlongPath`, `runModelViewerSoundDemo`, `downscaleImageHalfResBoxFilter`,
+`spawnInheritedNpcVariantA`/`B`/`C`, `computeNamedAttachPointTransform`, `getSpeechPlaybackElapsedTime`. 96 functions
+left in asm, 55 drafts. Still blocked by more than a bug: `thread3_video_handle` and `rs_main` (linker symbols),
+`heavyAttachedAudioEmitterNpcHandler` (99), `dispatchOverlaySetupByParentAssetName` (7, its permuter match reads an
+unset `i` that the target may not show).

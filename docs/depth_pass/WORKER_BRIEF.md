@@ -255,6 +255,21 @@ slipped. Keep every scratch file in your own `~/rs64_work/<dir>/`: the session s
 and they overwrite each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or
 permuter runs you started. Three were left running in wave 6.
 
+## Original-game bugs (owner decision 2026-12-01)
+
+The original game has bugs the compiled code shows: a variable read before it is set, a check that is missing, a
+read one entry past a table. A draft that "fixes" one never matches, so **write the C so it behaves like the
+target**, and mark it with `// original game bug, kept to match: <what>`. Rules:
+
+- Only behaviour you can point to in the target assembly. Read the `.s` first and say which instructions show it.
+- Remove the fix instead of adding code: an unset local stays unset (`f32 total;`, not `= 0.0f`), a missing check
+  stays missing, a value the target never stores is not stored.
+- Not allowed: reading an unset variable only because it moves registers (the permuter does this; reject it unless
+  the target shows the same read), inline assembly, `__asm__` aliases.
+- Check the target stores too. `spawnInheritedNpcVariantB` also left `msg.unk08` unset, which showed only as one
+  instruction too many.
+- Add the function to `docs/code_audit/ISSUES.md` section 4 as reproduced, with the comment's wording.
+
 ## Register allocation
 
 What decides which pseudo-register gets which hard register in these compilers (gcc 2.7.2 / 2.8.1 global
