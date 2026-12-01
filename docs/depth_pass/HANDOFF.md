@@ -92,6 +92,10 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
 - The 2026-12-01 seeded pass (2400 s each) did not move `normalize_vector`, `loadLevelTextureCache`, `mainGameLoop`,
   `allocateSynthVoice`, `sampleTerrainAtNpcPosition` or `updateMenuPerFrame`.
+- Three seeded passes (2400 s, then 5400 s) left `tickProgressChannel`, `claimSongSlotForCurrentHandle`,
+  `spawnRandomBurstNpc`, `emitFaceDLCommands`, `dealDamagetoDatItem`, `renderRadarSweep`, `initializeRadar` and
+  `parseDatEventTriggers` short of 0 (best 115 to 395 on the permuter's scale). Skip them in the permuter and give
+  them to a worker.
 - `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
   `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in 56F50.c
   and `computeGridTileEdgeAdjacencyMasks` in 42AF0.c, are not picked up.

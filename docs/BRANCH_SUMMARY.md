@@ -592,3 +592,9 @@ candidate reads uninitialised locals. 10 others improved and 6 did not move. Bes
 `menuOverlayInit` (menu_overlay/12CA40, the `menuOverlayInit` lead above) matches. One Opus worker, about five minutes,
 with three edits: a hoisted `u16` copy of `t->uE`, the table base in a local, and the entry address as integer
 arithmetic. Lessons are in the depth worker brief. 105 functions left in asm.
+
+Third seeded pass (8 drafts, 5400 s each, one thread each): 0 reached 0 and all 8 improved a little. Permuter scores
+now: `tickProgressChannel` 150, `claimSongSlotForCurrentHandle` 115, then 230-395 for `spawnRandomBurstNpc`,
+`emitFaceDLCommands`, `dealDamagetoDatItem`, `renderRadarSweep`, `initializeRadar`, `parseDatEventTriggers`. Two
+passes in a row found nothing new on these; further random search is unlikely to pay. A worker reading the assembly is
+the next step for them, starting with `tickProgressChannel`.
