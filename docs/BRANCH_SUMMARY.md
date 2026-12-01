@@ -523,3 +523,46 @@ files, 0 failing.
 
 Gate after `aff3fbf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 12 and where the branch stops (2026-12-01)
+
+| File | Result | Commit |
+|---|---|---|
+| `main/84830.c` | **draft** giant `tickAllAudioChannels` (1005, score 2): code identical; the sweep loop's `%hi/%lo` needs two `addend:+0x4C` lines on `D_main_8013D880` (rom `0x8D800`/`0x8D804`) | `bfdeea4` |
+| `main/1EE30.c` | giant `parseImageFile` (908, 2.7.2). Keeps an original-game bug with a comment: the 32-bit keyed-alpha test reads the next pixel's bytes, up to 3 bytes past the level's data but inside the loaded file buffer | `eb9d1e2` |
+| `main/08510.c` | giant `emitFrameRdpInitDl` (906, 2.7.2 `-O3`), the first renderer giant; frame-state reads through one-field `MEM_IN_STRUCT` views | `843bb6b` |
+| `menu_overlay/110410.c` | **draft** giant `hangarInitialize` (1678, score 11): 7 points are unpaired `%lo(gHangarBayDescriptorArrayPtr)` (7 reloc lines in the report, rom `0x111C34`-`0x111C94`), 4 are the one-pass list loop. Hangar view/camera/bay structs typed for `updateHangarBayScene` | `32cb415` |
+
+The owner stopped the waves here. No worker is running and nothing is uncommitted. Gate after `32cb415`: ROM hash
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0 failing.
+
+### Totals for this branch (waves 6-12)
+
+22 giants matched, plus 7 smaller functions; 6 giant drafts (36 of 51 giants match counting waves 4-5). Overall: 111
+functions left in asm (about 48,000 instructions), 95.0% of functions and 82.9% of code bytes in C (README
+"Progress"). 15 giants are left.
+
+### Ready for the next session (orchestrator work, no workers needed)
+
+1. `reloc_addrs.txt` lines, then re-split **while the drafts are still `INCLUDE_ASM`**, rebuild, hash, snapshot, switch
+   the drafts on and check them:
+   - `tickAllAudioChannels` (main/84830): `rom:0x8D800 reloc:MIPS_HI16 symbol:D_main_8013D880 addend:+0x4C` and
+     `rom:0x8D804 reloc:MIPS_LO16 symbol:D_main_8013D880 addend:+0x4C`. Expected to match.
+   - `hangarInitialize` (menu_overlay/110410): the 7 `MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr` lines in
+     `reports/110410.md`. That leaves score 4 (the list loop).
+2. Header items:
+   - `include/menu_overlay/110410.h`: `hangarInitialize` takes a `u8` first parameter (110410 uses a `_hdr`
+     rename); change it if the `12CA40.c` caller still matches.
+   - `load_hmt_and_hob` is defined with an `s16` third parameter, but 110410 passes `0x8000` unextended (local `u32`
+     prototype). This is probably a caller/definition split, so leave it.
+   - `8011A838..8011A86E` (08510) behave as one struct in the original. A struct with reloc renames would remove the
+     in_struct views.
+   - Carried over: the two `hud.h` layouts, `3F160.h` `u16` versus `s32` returns, `spawnEffectNpcWithRampedScaleExt`,
+     the `D_mission_overlay_80109F24` size, and `decodeAndFillVoiceBlock`'s `void` declaration in 9BB60.
+3. The near-miss giant drafts are permuter candidates once a quiet window allows a batch:
+   `composeEffectObjectTransformMatrix` (2), `tickCutsceneObject` (4), `tickAudioChannel` (60).
+   `buildDebrisMeshFromCells` (88) is register allocation only.
+4. The next giants: the remaining `08510` renderer functions in file order (`beginFrameDLChunk`,
+   `submitSceneNodeRender`, `renderLitMeshFaceGroup`, `drawSubtitleText`, `setupCameraMatrices`), then
+   `loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` (reuse 110410's new structs), and
+   `menuControllerInput` (3641).

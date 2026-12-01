@@ -75,7 +75,7 @@ function with a score under about 100 is a useful result; an abandoned half-tran
 
 ## Giants (over 800 instructions)
 
-Since 2026-11-30, 34 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+Since 2026-11-30, 36 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
 This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
 `0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
 
@@ -92,6 +92,8 @@ This section collects what decided them. The per-file reports have the details (
    is right.
 4. Filter `check_func.py <file> <func>` output: drop the `... matching ...` and `warning:` lines and read only the
    `!`/`<`/`>` rows.
+   For long runs of repeated code (table setup, dozens of similar calls) the whole-function diff mis-aligns;
+   split both functions at each `jal` and diff the pieces separately (`110410`).
 5. Answer allocation or stack questions with RTL dumps instead of check round trips. Compile a scratch `.c` with
    `cc1n64 -dS -dg -dl -dscl` under wibo and read the global-alloc order. The harness in
    `~/rs64_work/giant_shuttle/{cc.sh,dump.sh,alloc.sh}` does this.
@@ -186,6 +188,20 @@ When it has C for your function, use it as a map only:
   (`0C0390`: `idx = i; if (!drawn) break; goto noDraw;`).
 - **In gcc 2.7.2, a `(u8)(p->word >> N)` compare** with the same word also read in full leaves an unused 8-byte frame
   slot, and inlining carries it into the caller. That is where `s32 pad[2]` frames come from (`84830`).
+- **A pointer live across a whole loop body** (`sv = &pool[i]`) gets its own saved register (`move sN, fp`), while
+  short-lived `&pool[i]` arguments stay `addu aN, s1, fp`. Use one long-lived local where the target has the saved
+  register, and write `&pool[i]` at each short use (`84830` `tickAllAudioChannels`).
+- **gcc 2.7.2 sched1 breaks priority ties by insn order.** When a loop's loads come before the index `xor` where the
+  target has them after, move the pointer advance into the `for` increment after `x++`
+  (`for (...; x++, src += 2)`; `1EE30`: 28 -> 0).
+- **`px | (px != k)` is folded into a branch**; a separate int flag variable keeps the `sltu`. `dst[i << 1]` puts the
+  base first in the `addu`, `dst[i * 2]` the index (`1EE30`).
+- **In gcc 2.7.2, two in_struct accesses always conflict.** A load that sched1 sinks to the end of its block can be
+  held above in_struct stores (display-list `Gfx` words) by reading it through a one-field struct view in a
+  `static inline` (`08510` `emitFrameRdpInitDl`, where `do { } while (0)` could not).
+- **A constant call argument after a long store-only block** (`li a0,16`) can be hoisted by sched1 to the top of the
+  block, which takes `a0` out of allocation for the whole block and shifts every register by one. A
+  `do { } while (0);` barrier near the end keeps it at the call (`110410`: 1290 -> 23).
 - **Check float literals by their hex.** `57.295776f` (0x42652EE0) and `57.29578f` are different constants
   (`0AEFF0`).
 - **A block-local base pointer** (`struct T *base = gTable; p = &base[idx];`) loads the base before the index, where
