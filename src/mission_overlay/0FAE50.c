@@ -121,12 +121,8 @@ void loadLevelTextureCache(s32);
 void setSubtitleOverlayScreenPos(s16, s16);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
-extern u8 D_8009EC44[]; // ignored symbol, used by the 800FA250 draft
+extern u8 D_8009EC44[]; // zero-filled in main data; func_mission_overlay_800FA250 passes it as two vectors
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0FAE50", func_mission_overlay_800FA250);
-
-#if 0
-// NON_MATCHING: score 2 - .text identical; target loads ignored symbol D_8009EC44 as raw lui 0x800A/addiu -0x13BC (no reloc), C needs extern u8 D_8009EC44[] which is not linked
 void func_mission_overlay_800FA250(void) {
     u8 unused[0x50];
     enum PlayerCraft crafts[2];
@@ -240,7 +236,6 @@ void func_mission_overlay_800FA250(void) {
         loadLevelTextureCache(0x1000);
     }
 }
-#endif
 
 struct TimeSnapshot {
     u8 pad0[0x1C];

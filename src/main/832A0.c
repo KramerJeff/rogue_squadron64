@@ -48,7 +48,6 @@ struct UnkAnimSlot {
 
 extern struct UnkAnimSlot D_main_bss_8013A998[];
 extern f32 D_main_8003DB1C;
-extern const f32 D_main_8003DB14;
 extern const f32 D_main_8003DB20;
 
 static inline s16 isAnimSlotActiveInline(u32 slot) {
@@ -100,10 +99,6 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase);
 
 INCLUDE_RODATA("asm/nonmatchings/main/832A0", D_main_8003DB10);
 
-INCLUDE_ASM("asm/nonmatchings/main/832A0", findModelAnimKeyframeByPhase);
-
-#if 0
-// NON_MATCHING: score 15 - regalloc only: frame lands in t2 and the two entry-offset givs in t3/t4 (target t4, t3/t2)
 void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase) {
     s16 frame;
     struct UnkAnimTrack *track;
@@ -114,7 +109,7 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase) {
     s32 mid;
     s16 *times;
 
-    frame = phase * D_main_8003DB14;
+    frame = phase * 4096.0f;
     track = &D_main_bss_8013A998[slot - 1].unk0->tracks[idx];
     for (j = 0; j < track->unkE; j++) {
         if (track->keys[j].count != 0) {
@@ -143,14 +138,16 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase) {
             D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk4 =
                 (f32)(frame - key->times[mid]) / (f32)(key->times[mid + 1] - key->times[mid]);
         } else {
-            D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk0 = 0;
-        zero:
-            D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk4 = 0.0f;
+            // the do-while (0) changes only register allocation; the goto above jumps into it
+            do {
+                D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk0 = 0;
+            zero:
+                D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk4 = 0.0f;
+            } while (0);
         }
     }
     D_main_bss_8013A99C[slot - 1].entries[idx].unk0 = phase;
 }
-#endif
 
 struct UnkModelAnimSlot {
     s32 unk00;

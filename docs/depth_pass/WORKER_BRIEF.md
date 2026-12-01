@@ -139,6 +139,14 @@ When it has C for your function, use it as a map only:
   out-of-order string means a `static inline` defined just before the giant (`0E7DD0`: score 83 -> 18).
 - **Integer address arithmetic** (`(T *)(i * 4 + (s32)base)`) when the pointer form puts the base first in the
   `addu`. This is owner-approved, with a comment on the line.
+  gcc puts the pointer operand first in a pointer `+` whatever form you write: `&base[i]`, `i + base`, a local index
+  and byte arithmetic all failed on `menuOverlayInit` (12CA40). The integer `+` keeps the order you write.
+- **Hoist a table base into a local before the loop** (`base = D_table;`) when the target keeps it in a temporary
+  register instead of reloading it. The base, index and entry registers then fell into place (`menuOverlayInit`:
+  score 6 -> 1).
+- **A field copied into a local ahead of unrelated stores** (`e = t->uE;` before two constant stores, used later) can
+  bring back the missing instruction and its `bnel`. Check the instruction count first (`menuOverlayInit`: 318 -> 319,
+  score 50 -> 46 on its own; it is required, since taking it out again gives 29).
 - **Spill slots follow the order pseudos are created.** When two spill slots are swapped, declare the variables in
   the other order (`738F0`: `idx` before `alive`).
 - **Loop-invariant hoisting has a size threshold.** gcc's `loop.c` doubles the outer loop's `insn_count` after it
@@ -246,6 +254,21 @@ When it has C for your function, use it as a map only:
 slipped. Keep every scratch file in your own `~/rs64_work/<dir>/`: the session scratchpad is shared by all workers,
 and they overwrite each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or
 permuter runs you started. Three were left running in wave 6.
+
+## Original-game bugs (owner decision 2026-12-01)
+
+The original game has bugs the compiled code shows: a variable read before it is set, a check that is missing, a
+read one entry past a table. A draft that "fixes" one never matches, so **write the C so it behaves like the
+target**, and mark it with `// original game bug, kept to match: <what>`. Rules:
+
+- Only behaviour you can point to in the target assembly. Read the `.s` first and say which instructions show it.
+- Remove the fix instead of adding code: an unset local stays unset (`f32 total;`, not `= 0.0f`), a missing check
+  stays missing, a value the target never stores is not stored.
+- Not allowed: reading an unset variable only because it moves registers (the permuter does this; reject it unless
+  the target shows the same read), inline assembly, `__asm__` aliases.
+- Check the target stores too. `spawnInheritedNpcVariantB` also left `msg.unk08` unset, which showed only as one
+  instruction too many.
+- Add the function to `docs/code_audit/ISSUES.md` section 4 as reproduced, with the comment's wording.
 
 ## Register allocation
 

@@ -162,10 +162,6 @@ struct UnkCurrentObject {
 
 extern struct UnkCurrentObject **D_mission_overlay_8010C090;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C70B0", hangarVehicleDisplayNpcHandler);
-
-#if 0
-// NON_MATCHING: score 16 - D_8010A200 store scheduled after the player-index load, case 3; case 4 list-head load hoisted above the A1F8 store
 struct HangarNode {
     struct HangarNode *next;
     struct HangarNode *prev;
@@ -240,6 +236,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
     struct HangarNpc *npc = (struct HangarNpc *)arg0->unk04;
     struct HangarMsg *msg = arg2;
     struct HangarMsg *msg4;
+    struct HangarNode *node;
     Vec3f v10;
     Vec3f v20;
     Vec3f v30;
@@ -333,7 +330,12 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         } else {
             npc->timer = 0.0f;
         }
-        D_mission_overlay_8010A200 = npc->timer;
+        // both arms are the same on purpose: this keeps the store ahead of the player index load, as in the original
+        if (npc) {
+            D_mission_overlay_8010A200 = npc->timer;
+        } else {
+            D_mission_overlay_8010A200 = npc->timer;
+        }
         {
             struct HangarPlayerView *pv = &D_main_bss_80138268[npc->player];
 
@@ -361,8 +363,10 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
             D_mission_overlay_8010A1FC = D_mission_overlay_8010A1D4[getPlayerVehicleId(npc->player)];
             D_mission_overlay_8010A1F8 = D_mission_overlay_8010A1B0[getPlayerVehicleId(npc->player)];
+            // reading next back through a pointer taken before the store keeps the original's load order
+            node = &((struct HangarMesh *)npc->obj)->node;
             ((struct HangarMesh *)npc->obj)->node.next = *msg4->head;
-            if (((struct HangarMesh *)npc->obj)->node.next != NULL) {
+            if (node->next != NULL) {
                 ((struct HangarMesh *)npc->obj)->node.next->prev = &((struct HangarMesh *)npc->obj)->node;
             }
             *msg4->head = &((struct HangarMesh *)npc->obj)->node;
@@ -371,7 +375,6 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
     }
     return 1;
 }
-#endif
 
 void applyNpcPositionDrift(struct inner_player_struct *player, f32 *dir, f32 scale) {
     f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->unk04;

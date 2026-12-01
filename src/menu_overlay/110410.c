@@ -323,7 +323,7 @@ static inline u16 hangarAddBay(u16 flags, char *name) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarInitialize);
 
 #if 0
-// NON_MATCHING: score 11 - 7 of the 11 are the switch-case `lw a2,-0x25A4(s3)` loads with no %lo reloc in the target (reloc_addrs fix in the report); the rest is the camera-list loop init (target `addiu v1; move a0,v1` + `beqz s2`, here a pointer compare)
+// NON_MATCHING: score 4 - camera-list loop init only (target `addiu v1; move a0,v1` + `beqz s2`, here a pointer compare)
 void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     char buf[128];
     char *planet;

@@ -78,6 +78,24 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   `spawnDistanceScaledDebrisBurst`, `extrapolateNpcPositionForCurrentMode`, `distanceAndDopplerNpcHelper`,
   `soundMacroOpGosubRandomLoop`, `isAudioFaderRampActive`, `soundMacroPlayRandomKeyNote`, `loadJfifAsset`,
   `spawnAtAtFootstepDustBurst` (improved, far from zero).
+- A score-0 candidate that `check_func.py` still scores above 0 may only be missing rodata. Read the `PROBLEM:` lines:
+  an `extern` constant whose word belongs to the function's own rodata has to become a literal
+  (`findModelAnimKeyframeByPhase`: permuter 0, check 2, match with `4096.0f`).
+- The 2026-12-01 batch (600 s each) did not move these at all; skip them too unless the draft has changed since:
+  `convertMat3x4ToQuat`, `transformVec3ToNpcLocalWithScale`, `emitGridCellTileStripDiagonal`,
+  `destroyEffectObjectAndAssets`, `dispatchOverlaySetupByParentAssetName`, `setupWalkerSpriteTileQuad`,
+  `setNewAndPreviousButtonsPressed`, `spawnWorldDevastatorVacuumDebris`, `npcSpawnInitTimedEffect`,
+  `hangarInitialize`, `composeEffectObjectTransformMatrix`, `playerFalconMainUpdate`, `tickCutsceneObject`,
+  `playerAtStUpdate`, `initObjectAnimAndDetail`.
+- After a `--seed` pass, compare the final candidate's function with the repo draft, not only `diff.txt`: the match can
+  need an edit from each pass (`hangarVehicleDisplayNpcHandler`: 2 and 14 with one edit, 0 with both). The same
+  comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
+- The 2026-12-01 seeded pass (2400 s each) did not move `normalize_vector`, `loadLevelTextureCache`, `mainGameLoop`,
+  `allocateSynthVoice`, `sampleTerrainAtNpcPosition` or `updateMenuPerFrame`.
+- Three seeded passes (2400 s, then 5400 s) left `tickProgressChannel`, `claimSongSlotForCurrentHandle`,
+  `spawnRandomBurstNpc`, `emitFaceDLCommands`, `dealDamagetoDatItem`, `renderRadarSweep`, `initializeRadar` and
+  `parseDatEventTriggers` short of 0 (best 115 to 395 on the permuter's scale). Skip them in the permuter and give
+  them to a worker.
 - `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
   `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in 56F50.c
   and `computeGridTileEdgeAdjacencyMasks` in 42AF0.c, are not picked up.
@@ -158,7 +176,7 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
 - `grep -n __asm__` the file. Only the `sqrtfAsm`/`fabsfAsm` helpers and a trailing rodata padding `.word` block are
   acceptable.
 - The owner-approved trick classes are a no-op branch, integer address arithmetic and a dead store, each with a
-  comment. Anything else, or any uninitialised read, goes to the owner.
+  comment. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is accepted only when the target assembly shows the original does the same, with a `// original game bug, kept to match` comment (owner decision 2026-12-01).
 - A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
   kill leftovers.
 - The same report may arrive twice (once at hand-back, again when the worker's background job ends). Check

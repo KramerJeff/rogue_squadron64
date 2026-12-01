@@ -3344,6 +3344,7 @@ HobbiesControllerSettings = 0x8009DE3C; // type:u16 size:0x24
 D_main_8009DE60       = 0x8009DE60; // type:u32
 D_main_8009EBD0       = 0x8009EBD0; // type:f32 size:0x10
 D_main_8009EBE0       = 0x8009EBE0; // size:0x24
+D_8009EC44            = 0x8009EC44; // size:0xC
 // type_size:0x04 count:0x13
 dDefaultCraftForLevel = 0x8009EC50; // type:u32 size:0x4C
 languageData          = 0x8009ECA0; // type:u32

@@ -566,3 +566,46 @@ functions left in asm (about 48,000 instructions), 95.0% of functions and 82.9% 
    `submitSceneNodeRender`, `renderLitMeshFaceGroup`, `drawSubtitleText`, `setupCameraMatrices`), then
    `loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` (reuse 110410's new structs), and
    `menuControllerInput` (3641).
+
+## Reloc drain, branch `claude/reloc-drain-3` (2026-12-01)
+
+No workers. Item 1 under "Ready for the next session" above is done.
+
+- `tickAllAudioChannels` (main/84830, 1005) matches after its two addend lines (14 giants left).
+- `func_mission_overlay_800FA250` (277) matches after `D_8009EC44` became a normal symbol; 0FAE50 is all C.
+- `hangarInitialize`: 11 -> 4 after seven `MIPS_LO16` lines; still a draft.
+- `try_enable_drafts.py --all` enabled nothing else.
+
+Permuter batch on the same branch: 51 drafts, 600 s each, 6 at a time (about 90 minutes). Skipped: drafts that
+correct an original-game bug, `thread3_video_handle`, `rs_main`, `emitProfilerBarSegment`, and the ones the depth
+hand-off lists as already through two passes. 2 reached 0 and both are committed: `samplePlayerAnimChannel`
+(main/61FC0) and `findModelAnimKeyframeByPhase` (main/832A0). 34 improved without matching, 15 did not move. The
+candidates are in `~/permuter_runs/`; log in `~/rs64_work/permute_20261201.log`. Lowest improved scores (permuter
+scale, for a `--seed` pass): `normalize_vector` 10 (needs the declined sqrt helper), `allocateSynthVoice` 50,
+`updateMenuPerFrame` 735 -> 100, `spawnScaledBootVec4Effect` 110, `loadLevelTextureCache` 120.
+
+Seeded pass on the same branch: the 18 closest drafts from that batch, 2400 s each (about two hours). 2 reached 0.
+`hangarVehicleDisplayNpcHandler` (mission_overlay/0C70B0) is committed. `spawnScaledBootVec4Effect` was rejected: its
+candidate reads uninitialised locals. 10 others improved and 6 did not move. Best lead left: `menuOverlayInit`
+(menu_overlay/12CA40), permuter score 735 -> 10; try its candidate's edits by hand against the repo draft.
+
+`menuOverlayInit` (menu_overlay/12CA40, the `menuOverlayInit` lead above) matches. One Opus worker, about five minutes,
+with three edits: a hoisted `u16` copy of `t->uE`, the table base in a local, and the entry address as integer
+arithmetic. Lessons are in the depth worker brief. 105 functions left in asm.
+
+Third seeded pass (8 drafts, 5400 s each, one thread each): 0 reached 0 and all 8 improved a little. Permuter scores
+now: `tickProgressChannel` 150, `claimSongSlotForCurrentHandle` 115, then 230-395 for `spawnRandomBurstNpc`,
+`emitFaceDLCommands`, `dealDamagetoDatItem`, `renderRadarSweep`, `initializeRadar`, `parseDatEventTriggers`. Two
+passes in a row found nothing new on these; further random search is unlikely to pay. A worker reading the assembly is
+the next step for them, starting with `tickProgressChannel`.
+
+## Original-game bugs reproduced (2026-12-01)
+
+Owner decision: reproduce the original game's bugs in C with a `// original game bug, kept to match` comment when the
+target assembly shows them (rule in CLAUDE.md, README, the depth brief and `docs/code_audit/ISSUES.md` section 4). No
+workers: the nine drafts that only differed by their deliberate fix matched once the fix was taken out:
+`freeTextureDataSlot`, `emitEffectParticlesAlongPath`, `runModelViewerSoundDemo`, `downscaleImageHalfResBoxFilter`,
+`spawnInheritedNpcVariantA`/`B`/`C`, `computeNamedAttachPointTransform`, `getSpeechPlaybackElapsedTime`. 96 functions
+left in asm, 55 drafts. Still blocked by more than a bug: `thread3_video_handle` and `rs_main` (linker symbols),
+`heavyAttachedAudioEmitterNpcHandler` (99), `dispatchOverlaySetupByParentAssetName` (7, its permuter match reads an
+unset `i` that the target may not show).
