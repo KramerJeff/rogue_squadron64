@@ -1332,7 +1332,7 @@ struct MenuDashString {
 
 struct ConcertHallEntry {
     char *name;
-    char *sfx;
+    s32 song; // song id, looked up in D_menu_overlay_800CD00C by menuSubtype02Handler
 };
 
 extern struct UnkMenuView gCurrentMenuData;
@@ -1970,6 +1970,7 @@ extern struct UnkMenuView D_menu_overlay_800CE830;
 struct UnkMenuView *copyTieInterceptorAnimBuffer(struct UnkMenuView *arg0) {
     u32 i;
     s32 mask;
+    s32 p;
     struct ui_element_mk2 *v;
 
     zmemcpy((u8 *)&D_menu_overlay_800CE830, (u8 *)arg0, 0xF8);
@@ -3079,6 +3080,7 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
     f32 fs0;
     u8 j;
     s32 mask;
+    s32 p;
     u8 flag0;
     u32 i;
     char *txt;
@@ -4284,6 +4286,7 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
     u32 n;
     s32 k;
     s32 mask;
+    s32 p;
     u32 i;
     f32 y;
     f32 savedY;
@@ -4804,7 +4807,405 @@ void updateMenuItemAnimationState(void) {
     } while (i < 10);
 }
 
+struct MenuListNode {
+    struct MenuListNode *next; /* 0x00 */
+    struct MenuListNode *prev; /* 0x04 */
+    s32 unk08;                 /* 0x08 */
+    s32 unk0C;                 /* 0x0C */
+    struct meshdef1 *unk10;    /* 0x10 */
+    s32 unk14;                 /* 0x14 */
+    s32 unk18;                 /* 0x18 */
+    Mat4x3 unk1C;              /* 0x1C */
+};
+
+struct UnkSongLoadRequest {
+    u8 pad00[0x14];
+    s32 unk14;
+    s32 unk18;
+    OSId unk1C;
+};
+
+struct ConcertHallSongBank {
+    u16 song;
+    u16 bank;
+};
+
+extern struct MenuListNode D_menu_overlay_800CFEF0;
+extern struct ConcertHallSongBank D_menu_overlay_800CD00C[];
+extern u8 gConcertHallPlayingIndex;
+struct UnkMenuBackdropState;
+struct UnkVwingTrailNode;
+struct UnkMenuBackdropState *initMenuBackdropAndPickRandom(void);
+void setupCraftPreviewModel(struct UnkVwingTrailNode **, struct UnkMenuBackdropState *, f32, f32);
+void initInteractiveSceneContext(void);
+void cueMenuScreenAudioB(void);
+
+// The same body as animateCraftSelectFlags (defined further down), inlined into menuSubtype02Handler.
+static inline void relayoutMenuRows(struct UnkMenuView *arg0, u32 mask, u8 mode) {
+    u32 i;
+    struct ui_element_mk2 *v;
+
+    for (i = 0; i < arg0->count; i++) {
+        if (mask & (1 << i)) {
+            setPlayerSlotAnimationFlag(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 18))));
+            samplePlayerAnimChannel(5, (u16)i, arg0->scale[i]);
+            if (mode == 1) {
+                activateAnimationKeyframe(5, (u16)i, 0);
+            }
+            v = getPlayerSlotFieldAt34(5, (u16)i);
+            arg0->animX[i] = v->xpos;
+            arg0->animY[i] = v->ypos;
+        }
+    }
+}
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", menuSubtype02Handler);
+
+#if 0
+// NON_MATCHING: score 9 - instructions identical; only relocs: the target's 9 unpaired %lo(gConcertHallDisplayIndex) at -0x1C3(s6) need reloc_addrs.txt lines
+void menuSubtype02Handler(u8 port) {
+    struct rgba color;
+    u8 done;
+    u8 musicStarted;
+    u8 fadedIn;
+    s32 selected;
+    s32 next;
+    s32 bank;
+    f32 wait;
+    f32 prevFade;
+    struct UnkMenuBackdropState *backdrop;
+    struct UnkMenuView *view;
+    struct UnkSongLoadRequest *req;
+    struct ui_element *e;
+    char *title;
+    f32 dt;
+    f32 fade;
+    f32 menuFade;
+    f32 titleFade;
+    u32 state;
+    u32 musicState;
+    s32 song;
+    u8 old;
+    u32 j;
+    s32 p;
+    s16 r;
+    s16 g;
+    s16 b;
+
+    gConcertHallPlayingIndex = 0;
+    gConcertHallDisplayIndex = 0;
+    bank = 0;
+    initInteractiveSceneContext();
+    song = 0;
+    cueMenuScreenAudioB();
+    prevFade = 0.0f;
+    if (D_main_bss_80130B58 & 0x20) {
+        title = "team";
+    } else {
+        title = "music";
+    }
+    fade = 1.0f;
+    D_menu_overlay_800CF108 = buildScaledFormatTextElement(title, 2, 0x40, 0x1E, 0, D_main_bss_80138920);
+    insertLookupEntry(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 0xA);
+    wait = fade;
+    menuFade = 0.0f;
+    titleFade = menuFade;
+    setLookupEntryField5ByKey(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
+    setChildPosFromI16Pair(D_menu_overlay_800CF108, -0x100, -0x96);
+    D_menu_overlay_800CFE30 = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, 0x40, 0x40, 1));
+    D_menu_overlay_800CFE30->flags |= 0x02400003;
+    D_menu_overlay_800CFE30->rgba.r = 0;
+    D_menu_overlay_800CFE30->rgba.g = 0;
+    D_menu_overlay_800CFE30->rgba.b = 0;
+    D_menu_overlay_800CFE30->rgba.a = 0xFF;
+    insertLookupEntry(D_menu_overlay_800CF078, (struct ui_element_mk2 *)D_menu_overlay_800CFE30, 0xF);
+    view = setupMenuData(0xA, port, 0);
+    backdrop = initMenuBackdropAndPickRandom();
+    D_menu_overlay_800CF070 = playSongById(0x1D, 0x3B, (struct SNG_file_header *)findAudioChannelById(0x3B), 0);
+    initSongAssetLoadWorker(5);
+    D_menu_overlay_800CF074 = 0.0f;
+    selected = -1;
+    state = musicState = 0;
+    musicStarted = 0;
+    done = 0;
+    next = 0;
+    fadedIn = 0;
+    for (;;) {
+        dt = advanceWrappingPhaseAccumulator();
+        pollControllerInputs();
+        setNewAndPreviousButtonsPressed();
+        D_menu_overlay_800CF074 += dt;
+        if (!fadedIn) {
+            titleFade += dt * 3.0f;
+            if (titleFade > 1.0f) {
+                titleFade = 1.0f;
+            }
+            e = getStructField0xC(D_menu_overlay_800CF108);
+            e->flags |= 2;
+            e->rgba.r = titleFade * 255.0f;
+            e->rgba.g = titleFade * 255.0f;
+            e->rgba.b = titleFade * 255.0f;
+            e->rgba.a = 0xFF;
+            if (titleFade == 1.0f) {
+                fadedIn = 1;
+            }
+        }
+        D_menu_overlay_800CF090.unk00 = 0;
+        switch (state) {
+        case 0:
+            fade -= dt * 0.5f;
+            if (fade < 0.0f) {
+                fade = 0.0f;
+                state = 1;
+            }
+            break;
+        case 1:
+            if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS) {
+                if (getControllerNewButtonsPressed(port) & 0xD000) {
+                    bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
+                    state = 3;
+                }
+                break;
+            }
+            prevFade = menuFade;
+            menuFade += dt;
+            if (!(menuFade > 1.0f)) {
+                break;
+            }
+            menuFade = 1.0f;
+            old = view->unk94;
+            if (getControllerNewButtonsPressed(port) & 0x500500) {
+                do {
+                    view->unk94++;
+                    if (view->unk94 == view->count) {
+                        view->unk94 = 0;
+                    }
+                } while (!((view->unk98 >> view->unk94) & 1) || view->kind[view->unk94] == 0 ||
+                         view->kind[view->unk94] == 0xD);
+            }
+            if (getControllerNewButtonsPressed(port) & 0xA00A00) {
+                do {
+                    view->unk94--;
+                    if (view->unk94 == 0xFF) {
+                        view->unk94 = view->count - 1;
+                    }
+                } while (!((view->unk98 >> view->unk94) & 1) || view->kind[view->unk94] == 0 ||
+                         view->kind[view->unk94] == 0xD);
+            }
+            if (view->unk94 != old) {
+                bsearchFactor5TableByU16Key(0x17, 0x3F, 0x40);
+                view->unk9C = 0.0f;
+                view->unkA0 = 0.5f;
+            }
+            p = port; // an int copy of port, held in s0 across both calls below
+            if (getControllerNewButtonsPressed(p) & 0x4000) {
+                if (view->unk04 == 0xA) {
+                    goto exitMenu; // one copy of the exit code (a duplicate would give %hi(D_menu_overlay_800CF070) a register)
+                }
+                bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
+                next = view->unk05;
+                state = 2;
+            }
+            if (getControllerNewButtonsPressed(p) & 0x9000) {
+                switch (view->kind[view->unk94]) {
+                case 1:
+                    next = view->entry[view->unk94];
+                    if ((next == 0xB && !(gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_MAESTRO)) ||
+                        (next == 0xC && !(gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_DIRECTOR))) {
+                        bsearchFactor5TableByU16Key(0x19, 0x64, 0x40);
+                    } else if (next == 0xC) {
+                        bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
+                        state = 3;
+                        gGameSettings.unlockAndSettingsFlags[1] |= 0x400;
+                    } else {
+                        bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
+                        state = 2;
+                    }
+                    break;
+                case 2:
+                    bsearchFactor5TableByU16Key(0x44, 0x6E, 0x40);
+                    queueAudioVoiceCmd(0, 0x6D6, D_menu_overlay_800CF070, 1);
+                    state = 3;
+                    beginSceneRenderFrame(8);
+                    break;
+                case 0x19:
+                exitMenu:
+                    bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
+                    queueAudioVoiceCmd(0, 0x3E8, D_menu_overlay_800CF070, 1);
+                    state = 3;
+                    break;
+                case 0x1C:
+                    bsearchFactor5TableByU16Key(0x6D, 0x37, 0x40);
+                    gConcertHallDisplayIndex++;
+                    if (D_menu_overlay_800CCE1C[gConcertHallDisplayIndex].name[0] == 0) {
+                        gConcertHallDisplayIndex = 0;
+                    }
+                    goto relabel;
+                case 0x1B:
+                    bsearchFactor5TableByU16Key(0x6D, 0x37, 0x40);
+                    do { // the extra loop level raises the weight of the index accesses: s6 goes to %hi(gConcertHallDisplayIndex)
+                        if (gConcertHallDisplayIndex == 0) {
+                            do {
+                                gConcertHallDisplayIndex++;
+                            } while (D_menu_overlay_800CCE1C[gConcertHallDisplayIndex].name[0] != 0);
+                            gConcertHallDisplayIndex--;
+                        } else {
+                            gConcertHallDisplayIndex--;
+                        }
+                    } while (0);
+                relabel:
+                    rs_strcpy((u8 *)view->text[1], (u8 *)D_menu_overlay_800CCE1C[gConcertHallDisplayIndex].name);
+                    relayoutMenuRows(view, 2, 0);
+                    break;
+                case 0x1D:
+                    bsearchFactor5TableByU16Key(0x6D, 0x37, 0x40);
+                    if (musicState == 0) {
+                        selected = gConcertHallDisplayIndex;
+                        gConcertHallPlayingIndex = selected;
+                    }
+                    break;
+                }
+            }
+            break;
+        case 2:
+            menuFade -= dt;
+            if (menuFade < 0.0f) {
+                menuFade = 0.0f;
+                setupMenuData(next, port, 0);
+                state = 1;
+            }
+            break;
+        case 3:
+            fade += dt * 0.5f;
+            if (fade > 1.0f) {
+                fade = 1.0f;
+                done = 1;
+            }
+            break;
+        }
+        switch (musicState) {
+        case 0:
+            if (selected != -1) {
+                queueAudioVoiceCmd(0, 0x7D0, D_menu_overlay_800CF070, 1);
+                musicState = 2;
+            }
+            if (musicStarted) {
+                if (!isSongHandleActive(D_menu_overlay_800CF070)) {
+                    tickSongSequenceLocked(D_menu_overlay_800CF070);
+                    D_menu_overlay_800CF070 =
+                        playSongById(bank, song, (struct SNG_file_header *)findAudioChannelById(song), 0);
+                }
+            }
+            break;
+        case 2:
+            if (!isSongHandleActive(D_menu_overlay_800CF070)) {
+                bank = -1;
+                tickSongSequenceLocked(D_menu_overlay_800CF070);
+                song = D_menu_overlay_800CCE1C[selected].song;
+                for (j = 0; j < 0x5E; j++) {
+                    if (D_menu_overlay_800CD00C[j].song == song) {
+                        bank = D_menu_overlay_800CD00C[j].bank;
+                        break;
+                    }
+                }
+                freeAudioCacheEntry(-1);
+                unloadLastSndFileGroup();
+                req = rs_malloc(0x20, 0);
+                rs_memset((u8 *)req, 0, 0x20);
+                req->unk14 = bank;
+                req->unk18 = song;
+                req->unk1C = D_main_bss_80138920;
+                sendServiceMessage(D_main_bss_80138920, D_menu_overlay_800CCE18, (struct D_80111100_type *)req, 0);
+                musicState = 1; // after the send: puts the a3 = 0 argument right after a2 = req, as in the target
+            }
+            break;
+        case 1:
+            if (tryRecvServiceMessage(D_main_bss_80138920) != NULL) {
+                D_menu_overlay_800CF070 =
+                    playSongById(bank, song, (struct SNG_file_header *)findAudioChannelById(song), 0);
+                queueAudioVoiceCmd(0x78, 0xA, D_menu_overlay_800CF070, 0);
+                selected = -1;
+                musicState = 0;
+            }
+            break;
+        }
+        updateMenuPerFrame(view, dt, (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS) ? 0.0f : menuFade,
+                           menuFade != prevFade, 1);
+        if (view->unk04 == 0xB && view->unk94 != 1 && gConcertHallPlayingIndex == gConcertHallDisplayIndex) {
+            f32 s;
+
+            s = sinf(view->unkA0 * 3.1415927f + 3.1415927f);
+            r = mainMenuGreyColor.r - 10.0f + s * 10.0f - 10.0f;
+            s = sinf(view->unkA0 * 3.1415927f + 3.1415927f);
+            g = mainMenuGreyColor.g - 10.0f + s * 10.0f - 10.0f;
+            s = sinf(view->unkA0 * 3.1415927f + 3.1415927f);
+            b = mainMenuGreyColor.b - 10.0f + s * 25.0f - 25.0f;
+            r = CLAMP_BYTE(r);
+            g = CLAMP_BYTE(g);
+            b = CLAMP_BYTE(b);
+            color.r = r;
+            color.g = g;
+            color.b = b;
+            setPlayerSlotEntryRGB(5, 1, &color);
+        }
+        if (fade > 0.05f) {
+            D_menu_overlay_800CFE30->width_scale = quadraticEaseInOut(fade) * 3.2f;
+            D_menu_overlay_800CFE30->height_scale = quadraticEaseInOut(fade) * 3.2f;
+            D_menu_overlay_800CFE30->xpos = D_menu_overlay_800CFE30->width_scale * -128.0f;
+            D_menu_overlay_800CFE30->ypos = D_menu_overlay_800CFE30->height_scale * -128.0f;
+        }
+        setLookupEntryField5ByKey(D_menu_overlay_800CF078, (struct ui_element_mk2 *)D_menu_overlay_800CFE30, fade > 0.05f);
+        if (!musicStarted && !isSongHandleActive(D_menu_overlay_800CF070)) {
+            wait -= dt;
+            if (wait < 0.0f) {
+                selected = 0;
+                if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS) {
+                    selected = 0x12;
+                }
+                musicStarted = 1;
+            }
+        }
+        if (!(gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS)) {
+            setupCraftPreviewModel((struct UnkVwingTrailNode **)&D_menu_overlay_800CF090, backdrop, 1.0f - fade, dt);
+            do { // needed to match: keeps the %hi(D_menu_overlay_800CFEF0) ahead of the list-head load
+                D_menu_overlay_800CFEF0.next = (struct MenuListNode *)D_menu_overlay_800CF090.unk00;
+                if (D_menu_overlay_800CFEF0.next != NULL) {
+                    D_menu_overlay_800CFEF0.next->prev = &D_menu_overlay_800CFEF0;
+                }
+                D_menu_overlay_800CFEF0.prev = NULL;
+                D_menu_overlay_800CF090.unk00 = (s32)&D_menu_overlay_800CFEF0;
+            } while (0);
+        }
+        if (done == 1) {
+            break;
+        }
+        waitForPrevFrameDone();
+        frameStartReset();
+        {
+            s32 saved = D_menu_overlay_800CF090.unk00;
+
+            D_menu_overlay_800CF090.unk00 = 0;
+            D_menu_overlay_800CF090.unk0C = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF07C);
+            D_menu_overlay_800CF090.unk08 = 0;
+            setupCameraMatrices(&D_menu_overlay_800CF090);
+            initRenderStateArrays();
+            D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
+            D_menu_overlay_800CF090.unk0C = 0;
+            D_menu_overlay_800CF090.unk00 = saved;
+            setupCameraMatrices(&D_menu_overlay_800CF090);
+        }
+        drawFrameProfilerBars();
+        submitGfxFrame();
+    }
+    tickMusyXIfActive();
+    while (!anyAudioSlotActive()) {
+    }
+    bufferArbiterProducerScanWait();
+    shutdownFormatMessageWorker();
+    finalizeCurrentSpeechBuffer();
+    shutdownSongAssetLoadWorker();
+}
+#endif
 
 extern u8 D_main_bss_80130B62;
 u16 load_full_header_image(char *);
@@ -4882,21 +5283,9 @@ struct MenuDispatchCtx {
     struct meshdef1 *unk48;           /* 0x48 */
 };
 
-struct MenuListNode {
-    struct MenuListNode *next; /* 0x00 */
-    struct MenuListNode *prev; /* 0x04 */
-    s32 unk08;                 /* 0x08 */
-    s32 unk0C;                 /* 0x0C */
-    struct meshdef1 *unk10;    /* 0x10 */
-    s32 unk14;                 /* 0x14 */
-    s32 unk18;                 /* 0x18 */
-    Mat4x3 unk1C;              /* 0x1C */
-};
-
 extern s32 D_menu_overlay_800CFF40[4];
 extern struct MenuDispatchCtx D_menu_overlay_800CFE40;
 extern struct meshdef1 D_menu_overlay_800CFE90;
-extern struct MenuListNode D_menu_overlay_800CFEF0;
 extern char strMenuImpShuttle[];
 void *allocAndSetupModelInstance(s32);
 void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
@@ -5483,13 +5872,6 @@ void shutdownSongAssetLoadWorker(void) {
         unregisterServiceWorker(D_menu_overlay_800CCE18);
     }
 }
-
-struct UnkSongLoadRequest {
-    u8 pad00[0x14];
-    s32 unk14;
-    s32 unk18;
-    OSId unk1C;
-};
 
 void tickSongAssetLoadWorker(OSId *arg0) {
     struct UnkSongLoadRequest *req;
