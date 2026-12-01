@@ -392,3 +392,177 @@ them.
 
 Gate after `2a6d049`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 6: giants, branch `claude/depth-giants` (2026-11-30)
+
+Four Opus workers, one file each, three of them started from the `build-check` fork's C (aliases replaced by real
+declarations). Each took 10 to 45 minutes.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/5FA70.c` | giant `guidedEffectNpcHandler` (815) and `steerOrientationTowardTarget` (388, from the fork); file all C | `d2e1dd1` |
+| `main/7B470.c` | giant `npcShieldUpdate` (840) and `heavyAttachedAudioEmitterNpcHandler` (404, from the fork); `transformMeshVerticesForNpc` 98 -> 77 | `8e6a576` |
+| `main/65540.c` | giant `load_dat_file_assets` (669, from the fork) after 39 `reloc_addrs.txt` entries pair its prefix-string `%hi/%lo`; file all C | `1cc0e3e`, `e2fb6bf` |
+| `mission_overlay/0AB6E0.c` | **draft** giant `composeEffectObjectTransformMatrix` (1367, score 2): one sched1 swap (`lui a1,0x3d40` vs `lw v0,0(s2)`) in the final call block | `addcb9d` |
+| `main/7CEA0.c` | `heavyAttachedAudioEmitterNpcHandler` declared with the handler signature; K&R declaration and cast gone | `c14e162` |
+
+Tricks used, all owner-approved classes: integer address arithmetic for a palette pointer (7B470, commented) and for
+`gPlayers` addressing (0AB6E0 draft); a dead `name = NULL;` that keeps a pseudo live (65540, commented); garbage
+rodata padding words in an `__asm__` `.word` block, as in 4A300/61FC0 (5FA70).
+
+Tried and left:
+- `findNpcInScaledBoxRegionExcludingPair` (5D220): 5FA70 needs its excluded-index argument as `s32` (no `andi`), but
+  the definition only matches with `u16` (score 9 with `s32`). Same pattern as `checkAndReturnByteFlagAsU8`: callers
+  keep commented local declarations; no header prototype.
+- `walkMeshdef0List` (56F50) is declared locally in about 20 files with six return types (`u8 *`, `void *`,
+  `struct D_main_bss_801394E8_type *`, `struct UnkMeshRoot *`, `struct MeshListObj *`); a header prototype needs a
+  cleanup pass over those callers.
+
+Gate after `c14e162`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 7: giants with fork leads (2026-11-30)
+
+Four Opus workers, each starting from the `build-check` fork's C; each took 7 to 19 minutes. Every giant matched.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0FCA20.c` | giant `tickHudInstanceTargetingAndSpawns` (767), `findNearestTargetableNpcInRange` (193), `dispatchHudInstanceWeaponEffect` (486; the fork's register pin replaced by a block-local base pointer) | `d76a722` |
+| `main/738F0.c` | giant `func_main_80077AF0` (1235), the power generator NPC handler (dat item type 74) | `228d877` |
+| `main/47220.c` | giant `loadDatFile` (761; the fork's `__asm__` barrier replaced by an extra reference), `parseDatItemSubtypes1To5` (214), then `updateActiveGridCellState` (270) after 6 addend relocs; file all C | `746ec50`, `e76cdcd` |
+| `cinematic_overlay/1381D0.c` | giant `spawnCutsceneEffectsAndCues` (763) after 17 `gCutsceneEntries` relocs; six `INCLUDE_RODATA` lines gone | `5d1d3bb`, `e76cdcd` |
+| `include/mission_overlay/0FCA20.h` | real prototypes for `tickHudInstanceTargetingAndSpawns` and `dispatchHudInstanceWeaponEffect`; the wrong one in `0B4EC0.h`, 0FCA20's `#define` rename and nine local declarations gone | `87375c2` |
+
+Orchestrator lessons (now in `docs/depth_pass/HANDOFF.md`): re-split while a relocation-blocked draft is still
+`INCLUDE_ASM` (splat writes no `.s` for functions without one); a label at `sym+N` needs `addend:` reloc lines, a
+symbol size does not fold it. Worker lessons (spill-slot order, loop-hoisting threshold, block-local base pointer,
+barrier replacement, masked returns) are in the depth worker brief's "Giants" section.
+
+Still open: `hud.h` `hud_struct` types (0x008 u8 + pad, 0x020/0x20C/0x214/0x218 f32, 0x208 u16, 0x21C a 12-byte
+struct); 0FCA20 uses a local full-layout `HudInstance` view with two casts until it is fixed. `strCb1` in
+`symbol_files/main_overlay.txt` now only labels a compiler-emitted string (harmless).
+
+Gate after `87375c2`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 8: giants (2026-11-30)
+
+Four Opus workers; each took 5 to 12 minutes. Every giant matched, three of them ported from the `build-check` fork.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0C0390.c` | giant `initOrUpdatePauseScreenDim` (788, fork; matched on the first compile with a local `PauseScreenHud` view) | `77dc978` |
+| `cinematic_overlay/1381D0.c` | giant `spawnCutsceneDebrisField` (1057, fork's `dfImpl`); `D_cinematic_overlay_800A52F0/52FC` are now `static const` C objects | `2cd8d2b` |
+| `menu_overlay/11B970.c` | giant `setupMenuData` (1105, fork); `UnkMenuView.baseY` is `s16` | `07e9477` |
+| `mission_overlay/0FCA20.c` | giant `updatePlayerHudFrame` (1094, from the assembly); file all C | `4d5bfb9` |
+| `include/mission_overlay/0FCA20.h` | `updatePlayerHudFrame` prototyped; ten local declarations gone, 0CFB20 includes the header, two `(s32)` mesh arguments are now `(void *)`. Stale symbol `mallocCraftSelectionData` (a float literal of the giant) removed | `79f947a` |
+
+New lessons are in the depth worker brief ("Giants": renamed fork functions, fork callee types, chained assignments,
+halfword signedness, shared constants, nested-ternary clamps, rodata order, frame holes) and the hand-off (fork name
+search, moving prototypes into headers).
+
+Queued for a quiet window (shared headers; each is used by one `.c` file today but `hud.h` is included widely):
+- `hud.h` `hud_struct`: 0x008 u8 + pad, 0x020/0x20C/0x214/0x218 f32, 0x208 u16, 0x21C a 12-byte struct (0FCA20 has the
+  full layout as a local `HudInstance` view).
+- `hud.h` `func_800C0084_type`: fields at 0x258/0x25C/0x260 and 0x7BC-0x7C5 are inside `rest01`/`rest02`;
+  `current_entry` (0xD68) s16, `unkD6C` u8, `unkD78/D7C` f32; the `vertices` comment says 0xD58 for a field at 0xD48
+  (0C0390 has the full layout as a local `PauseScreenHud`).
+- `main/3F160.h`: `findActiveNpcInSlotChain` / `revalidateNpcSlotIterator` are declared `u16`; 1381D0's caller uses an
+  `s32` return (local `_hdr` rename). Probably the same caller/definition split as `checkAndReturnByteFlagAsU8`.
+- `spawnEffectNpcWithRampedScaleExt` (738F0) has no header; 1381D0 needs `u16 arg1` where the definition has `s16`.
+
+Gate after `79f947a`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth waves 9 and 10: giants (2026-11-30)
+
+Wave 9 was stopped after its four workers at the owner's request (usage limit); wave 10 ran after usage reset, with
+wave 9's last worker counted as one of its four slots.
+
+| File | Result | Commit |
+|---|---|---|
+| `menu_overlay/11B970.c` | giant `eliteRoguesMenuHandler` (822, from an old m2c draft in `docs/save_data`); 35 `INCLUDE_RODATA` lines gone | `2eba9c3` |
+| `mission_overlay/0F3E90.c` | giant `executeActorType1Effect` (858, the fork's `executeActorType1EffectS`); giant `executeActorType4Effect` (1079) after an ignored stray label | `1117312`, `8716faf` |
+| `mission_overlay/0AEFF0.c` | `tickCinematicObjectStateMachine` (514); **draft** giant `tickCutsceneObject` (810, score 4: one float default scheduled two slots early) | `62923c0` |
+| `mission_overlay/0C0390.c` | giant `runPauseMenuStateMachine` (1401, from m2c, three permuter runs) | `51f0d09` |
+| `main/9CED0.c` | giant `decodeAndFillVoiceBlock` (946, the GSM frame unpacker; 2.7.2); file all C | `cc9ab06` |
+| `menu_overlay/11B970.c` | giant `menuSubtype02Handler` (966) after 9 `reloc_addrs.txt` lines | `86da2f2`, `8716faf` |
+| `menu_overlay/jfif_handling.c` | **draft** giant `buildDebrisMeshFromCells` (923, score 88: register allocation only) | `1f0ac26` |
+
+Orchestrator fixes: `D_mission_overlay_800F93B0` ignored in the mission overlay (padding words of `lv_4.c`'s
+`fake_func` read as `lui`/`addiu` and put a label inside `executeActorType4Effect`); 9 `MIPS_LO16` lines for
+`gConcertHallDisplayIndex`. Both drafts matched unchanged after the re-split.
+
+New lessons are in the depth worker brief ("Giants") and the hand-off (stray labels, batching drafts, pacing).
+
+Still open: `D_mission_overlay_80109F24` is sized 0x58 but `runPauseMenuStateMachine` reads +0x70..+0x78 (local
+`PauseLight` view); `decodeAndFillVoiceBlock` is declared `void` in `main/9BB60.c` but returns `s32` 0 (unused). The
+wave 8 header queue (`hud.h`, `3F160.h`, `spawnEffectNpcWithRampedScaleExt`) is unchanged.
+
+20 giants are left, 3 of them drafts (`composeEffectObjectTransformMatrix` 2, `tickCutsceneObject` 4,
+`buildDebrisMeshFromCells` 88). The rest are mostly the largest: the `08510` renderer (2.7.2 `-O3`), the `84830`
+audio tickers, `menuControllerInput` (3645), the hangar pair, `updatePlayerCraftPhysics`, `handleHUD`,
+`initVideoSubsystem`, `loadTextureTile`, `parseImageFile`, `stepObjectOrientationTowardTarget`.
+
+Gate after `8716faf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 11: giants (2026-11-30)
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0FFB10.c` | giant `stepObjectOrientationTowardTarget` (956), the file's only function; `--try-compilers` confirms the default gcc 2.8.1 -O2 | `19bc3b3` |
+| `mission_overlay/0AEFF0.c` | giant `updatePlayerCraftPhysics` (1733) after 2 relocs for a `lui` in a `bc1fl` delay slot | `1c1e95f`, `aff3fbf` |
+| `main/84830.c` | **draft** giant `tickAudioChannel` (871): 104, then 60 after 44 `D_main_bss_8013ACC0` addend relocs (default-case cross-jump and one `lui` remain). The file's macro-op functions now use typed step fields; the `s32 pad[2]` hacks are gone | `b7a1fe1`, `aff3fbf` |
+| `mission_overlay/0C0390.c` | giant `handleHUD` (1720); file all C. `handleHUD` takes `u16 msg` (definition and `0C0390.h`) | `2b44884`, `aff3fbf` |
+
+17 giants are left, 4 of them drafts: `composeEffectObjectTransformMatrix` (2), `tickCutsceneObject` (4),
+`tickAudioChannel` (60), `buildDebrisMeshFromCells` (88). The other 13: the six `08510` renderer functions (2.7.2
+`-O3`, in file order), `tickAllAudioChannels`, `parseImageFile` and `loadTextureTile` (1EE30, 2.7.2),
+`initVideoSubsystem`, the hangar pair (110410), `menuControllerInput` (3645).
+
+Gate after `aff3fbf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.
+
+## Depth wave 12 and where the branch stops (2026-12-01)
+
+| File | Result | Commit |
+|---|---|---|
+| `main/84830.c` | **draft** giant `tickAllAudioChannels` (1005, score 2): code identical; the sweep loop's `%hi/%lo` needs two `addend:+0x4C` lines on `D_main_8013D880` (rom `0x8D800`/`0x8D804`) | `bfdeea4` |
+| `main/1EE30.c` | giant `parseImageFile` (908, 2.7.2). Keeps an original-game bug with a comment: the 32-bit keyed-alpha test reads the next pixel's bytes, up to 3 bytes past the level's data but inside the loaded file buffer | `eb9d1e2` |
+| `main/08510.c` | giant `emitFrameRdpInitDl` (906, 2.7.2 `-O3`), the first renderer giant; frame-state reads through one-field `MEM_IN_STRUCT` views | `843bb6b` |
+| `menu_overlay/110410.c` | **draft** giant `hangarInitialize` (1678, score 11): 7 points are unpaired `%lo(gHangarBayDescriptorArrayPtr)` (7 reloc lines in the report, rom `0x111C34`-`0x111C94`), 4 are the one-pass list loop. Hangar view/camera/bay structs typed for `updateHangarBayScene` | `32cb415` |
+
+The owner stopped the waves here. No worker is running and nothing is uncommitted. Gate after `32cb415`: ROM hash
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0 failing.
+
+### Totals for this branch (waves 6-12)
+
+22 giants matched, plus 7 smaller functions; 6 giant drafts (36 of 51 giants match counting waves 4-5). Overall: 111
+functions left in asm (about 48,000 instructions), 95.0% of functions and 82.9% of code bytes in C (README
+"Progress"). 15 giants are left.
+
+### Ready for the next session (orchestrator work, no workers needed)
+
+1. `reloc_addrs.txt` lines, then re-split **while the drafts are still `INCLUDE_ASM`**, rebuild, hash, snapshot, switch
+   the drafts on and check them:
+   - `tickAllAudioChannels` (main/84830): `rom:0x8D800 reloc:MIPS_HI16 symbol:D_main_8013D880 addend:+0x4C` and
+     `rom:0x8D804 reloc:MIPS_LO16 symbol:D_main_8013D880 addend:+0x4C`. Expected to match.
+   - `hangarInitialize` (menu_overlay/110410): the 7 `MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr` lines in
+     `reports/110410.md`. That leaves score 4 (the list loop).
+2. Header items:
+   - `include/menu_overlay/110410.h`: `hangarInitialize` takes a `u8` first parameter (110410 uses a `_hdr`
+     rename); change it if the `12CA40.c` caller still matches.
+   - `load_hmt_and_hob` is defined with an `s16` third parameter, but 110410 passes `0x8000` unextended (local `u32`
+     prototype). This is probably a caller/definition split, so leave it.
+   - `8011A838..8011A86E` (08510) behave as one struct in the original. A struct with reloc renames would remove the
+     in_struct views.
+   - Carried over: the two `hud.h` layouts, `3F160.h` `u16` versus `s32` returns, `spawnEffectNpcWithRampedScaleExt`,
+     the `D_mission_overlay_80109F24` size, and `decodeAndFillVoiceBlock`'s `void` declaration in 9BB60.
+3. The near-miss giant drafts are permuter candidates once a quiet window allows a batch:
+   `composeEffectObjectTransformMatrix` (2), `tickCutsceneObject` (4), `tickAudioChannel` (60).
+   `buildDebrisMeshFromCells` (88) is register allocation only.
+4. The next giants: the remaining `08510` renderer functions in file order (`beginFrameDLChunk`,
+   `submitSceneNodeRender`, `renderLitMeshFaceGroup`, `drawSubtitleText`, `setupCameraMatrices`), then
+   `loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` (reuse 110410's new structs), and
+   `menuControllerInput` (3641).

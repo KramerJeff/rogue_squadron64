@@ -7,7 +7,7 @@
 
 void updateHudHealthIndicator(struct func_800C0084_type*, f32);
 void setHudSecondaryWeaponInfo(struct func_800C0084_type*);
-s32  handleHUD(struct D_80130BB8_type*, s32, UNIDENTIFIED_TYPE*);
+s32  handleHUD(struct D_80130BB8_type*, u16, UNIDENTIFIED_TYPE*);
 void broadcastSceneShutdownAndCleanup(void);
 s32  evalPauseMenuInputMode(s32, s32);
 void spawnHudNpc(void);

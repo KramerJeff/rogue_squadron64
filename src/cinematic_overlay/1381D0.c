@@ -20,7 +20,16 @@
 #include "main/1A410.h"
 #include "main/64EA0.h"
 #include "game_config.h"
+// spawnCutsceneDebrisField sees these two returning a full int: its target masks the index at every use and not
+// after the call. The definitions in main/3F160.c return u16, so the header declarations are renamed here and
+// redeclared below. destroyAllNpcsInSlotChain compiles the same with either.
+#define findActiveNpcInSlotChain findActiveNpcInSlotChain_hdr
+#define revalidateNpcSlotIterator revalidateNpcSlotIterator_hdr
 #include "main/3F160.h"
+#undef findActiveNpcInSlotChain
+#undef revalidateNpcSlotIterator
+s32 findActiveNpcInSlotChain(u16, struct findActiveNpcInSlotChain_arg1 *);
+s32 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 #include "main/40F10.h"
 #include "main/42AF0.h"
 #include "main/48A50.h"
@@ -47,6 +56,10 @@ struct account_data;
 #include "main/7A8E0.h"
 #include "main/61290.h"
 #include "main/bss_80130B10.h"
+#include "main/5D220.h"
+#include "main/738F0.h"
+#include "main/94F50.h"
+#include "main/97D20.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;
@@ -130,7 +143,7 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
 void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1);
 s32 cinematicStageAdvancer(void *arg0, void *arg1, f32 arg2);
 void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewport *arg1, f32 arg2);
-s8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 arg2, f32 t, s32 arg4);
+u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *arg0, u32 frame, u8 arg2, f32 t, u8 arg4);
 void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1);
 void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_file_constant *arg1, f32 arg2, f32 arg3);
 void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt);
@@ -1261,23 +1274,251 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A52F0);
+// The default "up" vector and particle colour every effect spawn starts from (the colour is shared by
+// spawnCutsceneEffectsAndCues, spawnCutsceneDebrisField and npcIncomingMissileUpdate).
+static const struct CinematicVec3 D_cinematic_overlay_800A52F0 = { 0.0f, 1.0f, 0.0f };
+static const struct rgba D_cinematic_overlay_800A52FC = { 0xFF, 0xFF, 0xFF, 0x80 };
+extern u16 D_cinematic_overlay_800AF6E8[];
+extern u16 D_cinematic_overlay_800AF6BE;
+extern s32 D_cinematic_overlay_800AF6BC;
+extern u8 D_cinematic_overlay_800B1A30;
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A52FC);
+struct KeywordHolder;
+s32 matchKeywordWithPriority(struct KeywordHolder **arg0, u8 *arg1, s32 arg2);
+void spawnByteAnimDebrisDefault(f32 *);
+void spawnCutsceneDebrisField(struct cuts_0058_type *);
+void spawnNpcBurstAlongSegment(u8, u8, f32 *, f32 *);
+void scheduleCutsceneActionSlot(u16 arg0, f32 arg1, f32 arg2, f32 arg3);
+void despawnCutsceneNpcSlot(u8);
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A5300);
+#define CUE_ENTRY(e) (&gCutsceneEntries[(e)->unk08])
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCinRedbox1);
+u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue, f32 t, u8 silent) {
+    struct CinematicVec3 up;
+    struct rgba col;
+    Vec3f rot;
+    Vec3f dir;
+    struct cuts_0058_type *e;
+    f32 f;
+    f32 a;
+    f32 b;
+    u32 i;
+    s32 k;
+    s32 h;
+    s32 r;
+    u16 id;
+    u16 mapped;
+    u8 ret;
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A5308);
+    up = D_cinematic_overlay_800A52F0;
+    col = D_cinematic_overlay_800A52FC;
+    ret = cue;
+    while (D_cinematic_overlay_800B0B20 < 200) {
+        if (time < file->unk0058[D_cinematic_overlay_800B0B20].unk04) {
+            break;
+        }
+        e = &file->unk0058[D_cinematic_overlay_800B0B20];
+        switch (e->sub_type) {
+            case 0:
+                if (silent == 0) {
+                    playSpeechClip(e->unk08, e->unk0C ? (u8)e->unk0C : 0x7F, 0.0f, 3);
+                }
+                break;
+            case 4:
+                ret = (u8)e->unk08;
+                D_cinematic_overlay_800B09B0 = 3;
+                break;
+            case 3:
+                if (silent == 0) {
+                    e->unk14 &= 3;
+                    D_cinematic_overlay_800B1A20[e->unk14] =
+                        bsearchFactor5TableByU16Key(D_cinematic_overlay_800AF6E8[e->unk08], e->unk0C ? (u8)e->unk0C : 0x7F,
+                                                    e->unk10 ? (u8)e->unk10 : 0x40);
+                }
+                break;
+            case 5:
+                if (e->unk0C != 0) {
+                    f = (f32)e->unk0C / 500.0f;
+                } else {
+                    f = 1.0f;
+                }
+                switch (e->unk10) {
+                    case 0:
+                        spawnNpcType0xAFromTemplate((s32)CUE_ENTRY(e)->unk070, f);
+                        spawnByteAnimDebrisDefault(CUE_ENTRY(e)->unk070);
+                        break;
+                    case 1:
+                        spawnRandomParticleWithParent((s32)CUE_ENTRY(e)->unk070, 0xFFFF, f, 0);
+                        break;
+                    case 2:
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 0.7f);
+                        f *= 0.9f;
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 1.4f);
+                        f *= 0.9f;
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                                         0.5f, f, 1.5f, 2.1f);
+                        break;
+                    case 3:
+                        for (i = 0, k = 0; i < 8; i++) {
+                            composeRandomRotationMatrix(rot, dir, 1.0f, 15, 75, k);
+                            k += 45;
+                            scaleVec3ByRandomRange(dir, 0.3f, 0.8f);
+                            // needed to match: (s16) rand(), as the other callers in this file (rand is u16 in
+                            // main/04030.h); the u16 form makes the loop one insn shorter and loop.c then hoists 75
+                            a = ((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f + 14.0f;
+                            b = ((f32)((s16)rand() & 0x7F) - 64.0f) * 0.00390625f + 0.7f;
+                            spawnDebris1Npc((s32)CUE_ENTRY(e)->unk070, (s32)dir, a, b, 0.8f);
+                        }
+                        break;
+                    case 4:
+                        spawnWaterSprayDebrisAndBurst(CUE_ENTRY(e)->unk070, f / 10.0f, f, f / 10.0f, f, 1.0f);
+                        break;
+                }
+                break;
+            case 7:
+                CUE_ENTRY(e)->unk000 = 1;
+                if (e->unk08 < file->unk13D8_active_count) {
+                    despawnCutsceneNpcSlot((u8)e->unk08);
+                }
+                break;
+            case 6:
+                CUE_ENTRY(e)->unk000 = 0;
+                break;
+            case 1:
+                e->unk10 &= 3;
+                h = D_cinematic_overlay_800B1A10[e->unk10];
+                if (h == -1) {
+                    id = gCutsceneIdMappingTable[e->unk08].unk0;
+                    mapped = lookupCutsceneIdMapping(id);
+                    r = playSongById(mapped, id, (struct SNG_file_header *)findAudioChannelById(id), NULL);
+                    if (r != h) {
+                        D_cinematic_overlay_800B1A10[e->unk10] = r;
+                        queueAudioVoiceCmd(e->unk0C ? (u8)e->unk0C : 0x7F, D_cinematic_overlay_800AF6BE,
+                                           D_cinematic_overlay_800B1A10[e->unk10], 0);
+                        D_cinematic_overlay_800B1A30 = e->unk0C ? (u8)e->unk0C : 0x7F;
+                    }
+                }
+                break;
+            case 2:
+                e->unk08 &= 3;
+                {
+                    s32 v = D_cinematic_overlay_800B1A10[e->unk08];
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_800A530C);
+                    if (v != -1) {
+                        queueAudioVoiceCmd(0, D_cinematic_overlay_800AF6BE, v, 1);
+                        D_cinematic_overlay_800B1A10[e->unk08] = -1;
+                    }
+                }
+                break;
+            case 8:
+                if (e->unk0C < 15) {
+                    char *keywords[4] = { "a", "b", "a_b", "c_d" };
+                    Vec3f scale = { 1.0f, 1.0f, 1.0f };
+                    Mat4x3 m;
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5310);
+                    if (CUE_ENTRY(e)->unk050 != NULL) {
+                        if (e->unk10 != 0) {
+                            f = (f32)e->unk10 / 10.0f;
+                        } else {
+                            f = 2.5f;
+                        }
+                        if (e->unk0C == 13) {
+                            extractOrthonormalFrameFromStruct(m, CUE_ENTRY(e)->unk088);
+                            m[3][0] = 0.0f;
+                            m[3][1] = 0.0f;
+                            m[3][2] = 0.0f;
+                            m[0][0] += m[3][0];
+                            m[0][1] += 0.1f;
+                            m[0][2] += m[3][2];
+                            dispatchCueByCategory(e->unk0C, 0xFFFF, m[0], scale, 1, f, 1.0f);
+                        } else {
+                            if (gCurrentLevel == 0x13) {
+                                scale[0] += scale[0];
+                                scale[1] += scale[1];
+                                scale[2] += scale[2];
+                            }
+                            for (i = 0; i < 8; i++) {
+                                // the caller masks the result to a byte (andi 0xFF): the original saw a u8 return type
+                                if ((u8)matchKeywordWithPriority((struct KeywordHolder **)CUE_ENTRY(e)->unk050,
+                                                                 (u8 *)keywords[i >> 1], i & 1) != 0) {
+                                    if (lookupHmtTextureByName(CUE_ENTRY(e)->unk050, (u8 *)keywords[i >> 1], i & 1,
+                                                               m[0], NULL, 0) != 0) {
+                                        m[3][0] = 0.0f;
+                                        m[3][1] = 0.0f;
+                                        m[3][2] = 0.0f;
+                                        if (CUE_ENTRY(e)->unk002 == 11) {
+                                            m[1][1] = 0.5f;
+                                            normalize_vector(m[1]);
+                                        }
+                                        dispatchCueByCategory(e->unk0C, 0xFFFF, m[0], scale, 1, f, 1.0f);
+                                    }
+                                }
+                            }
+                        }
+                        if (e->unk14 != 0) {
+                            bsearchFactor5TableByU16Key((u16)e->unk14, 0x7F, 0x40);
+                        }
+                    }
+                }
+                break;
+            case 9:
+                D_cinematic_overlay_800AF6BC = e->unk08;
+                break;
+            case 10:
+                D_cinematic_overlay_800B0B1C = 1;
+                break;
+            case 11:
+                if (e->unk10 != 0) {
+                    scheduleCutsceneActionSlot((u16)e->unk08, (f32)e->unk0C, t,
+                                               (f32)(time + e->unk10) / (file->unk0054 * file->unk0050));
+                }
+                break;
+            case 12:
+                {
+                    s32 v = D_cinematic_overlay_800B1A20[e->unk08];
 
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5320);
-
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneEffectsAndCues);
+                    if (v != -1) {
+                        stopVoiceByHandleLocked(v);
+                        D_cinematic_overlay_800B1A20[e->unk08] = -1;
+                    }
+                }
+                break;
+            case 13:
+                CUE_ENTRY(e)->unk068 = (f32)e->unk0C / 10.0f;
+                break;
+            case 14:
+                playSimpleAudioCmd((u8)e->unk08, (u16)e->unk0C, 0xFD);
+                break;
+            case 15:
+                spawnCutsceneDebrisField(e);
+                break;
+            case 16:
+                spawnNpcBurstAlongSegment((u8)e->unk08, (u8)e->unk0C, NULL, NULL);
+                break;
+            case 17:
+                setGridLayerScrollBounds((f32)e->unk08, (f32)e->unk0C);
+                break;
+            case 19:
+                D_cinematic_overlay_800B0B22 = (u16)e->unk08;
+                break;
+            case 20:
+                destroyAllNpcsInSlotChain(3);
+                break;
+            case 21:
+                D_cinematic_overlay_800B0B24 = (u16)e->unk08;
+                break;
+            case 22:
+                D_cinematic_overlay_800B0B14 = e->unk08 != 0;
+                break;
+        }
+        if (++D_cinematic_overlay_800B0B20 == file->unk0058_active_count) {
+            break;
+        }
+    }
+    return ret;
+}
 
 struct cuts_0058_flags {
     u32 sub_type; /* 0x00 */
@@ -1878,9 +2119,319 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A5594);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnCutsceneDebrisField);
+// Message sent through slotDispatcherIter(idx, 5, &msg) to the building NPC that is being blown up.
+struct CutsceneDebrisMsg {
+    u16 unk00;                   /* 0x00 */
+    u16 unk02;                   /* 0x02 */
+    u16 unk04;                   /* 0x04 */
+    u16 unk06;                   /* 0x06 */
+    struct CinematicVec3 *posp;  /* 0x08 */
+    s32 unk0C;                   /* 0x0C */
+    struct CinematicVec3 pos;    /* 0x10 */
+    struct CinematicVec3 dir;    /* 0x1C */
+    s32 unk28;                   /* 0x28 */
+    f32 unk2C;                   /* 0x2C */
+    f32 unk30;                   /* 0x30 */
+    char *name;                  /* 0x34 */
+}; // size 0x38
 
-extern struct rgba D_cinematic_overlay_800A52FC;
+struct CutsceneDebrisRadius {
+    u8 pad00[0x48];
+    f32 unk48; /* 0x48 */
+};
+
+struct CutsceneDebrisScale {
+    u8 pad00[0x28];
+    f32 unk28; /* 0x28 */
+};
+
+// The object of an NPC context (ctx->unk04) for the building NPCs searched by name here.
+struct CutsceneDebrisObj {
+    f32 x;                               /* 0x00 */
+    f32 y;                               /* 0x04 */
+    f32 z;                               /* 0x08 */
+    u8 pad0C[0x30 - 0x0C];
+    struct CutsceneDebrisRadius **unk30; /* 0x30 */
+    struct CutsceneDebrisScale *unk34;   /* 0x34 */
+};
+
+// ctx->unk0C: the NPC's model, whose first word is its name.
+struct CutsceneDebrisModel {
+    char *name; /* 0x00 */
+};
+
+// arg1 is passed unextended (li a1,0xFFFF): this caller saw a wider type than the s16 in main/738F0.c.
+u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
+                                     f32 arg7, f32 arg8, f32 arg9);
+extern u16 D_main_bss_8013957C;
+
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+static inline struct D_80130BB8_type *findCutsceneNpcByName(char *name, struct findActiveNpcInSlotChain_arg1 *iter,
+                                                            u16 *out) {
+    s32 idx;
+    struct D_80130BB8_type *ctx;
+
+    for (idx = findActiveNpcInSlotChain(D_main_bss_8013957C, iter); (idx & 0xFFFF) != 0xFFFF;
+         idx = revalidateNpcSlotIterator(iter)) {
+        ctx = getNpcContextByIndex(idx);
+        if (ctx != NULL && ctx->unk0C != 0 &&
+            rs_strcmp((u8 *)name, (u8 *)((struct CutsceneDebrisModel *)ctx->unk0C)->name) == 0) {
+            if (out != NULL) {
+                *out = idx;
+            }
+            return ctx;
+        }
+    }
+    return NULL;
+}
+
+#define DEBRIS_SPOS() (*(struct CinematicVec3 *)gCutsceneEntries[36].unk070)
+
+void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
+    struct rgba col;
+    Vec3f v30;
+    Vec3f v40;
+    struct CutsceneDebrisMsg p;
+    struct CinematicVec3 pos;
+    struct D_cinematic_overlay_800B0D00_type s;
+    struct findActiveNpcInSlotChain_arg1 iter;
+    struct D_cinematic_overlay_800B0D00_type s2;
+    Vec3f v100;
+    u16 idx;
+    struct D_80130BB8_type *ctx;
+    struct CutsceneDebrisObj *o;
+    f32 r;
+    f32 c;
+    f32 a;
+    f32 b;
+    u16 i;
+
+    col = D_cinematic_overlay_800A52FC;
+    p.unk00 = 0xFFFF;
+    p.unk02 = 0xFFFF;
+    p.unk04 = 7;
+    p.unk06 = 10000;
+    p.posp = &p.pos;
+    p.unk28 = 0;
+    p.name = NULL;
+    p.dir.x = 0.0f;
+    p.dir.z = 0;
+    p.unk2C = 2.0f;
+    p.unk30 = 10.0f;
+    p.dir.y = 1.0f;
+    switch (e->unk08) {
+        case 0:
+            ctx = findCutsceneNpcByName("b_fac_hi", &iter, NULL);
+            if (ctx != NULL) {
+                o = (struct CutsceneDebrisObj *)ctx->unk04;
+                s2.unk00 = 1;
+                r = sqrtfAsm((*o->unk30)->unk48) * 0.25f;
+                s2.unk20 = 6.0f;
+                s2.unk1C = r;
+                s2.unk04[0] = o->x;
+                s2.unk04[1] = o->y - r * 0.5f * o->unk34->unk28;
+                s2.unk04[2] = o->z;
+                s2.unk24 = 6.0f;
+                s2.unk02 = 3;
+                s2.unk10[1] = 5.0f;
+                s2.unk10[0] = 4.0f;
+                s2.unk10[2] = 4.0f;
+                insertCutsceneSlot(&s2);
+            }
+            break;
+        case 1:
+            ctx = findCutsceneNpcByName("b_fac_hi", &iter, &idx);
+            if (ctx != NULL) {
+                p.pos = *(struct CinematicVec3 *)ctx->unk08;
+                p.pos.y -= 3.0f;
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 12.0f, 0.75f,
+                                 0.25f);
+                slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
+            }
+        case 3:
+            ctx = findCutsceneNpcByName("b_pwrtran_hi", &iter, &idx);
+            if (ctx != NULL) {
+                p.pos = *(struct CinematicVec3 *)ctx->unk08;
+                p.name = "cb_trns8";
+                p.pos.y -= 6.0f;
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
+                for (i = 0; i < 12; i++) {
+                    composeRandomRotationMatrix(v30, v40, 1.5f, 120, 0, 0);
+                    v30[0] = p.pos.x + v30[0];
+                    v30[1] = p.pos.y + v30[1];
+                    v30[2] = p.pos.z + v30[2];
+                    scaleVec3ByRandomRange(v40, 2.0f, 4.0f);
+                    a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
+                    b = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f) * 3.0f + 6.0f;
+                    c = (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.6f) * 1.5f;
+                    spawnDebris1Npc((s32)v30, (s32)v40, a, b, c);
+                }
+                slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
+            }
+        case 4:
+            ctx = findCutsceneNpcByName("b_20sb_hi", &iter, &idx);
+            if (ctx != NULL) {
+                p.pos = *(struct CinematicVec3 *)ctx->unk08;
+                p.pos.y -= 7.0f;
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 8.0f, 0.75f,
+                                 0.35f);
+                slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
+                v40[0] = 0.0f;
+                v40[1] = 1.0f;
+                v40[2] = 0.0f;
+                v30[0] = -3.2f;
+                v30[1] = 4.0f;
+                v30[2] = -1.2f;
+                v30[0] = p.pos.x + v30[0];
+                v30[1] = p.pos.y + v30[1];
+                v30[2] = p.pos.z + v30[2];
+                spawnNpcBurstAlongSegment(0, 4, v30, v40);
+                v30[0] = 2.5f;
+                v30[1] = 4.0f;
+                v30[2] = -0.8f;
+                v30[0] = p.pos.x + v30[0];
+                v30[1] = p.pos.y + v30[1];
+                v30[2] = p.pos.z + v30[2];
+                spawnNpcBurstAlongSegment(0, 4, v30, v40);
+                v30[0] = -1.0f;
+                v30[1] = 4.0f;
+                v30[2] = 1.2f;
+                v30[0] = p.pos.x + v30[0];
+                v30[1] = p.pos.y + v30[1];
+                v30[2] = p.pos.z + v30[2];
+                spawnNpcBurstAlongSegment(0, 4, v30, v40);
+                v30[0] = 2.8f;
+                v30[1] = 4.0f;
+                v30[2] = 1.7f;
+                v30[0] = p.pos.x + v30[0];
+                v30[1] = p.pos.y + v30[1];
+                v30[2] = p.pos.z + v30[2];
+                spawnNpcBurstAlongSegment(0, 4, v30, v40);
+            }
+            break;
+        case 5:
+            pos.x = 191.93f;
+            pos.y = 4.04f;
+            pos.z = 152.96f;
+            pos.x = 47.9825f;
+            pos.y = 1.01f;
+            pos.z = 38.24f;
+            for (i = 0; i < 12; i++) {
+                composeRandomRotationMatrix(v100, v40, 2.0f, 25, 96, -2);
+                scaleVec3ByRandomRange(v40, 2.0f, 8.0f);
+                {
+                    f32 a5;
+                    f32 b5;
+
+                    a5 = ((rand() & 0x7F) - 64.0f) * 0.125f + 11.0f;
+                    b5 = ((rand() & 0x7F) - 64.0f) * 0.00390625f + 1.25f;
+                    spawnDebris1Npc((s32)&pos, (s32)v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
+                }
+            }
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
+            s.unk00 = 2;
+            *(struct CinematicVec3 *)s.unk04 = pos;
+            s.unk24 = 3.0f;
+            insertCutsceneSlot(&s);
+            s.unk00 = 1;
+            s.unk02 = 1;
+            s.unk1C = 1.7f;
+            s.unk20 = 0.8f;
+            s.unk10[0] = 0.4f;
+            s.unk10[1] = 0.4f;
+            s.unk10[2] = 0.4f;
+            s.unk24 = 1.5f;
+            insertCutsceneSlot(&s);
+            break;
+        case 6:
+            pos.x = DEBRIS_SPOS().x - 1.25f;
+            pos.y = DEBRIS_SPOS().y;
+            pos.z = DEBRIS_SPOS().z + 0.5f;
+            *(struct CinematicVec3 *)s.unk04 = pos;
+            s.unk24 = 3.5f;
+            s.unk10[0] = 0.0f;
+            s.unk00 = 3;
+            insertCutsceneSlot(&s);
+            s.unk00 = 1;
+            s.unk02 = 2;
+            s.unk20 = 2.0f;
+            s.unk1C = 5.0f;
+            s.unk10[0] = 9.0f;
+            s.unk10[1] = 0.01f;
+            s.unk10[2] = 4.5f;
+            s.unk24 = 2.5f;
+            insertCutsceneSlot(&s);
+            s.unk24 = 2.0f;
+            s.unk02 = 1;
+            s.unk10[0] *= 0.7077f;
+            s.unk10[1] *= 0.7077f;
+            s.unk10[2] *= 0.7077f;
+            insertCutsceneSlot(&s);
+            v40[0] = 1.0f;
+            v40[1] = 0.1f;
+            v40[2] = 0.1f;
+            normalize_vector(v40);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 22.0f, 1.5f, 1.2f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 21.0f, 1.5f, 2.4f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 20.0f, 1.5f, 3.6f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 19.0f, 1.5f, 4.8f);
+            break;
+        case 7:
+            pos.x = DEBRIS_SPOS().x - 1.25f;
+            pos.y = DEBRIS_SPOS().y;
+            pos.z = DEBRIS_SPOS().z + 0.5f;
+            pos.y += 2.9f;
+            spawnEffectNpcWithRampedScaleExt((s32)&pos, 0xFFFF, 10.0f, 20.0f, 1.0f, 3.0f, 2.0f, 0.45f, 0.5f, 0.2f);
+            pos.y -= 2.9f;
+            col.r = 0x8C;
+            col.g = 0x1E;
+            col.b = 0x1E;
+            col.a = 0x40;
+            v40[0] = 1.0f;
+            v40[1] = 0.1f;
+            v40[2] = 0.1f;
+            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 6.0f, 6.5f, 1.5f);
+            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 5.0f, 5.0f, 1.0f);
+            break;
+        case 8:
+            s.unk28 = 0;
+            s.unk00 = 5;
+            s.unk24 = 6.0f;
+            s.unk04[0] = 82.5f;
+            s.unk04[1] = -1.6f;
+            s.unk04[2] = 77.5f;
+            s.unk10[0] = 1.6f;
+            s.unk10[1] = 0.3f;
+            s.unk10[2] = 1.6f;
+            insertCutsceneSlot(&s);
+            break;
+        case 9:
+            s.unk28 = 0;
+            s.unk00 = 5;
+            s.unk24 = 20.0f;
+            s.unk04[0] = 144.3f;
+            s.unk04[1] = -12.5f;
+            s.unk04[2] = 73.0f;
+            s.unk10[0] = 1.6f;
+            s.unk10[1] = 0.8f;
+            s.unk10[2] = 1.6f;
+            insertCutsceneSlot(&s);
+            break;
+    }
+}
+
 f32 sinf(f32);
 
 #define MISSILE_HOB_NODE(s) ((struct CutsceneSceneNode *)((u8 *)(s)->unk2C + 0xC))

@@ -6,6 +6,14 @@ The procedures already exist and are not repeated here: [breadth hand-off](bread
 [depth hand-off](depth_pass/HANDOFF.md), [port hand-off](port_pass/HANDOFF.md) and the
 [audit work list](code_audit/ISSUES.md). This file sets the order and the scope of each phase.
 
+**Status 2026-12-01** (branch `claude/depth-giants`; the tables below are the 2026-11-29 snapshot): 111 functions
+left in asm (about 48,000 instructions), 95.0% of functions and 82.9% of code bytes in C (counted as in the README).
+Phase 5 is well under way: 36 of the 51 giants match. Of the 15 left, 6 are drafts (scores 2 to 88; two are
+code-identical and wait only on `reloc_addrs.txt` lines). The other 9: five `08510` renderer functions,
+`loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` and `menuControllerInput`. There are 70 drafts in all.
+The live work lists are `tools/match_queue.py` and `tools/depth_queue.py`; each wave is logged in
+[`BRANCH_SUMMARY.md`](BRANCH_SUMMARY.md).
+
 ## Where master stands
 
 | | Count |
@@ -231,8 +239,8 @@ Suggested order:
    (3,641). Expect each to end as a draft first; most are big `switch` state machines, so split the work by case
    and keep the draft compiling.
 
-The depth brief needs a giants section before this starts: how to build a draft in pieces, how to read
-`check_func.py` output of this size, and when to stop and leave a scored draft.
+The giants sections now exist (2026-11-30): `docs/depth_pass/WORKER_BRIEF.md` ("Giants") for workers and
+`docs/depth_pass/HANDOFF.md` ("Giants: one worker per function") for the orchestrator.
 
 ## Phase 6: beyond functions
 

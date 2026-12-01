@@ -3,6 +3,15 @@
 #include "main/bss_80130B10.h"
 
 #include "level_objectives.h"
+#include "levels.h"
+#include "dat.h"
+
+#include "main/08120.h"
+#include "main/55250.h"
+#include "main/56F50.h"
+#include "main/6B8B0.h"
+#include "main/6C310.h"
+#include "mission_overlay/0F3E90.h"
 
 #include "main/3F160.h"
 #include "main/65540.h"
@@ -34,9 +43,408 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, void *arg);
 
-INCLUDE_RODATA("asm/nonmatchings/main/65540", D_main_8003B830);
+/* A level dat item as load_dat_file_assets reads it (dat.h `dat_item_header` plus two subtype fields). */
+struct LdDatItem {
+    struct dat_item_header header; /* 0x00: subtype, type, hi-detail-only flag */
+    u8 pad10[0x60];
+    s32 unk70;                     /* 0x70: shield, nonzero for the "shield_h" model */
+    u8 pad74[0x18];
+    u32 unk8C;                     /* 0x8C: wingman craft kind */
+};
 
-INCLUDE_ASM("asm/nonmatchings/main/65540", load_dat_file_assets);
+/* The level's type-0 item list (first two words of `struct dat_file_header`). */
+struct LdDatList {
+    u32 count;
+    struct LdDatItem **items;
+};
+
+extern struct LdDatList *D_main_bss_801375D8;
+extern u8 D_main_bss_801399F8[];
+extern u8 D_main_bss_80139990[];     /* one "assets loaded" byte per dat subtype */
+extern u8 D_main_bss_801399C2;       /* D_main_bss_80139990[0x32], shield */
+extern u8 D_main_bss_801399CB;       /* [0x3B], trooper */
+extern u8 D_main_bss_801399CC;       /* [0x3C], rebel pilot */
+extern u8 D_main_bss_801399CD;       /* [0x3D], civilian */
+extern u8 D_main_bss_801399E0;       /* [0x50], black soldier */
+extern u16 D_main_bss_801399E8[];    /* {run, shoot} pool slots per ground-troop anim */
+extern f32 D_main_8009FC40[3];
+
+void loadShieldPalette(void);
+int sprintf(char *, const char *, ...);
+
+s32 load_dat_file_assets(void) {
+    char buf[0x28];
+    u32 i;
+    f32 *anim;
+    char *name;
+    char *prefix;
+    u8 full;
+    s32 id;
+    s32 n;
+    f32 phase;
+
+    anim = NULL;
+    rs_memset(D_main_bss_801399F8, 1, 6);
+    rs_memset(D_main_bss_80139990, 0, 0x53);
+    rs_memset((u8 *)D_main_bss_801399E8, 0xFF, 0x10);
+    name = NULL;
+    for (i = 0; i < D_main_bss_801375D8->count; i++) {
+        if (D_main_bss_801375D8->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
+            anim = NULL;
+            id = D_main_bss_801375D8->items[i]->header.subtype;
+            prefix = "";
+            full = 1;
+            if (D_main_bss_80139990[id] == 0) {
+                D_main_bss_80139990[id] = 1;
+                switch (id) {
+                    case 0xC:
+                        prefix = "imp_stuff/";
+                        name = "tiefighter";
+                        break;
+                    case 0x12:
+                        prefix = "imp_stuff/";
+                        name = "tieinter";
+                        break;
+                    case 0x13:
+                        loadCraftShadowTextures(0xD);
+                        prefix = "imp_stuff/";
+                        name = "tiebomber";
+                        break;
+                    case 0x29:
+                        prefix = "imp_stuff/";
+                        if (gGameSettings.unk23 != 0) {
+                            name = "tie_d";
+                        } else {
+                            name = "tie_dl";
+                        }
+                        break;
+                    case 0xD:
+                        prefix = "imp_stuff/";
+                        if (isCraftAvailableByIdx(4) != 0) {
+                            name = "gun_turretl";
+                        } else {
+                            name = "gun_turret";
+                        }
+                        break;
+                    case 0xE:
+                        prefix = "imp_stuff/";
+                        name = "prbdroid";
+                        break;
+                    case 0x1E:
+                        prefix = "imp_stuff/";
+                        if (isCraftAvailableByIdx(4) != 0) {
+                            name = "mis_turret";
+                        } else {
+                            name = "mis_turretl";
+                        }
+                        break;
+                    case 0x14:
+                        prefix = "gnrc_stuff/";
+                        name = "destbuild";
+                        break;
+                    case 0x2A:
+                        prefix = "gnrc_stuff/";
+                        name = "radardish";
+                        break;
+                    case 0x24:
+                        prefix = "imp_stuff/";
+                        name = "shuttle";
+                        break;
+                    case 0x25:
+                        prefix = "imp_stuff/";
+                        name = "tankdroid";
+                        break;
+                    case 0x2B:
+                        prefix = "reb_stuff/";
+                        name = "r_transp";
+                        break;
+                    case 0x2D:
+                        prefix = "imp_stuff/";
+                        name = "cargo01";
+                        break;
+                    case 0x3E:
+                        prefix = "imp_stuff/";
+                        name = "assboat";
+                        break;
+                    case 0x40:
+                        prefix = "imp_stuff/";
+                        name = "wskimmer";
+                        break;
+                    case 0x2E:
+                        prefix = "reb_stuff/";
+                        name = "r_combat";
+                        break;
+                    case 0x32:
+                        prefix = "gnrc_stuff/";
+                        if (D_main_bss_801375D8->items[i]->unk70 != 0) {
+                            name = "shield_h";
+                        } else {
+                            name = "shield";
+                        }
+                        full = 0;
+                        break;
+                    case 0x37:
+                        load_hmt_and_hob("imp_stuff/wrld_dvfx", anim, 0, 0);
+                        prefix = "imp_stuff/";
+                        name = "wrld_dvstr";
+                        break;
+                    case 0x3B:
+                        prefix = "imp_stuff/";
+                        name = "trooper";
+                        break;
+                    case 0x50:
+                        prefix = "imp_stuff/";
+                        name = "bsoldier";
+                        break;
+                    case 0x3C:
+                        prefix = "reb_stuff/";
+                        name = "r_pilot";
+                        break;
+                    case 0x3D:
+                        prefix = "gnrc_stuff/";
+                        name = "civilian";
+                        break;
+                    case 0x41:
+                        prefix = "reb_stuff/";
+                        name = "r_turret";
+                        break;
+                    case 0x42:
+                        prefix = "imp_stuff/";
+                        name = "tal_turret";
+                        break;
+                    case 0x43:
+                        prefix = "gnrc_stuff/";
+                        name = "cloudcar";
+                        break;
+                    case 0x44:
+                        load_hmt_and_hob(isCraftAvailableByIdx(3) != 0 ? "imp_stuff/lplatformlo" : "imp_stuff/lplatform", anim, 1, 0x10000);
+                        continue;
+                    case 0x4A:
+                        prefix = "imp_stuff/";
+                        name = "pwrgen";
+                        break;
+                    case 0x4C:
+                        prefix = "gnrc_stuff/";
+                        name = "powerup";
+                        full = 0;
+                        break;
+                    case 0x4D:
+                        prefix = "imp_stuff/";
+                        name = "raptor";
+                        break;
+                    case 0x2C:
+                        prefix = "imp_stuff/";
+                        name = "hvyshut";
+                        break;
+                    case 0x48:
+                        prefix = "imp_stuff/";
+                        name = "bosshut";
+                        break;
+                    case 0xF:
+                        prefix = "imp_stuff/";
+                        if (gGameSettings.unk23 != 0) {
+                            name = "atat";
+                        } else {
+                            name = "atat_lo";
+                        }
+                        if (gCurrentLevel == LEVEL_CONST_YARD) {
+                            anim = D_main_8009FC40;
+                        }
+                        load_model_animation("imp_stuff/atat_walk");
+                        load_model_animation("imp_stuff/atat_die");
+                        break;
+                    case 0x1F:
+                        prefix = "imp_stuff/";
+                        if (isCraftAvailableByIdx(1) != 0) {
+                            name = "atst_hi";
+                        } else {
+                            name = "atst";
+                        }
+                        if (gCurrentLevel == LEVEL_CONST_YARD) {
+                            anim = D_main_8009FC40;
+                        }
+                        load_model_animation("imp_stuff/atst_walk");
+                        load_model_animation("imp_stuff/atst_start");
+                        load_model_animation("imp_stuff/atst_stop");
+                        break;
+                    case 0x47:
+                        prefix = "reb_stuff/";
+                        if (gGameSettings.unk23 != 0) {
+                            name = "atpt_i_hi";
+                        } else {
+                            name = "atpt_i";
+                        }
+                        load_model_animation("reb_stuff/atpt_walk");
+                        load_model_animation("reb_stuff/atpt_start");
+                        load_model_animation("reb_stuff/atpt_stop");
+                        break;
+                    case 0x28:
+                        prefix = "imp_stuff/";
+                        switch (gCurrentLevel) {
+                            case LEVEL_GERRARDV:
+                                name = "g5turret";
+                                break;
+                            case LEVEL_TRENCH_RUN:
+                                name = "dsturret";
+                                break;
+                            default:
+                                name = "megaturret";
+                                break;
+                        }
+                        break;
+                    case 0x2F:
+                    case 0x30:
+                    case 0x31:
+                        prefix = "imp_stuff/";
+                        name = "train";
+                        D_main_bss_80139990[0x31] = 1;
+                        D_main_bss_80139990[0x30] = 1;
+                        D_main_bss_80139990[0x2F] = 1;
+                        break;
+                    case 0x33:
+                        prefix = "imp_stuff/";
+                        name = "train_pil";
+                        break;
+                    case 0x34:
+                    case 0x35:
+                        prefix = "reb_stuff/";
+                        name = "r_train";
+                        D_main_bss_80139990[0x35] = 1;
+                        D_main_bss_80139990[0x34] = 1;
+                        break;
+                    case 0x36:
+                        prefix = "reb_stuff/";
+                        name = "r_tr_pil";
+                        break;
+                    case 0x27:
+                        D_main_bss_80139990[id] = 0;
+                        switch (D_main_bss_801375D8->items[i]->unk8C) {
+                            default:
+                            case 0:
+                                name = "wmxwng";
+                                n = 2;
+                                break;
+                            case 1:
+                                name = "wmywng";
+                                n = 3;
+                                break;
+                            case 2:
+                                name = "wmawng";
+                                n = 0;
+                                break;
+                            case 3:
+                                name = "wmvwng";
+                                n = 1;
+                                break;
+                            case 4:
+                                name = "wmspdr";
+                                n = 4;
+                                break;
+                            case 5:
+                                name = "wmfalc";
+                                n = 5;
+                                break;
+                            case 6:
+                                name = "tie";
+                                n = 7;
+                                break;
+                            case 7:
+                                name = "t16";
+                                n = 6;
+                                break;
+                        }
+                        if (!isHobObjectLoaded(name)) {
+                            sprintf(buf, "pl_crafts/%s", name);
+                            load_hmt_and_hob(buf, anim, 1, 0);
+                        }
+                        loadCraftShadowTextures(n);
+                        continue;
+                    case 0x45:
+                        break;
+                    default:
+                        name = NULL;
+                        break;
+                }
+                if (name != NULL) {
+                    sprintf(buf, "%s%s", prefix, name);
+                    if (full) {
+                        load_hmt_and_hob(buf, anim, 1, 0);
+                    } else {
+                        load_hmt_and_hob(buf, anim, 0, 0);
+                    }
+                }
+            }
+        }
+    }
+    switch (gCurrentLevel) {
+        case LEVEL_JADEMOON:
+        case LEVEL_CONST_YARD:
+        case LEVEL_KESSEL_PRISON:
+        case LEVEL_FEST:
+        case LEVEL_SULLUST:
+        case LEVEL_THYFERRA:
+            load_hmt_and_hob("gnrc_stuff/lamps", anim, 1, 0x10000);
+            break;
+    }
+    name = NULL; // needed to match: keeps name live past anim, so CSE ties the loop-entry zero to name
+    if (D_main_bss_801399C2 != 0 || gCurrentLevel == LEVEL_CALAMARI) {
+        loadShieldPalette();
+    }
+    if (D_main_bss_801399CB != 0) {
+        prefix = "imp_stuff/";
+        if (gGameSettings.unk23 != 0) {
+            sprintf(buf, "%strp_anm_run", prefix);
+            D_main_bss_801399E8[0] = loadAssetIntoNewSlot("st_run", buf);
+            sprintf(buf, "%strp_anm_sht", prefix);
+            D_main_bss_801399E8[1] = loadAssetIntoNewSlot("st_sht", buf);
+            phase = 12.0f;
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], phase, 0);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[1], phase, 0);
+        } else {
+            sprintf(buf, "%strp_anm_run_lo", prefix);
+            D_main_bss_801399E8[0] = loadAssetIntoNewSlot("st_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], 2.4f, 0);
+            D_main_bss_801399E8[1] = 0xFFFF;
+        }
+    }
+    if (D_main_bss_801399CC != 0) {
+        prefix = "reb_stuff/";
+        if (gGameSettings.unk23 != 0) {
+            sprintf(buf, "%sr_pilot_anm", prefix);
+            D_main_bss_801399E8[2] = loadAssetIntoNewSlot("rp_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 12.0f, 0);
+        } else {
+            sprintf(buf, "%sr_pilot_anm_lo", prefix);
+            D_main_bss_801399E8[2] = loadAssetIntoNewSlot("rp_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 2.4f, 0);
+        }
+    }
+    if (D_main_bss_801399CD != 0) {
+        prefix = "gnrc_stuff/";
+        if (gGameSettings.unk23 != 0) {
+            sprintf(buf, "%sciv_anm_run", prefix);
+            D_main_bss_801399E8[4] = loadAssetIntoNewSlot("civ_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 12.0f, 0);
+        } else {
+            sprintf(buf, "%sciv_anm_run_lo", prefix);
+            D_main_bss_801399E8[4] = loadAssetIntoNewSlot("civ_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 2.4f, 0);
+        }
+    }
+    if (D_main_bss_801399E0 != 0) {
+        prefix = "imp_stuff/";
+        if (gGameSettings.unk23 != 0) {
+            sprintf(buf, "%sblk_anm_run", prefix);
+            D_main_bss_801399E8[6] = loadAssetIntoNewSlot("ibu_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 12.0f, 0);
+        } else {
+            sprintf(buf, "%sblk_anm_run_lo", prefix);
+            D_main_bss_801399E8[6] = loadAssetIntoNewSlot("ibu_run", buf);
+            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 2.4f, 0);
+        }
+    }
+    return 1;
+}
 
 u16 setupNpcUpdateFunctions(u8 *item) {
     u16 slot;

@@ -406,8 +406,6 @@ tryPlaySpatialSoundWithGates    = 0x800B3A10; // segment:mission_overlay
 cancelSceneQueueHandle          = 0x800B3F0C; // segment:mission_overlay
 // parses DAT file Type 7 (events)
 parseDatEventTriggers            = 0x800AA870; // segment:mission_overlay
-// rs_malloc's D_800CDA5C craft selection structs
-mallocCraftSelectionData     = 0x800A9364; // segment:mission_overlay
 // returns u32 of available ships per level
 getAvailableShipsForLevel    = 0x800C63C0; // segment:mission_overlay
 // NPC destruction handlers — share signature pattern: spawnDebris1Npc + spawnNpcType0xAFromTemplate

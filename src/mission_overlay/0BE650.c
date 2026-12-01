@@ -199,7 +199,6 @@ extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
 void accumulateVectorInObjectFrame(void *, void *, void *);
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
@@ -263,7 +262,7 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
             }
         }
         if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (s32)p->object, p->unk178, arg0->toggle, out[0]);
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, arg0->toggle, out[0]);
             arg0->toggle ^= 1;
         }
         if (D_main_bss_80130B88[arg0->playerIdx].button & D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_mode) {
@@ -290,7 +289,6 @@ extern u8 D_mission_overlay_80109AAC[];
 void *walkMeshdef0List(char *);
 
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

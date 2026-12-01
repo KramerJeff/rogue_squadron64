@@ -61,7 +61,6 @@ typedef struct {
 extern f32 D_mission_overlay_80109888;
 extern f32 D_mission_overlay_80109898[];
 extern f32 D_mission_overlay_801098A4[];
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 static inline void poseAwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
@@ -435,7 +434,6 @@ extern u8 D_mission_overlay_8010986C[];
 void *walkMeshdef0List(char *);
 void playerAwingInit(s32 *, s32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

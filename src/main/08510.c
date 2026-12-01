@@ -465,9 +465,129 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitFrameRdpInitDl);
+#define DL_ENSURE_ROOM()                                     \
+    if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {        \
+        gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);             \
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();   \
+    }
+
+// Screen rectangles to clear at the start of a frame (setActiveRenderListPtr); NULL means the whole
+// D_main_bss_8011A90A..910 viewport.
+struct ClearRect {
+    u16 x0;
+    u16 y0;
+    u16 x1;
+    u16 y1;
+};
+struct ClearRectList {
+    u32 count;
+    struct ClearRect *rects;
+};
 
 extern void *D_main_bss_801142C4;
+extern u8 D_main_bss_8011A86C; // clear colour r, g, b
+extern u8 D_main_bss_8011A86D;
+extern u8 D_main_bss_8011A86E;
+extern s32 D_main_bss_8011A84C; // depth buffer
+extern u16 D_main_bss_8011A90A;
+extern u16 D_main_bss_8011A90C;
+extern u16 D_main_bss_8011A90E;
+extern u16 D_main_bss_8010DFD6;
+extern Gfx *D_main_bss_8010E010[];
+
+// The frame globals 8011A838..8011A86E (width, depth bits, depth buffer, clear colour) behave like fields of
+// one struct in the original: gcc 2.7 treats their reads as in_struct, so they may alias the Gfx word stores.
+// That makes the depth-buffer and 848 reads come after the stores before them, and keeps the colour loads
+// above the first stores. Read inside a static inline so each access keeps its own lui/lw (a struct-field
+// address written in the function body is CSE'd into a register).
+static inline u8 frameStateU8(u8 *p) {
+    return ((struct { u8 v; } *)p)->v;
+}
+static inline s32 frameStateS32(s32 *p) {
+    return ((struct { s32 v; } *)p)->v;
+}
+static inline s16 frameStateS16(s16 *p) {
+    return ((struct { s16 v; } *)p)->v;
+}
+
+void emitFrameRdpInitDl(u8 clearColor, u8 clearDepth) {
+    u8 r = frameStateU8(&D_main_bss_8011A86C);
+    u8 g = frameStateU8(&D_main_bss_8011A86D);
+    u8 b = frameStateU8(&D_main_bss_8011A86E);
+    struct ClearRect full;
+    struct ClearRectList fullList;
+    struct ClearRectList *list;
+    struct ClearRect *rect;
+    u32 i;
+    u16 x0;
+    u16 y0;
+    u16 x1;
+    u16 y1;
+
+    gDPSetRenderMode(D_main_bss_8011DC58++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+    gDPSetCycleType(D_main_bss_8011DC58++, G_CYC_FILL);
+    if (frameStateS32(&D_main_bss_8011A84C) != 0) {
+        gDPSetDepthImage(D_main_bss_8011DC58++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
+    }
+    if (D_main_bss_801142C4 != NULL) {
+        list = D_main_bss_801142C4;
+    } else {
+        full.x0 = D_main_bss_8011A90A;
+        full.y0 = D_main_bss_8011A90C;
+        full.x1 = D_main_bss_8011A90E;
+        full.y1 = D_main_bss_8011A910;
+        fullList.count = 1;
+        fullList.rects = &full;
+        list = &fullList;
+    }
+    rect = list->rects;
+    for (i = 0; i < list->count; i++) {
+        x0 = rect[i].x0;
+        if (x0 < D_main_bss_8011A90A) {
+            x0 = D_main_bss_8011A90A;
+        }
+        y0 = rect[i].y0;
+        if (y0 < D_main_bss_8011A90C) {
+            y0 = D_main_bss_8011A90C;
+        }
+        x1 = rect[i].x1;
+        if (D_main_bss_8011A90E < x1) {
+            x1 = D_main_bss_8011A90E;
+        }
+        y1 = rect[i].y1;
+        if (D_main_bss_8011A910 < y1) {
+            y1 = D_main_bss_8011A910;
+        }
+        if (clearDepth) {
+            DL_ENSURE_ROOM();
+            gDPPipeSync(D_main_bss_8011DC58++);
+            DL_ENSURE_ROOM();
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, frameStateS32(&D_main_bss_8011A84C));
+            DL_ENSURE_ROOM();
+            gDPSetFillColor(D_main_bss_8011DC58++, 0xFFFCFFFC); // GPACK_ZDZ(G_MAXFIX, 0) twice
+            DL_ENSURE_ROOM();
+            gDPFillRectangle(D_main_bss_8011DC58++, x0, y0, x1, y1);
+        }
+        DL_ENSURE_ROOM();
+        gDPPipeSync(D_main_bss_8011DC58++);
+        D_main_bss_8010E010[D_main_bss_8010DFD6++] = D_main_bss_8011DC58;
+        if (frameStateS16(&D_main_bss_8011A848) >= 0x18) {
+            DL_ENSURE_ROOM();
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_32b, D_main_bss_8011A838, 0);
+            DL_ENSURE_ROOM();
+            gDPSetFillColor(D_main_bss_8011DC58++, (r << 24) | (g << 16) | (b << 8) | 0xFF);
+        } else {
+            DL_ENSURE_ROOM();
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, 0);
+            DL_ENSURE_ROOM();
+            gDPSetFillColor(D_main_bss_8011DC58++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
+        }
+        if (clearColor) {
+            DL_ENSURE_ROOM();
+            gDPFillRectangle(D_main_bss_8011DC58++, x0, y0, x1, y1);
+        }
+    }
+}
 
 s32 setActiveRenderListPtr(void *arg0) {
     D_main_bss_801142C4 = arg0;
@@ -484,12 +604,6 @@ extern u8 D_main_bss_8011A888;
 extern u8 D_main_bss_8011A889;
 extern u8 D_main_bss_8011A88A;
 extern u16 D_main_bss_8011A886;
-
-#define DL_ENSURE_ROOM()                                     \
-    if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {        \
-        gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);             \
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();   \
-    }
 
 // gDPFillRectangle written out for the last three rectangles of emitColorFillRect. Matching trick: the word
 // stores are non-struct (so the w1 operands are reloaded after the w0 store) and the list pointer is advanced

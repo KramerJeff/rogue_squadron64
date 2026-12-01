@@ -18,7 +18,7 @@ user's screen. Run every Python command inside WSL.
 ## What is different from the breadth pass
 
 - You work on the functions named in your message, in the order given, and nothing else in the file.
-- Functions up to 800 instructions are in scope.
+- Functions up to 800 instructions are in scope, and a giant when your message names one (see "Giants" below).
 - There is no "dozen attempts" limit. Stay on a function while you are still learning something from each
   attempt; move on when three or four consecutive attempts that were each a different idea change nothing.
 - You may run the permuter, within the limits below.
@@ -72,6 +72,180 @@ Size is what makes these hard; work in stages and keep the function compiling at
 
 If you run out of road, leave it as a draft in the standard format. A complete, compiling draft of a 500-instruction
 function with a score under about 100 is a useful result; an abandoned half-translation is not, so do not leave one.
+
+## Giants (over 800 instructions)
+
+Since 2026-11-30, 36 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
+`0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
+
+**How to work.**
+1. Read the `.s`, the m2c draft and, above all, a **matched sibling**. For NPC handlers (`npc*Update`, `*NpcHandler`)
+   a matched handler of the same shape gives the idioms m2c cannot: slot-table selection, `ctx->tmpl` reloads for
+   stack arguments, the rand/fabs debris loop, the destroy/return tails. Shared structs are in
+   `include/npc_common.h`.
+2. Collect every callee's prototype from `include/` before writing. Then write the **whole** draft in one go with
+   typed structs. Typing up front avoids a struct rework later. A first draft that compiles at score 80-200 is
+   normal.
+3. Fix **structure** first: instruction-count deltas, switch decision trees, block order, branch-likely versus
+   branch+jump, frame size. Register allocation in a handler this size usually falls into place once the structure
+   is right.
+4. Filter `check_func.py <file> <func>` output: drop the `... matching ...` and `warning:` lines and read only the
+   `!`/`<`/`>` rows.
+   For long runs of repeated code (table setup, dozens of similar calls) the whole-function diff mis-aligns;
+   split both functions at each `jal` and diff the pieces separately (`110410`).
+5. Answer allocation or stack questions with RTL dumps instead of check round trips. Compile a scratch `.c` with
+   `cc1n64 -dS -dg -dl -dscl` under wibo and read the global-alloc order. The harness in
+   `~/rs64_work/giant_shuttle/{cc.sh,dump.sh,alloc.sh}` does this.
+
+**Starting from the `build-check` fork.** A read-only clone is at `~/rs64_work/build-check-fork` (commit `b470215`).
+When it has C for your function, use it as a map only:
+- Every `__asm__("name")` alias becomes the real function name, with this tree's declaration or a cast.
+- `__asm__` rodata strings become literals, `u8 *` byte offsets become struct fields, and `__asm__("" :: "r"(x))`
+  barriers become legal C or a scored draft.
+- Register asm variables are never ported.
+- Three of the four fork-led giants in wave 6 and all of them in waves 7 and 8 matched this way, several on the first
+  compile once the fork's byte offsets were mapped onto this tree's types.
+- The fork may have the function under another name (`spawnCutsceneDebrisField` is `dfImpl` there). Search by
+  address or by a distinctive callee before deciding there is no lead.
+- When the fork declares a callee through an alias with a different return or parameter type than this tree's
+  header, keep the fork's type as a commented local prototype. Where a header declares the callee, rename the header
+  one away with `#define name name_hdr` around the include. In `1381D0` that difference was the whole remaining
+  score.
+- Keep the fork's chained assignments (`cnt = s->field = 1;`). A seemingly dead `addu vN, sK, zero` right after a
+  constant is set comes from one (`0C0390`: score 37 without it).
+
+**Tricks that decided giant matches.**
+- **Stack slots.** A block-local whose address is taken moves out one block level after every expression statement
+  at its level, and is freed when the block at its current level ends. Inline bodies and `({ ... })` blocks free
+  their slots, and so do braced blocks with no expression statement after the use. Block arrays never free theirs.
+  `if (c) stmt;` without braces puts `stmt` at the enclosing level, so braces matter. Full rule:
+  `reports/0CC9A0.md`.
+- **Identical-arms branches.** cross-jumping and jump2 delete them, so they cost no code. Before that they keep a
+  variable live and split blocks for cse and sched1. If the target needs a value live where no use shows, try one.
+  The same goes for a dead store that ends up deleted (`name = NULL;` in `65540`).
+- **A tail that some arms must skip** is a `goto` past it, not a duplicated tail: the duplicate doubles the
+  register references before global allocation.
+- **One variable per message** for values the target keeps in different registers. One function-level counter
+  shared by several cases is one pseudo; block-local counters are separate saved registers.
+- **Every `case` returning itself** (`destroyNpcSlotByIndex(self->unk16); return 1;` written out at each site) adds
+  references that fix global-alloc priority, and jump2 merges the copies again.
+- **Statement order sets the schedule.** The order of independent stores and overrides decides sched1/sched2 and
+  which floats land in which registers. When a handful of orders are plausible, enumerate them with a script against
+  a scratch copy (`7B470` tried about 730), sequentially, not in parallel with other workers' compiles.
+- **Inline helpers with constant float arguments.** A float literal call argument that shows up as `lui aN` /
+  `sw zero` instead of `lwc1`/`mfc1` wants a `static inline` taking the constant (`0E7DD0`, `0AB6E0`).
+- **String order in `.rodata` reveals inlines.** Strings are emitted where an inline's body is expanded, so an
+  out-of-order string means a `static inline` defined just before the giant (`0E7DD0`: score 83 -> 18).
+- **Integer address arithmetic** (`(T *)(i * 4 + (s32)base)`) when the pointer form puts the base first in the
+  `addu`. This is owner-approved, with a comment on the line.
+- **Spill slots follow the order pseudos are created.** When two spill slots are swapped, declare the variables in
+  the other order (`738F0`: `idx` before `alive`).
+- **Loop-invariant hoisting has a size threshold.** gcc's `loop.c` doubles the outer loop's `insn_count` after it
+  sees a candidate that an inner loop already moved. One extra RTL insn in an inner loop can therefore stop or allow
+  a constant being hoisted. Read the `-dL` dump. In `1381D0`, `(s16)rand()` made the inner loop 59 insns instead of
+  58, which kept `75` in the loop as the target does. Loading bytes into `u8` locals before multiplying adds RTL
+  insns without changing the code, which also moves the threshold (`jfif_handling`).
+- **A constant or base pointer held in one register for the whole function** (an `li t1, 0x3FF` or
+  `addiu aN, s8, off` in the entry block, used by every repeated block) is a named local set at the top
+  (`9CED0`: about 35 instructions each).
+- **Global-alloc priorities can tie exactly**, and then the lower pseudo number wins. Swapping the operands of one
+  expression (`(row >> vs) * w1 + (col >> hs)`) lengthens a live range by one insn and breaks the tie
+  (`jfif_handling`: 122 -> 88).
+- **`do { } while (0)` around a block** raises its references by one loop-depth weight before global allocation.
+  Use it when two long-lived pseudos have each other's saved registers (`11B970` `menuSubtype02Handler`).
+- **A jump table that starts at case 0** needs explicit `case 0: case 1: break;` even when those cases do nothing;
+  otherwise gcc bases the table at the lowest case (`0AEFF0`: 224 -> 116).
+- **`sltu` instead of `slt` on a loop counter** that biv elimination turned into a pointer compare: declare the
+  counter `u32` (`0AEFF0`).
+- **A set-before-branch that is one instruction short**: jump2 merged an if/else-if chain of constant assignments.
+  Put the call in each arm instead of assigning a variable; cross-jumping merges the calls back (`11B970`
+  `eliteRoguesMenuHandler`).
+- **A scan starting on a byte known to be non-zero** is `for (i = start; buf[i]; i++)`: the first test is dropped
+  and the loop keeps its own copy of the address. `do`/`while` gets the sharing wrong (`0C0390`).
+- **`x + (c ? 0.0f : K)`** loads `x` before the branch with one add after it (`0C0390`).
+- **A call argument set too late**: passing an equivalent expression (`mesh->mtx` instead of `m`) can move its
+  `move` into the branch delay slot (`0C0390`, found by the permuter).
+- **An outer retry loop that hoists nothing** in the target (it reloads `0.0f` every pass) is a `goto` loop; a
+  `do { } while (++iter < 5)` lets loop.c hoist constants and stack addresses into saved registers
+  (`0FFB10`: 425 -> 136). In gcc 2.7.2, loop.c hoists a symbol address when about 61 x savings x life is at least
+  the loop's insns. Loading the source into a local before a struct store shortens the address's life and stops a
+  stray hoist (`84830`).
+- **A value used in one block only**: write it out in each `case` (`dt * 180.0f`) rather than sharing one variable
+  across cases, so local-alloc keeps it in the block (`0FFB10`). Likewise `hits[best].field` written out each time
+  can let CSE keep the address where a pointer local would not.
+- **Unreferenced strings in `.rodata`** are dead stores of string literals (`name = "gnrc_stuff/r_logo";`), which
+  gcc deletes but whose strings stay (`0C0390` `handleHUD`).
+- **Non-static `inline` functions are emitted at the end of the file**, after any top-level `INCLUDE_ASM`, in
+  first-declaration order. When the out-of-line originals must stay in place, inline a `static inline` copy instead
+  (`0C0390`).
+- **`lhu` + `andi 0xffff` straight after a store** is `if ((s->f = x) == k)` (`0C0390`).
+- **A float constant kept in a register across an inline** wants an integer (`s16`) parameter, so the inliner keeps
+  the converted `0.0` (`0C0390`). Conversely, a float constant passed in an argument register at two calls is
+  CSE'd into one saved FPR; pass it through a `static inline` wrapper's parameters to get `lui aN` at each call
+  (`0AEFF0`).
+- **jump2's cross-jump of an identical arm can be steered** with an explicit `goto` to a case label
+  (`0C0390`: `idx = i; if (!drawn) break; goto noDraw;`).
+- **In gcc 2.7.2, a `(u8)(p->word >> N)` compare** with the same word also read in full leaves an unused 8-byte frame
+  slot, and inlining carries it into the caller. That is where `s32 pad[2]` frames come from (`84830`).
+- **A pointer live across a whole loop body** (`sv = &pool[i]`) gets its own saved register (`move sN, fp`), while
+  short-lived `&pool[i]` arguments stay `addu aN, s1, fp`. Use one long-lived local where the target has the saved
+  register, and write `&pool[i]` at each short use (`84830` `tickAllAudioChannels`).
+- **gcc 2.7.2 sched1 breaks priority ties by insn order.** When a loop's loads come before the index `xor` where the
+  target has them after, move the pointer advance into the `for` increment after `x++`
+  (`for (...; x++, src += 2)`; `1EE30`: 28 -> 0).
+- **`px | (px != k)` is folded into a branch**; a separate int flag variable keeps the `sltu`. `dst[i << 1]` puts the
+  base first in the `addu`, `dst[i * 2]` the index (`1EE30`).
+- **In gcc 2.7.2, two in_struct accesses always conflict.** A load that sched1 sinks to the end of its block can be
+  held above in_struct stores (display-list `Gfx` words) by reading it through a one-field struct view in a
+  `static inline` (`08510` `emitFrameRdpInitDl`, where `do { } while (0)` could not).
+- **A constant call argument after a long store-only block** (`li a0,16`) can be hoisted by sched1 to the top of the
+  block, which takes `a0` out of allocation for the whole block and shifts every register by one. A
+  `do { } while (0);` barrier near the end keeps it at the call (`110410`: 1290 -> 23).
+- **Check float literals by their hex.** `57.295776f` (0x42652EE0) and `57.29578f` are different constants
+  (`0AEFF0`).
+- **A block-local base pointer** (`struct T *base = gTable; p = &base[idx];`) loads the base before the index, where
+  `&gTable[idx]` does the reverse (`0FCA20`).
+- **A replacement for an `__asm__` barrier**: an extra reference that raises a pseudo's allocation priority, such as
+  `case 0x32: if (flag) subtype = 0xFFFF; break;` next to `default` (`47220`). Find it with `-dg`/`-dl` dumps.
+- **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field
+  `s16` and cast the reads the target does with `lhu` back to `(u16)`, rather than casting at the stores (`11B970`).
+- **A constant shared by several products** in one branch: a literal at each use (CSE'd into one load) schedules
+  after the first operand load, while a named local (`k = 0.35f`) loads first. That can decide whether two arms
+  cross-jump as in the target (`0FCA20`).
+- **A clamp with a temporary and `mov.s` pairs** is a nested ternary: `s = (s < lo) ? lo : (s > hi) ? hi : s;`.
+- **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first.
+- **A hole in the frame before a local** can be an oversized local array (`f32 pts[3][3]` with two points used, in
+  `0FCA20`); comment it. A hole between an inline's slot and the address-taken scalars (which go last) is filled by a
+  braced block holding an unused array after the inline call; a function-level array lands before the inline's slot
+  (`0AEFF0`).
+- **Garbage words in rodata alignment padding** after the file's last literal go in a `.word` `__asm__` block at the
+  end of the file, as in `4A300`, `61FC0` and `5FA70`. This is the only `__asm__` data allowed, and never to dodge a
+  relocation.
+
+**Diffs that are not your code.**
+- **Only relocation differences left** (code identical, `%hi`/`%lo` unpaired in the target `.s`): that is a splat
+  problem. List the exact `reloc_addrs.txt` lines in your report, in the shape
+  `rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff`, and leave a draft. The orchestrator adds them, re-splits and
+  enables the draft (`65540`: 39 lines, `1381D0`: 17 lines, then exact matches). The same goes for a target that
+  names `sym+0x14` as its own label (`D_main_bss_801375EC` instead of `D_main_bss_801375D8 + 0x14`). A symbol size
+  in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead (`47220`). `11B970`'s
+  `menuSubtype02Handler` needed 9 `MIPS_LO16` lines.
+- **A `D_*` label inside your function** (`alabel` in the target `.s`; `check_func.py` reports it MISSING and splits
+  the function there): something elsewhere computes that address. Scan the ROM for `lui`/`addiu` or `lui`/`lw`
+  pairs that produce it. In `0F3E90` it was padding words in another file's `fake_func`. Score your draft with a
+  wrapper that merges the label back, and report the address. The orchestrator ignores it with
+  `// ignore:true segment:<overlay>` in `ignored_symbols.txt`.
+- **A caller masks a return value** (`andi 0xFF` after the call) that the definition returns as `s32`: the original
+  caller saw a `u8` return. Use a commented `(u8)` cast at the call.
+- **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
+  the original callers saw a different prototype. Use a commented local declaration in your file and report it.
+  Do not change the definition; that broke `5D220`.
+
+**Housekeeping.** Never run Python on the Windows side; in waves 7 to 10, one or two workers per wave still
+slipped. Keep every scratch file in your own `~/rs64_work/<dir>/`: the session scratchpad is shared by all workers,
+and they overwrite each other's `chk.sh` there. When you finish, kill any background `until ...; sleep` loops or
+permuter runs you started. Three were left running in wave 6.
 
 ## Register allocation
 

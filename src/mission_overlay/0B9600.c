@@ -352,9 +352,7 @@ done:
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 s32 playSpeechClipOncePerChange(u32, u16);
-u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, void *, u8, void *, s32);
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
@@ -469,7 +467,6 @@ void mat3x4Multiply(void *, void *, void *);
 void updateVwingEngineEffect(struct VwingState *, f32);
 void tickVwingEngineAudio(struct VwingState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

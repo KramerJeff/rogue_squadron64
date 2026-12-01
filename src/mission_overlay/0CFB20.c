@@ -27,6 +27,7 @@ s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "mission_overlay/0EDD50.h"
 #include "main/65540.h"
 #include "mission_overlay/0F0980.h"
+#include "mission_overlay/0FCA20.h"
 #include "common_variables.h"
 #include "main/6A6F0.h"
 
@@ -1504,7 +1505,6 @@ void resetTransientPlayerStateFlags(void);
 void teardownHudInstancesAndUnbindNpcs(void);
 void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
 u16 spawnHeavyMechSubEffect(struct AtStHeavyMechTmpl *, struct D_80130BB8_type *, char *);
-void updatePlayerHudFrame(s32, void *, f32 *);
 
 static inline void bootScaleInl(f32 *dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, D_main_bss_8013800C, 1.0f, *dt); }
 static inline void bootScaleV(f32 dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, D_main_bss_8013800C, 1.0f, dt); }

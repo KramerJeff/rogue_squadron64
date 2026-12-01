@@ -387,7 +387,6 @@ void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 d
 }
 #endif
 
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, s32, s32, s32, s32);
 
 void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
     u16 out[2];
@@ -403,7 +402,7 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
             p->blaster_to_fire ^= 1;
         }
         if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (s32)p->object, p->unk178, p->blaster_to_fire, out[0]);
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -427,7 +426,6 @@ extern u8 D_mission_overlay_80109990[];
 void *walkMeshdef0List(char *);
 void playerFalconInit(FalconState *, s32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

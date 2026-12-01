@@ -323,7 +323,6 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 
-void dispatchHudInstanceWeaponEffect(s32, s32, void *, void *, s32, s32, s32);
 
 void playerXwingFireBlaster(XwState *, u32, f32 *);
 
@@ -419,7 +418,6 @@ extern u32 D_mission_overlay_8010CA1C;
 void *walkMeshdef0List(char *);
 void playWeaponFireSound(XwState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 

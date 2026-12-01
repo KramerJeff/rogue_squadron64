@@ -131,7 +131,13 @@ Rules:
 The matching tricks that have worked here (register allocation, scheduling, inlines, `do { } while (0)`, gcc 2.7.2
 `MEM_IN_STRUCT` aliasing, rodata padding words) are in `docs/breadth_pass/WORKER_BRIEF.md` and
 `docs/depth_pass/WORKER_BRIEF.md`. Read them before a long matching session. The depth hand-off also lists what is
-known *not* to work.
+known *not* to work. For functions over 800 instructions, read the "Giants" sections of the depth worker brief
+(how to work, fork leads, the tricks that decided each match) and of `docs/depth_pass/HANDOFF.md` (picking targets,
+verifying, the relocation and prototype fixes after a wave).
+
+**Where lessons go.** When a wave or a session teaches something reusable, write it into the brief or hand-off it
+belongs to (worker-side or orchestrator-side), not only into a per-file report, `BRANCH_SUMMARY.md` or a worker
+prompt. Those two files are what the next session reads.
 
 ## Coordination: agent workers
 

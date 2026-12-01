@@ -31,32 +31,34 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-11-28, after the tier A port pass. Functions are counted from `src/`; padding `fake_func_*` stubs
-are excluded. "Bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`.
+Counts as of 2026-12-01, after depth waves 6 to 12. Functions in asm are the `INCLUDE_ASM` lines in `src/`, without
+the padding `fake_func_*` stubs. Functions in C are the per-file totals that `check_func.py` prints. "Code bytes" is
+the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM` (padding excluded from both).
+The 2026-11-28 table counted C functions another way. To compare the two dates, use the asm column: 293 then, 111 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 72 | 30 | 1,069 | 148 | 87.8% | 56.3% |
+| `main` | 72 | 39 | 1,081 | 72 | 93.8% | 80.3% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
-| `mission_overlay` | 69 | 30 | 708 | 99 | 87.7% | 50.7% |
-| `menu_overlay` | 9 | 3 | 179 | 36 | 83.3% | 41.8% |
-| `cinematic_overlay` | 1 | 0 | 48 | 10 | 82.8% | 51.3% |
-| **Total** | **159** | **71** | **2,031** | **293** | **87.4%** | **52.7%** |
+| `mission_overlay` | 69 | 50 | 758 | 25 | 96.8% | 90.4% |
+| `menu_overlay` | 9 | 3 | 199 | 11 | 94.8% | 67.5% |
+| `cinematic_overlay` | 1 | 0 | 55 | 3 | 94.8% | 93.0% |
+| **Total** | **159** | **100** | **2,120** | **111** | **95.0%** | **82.9%** |
 
-Most functions are in C, but only a little over half of the code bytes. The functions still in assembly are mostly the
-large ones:
+The functions left in assembly are about 48,000 instructions, and the largest ones are most of them:
 
 | Instructions | Functions left |
 |---|---:|
-| up to 100 | 41 |
-| 101-200 | 64 |
-| 201-400 | 79 |
-| 401-800 | 58 |
-| over 800 | 51 (the largest is 3,641) |
+| up to 100 | 25 |
+| 101-200 | 21 |
+| 201-400 | 24 |
+| 401-800 | 26 |
+| over 800 | 15 (the largest is 3,641) |
 
-There are also **52 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
-`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 21 of them have a score of 10 or
-less.
+There are also **70 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
+`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 29 of them have a score of 10 or
+less. Six of the 15 giants are among them; two of those (`tickAllAudioChannels`, `hangarInitialize`) have code
+identical to the target and wait only on `reloc_addrs.txt` lines listed in their reports.
 
 Not counted above, because they are not game C:
 
@@ -83,6 +85,12 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
 - **28 Nov 2026**: a **port pass** brought C over from the `build-check` branch of
   [MikeSemicolonD's fork](https://github.com/MikeSemicolonD/rogue_squadron64), keeping only what matches in this build
   ([`docs/port_pass/`](docs/port_pass/HANDOFF.md)).
+- **29 Nov - 1 Dec 2026**: the roadmap's cleanup phases, then **giants**. Waves of four agent workers, one function
+  over 800 instructions each, matched 36 giants, most in 10 to 75 minutes and mostly without the permuter. About half
+  started from the fork's C, with its symbol aliases, barriers and register pins replaced by plain C. What decided
+  each match is collected in the "Giants" sections of [the depth worker brief](docs/depth_pass/WORKER_BRIEF.md) and
+  [the depth hand-off](docs/depth_pass/HANDOFF.md); each wave is logged in
+  [`docs/BRANCH_SUMMARY.md`](docs/BRANCH_SUMMARY.md).
 
 ---
 

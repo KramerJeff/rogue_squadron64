@@ -82,6 +82,98 @@ s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/9CED0", decodeAndFillVoiceBlock);
+typedef struct {
+    u8 pad0[0x18A];
+    s16 runLeft;     /* 0x18A: frames left in the current coded run */
+    s16 silenceLeft; /* 0x18C: silent frames left */
+    u8 pad18E[0x12];
+    u32 buf[0x400]; /* 0x1A0: ring buffer of packed bits */
+    u8 pad11A0[0x28];
+    s32 pos; /* 0x11C8: bit position in buf */
+} VoiceDecodeState;
+
+extern void bzero(void *, int);
+
+#define GET_BITS(dst, n)                                       \
+    if (bits > (n)) {                                          \
+        dst = word & ((1 << (n)) - 1);                         \
+        word >>= (n);                                          \
+        bits -= (n);                                           \
+    } else {                                                   \
+        dst = word & ((1 << bits) - 1);                        \
+        pos += 32;                                             \
+        word = buf[(pos >> 5) & mask];                         \
+        if (bits != (n)) {                                     \
+            dst |= (word & ((1 << ((n) - bits)) - 1)) << bits; \
+        }                                                      \
+        word >>= (n) - bits;                                   \
+        bits += 32 - (n);                                      \
+    }
+
+s32 decodeAndFillVoiceBlock(VoiceDecodeState *S, u8 *out) {
+    s16 LARc[8], Nc[4], Mc[4], bc[4], xmaxc[4], xmc[13 * 4];
+    u32 *buf;
+    s32 mask;
+    s32 pos;
+    s32 bits;
+    u32 word;
+    s32 flag;
+    s32 j;
+
+    pos = S->pos;
+    buf = S->buf;
+    mask = 0x3FF;
+    word = buf[(pos >> 5) & mask] >> (pos & 0x1F);
+    bits = 32 - (pos & 0x1F);
+    if (S->runLeft == 0 && S->silenceLeft == 0) {
+        GET_BITS(flag, 1);
+        if (flag) {
+            GET_BITS(S->silenceLeft, 4);
+            S->silenceLeft++;
+        } else {
+            GET_BITS(S->runLeft, 7);
+            S->runLeft++;
+        }
+    }
+    if (S->silenceLeft != 0) {
+        bzero(out, 0x140);
+        S->silenceLeft--;
+    } else {
+        GET_BITS(LARc[0], 6);
+        GET_BITS(LARc[1], 6);
+        GET_BITS(LARc[2], 5);
+        GET_BITS(LARc[3], 5);
+        GET_BITS(LARc[4], 4);
+        GET_BITS(LARc[5], 4);
+        GET_BITS(LARc[6], 3);
+        GET_BITS(LARc[7], 3);
+        for (j = 0; j < 4; j++) {
+            GET_BITS(Nc[j], 7);
+            GET_BITS(bc[j], 2);
+            GET_BITS(Mc[j], 2);
+            GET_BITS(xmaxc[j], 6);
+            GET_BITS(xmc[j * 13 + 0], 3);
+            GET_BITS(xmc[j * 13 + 1], 3);
+            GET_BITS(xmc[j * 13 + 2], 3);
+            GET_BITS(xmc[j * 13 + 3], 3);
+            GET_BITS(xmc[j * 13 + 4], 3);
+            GET_BITS(xmc[j * 13 + 5], 3);
+            GET_BITS(xmc[j * 13 + 6], 3);
+            GET_BITS(xmc[j * 13 + 7], 3);
+            GET_BITS(xmc[j * 13 + 8], 3);
+            GET_BITS(xmc[j * 13 + 9], 3);
+            GET_BITS(xmc[j * 13 + 10], 3);
+            GET_BITS(xmc[j * 13 + 11], 3);
+            GET_BITS(xmc[j * 13 + 12], 3);
+        }
+        S->runLeft--;
+        updateVoiceChannelParams((s32)S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, (s32)out);
+    }
+    {
+        s32 end = (pos & ~0x1F) + 32;
+        S->pos = end - bits;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/main/9CED0", fake_func_8009D7CC);

@@ -16,7 +16,10 @@
 #include "main/67690.h"
 #include "main/6C310.h"
 #include "main/84830.h"
+// The header declares hangarInitialize(s32, u8, s32, u8); the definition takes a u8 first parameter
+#define hangarInitialize hangarInitialize_hdr
 #include "menu_overlay/110410.h"
+#undef hangarInitialize
 #include "menu_overlay/1197D0.h"
 #include "menu_overlay/12CA40.h"
 #include "menu_overlay/132FA0.h"
@@ -59,7 +62,8 @@ struct HangarModelLink {
 
 struct HangarModel {
     u8 *unk0;
-    u8 pad04[8];
+    void *unk4;
+    u8 pad08[4];
     struct HangarModelLink link; // 0x0C
     u8 pad14[0x14];
     u8 unk28[1];
@@ -91,9 +95,7 @@ struct HangarBayDescriptor {
     struct HangarModel *model;
     u8 *unk8;
     struct HangarVec3 pos; // 0x0C
-    f32 rotX;              // 0x18
-    f32 rotY;              // 0x1C
-    f32 rotZ;              // 0x20
+    struct HangarVec3 rot; // 0x18
     struct HangarVec3 vel;     // 0x24
     struct HangarVec3 prevPos; // 0x30
     f32 scale;                 // 0x3C
@@ -187,7 +189,493 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/110410", strMenuEBarkesh);
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/110410", strMenuETatooine);
 
+// A dat-file item as returned by getDatItemByName / findDatItemInTableByName
+struct HangarDatItem {
+    u8 pad00[0x10];
+    struct HangarVec3 pos; // 0x10
+    struct HangarVec3 rot; // 0x1C
+    f32 scale;             // 0x28
+    u8 pad2C[0x14];
+    f32 unk40;             // 0x40
+    f32 unk44;             // 0x44
+};
+
+// Camera route slots filled from the "camroute_%ld" dat items
+struct HangarCamRoute {
+    u8 anchor[0xC];        // 0x00
+    struct HangarVec3 *pos; // 0x0C
+    f32 offset[3];         // 0x10
+    f32 unk1C;             // 0x1C
+    f32 unk20;             // 0x20
+}; // size 0x24
+
+struct HangarCamState {
+    s32 unk0;
+    struct HangarCamState *prev; // 0x04
+    u8 unk8;
+    s32 unkC;
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    s32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    s32 unk30;
+    s32 unk34;
+    u8 pad38[0x20];
+}; // size 0x58
+
+struct HangarView {
+    struct HangarModelLink *head; // 0x00
+    s32 unk4;
+    void *unk8;
+    s32 unkC;
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    Mat4x3 unk2C;
+};
+#define HANGAR_VIEW (*(struct HangarView *)&D_menu_overlay_800CD670)
+
+struct ShadowHob;
+void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color);
+void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
+void updateHangarBayScene(u8);
+u8 *walkMeshdef0List(char *);
+void *allocAndSetupModelInstance(void *);
+s32 strlen(const char *);
+extern Vec3f D_menu_overlay_800CC52C[8];
+extern enum PlayerCraft dDefaultCraftForLevel[];
+extern u32 D_main_bss_8013889C;
+extern OSId D_main_bss_80138920;
+// load_hmt_and_hob is defined with an s16 third parameter, but this caller passes 0x8000 unextended
+void load_hmt_and_hob(char *, void *, u32, u32);
+
+extern s32 D_main_bss_80130B58;
+extern u8 D_main_bss_80130B62;
+extern u32 D_main_bss_80130B68;
+extern u8 D_menu_overlay_800CC3E0[];
+extern u8 D_menu_overlay_800CC520[];
+extern u8 D_menu_overlay_800CC525;
+extern char *D_menu_overlay_800CC59C[];
+extern u8 D_menu_overlay_800CC5E8[];
+extern f32 D_menu_overlay_800CC5FC[];
+extern u8 D_menu_overlay_800CD600;
+extern struct HangarCamState D_menu_overlay_800CD610[1];
+extern s32 D_menu_overlay_800CD6D8;
+extern struct HangarVec3 D_menu_overlay_800CD720[8];
+extern struct HangarVec3 D_menu_overlay_800CD780[9];
+extern struct HangarCamRoute D_menu_overlay_800CD890[6];
+extern u8 D_menu_overlay_800CD968;
+extern s32 D_menu_overlay_800CD96C;
+extern s32 D_menu_overlay_800CD974;
+extern u16 D_menu_overlay_800CDA40;
+extern u16 D_menu_overlay_800CDA42;
+extern u16 D_menu_overlay_800CDA44;
+extern u16 D_menu_overlay_800CDA46;
+extern u16 D_menu_overlay_800CDA48;
+extern u16 D_menu_overlay_800CDA4A;
+extern u16 D_menu_overlay_800CDA4C;
+extern u16 D_menu_overlay_800CDA4E;
+extern u16 D_menu_overlay_800CDA50;
+extern u16 D_menu_overlay_800CDA52;
+extern u16 D_menu_overlay_800CDA54;
+extern u16 D_menu_overlay_800CDA56;
+extern u16 D_menu_overlay_800CDA58;
+extern f32 D_menu_overlay_800CD608;
+extern f32 D_menu_overlay_800CD6E0;
+extern f32 D_menu_overlay_800CDA20[8];
+extern struct dat_file_header *hangarDatFilePointer;
+extern u8 hangarMilleniumFalconAvailable;
+extern u8 hangarNabooStarfighterAvailable;
+extern u8 hangarTieInterceptorAvailable;
+extern u8 hangarSettledBay;
+extern u8 hangarMap1ToCraftIdMap[];
+extern u8 gHangarCurrentBayCraft;
+extern struct rgba hangarYellowColor;
+extern struct rgba hangarWhiteColor;
+extern u8 hangarRedColor[4];
+extern s32 D_menu_overlay_800CD66C;
+
+static inline char *hangarExtractName(char *s) {
+    s32 i = 0;
+    s32 j = 1;
+
+    while (s[j] != 0 && s[j] != '#' && s[j] != '*') {
+        D_menu_overlay_800CD520[i++] = s[j++];
+    }
+    D_menu_overlay_800CD520[i] = 0;
+    return (char *)D_menu_overlay_800CD520;
+}
+
+static inline u16 hangarAddBay(u16 flags, char *name) {
+    gHangarBayDescriptorArrayPtr[D_menu_overlay_800CDA40].unk0 = (s32)name;
+    gHangarBayDescriptorArrayPtr[D_menu_overlay_800CDA40].flags.h = flags;
+    return ++D_menu_overlay_800CDA40;
+}
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarInitialize);
+
+#if 0
+// NON_MATCHING: score 11 - 7 of the 11 are the switch-case `lw a2,-0x25A4(s3)` loads with no %lo reloc in the target (reloc_addrs fix in the report); the rest is the camera-list loop init (target `addiu v1; move a0,v1` + `beqz s2`, here a pointer compare)
+void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
+    char buf[128];
+    char *planet;
+    s32 n;
+    struct HangarDatItem *item;
+    struct HangarDatItem *route;
+    struct HangarCamState *cam;
+    u32 base;
+    u32 i;
+
+    if (D_main_bss_80130B58 & 2) {
+        D_menu_overlay_800CC525 = 0xB;
+        D_menu_overlay_800CC52C[1][0] *= 0.5f;
+    }
+    D_menu_overlay_800CDA10 = 0;
+    for (i = 0; i < 8; i++) {
+        D_menu_overlay_800CDA08[i] = 0;
+    }
+    initSpeechSubsystem(0, D_main_bss_80130B62);
+    D_menu_overlay_800CDA18 = NULL;
+    gAvailableCraftBitsForLevel = craftBits;
+    D_menu_overlay_800CD6D8 = arg2;
+    gHangarCurrentBayCraft = 0;
+    D_menu_overlay_800CD600 = 0;
+    if (craft == CRAFT_TIEINTER) {
+        gHangarCurrentBayCraft = 0;
+    }
+    for (i = 0; i < 8; i++) {
+        if (hangarMap1ToCraftIdMap[i + 1] == craft) {
+            gHangarCurrentBayCraft = i + 1;
+            break;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        if (hangarBaytoMap1Map[i] == gHangarCurrentBayCraft) {
+            hangarSettledBay = i;
+            hangarDesiredBay = i;
+            break;
+        }
+    }
+    hangarMilleniumFalconAvailable = ((u32)getAvailablePlayerCraftFlagsConsiderUnlocks(level) >> 5) & 1;
+    hangarTieInterceptorAvailable = ((u32)getAvailablePlayerCraftFlagsConsiderUnlocks(level) >> 6) & 1;
+    if ((hangarNabooStarfighterAvailable = (D_main_bss_80130B68 != 0)) && (dDefaultCraftForLevel[level] != CRAFT_SNOWSPEEDER)) {
+        D_menu_overlay_800CD6D8 |= 0x100;
+    }
+    D_main_bss_8013889C = 0;
+    D_menu_overlay_800CD608 = 0.0f;
+    HANGAR_VIEW.unk10 = 0x200;
+    HANGAR_VIEW.unk14 = 0x154;
+    HANGAR_VIEW.unk18 = 0x100;
+    HANGAR_VIEW.unk1C = 0xAA;
+    HANGAR_VIEW.unk4 = 0;
+    HANGAR_VIEW.unk8 = NULL;
+    HANGAR_VIEW.unkC = 0;
+    D_menu_overlay_800CD6E0 = 1.0f;
+    HANGAR_VIEW.unk20 = 45.0f;
+    HANGAR_VIEW.unk24 = 0.1171875f;
+    HANGAR_VIEW.unk28 = 93.75f;
+    clearVec4QuadStruct(HANGAR_VIEW.unk2C);
+    setRenderStateFlagByteOne(0);
+    selectRenderPresetByIndex(1);
+    selectSecondaryPresetByIndex(1);
+    D_menu_overlay_800CD668 = allocateSlotTable(8);
+    for (i = 0; i < 1; i++) {
+        cam = &D_menu_overlay_800CD610[i];
+        if (cam != D_menu_overlay_800CD610) {
+            cam->prev = cam - 1;
+        } else {
+            cam->prev = NULL;
+        }
+        cam->unk0 = 0;
+        cam->unk8 = 0;
+        cam->unkC = 0;
+        cam->unk10 = 0;
+        cam->unk14 = 0;
+        cam->unk18 = 0;
+        cam->unk1C = 0;
+        cam->unk20 = 0;
+        cam->unk24 = 0;
+        cam->unk28 = 0;
+        cam->unk2C = 0;
+        cam->unk30 = 0;
+        cam->unk34 = 0;
+    }
+    D_menu_overlay_800CD610[0].unk8 = 0;
+    D_menu_overlay_800CD610[0].unk24 = 3.9f;
+    D_menu_overlay_800CD610[0].unk28 = 3.5f;
+    D_menu_overlay_800CD610[0].unk2C = 3.1f;
+    hangarDatFilePointer = loadDatFile((s32)"frontend/hangar");
+    D_menu_overlay_800CDA40 = 0;
+    gHangarBayDescriptorArrayPtr = rs_malloc(0x38 * sizeof(struct HangarBayDescriptor), 0);
+    D_menu_overlay_800CDA42 = 0x30;
+    D_menu_overlay_800CDA50 = D_menu_overlay_800CDA40;
+    D_menu_overlay_800CDA46 = hangarAddBay(0xE, "+hangar");
+    D_menu_overlay_800CDA58 = hangarAddBay(0x621, "+snowspeeder");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x621, "+xwing");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x621, "+awing");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x621, "+ywing");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x621, "+vwing");
+    D_menu_overlay_800CDA52 = hangarAddBay(0x221, "+falcon");
+    D_menu_overlay_800CDA56 = hangarAddBay(0x421, "+tie_inter");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x621, "+koelsch");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x180, "-r2d2*1");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x180, "-r2d2*2");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*1");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*2");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*3");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*4");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*5");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*6");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x1080, "-gt_rprun*7");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x42, "-platform#1");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x42, "-platform#2");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x42, "-platform#3");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x42, "-platform#4");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x42, "-platform#6");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#1");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#2");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#3");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#4");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#5");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-redbox#6");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-container#1");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-container#2");
+    D_menu_overlay_800CDA46 = hangarAddBay(2, "-container#3");
+    D_menu_overlay_800CDA48 = hangarAddBay(2, "-container#4");
+    D_menu_overlay_800CDA46 = hangarAddBay(0, "-roof");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x16, "-floor_fl");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x16, "-floor_fr");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x16, "-floor_bl");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x16, "-floor_br");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x16, "-ceiling");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x12, "-int_ceiling");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x12, "-int_front");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x12, "-int_west");
+    D_menu_overlay_800CDA46 = hangarAddBay(0x12, "-int_east");
+    D_menu_overlay_800CDA4A = hangarAddBay(0x12, "-int_south");
+    D_menu_overlay_800CDA4C = hangarAddBay(0x820, "-transport*1");
+    D_menu_overlay_800CDA4E = hangarAddBay(0x820, "-transport*2");
+    D_menu_overlay_800CDA54 = hangarAddBay(0x26, "-stars");
+    planet = D_menu_overlay_800CC59C[level];
+    do {
+    } while (0); // needed to match: scheduling barrier between the planet name load and its bay entry
+    n = D_menu_overlay_800CDA40;
+    gHangarBayDescriptorArrayPtr[n].flags.h = 0x822;
+    D_menu_overlay_800CDA40 = n + 1;
+    gHangarBayDescriptorArrayPtr[n].unk0 = (s32)planet;
+    allocAnimationPhasePool(0x10);
+    load_full_header_image("frontend/ref_TM");
+    hangarLoadShadows();
+    initNpcBookkeepingTables();
+    load_hmt_and_hob("frontend/hangar/hangar", NULL, 0, 0);
+    load_hmt_and_hob("pl_crafts/snowspeeder", NULL, 0, 0);
+    load_hmt_and_hob("pl_crafts/falcon", NULL, 0, 0);
+    load_hmt_and_hob((D_main_bss_80130B58 & 2) ? "pl_crafts/rmobil" : "pl_crafts/vwing", NULL, 0, 0);
+    load_hmt_and_hob("pl_crafts/xwing", NULL, 0, 0);
+    load_hmt_and_hob("pl_crafts/ywing", NULL, 0, 0);
+    load_hmt_and_hob("imp_stuff/tieinter", NULL, 0, 0);
+    if (hangarNabooStarfighterAvailable) {
+        load_hmt_and_hob("pl_crafts/koelsch", (void *)D_main_bss_80130B68, 0x8000, 0);
+    }
+    load_hmt_and_hob("pl_crafts/awing", NULL, 0, 0);
+    if (strlen(D_menu_overlay_800CC59C[level]) != 0) {
+        sprintf(buf, "frontend/%s/%s", D_menu_overlay_800CC59C[level] + 1, D_menu_overlay_800CC59C[level] + 1);
+        load_hmt_and_hob(buf, NULL, 0, 0);
+    } else {
+        D_menu_overlay_800CDA42--;
+    }
+    load_hmt_and_hob("reb_stuff/r_pilot", NULL, 0, 0);
+    D_menu_overlay_800CDA44 = loadAssetIntoNewSlot("rp_run", "reb_stuff/r_pilot_anm");
+    setPoolEntryPhaseAndMarkActive(D_menu_overlay_800CDA44, 12.0f, 0);
+    base = 0;
+    for (i = 0; i < D_menu_overlay_800CDA42; i++) {
+        u8 c;
+        {
+            struct HangarBayDescriptor *d = (struct HangarBayDescriptor *)(i * 0x278 + (u32)gHangarBayDescriptorArrayPtr); // needed to match: integer sum (stride 0x278) keeps the offset-first addu
+            c = ((char *)d->unk0)[strlen((char *)d->unk0) - 1];
+        }
+        if (c >= '2' && c <= '9') {
+            gHangarBayDescriptorArrayPtr[i].pad270 = 1;
+            gHangarBayDescriptorArrayPtr[i].pad274[0] = base;
+        } else if (c == '1') {
+            base = i;
+        }
+        gHangarBayDescriptorArrayPtr[i].model = (struct HangarModel *)walkMeshdef0List(
+            ((i != D_menu_overlay_800CDA56) || hangarNabooStarfighterAvailable)
+                ? hangarExtractName((char *)gHangarBayDescriptorArrayPtr[i].unk0)
+                : "xwing");
+        gHangarBayDescriptorArrayPtr[i].model->unk4 = D_menu_overlay_800CC3E0;
+        item = (struct HangarDatItem *)(gHangarBayDescriptorArrayPtr[i].unk8 = getDatItemByName(hangarDatFilePointer, (i == D_menu_overlay_800CDA54)
+                                                          ? "planet"
+                                                          : (char *)gHangarBayDescriptorArrayPtr[i].unk0 + 1));
+        gHangarBayDescriptorArrayPtr[i].pos = item->pos;
+        gHangarBayDescriptorArrayPtr[i].rot = item->rot;
+        gHangarBayDescriptorArrayPtr[i].scale = item->scale;
+        gHangarBayDescriptorArrayPtr[i].vel.x = 0.0f;
+        gHangarBayDescriptorArrayPtr[i].vel.y = 0.0f;
+        gHangarBayDescriptorArrayPtr[i].vel.z = 0.0f;
+        if (i == D_menu_overlay_800CDA54) {
+            gHangarBayDescriptorArrayPtr[i].pos.x = !D_menu_overlay_800CC5E8[level] ? -18.0f : 18.0f;
+            gHangarBayDescriptorArrayPtr[i].pos.y = 22.0f;
+            gHangarBayDescriptorArrayPtr[i].pos.z = 55.0f;
+            gHangarBayDescriptorArrayPtr[i].scale = D_menu_overlay_800CC5FC[level];
+        }
+        gHangarBayDescriptorArrayPtr[i].direction = 0;
+        sprintf(buf, "%s_route", (char *)gHangarBayDescriptorArrayPtr[i].unk0 + 1);
+        route = findDatItemInTableByName(hangarDatFilePointer, (u32 *)gHangarBayDescriptorArrayPtr[i].anchor, buf);
+        if (route != NULL) {
+            if ((D_main_bss_80130B58 & 2) && (i == 5)) {
+                route->pos.y += 0.9f;
+            }
+            item->pos = route->pos;
+            setupActorAnchorTransformType1(gHangarBayDescriptorArrayPtr[i].anchor, &item->pos,
+                                           &gHangarBayDescriptorArrayPtr[i].pos,
+                                           (struct UnkAnchorTransform *)&gHangarBayDescriptorArrayPtr[i].rot.x, 0.0f);
+        }
+        gHangarBayDescriptorArrayPtr[i].period = (route != NULL) ? route->unk40 : 0.0f;
+        gHangarBayDescriptorArrayPtr[i].unk224 = (route != NULL) ? route->unk44 : 1.0f;
+        gHangarBayDescriptorArrayPtr[i].timer = 0.0f;
+        if (gHangarBayDescriptorArrayPtr[i].flags.h & 4) {
+            applyFlagsToMeshTreeOrList((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
+        }
+        if (gHangarBayDescriptorArrayPtr[i].flags.h & 2) {
+            initVec4TripletFromArgs((void *)gHangarBayDescriptorArrayPtr[i].model->unk28, gHangarBayDescriptorArrayPtr[i].scale,
+                                    gHangarBayDescriptorArrayPtr[i].scale, gHangarBayDescriptorArrayPtr[i].scale);
+            composeRotationMatrixSlot0((void *)gHangarBayDescriptorArrayPtr[i].model->unk28, gHangarBayDescriptorArrayPtr[i].rot.x);
+            composeRotationMatrixSlot1((void *)gHangarBayDescriptorArrayPtr[i].model->unk28, gHangarBayDescriptorArrayPtr[i].rot.y);
+            composeRotationMatrixSlot2((void *)gHangarBayDescriptorArrayPtr[i].model->unk28, gHangarBayDescriptorArrayPtr[i].rot.z);
+            addVec3At0x24((void *)gHangarBayDescriptorArrayPtr[i].model->unk28, gHangarBayDescriptorArrayPtr[i].pos.x,
+                          gHangarBayDescriptorArrayPtr[i].pos.y, gHangarBayDescriptorArrayPtr[i].pos.z);
+        }
+        if (gHangarBayDescriptorArrayPtr[i].flags.h & 0xC0) {
+            hangarInitializeShipShadowHob((struct ShadowHob *)&gHangarBayDescriptorArrayPtr[i].node,
+                                          D_main_bss_8013A528[(gHangarBayDescriptorArrayPtr[i].flags.h & 0x80) ? 10 : 11],
+                                          hangarRedColor);
+        }
+    }
+    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[D_menu_overlay_800CDA4A].model, NULL, 0x60000, 0);
+    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[D_menu_overlay_800CDA4C].model, NULL, 0x60000, 0);
+    if (D_menu_overlay_800CDA42 == 0x30) {
+        applyFlagsToMeshTreeOrList((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[D_menu_overlay_800CDA54].model, NULL, 0x60000, 0);
+    }
+    for (i = 0; i < 6; i++) {
+        sprintf(buf, "camroute_%ld", i);
+        {
+            struct HangarDatItem *r = findDatItemInTableByName(hangarDatFilePointer, (u32 *)D_menu_overlay_800CD890[i].anchor, buf);
+            applyDatItemWorldOffset(&D_menu_overlay_800CD890[i], &(D_menu_overlay_800CD890[i].pos = &r->pos)->x, D_menu_overlay_800CD890[i].offset);
+            D_menu_overlay_800CD890[i].unk1C = r->unk40;
+            D_menu_overlay_800CD890[i].unk20 = r->unk44;
+        }
+    }
+    for (i = 0; i < 9; i++) {
+        if (i < 8) {
+            sprintf(buf, "camstart_%ld", i);
+            D_menu_overlay_800CD720[i] = ((struct HangarDatItem *)getDatItemByName(hangarDatFilePointer, buf))->pos;
+        }
+        if (i < 9) {
+            sprintf(buf, "camwatch_%ld", i);
+            D_menu_overlay_800CD780[i] = ((struct HangarDatItem *)getDatItemByName(hangarDatFilePointer, buf))->pos;
+        }
+    }
+    parseLoadedSndSection(3);
+    loadSongAssetByName(D_main_bss_80138920, 3);
+    loadSongAssetByName(D_main_bss_80138920, 4);
+    D_menu_overlay_800CD96C = playSongById(3, 3, (struct SNG_file_header *)findAudioChannelById(3), NULL);
+    playSimpleAudioCmd(0x7A, 0xFA, 0xFE);
+    playSimpleAudioCmd(0x7A, 0x1964, 0xFD);
+    D_menu_overlay_800CD974 = bsearchFactor5TableByU16Key(0x15, 0x50, 0x40);
+    for (i = 1; i < 9; i++) {
+        switch (hangarMap1ToCraftIdMap[i]) {
+            case CRAFT_AWING:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xF, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_SNOWSPEEDER:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x13, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_VWING:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x12, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_XWING:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xE, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_YWING:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x11, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_FALCON:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x2E, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_KOELSCH:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x6F, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_TIEINTER:
+                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 7, 0x5A, 0);
+                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                break;
+            case CRAFT_T16:
+            default:
+                gHangarBayDescriptorArrayPtr[i].unk230 = 0;
+                break;
+        }
+        gHangarBayDescriptorArrayPtr[i].soundId = 0x100;
+    }
+    D_menu_overlay_800CD968 = 0;
+    hangarCameraState = 0;
+    updateHangarBayScene(level);
+    for (i = 1; i < 9; i++) {
+        if (gHangarBayDescriptorArrayPtr[i].flags.h & 0x200) {
+            gHangarBayDescriptorArrayPtr[i].unk20C = (s32)allocAndSetupModelInstance(gHangarBayDescriptorArrayPtr[i].model);
+        }
+        hangarInitializeShipShadowHob((struct ShadowHob *)&gHangarBayDescriptorArrayPtr[i].node,
+                                      D_main_bss_8013A528[D_menu_overlay_800CC520[i]], hangarRedColor);
+        D_menu_overlay_800CDA20[i - 1] = 0.0f;
+    }
+    loadFontAsset(0);
+    loadCharTextureSet((u32)D_menu_overlay_800CD668, 0, 3, 0x80);
+    loadCharTextureSet((u32)D_menu_overlay_800CD668, 2, 3, 0x80);
+    resetPlayerSlotAllChannels(0, 0xA);
+    resetPlayerSlotAllChannels(2, 0xA);
+    setMenuOverlayHeaderState(2, 0x200, 0);
+    setPlayerSlotEntryRGB(0, 0, &hangarYellowColor);
+    setPlayerSlotEntryRGB(0, 1, &hangarWhiteColor);
+    setPlayerSlotEntryRGB(0, 2, &hangarWhiteColor);
+    setPlayerSlotAnimationFlag(0, getGameOrFrontText(0x38), 0, -0x100, -0xA3);
+    D_menu_overlay_800CD66C = (s32)startPlayerSlotAnimationChannelExt(0, getGameOrFrontText(hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] + 0x18), 0x10, 1, -0x100, 0x75);
+    setPlayerSlotEntryRGB(2, 0, &hangarWhiteColor);
+    setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x34), 0, -0x100, -0x82);
+    hangarSetSecondaryWeaponDisplay(level, hangarMap1ToCraftIdMap[gHangarCurrentBayCraft]);
+}
+#endif
 
 s32 pollControllerInputs(void);
 void setNewAndPreviousButtonsPressed(void);
@@ -305,8 +793,8 @@ void composeNpcOrientationMatrix(void) {
         sz = D_menu_overlay_800CC52C[i][2];
         pos.y = 29.35f;
         initVec4TripletFromArgs(node->mtx, sx, 1.0f, sz);
-        composeRotationMatrixSlot2(node->mtx, -gHangarBayDescriptorArrayPtr[bay].rotZ);
-        composeRotationMatrixSlot1(node->mtx, gHangarBayDescriptorArrayPtr[bay].rotY + 180.0f);
+        composeRotationMatrixSlot2(node->mtx, -gHangarBayDescriptorArrayPtr[bay].rot.z);
+        composeRotationMatrixSlot1(node->mtx, gHangarBayDescriptorArrayPtr[bay].rot.y + 180.0f);
         addVec3At0x24(node->mtx, pos.x, pos.y, pos.z);
         // needed to match: the ?: inside the call makes gcc precompute &D_670 (hoisted into fp)
         if (transformVec3ToNpcLocalWithScale(&D_menu_overlay_800CD670, 0, &pos, (sz < sx) ? sx : sz, sp28) &&
@@ -338,9 +826,9 @@ void composeNpcOrientationMatrix(void) {
                 sz *= 0.35f;
             }
             initVec4TripletFromArgs(desc->node.mtx, sx, 1.0f, sz);
-            composeRotationMatrixSlot0(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rotX);
-            composeRotationMatrixSlot1(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rotY);
-            composeRotationMatrixSlot2(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rotZ);
+            composeRotationMatrixSlot0(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.x);
+            composeRotationMatrixSlot1(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.y);
+            composeRotationMatrixSlot2(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.z);
             addVec3At0x24(desc->node.mtx, pos.x, 29.35f, pos.z);
             // needed to match: model->unk0 written twice, not through the bounds local (target loads it into a3)
             if (projectModelBoundsToScreen(&D_menu_overlay_800CD670, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68, 0, 0)) {
@@ -402,10 +890,10 @@ void hangarTickCameraOrbit(void) {
                 if (t >= 1.0f) {
                     BAY(i).timer -= BAY(i).period;
                     t = BAY(i).timer / BAY(i).period;
-                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).unk8 + 0x10, &BAY(i).pos, &BAY(i).rotX, t);
+                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).unk8 + 0x10, &BAY(i).pos, &BAY(i).rot.x, t);
                 }
                 { struct HangarBayDescriptor *d1 = &gHangarBayDescriptorArrayPtr[i];
-                buildPositionAndCallTransformHelper(d1->anchor, d1->unk8 + 0x10, &d1->pos, &d1->rotX, d1->unk224,
+                buildPositionAndCallTransformHelper(d1->anchor, d1->unk8 + 0x10, &d1->pos, &d1->rot.x, d1->unk224,
                                                     d1->scale, t); }
             } else {
                 if (i == gHangarCurrentBayCraft) {
@@ -418,9 +906,9 @@ void hangarTickCameraOrbit(void) {
                     composeRotationMatrixSlot0((void *)BAY(i).model->unk28, amp * sinf(D_menu_overlay_800CD608 / 11.0f));
                 }
             }
-            composeRotationMatrixSlot2((void *)BAY(i).model->unk28, BAY(i).rotZ);
-            composeRotationMatrixSlot0((void *)BAY(i).model->unk28, BAY(i).rotX);
-            composeRotationMatrixSlot1((void *)BAY(i).model->unk28, BAY(i).rotY);
+            composeRotationMatrixSlot2((void *)BAY(i).model->unk28, BAY(i).rot.z);
+            composeRotationMatrixSlot0((void *)BAY(i).model->unk28, BAY(i).rot.x);
+            composeRotationMatrixSlot1((void *)BAY(i).model->unk28, BAY(i).rot.y);
         } else {
             if (i == D_menu_overlay_800CDA48) {
                 struct HangarBayDescriptor *d2 = &BAY(i);
@@ -435,9 +923,9 @@ void hangarTickCameraOrbit(void) {
                     BAY(i).pos.x = 50.0f;
                 }
             }
-            composeRotationMatrixSlot0((void *)BAY(i).model->unk28, BAY(i).rotX);
-            composeRotationMatrixSlot1((void *)BAY(i).model->unk28, BAY(i).rotY);
-            composeRotationMatrixSlot2((void *)BAY(i).model->unk28, BAY(i).rotZ);
+            composeRotationMatrixSlot0((void *)BAY(i).model->unk28, BAY(i).rot.x);
+            composeRotationMatrixSlot1((void *)BAY(i).model->unk28, BAY(i).rot.y);
+            composeRotationMatrixSlot2((void *)BAY(i).model->unk28, BAY(i).rot.z);
         }
         addVec3At0x24((void *)BAY(i).model->unk28, BAY(i).pos.x, BAY(i).pos.y, BAY(i).pos.z);
         if (BAY(i).flags.h & 1) {

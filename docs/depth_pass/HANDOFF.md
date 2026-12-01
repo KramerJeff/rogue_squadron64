@@ -17,7 +17,7 @@ Counts at `57491e7` (2026-11-29):
 |---|---|---|
 | Near-miss drafts (`#if 0 // NON_MATCHING: score N`) | 52 | 21 have score 10 or less, 15 are 11-30, 10 are 31-80, 6 are above 80 or unscored |
 | Functions of 201-800 instructions with no draft | 108 | 43,506 instructions |
-| Out of scope: functions over 800 instructions ("giants") | 51 | a later phase, one worker per function |
+| Functions over 800 instructions ("giants") | 51 | one worker per function; see "Giants" below (15 left after wave 12, 6 of them drafts, 2026-12-01) |
 | Out of scope: smaller functions with no draft | 82 | breadth pass work |
 
 The live lists come from a tool, not from this file:
@@ -126,6 +126,74 @@ current order of files is in [the roadmap](../ROADMAP.md), phase 3. Two notes fr
 
 Once the workers are done, run `permute_drafts.py --seed --time 2400` over whatever drafts remain. Workers reshape
 drafts and lower scores, and a draft that is one register pair away is where the permuter does best.
+
+### Giants: one worker per function (since 2026-11-30)
+
+Waves of four Opus workers on functions over 800 instructions have been the best-yielding depth work. In waves 4 to
+12, 36 giants matched; 6 are drafts (scores 2, 2, 4, 11, 60, 88). Each wave is logged in `docs/BRANCH_SUMMARY.md`. What workers
+learned is in the worker brief's "Giants" section; **add each wave's new lessons there** (worker-side) or here
+(orchestrator-side), not only in the per-file reports.
+
+**Picking targets.** List what is left with a scratch script over `src/**/*.c` that sizes each `INCLUDE_ASM` from its
+`.s`. Prefer, in order:
+1. Giants whose file is otherwise all C or nearly so. The file's structs and helpers make the giant readable.
+2. Giants with C in the `build-check` fork. The clone is at `~/rs64_work/build-check-fork`; re-clone per
+   `docs/port_pass/HANDOFF.md` if it is gone. A scratch script that finds each name's definition there and counts the
+   `__asm__` lines in its body sorts the leads quickly. A search by name misses renamed functions
+   (`spawnCutsceneDebrisField` is `dfImpl` there), so never tell a worker the fork has no C; say "not found by name".
+3. NPC handlers (`npc*Update`, `*NpcHandler`, the handlers registered in `main/65540.c`). Matched siblings make
+   them the cheapest.
+
+Never two workers in one file. Leave drafts that the report says were exhausted out of the assignment.
+
+**Prompt.** Use the stage 2 template, with these additions:
+- Name the giant first and the file's smaller functions after it, "only if time allows".
+- Point the worker at the brief's "Giants" section and the reports of two matched siblings.
+- Give the fork path and the port quality bar. Call out any barrier or register-asm variable seen in the fork's body.
+- Give a unique scratch dir under `~/rs64_work/giant_<name>/`.
+- Remind the worker: Python only in WSL; kill its background loops when it finishes.
+
+**Verifying.**
+- `check_func.py <file>` must end in `OBJECT MATCH`.
+- `grep -n __asm__` the file. Only the `sqrtfAsm`/`fabsfAsm` helpers and a trailing rodata padding `.word` block are
+  acceptable.
+- The owner-approved trick classes are a no-op branch, integer address arithmetic and a dead store, each with a
+  comment. Anything else, or any uninitialised read, goes to the owner.
+- A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
+  kill leftovers.
+- The same report may arrive twice (once at hand-back, again when the worker's background job ends). Check
+  `git status` before acting on the second copy.
+
+**Orchestrator fixes after the wave** (only with no worker running):
+- *Relocation-only drafts.* **Re-split while the draft is still `INCLUDE_ASM`**: splat only writes `.s` files for
+  functions that still have an `INCLUDE_ASM` line, so switching the draft on first leaves the old `.s` (and the old
+  `build/ref`) in place. Append the worker's lines to `reloc_addrs.txt`, re-split with
+  `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then
+  `git checkout -- roguesquadron.ld undefined_syms_auto.txt`. Run `make`, check the hash, run
+  `check_func.py --snapshot`, then switch the draft on (delete its `INCLUDE_RODATA` if the worker says so) and check.
+  A target label at `sym+N` (`D_main_bss_801375EC`) is folded by `addend:+0xN` reloc lines, not by a symbol size.
+  A stray `D_*` label inside a function, made by words elsewhere that read as a `lui`/`addiu` pair, goes away with
+  `D_<seg>_<addr> = 0x<addr>; // ignore:true segment:<seg>` in `symbol_files/ignored_symbols.txt`. Scope it to the
+  segment, because the three overlays share vram. Check the `.s` afterwards: only the address comment should be
+  left.
+- *Several drafts at once.* Batch every reloc and symbol fix of the wave into one re-split. Switching a standard
+  draft on means deleting its `INCLUDE_ASM` line, the blank line, `#if 0`, the comment and the matching `#endif`. A
+  ten-line Python script that does this (and asserts the shape) avoids hand edits on files of several thousand
+  lines.
+- *Prototype requests.* Try them, then check every file that includes the header. When the definition and a caller
+  need different parameter types (`checkAndReturnByteFlagAsU8`, `findNpcInScaledBoxRegionExcludingPair`), leave no
+  header prototype and keep commented local declarations. When moving a prototype into a header, find **every**
+  local declaration form (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter
+  lists) and add the header's `#include` where a caller lacks it. A caller left with no declaration still compiles
+  and matches through an implicit declaration, so `check_func.py` will not catch it. Grep the check output for
+  `^OBJECT`: a file that fails to compile prints no `OBJECT` line, and its last line may be a warning.
+- *Gate.* Full `make`, then the hash, `--snapshot` and `check_all.sh`. Log the wave in `BRANCH_SUMMARY.md`.
+- *Pacing.* Workers take 4 to 75 minutes. When the owner says to keep going while one worker of the last wave is
+  still running, count it as a slot and launch the rest. Hold the next full wave until all of them are back, so the
+  re-split and gate get a quiet tree.
+- *Usage limits.* A worker caught by a usage limit shows as running and resumes when usage resets. Leave it, and
+  check `git status` on its file before assuming anything.
+- *Push.* Ask the owner before each push unless they have said otherwise in the current session.
 
 ## Verifying and committing
 

@@ -318,7 +318,308 @@ u16 decodeRdpSizeFlags(u16 arg0) {
     return ret;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", parseImageFile);
+u8 *swizzleTextureRowsToTmem(u8 *dst, u8 *src, u32 width, u32 stride, u32 height);
+
+/*
+ * Copies every mip level of an image into TMEM layout at dst and returns the end. pixels is an array of
+ * per-level source pointers, trans the transparent key colour. Each row is padded to the level's stride, and
+ * odd rows get the TMEM odd-row word swap (x ^ swap). Matching notes: swap is a row-block local (u8 in the
+ * 4-bit copy), the 16-bit loops advance src in the for increment, and alpha is its own variable so that
+ * px | alpha is not folded into a branch.
+ */
+u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *trans) {
+    u16 stride;
+    s32 lvl;
+    s32 y;
+    s32 x;
+    u8 *src;
+    u8 v;
+    s32 alpha;
+    u8 key;
+    u16 key16;
+    u16 px;
+    u8 k0, k1, k2;
+
+    switch (fmt & 0xF) {
+        case 4:
+            if (fmt & 0x8000) {
+                stride = (w + 7) & ~7;
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 2;
+                        for (x = 0; x < w; x++) {
+                            dst[x ^ swap] = *src++;
+                        }
+                        for (; x < stride; x++) {
+                            dst[x ^ swap] = 0;
+                        }
+                        dst += stride;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 7) & ~7;
+                }
+            } else if (fmt & 0x4000) {
+                stride = (w + 7) & ~7;
+                for (lvl = 0; lvl < levels; lvl++) {
+                    key = ((u8 *)trans)[0] & 0xF0;
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 2;
+                        for (x = 0; x < w; x++) {
+                            if (x & 1) {
+                                v = (*src++ & 0xF) << 4;
+                            } else {
+                                v = *src & 0xF0;
+                            }
+                            dst[x ^ swap] = v | ((v != key) ? 0xF : 0);
+                        }
+                        for (; x < stride; x++) {
+                            dst[x ^ swap] = 0;
+                        }
+                        dst += stride;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 7) & ~7;
+                }
+            } else {
+                stride = (w + 15) & ~15;
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        u8 swap = (y & 1) << 2;
+                        for (x = 0; x < (w + 1) >> 1; x++) {
+                            dst[x ^ swap] = *src++;
+                        }
+                        for (; x < stride >> 1; x++) {
+                            dst[x ^ swap] = 0;
+                        }
+                        dst += stride >> 1;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 15) & ~15;
+                }
+            }
+            break;
+        case 0:
+            stride = (w + 15) & ~15;
+            if (((u32)dst & 7) == 0) {
+                for (lvl = 0; lvl < levels; lvl++) {
+                    dst = swizzleTextureRowsToTmem(dst, ((u8 **)pixels)[lvl], w, stride, h);
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 15) & ~15;
+                }
+            } else {
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 2;
+                        for (x = 0; x < (w + 1) >> 1; x++) {
+                            dst[x ^ swap] = *src++;
+                        }
+                        for (; x < stride >> 1; x++) {
+                            dst[x ^ swap] = 0;
+                        }
+                        dst += stride >> 1;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 15) & ~15;
+                }
+            }
+            break;
+        case 5:
+            if (fmt & 0x8000) {
+                stride = (w + 3) & ~3;
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++) {
+                            dst[((x ^ swap) << 1)] = *src++;
+                            dst[((x ^ swap) << 1) + 1] = *src++;
+                        }
+                        for (; x < stride; x++) {
+                            *(u16 *)&dst[((x ^ swap) << 1)] = 0;
+                        }
+                        dst += stride * 2;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 3) & ~3;
+                }
+            } else if (fmt & 0x4000) {
+                stride = (w + 3) & ~3;
+                key = ((u8 *)trans)[0];
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++) {
+                            dst[((x ^ swap) << 1)] = *src;
+                            dst[((x ^ swap) << 1) + 1] = -(key != *src);
+                            src++;
+                        }
+                        for (; x < stride; x++) {
+                            *(u16 *)&dst[((x ^ swap) << 1)] = 0;
+                        }
+                        dst += stride * 2;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 3) & ~3;
+                }
+            } else {
+                stride = (w + 7) & ~7;
+                for (lvl = 0; lvl < levels; lvl++) {
+                    src = ((u8 **)pixels)[lvl];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 2;
+                        for (x = 0; x < w; x++) {
+                            dst[x ^ swap] = *src++;
+                        }
+                        for (; x < stride; x++) {
+                            dst[x ^ swap] = 0;
+                        }
+                        dst += stride;
+                    }
+                    w >>= 1;
+                    h >>= 1;
+                    stride = ((stride >> 1) + 7) & ~7;
+                }
+            }
+            break;
+        case 1:
+            stride = (w + 7) & ~7;
+            for (lvl = 0; lvl < levels; lvl++) {
+                src = ((u8 **)pixels)[lvl];
+                for (y = 0; y < h; y++) {
+                    s32 swap = (y & 1) << 2;
+                    for (x = 0; x < w; x++) {
+                        dst[x ^ swap] = *src++;
+                    }
+                    for (; x < stride; x++) {
+                        dst[x ^ swap] = 0;
+                    }
+                    dst += stride;
+                }
+                w >>= 1;
+                h >>= 1;
+                stride = ((stride >> 1) + 7) & ~7;
+            }
+            break;
+        case 2:
+            stride = (w + 3) & ~3;
+            for (lvl = 0; lvl < levels; lvl++) {
+                src = ((u8 **)pixels)[lvl];
+                if (fmt & 0x8000) {
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++, src += 2) {
+                            px = (src[0] >> 7) | ((src[0] << 9) | (src[1] << 1));
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                        }
+                        for (; x < stride; x++) {
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                        }
+                        dst += stride * 2;
+                    }
+                } else if (fmt & 0x4000) {
+                    key16 = GPACK_RGBA5551(((u8 *)trans)[0], ((u8 *)trans)[1], ((u8 *)trans)[2], 0);
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++, src += 2) {
+                            px = (src[0] << 9) | (src[1] << 1);
+                            alpha = px != key16;
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px | alpha;
+                        }
+                        px = (px != key16) ? px | 1 : px;
+                        for (; x < stride; x++) {
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                        }
+                        dst += stride * 2;
+                    }
+                } else {
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++, src += 2) {
+                            px = (src[0] << 9) | (src[1] << 1) | 1;
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                        }
+                        for (; x < stride; x++) {
+                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                        }
+                        dst += stride * 2;
+                    }
+                }
+                w >>= 1;
+                h >>= 1;
+                stride = ((stride >> 1) + 3) & ~3;
+            }
+            break;
+        case 3:
+            stride = (w + 3) & ~3;
+            for (lvl = 0; lvl < levels; lvl++) {
+                src = ((u8 **)pixels)[lvl];
+                if (fmt & 0x8000) {
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++) {
+                            dst[((x ^ swap) << 2)] = *src++;
+                            dst[((x ^ swap) << 2) + 1] = *src++;
+                            dst[((x ^ swap) << 2) + 2] = *src++;
+                            dst[((x ^ swap) << 2) + 3] = *src++;
+                        }
+                        for (; x < stride; x++) {
+                            *(u32 *)&dst[((x ^ swap) << 2)] = 0;
+                        }
+                        dst += stride * 4;
+                    }
+                } else if (fmt & 0x4000) {
+                    k0 = ((u8 *)trans)[0];
+                    k1 = ((u8 *)trans)[1];
+                    k2 = ((u8 *)trans)[2];
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++) {
+                            dst[((x ^ swap) << 2)] = *src++;
+                            dst[((x ^ swap) << 2) + 1] = *src++;
+                            dst[((x ^ swap) << 2) + 2] = *src++;
+                            /* the original compares the key with the next pixel's bytes */
+                            dst[((x ^ swap) << 2) + 3] = (src[0] != k0 || src[1] != k1 || src[2] != k2) ? 0xFF : 0;
+                        }
+                        for (; x < stride; x++) {
+                            *(u32 *)&dst[((x ^ swap) << 2)] = 0;
+                        }
+                        dst += stride * 4;
+                    }
+                } else {
+                    for (y = 0; y < h; y++) {
+                        s32 swap = (y & 1) << 1;
+                        for (x = 0; x < w; x++) {
+                            dst[((x ^ swap) << 2)] = *src++;
+                            dst[((x ^ swap) << 2) + 1] = *src++;
+                            dst[((x ^ swap) << 2) + 2] = *src++;
+                            dst[((x ^ swap) << 2) + 3] = 0xFF;
+                        }
+                        for (; x < stride; x++) {
+                            *(u32 *)&dst[((x ^ swap) << 2)] = 0xFF;
+                        }
+                        dst += stride * 4;
+                    }
+                }
+                w >>= 1;
+                h >>= 1;
+                stride = ((stride >> 1) + 3) & ~3;
+            }
+            break;
+    }
+    return dst;
+}
 
 u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt, u8 one, u8 lod, u16 slot,
                         struct rgba *trans, char *name) {

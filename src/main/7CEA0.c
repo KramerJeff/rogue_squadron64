@@ -656,7 +656,7 @@ void transformVec3ByMat34(void *, f32 *, f32 *);
 int sprintf(char *, const char *, ...);
 struct VortexSelf_7CEA0;
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);
-s32 heavyAttachedAudioEmitterNpcHandler();
+s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *, u16, void *); /* main/7B470 */
 
 /* v.src is set only in cinematic mode (D_main_bss_80130B39 != 0), as in the original. npcVortexUpdate copies it
  * to s->unk9C on message 1 but reads unk9C only under the same flag (message 3). The flag is set for the whole
@@ -723,7 +723,7 @@ void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1
             sprintf(name, "wshld%d", i + 1);
             h.tex = v.tex;
             h.tex.pos[1] += h.scale[1] * 0.08f;
-            arg0->unk10C[i] = spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))heavyAttachedAudioEmitterNpcHandler, &h, 4,
+            arg0->unk10C[i] = spawnNpcOfType(heavyAttachedAudioEmitterNpcHandler, &h, 4,
                                              getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
             slotDispatcherIter(arg0->unk10C[i], 3, &rate);
             arg0->unk11C[i] = 0xFFFF;

@@ -27,16 +27,16 @@
 
 struct SnowSpeederState {
     s32 playerIndex;   /* 0x00 */
-    f32 unk04;         /* 0x04 */
-    f32 unk08;         /* 0x08 */
-    void *unk0C;       /* 0x0C */
-    void *unk10;       /* 0x10 */
-    void *unk14;       /* 0x14 */
-    void *unk18;       /* 0x18 */
-    s32 unk1C;         /* 0x1C */
-    s32 unk20;         /* 0x20 */
-    s32 unk24;         /* 0x24 */
-    s32 unk28;         /* 0x28 */
+    f32 unk04;         /* 0x04: left flap (brakes2) timer, 0 to 0.5 */
+    f32 unk08;         /* 0x08: right flap (brakes3) timer, 0 to 0.5 */
+    u8 *unk0C;         /* 0x0C: "botrns_l" material; its 4x3 transform is at +0x1C */
+    u8 *unk10;         /* 0x10: "botrns_r" */
+    u8 *unk14;         /* 0x14: "uptrns_l" */
+    u8 *unk18;         /* 0x18: "uptrns_r" */
+    struct meshdef0 *unk1C; /* 0x1C: the node lookupHmtMaterialByName returns with each material */
+    struct meshdef0 *unk20; /* 0x20 */
+    struct meshdef0 *unk24; /* 0x24 */
+    struct meshdef0 *unk28; /* 0x28 */
     u8 unk2C;          /* 0x2C */
     u8 unk2D;          /* 0x2D */
     u8 unk2E;          /* 0x2E */
@@ -134,10 +134,11 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     gs[3] &= 0xFEFFFFFF;
     st->unk04 = 0.0f;
     st->unk08 = 0.0f;
-    st->unk0C = lookupHmtMaterialByName(p->object, "botrns_l", &st->unk1C);
-    st->unk10 = lookupHmtMaterialByName(p->object, "botrns_r", &st->unk20);
-    st->unk14 = lookupHmtMaterialByName(p->object, "uptrns_l", &st->unk24);
-    st->unk18 = lookupHmtMaterialByName(p->object, "uptrns_r", &st->unk28);
+    /* the third argument receives the node pointer (the callee declares it s32 *) */
+    st->unk0C = lookupHmtMaterialByName(p->object, "botrns_l", (s32 *)&st->unk1C);
+    st->unk10 = lookupHmtMaterialByName(p->object, "botrns_r", (s32 *)&st->unk20);
+    st->unk14 = lookupHmtMaterialByName(p->object, "uptrns_l", (s32 *)&st->unk24);
+    st->unk18 = lookupHmtMaterialByName(p->object, "uptrns_r", (s32 *)&st->unk28);
     p->unk194 = 4;
     resetEffectSequenceState();
     st->unk2F = 0xFF;
@@ -148,7 +149,186 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     st->unk10C = 0xFFFF;
 }
 
+/* gPlayers[i].inner.unk250 (the craft's orientation matrix); the target names it as its own symbol */
+extern struct {
+    f32 m[0x2A0 / 4];
+} D_main_bss_8013800C[];
+void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
+void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+f32 cosf(f32);
+
+/* Speed limits; the tow cable (unk2D) halves them. */
+#define SPEEDER_MAX(st) ((st)->unk2D == 0 ? 2.625f : 1.3125f)
+#define SPEEDER_MIN(st) ((st)->unk2D == 0 ? 1.875f : 0.9375f)
+#define SPEEDER_BOOST(st) ((st)->unk2D == 0 ? 3.5625f : 1.78125f)
+#define SPEEDER_BTN(st, f) \
+    (D_main_bss_80130B88[(st)->playerIndex].button & D_mission_overlay_8010BE18[(st)->playerIndex].asStruct.f)
+
+/* Rebuilds one flap's transform (the material's matrix at +0x1C) from its node and a rotation angle. */
+static inline void poseSpeederFlap(u8 *obj, struct meshdef0 *node, f32 angle) {
+    f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
+
+    clearVec4QuadStruct(mtx);
+    if (node->flags & 1) {
+        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+    }
+    if (node->flags & 2) {
+        applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
+    }
+    composeRotationMatrixSlot0(mtx, angle);
+    if (node->flags & 4) {
+        composeQuatToMat3x4(mtx, node->somequat0);
+    }
+    if ((node->flags & 9) == 9) {
+        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
+                      node->somevector2[2] + node->somevector0[2]);
+    } else if ((node->flags & 9) == 8) {
+        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+    } else if (node->flags & 1) {
+        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+    }
+}
+
+/* gPlayers[i].inner and gPlayers[i].inner.unk250, addressed as the target does: player 0's field plus i player
+ * strides in integer arithmetic (indexing gPlayers directly folds the offsets the other way round) */
+#define SPEEDER_PLAYER_ADDR(i) ((s32)&gPlayers[0].inner + (i) * sizeof(struct player_struct))
+#define SPEEDER_PLAYER_MTX(i) \
+    ((struct PlayerMtx *)((s32)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
+
+/* Called with a literal k: the constant is substituted into the call and loaded with lui into a1. */
+static inline void speederBootVec(struct SnowSpeederState *st, f32 k, f32 scale, f32 dt) {
+    computeBootConfigScaledVec4(st->playerIndex, k, k, &D_main_bss_8013800C[st->playerIndex], scale, dt);
+}
+
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AB6E0", composeEffectObjectTransformMatrix);
+
+#if 0
+// NON_MATCHING: score 2 - only sched1 order: lui a1,0x3d40 (inlined k) lands before lw v0,0(s2) of the final call
+void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
+    struct SnowSpeederState *st = argv;
+    struct inner_player_struct *p = &gPlayers[st->playerIndex].inner;
+    u8 down = 0;
+    Vec3f v;
+    Vec3f up;
+    f32 spd;
+    f32 rot;
+    /* float temps shared by the speed step and the final clamp (one pseudo each, which sets their registers) */
+    f32 t0;
+    f32 t1;
+    f32 t2;
+
+    if (*(u16 *)(SPEEDER_PLAYER_ADDR(p->unk0B8) + 0x180) & 1) { /* gPlayers[p->unk0B8].inner.unk180.flags */
+        spd = p->unk0CC[8];
+        v[0] = SPEEDER_PLAYER_MTX(p->unk0B8)->m[0][0];
+        v[1] = SPEEDER_PLAYER_MTX(p->unk0B8)->m[1][0];
+        v[2] = SPEEDER_PLAYER_MTX(p->unk0B8)->m[2][0];
+        up[0] = 0.0f;
+        up[1] = -1.0f;
+        up[2] = 0.0f;
+        if (vec3Dot(v, up) > 0.0f) {
+            down = 1;
+        }
+        p->unk0CC[19] = 35.0f;
+        if (SPEEDER_BTN(st, brakes2)) {
+            spd = SPEEDER_MIN(st) + (SPEEDER_MAX(st) - SPEEDER_MIN(st)) / 3.0f;
+            st->unk04 += dt;
+            if (st->unk04 > 0.5f) {
+                st->unk04 = 0.5f;
+            }
+            if (down && !SPEEDER_BTN(st, brakes3)) {
+                p->unk0CC[19] = 60.0f;
+            }
+        } else {
+            st->unk04 -= dt;
+            if (st->unk04 < 0.0f) {
+                st->unk04 = 0.0f;
+            }
+            p->unk0CC[19] = 35.0f;
+        }
+        if (SPEEDER_BTN(st, brakes3)) {
+            spd = SPEEDER_MIN(st) + (SPEEDER_MAX(st) - SPEEDER_MIN(st)) / 3.0f;
+            st->unk08 += dt;
+            if (st->unk08 > 0.5f) {
+                st->unk08 = 0.5f;
+            }
+            if (!down && !SPEEDER_BTN(st, brakes2)) {
+                p->unk0CC[19] = 60.0f;
+            }
+        } else {
+            st->unk08 -= dt;
+            if (st->unk08 < 0.0f) {
+                st->unk08 = 0.0f;
+            }
+        }
+        if (SPEEDER_BTN(st, brakes2) && SPEEDER_BTN(st, brakes3)) {
+            spd = SPEEDER_MIN(st);
+        }
+        poseSpeederFlap(st->unk0C, st->unk1C, st->unk04 * 2.0f * -90.0f);
+        poseSpeederFlap(st->unk10, st->unk20, st->unk08 * 2.0f * -90.0f);
+        if (!SPEEDER_BTN(st, look_around)) {
+            rot = D_mission_overlay_8010BDD8[st->playerIndex][0];
+            if (rot < 0.0f) {
+                rot = 1.0f - cosf(-rot * 1.5707964f);
+                poseSpeederFlap(st->unk14, st->unk24, rot * 45.0f);
+                poseSpeederFlap(st->unk18, st->unk28, 0.0f);
+            } else {
+                rot = 1.0f - cosf(rot * 1.5707964f);
+                poseSpeederFlap(st->unk14, st->unk24, 0.0f);
+                poseSpeederFlap(st->unk18, st->unk28, rot * 45.0f);
+            }
+        } else {
+            poseSpeederFlap(st->unk14, st->unk24, 0.0f);
+            poseSpeederFlap(st->unk18, st->unk28, 0.0f);
+        }
+        if (SPEEDER_BTN(st, thrust)) {
+            spd = SPEEDER_BOOST(st);
+        }
+        if (!SPEEDER_BTN(st, brakes3) && !SPEEDER_BTN(st, brakes2) && !SPEEDER_BTN(st, thrust)) {
+            if (p->unk0CC[7] < SPEEDER_MAX(st)) {
+                spd = SPEEDER_MAX(st);
+            }
+        }
+        if (spd < SPEEDER_MIN(st)) {
+            spd = SPEEDER_MIN(st);
+        }
+        if (SPEEDER_BOOST(st) < spd) {
+            spd = SPEEDER_BOOST(st);
+        }
+        p->unk0CC[8] = spd;
+        t1 = p->unk0CC[7];
+        t0 = p->unk0CC[9];
+        if (t0 < spd - t1) {
+            p->unk0CC[7] = t1 + t0;
+        } else {
+            p->unk0CC[7] = spd;
+        }
+        t2 = p->unk0CC[7];
+        t1 = p->unk0CC[10];
+        if (spd - t2 < -t1) {
+            p->unk0CC[7] = t2 - t1;
+        } else {
+            p->unk0CC[7] = spd;
+        }
+    } else {
+        poseSpeederFlap(st->unk0C, st->unk1C, 0.0f);
+        poseSpeederFlap(st->unk10, st->unk20, 0.0f);
+        poseSpeederFlap(st->unk14, st->unk24, 0.0f);
+        poseSpeederFlap(st->unk18, st->unk28, 0.0f);
+    }
+    updatePlayerCraftPhysics(p, dt);
+    t0 = SPEEDER_BOOST(st);
+    t1 = SPEEDER_MIN(st);
+    t2 = p->unk0CC[7];
+    /* a clamp whose result is never used: flow deletes the moves and jump2 the compares after register
+       allocation, which leaves only the three loads, as in the target */
+    if (t0 < t2) {
+        t2 = t0;
+    } else if (t2 < t1) {
+        t2 = t1;
+    }
+    speederBootVec(st, 0.046875f, st->unk2D ? 0.75f : 1.0f, dt);
+}
+#endif
 
 typedef struct {
     f32 x, y, z;
@@ -388,7 +568,6 @@ extern struct UnkVehicleSlotState *D_mission_overlay_8010B6D0;
 extern u8 D_mission_overlay_8010964C[];
 void *walkMeshdef0List(char *);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-void updatePlayerHudFrame(s32, void *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
 void advanceCameraTransitionOnCue(s32);
