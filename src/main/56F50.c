@@ -984,10 +984,6 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/56F50", computeNamedAttachPointTransform);
-
-#if 0
-// NON_MATCHING: score 2 - i = 0 before goto found (the original leaves i unset on the name == NULL path; only its parity is used) fills two delay-slot nops
 s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 idx, s32 *arg3, f32 *out, Mat4x3 arg5, s32 arg6) {
     Mat4x3 buf[2];
     struct UnkHmtTexNode *node;
@@ -1004,9 +1000,8 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
         for (count = *arg3; count > 0; count--) {
             node = (struct UnkHmtTexNode *)((u8 *)node + node->count * 36 + 8);
         }
-        // The original never sets i on this path (the target leaves $s2 as the caller's value); only its
-        // parity is used, so 0 gives the same result for any input.
-        i = 0;
+        // Original game bug, kept to match: i is never set on this path (the target uses $s2 as the caller left
+        // it). Only its parity is read below.
         goto found;
     }
     while (node->name[0] != 0) {
@@ -1064,7 +1059,6 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
     }
     return 0;
 }
-#endif
 
 void meshdef1_offset_convert(struct meshdef1 *arg0, u32 arg1, u32 arg2, u32 arg3, u32 arg4) {
     u16 *materials = (u16 *)arg3;
