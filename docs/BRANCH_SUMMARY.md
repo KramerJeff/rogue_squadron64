@@ -506,3 +506,20 @@ audio tickers, `menuControllerInput` (3645), the hangar pair, `updatePlayerCraft
 
 Gate after `8716faf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
 files, 0 failing.
+
+## Depth wave 11: giants (2026-11-30)
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0FFB10.c` | giant `stepObjectOrientationTowardTarget` (956), the file's only function; `--try-compilers` confirms the default gcc 2.8.1 -O2 | `19bc3b3` |
+| `mission_overlay/0AEFF0.c` | giant `updatePlayerCraftPhysics` (1733) after 2 relocs for a `lui` in a `bc1fl` delay slot | `1c1e95f`, `aff3fbf` |
+| `main/84830.c` | **draft** giant `tickAudioChannel` (871): 104, then 60 after 44 `D_main_bss_8013ACC0` addend relocs (default-case cross-jump and one `lui` remain). The file's macro-op functions now use typed step fields; the `s32 pad[2]` hacks are gone | `b7a1fe1`, `aff3fbf` |
+| `mission_overlay/0C0390.c` | giant `handleHUD` (1720); file all C. `handleHUD` takes `u16 msg` (definition and `0C0390.h`) | `2b44884`, `aff3fbf` |
+
+17 giants are left, 4 of them drafts: `composeEffectObjectTransformMatrix` (2), `tickCutsceneObject` (4),
+`tickAudioChannel` (60), `buildDebrisMeshFromCells` (88). The other 13: the six `08510` renderer functions (2.7.2
+`-O3`, in file order), `tickAllAudioChannels`, `parseImageFile` and `loadTextureTile` (1EE30, 2.7.2),
+`initVideoSubsystem`, the hangar pair (110410), `menuControllerInput` (3645).
+
+Gate after `aff3fbf`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159
+files, 0 failing.

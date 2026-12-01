@@ -75,7 +75,7 @@ function with a score under about 100 is a useful result; an abandoned half-tran
 
 ## Giants (over 800 instructions)
 
-Since 2026-11-30, 31 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
+Since 2026-11-30, 34 giants have matched, each by one worker in 10 minutes to 4 hours, mostly with no permuter.
 This section collects what decided them. The per-file reports have the details (best examples: `0D5AD0`, `0E7DD0`,
 `0CC9A0`, `0D38A0`, `0E0790`, `5D220`, `7B470`, `5FA70`); waves are logged in `docs/BRANCH_SUMMARY.md`.
 
@@ -164,6 +164,28 @@ When it has C for your function, use it as a map only:
 - **`x + (c ? 0.0f : K)`** loads `x` before the branch with one add after it (`0C0390`).
 - **A call argument set too late**: passing an equivalent expression (`mesh->mtx` instead of `m`) can move its
   `move` into the branch delay slot (`0C0390`, found by the permuter).
+- **An outer retry loop that hoists nothing** in the target (it reloads `0.0f` every pass) is a `goto` loop; a
+  `do { } while (++iter < 5)` lets loop.c hoist constants and stack addresses into saved registers
+  (`0FFB10`: 425 -> 136). In gcc 2.7.2, loop.c hoists a symbol address when about 61 x savings x life is at least
+  the loop's insns. Loading the source into a local before a struct store shortens the address's life and stops a
+  stray hoist (`84830`).
+- **A value used in one block only**: write it out in each `case` (`dt * 180.0f`) rather than sharing one variable
+  across cases, so local-alloc keeps it in the block (`0FFB10`). Likewise `hits[best].field` written out each time
+  can let CSE keep the address where a pointer local would not.
+- **Unreferenced strings in `.rodata`** are dead stores of string literals (`name = "gnrc_stuff/r_logo";`), which
+  gcc deletes but whose strings stay (`0C0390` `handleHUD`).
+- **Non-static `inline` functions are emitted at the end of the file**, after any top-level `INCLUDE_ASM`, in
+  first-declaration order. When the out-of-line originals must stay in place, inline a `static inline` copy instead
+  (`0C0390`).
+- **`lhu` + `andi 0xffff` straight after a store** is `if ((s->f = x) == k)` (`0C0390`).
+- **A float constant kept in a register across an inline** wants an integer (`s16`) parameter, so the inliner keeps
+  the converted `0.0` (`0C0390`). Conversely, a float constant passed in an argument register at two calls is
+  CSE'd into one saved FPR; pass it through a `static inline` wrapper's parameters to get `lui aN` at each call
+  (`0AEFF0`).
+- **jump2's cross-jump of an identical arm can be steered** with an explicit `goto` to a case label
+  (`0C0390`: `idx = i; if (!drawn) break; goto noDraw;`).
+- **In gcc 2.7.2, a `(u8)(p->word >> N)` compare** with the same word also read in full leaves an unused 8-byte frame
+  slot, and inlining carries it into the caller. That is where `s32 pad[2]` frames come from (`84830`).
 - **Check float literals by their hex.** `57.295776f` (0x42652EE0) and `57.29578f` are different constants
   (`0AEFF0`).
 - **A block-local base pointer** (`struct T *base = gTable; p = &base[idx];`) loads the base before the index, where
@@ -178,7 +200,9 @@ When it has C for your function, use it as a map only:
 - **A clamp with a temporary and `mov.s` pairs** is a nested ternary: `s = (s < lo) ? lo : (s > hi) ? hi : s;`.
 - **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first.
 - **A hole in the frame before a local** can be an oversized local array (`f32 pts[3][3]` with two points used, in
-  `0FCA20`); comment it.
+  `0FCA20`); comment it. A hole between an inline's slot and the address-taken scalars (which go last) is filled by a
+  braced block holding an unused array after the inline call; a function-level array lands before the inline's slot
+  (`0AEFF0`).
 - **Garbage words in rodata alignment padding** after the file's last literal go in a `.word` `__asm__` block at the
   end of the file, as in `4A300`, `61FC0` and `5FA70`. This is the only `__asm__` data allowed, and never to dodge a
   relocation.
