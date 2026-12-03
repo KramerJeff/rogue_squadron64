@@ -28,17 +28,20 @@
 extern u8 D_main_bss_80137CE0;
 extern u8 D_main_bss_80130B1C[];
 
-INCLUDE_ASM("asm/nonmatchings/main/3EBA0", mainGameLoop);
-
-#if 0
-// NON_MATCHING: score 35 - control flow, hoisting and most register choices match (the gGameSettings / gMissionState relocations are fixed in reloc_addrs.txt); left: v0/a3 choice for the -0x801 mask and li 1 temporaries, lw/sb order in the cinematic-loop exit block
 void mainGameLoop(s32 *arg0) {
-    u8 lvl;
     u8 i;
     u8 prevMaxLevel;
+    u32 lvl;
     s32 mode;
     u32 flags;
+    struct game_config_0x10 *boot;
+    struct GameSettings *gs;
+    struct MissionState *ms;
+    s32 m20;
+    s32 m800;
     u8 *cine;
+    s32 deadSum = 0; // see the dispatchCinematicFromMainLoop call
+    s32 deadNext;
 
     D_main_bss_80138920 = *arg0;
     setProfilerBarGate(0);
@@ -49,90 +52,97 @@ void mainGameLoop(s32 *arg0) {
     runIdleFramesAndLoadSaveData();
     D_main_bss_8013805C = D_main_bss_80137D00 = gGameSettings.unlockAndSettingsFlags[1] % 2;
     for (;;) {
-        gGameSettings.unlockAndSettingsFlags[1] &= ~0x20;
-        gGameSettings.unlockAndSettingsFlags[1] &= ~0x200;
-        gGameSettings.unlockAndSettingsFlags[1] &= ~0x400;
-        gGameSettings.cheatCodeFlags[0] &= ~0x20;
+        ms = &gMissionState;
+        gs = &gGameSettings;
+        boot = &gBootConfig.unk10;
+        m20 = ~0x20;
+        gs->unlockAndSettingsFlags[1] &= m20;
+        gs->unlockAndSettingsFlags[1] &= ~0x200;
+        gs->unlockAndSettingsFlags[1] &= ~0x400;
+        gs->cheatCodeFlags[0] &= m20;
         loadOverlay(1);
-        if (gMissionState.unk20 != 0) {
-            menuOverlayInit(&gGameSettings, 9, 0);
+        if (ms->unk20 != 0) {
+            menuOverlayInit(gs, 9, 0);
             if ((u8)isViModeTypePal() != 0 && (u8)isUnlockBitSet(5) == 0) {
                 loadOverlay(1);
-                menuOverlayInit(&gGameSettings, 2, 0xB);
+                menuOverlayInit(gs, 2, 0xB);
                 setUnlockBitAndPersist(5);
             }
         }
-        if (gMissionState.unk21 == 0 && gMissionState.unk4 != 5 && gMissionState.unk4 != 3) {
+        if (ms->unk21 == 0 && ms->unk4 != 5 && ms->unk4 != 3) {
             loadOverlay(2);
             cinematicLoopBody(0x13, 2, 0);
         }
     menuLoop:
-        lvl = (gMissionState.unk22 != 0) << 2;
+        lvl = (ms->unk22 != 0) * 4;
         loadOverlay(1);
         mode = 1;
-        if (gMissionState.unk21 != mode) {
+        if (ms->unk21 != mode) {
             mode = 2;
         }
-        menuOverlayInit(&gGameSettings, mode, lvl);
-        flags = gGameSettings.unlockAndSettingsFlags[1];
+        menuOverlayInit(gs, mode, lvl);
+        flags = gs->unlockAndSettingsFlags[1];
         D_main_bss_8013805C = D_main_bss_80137D00 = flags & 1;
         if (flags & 0x400) {
-            gGameSettings.unlockAndSettingsFlags[1] = flags & ~0x800;
+            gs->unlockAndSettingsFlags[1] = flags & ~0x800;
             loadOverlay(2);
             for (i = 0; i < 0x10; i++) {
-                gGameSettings.vehicleId = dDefaultCraftForLevel[i];
+                gs->vehicleId = dDefaultCraftForLevel[i];
                 cinematicLoopBody(i, 0, 0);
-                if (gGameSettings.unlockAndSettingsFlags[1] & 0x800) {
+                if (gs->unlockAndSettingsFlags[1] & 0x800) {
                     break;
                 }
-                gGameSettings.vehicleId = dDefaultCraftForLevel[i];
+                gs->vehicleId = dDefaultCraftForLevel[i];
                 cinematicLoopBody(i, 1, 0);
-                if (gGameSettings.unlockAndSettingsFlags[1] & 0x800) {
+                if (gs->unlockAndSettingsFlags[1] & 0x800) {
                     break;
                 }
             }
             gGameSettings.currentLevel = 0;
-            gMissionState.unk21 = 0;
-            gGameSettings.unlockAndSettingsFlags[1] &= ~0x800;
-            gGameSettings.unlockAndSettingsFlags[1] &= ~0x400;
-            goto menuLoop;
-        case0Continue:
-            loadOverlay(1);
-            menuOverlayInit(&gGameSettings, 3, 2);
-            continue;
-        idleCycle:
-            flags &= ~0x800;
-            flags &= ~0x20;
-            gGameSettings.unlockAndSettingsFlags[1] = flags;
-            gMissionState.unk21 = 0;
-            cycleIdleDemoId();
+            ms->unk21 = 0;
+            gs->unlockAndSettingsFlags[1] &= ~0x800;
+            gs->unlockAndSettingsFlags[1] &= ~0x400;
             goto menuLoop;
         }
-        if (gGameSettings.cheatCodeFlags[0] & 0x2000000) {
-            gGameSettings.cheatCodeFlags[0] &= ~0x2000000;
+        goto checkCheat;
+    case0Continue:
+        loadOverlay(1);
+        menuOverlayInit(&gGameSettings, 3, 2);
+        continue;
+    idleCycle:
+        m800 = ~0x800;
+        gs->unlockAndSettingsFlags[1] = flags & m800 & m20;
+        ms->unk21 = 0;
+        cycleIdleDemoId();
+        goto menuLoop;
+    checkCheat:
+        if (gs->cheatCodeFlags[0] & 0x2000000) {
+            gs->cheatCodeFlags[0] &= ~0x2000000;
             loadOverlay(0);
-            gGameSettings.vehicleId = 0;
+            gs->vehicleId = 0;
             gGameSettings.currentLevel = 0x14;
-            gGameSettings.unk02 = 0;
-            gMissionState.numLives[0] = 1;
+            gs->unk02 = 0;
+            {
+                s32 one = 1;
+                gMissionState.numLives[0] = one;
+            }
             applyLevelScreenAndCameraSettings();
-            runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
+            runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
             D_main_bss_80137CFC = findManifestEntryByName("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();
             freeManifestSegmentAssets(D_main_bss_80137CFC);
-            gMissionState.unk21 = 0;
+            ms->unk21 = 0;
             gGameSettings.currentLevel = 0;
             goto menuLoop;
         }
         D_main_bss_80137CE0 = 1;
-        cine = D_main_bss_80130B1C;
         for (;;) {
-            if (!(gGameSettings.unlockAndSettingsFlags[1] & 0x100)) {
+            if (!(gs->unlockAndSettingsFlags[1] & 0x100)) {
                 loadOverlay(2);
                 cinematicLoopBody(gGameSettings.currentLevel, 0, 0);
-                flags = gGameSettings.unlockAndSettingsFlags[1];
+                flags = gs->unlockAndSettingsFlags[1];
                 if ((flags & 0x820) == 0x820) {
                     goto idleCycle;
                 }
@@ -140,40 +150,49 @@ void mainGameLoop(s32 *arg0) {
             loadOverlay(0);
             func_mission_overlay_800BF358();
             applyLevelScreenAndCameraSettings();
-            runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
+            runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
             D_main_bss_80137CFC = findManifestEntryByName("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();
             freeManifestSegmentAssets(D_main_bss_80137CFC);
-            if ((u8)(gMissionState.unk4 - 4) >= 2 && gMissionState.unk4 != 1) {
+            if (ms->unk4 != 4 && ms->unk4 != 5 && ms->unk4 != 1) {
                 syncMissionUnlockBitsToSettings();
             }
-            switch (gMissionState.unk4) {
+            switch (ms->unk4) {
             case 1:
                 loadOverlay(2);
                 cinematicLoopBody(gGameSettings.currentLevel, 1, 0);
-                prevMaxLevel = gMissionState.maxUnlockedLevel;
+                prevMaxLevel = ms->maxUnlockedLevel;
                 initializeNumLives();
-                if (gMissionState.maxUnlockedLevel < gGameSettings.currentLevel + 1) {
-                    gMissionState.maxUnlockedLevel = gGameSettings.currentLevel + 1;
+                {
+                    s32 n = gGameSettings.currentLevel + 1;
+                    s32 lv = ms->maxUnlockedLevel;
+                    if (lv < n) {
+                        lv = n;
+                    }
+                    ms->maxUnlockedLevel = lv;
                 }
                 loadOverlay(1);
-                menuOverlayInit(&gGameSettings, 3, 0);
-                if (gGameSettings.currentLevel >= 0x10) {
-                    goto nextOuter;
+                menuOverlayInit(gs, 3, 0);
+                if (gGameSettings.currentLevel < 0x10) {
+                    if ((gGameSettings.currentLevel == 0xF && prevMaxLevel < 0x10) || ms->anyExtraLevelsUnlocked != 0) {
+                        loadOverlay(2);
+                        cine = D_main_bss_80130B1C;
+                        // needed to match: a dead accumulator cycle (deleted later, no code) gives cine a second
+                        // use in this block, so cse keeps it and loop.c hoists it after the jump table address
+                        deadNext = deadSum + (s32)cine;
+                        deadSum = deadNext;
+                        dispatchCinematicFromMainLoop(cine, 0);
+                        loadOverlay(1);
+                        menuOverlayInit(&gGameSettings, 8, 0);
+                        ms->unk22 = 1;
+                        ms->unk21 = 0;
+                        ms->unk4 = 3;
+                    } else {
+                        gGameSettings.currentLevel = gGameSettings.currentLevel + 1;
+                    }
                 }
-                if ((gGameSettings.currentLevel == 0xF && prevMaxLevel < 0x10) || gMissionState.anyExtraLevelsUnlocked != 0) {
-                    loadOverlay(2);
-                    dispatchCinematicFromMainLoop(cine, 0);
-                    loadOverlay(1);
-                    menuOverlayInit(&gGameSettings, 8, 0);
-                    gMissionState.unk22 = 1;
-                    gMissionState.unk21 = 0;
-                    gMissionState.unk4 = 3;
-                    goto nextOuter;
-                }
-                gGameSettings.currentLevel = gGameSettings.currentLevel + 1;
                 goto nextOuter;
             case 2:
                 D_main_bss_80137CE0 = 0;
@@ -189,16 +208,16 @@ void mainGameLoop(s32 *arg0) {
                 }
             case 3:
             case3:
-                gMissionState.unk21 = 0;
-                gMissionState.unk4 = 3;
+                ms->unk21 = 0;
+                ms->unk4 = 3;
                 loadOverlay(1);
                 menuOverlayInit(&gGameSettings, 3, 3);
-                gMissionState.unk22 = 1;
+                ms->unk22 = 1;
                 goto nextOuter;
             case 4:
             case 5:
                 func_mission_overlay_800BF3A4();
-                gMissionState.unk21 = 0;
+                ms->unk21 = 0;
                 cycleIdleDemoId();
                 goto nextOuter;
             }
@@ -206,6 +225,5 @@ void mainGameLoop(s32 *arg0) {
     nextOuter:;
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/3EBA0", fake_func_8003E55C);
