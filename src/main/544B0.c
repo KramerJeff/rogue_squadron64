@@ -129,7 +129,7 @@ void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
 INCLUDE_ASM("asm/nonmatchings/main/544B0", dispatchOverlaySetupByParentAssetName);
 
 #if 0
-// NON_MATCHING: score 7 - only s1/s2 swapped: target keeps the loop counter i in s2 and the 2*i walker for the 0x24 shorts in s1, mine the reverse (tried s16/u8/u32 i, pointer walkers, loop shapes, moving the store). The permuter matched only by reading i uninitialised in the koelsch branch (UB, not accepted); initialising i, or testing self/unused/model/name instead, stays at 7
+// NON_MATCHING: score 2 - registers now right (i s2, short walker s1); only `move s2,zero` sits before the wnd_a if instead of in the loop preheader. The do-while(0) weights the walker sh (8 refs) above i once i=0 is set before the if (live 51 insns); with i=0 in the preheader (live 37) i still wins (see report)
 void *findModelChildNodeByName(void *, char *);
 void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 extern u16 D_main_bss_80137C70;
@@ -184,13 +184,13 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
     }
     self->unk04 = (f32 *)model;
     self->unk08 = findModelChildNodeByName((void *)model, "wnd_a");
+    i = 0;
     if (self->unk08 != NULL) {
         (*self->unk08)->flags &= ~8;
         setMaterialFlagByIdInMeshTree(*self->unk08, 0xFFFF, D_main_bss_80137C70);
     }
     self->unk0C = NULL;
     self->unk10 = NULL;
-    i = 0;
     do {
         (&self->unk1C)[i] = rs_malloc(0x80, 0);
         sprintf(buf, "eng_%c", i + 'a');
@@ -199,7 +199,7 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
             (*(&self->unk14)[i])->flags &= ~8;
             zmemcpy((u8 *)(&self->unk1C)[i], (u8 *)(*(&self->unk14)[i])->positions, 0x80);
         }
-        self->unk24[i] = 0;
+        do { self->unk24[i] = 0; } while (0);
         i++;
     } while (i < 2);
     switch (self->unk02) {
