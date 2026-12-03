@@ -768,3 +768,5 @@ rom:0x114540 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
 rom:0x114548 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
 rom:0x114590 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
 rom:0x114594 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x118188 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08
+rom:0x118198 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08

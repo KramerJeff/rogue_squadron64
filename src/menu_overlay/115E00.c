@@ -812,10 +812,6 @@ void tickMenuTransitionState(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/115E00", runScriptedCraftCinematicEvent);
-
-#if 0
-// NON_MATCHING: score 2 - code identical; only the two unpaired %lo(D_menu_overlay_800CDB08) swc1 at rom 0x118188/0x118198 need reloc_addrs.txt lines
 void runScriptedCraftCinematicEvent(f32 dt) {
     f32 glow;
     f32 base;
@@ -950,7 +946,6 @@ void runScriptedCraftCinematicEvent(f32 dt) {
     a *= b;
     activateAnimationKeyframe(2, 1, (u8) (a * 255.0f));
 }
-#endif
 
 void initMenuWidgetArray(void) {
     u32 var_a1;
