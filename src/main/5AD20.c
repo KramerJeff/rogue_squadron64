@@ -413,7 +413,7 @@ extern struct rgba D_main_bss_80136E18;
 INCLUDE_ASM("asm/nonmatchings/main/5AD20", loadSkyHorizonHob);
 
 #if 0
-// NON_MATCHING: score 132 - regalloc/scheduling near-miss: i=0 CSEd from offset, beql vs beq on nquads<30 and level-10 tests, sllv giv init, one extra spill
+// NON_MATCHING: score 1 - only `move s3,s4` for the phase-2 `i = 0` (target `move s3,zero`): reload_cse reuses offset's zero after combine moves i=0 to the test; init orders, guards and for/while forms do not change it
 void loadSkyHorizonHob(struct SkyWalker *walker) {
     u16 *bufs[16];
     u16 counts[16];
@@ -480,8 +480,9 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
         if (!(f->flags & 8)) {
             continue;
         }
+        k = 0;
         if (nquads < 30) {
-            for (k = 0; k < 4; k++) {
+            for (; k < 4; k++) {
                 if (ABS(maxY - verts[idx[k]].y) < 10) {
                     bufs[j + 8][counts[j + 8]] = offset;
                     nquads++;
@@ -525,15 +526,15 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
             walker->groups[i].face_count = counts[i];
             hv = walker->hverts[nquads];
             walker->segments[i].vertex_pointers[0] = hv;
-            for (j = 0; j < counts[i]; j++) {
+            for (j = 0; j < counts[i]; j++, nquads++) {
                 f = (struct face *)(copy + bufs[i][j]);
                 idx = FACE_INDICES(f);
                 f = (struct face *)&walker->hfaces[nquads];
                 hf = (struct HorizonFace *)f;
                 hf->flags = 0x18;
-                hf->flags |= 0x80;
-                hf->material = 0;
                 hf->stuffed_data = 0x090C5000;
+                hf->material = 0;
+                hf->flags |= 0x80;
                 hf->colors[0] = D_main_bss_80136E18;
                 hf->colors[1] = D_main_bss_80136E18;
                 hf->colors[2] = color;
@@ -553,14 +554,14 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
                         break;
                     }
                 }
-                nquads++;
                 hv += 4;
             }
             walker->segments[i].vertex_counts[0] = j * 4;
         } else {
-            walker->groups[i].face_count = 0;
             walker->groups[i].face_offset = (struct face *)&walker->hfaces[nquads];
-            walker->segments[i].vertex_pointers[0] = walker->hverts[nquads];
+            walker->groups[i].face_count = 0;
+            hv = walker->hverts[nquads];
+            walker->segments[i].vertex_pointers[0] = hv;
         }
     }
     rs_free(copy);
