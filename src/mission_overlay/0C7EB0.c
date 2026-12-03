@@ -138,10 +138,6 @@ void checkComplexObjectives(f32 dt) {
     D_mission_overlay_8010A450[gCurrentLevel].checkComplexObjectives();
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C7EB0", dealDamagetoDatItem);
-
-#if 0
-// NON_MATCHING: score 35 - regalloc: item/result swapped (target item=s0, result=s1, damage=s2); the else-branch record pointer is a separate a3 copy in the target; the damage clamp branch is laid out the same. Header note: damage is compared with slt, so it is really s32 (header says u32)
 struct DatItemDamage {
     u16 unk0;
     u16 unk2;
@@ -161,6 +157,7 @@ extern s32 D_main_bss_80137CE4;
 s32 dealDamagetoDatItem(u8 *name, s32 damage) {
     u8 *item;
     u8 *rec;
+    s32 idx;
     s32 result;
     struct DatItemDamage dmg;
     struct DatItemHealthQuery query;
@@ -189,15 +186,22 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
                 slotDispatcherIter(npc->unk16, 11, (UNIDENTIFIED_TYPE *)&query);
                 if (query.unk2 != -1) {
                     result = query.unk4;
-                    return result;
+                } else {
+                    result = *(s32 *)(item + 0x6C + D_main_bss_80137CE4 * 4);
                 }
-                result = *(s32 *)(item + 0x6C + D_main_bss_80137CE4 * 4);
-                return result;
             }
         } else {
-            rec = item;
-            result = *(s32 *)(rec + 0x6C + D_main_bss_80137CE4 * 4) - damage;
-            *(s32 *)(rec + 0x6C + D_main_bss_80137CE4 * 4) = result;
+            // no-op branch, identical arms (jump2 merges them): keeps rec a separate copy
+            // of item (a3 in the target) and idx/result as separate pseudos
+            if (damage > 0) {
+                idx = D_main_bss_80137CE4;
+                rec = item;
+            } else {
+                idx = D_main_bss_80137CE4;
+                rec = item;
+            }
+            *(s32 *)(rec + 0x6C + idx * 4) -= damage;
+            result = *(s32 *)(rec + 0x6C + idx * 4);
             if (*(u16 *)rec == 0x14) {
                 datItemSetObjectiveBooleanCount(*(s32 *)(rec + 0x78), *(s32 *)(rec + 0x7C), *(s32 *)(rec + 0x70), *(s32 *)(rec + 0x74), *(s32 *)(rec + 0x80), *(s32 *)(rec + 0x84));
             }
@@ -205,7 +209,6 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
     }
     return result;
 }
-#endif
 
 enum Level getCurrentLevel(void) {
     return gCurrentLevel;
