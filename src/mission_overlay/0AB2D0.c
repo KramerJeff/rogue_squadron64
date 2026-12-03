@@ -94,10 +94,6 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AB2D0", parseDatEventTriggers);
-
-#if 0
-// NON_MATCHING: score 54 - instructions identical; obj/list pointer registers are swapped (target keeps the object in s1, the list cursor in s0).
 typedef struct DatItem {
     u8 pad0[0x34];
     u16 list[11];
@@ -120,6 +116,7 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
     s32 i;
     s32 type;
     DatItem *item;
+    DatItem *hdr;
     u8 v;
 
     resetCraftSelectionCounter();
@@ -133,14 +130,14 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
             switch (type) {
             case 0x18:
                 s2 = *(s32 *)(obj + 0x34);
-                s0 = &obj[*(s32 *)(obj + 0x58)];
+                s0 = (u8 *)(*(s32 *)(obj + 0x58) + (s32)obj); /* integer add: offset first in the addu */
                 break;
             case 0x19:
                 s2 = *(s32 *)(obj + 0x44);
-                s0 = &obj[*(s32 *)(obj + 0x68)];
-                item = getLevelDatItemByName(&obj[*(s32 *)(obj + 0x80)]);
-                if (item != NULL) {
-                    item->flags |= 4;
+                s0 = (u8 *)(*(s32 *)(obj + 0x68) + (s32)obj); /* integer add: offset first in the addu */
+                hdr = getLevelDatItemByName((u8 *)(*(s32 *)(obj + 0x80) + (s32)obj)); /* integer add, as above; hdr is its own local (v1, not a2) */
+                if (hdr != NULL) {
+                    hdr->flags |= 4;
                 }
                 break;
             case 0x3A:
@@ -161,20 +158,15 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
                     if (s0[0] != 0) {
                         do {
                             obj = s0;
-                            if (obj[0] != 0) {
-                                while (obj[0] != 0) {
-                                    if (obj[0] == 0x7C) {
-                                        break;
-                                    }
-                                    obj++;
-                                }
-                                if (obj[0] != 0) {
-                                    obj[0] = 0;
-                                } else {
-                                    obj--;
-                                }
-                            } else {
+                            v = *obj;
+                            while (v != 0 && (v = *obj) != 0x7C) {
+                                obj++;
+                                v = *obj;
+                            }
+                            if (v == 0) {
                                 obj--;
+                            } else {
+                                *obj = 0;
                             }
                             if (s0[0] == 0x70 && s0[1] == 0x6C && s0[2] == 0x79 && s0[3] == 0) {
                                 for (i = 0; i < 0x3F; i++) {
@@ -210,7 +202,6 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
         } while (arg1 > 0);
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AB2D0", fake_func_800AAADC);
 
