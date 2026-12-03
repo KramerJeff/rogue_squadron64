@@ -3409,7 +3409,7 @@ struct UnkChannelVoice {
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioChannel);
 
 #if 0
-// NON_MATCHING: score 58 - only the default "done = 0" block differs (target: last at C8E4 and not cross-jumped into, which needs an invisible insn after it; default-last here cross-jumps cases 2/3/A, 829 insns); lui/register order now matches
+// NON_MATCHING: score 58 - default "done = 0" block must sit last at C8E4 without cases 2/3/A cross-jumping into it (needs an invisible insn after it; an asm barrier gives score 2, a struct-init CLOBBER gives 10 but grows the frame by 8); also loop-top para[0] load is in a1 not v0 (a block-local fixes it but makes the unkBB load birthing and moves it after the lui)
 void tickAudioChannel(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;
