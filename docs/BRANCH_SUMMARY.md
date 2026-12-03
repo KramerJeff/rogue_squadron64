@@ -626,7 +626,7 @@ Four Opus workers, with each slot refilled as it came back (eight workers in all
 | `main/08510.c` | **draft** giant `submitSceneNodeRender` (1056, score 5): entry spill order and one constant load | `cb9fbf9` |
 | `main/463D0.c` | `initGridLayerFromLevelData` (228), `updateGridLayerScroll` (308) | `2b9d4f3` |
 
-16 functions matched, 4 of them giants. 2 new giant drafts. `buildOrientedFaceGeometry` (08510, 13) still differs only by the
+13 functions matched, 3 of them giants (11 giants left). 2 new giant drafts. `buildOrientedFaceGeometry` (08510, 13) still differs only by the
 volatile `sqrtfAsm` (the declined sqrt-helper decision).
 Gate after `defde48`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files,
 0 failing. The initVideoSubsystem stack symbol had to become `D_main_bss_8011A920 + 0x2008` (see the hand-off).
