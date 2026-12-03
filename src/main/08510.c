@@ -3074,8 +3074,6 @@ void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", drawSubtitleText);
-
 // Camera block passed by 4D900, 6E500 and 1381D0; traverseSceneGraphRecursive takes it as its render ctx.
 struct CameraSetup {
     struct SceneGraphNode *scene; /* 0x00 */
@@ -3091,9 +3089,239 @@ struct CameraSetup {
     f32 farPlane;                 /* 0x28 */
     f32 mtx[4][3];                /* 0x2C */
 };
-struct SubtitleNode {
-    struct SubtitleNode *next;
+struct GlyphPos {
+    s16 x;
+    s16 y;
 };
+// A grid of text glyphs (material indices, 0xFFFF = blank) drawn as textured rectangles.
+struct SubtitleNode {
+    struct SubtitleNode *next; /* 0x00 */
+    u8 pad04[4];
+    u16 cols;                  /* 0x08 */
+    u16 rows;                  /* 0x0A */
+    u16 *glyphs;               /* 0x0C */
+    struct GlyphPos *pos;      /* 0x10 per-glyph offsets, used when flags & 0x10 */
+    u32 flags;                 /* 0x14 */
+    f32 x;                     /* 0x18 */
+    f32 y;                     /* 0x1C */
+    f32 depth;                 /* 0x20 */
+    f32 scaleX;                /* 0x24 */
+    f32 scaleY;                /* 0x28 */
+    u8 r, g, b, a;             /* 0x2C */
+};
+// Glyph cell queued in a material bucket (same pool and buckets as the face sort).
+struct GlyphBucketNode {
+    struct GlyphBucketNode *next; /* 0x0 */
+    u16 col;                      /* 0x4 */
+    u16 row;                      /* 0x6 */
+};
+// Depth-sorted DL list nodes of the 32-bucket half of D_main_bss_8011D498[k] (D_main_bss_8011D598 is its +0x100).
+struct TextDlRef {
+    struct TextDlRef *next; /* 0x0 */
+    Gfx *dl;                /* 0x4 */
+};
+struct TextDlRefDl {
+    Gfx *dl;
+    u8 pad[4];
+};
+struct TextDepthBuckets {
+    struct TextDlRef *heads[0x20];
+    u8 pad[0x100];
+}; // size 0x180
+extern struct TextDepthBuckets D_main_bss_8011D598[];
+extern struct TextDlRef D_main_bss_8011A5D0[];
+extern struct TextDlRefDl D_main_bss_8011A5D4[];
+
+// Through an inline so the conversion result is a separate pseudo, copied into w/h as in the target.
+static inline u32 glyphPixels(u16 size, f32 scale) {
+    return size * scale * 4.0f;
+}
+
+// Draws a glyph grid as texture rectangles in its own DL chunk: glyphs are bucketed by texture (the face-sort
+// pool and buckets), then each bucket emits its material and rectangles. flags & 1 queues the chunk in the
+// depth-sorted list (D_main_bss_8011D598) instead of the extra DL ranges (D_main_bss_8011A4D0).
+void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
+    u8 r0;
+    u8 r1;
+    u16 dsdx; // declared first: the spill slots of dsdx, dtdy, hi, baseX, baseY follow pseudo creation order
+    u16 dtdy;
+    struct GlyphBucketNode *pool;
+    struct GlyphBucketNode *b;
+    Gfx *start;
+    u32 mode;
+    u32 flags;
+    u32 k;
+    u32 n;
+    u16 row;
+    u16 col;
+    u16 d;
+    u16 lo;
+    u16 hi;
+    u16 mat;
+    u16 tex;
+    u32 w;
+    u32 h;
+    u16 baseX;
+    u16 baseY;
+    f32 scale;
+    struct GlyphPos *pos;
+    s16 x; // s16, not s32: no zero-extension of baseX/baseY for loop.c to hoist out of the glyph loops
+    s16 y;
+
+    D_main_bss_8011A454++;
+    if (D_main_bss_8011A454 == 0) {
+        D_main_bss_8011A454 = 1;
+    }
+    for (k = 0; k < D_main_bss_8011A8BC; k++) {
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
+        if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
+            D_main_bss_80114380 = 0;
+        }
+        D_main_bss_8010F8B0[D_main_bss_801143A4++] = 0;
+        if (D_main_bss_801143A4 == 0x400) {
+            D_main_bss_801143A4 = 0;
+        }
+    }
+    pool = (struct GlyphBucketNode *)D_main_bss_801143B0;
+    lo = 0xFFFF;
+    hi = 0;
+    n = 0;
+    for (row = 0; row < node->rows; row++) {
+        for (col = 0; col < node->cols; n++, col++) { // n++ first: sched1 then loads cols before col++
+            if (node->glyphs[n] != 0xFFFF) {
+                // the ternary, not "d = 0; if (...)", gives the target's v0/v1 choice for the glyph and table base
+                d = (D_main_bss_8011A444[node->glyphs[n]].material_type & 1)
+                        ? D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index + 1
+                        : 0;
+                if (d < lo) {
+                    lo = d;
+                }
+                if (hi < d) {
+                    hi = d;
+                }
+                b = pool++;
+                b->col = col;
+                b->row = row;
+                if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                    b->next = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                } else {
+                    b->next = NULL;
+                    D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
+                }
+                D_main_bss_8010E8A8.heads[d] = (struct FaceBucketNode *)b;
+            }
+        }
+    }
+    start = D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    flags = node->flags;
+    mode = 0x210000;
+    if (!(flags & 4)) {
+        mode = 0x230000;
+    }
+    if (!(flags & 8)) {
+        mode |= 0x40000;
+    }
+    if (flags & 0x20) {
+        mode |= 0x8000;
+    }
+    mode |= flags & 0x1C00000;
+    mode |= flags & 0xE000000;
+    if (flags & 0xC) {
+        DL_ENSURE_ROOM();
+        if (node->depth <= D_main_bss_8011A8CC) {
+            scale = D_main_bss_8011A8CC * 256.0f;
+        } else {
+            scale = node->depth * 256.0f;
+        }
+        D_main_bss_8011D088 = (u16)((((D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale) * 511.0f + 511.0f) * 32.0f);
+        mode |= 0x80000;
+    }
+    D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, mode, &r0, &r1);
+    DL_ENSURE_ROOM();
+    if (node->flags & 2) {
+        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, node->r, node->g, node->b, node->a);
+    } else {
+        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, 0xFF, 0xFF, 0xFF, 0xFF);
+    }
+    baseX = (s32)((node->x + cam->centerX) * 4.0f);
+    baseY = (s32)((node->y + cam->centerY) * 4.0f);
+    dsdx = 1024.0f / node->scaleX;
+    dtdy = 1024.0f / node->scaleY;
+    if (node->flags & 0x10) {
+        pos = node->pos;
+    } else {
+        n = 0;
+        while (node->glyphs[n] == 0xFFFF) {
+            n++;
+        }
+        tex = D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index;
+        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+    }
+    if (!(node->flags & 1)) { // a fresh read of node->flags, not the earlier flags variable (register choice)
+        D_main_bss_8011A4D0[D_main_bss_8011A460++] = start;
+        for (d = lo; d <= hi; d++) {
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                b = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                n = b->col + b->row * node->cols;
+                mat = node->glyphs[n];
+                DL_ENSURE_ROOM();
+                gDPPipeSync(D_main_bss_8011DC58++);
+                emitMaterialTexturedDL(mat, mode, 4, &r1, &r0);
+                for (; b != NULL; b = b->next) {
+                    if (node->flags & 0x10) {
+                        n = b->col + b->row * node->cols;
+                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+                        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+                        x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
+                        y = baseY + (s32)(pos[n].y * node->scaleY * 4.0f);
+                    } else {
+                        x = baseX + w * b->col;
+                        y = baseY + h * b->row;
+                    }
+                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                }
+            }
+        }
+    } else {
+        n = 0;
+        if (node->flags & 0xC) {
+            n = (s32)(node->depth * 256.0f / 1024.0f);
+            n = (n > 0x1F) ? 0x1F : n;
+        }
+        k = D_main_bss_8011A4A8++;
+        D_main_bss_8011A5D0[k].next = D_main_bss_8011D598[D_main_bss_80117C00].heads[n];
+        D_main_bss_8011D598[D_main_bss_80117C00].heads[n] = &D_main_bss_8011A5D0[k];
+        D_main_bss_8011A5D4[k].dl = start;
+        for (d = lo; d <= hi; d++) {
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                b = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                n = b->col + b->row * node->cols;
+                mat = node->glyphs[n];
+                DL_ENSURE_ROOM();
+                gDPPipeSync(D_main_bss_8011DC58++);
+                emitMaterialTexturedDLAlt(mat, mode, 4, &r1);
+                for (; b != NULL; b = b->next) {
+                    if (node->flags & 0x10) {
+                        n = b->col + b->row * node->cols;
+                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+                        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+                        x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
+                        y = baseY + (s32)(pos[n].y * node->scaleY * 4.0f);
+                    } else {
+                        x = baseX + w * b->col;
+                        y = baseY + h * b->row;
+                    }
+                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                }
+            }
+        }
+    }
+    DL_ENSURE_ROOM();
+    gSPEndDisplayList(D_main_bss_8011DC58++);
+}
 // Integer and fraction halves of an N64 Mtx.
 struct MtxHalves {
     s16 i[16];
