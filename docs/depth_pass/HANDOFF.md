@@ -194,6 +194,10 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
   `D_<seg>_<addr> = 0x<addr>; // ignore:true segment:<seg>` in `symbol_files/ignored_symbols.txt`. Scope it to the
   segment, because the three overlays share vram. Check the `.s` afterwards: only the address comment should be
   left.
+- *A new symbol inside a bss block.* splat only emits a `dlabel` for a bss address that something references
+  directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
+  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
+  addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C.
 - *Several drafts at once.* Batch every reloc and symbol fix of the wave into one re-split. Switching a standard
   draft on means deleting its `INCLUDE_ASM` line, the blank line, `#if 0`, the comment and the matching `#endif`. A
   ten-line Python script that does this (and asserts the shape) avoids hand edits on files of several thousand

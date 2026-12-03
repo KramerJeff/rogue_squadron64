@@ -316,6 +316,54 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/0E0790).
 - A misplaced `abs.s` (moved into a delay slot, or with a loop's `i++` scheduled across it): use the `fabsfAsm`
   helper from the breadth brief.
+- A computation after a `switch` join that is tied to the wrong register or misordered (a conversion or division
+  that the target does once at the join): write it in **every** arm instead (`case 0: r = x / 100.0f; break;`). The
+  variable then lives in several blocks, so local-alloc stops tying it, and cross-jumping merges the identical arm
+  tails back into one copy at the join (`tickProgressChannel`, mission_overlay/0F09E0, after three permuter passes
+  failed).
+  The same works for a read-modify-write the target splits at a join (`w1 |= ...` after an if/else, with w1 loaded
+  before the operand): write the update in both arms (`heapFreeListDequeue`, main/08510).
+- The `struct`-typed `__asm__` alias for gcc 2.7.2 `MEM_IN_STRUCT` ordering is not allowed any more; a cast does the
+  same job with no alias: `((struct { u8 v; } *)&G)->v += x;` (main/08510).
+- The target reads a global field at its own constant address (`lui`/`%lo(sym+N)`) where yours goes through a
+  register that CSE shares: move those accesses into a `static inline` helper. Inside the inline the address stays
+  constant (`emitFaceDLCommands`, main/08510).
+- gcc 2.7.2 does not CSE symbol addresses inside an inlined `static inline` body. If the target loads the same
+  address with a fresh `lui` at two call sites, those calls were inside an inline helper (`initVideoSubsystem`,
+  main/1A410: 173 -> 67; `initHeapLock` in main/02420 is the same case).
+- `a = b = c ? x : 0;` stores into `b` in each arm, then reloads `b` and stores it to both (main/1A410).
+- Thread stack tops are `stack + sizeof(stack)` on their own stack symbol, not an offset from the thread struct.
+- A struct field passed as an `f32` argument to a `static inline` helper is hoisted (`lwc1` early, then `mfc1`). If the
+  target does `lw aN, off(sK)` right at the call, read the field inside the inline instead (`npcRadarDishUpdate`,
+  mission_overlay/0DCF00).
+- A `u8` switch on a state that the target tests with `slti v,v,2` / `bnez` needs an explicit `case 0: break;`.
+- A `u8` call result kept for later that takes an extra `move sN, v0`: declare the local `s32` if it is only stored
+  back into a `u8` field.
+- gcc 2.7.2 reload picks spill registers round-robin. Duplicated tails (`if (x) {...} break;` in each case) that jump2
+  merges after reload still advance the rotation, so they can fix a t1/t2 swap that a shared `goto` tail causes
+  (`loadTextureTile`, main/1EE30).
+- Extra casts that combine later removes (`(u8)x` arguments) can push one loop past loop.c's cost threshold, so an
+  invariant stays unhoisted in that loop only. The `-dL` dump says "not desirable"; pad the loop with volatile reads to
+  measure how far it is from the threshold (same function).
+- A min-clamp whose constant the target reloads from its own rodata entry: write
+  `if (!(ABSDIFF(a,b) > c)) step = ABSDIFF(a,b) * 0.5f; else step = c;` with no assignment in the condition. Fold then
+  splits the compare into two jumps and CSE's follow-jumps cannot reuse the constant; any form that assigns inside the
+  condition reuses it through `mov.s` and shifts the rodata (about 150 points per entry). Diagnose with
+  `--cflags=-fno-cse-follow-jumps` (`updateHangarBayScene`, menu_overlay/110410).
+- Entry spill order (gcc 2.7.2): sched1 leaves only the leading run of `pseudo <- hard reg` parameter copies in place.
+  If combine merges one of them (`T *p = (T *)param;`), the deleted-insn note ends the run and later copies get
+  scheduled. Taking the parameter as another pointer type and copying it to a cast local moves the entry stores
+  (`submitSceneNodeRender`, main/08510).
+- Address-taken `u8` out-params: scalars and a `u8 st[4]` array give the same frame, but array reads are in_struct
+  and schedule differently.
+- `do { } while (0)` around a small if/else raises the global-alloc priority of what it assigns (loop-depth weight),
+  which can decide which pseudo is spilled. Giants often share one local across roles (clamp result and loop
+  counter); read the target's register reuse before declaring separate variables.
+- The permuter's base score can be far off for an `-O3` gcc 2.7.2 giant (53005 against check_func's 5); compare
+  the two before trusting a run.
+- The target uses a callee's `u16`/`u8` result without masking it after the call: call through a commented cast to
+  an `s32`-returning function pointer rather than changing the shared prototype (`func_mission_overlay_800EFDE0`,
+  same file).
 
 ## The permuter
 

@@ -609,3 +609,24 @@ workers: the nine drafts that only differed by their deliberate fix matched once
 left in asm, 55 drafts. Still blocked by more than a bug: `thread3_video_handle` and `rs_main` (linker symbols),
 `heavyAttachedAudioEmitterNpcHandler` (99), `dispatchOverlaySetupByParentAssetName` (7, its permuter match reads an
 unset `i` that the target may not show).
+
+## Depth wave 13 (2026-12-02/03, branch `claude/reloc-drain-3`)
+
+Four Opus workers, with each slot refilled as it came back (eight workers in all), then one re-split gate.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0F09E0.c` | `tickProgressChannel` (draft 9, past three permuter passes: the division written in every switch arm) and `func_mission_overlay_800EFDE0` (567, fork port); file all C | `1de5302` |
+| `main/08510.c` | giant `beginFrameDLChunk` (877, fork), drafts `heapFreeListDequeue` (8) and `emitFaceDLCommands` (17); `buildAndRegisterDefaultMaterial` 41 -> 33 with no `__asm__` aliases | `96fe707` |
+| `main/1A410.c` | giant `initVideoSubsystem` (1480): code identical, matched after 6 addend relocs at the gate | `c34a68f`, `defde48` |
+| `mission_overlay/0DCF00.c` | `npcRadarDishComputeAimMotion` (252), `npcRadarDishUpdate` (726), fork ports | `eef9684` |
+| `main/1EE30.c` | giant `loadTextureTile` (1770), with an original-game bug kept (case 6 / 0xC000 has no `lod++`); file all C | `b400b4f` |
+| `mission_overlay/100A00.c` | `resolveCraftAnimationNodeHandles`, `applyCraftAnimationKeyframePose`, fork ports matched after 6 addend relocs; file all C | `00ae548`, `defde48` |
+| `menu_overlay/110410.c` | **draft** giant `updateHangarBayScene` (2374): 38, then 28 after 10 addend relocs; scheduling in the `t == 1.0f` anchor copy and one swap in case 4 | `d6bd61f`, `defde48` |
+| `main/08510.c` | **draft** giant `submitSceneNodeRender` (1056, score 5): entry spill order and one constant load | `cb9fbf9` |
+| `main/463D0.c` | `initGridLayerFromLevelData` (228), `updateGridLayerScroll` (308) | `2b9d4f3` |
+
+16 functions matched, 4 of them giants. 2 new giant drafts. `buildOrientedFaceGeometry` (08510, 13) still differs only by the
+volatile `sqrtfAsm` (the declined sqrt-helper decision).
+Gate after `defde48`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files,
+0 failing. The initVideoSubsystem stack symbol had to become `D_main_bss_8011A920 + 0x2008` (see the hand-off).
