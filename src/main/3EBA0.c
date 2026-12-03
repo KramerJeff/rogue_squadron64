@@ -26,12 +26,11 @@
 
 // Interim BSS externs
 extern u8 D_main_bss_80137CE0;
-extern u8 D_main_bss_80130B1C[];
 
 INCLUDE_ASM("asm/nonmatchings/main/3EBA0", mainGameLoop);
 
 #if 0
-// NON_MATCHING: score 9 - matches only with a dead `deadSum += (s32)cine;` accumulator before dispatchCinematicFromMainLoop (owner rejected, 2026-12-03); without it cine is not kept and hoisted after the jump table address
+// NON_MATCHING: score 2 - code identical, only the relocation of the hoisted medals address differs: ours is gMissionState+0xC, the target .s names it D_main_bss_80130B1C (needs a reloc_addrs override at rom 0x3EEFC/0x3EF00, see report)
 void mainGameLoop(s32 *arg0) {
     u8 i;
     u8 prevMaxLevel;
@@ -43,7 +42,6 @@ void mainGameLoop(s32 *arg0) {
     struct MissionState *ms;
     s32 m20;
     s32 m800;
-    u8 *cine;
 
     D_main_bss_80138920 = *arg0;
     setProfilerBarGate(0);
@@ -180,8 +178,14 @@ void mainGameLoop(s32 *arg0) {
                 if (gGameSettings.currentLevel < 0x10) {
                     if ((gGameSettings.currentLevel == 0xF && prevMaxLevel < 0x10) || ms->anyExtraLevelsUnlocked != 0) {
                         loadOverlay(2);
-                        cine = D_main_bss_80130B1C;
-                        dispatchCinematicFromMainLoop(cine, 0);
+                        {
+                            // Integer address arithmetic, needed to match: medals = gMissionState.medalPerLevel.
+                            // Two consecutive sets keep loop.c from folding the address into a0 (it does
+                            // that to a single-set, single-use pseudo), so it is hoisted after the jump table.
+                            u8 *medals = (u8 *)&gMissionState;
+                            medals += 0xC;
+                            dispatchCinematicFromMainLoop(medals, 0);
+                        }
                         loadOverlay(1);
                         menuOverlayInit(&gGameSettings, 8, 0);
                         ms->unk22 = 1;
