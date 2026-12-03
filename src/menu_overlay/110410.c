@@ -925,7 +925,7 @@ static inline void hangarCopyVec3(void *dst, void *src) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
 
 #if 0
-// NON_MATCHING: score 13 - case 5 anchor copy: the route index lbu and &D_CD890 base are scheduled early (target: base early, lbu after HBAY); case 4: mov.s $f20 before addiu s1
+// NON_MATCHING: score 11 - case 5 anchor copy only: the route index lbu is scheduled before HBAY and the &D_CD890 base late (target: base early in a2, lbu after HBAY)
 void updateHangarBayScene(u8 level) {
     struct HangarVec3 diff;
     struct HangarVec3 dir;
@@ -1180,12 +1180,12 @@ void updateHangarBayScene(u8 level) {
             if ((u8)tickEasedCameraKeyframeBlend(!back ? D_menu_overlay_800CD850 : D_menu_overlay_800CD870,
                                                  !back ? D_menu_overlay_800CD860 : D_menu_overlay_800CD880,
                                                  D_menu_overlay_800CD604 * 3.5f)) {
-                t = quadraticEaseInOut(D_menu_overlay_800CD6FC);
-                evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], t, D_menu_overlay_800CD850);
+                f32 e = quadraticEaseInOut(D_menu_overlay_800CD6FC); // block-local (set once): orders mov.s $f20 after move a0,s1
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], e, D_menu_overlay_800CD850);
                 D_menu_overlay_800CD850[0] += D_menu_overlay_800CD890[4].pos->x;
                 D_menu_overlay_800CD850[1] += D_menu_overlay_800CD890[4].pos->y;
                 D_menu_overlay_800CD850[2] += D_menu_overlay_800CD890[4].pos->z;
-                evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], t, D_menu_overlay_800CD860);
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], e, D_menu_overlay_800CD860);
                 D_menu_overlay_800CD860[0] += D_menu_overlay_800CD890[5].pos->x;
                 D_menu_overlay_800CD860[1] += D_menu_overlay_800CD890[5].pos->y;
                 D_menu_overlay_800CD860[2] += D_menu_overlay_800CD890[5].pos->z;
