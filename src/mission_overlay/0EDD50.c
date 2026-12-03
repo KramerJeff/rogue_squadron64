@@ -42,18 +42,24 @@ extern struct SongDesc D_mission_overlay_8010C400;
 extern struct SongDesc D_mission_overlay_8010C1A0;
 extern s32 D_mission_overlay_8010C140;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EDD50", claimSongSlotForCurrentHandle);
-
-#if 0
-// NON_MATCHING: score 31 - regalloc: target keeps arg0 in a0 because the loop-1 slot load is a global pseudo (a shared s32 v across both loops reproduces loop 1 exactly, score 17, but then loop 2 shares the reg and tails cross-jump)
 void claimSongSlotForCurrentHandle(s32 arg0) {
     s32 i;
+    s32 v;
 
     for (i = 0; i < 8; i++) {
-        if (((D_mission_overlay_8010C0E0.unk4 << 16) | D_mission_overlay_8010C0E0.unk6) == D_mission_overlay_8010C270[i].unk0) {
-            D_mission_overlay_8010C270[i].unk4 = D_mission_overlay_8010C0E0.unk0;
-            D_mission_overlay_8010C270[i].unkC = arg0;
-            D_mission_overlay_8010C270[i].unk8 = 0;
+        v = D_mission_overlay_8010C270[i].unk0;
+        if (v == ((D_mission_overlay_8010C0E0.unk4 << 16) | D_mission_overlay_8010C0E0.unk6)) {
+            /* no-op branch (identical arms, merged by cross-jumping): it makes v span blocks so that global-alloc,
+               not local-alloc, places the slot load, which leaves arg0 in a0 */
+            if (v > 0 && v != i) {
+                D_mission_overlay_8010C270[i].unk4 = D_mission_overlay_8010C0E0.unk0;
+                D_mission_overlay_8010C270[i].unkC = arg0;
+                D_mission_overlay_8010C270[i].unk8 = 0;
+            } else {
+                D_mission_overlay_8010C270[i].unk4 = D_mission_overlay_8010C0E0.unk0;
+                D_mission_overlay_8010C270[i].unkC = arg0;
+                D_mission_overlay_8010C270[i].unk8 = 0;
+            }
             return;
         }
     }
@@ -67,7 +73,6 @@ void claimSongSlotForCurrentHandle(s32 arg0) {
         }
     }
 }
-#endif
 
 /* tickActiveSongSlots: 0x28-byte argument block for playSongIfMusyXActive */
 struct SongPlayArgs {
