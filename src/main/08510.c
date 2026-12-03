@@ -3940,14 +3940,22 @@ extern u8 D_main_bss_801142C2;
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
 
 #if 0
-// NON_MATCHING: score 33 - no __asm__ aliases now; left: sched order of the ~25 independent global stores around the volatile SpSchedFlags accesses (871/142C4 stores late, &dpDone kept in a register); a sweep moving each store to every position found nothing better
-// The stamp clear loop, inlined so it reads D_main_bss_8011A8B8 at its own address (no CSE with the s0 address).
-static inline void clearFaceBucketStampsI(void) {
-    u32 j;
-
-    for (j = 0; j < D_main_bss_8011A8B8; j++) {
-        D_main_bss_8010E8A8.stamps[j] = 0;
-    }
+// NON_MATCHING: score 25 - fork order; only the volatile dpDone/871 stores differ: a volatile store at offset 0 of a symbol gets a forced lui/addiu address. Instructions match (scratch test) with 871 via setU8S and dpDone as a nonzero-offset field of a struct at 8011A898 (see report)
+// In_struct stores (gcc 2.7.2 MEM_IN_STRUCT), each at its own constant address.
+static inline void setU8S(u8 *p, u8 v) {
+    ((struct { u8 v; } *)p)->v = v;
+}
+static inline void setS32S(s32 *p, s32 v) {
+    ((struct { s32 v; } *)p)->v = v;
+}
+static inline void setF32S(f32 *p, f32 v) {
+    ((struct { f32 v; } *)p)->v = v;
+}
+static inline void setU8V(u8 *p, u8 v) {
+    *(volatile u8 *)p = v;
+}
+static inline void setDpDone(u8 v) {
+    D_main_bss_8011A89B.dpDone = v;
 }
 
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
@@ -3955,12 +3963,16 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
                                    s32 arg11, s32 outBuf, s32 outSize, u32 flags, u8 arg15, u16 nMats,
                                    u16 lutSize) {
     struct material_entry mat;
+    u32 pad[2]; // unused; the target frame has 8 more bytes
     struct DisplayListBuffer *p;
     struct DisplayListBuffer *prev;
     struct DisplayListBuffer *end;
     s32 i;
-    u32 n;
-    Gfx **nv;
+    u32 u;
+    u32 *pc;
+    Gfx *t9;
+    u32 k71;
+    u8 r89;
     u32 j;
     u8 k;
     u8 *rm;
@@ -4009,41 +4021,56 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     if (registerHmtTextureInTable(&mat, NULL, 1) == 0xFFFF) {
         return 0;
     }
-    n = D_main_bss_8011A8B4 + 1;
-    ((struct { u32 v; } *)&D_main_bss_8011A8B8)->v = n * 2;
-    D_main_bss_8011A8BC = n * 2 / 255 + 2;
-    D_main_bss_8010E8A8.heads = rs_malloc(n * 8, 0);
-    D_main_bss_8010E8A8.stamps = rs_malloc(((struct { u32 v; } *)&D_main_bss_8011A8B8)->v, 0);
-    D_main_bss_8011A899 = 0;
+    pc = &D_main_bss_8011A8B8;
+    *pc = (D_main_bss_8011A8B4 + 1) * 2;
+    D_main_bss_8011A8BC = *pc / 255 + 2;
+    D_main_bss_8010E8A8.heads = rs_malloc((D_main_bss_8011A8B4 + 1) * 8, 0);
+    D_main_bss_8010E8A8.stamps = rs_malloc(*pc, 0);
+    setU8S(&D_main_bss_8011A899, 0);
     D_main_bss_8011A8C0[0] = dlBufs[0];
-    D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
-    D_main_bss_8011A89B.dpDone = D_main_bss_8011A89B.dpNotify = 0;
+    t9 = dlBufs[1];
+    k71 = flags >> 9;
+    k71 ^= 1;
+    k71 &= 1;
+    D_main_bss_8011A89B.dpNotify = 0;
+    r89 = D_main_bss_8011A89B.dpNotify;
     D_main_bss_801142C4 = NULL;
-    D_main_bss_8011A454 = 1;
-    D_main_bss_8011A870 = 1;
-    D_main_bss_8011A872 = 1;
-    D_main_bss_8011A873 = 0xFF;
-    D_main_bss_8011A874 = 0xFF;
-    D_main_bss_8011A875 = 0xFF;
-    D_main_bss_8011A858 = 0x40;
-    D_main_bss_8011A871 = ((flags >> 9) ^ 1) & 1;
-    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent = 0;
-    D_main_bss_8011A86C = 0;
-    D_main_bss_8011A86D = 0;
-    D_main_bss_8011A86E = 0;
-    D_main_bss_8011A878 = 400.0f;
-    D_main_bss_8011A87C = 720.0f;
-    D_main_bss_8011A898 = 0;
-    D_main_bss_8011A88C = 0;
-    D_main_bss_8011A85C = 0;
+    setU8S(&D_main_bss_8011A454, 1);
+    setU8S(&D_main_bss_8011A870, 1);
+    setU8S(&D_main_bss_8011A872, 1);
+    setU8S(&D_main_bss_8011A873, 0xFF);
+    setU8S(&D_main_bss_8011A874, 0xFF);
+    setU8S(&D_main_bss_8011A875, 0xFF);
+    setU8V(&D_main_bss_8011A871, k71);
+    setS32S(&D_main_bss_8011A858, 0x40);
+    D_main_bss_8011A89B.dpDone = r89;
+    D_main_bss_8011A89B.gfxSent = 0;
+    setU8S(&D_main_bss_8011A86C, 0);
+    setU8S(&D_main_bss_8011A86D, 0);
+    setU8S(&D_main_bss_8011A86E, 0);
+    setF32S(&D_main_bss_8011A878, 400.0f);
+    setF32S(&D_main_bss_8011A87C, 720.0f);
+    setU8S(&D_main_bss_8011A898, 0);
+    setU8S(&D_main_bss_8011A88C, 0);
+    setS32S(&D_main_bss_8011A85C, 0);
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
+    setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
+    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent;
     D_main_bss_8011A89B.yieldState = 0;
-    clearFaceBucketStampsI();
-    D_main_bss_80114380 = 0;
-    for (j = 0; j < 0x400; j++) {
-        D_main_bss_8010F8B0[j] = 0;
+    u = 0;
+    if (D_main_bss_8011A8B8 != 0) {
+        do {
+            D_main_bss_8010E8A8.stamps[u] = 0;
+            u++;
+        } while (u < D_main_bss_8011A8B8);
     }
+    D_main_bss_80114380 = 0;
+    u = 0;
+    do {
+        D_main_bss_8010F8B0[u] = 0;
+        u++;
+    } while (u < 0x400);
     D_main_bss_801143A4 = 0;
     initTextureLUTAndAllocBuffers(lutSize, lutSize);
     end = pool + poolSize / sizeof(struct DisplayListBuffer);
