@@ -627,10 +627,6 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/738F0", distanceAndDopplerNpcHelper);
-
-#if 0
-// NON_MATCHING: score 2 - only the lw of D_main_bss_80130C08 is one slot early (before li.s 0.025, target after); rodata order OK. Tried: every position of unk64 x unk38, struct/volatile/pointer/u16* forms of the load, float locals for the constants, count if/else, four permuter runs, a do{}while(0) barrier at every statement (best 7)
 u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     struct UnkBurstVariantTemplate tmpl;
     f32 dist;
@@ -651,8 +647,7 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     arg1 *= dist / 4.5f;
     tmpl.unk00 = 5.0f;
     tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk3C = 360;
-    tmpl.unk3E = 360;
+    tmpl.unk14 = -arg2;
     tmpl.unk10 = 0;
     tmpl.unk18 = 0;
     tmpl.unk1C = 0;
@@ -662,8 +657,9 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     tmpl.unk2C = 1.0f;
     tmpl.unk30 = 0;
     tmpl.unk34 = 0;
-    tmpl.unk14 = -arg2;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
+    tmpl.unk38 = 0.025f;
+    tmpl.unk3C = 360;
+    tmpl.unk3E = 360;
     tmpl.unk40 = 120.0f;
     tmpl.unk44 = 0;
     tmpl.unk48 = 0;
@@ -672,21 +668,20 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
     tmpl.unk54 = 0;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0;
-    tmpl.unk38 = 0.025f;
+    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
     tmpl.unk6C = 1;
     tmpl.unk68 = D_main_bss_80130C04 + 0x100;
     tmpl.unk6D = 0x10;
     b = arg1 * 0.0005f;
     tmpl.unk70 = (u32)(arg1 * 3.0f * 0.5f * 256.0f + 1.0f);
     tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
-    tmpl.unk78 = 0x09000000;
     tmpl.unk74 = count;
+    tmpl.unk78 = 0x09000000;
     tmpl.unk7C = 11;
     idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
     attachChildNpcByIndex(idx, &D_main_bss_8013A920);
     return idx;
 }
-#endif
 
 struct UnkExplosionNode {
     struct UnkExplosionNode *next;
