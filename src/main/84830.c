@@ -2298,16 +2298,6 @@ inline s32 soundMacroOpReturnFromGosub(struct UnkSynthVoice *arg0, u8 *arg1) {
     return 0;
 }
 
-static inline void jumpToMacroTable(struct UnkSynthVoice *arg0, u8 *arg1, u32 word) {
-    u8 *table;
-
-    table = factor5BucketedTableLookupValue(word >> 16);
-    if (table != NULL) {
-        arg0->unk00 = (s32)table;
-        arg0->unk04 = (s32)(table + *(u16 *)(arg1 + 6) * 8);
-    }
-}
-
 // One 8-byte sound macro step, read as two words: para[0] holds the target macro id in its top halfword and
 // the comparison level in byte 2; the low halfword of para[1] is the step index inside the target macro.
 typedef struct MacroStep {
@@ -2340,14 +2330,12 @@ inline s32 soundMacroOpGosubLoopCounterThirty(struct UnkSynthVoice *voice, Macro
 
 inline s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
     MacroStep *step = (MacroStep *)arg1;
-    u32 word;
 
     if (arg0->unk4E != 0xFF) {
         u8 level = (u32)evaluateVoiceModulatorRecord((u8 *)arg0, (u8 *)arg0 + 0x11A) >> 7;
 
-        word = step->para[0];
         if (level >= (u8)(step->para[0] >> 8)) {
-            jumpToMacroTable(arg0, arg1, word);
+            macroGotoStep(arg0, step);
         }
     }
     return 0;
@@ -3421,7 +3409,7 @@ struct UnkChannelVoice {
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioChannel);
 
 #if 0
-// NON_MATCHING: score 60 - default "done = 0" block (target: last, at C8E4, not cross-jumped into; every default-last form gives 841 insns) and lui 0x4000 scheduled before the BB/24 loads; lui fix known (BB/24 loads into set-twice locals) but it moves local-alloc to 66
+// NON_MATCHING: score 58 - only the default "done = 0" block differs (target: last at C8E4 and not cross-jumped into, which needs an invisible insn after it; default-last here cross-jumps cases 2/3/A, 829 insns); lui/register order now matches
 void tickAudioChannel(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;
@@ -3471,11 +3459,18 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
             voice->lfo[1].unk8 = 0;
             voice->unk1C = 0;
             voice->unk20 = 0;
-            voice->unk60 = 0x4000AC44;
-            voice->unkB4 = 0x2000;
-            voice->unkBE = 0;
-            voice->unkBA = voice->unkBB;
-            voice->unk24 &= 8;
+            {
+                u32 f2;
+
+                word = voice->unkBB;
+                f2 = voice->unk24;
+                voice->unk60 = 0x4000AC44;
+                voice->unkB4 = 0x2000;
+                voice->unkBE = 0;
+                voice->unkBA = word;
+                f2 &= 8;
+                voice->unk24 = f2;
+            }
         } else {
             voice->unk2E = 0;
             voice->unk00 = 0;
