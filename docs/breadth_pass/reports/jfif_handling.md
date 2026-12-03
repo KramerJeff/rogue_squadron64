@@ -74,3 +74,25 @@ Both functions stay drafts. `loadJfifAsset` went from 12 to 5, and `buildDebrisM
 - Tools (in `~/rs64_work/depth_jfif/`, not in the repo): a gcc 2.8.1 local-alloc simulator (`lsim2.py`, which
   reproduced a 75-block function's allocation exactly), a global-alloc order table (`gstat.py`) and a loop.c
   real-insn counter (`vloop.py`).
+
+## Depth pass (3)
+
+`loadJfifAsset` (score 5 -> MATCH, 180 insns): the build-check fork's shape matched on the first compile. It differs
+from the old draft in three ways: the marker byte goes into its own `u8 m` (`if ((m = *s->ptr++) != 0xFF)`), the
+default error is written as explicit `case 0xD9:`, `case 0xDD:`, `case 0xDC:` and `default:` arms, each doing
+`*err = 0xB; goto out;`, and the 0xFE length is computed as `hi = ptr[0] << 8; len = (ptr[1] | hi) - 2;`. The hoisted
+`size = 11` and the identical-arms default are gone.
+
+`buildDebrisMeshFromCells` (still score 25, stopped early because the wave was paused): diagnosed from the
+`.sched`/`.lreg` dumps of block 111 (the generic averaging arm).
+- Reordering the six `u8` loads in the declaration makes no difference: all 36 b/q orders score 25. Combine places each
+  load at its use.
+- The local-alloc simulator (`~/rs64_work/depth_jfif/try.py`, `climb.py`) reproduces our allocation exactly. It
+  finds a sched1 order that gives the target's local registers (v0 for the b1 byte, a0 for b1*3, a1 for the b2 byte;
+  sched2 then hoists the b2 load as in the target): `2013` (b2 address) before `2032` (b0 load), `2042` before
+  `2038`, `2070` before `2064`.
+- For `cb` (pseudo 99, global) to get t0, the q0 address (801) must also die before `cb >>= 4`: the q0 load `2058`
+  has to come before `2056` in the sched1 order. Then 801 and 802 tie in priority (3000 each), and the tie gives them
+  a3 and t0, the wrong way round. The next step is to find C that gives sched1 this order (for example the b2
+  address before the b0 load, and the q loads before the cb shift). `climb2.py` in `~/rs64_work/depth_jfif2/` adds the
+  2058<2056 constraint but has not been run yet (its arguments still need fixing).
