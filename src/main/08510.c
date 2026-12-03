@@ -2140,7 +2140,198 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     return 1;
 }
 
+struct SceneRenderCtx;
+extern struct DrawRefWord12 D_main_bss_80116408[];
+// Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
+struct DrawRefWord20 {
+    u32 v;
+    u8 pad[0x10];
+}; // size 0x14
+struct DrawRefByte20 {
+    u8 v;
+    u8 pad[0x13];
+}; // size 0x14
+extern struct DrawRefWord20 D_main_bss_80117C0C[];
+extern struct DrawRefWord20 D_main_bss_80117C10[];
+extern struct DrawRefWord20 D_main_bss_80117C14[];
+extern struct DrawRefByte20 D_main_bss_80117C18[];
+
+// A depth/material bucket entry as the draw loops read it (transformSceneLights fills it).
+struct TexFaceNode {
+    struct TexFaceNode *next; /* 0x00 */
+    struct TexFace *face;     /* 0x04 */
+};
+
 INCLUDE_ASM("asm/nonmatchings/main/08510", submitSceneNodeRender);
+
+#if 0
+// NON_MATCHING: score 5 - only scheduling: at entry the ctx spill (sw a3,0x2C(sp)) and move t0,a1 land after the frame store, and at 0x898 the 256.0f load sits between lw t1,0x24(sp) and lwc1 f0,0x2C(t1)
+// Closes the colour batch that reserveAndEmitDLEntry opened (the G_MOVEWORD-style 0x02 command at 8011A438).
+static inline void closeFaceColLoad(void) {
+    D_main_bss_8011A438->words.w0 = ((((D_main_bss_8011A440 * 4) + 0xF) & 0xFFF0) - 1 & 0xFFFF) | 0x02000000;
+    D_main_bss_8011A438->words.w1 = ((struct { u32 v; } *)&D_main_bss_8011A43C)->v;
+}
+
+s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct meshdef1 *arg2, struct SceneRenderCtx *ctx,
+                          u8 arg4) {
+    u8 opaque;
+    u8 depth;
+    u8 r0;
+    u8 r1;
+    u32 flags;
+    s32 j;
+    struct TexFaceNode *node;
+    u32 prev;
+    s32 last;
+    u32 i;
+    u16 mat;
+    s32 n;
+    s32 c;
+    struct SceneMeshNode *mesh = (struct SceneMeshNode *)arg2;
+
+    mesh->frame = D_main_bss_8011A894;
+    if (arg2->unk0C & 8) {
+        D_main_bss_801163FC = &mesh->a;
+        D_main_bss_8011A7DC = &mesh->aTail;
+        D_main_bss_8011A4C4 = &mesh->vtx[0];
+        D_main_bss_8011A4AC = &mesh->col[0];
+        D_main_bss_8011A4BC = &mesh->e;
+        D_main_bss_8011A4B8 = &mesh->faces;
+        mesh->a = NULL;
+        mesh->vtx[0] = NULL;
+        mesh->vtx[1] = NULL;
+        mesh->col[0] = NULL;
+        mesh->col[1] = NULL;
+        mesh->faces = NULL;
+        mesh->e = NULL;
+        D_main_bss_8011D094[0] = 0x40;
+        D_main_bss_801163BC[0] = 0x40;
+        mesh->flags2 |= 0xC0000000;
+        mesh->flags |= 0x10;
+    } else {
+        mesh->flags2 &= ~0x40000000;
+    }
+    flags = mesh->flags;
+    transformSceneLights((struct LitMesh *)mesh, (f32 *)world, inv, &opaque, &depth);
+    if (opaque) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        mesh->dlA = D_main_bss_8011DC58;
+        if (arg4) {
+            D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
+            D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)mesh;
+        }
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
+        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        last = -1;
+        for (i = 0; i < D_main_bss_8011A8B8; i++) {
+            if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                node = (struct TexFaceNode *)D_main_bss_8010E8A8.heads[i];
+                mat = node->face->matIdx;
+                if (mat != last) {
+                    emitMaterialTexturedDL(mat, flags, (i & ~1) ? 0 : 8, &r1, &r0);
+                    last = mat;
+                }
+                DL_ENSURE_ROOM();
+                if (i & 1) {
+                    gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                } else {
+                    gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                }
+                prev = ~node->face->flags;
+                do {
+                    prev = heapFreeListDequeue(node->face, (struct FaceMeshCtx *)mesh, prev, (s32)ctx);
+                    node = node->next;
+                } while (node != NULL);
+            }
+        }
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        closeFaceColLoad();
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        mesh->dlA = NULL;
+    }
+    if (depth) {
+        if (opaque) {
+            recordDeferredDrawRefA(mesh->flags2, (Gfx *)-1);
+        }
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        mesh->dlB = D_main_bss_8011DC58;
+        if (arg4) {
+            j = (s32)(world[3][2] * 256.0f / 512.0f);
+            do {
+            if (j >= 0) {
+                c = 0x3F;
+                if (j < 0x40) {
+                    c = j;
+                }
+            } else {
+                c = 0;
+            }
+            } while (0);
+            n = D_main_bss_801143A0;
+            ((struct { s32 v; } *)&D_main_bss_801143A0)->v = n + 1;
+            D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[c];
+            D_main_bss_8011D498[D_main_bss_80117C00].unk000[c] = &D_main_bss_80117C08[n];
+            D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
+            D_main_bss_80117C14[n].v = (u32)mesh;
+            D_main_bss_80117C18[n].v = opaque == 0;
+        }
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
+        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        last = -1;
+        for (j = 0x3FF; j >= 0; j--) {
+            if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                node = (struct TexFaceNode *)D_main_bss_8010E8B0[j];
+                prev = ~node->face->flags;
+                do {
+                    i = node->face->matIdx;
+                    if (i != last) {
+                        DL_ENSURE_ROOM();
+                        gDPPipeSync(D_main_bss_8011DC58++);
+                        emitMaterialTexturedDLAlt(i, flags, (node->face->flags & 4) ? 0 : 8, &r1);
+                        DL_ENSURE_ROOM();
+                        if (j & 0x200) {
+                            gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                        } else {
+                            gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                        }
+                        last = i;
+                    }
+                    prev = heapFreeListDequeue(node->face, (struct FaceMeshCtx *)mesh, prev, (s32)ctx);
+                    node = node->next;
+                } while (node != NULL);
+            }
+        }
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        closeFaceColLoad();
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        mesh->dlB = NULL;
+    }
+    recordDeferredDrawRefB(mesh->flags2);
+    D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+    D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+    D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A899];
+    D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A899];
+    D_main_bss_8011A4BC = &D_main_bss_8011A4A0[D_main_bss_8011A899];
+    D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
+    return 1;
+}
+#endif
 
 // Material record walked in step with the patch slots of an unlit mesh.
 struct UnlitMat {
@@ -2163,7 +2354,6 @@ struct UnlitMat {
     u16 flags;             /* 0x2E */
 };
 
-extern struct DrawRefWord12 D_main_bss_80116408[];
 
 s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
     u8 rs[2];
@@ -2638,7 +2828,7 @@ extern f32 D_main_bss_801163C0;
 extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 extern f32 D_main_bss_8011D088;
-s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, s32);
+s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, u8);
 s32 renderLitTexturedMeshFaces(); // no prototype: it takes a fourth parameter (see its draft)
 s32 renderFlatMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
 s32 renderLitMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
@@ -2678,19 +2868,6 @@ s32 processMeshdef1ForLod(struct meshdef1 *arg0, f32 (*arg1)[3], struct SceneRen
 
 // Struct view (gcc 2.7 MEM_IN_STRUCT): keeps processSceneNode's last frame test after the flags2 store.
 extern struct { s32 v; } D_main_bss_8011A894_s __asm__("D_main_bss_8011A894");
-// Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
-struct DrawRefWord20 {
-    u32 v;
-    u8 pad[0x10];
-}; // size 0x14
-struct DrawRefByte20 {
-    u8 v;
-    u8 pad[0x13];
-}; // size 0x14
-extern struct DrawRefWord20 D_main_bss_80117C0C[];
-extern struct DrawRefWord20 D_main_bss_80117C10[];
-extern struct DrawRefWord20 D_main_bss_80117C14[];
-extern struct DrawRefByte20 D_main_bss_80117C18[];
 extern struct SceneMeshNode *D_main_bss_8010E090[];
 
 // Returns s32 with explicit (u8) casts: the draw path returns ok without an andi, every other path masks.
