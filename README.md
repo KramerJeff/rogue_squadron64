@@ -31,34 +31,37 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-12-01, after depth waves 6 to 12. Functions in asm are the `INCLUDE_ASM` lines in `src/`, without
-the padding `fake_func_*` stubs. Functions in C are the per-file totals that `check_func.py` prints. "Code bytes" is
-the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM` (padding excluded from both).
-The 2026-11-28 table counted C functions another way. To compare the two dates, use the asm column: 293 then, 111 now.
+Counts as of 2026-12-03, after depth waves 13 to 15. Functions in asm are the `INCLUDE_ASM` lines in `src/`, without
+the padding `fake_func_*` stubs. Functions in C are the functions in each file's object, minus those still in asm.
+"Code bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM` (padding
+excluded from both). To compare with earlier dates, use the asm column: 293 on 2026-11-28, 111 on 2026-12-01, 47 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 72 | 39 | 1,081 | 72 | 93.8% | 80.3% |
+| `main` | 72 | 53 | 1,116 | 37 | 96.8% | 92.1% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
-| `mission_overlay` | 69 | 50 | 758 | 25 | 96.8% | 90.4% |
-| `menu_overlay` | 9 | 3 | 199 | 11 | 94.8% | 67.5% |
+| `mission_overlay` | 69 | 68 | 782 | 1 | 99.9% | 99.9% |
+| `menu_overlay` | 9 | 5 | 204 | 6 | 97.1% | 73.0% |
 | `cinematic_overlay` | 1 | 0 | 55 | 3 | 94.8% | 93.0% |
-| **Total** | **159** | **100** | **2,120** | **111** | **95.0%** | **82.9%** |
+| **Total** | **159** | **134** | **2,184** | **47** | **97.9%** | **92.5%** |
 
-The functions left in assembly are about 48,000 instructions, and the largest ones are most of them:
+The functions left in assembly are about 20,500 instructions, and the seven giants are most of them:
 
 | Instructions | Functions left |
 |---|---:|
-| up to 100 | 25 |
-| 101-200 | 21 |
-| 201-400 | 24 |
-| 401-800 | 26 |
-| over 800 | 15 (the largest is 3,641) |
+| up to 100 | 18 |
+| 101-200 | 7 |
+| 201-400 | 7 |
+| 401-800 | 8 |
+| over 800 | 7 (the largest is 3,641) |
 
-There are also **70 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
-`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 29 of them have a score of 10 or
-less. Six of the 15 giants are among them; two of those (`tickAllAudioChannels`, `hangarInitialize`) have code
-identical to the target and wait only on `reloc_addrs.txt` lines listed in their reports.
+There are also **28 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
+`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 16 of them have a score of 10 or
+less. All seven giants have a draft; three are within 5 (`renderLitMeshFaceGroup` 4, `hangarInitialize` 4,
+`submitSceneNodeRender` 5), and the largest, `menuControllerInput`, is at 127. Two drafts wait on an owner decision
+rather than on the compiler: `allocateSynthVoice` (matches only with deeply nested `do { } while (0)` weights) and the
+two whose matching tricks were rejected (`mainGameLoop` 9, `spawnChildNpcWithTransform` 54). 19 functions have no
+draft yet, 16 of them under 200 instructions.
 
 Not counted above, because they are not game C:
 
@@ -91,6 +94,12 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   each match is collected in the "Giants" sections of [the depth worker brief](docs/depth_pass/WORKER_BRIEF.md) and
   [the depth hand-off](docs/depth_pass/HANDOFF.md); each wave is logged in
   [`docs/BRANCH_SUMMARY.md`](docs/BRANCH_SUMMARY.md).
+- **1-3 Dec 2026**: a **relocation drain** (`reloc_addrs.txt` lines for drafts whose code was already identical),
+  permuter batches over every draft, and depth waves 13 to 15. Together they matched 64 functions, 8 of them giants,
+  taking the asm count from 111 to 47 and the giants from 15 to 7. Two lessons carried the waves: read the
+  compiler's RTL dumps (`.sched`, `.lreg`) before editing blind, and port the fork's version of a function first.
+  Original-game bugs are now reproduced with a comment where the target shows them (listed in
+  [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md)).
 
 ---
 
