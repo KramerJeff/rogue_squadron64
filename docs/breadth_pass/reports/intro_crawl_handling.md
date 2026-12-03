@@ -109,3 +109,52 @@ a variable assigned on only one path plus a `volatile` pad, which is not usable.
 ## Original-bug reproduction (2026-12-01)
 
 `runModelViewerSoundDemo`: **MATCH**. The added `if (m == NULL) return;` is gone: with a craft count of zero the original reads the matrix through NULL (the counts are all non-zero).
+
+## Depth pass 2 (2026-12-03)
+
+Default compiler (gcc 2.8.1 -O2). Both drafts improved; the file is still `OBJECT MATCH` with both as `INCLUDE_ASM`.
+
+### buildModelViewerTextPage (443) - draft, score 44 -> 7
+
+What moved the score:
+- The stack buffer is one local struct `struct { u8 spaces[16]; f32 verts[0x200][3]; } work;`.
+- The colour is read through a local pointer `yellow = (struct rgba *)introCrawlYellowColor;`, set as the first line
+  of the default case, then `g->color = *yellow;`. The `%hi` is then rematerialized by reload (`lui t5`) instead of
+  living in `v0`, which fixes the t-register rotation of the uv/colour stores (44 -> 21).
+- The vertex base is assigned twice: `v = (f32(*)[3])(vbytes + (s32)&work); v = (f32(*)[3])((u8 *)v + 16);`.
+  A single assignment gets sched1's register-birth boost and lands both instructions together; two assignments
+  give the target's late `+16` (21 -> 9).
+- Integer address arithmetic (owner-approved, commented): the glyph group is `face * 0x38 + (u32)D_menu_overlay_800D0110`
+  (index first in the `addu`) and the last-vertex x is read as
+  `((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0]`. Written `0x38` rather than `sizeof`: the permuter's
+  pycparser rejects `face * sizeof(struct X)`.
+- Group stores in the order prev_facegroup, next_facegroup, `f = &g->face`, face_offset, face_count (9 -> 7).
+
+Still differs: the target has one more `move s0,zero` (s0 is the `u16 i`), in the delay slot of the char loop's
+`c == '\n'` `beq`, and keeps `p++` before the compare (size 425 vs 424). Tried: `i = 0` at the loop head with the
+following loops written `for (; ...)` (21, 174, 178, frame +8); a separate head counter for the centring loop (27);
+`c = *p; p++;`; a dead `i = 0` (flow deletes it).
+Permuter (900 s from the score-7 source): best 2, with `nv2 = nverts;` at the loop head tested later as
+`if (nv2 != 0)`. That gives `move s0,s1` / `beqz s0` where the target has `move s0,zero` / `beqz s1`, so it is not the
+original's shape; not used.
+
+### runModelViewerLoop (698) - draft, score 50 -> 7
+
+What moved the score:
+- Skip test: `res` (a new `u8`) is computed under `if (skip)` from the unlock result, then `skip = res;` before the
+  `accumulateShipThrottleCharge` test. Reusing `skip` for the unlock result keeps the copy through cse1, so the
+  value is built in `v1` and copied to `s0` in the call's delay slot, as in the target.
+- Clamp written as the `static inline f32 clampUnitF(f32 x)` helper that assigns the bound back into `x`, called as
+  `t = D_menu_overlay_800D0120[i].unk04; t = clampUnitF(t);` (23 -> 13; also fixed the `m`/logo matrix s0/s1 swap).
+  A return-form helper gets the branch shape but coalesces the result with `t` in `f20` and grows the frame (89).
+- The logo scale is the literal `* 0.2f` at each of the three uses, not a `scale` variable (13 -> 11).
+- Init order: `logoZ = 10.6f; textElem = buildScaledFormatTextElement(...); showLogo = 1; counter = 0;
+  soundPlayed = 0; state = 0;` fixes the order of the prologue constant loads (11 -> 7).
+
+Still differs: the clamp. The target keeps the result in `f0` with plain `bc1t`, `mov.s f0,f6` in the delay slot
+for each bound, `mov.s f0,f20` on the fall-through and `mov.s f20,f0` at the join; this version differs in those
+delay slots and moves, and `mov.s f20,f2` is scheduled one instruction early. Tried clamp forms: early-return,
+nested ternary, separate result variable (with and without else), bounds as parameters.
+
+The `reloc_addrs.txt` line proposed by the first depth pass (`rom:0x131498`) is now in the repo; the remaining score
+is all the clamp.
