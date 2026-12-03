@@ -385,20 +385,25 @@ extern s8 D_main_8009ED88[];
 extern struct xy_offset D_main_8009ED90[];
 
 /* Printable-glyph path of measurePlayerSlotTextLayout, inlined there (only its draft uses it for now). */
-static inline s32 placeFontGlyph(struct someFontThing *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, u8 c) {
+static inline void placeFontGlyph(struct someFontThing *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, s32 c) {
     u16 *tbl;
 
     tbl = (font->unk102 != 0) ? font->unk028 : font->unk024;
-    *ids = tbl[c];
+    *ids++ = tbl[c];
     pos->x = x;
     pos->y = y;
-    return x + (((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : (c + font->unk018)[0]) + font->unk008);
+}
+
+static inline s32 glyphAdvance(struct someFontThing *font, s32 x, u8 c) {
+    s32 w = ((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : (c + font->unk018)[0]) + font->unk008;
+
+    return x + w;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", measurePlayerSlotTextLayout);
 
 #if 0
-// NON_MATCHING: score 64 - regalloc: target zero-extends the glyph index into a new reg before the 0xFF test and copies ids (a3), so x is a2 there; font/str/pos s1/s0/s2 vs s0/s2/s1; target reloads font->unk020 in the back-off loop
+// NON_MATCHING: score 37 - all instructions match; only global alloc of str/font/pos (target s0/s1/s2, ours s2/s0/s1): font's priority 12578 > str's 4210, see report
 void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
     struct someFontThing *font;
     struct xy_offset *pos;
@@ -411,10 +416,12 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
     u16 *tbl;
     s16 x;
     u8 c;
+    s32 g;
     s32 i;
     s16 j;
     s16 k;
     s16 w;
+    s32 d;
 
     tab = 0;
     y = 0;
@@ -454,12 +461,14 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
         }
         if (c >= 0x20) {
             c = font->unk020[c];
-            if (c == 0xFF) {
-                x += font->unk002 + font->unk008;
-                continue;
+            g = c;
+            if (g == 0xFF) {
+                goto advance;
             }
-            x = placeFontGlyph(font, ids, pos, x, y, c);
+            placeFontGlyph(font, ids, pos, x, y, g);
+            x = glyphAdvance(font, x, c);
         } else if (c >= 7) {
+        advance:
             x += font->unk002 + font->unk008;
             continue;
         } else {
@@ -472,7 +481,7 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
         ids++;
         count++;
         if ((D_main_bss_80139960 & 4) && x > D_main_bss_80139964) {
-            do {
+            while (1) {
                 arg3--;
                 c = *arg3;
                 if (font->unk020[c] != 0xFF) {
@@ -480,8 +489,11 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
                     ids--;
                     count--;
                 }
-            } while (c != ' ');
-            *arg3 = '\n';
+                if (c == ' ') {
+                    *arg3 = '\n';
+                    break;
+                }
+            }
         }
     }
 end:
@@ -497,14 +509,15 @@ end:
             }
             w = posBase[j - 1].x + resolvePlayerAnimChannelKeyValue(arg0, idsBase[j - 1]);
             for (k = i; k < j; k++) {
-                posBase[k].x += (D_main_bss_80139960 & 2) ? (D_main_bss_80139962 - w) / 2 : D_main_bss_80139962 - w;
+                d = D_main_bss_80139962 - w;
+                posBase[k].x += (D_main_bss_80139960 & 2) ? d / 2 : d;
             }
         }
     }
 }
 #endif
 
-void measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
+void measurePlayerSlotTextLayout(u16,struct ui_element_mk2 *, u16, char *, s16, s16);
 
 /* Body of setPlayerSlotAnimationFlag, which is defined later but inlined into the
    startPlayerSlotAnimationChannel* functions. */
