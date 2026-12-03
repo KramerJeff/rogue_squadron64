@@ -127,9 +127,9 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A7730);
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", loadJfifAsset);
+
 #if 0
-// NON_MATCHING: score 12 - regalloc: the hoisted error code 11 (unknown marker) gets s4 and done gets s1;
-// target has 11 in s1, done in s2, jump table base in s4 (original likely a literal 11 that loop.c hoisted)
+// NON_MATCHING: score 5 - regalloc matches; only the preheader schedule differs: target puts li s1,11 after the jump-table lui/addiu (ours right after move s2,zero)
 JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     JfifState *s;
     s32 size;
@@ -168,9 +168,9 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     allocZeroedCellRecord((struct UnkJfifCellOwner *)s);
     done = 0;
     s->ptr = s->data;
+    size = 11;
 
     do {
-        unk = 11;
         if (*s->ptr++ != 0xFF) {
             goto badmarker;
         }
@@ -234,7 +234,11 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
                 }
                 break;
             default:
-                *err = unk;
+                if (size > (s32)s) {
+                    *err = size;
+                } else {
+                    *err = size;
+                }
                 return NULL;
         }
     } while (!done);
@@ -999,10 +1003,11 @@ void allocCellGeometryBuffer(JfifState *s) {
 
 // Colour-convert the decoded component planes into one output tile (4/8-bit grey, RGBA5551 or RGB888),
 // decoding more MCU rows first when the tile reaches past the decoded band.
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", buildDebrisMeshFromCells);
 
 #if 0
-// NON_MATCHING: score 88 - insns and frame match; regalloc: averaging address temps (q0 t1 not a0) push dx to t0 not t1, generic cb/cr a2/t1 not t0/v1, generic hs/vs andi order swapped
+// NON_MATCHING: score 25 - insns match; generic block: cb in t1 not t0, hs/vs andi order swapped in preheader, b2 loaded after b1 in averaging, one addu operand order at 0xc60
 s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     s16 n;
     s16 i;
@@ -1168,8 +1173,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cb2 = v0 * 10;
-                                cr2 = w0_ * 10;
+                                cb2 = ((v0 << 2) + v0) << 1;
+                                cr2 = ((w0_ << 2) + w0_) << 1;
                                 cb2 += v1 * 3;
                                 cr2 += w1_ * 3;
                                 cb2 += v2 * 3;
@@ -1192,7 +1197,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         dy = 0;
                     }
                     for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
-                        y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                        { u8 yy = ((u8 *)s->comp[0].buf)[col + row * w0]; y = yy; }
                         p = (col >> hs) + (row >> vs) * w1;
                         if (col != 0 && col != s->widthAlign - 1) {
                             dx = (col & 1) ? 1 : -1;
@@ -1216,8 +1221,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cb2 = v0 * 10;
-                                cr2 = w0_ * 10;
+                                cb2 = ((v0 << 2) + v0) << 1;
+                                cr2 = ((w0_ << 2) + w0_) << 1;
                                 cb2 += v1 * 3;
                                 cr2 += w1_ * 3;
                                 cb2 += v2 * 3;
@@ -1270,13 +1275,9 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cr = v0 * 10;
-                                cr += v1 * 3;
-                                cr += v2 * 3;
+                                cr = v0 * 10 + v1 * 3 + v2 * 3;
                                 cb = cr >> 4;
-                                cr = w0_ * 10;
-                                cr += w1_ * 3;
-                                cr += w2_ * 3;
+                                cr = w0_ * 10 + w1_ * 3 + w2_ * 3;
                                 cr >>= 4;
                             }
                         }

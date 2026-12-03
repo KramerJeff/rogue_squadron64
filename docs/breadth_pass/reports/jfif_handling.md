@@ -44,3 +44,33 @@ What decided the structure (in the order found):
   generic point-sampled arm) lengthens `hs`'s life by one insn and breaks the tie the target's way: 122 -> 88.
   Every other way of adding one insn of `hs` lifetime changed the code.
 - Permuter: one 15-minute run (-j 2) from score 88; nothing better than the base.
+
+## Depth pass (2)
+
+Both functions stay drafts. `loadJfifAsset` went from 12 to 5, and `buildDebrisMeshFromCells` from 88 to 25. The file is `OBJECT MATCH`.
+
+`loadJfifAsset` (12 -> 5):
+- `size` is the hoisted error code. `size = 11;` sits before the `do {`, and the default arm writes `*err = size`.
+  That gives the target's s1/s2/s4 allocation. The default arm uses two identical arms, `if (size > (s32)s)`, to
+  keep cross-jumping and cse from folding it away. A plain `*err = size` allocates differently, and a literal 11
+  scores 20.
+- The one remaining diff is scheduling: the target emits `li s1,11` after the jump-table `lui/addiu` and
+  `lw v0,48(s0)`. Eight statement-order and loop-shape variants did not move it (`while`, `for` with ptr/done init,
+  `size = 11` at the top of the loop).
+
+`buildDebrisMeshFromCells` (88 -> 25):
+- Dither blocks 1 and 2: `cb2 = ((v0 << 2) + v0) << 1;` (and the same for `cr2`) instead of `v0 * 10`. The
+  accumulator's first set is then the shift expression itself, so sched1 no longer treats it as a "birthing" insn
+  (one that gets top priority 0x7f000001 in the backward list scheduler). This moved the pre-schedule order, and
+  local-alloc then gave the target registers (88 -> 54 -> 25 together with the next item).
+- Block 2 also needs `{ u8 yy = ...[col + row * w0]; y = yy; }`. Without the extra RTL, loop.c counts 116 real
+  insns in the inner loop and hoists the `hs` zero-extend (one more insn). With it the count is 117 and nothing is
+  hoisted.
+- Generic averaging is written `cr = v0 * 10 + v1 * 3 + v2 * 3; cb = cr >> 4;`, then the same for `cr` with
+  `w0_ w1_ w2_`.
+- Still different: `cb` is in t1 (target t0); the generic preheader has the `andi` for hs/vs in swapped order;
+  the target loads b2 before b1 in the averaging (`lbu a1` at 0xce8/0xd1c); and the `addu` at 0xc60 has its
+  operands swapped, a side effect of the earlier operand-swap tie-break.
+- Tools (in `~/rs64_work/depth_jfif/`, not in the repo): a gcc 2.8.1 local-alloc simulator (`lsim2.py`, which
+  reproduced a 75-block function's allocation exactly), a global-alloc order table (`gstat.py`) and a loop.c
+  real-insn counter (`vloop.py`).
