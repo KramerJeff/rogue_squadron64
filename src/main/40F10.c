@@ -609,7 +609,7 @@ struct UnkNpcTargetCtx {
 INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
 
 #if 0
-// NON_MATCHING: score 4 - only the tail: id zero-extend (andi s0,v0) and li s1,0xffff are sched1 register births placed after the D_main_bss_80137E72 lui, so the lui gets v1 not v0; pre-call block now matches
+// NON_MATCHING: score 2 - only li s1,0xffff and lui v0 (D_main_bss_80137E72) swapped: the 0xFFFF compare constant is a sched1 register birth with a later luid than the key's lui; target has it non-birth (set twice?)
 static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
     f32 c10, c2, c1, c07, c5, zero;
     s32 pal;
@@ -663,15 +663,18 @@ typedef struct {
 extern BurstSpawnerState D_main_bss_80130BE0;
 extern u16 D_main_bss_80137E72;
 
-/* Inlined copy of assignNpcTargetAndPosition (defined below); spawnRandomBurstNpc inlines its body. */
-static inline void assignTargetInl(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
+/* Inlined copy of assignNpcTargetAndPosition (defined below); spawnRandomBurstNpc inlines its body.
+ * arg0 is s32 so the id zero-extend happens at argument binding, before the key's lui (the target's
+ * order); the two calls go through unprototyped casts so the s32 id is passed without a second andi,
+ * as if this file had no u16 prototypes for them. */
+static inline void assignTargetInl(s32 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
     struct UnkNpcTargetCtx *ctx = NULL;
 
     if (arg0 != 0xFFFF && arg1 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        ((s32 (*)())slotDispatcherIter)(arg0, 0x1000, &ctx);
         if (ctx != NULL) {
             if (ctx->unk140 == 0xFFFF) {
-                ctx->unk140 = findFreeNpcSlotByKey(arg0, arg1);
+                ctx->unk140 = ((u16 (*)())findFreeNpcSlotByKey)(arg0, arg1);
             }
             if (arg2 != NULL) {
                 ctx->unk144 = *arg2;
@@ -710,7 +713,8 @@ void spawnRandomBurstNpc(u16 arg0) {
         D_main_bss_80130BE0.f0 = 113.0f;
         D_main_bss_80130BE0.f8 = 115.0f;
         D_main_bss_80130BE0.f18 = 128.0f;
-        assignTargetInl(id, D_main_bss_80137E72, NULL, 0.0f);
+        /* struct view: the in_struct load depends on the stores above, so it stays last as in the target */
+        assignTargetInl(id, ((struct { u16 v; } *)&D_main_bss_80137E72)->v, NULL, 0.0f);
     }
 }
 #endif
