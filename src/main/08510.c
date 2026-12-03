@@ -2161,10 +2161,6 @@ struct TexFaceNode {
     struct TexFace *face;     /* 0x04 */
 };
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", submitSceneNodeRender);
-
-#if 0
-// NON_MATCHING: score 2 - only sched2 at 0x898: the 256.0f load lands between the world reload (lw t1,0x24(sp)) and lwc1 f0,0x2C(t1); the target keeps it after the world load. A do/while(0) inside a static inline for the scale gives the right order but swaps f0/f2 (score 7). Entry now matches: typed mesh parameter (a3 copy in sched1 leading run) plus the shared scratch t
 // Closes the colour batch that reserveAndEmitDLEntry opened (the G_MOVEWORD-style 0x02 command at 8011A438).
 static inline void closeFaceColLoad(void) {
     D_main_bss_8011A438->words.w0 = ((((D_main_bss_8011A440 * 4) + 0xF) & 0xFFF0) - 1 & 0xFFFF) | 0x02000000;
@@ -2187,6 +2183,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
     s32 n;
     s32 c;
     u32 t; // scratch: the frame stamp, then the mesh flags (one register, so the store stays above the load)
+    f32 z;
 
     t = D_main_bss_8011A894;
     mesh->frame = t;
@@ -2265,7 +2262,16 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
         D_main_bss_8011DC58 = allocateDisplayListBuffer();
         mesh->dlB = D_main_bss_8011DC58;
         if (arg4) {
-            j = (s32)(world[3][2] * 256.0f / 512.0f);
+            z = world[3][2];
+            // An empty do/while(0) (a compiled-out debug macro): its loop notes are a sched1/sched2 barrier that keeps
+            // the 256.0f load after the world[3][2] load, as in the target. Without it sched2 fills the reload's
+            // latency slot with the constant (score 2); putting z's use inside a loop instead doubles the constant's
+            // refs and swaps f0/f2 (score 7).
+            do {
+            } while (0);
+            j = (s32)(z * 256.0f / 512.0f);
+            // do/while(0) block boundary: raises j over prev in global-alloc so world is spilled to sp24 as in the
+            // target (score 60 without it).
             do {
             if (j >= 0) {
                 c = 0x3F;
@@ -2332,7 +2338,6 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
     D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
     return 1;
 }
-#endif
 
 // Material record walked in step with the patch slots of an unlit mesh.
 struct UnlitMat {
