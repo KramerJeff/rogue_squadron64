@@ -296,7 +296,8 @@ extern u8 D_main_80037830[];
 extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
 extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
 extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
-extern u8 D_main_bss_8011A928[0x2000]; /* VI retrace thread stack (no symbol yet, see the report) */
+/* D_main_bss_8011A920 (u32, bss_801128E0.h) is followed by the VI retrace thread stack: 0x2000 bytes at +0x8. */
+#define VI_RETRACE_STACK_TOP ((u8 *)&D_main_bss_8011A920 + 0x8 + 0x2000) /* integer address arithmetic: the stack has no symbol of its own */
 extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
 extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
 extern OSMesg D_main_bss_80128D28;
@@ -310,10 +311,6 @@ static inline void initFrameSyncQueue(void) {
 }
 
 /* initVideoSubsystem: flagN is bit N of the callers' (advanceVideoFrame, initVideoBootWrapper) flags word */
-INCLUDE_ASM("asm/nonmatchings/main/1A410", initVideoSubsystem);
-
-#if 0
-// NON_MATCHING: score 6 - code identical, only relocations differ: needs the reloc_addrs lines and the D_main_bss_8011A928 symbol listed in the report; when enabling, also delete INCLUDE_RODATA D_main_80000808 and add the .word 0x22257322 rodata asm block at the end of the file
 void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 flag2, u8 ditherFilter, u8 divot,
                         u8 gamma, u8 interlace, u8 flag7, u8 flag8, u8 is32bit, u32 *fbs, u8 minRetraces,
                         u8 noThreads) {
@@ -344,7 +341,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     if (!noThreads) {
         clearFourWordTable();
         osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
-                       D_main_bss_8011A928 + sizeof(D_main_bss_8011A928), 0x75);
+                       VI_RETRACE_STACK_TOP, 0x75);
         osStartThread(&D_main_bss_8011CD28);
         osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, D_main_bss_8011D498,
                        0x7A);
@@ -529,7 +526,6 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     osViSetSpecialFeatures(divot ? OS_VI_DIVOT_ON : OS_VI_DIVOT_OFF);
     osViSetSpecialFeatures(gamma ? OS_VI_GAMMA_ON : OS_VI_GAMMA_OFF);
 }
-#endif
 
 s32 requestViFeatureChange(s32 arg0) {
     D_main_bss_80128E90 = arg0;
@@ -868,6 +864,8 @@ void dpInterruptHandlerThread(void) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/1A410", D_main_80000808);
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", fake_func_8001C3FC);
+
+/* Garbage word in the rodata alignment padding after the last literal. */
+__asm__(".section .rodata\n.word 0x22257322\n.section .text\n");

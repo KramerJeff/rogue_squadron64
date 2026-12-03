@@ -919,7 +919,7 @@ extern u16 D_menu_overlay_800CDA58;
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
 
 #if 0
-// NON_MATCHING: score 38 - needs reloc addends D_CD890+0x90 / D_CD820+0x4 (16 pts); t==1.0f anchor-copy block schedules the lbu index before the D_CD890 base; one mov.s/addiu swap in case 4
+// NON_MATCHING: score 28 - reloc addends are in (was 38); t==1.0f anchor-copy block schedules the lbu index before the D_CD890 base; one mov.s/addiu swap in case 4
 void updateHangarBayScene(u8 level) {
     struct HangarVec3 diff;
     struct HangarVec3 dir;

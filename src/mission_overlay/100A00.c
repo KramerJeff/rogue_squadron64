@@ -77,10 +77,6 @@ void *findModelChildNodeByName(void *, char *);
 void resolveCraftAnimationNodeHandles(u8 *);
 void applyCraftAnimationKeyframePose(u8 *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", resolveCraftAnimationNodeHandles);
-
-#if 0
-// NON_MATCHING: score 4 - relocations only (target names D_mission_overlay_8010CF38+0x10 as its own label D_mission_overlay_8010CF48; reloc_addrs lines in reports/100A00.md)
 void resolveCraftAnimationNodeHandles(u8 *craft) {
     u8 i;
     u32 j;
@@ -142,7 +138,6 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
     D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
     D_mission_overlay_8010CF38.unkF8 = 1.0f;
 }
-#endif
 
 /* Per-craft glow tuning, indexed by the craft type at craft+0xB4. */
 typedef struct {
@@ -160,10 +155,6 @@ typedef struct {
 extern CraftGlowParams D_mission_overlay_8010B534[];
 extern Vec3f D_mission_overlay_8010B678;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/100A00", applyCraftAnimationKeyframePose);
-
-#if 0
-// NON_MATCHING: score 2 - relocations only (target names D_mission_overlay_8010CF38+0xF4 as its own label D_mission_overlay_8010D02C; reloc_addrs lines in reports/100A00.md)
 void applyCraftAnimationKeyframePose(u8 *craft, f32 dt) {
     Vec4f q;
     Vec3f v[4];
@@ -234,7 +225,6 @@ void applyCraftAnimationKeyframePose(u8 *craft, f32 dt) {
     }
     D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
 }
-#endif
 
 void despawnCraftAnimationSlotNpcs(u8 slot) {
     u8 i;

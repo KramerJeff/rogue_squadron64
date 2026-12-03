@@ -746,3 +746,25 @@ rom:0x111C64 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
 rom:0x111C74 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
 rom:0x111C84 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
 rom:0x111C94 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
+rom:0x1ADF0 reloc:MIPS_HI16 symbol:D_main_bss_8011A920 addend:+0x2008
+rom:0x1ADF4 reloc:MIPS_LO16 symbol:D_main_bss_8011A920 addend:+0x2008
+rom:0x1AE64 reloc:MIPS_HI16 symbol:D_main_bss_8011C928 addend:+0x400
+rom:0x1AE68 reloc:MIPS_LO16 symbol:D_main_bss_8011C928 addend:+0x400
+rom:0x1C310 reloc:MIPS_HI16 symbol:D_main_bss_80128D50 addend:+0xF0
+rom:0x1C314 reloc:MIPS_LO16 symbol:D_main_bss_80128D50 addend:+0xF0
+rom:0x100A30 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0x10
+rom:0x100A38 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0x10
+rom:0x100A40 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0x10
+rom:0x100A48 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0x10
+rom:0x101150 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0xF4
+rom:0x101154 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0xF4
+rom:0x113604 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
+rom:0x113608 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
+rom:0x113838 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
+rom:0x11383C reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
+rom:0x1144F4 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x1144F8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x114540 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x114548 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x114590 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
+rom:0x114594 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
