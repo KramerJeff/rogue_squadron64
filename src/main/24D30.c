@@ -32,91 +32,65 @@ u32 data_pad_24D30[] = {
     0x00A08821,
 };
 
-#if 0
-extern Gfx *D_main_bss_801163D4; // Some BSS variable, don't know what file it belongs to
-// https://decomp.me/scratch/swmVy
-Gfx *flushDebugTextOverlay(Gfx *arg0) {
-    Gfx *var_s0;
-    s16 var_s4;
-    s16 var_v0_3;
-    u8 temp_a0;
-    s32 temp_hi;
-    s32 temp_s1;
-    u32 temp_s2;
-    u32 temp_s3;
-    s32 temp_v0;
-    char *temp_v0_2;
-    u8 var_a1;
+extern Gfx *D_main_bss_801163D4;
+
+#define DBG_DL_CHECK(dl)                         \
+    if ((dl) >= D_main_bss_801163D4) {           \
+        gSPLine3D((dl), 0, 0, 0);                \
+        (dl) = allocateDisplayListBuffer();      \
+    }
+
+Gfx *flushDebugTextOverlay(Gfx *dl) {
+    s16 i;
+    u8 c;
+    char *s;
+    s32 col;
+    u8 row;
+    s32 t;
 
     if (D_main_bss_8012BF28 != 0) {
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPPipeSync(arg0++);
-        arg0 = findOrCreateMaterial(arg0, D_main_bss_8011A444[D_main_bss_80128F22].D_80128F08_index, 2);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetRenderMode(arg0++, G_RM_NOOP, G_RM_NOOP2);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetCycleType(arg0++, G_CYC_COPY);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetTextureFilter(arg0++, G_TF_POINT);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetTexturePersp(arg0++, G_TP_NONE);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetAlphaCompare(arg0++, G_AC_THRESHOLD);
-        if (arg0 >= D_main_bss_801163D4) {
-            gSPLine3D(arg0, 0, 0, 0);
-            arg0 = allocateDisplayListBuffer();
-        }
-        gDPSetBlendColor(arg0++, 0x00, 0x00, 0x00, 0x00);
-        for (var_s4 = 0; var_s4 < D_main_bss_8012BF28; var_s4++) {
-            var_a1 = D_main_bss_80128F28[var_s4].glyph;
-            if ((var_a1 - 0x61) < 0x1AU) {
-                var_a1 -= 0x20;
+        DBG_DL_CHECK(dl);
+        gDPPipeSync(dl++);
+        dl = findOrCreateMaterial(dl, D_main_bss_8011A444[D_main_bss_80128F22].D_80128F08_index, 2);
+        DBG_DL_CHECK(dl);
+        gDPSetRenderMode(dl++, G_RM_NOOP, G_RM_NOOP2);
+        DBG_DL_CHECK(dl);
+        gDPSetCycleType(dl++, G_CYC_COPY);
+        DBG_DL_CHECK(dl);
+        gDPSetTextureFilter(dl++, G_TF_POINT);
+        DBG_DL_CHECK(dl);
+        gDPSetTexturePersp(dl++, G_TP_NONE);
+        DBG_DL_CHECK(dl);
+        gDPSetAlphaCompare(dl++, G_AC_THRESHOLD);
+        DBG_DL_CHECK(dl);
+        gDPSetBlendColor(dl++, 0, 0, 0, 0);
+        for (i = 0; i < D_main_bss_8012BF28; i++) {
+            c = D_main_bss_80128F28[i].glyph;
+            if ((u32)(c - 'a') < 26) {
+                c -= 0x20;
             }
-            temp_v0_2 = strchr(D_main_80038CF0, var_a1);
-            if (temp_v0_2 == NULL) continue;
-
-            var_a1 = temp_v0_2 - D_main_80038CF0;
-            temp_s3 = var_a1 / 21;
-            temp_s2 = (var_a1 % 21) * 7;
-            if ((arg0 + 1) >= D_main_bss_801163D4) {
-                gSPLine3D(arg0, 0, 0, 0);
-                arg0 = allocateDisplayListBuffer();
+            s = strchr(D_main_80038CF0, c);
+            if (s != NULL) {
+                c = s - D_main_80038CF0;
+                col = (u8)(c % 21);
+                row = c / 21;
+                t = row * 7;
+                if (dl + 1 >= D_main_bss_801163D4) {
+                    gSPLine3D(dl, 0, 0, 0);
+                    dl = allocateDisplayListBuffer();
+                }
+                gDPTextureRectangle(dl, D_main_bss_80128F28[i].ulx * 4, D_main_bss_80128F28[i].uly * 4,
+                                    (D_main_bss_80128F28[i].ulx + 7) * 4, (D_main_bss_80128F28[i].uly + 6) * 4,
+                                    G_TX_RENDERTILE, (col * 8) << 5, t << 5, 0x1000, 0x400);
+                dl += 2;
             }
-            gDPTextureRectangle(arg0,
-                D_main_bss_80128F28[var_s4].ulx * 4, D_main_bss_80128F28[var_s4].uly * 4,
-                (D_main_bss_80128F28[var_s4].ulx + 7) * 4, (D_main_bss_80128F28[var_s4].uly + 6) * 4,
-                G_TX_RENDERTILE,
-                temp_s3 * 256, temp_s2 * 32,
-                0x1000, 0x0400);
-                arg0+=2;
         }
         D_main_bss_8012BF28 = 0;
-        D_main_bss_8012BF2A = 0x28;
-        D_main_bss_8012BF2C = 0x10;
-        return arg0;
     }
+    D_main_bss_8012BF2A = 0x28;
+    D_main_bss_8012BF2C = 0x10;
+    return dl;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/24D30", flushDebugTextOverlay);
-#endif
 
 void queueDebugTextGlyph(u16 arg0, u16 arg1, s8 arg2) {
     if ((D_main_bss_8012BF28 < 0x800) && (D_main_bss_80128F20 != 0)) {
