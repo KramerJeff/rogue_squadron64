@@ -273,36 +273,36 @@ void composeRotationMatrixSlot0(Mat4x3, f32);
 void composeRotationMatrixSlot1(Mat4x3, f32);
 void composeQuatToMat3x4(Mat4x3, Vec4f);
 
-/* inlined copy of integrateFalconFlightPhysics (defined at the end of the file) */
+/* inlined copy of integrateFalconFlightPhysics (defined at the end of the file). The step goes through `s`
+   with one shared `arg0 += s` after the arms: the arms then end in different multiplies, jump2 cannot cross-jump
+   them with the fall-through arm and merges them in +70/-70 pairs, as in the target (build-check fork form) */
 static inline f32 stepFalconAngle(f32 arg0, f32 arg1, f32 arg2) {
     f32 d = arg1 - arg0;
+    f32 s;
 
     if (fabsfAsm(d) > 0.35f) {
         if (arg0 < arg1) {
             if (d > 180.0f) {
-                arg0 += arg2 * -70.0f;
+                s = arg2 * -70.0f;
             } else {
-                arg0 += arg2 * 70.0f;
+                s = arg2 * 70.0f;
             }
         } else {
             if (arg0 - arg1 > 180.0f) {
-                arg0 += arg2 * 70.0f;
+                s = arg2 * 70.0f;
             } else {
-                arg0 += arg2 * -70.0f;
+                s = arg2 * -70.0f;
             }
         }
+        arg0 += s;
+        if (arg0 < 0.0f) {
+            arg0 += 360.0f;
+        } else if (360.0f < arg0) {
+            arg0 -= 360.0f;
+        }
     } else {
-        /* the else block sits between the arms and the wrap, so the last arm ends in a jump and jump2
-           cross-jumps the +70 and -70 arms in pairs, as in the target */
         arg0 = arg1;
-        goto end;
     }
-    if (arg0 < 0.0f) {
-        arg0 += 360.0f;
-    } else if (360.0f < arg0) {
-        arg0 -= 360.0f;
-    }
-end:
     return arg0;
 }
 
@@ -335,10 +335,6 @@ static inline void buildFalconSubmodelMatrix(struct meshdef0 *mat, struct meshde
 
 void playerFalconMainUpdate(struct inner_player_struct *, FalconState *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0BAFF0", playerFalconMainUpdate);
-
-#if 0
-// NON_MATCHING: score 14 - arms now cross-jump as in the target; left: the pitch step ends bc1tl+fallthrough where the target has bc1tl; j end+4; swc1 (the yaw step matches). The else-after-wrap layout gets that end but not the arms; two permuter runs tried
 void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 dt) {
     f32 target[3];
     f32 local[3];
@@ -385,7 +381,6 @@ void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 d
     buildFalconSubmodelMatrix(s->mat[2], s->slot[2], s->yaw[1], 1);
     buildFalconSubmodelMatrix(s->mat[3], s->slot[3], -s->pitch[1], 0);
 }
-#endif
 
 
 void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
