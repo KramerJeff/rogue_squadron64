@@ -776,3 +776,9 @@ rom:0x11E6D4 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x20
 rom:0x11E6D8 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x20
 rom:0x18B14 reloc:MIPS_HI16 symbol:D_main_bss_8011A89A addend:+0x1
 rom:0x18B18 reloc:MIPS_LO16 symbol:D_main_bss_8011A89A addend:+0x1
+
+rom:0x3EEFC reloc:MIPS_HI16 symbol:gMissionState addend:+0xC
+rom:0x3EF00 reloc:MIPS_LO16 symbol:gMissionState addend:+0xC
+
+rom:0x1CDC reloc:MIPS_HI16 symbol:D_main_bss_8010D59C addend:+0x804
+rom:0x1CE0 reloc:MIPS_LO16 symbol:D_main_bss_8010D59C addend:+0x804

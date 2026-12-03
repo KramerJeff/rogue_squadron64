@@ -1214,6 +1214,7 @@ SECTIONS
         build/asm/data/main/80153420.bss.o(.bss);
         main_bss_BSS_END = .;
         main_bss_BSS_SIZE = ABSOLUTE(main_bss_BSS_END - main_bss_BSS_START);
+        D_238C2 = ABSOLUTE(0x238C2); /* a size rs_main passes to func_entry_8000040C, origin unknown */
     }
     __romPos += SIZEOF(.main_bss);
     main_bss_ROM_END = __romPos;
