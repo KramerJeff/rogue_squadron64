@@ -125,10 +125,6 @@ s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1);
 
 extern s32 D_main_bss_80137CE4;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EA6E0", initObjectAnimAndDetail);
-
-#if 0
-// NON_MATCHING: score 0 - instructions and .rodata identical to the target (checked by objdump); check_func cannot print MATCH until build/ref is re-snapshotted, it still splits this at func_mission_overlay_800E9B10
 void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
@@ -151,7 +147,6 @@ void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
         ctx->state = 3;
     }
 }
-#endif
 
 extern f32 D_mission_overlay_8010B184[];
 extern u8 D_mission_overlay_8010B198[];
