@@ -2164,14 +2164,14 @@ struct TexFaceNode {
 INCLUDE_ASM("asm/nonmatchings/main/08510", submitSceneNodeRender);
 
 #if 0
-// NON_MATCHING: score 5 - only scheduling: at entry the ctx spill (sw a3,0x2C(sp)) and move t0,a1 land after the frame store, and at 0x898 the 256.0f load sits between lw t1,0x24(sp) and lwc1 f0,0x2C(t1)
+// NON_MATCHING: score 2 - only sched2 at 0x898: the 256.0f load lands between the world reload (lw t1,0x24(sp)) and lwc1 f0,0x2C(t1); the target keeps it after the world load. A do/while(0) inside a static inline for the scale gives the right order but swaps f0/f2 (score 7). Entry now matches: typed mesh parameter (a3 copy in sched1 leading run) plus the shared scratch t
 // Closes the colour batch that reserveAndEmitDLEntry opened (the G_MOVEWORD-style 0x02 command at 8011A438).
 static inline void closeFaceColLoad(void) {
     D_main_bss_8011A438->words.w0 = ((((D_main_bss_8011A440 * 4) + 0xF) & 0xFFF0) - 1 & 0xFFFF) | 0x02000000;
     D_main_bss_8011A438->words.w1 = ((struct { u32 v; } *)&D_main_bss_8011A43C)->v;
 }
 
-s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct meshdef1 *arg2, struct SceneRenderCtx *ctx,
+s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *mesh, struct SceneRenderCtx *ctx,
                           u8 arg4) {
     u8 opaque;
     u8 depth;
@@ -2186,10 +2186,12 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct meshdef1 *arg2,
     u16 mat;
     s32 n;
     s32 c;
-    struct SceneMeshNode *mesh = (struct SceneMeshNode *)arg2;
+    u32 t; // scratch: the frame stamp, then the mesh flags (one register, so the store stays above the load)
 
-    mesh->frame = D_main_bss_8011A894;
-    if (arg2->unk0C & 8) {
+    t = D_main_bss_8011A894;
+    mesh->frame = t;
+    t = mesh->flags;
+    if (t & 8) {
         D_main_bss_801163FC = &mesh->a;
         D_main_bss_8011A7DC = &mesh->aTail;
         D_main_bss_8011A4C4 = &mesh->vtx[0];
@@ -2797,10 +2799,6 @@ Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3
 #undef PUSH_ORIENTED_VERT
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", renderLitMeshFaceGroup);
-
-#if 0
-// NON_MATCHING: score 4 - only the clamp temp differs (target a0, here s5): the clamp reuses lut only to give lut more refs than last so global alloc orders j(s4) > lut/tex(s5) > last(s6) > node > fog(s4) > fogd(s7); with a plain c local the order flips lut and last (score 46, every s5/s6 swapped). lut = i >> 1; lut -= 1; gives the same order but hoists srl s5 above the material call (score 7). The lo reuse in the height conversion keeps lo the CSE canonical copy (move s0,v1 / ori s0,v1,2)
 // A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
 // oriented ones (flags & 3).
 struct SpriteFace {
@@ -2858,18 +2856,19 @@ static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
     pk[0].words.w0 = 0xBD000000 | (((slot * 5) & 0xFF) << 8) | (mode & 0xFF);                              \
     pk[0].words.w1 = colour;                                                                               \
     pk[1].words.w0 = (fogp->r << 24) | (fogp->g << 16) | (fogp->b << 8);                                   \
-    pk[1].words.w1 = ((u32)(f->width * 256.0f) << 16) | ((lo = (u32)(f->height * 256.0f)) & 0xFFFF);              \
+    t = (u32)(f->width * 256.0f);                                                                          \
+    pk[1].words.w1 = (t << 16) | ((u32)(f->height * 256.0f) & 0xFFFF);                                     \
     pk[2].words.w0 = lutExpr;                                                                              \
     pk[2].words.w1 = 0;
 // The fog colour 8011A873 as an offset from 8011A8B8: the target computes it from the &8011A8B8 register of the
 // loop test (both were fields of one struct in the original).
 #define FOG_VIA_8B8 ((u8 *)&D_main_bss_8011A8B8 - 0x45)
 #define SPRITE_MODE()                              \
-    lo = (f->flags >> 10) & 1;                     \
+    t = (f->flags >> 10) & 1;                      \
     if (f->flags & 0x800) {                        \
-        mode = lo | 2;                             \
+        mode = t | 2;                              \
     } else {                                       \
-        mode = lo;                                 \
+        mode = t;                                  \
     }                                              \
     if (f->flags & 0x1000) {                       \
         mode |= 4;                                 \
@@ -2888,15 +2887,14 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
     u32 flags;
     u32 i;
     s32 j;
-    s32 c;
+    s32 bucket;
     s32 n;
     struct SpriteFaceNode *fn;
     struct SpriteFace *f;
     u32 mode;
-    u32 lo;
+    u32 t; // scratch: the low mode bit, then the 8.8 width
     struct FogRgb *fog;
     u32 lut;
-    u32 tex;
     s32 last;
     struct FogRgb *fogd;
     Gfx *g;
@@ -2946,8 +2944,12 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                     DL_ENSURE_ROOM();
                     gDPPipeSync(D_main_bss_8011DC58++);
                     emitMaterialTexturedDL(fn->face->matIdx, flags, 4, &r1, &r0);
-                    lut = (i >> 1) - 1;
-                    lut = (getTextureLUTFieldAt8(lut) << 21) | ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0);
+                    // The LUT word is built in its own do/while(0) block (macro style): its loop-depth weight lifts
+                    // lut above last in global-alloc priority, so lut/tex get s5 and last s6 as in the target.
+                    do {
+                        lut = (i >> 1) - 1;
+                        lut = (getTextureLUTFieldAt8(lut) << 21) | ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0);
+                    } while (0);
                     do {
                         f = fn->face;
                         if (!(f->flags & 3)) {
@@ -3012,17 +3014,17 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
         node->dlB = D_main_bss_8011DC58;
         j = (s32)(world[3][2] * 256.0f / 512.0f);
         if (j >= 0) {
-            lut = 0x3F;
+            bucket = 0x3F;
             if (j < 0x40) {
-                lut = j;
+                bucket = j;
             }
         } else {
-            lut = 0;
+            bucket = 0;
         }
         n = D_main_bss_801143A0;
         D_main_bss_801143A0 = n + 1;
-        D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut];
-        D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut] = &D_main_bss_80117C08[n];
+        D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[bucket];
+        D_main_bss_8011D498[D_main_bss_80117C00].unk000[bucket] = &D_main_bss_80117C08[n];
         D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
         D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
         D_main_bss_80117C14[n].v = (u32)node;
@@ -3130,7 +3132,6 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
 #undef SPRITE_MODE
 #undef FOG_VIA_8B8
 #undef FOG_RGB
-#endif
 
 struct SceneGraphNode {
     struct SceneGraphNode *next;  /* 0x00 */
@@ -3160,7 +3161,7 @@ extern f32 D_main_bss_801163C0;
 extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 extern f32 D_main_bss_8011D088;
-s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, u8);
+s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *, struct SceneRenderCtx *, u8);
 s32 renderLitTexturedMeshFaces(); // no prototype: it takes a fourth parameter (see its draft)
 s32 renderFlatMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
 s32 renderLitMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
@@ -3185,7 +3186,7 @@ s32 processMeshdef1ForLod(struct meshdef1 *arg0, f32 (*arg1)[3], struct SceneRen
     arg0->unk0C = (arg0->unk0C | 8) & ~0x10;
     if (arg1 == NULL) {
         clearVec4QuadStruct(local);
-        submitSceneNodeRender(local, NULL, arg0, NULL, 0);
+        submitSceneNodeRender(local, NULL, (struct SceneMeshNode *)arg0, NULL, 0);
     } else {
         mat3x3InverseInto(inv, arg1);
         mat3x3InverseInto(local, arg2->mtx);
@@ -3193,7 +3194,7 @@ s32 processMeshdef1ForLod(struct meshdef1 *arg0, f32 (*arg1)[3], struct SceneRen
         for (light = arg2->lights; light != NULL; light = *(struct SceneLight **)light) {
             transformLightByType(light, inv);
         }
-        submitSceneNodeRender(local, inv, arg0, arg2, 0);
+        submitSceneNodeRender(local, inv, (struct SceneMeshNode *)arg0, arg2, 0);
     }
     return 1;
 }
@@ -3279,7 +3280,7 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
         } else if (lod->flags & 0x40000000) {
             ok = renderLitMeshFaceGroup(world, inv, lod);
         } else {
-            ok = submitSceneNodeRender(world, inv, (struct meshdef1 *)lod, ctx, 1);
+            ok = submitSceneNodeRender(world, inv, lod, ctx, 1);
         }
         if ((u8)ok) {
             lod->flags2 |= 0x20000000;
@@ -3331,7 +3332,7 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
     } else if (node->flags & 0x40000000) {
         r = (u8)renderLitMeshFaceGroup(world, inv, node);
     } else {
-        r = (u8)submitSceneNodeRender(world, inv, (struct meshdef1 *)node, ctx, 1);
+        r = (u8)submitSceneNodeRender(world, inv, node, ctx, 1);
     }
     return r;
 }
