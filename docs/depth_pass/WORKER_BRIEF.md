@@ -159,7 +159,14 @@ When it has C for your function, use it as a map only:
   (`9CED0`: about 35 instructions each).
 - **Global-alloc priorities can tie exactly**, and then the lower pseudo number wins. Swapping the operands of one
   expression (`(row >> vs) * w1 + (col >> hs)`) lengthens a live range by one insn and breaks the tie
-  (`jfif_handling`: 122 -> 88).
+  (`jfif_handling`: 122 -> 88; the final match replaced this swap, see the next point).
+- **A loop.c-hoisted invariant that ties a user variable loses the tie**, because loop.c's pseudo has the higher
+  number. Write it through a named function-level local declared before the rival, and assign it inside the loop so
+  loop.c still hoists it: the local gets the lower pseudo number (`rowoff` in `buildDebrisMeshFromCells`,
+  jfif_handling: 3 -> 0).
+- An insn placed inside a local's live range can lengthen it so local-alloc priorities tie the target's way:
+  `cr = v0 * 10 + v1 * 3; { u8 v2 = cbp[p]; cr += v2 * 3; }` (read the third sample in its own block after summing
+  the first two) took `buildDebrisMeshFromCells` from 25 to 3 where about 60 other forms of the sum did not move.
 - **`do { } while (0)` around a block** raises its references by one loop-depth weight before global allocation.
   Use it when two long-lived pseudos have each other's saved registers (`11B970` `menuSubtype02Handler`).
 - **A jump table that starts at case 0** needs explicit `case 0: case 1: break;` even when those cases do nothing;
@@ -223,6 +230,10 @@ When it has C for your function, use it as a map only:
   cross-jump as in the target (`0FCA20`).
 - **A clamp with a temporary and `mov.s` pairs** is a nested ternary: `s = (s < lo) ? lo : (s > hi) ? hi : s;`.
 - **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first.
+  The score does not compare the values behind a relocation, and the `.rodata` PROBLEM line shows only the first
+  difference: a draft with two literals in swapped slots can look closer than it is. For drafts with many float
+  literals, compare the `.rodata` bytes against `build/ref` (the 1381D0 score-58 draft had 0.8/8.0 and 3.0/0.02
+  swapped unseen; a search that adds 20 points per wrong `.rodata` word found the right statement orders).
 - **A hole in the frame before a local** can be an oversized local array (`f32 pts[3][3]` with two points used, in
   `0FCA20`); comment it. A hole between an inline's slot and the address-taken scalars (which go last) is filled by a
   braced block holding an unused array after the inline call; a function-level array lands before the inline's slot
@@ -298,6 +309,50 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   use the expression in place instead of a local.
 - A block boundary stops movement. Wrapping a few statements in `do { ... } while (0);` has been the fix several
   times, as has moving a statement into or out of an `if`.
+- A reload of a spilled **parameter** that the target schedules above a preceding store (where yours stays after
+  it, often leaving a `nop` before a branch): declare the parameter `const` in the definition. Its stack home becomes
+  `RTX_UNCHANGING_P` and sched2 drops the store->load dependences. Check the `.sched2` dump for `insn_list`
+  dependences from the reload on the stores first (`load_level_hmp`, main/42AF0: 5 -> 0). Only for a parameter the
+  function never assigns.
+- One local in several roles can give a whole s-register layout at once: in `load_level_hmp` merging three pairs of
+  short-lived values into one variable each took the score from 153 to 9.
+- **sched1 keeps the leading run of parameter copies in order only up to the first NOTE.** A parameter that combine
+  merges into a cast local (`T *p = (T *)param;`) leaves a NOTE, and every later parameter copy is then scheduled.
+  Type the parameter directly (`submitSceneNodeRender`, main/08510).
+- A store followed by an independent load that the target keeps in source order (sched1 would hoist the load into
+  a latency gap): one scratch variable, `t = G; p->a = t; t = p->b;`. The second set is anti-dependent on the store,
+  and local-alloc gives both the same register, as in the target (08510).
+- A loop note inside an inline body is a sched2 barrier as well as a sched1 one, but the loop weight doubles the refs
+  of what is inside it, which can flip local-alloc's FP register choices (08510).
+- **gcc 2.8.1 jump.c turns `if (c) x = a; else x = b;` into `x = b; if (c) x = a;`** whenever `b` is a REG, SUBREG
+  or constant (`const_double` too). Reading `b` from memory blocks only the first jump pass; the pass after cse still
+  converts it. About 40 clamp forms were tried on `runModelViewerLoop` (intro_crawl_handling) and none kept the plain
+  if/else layout, so a target with that layout needs something else (see that report).
+- A float that sched1 should place late (`mov.s $f20,$f0` after an argument move): if the variable is assigned many
+  times in the function it never gets sched1's birthing boost. A block-local set once does
+  (`updateHangarBayScene` case 4, menu_overlay/110410).
+- When an early value ends up late, look at its register first: sched2 cannot lift a value in `v0`, so the
+  difference is already in sched1's order and local-alloc.
+- cse2 rewrites `R1 = expr; R2 = R1` into `R2 = expr` whenever R2 lives longer, which removes a target
+  `addiu v1; move a0,v1` pair (`hangarInitialize`, 110410: about 30 loop forms did not get past it).
+- A `beq` with a fall-through instruction in its delay slot, where yours has `beql`, can mean that instruction
+  (`k = 0`) was written before the `if`. Otherwise reorg sees a branch to a label followed by the loop's VTOP note
+  and predicts it taken (`loadSkyHorizonHob`, main/5AD20).
+- The order of the biv increments in a `for` (`j++, nquads++`) decides which giv inits come first, and can remove
+  an `sllv` shift-by-register (5AD20).
+- A `li t5,24; move v0,t5; sw; ori; sw` sequence is reload_cse rewriting a `flags |= 0x80` load, not a fold. When
+  gcc 2.8.1's flow deletes a store because the same address is written again later, a store to another field in
+  between keeps it (5AD20: a store-order sweep took the draft from 101 to 1).
+- loop.c `force_movables` hoists an unwanted insn when it is the last use of a moved register. Change which
+  statement uses that register last and the hoist stops (`updateMultiNodeAudioListeners`, main/4D900).
+- Giv reduction order follows the last occurrence of each giv group, in reverse body order. It decides the stack
+  slots of spilled givs and the order of the loop-end increments. `move_movables` lowers its threshold by 3 after
+  each insn it moves (4D900).
+- sched1 gives a pseudo that is set once the "birthing" priority 0x7f000001; split constants (`lui`) never get it.
+  So a loaded value that must come after a `lui` needs a variable that is set twice (`tickAudioChannel`, main/84830).
+- jump2 cross-jumps fall-through code down to a single insn, and USE/CLOBBER insns are invisible to it. A block the
+  target keeps last and unmerged needs an insn jump2 cannot see; an asm barrier proves it but is not allowed, and no
+  legal C form has been found yet (84830 report).
 - What goes into a branch delay slot is whatever the compiler could move from just above the branch (or from the
   target block). Changing which statement is last before the `if`, or the `if`/`else` orientation, changes it.
 - Float constants: the order of literal loads follows the order in which the expressions are evaluated, and the
@@ -534,6 +589,28 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   initialised two-variable cycle (`next = sum + v; sum = next;`) survives cse and loop and is deleted by flow
   (`mainGameLoop`, main/3EBA0: fork shape 35 -> 4, this 4 -> 0). **The owner rejected this accumulator (2026-12-03)**:
   it is not allowed in a committed match, and `mainGameLoop` is a draft (score 9 without it).
+  **The legal form (wave 16):** two consecutive sets of one block-local variable, `u8 *p = (u8 *)&G; p += off;
+  f(p);`. Loop's substitution of a set-once, used-once pseudo into its use does not apply, the pair is hoisted as
+  one movable after the jump table, and flow deletes the dead first set (`mainGameLoop`: 9 -> 2, the rest a
+  relocation name). Comment it as integer address arithmetic.
+- **Reload spill registers rotate** (t1..t4, f4/f6) on one counter shared by integer and float reloads. A wrong
+  register from some point on means a reload is missing or extra before it. A `goto` into a shared tail where the
+  original had its own copy is invisible in the output (jump2 merges the copies after reload) except through this
+  rotation. Use `-dp` dumps and list every set of a spill register in compiler order to count reloads between two
+  points (`menuControllerInput`, menu_overlay/11B970: 127 -> 0 by hand, script in `~/rs64_work/depth16_11B970/`).
+- When the target keeps the **second** of two loads of one field in a saved register (`move s0,v0` in a delay slot),
+  the named variable is probably the first, early load: set it before the stores and use the field directly
+  elsewhere, so cse reloads it for the later use (`initObjectAnimAndDetail`, mission_overlay/0EA6E0: 3 -> 0).
+- **Keeping a register copy `a = arg2` alive through both cse passes:** `do { } while (0)` around the copy splits the
+  block for the first pass only (the second ignores loop notes), and a plain if-then is transparent to both
+  (`-fcse-skip-blocks`). Only an if/else join or a real label keeps it. A late reference to the copy (a dead store)
+  instead makes the copy cse's canonical register, and the source's later uses are rewritten to it
+  (`spawnChildNpcWithTransform`, main/3F160; the identical-arms match is waiting for the owner).
+- A global read through a struct-view cast (`((struct { u16 v; } *)&G)->v`) is in_struct, so sched2 keeps it after
+  the struct stores before it. That moved an `lhu` back below the last stores (`spawnRandomBurstNpc`, main/40F10:
+  6 -> 2).
+- Port the build-check fork's body first even for a stuck small draft: it matched on the first compile twice in
+  wave 16 (`dispatchOverlaySetupByParentAssetName` 2 -> 0, `initObjectAnimAndDetail` 3 -> 0).
 - Target stores a spilled value and reloads it at once for a compare (`swc1 f0,X(sp); lwc1 f6,X(sp); c.eq.s f6`)
   where yours compares the register: at reload time the store and the use were in different blocks (reload
   inheritance stops at a CODE_LABEL). Compute the value in each arm of the if/else, not into a shared temporary

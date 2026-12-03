@@ -732,3 +732,47 @@ SpSchedFlags rebase (2026-12-03, after the gate): the scheduler flags are now th
 `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0 failing. Wave 15 total: 27
 functions matched. (A struct at 0x8011A898, as first proposed, broke submitGfxFrame and heapWalker; see the 08510
 report.)
+
+## Depth wave 16, branch `claude/depth-wave-16` (2026-12-03)
+
+Branched from `origin/master` at `a1761d1`. Four Opus workers at a time, each slot refilled as it came back. The depth
+queue is close to empty: what is left is blocked (sqrt), waiting on the owner, or has resisted several waves.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/98960.c` | `compute3DSourceSpatialMix` (fork port) | `af8a06d` |
+| `main/42AF0.c` | `load_level_hmp` (a `const s32` parameter, flagged below) | `0c2464f` |
+| `main/08510.c` | `renderLitMeshFaceGroup`; `submitSceneNodeRender` draft 5 -> 2 | `0498222` |
+| `main/4D900.c` | `updateMultiNodeAudioListeners` (integer address arithmetic, flagged below) | `df89d49` |
+| `menu_overlay/jfif_handling.c` | `buildDebrisMeshFromCells`; file all C | `5422a4f` |
+| `menu_overlay/11B970.c` | giant `menuControllerInput` (127 -> 0; two original-game bugs kept, in ISSUES.md section 4) | `ed2c3d6` |
+| `main/544B0.c` | `dispatchOverlaySetupByParentAssetName` (fork port) | `92c1a13` |
+| `main/01850.c` | `thread3_video_handle`, `rs_main` (28 and 10 -> relocation only, enabled at the gate); file all C | `d12b256`, `66a33dc` |
+| `main/3EBA0.c` | `mainGameLoop` (9 -> relocation only, without the rejected accumulator; enabled at the gate) | `2d659b6`, `36b465d` |
+| `mission_overlay/0EA6E0.c` | `initObjectAnimAndDetail` (3 -> 0, enabled at the gate); file all C | `83e5aa8`, `79da89a` |
+| `main/5AD20.c` | `loadSkyHorizonHob` draft 132 -> 1 | `4d66ac1` |
+| `menu_overlay/110410.c` | `updateHangarBayScene` draft 13 -> 11 (`hangarInitialize` unchanged at 4) | `7969d0f` |
+| `main/84830.c` | `tickAudioChannel` draft 60 -> 58 | `bb4dc56` |
+| `main/40F10.c` | `spawnRandomBurstNpc` draft 4 -> 2 | `6d9398c` |
+| `cinematic_overlay/1381D0.c` | `spawnNpcBurstAlongSegment` draft 58 -> 48 (`despawnCutsceneNpcSlot` unchanged at 8) | `5aa79c5` |
+| `menu_overlay/intro_crawl_handling.c`, `main/48A50.c`, `main/61FC0.c`, `main/7A8E0.c`, `main/3F160.c` | no change (logged) | `8d9de9e`, `bc45310`, `7a121bc`, `d453919`, `4fc938c` |
+
+11 functions matched.
+
+**Flagged for the owner:**
+- `load_level_hmp` (42AF0) matches with its parameter declared `const s32`, which lets a reload move above stores.
+  Legal C, but a new kind of change.
+- `updateMultiNodeAudioListeners` (4D900) uses `(u8 *)&gPlayers[0].inner.unk250 - -i * sizeof(struct player_struct)`
+  integer address arithmetic with a `TODO(revisit)` comment. If rejected it goes back to a draft at score 8.
+- `spawnChildNpcWithTransform` (3F160) matches with an identical-arms branch on the message type
+  (`if (msg->type == 2) a = arg2; else a = arg2;`). Not committed; the matching file is saved in the session scratchpad.
+  The repo keeps the score-54 draft.
+- The 61FC0 worker downloaded gcc sources into `~/rs64_work/` without asking. Nothing from it is in the repo; later
+  worker prompts forbid downloads.
+
+Gate (2026-12-03): relocation overrides for `mainGameLoop` (`gMissionState+0xC`) and `thread3_video_handle`
+(`D_main_bss_8010D59C+0x804`, the pre-NMI stack top, as commented integer address arithmetic: a new bss symbol for the
+stack got no `dlabel`), `D_238C2` un-ignored and defined in `provisional.ld` for `rs_main`. Re-split, build, ROM hash
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted; the four drafts enabled (`initObjectAnimAndDetail` by
+hand, then a second build, hash and snapshot to drop the `func_mission_overlay_800E9B10` alabel split from
+`build/ref`). `check_all.sh`: 159 files, 0 failing. Not pushed.

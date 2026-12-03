@@ -197,7 +197,13 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
 - *A new symbol inside a bss block.* splat only emits a `dlabel` for a bss address that something references
   directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
   link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
-  addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C.
+  addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C. Giving the
+  enclosing symbol a smaller size in the symbol file does not make splat split there either (tried for
+  `thread3_video_handle`, wave 16): go straight to the addend form.
+- *A function split by an `alabel`.* When the target `.s` has an `alabel func_...` inside a function (spimdisasm
+  guessed a second entry), `build/ref` keeps that split and `check_func.py` reports `MISSING` for a correct draft.
+  Enable it by hand, build, check the hash, then re-snapshot; the file then prints `OBJECT MATCH`
+  (`initObjectAnimAndDetail`, wave 16).
 - *Several drafts at once.* Batch every reloc and symbol fix of the wave into one re-split. Switching a standard
   draft on means deleting its `INCLUDE_ASM` line, the blank line, `#if 0`, the comment and the matching `#endif`. A
   ten-line Python script that does this (and asserts the shape) avoids hand edits on files of several thousand
