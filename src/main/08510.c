@@ -2800,6 +2800,339 @@ Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", renderLitMeshFaceGroup);
 
+#if 0
+// NON_MATCHING: score 4 - only the clamp temp differs (target a0, here s5): the clamp reuses lut only to give lut more refs than last so global alloc orders j(s4) > lut/tex(s5) > last(s6) > node > fog(s4) > fogd(s7); with a plain c local the order flips lut and last (score 46, every s5/s6 swapped). lut = i >> 1; lut -= 1; gives the same order but hoists srl s5 above the material call (score 7). The lo reuse in the height conversion keeps lo the CSE canonical copy (move s0,v1 / ori s0,v1,2)
+// A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
+// oriented ones (flags & 3).
+struct SpriteFace {
+    u8 pad00[8];
+    struct FaceVtx vtx; /* 0x08 */
+    u16 flags;          /* 0x10 */
+    u16 matIdx;         /* 0x12 */
+    u8 pad14[0xC];
+    f32 width;          /* 0x20 */
+    f32 height;         /* 0x24 */
+    u8 pad28[4];
+    u8 rgba[4];         /* 0x2C */
+};
+struct SpriteFaceNode {
+    struct SpriteFaceNode *next; /* 0x00 */
+    struct SpriteFace *face;     /* 0x04 */
+};
+extern u8 D_main_bss_8011A873; // fog colour r, g, b
+struct FogRgb {
+    u8 r, g, b;
+};
+#define FOG_RGB ((struct FogRgb *)&D_main_bss_8011A873)
+extern u8 D_main_80037780[];
+Gfx *buildOrientedFaceGeometry(Gfx *, void *, f32 (*)[3]);
+
+// Appends one vertex to the vertex load (closing the load and opening a new one when it is full) and returns its
+// slot through *slot.
+static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        gfx = emitAllocatedDLCommand(gfx, 0);
+    }
+    ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = *v;
+    *slot = D_main_bss_8011A44C.count++;
+    return gfx;
+}
+static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        gfx = emitAllocatedDLCommand(gfx, 0);
+    }
+    ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = *v;
+    return gfx;
+}
+
+#define SPRITE_PACKET(pk, colour, fogp, lutExpr)                                                           \
+    pk[0].words.w0 = 0xBD000000 | (((slot * 5) & 0xFF) << 8) | (mode & 0xFF);                              \
+    pk[0].words.w1 = colour;                                                                               \
+    pk[1].words.w0 = (fogp->r << 24) | (fogp->g << 16) | (fogp->b << 8);                                   \
+    pk[1].words.w1 = ((u32)(f->width * 256.0f) << 16) | ((lo = (u32)(f->height * 256.0f)) & 0xFFFF);              \
+    pk[2].words.w0 = lutExpr;                                                                              \
+    pk[2].words.w1 = 0;
+// The fog colour 8011A873 as an offset from 8011A8B8: the target computes it from the &8011A8B8 register of the
+// loop test (both were fields of one struct in the original).
+#define FOG_VIA_8B8 ((u8 *)&D_main_bss_8011A8B8 - 0x45)
+#define SPRITE_MODE()                              \
+    lo = (f->flags >> 10) & 1;                     \
+    if (f->flags & 0x800) {                        \
+        mode = lo | 2;                             \
+    } else {                                       \
+        mode = lo;                                 \
+    }                                              \
+    if (f->flags & 0x1000) {                       \
+        mode |= 4;                                 \
+    }
+
+s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
+    u8 opaqueA;
+    u8 opaqueB;
+    u8 depthA;
+    u8 depthB;
+    u16 minDepth;
+    u16 maxDepth;
+    u8 r0;
+    u8 r1;
+    u16 slot;
+    u32 flags;
+    u32 i;
+    s32 j;
+    s32 c;
+    s32 n;
+    struct SpriteFaceNode *fn;
+    struct SpriteFace *f;
+    u32 mode;
+    u32 lo;
+    struct FogRgb *fog;
+    u32 lut;
+    u32 tex;
+    s32 last;
+    struct FogRgb *fogd;
+    Gfx *g;
+    Gfx *gd;
+
+    node->frame = D_main_bss_8011A894;
+    if (node->flags & 8) {
+        D_main_bss_801163FC = &node->a;
+        D_main_bss_8011A7DC = &node->aTail;
+        D_main_bss_8011A4C4 = &node->vtx[0];
+        D_main_bss_8011A4AC = &node->col[0];
+        D_main_bss_8011A4BC = &node->e;
+        D_main_bss_8011A4B8 = &node->faces;
+        node->a = NULL;
+        node->vtx[0] = NULL;
+        node->vtx[1] = NULL;
+        node->col[0] = NULL;
+        node->col[1] = NULL;
+        node->faces = NULL;
+        node->e = NULL;
+        D_main_bss_8011D094[0] = 0x40;
+        D_main_bss_801163BC[0] = 0x40;
+        node->flags2 |= 0xC0000000;
+        node->flags |= 0x10;
+    } else {
+        node->flags2 &= ~0x40000000;
+    }
+    flags = node->flags;
+    flags |= 0x280000;
+    resetVertexCacheSlot((struct SortFaceList *)node, (f32 *)world, &opaqueA, &opaqueB, &depthA, &depthB, &minDepth,
+                         &maxDepth);
+    if (opaqueB || opaqueA) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        node->dlA = D_main_bss_8011DC58;
+        D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+        D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
+        D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)node;
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        DL_ENSURE_ROOM();
+        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        if (opaqueA) {
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            for (i = 0; i < ((struct { u32 v; } *)&D_main_bss_8011A8B8)->v; i++) {
+                fog = (struct FogRgb *)FOG_VIA_8B8;
+                if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
+                    DL_ENSURE_ROOM();
+                    gDPPipeSync(D_main_bss_8011DC58++);
+                    emitMaterialTexturedDL(fn->face->matIdx, flags, 4, &r1, &r0);
+                    lut = (i >> 1) - 1;
+                    lut = (getTextureLUTFieldAt8(lut) << 21) | ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0);
+                    do {
+                        f = fn->face;
+                        if (!(f->flags & 3)) {
+                            D_main_bss_8011DC58 = pushSpriteFaceVert(D_main_bss_8011DC58, &f->vtx, &slot);
+                            SPRITE_MODE();
+                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
+                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
+                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            }
+                            if (f->flags & 0x200) {
+                                g = D_main_bss_8011DC58;
+                                SPRITE_PACKET(g,
+                                              (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
+                                              fog, lut);
+                            } else {
+                                g = D_main_bss_8011DC58;
+                                SPRITE_PACKET(g, 0xFFFFFFFF, fog, lut);
+                            }
+                            D_main_bss_8011DC58 += 3;
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        if (opaqueB) {
+            DL_ENSURE_ROOM();
+            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            for (i = 0; i < D_main_bss_8011A8B8; i++) {
+                if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
+                    DL_ENSURE_ROOM();
+                    gDPPipeSync(D_main_bss_8011DC58++);
+                    emitMaterialTexturedDL(fn->face->matIdx, flags, 0x14, &r1, &r0);
+                    do {
+                        if (fn->face->flags & 3) {
+                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, fn->face, world);
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        node->dlA = NULL;
+    }
+    if (depthB || depthA) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        node->dlB = D_main_bss_8011DC58;
+        j = (s32)(world[3][2] * 256.0f / 512.0f);
+        if (j >= 0) {
+            lut = 0x3F;
+            if (j < 0x40) {
+                lut = j;
+            }
+        } else {
+            lut = 0;
+        }
+        n = D_main_bss_801143A0;
+        D_main_bss_801143A0 = n + 1;
+        D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut];
+        D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut] = &D_main_bss_80117C08[n];
+        D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+        D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
+        D_main_bss_80117C14[n].v = (u32)node;
+        D_main_bss_80117C18[n].v = !(opaqueB || opaqueA);
+        flags |= 0x280000;
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        DL_ENSURE_ROOM();
+        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        if (depthA) {
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            last = -1;
+            for (j = maxDepth; j >= minDepth; j--) {
+                fogd = FOG_RGB;
+                if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8B0[j];
+                    do {
+                        f = fn->face;
+                        if (!(f->flags & 3)) {
+                            i = f->matIdx;
+                            if (i != last) {
+                                DL_ENSURE_ROOM();
+                                gDPPipeSync(D_main_bss_8011DC58++);
+                                emitMaterialTexturedDLAlt(i, flags, 4, &r1);
+                                last = i;
+                            }
+                            D_main_bss_8011DC58 = pushSpriteFaceVert2(D_main_bss_8011DC58, &f->vtx);
+                            slot = D_main_bss_8011A44C.count;
+                            D_main_bss_8011A44C.count = slot + 1;
+                            lut = D_main_bss_8011A444[last].D_80128F08_index;
+                            SPRITE_MODE();
+                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
+                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
+                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            }
+                            if (f->flags & 0x200) {
+                                gd = D_main_bss_8011DC58;
+                                SPRITE_PACKET(gd,
+                                              (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
+                                              fogd,
+                                              (getTextureLUTFieldAt8(lut) << 21) |
+                                                  ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
+                            } else {
+                                gd = D_main_bss_8011DC58;
+                                SPRITE_PACKET(gd, 0xFFFFFFFF, fogd,
+                                              (getTextureLUTFieldAt8(lut) << 21) |
+                                                  ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
+                            }
+                            D_main_bss_8011DC58 += 3;
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        if (depthB) {
+            DL_ENSURE_ROOM();
+            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            last = -1;
+            for (j = maxDepth; j >= minDepth; j--) {
+                if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8B0[j];
+                    do {
+                        f = fn->face;
+                        if (f->flags & 3) {
+                            i = f->matIdx;
+                            if (i != last) {
+                                DL_ENSURE_ROOM();
+                                gDPPipeSync(D_main_bss_8011DC58++);
+                                emitMaterialTexturedDLAlt(i, flags, 0x14, &r1);
+                                last = i;
+                            }
+                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, f, world);
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        node->dlB = NULL;
+    }
+    D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+    D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+    D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A899];
+    D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A899];
+    D_main_bss_8011A4BC = &D_main_bss_8011A4A0[D_main_bss_8011A899];
+    D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
+    return 1;
+}
+
+#undef SPRITE_PACKET
+#undef SPRITE_MODE
+#undef FOG_VIA_8B8
+#undef FOG_RGB
+#endif
+
 struct SceneGraphNode {
     struct SceneGraphNode *next;  /* 0x00 */
     u8 pad04[8];
