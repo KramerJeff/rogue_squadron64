@@ -675,20 +675,373 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
     return 0xFFFF;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1EE30", loadTextureTile);
-
 extern Gfx *D_main_bss_801163D4;
 extern u8 D_main_bss_801143A8;
 extern u8 D_main_bss_8011A908;
 extern u8 D_main_80038860[];
 extern Gfx D_main_80037860[];
-Gfx *loadTextureTile(Gfx *, struct D_main_bss_80128F08 *, u8, u8, s32, u16 *, u8 **);
 
 #define CHECK_DL_SPACE(g)                   \
     if ((g) >= D_main_bss_801163D4) {       \
         gSPLine3D((g), 0, 0, 0);            \
         (g) = allocateDisplayListBuffer();  \
     }
+
+/* gDPLoadBlock with the lrs clamp written as x > max ? max : x (the gbi.h MIN compares the other way) */
+#define LOAD_BLOCK(pkt, lrs)                                                                  \
+    {                                                                                         \
+        Gfx *_g = (Gfx *)(pkt);                                                               \
+        s32 _l;                                                                               \
+        _g->words.w0 = _SHIFTL(G_LOADBLOCK, 24, 8);                                           \
+        _l = (lrs);                                                                           \
+        if (_l > G_TX_LDBLK_MAX_TXL) {                                                        \
+            _l = G_TX_LDBLK_MAX_TXL;                                                          \
+        }                                                                                     \
+        _g->words.w1 = _SHIFTL(G_TX_LOADTILE, 24, 3) | _SHIFTL(_l, 12, 12);                   \
+    }
+
+Gfx *loadTextureTile(Gfx *gfx, struct D_main_bss_80128F08 *tex, u8 lod, u8 first, u8 loadTlut, u16 *tmemp,
+                     u8 **datap) {
+    u16 w;
+    u16 tmem;
+    u8 *data;
+    u8 cms;
+    s32 masks;
+    s32 maskt;
+    s32 cmt;
+    u32 tile;
+    u16 stride;
+    u16 h;
+
+    data = *datap;
+    tmem = *tmemp;
+    if (tex->unk00 & 0x200) {
+        tile = (tex->width >> lod) - 1;
+        masks = 0;
+        while (tile != 0) {
+            tile >>= 1;
+            masks++;
+        }
+        cms = (tex->unk00 >> 7) & 1;
+    } else {
+        cms = 0;
+        masks = 0;
+    }
+    cmt = 0;
+    if (tex->unk00 & 0x100) {
+        tile = (tex->height >> lod) - 1;
+        maskt = 0;
+        while (tile != 0) {
+            tile >>= 1;
+            maskt++;
+        }
+        cmt = (tex->unk00 >> 6) & 1;
+    } else {
+        maskt = 0;
+    }
+    if (first != 0) {
+        if (tex->unk00 & 0x800) {
+            goto fmt5;
+        }
+        if (tex->unk00 & 0x400) {
+            goto fmt6;
+        }
+    }
+    switch (tex->unk00 & 0x3F) {
+        case 1:
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, D_main_bss_80128EFC[tex->unk0E]);
+                CHECK_DL_SPACE(gfx);
+                gDPTileSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, 0, 0, 0, 0x1F0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                gDPLoadTLUTCmd(gfx++, G_TX_LOADTILE, 15);
+                CHECK_DL_SPACE(gfx);
+                gDPPipeSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_RGBA16);
+            }
+            stride = ((tex->width >> lod) + 15) & ~15;
+            h = tex->height >> lod;
+            w = tex->width >> lod;
+            for (tile = first; tile < tex->unk02 + first; tile++) {
+                s32 size;
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_CI, G_IM_SIZ_16b, 1, data);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_CI, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                           G_TX_CLAMP, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                size = stride * h;
+                LOAD_BLOCK(gfx++, (size >> 2) - 1);
+                CHECK_DL_SPACE(gfx);
+                gDPPipeSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                /* the u8 casts add RTL that keeps loop.c from hoisting the cms term out of this loop only */
+                gDPSetTile(gfx++, G_IM_FMT_CI, G_IM_SIZ_4b, stride >> 4, tmem, tile, 15, (u8)cmt, (u8)maskt, lod, cms,
+                           (u8)masks, lod);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTileSize(gfx++, tile, 0, 0, (w - 1) << 2, (h - 1) << 2);
+                data += size >> 1;
+                tmem += size >> 4;
+                stride = ((stride >> 1) + 15) & ~15;
+                w >>= 1;
+                h >>= 1;
+                masks--;
+                maskt--;
+                lod++;
+            }
+            break;
+        case 5:
+        fmt5:
+            h = tex->height >> lod;
+            if (tex->unk00 & 0xC000) {
+                stride = ((tex->width >> lod) + 7) & ~7;
+                for (tile = first; tile < tex->unk02 + first; tile++) {
+                    s32 size;
+                    CHECK_DL_SPACE(gfx);
+                    gDPLoadSync(gfx++);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_IA, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                               G_TX_CLAMP, 0, 0);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTextureImage(gfx++, G_IM_FMT_IA, G_IM_SIZ_16b, 1, data);
+                    CHECK_DL_SPACE(gfx);
+                    size = stride * h;
+                    LOAD_BLOCK(gfx++, (size >> 1) - 1);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_IA, G_IM_SIZ_8b, stride >> 3, tmem, tile, 0, cmt, maskt, lod, cms,
+                               masks, lod);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                    data += size;
+                    tmem += size >> 3;
+                    stride = ((stride >> 1) + 7) & ~7;
+                    h >>= 1;
+                    masks--;
+                    maskt--;
+                    lod++;
+                }
+            } else {
+                stride = ((tex->width >> lod) + 15) & ~15;
+                for (tile = first; tile < tex->unk02 + first; tile++) {
+                    s32 size;
+                    CHECK_DL_SPACE(gfx);
+                    gDPLoadSync(gfx++);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTextureImage(gfx++, G_IM_FMT_I, G_IM_SIZ_16b, 1, data);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_I, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                               G_TX_CLAMP, 0, 0);
+                    CHECK_DL_SPACE(gfx);
+                    size = stride * h;
+                    LOAD_BLOCK(gfx++, (size >> 2) - 1);
+                    CHECK_DL_SPACE(gfx);
+                    gDPPipeSync(gfx++);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_I, G_IM_SIZ_4b, stride >> 4, tmem, tile, 0, cmt, maskt, lod, cms,
+                               masks, lod);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                    data += size >> 1;
+                    tmem += size >> 4;
+                    stride = ((stride >> 1) + 15) & ~15;
+                    h >>= 1;
+                    masks--;
+                    maskt--;
+                    lod++;
+                }
+            }
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_NONE);
+            }
+            break;
+        case 2:
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, D_main_bss_80128EFC[tex->unk0E]);
+                CHECK_DL_SPACE(gfx);
+                gDPTileSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, 0, 0, 0, 0x100, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                gDPLoadTLUTCmd(gfx++, G_TX_LOADTILE, 255);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_RGBA16);
+            }
+            stride = ((tex->width >> lod) + 7) & ~7;
+            h = tex->height >> lod;
+            for (tile = first; tile < tex->unk02 + first; tile++) {
+                s32 size;
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_CI, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                           G_TX_CLAMP, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_CI, G_IM_SIZ_16b, 1, data);
+                CHECK_DL_SPACE(gfx);
+                size = stride * h;
+                LOAD_BLOCK(gfx++, (size >> 1) - 1);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_CI, G_IM_SIZ_8b, stride >> 3, tmem, tile, 0, cmt, maskt, lod, cms,
+                           masks, lod);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                data += size;
+                tmem += size >> 3;
+                stride = ((stride >> 1) + 7) & ~7;
+                h >>= 1;
+                masks--;
+                maskt--;
+                lod++;
+            }
+            break;
+        case 6:
+        fmt6:
+            h = tex->height >> lod;
+            if (tex->unk00 & 0xC000) {
+                stride = ((tex->width >> lod) + 3) & ~3;
+                for (tile = first; tile < tex->unk02 + first; tile++) {
+                    s32 size;
+                    CHECK_DL_SPACE(gfx);
+                    gDPLoadSync(gfx++);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_IA, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                               G_TX_CLAMP, 0, 0);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTextureImage(gfx++, G_IM_FMT_IA, G_IM_SIZ_16b, 1, data);
+                    CHECK_DL_SPACE(gfx);
+                    size = stride * h;
+                    LOAD_BLOCK(gfx++, size - 1);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_IA, G_IM_SIZ_16b, stride >> 2, tmem, tile, 0, cmt, maskt, lod, cms,
+                               masks, lod);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                    data += size << 1;
+                    tmem += size >> 2;
+                    stride = ((stride >> 1) + 3) & ~3;
+                    h >>= 1;
+                    masks--;
+                    maskt--;
+                    // original game bug, kept to match: no lod++ here, so every mip level after the first
+                    // gets the first level's shift values in its SetTile
+
+                }
+            } else {
+                stride = ((tex->width >> lod) + 7) & ~7;
+                for (tile = first; tile < tex->unk02 + first; tile++) {
+                    s32 size;
+                    CHECK_DL_SPACE(gfx);
+                    gDPLoadSync(gfx++);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_I, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                               G_TX_CLAMP, 0, 0);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTextureImage(gfx++, G_IM_FMT_I, G_IM_SIZ_16b, 1, data);
+                    CHECK_DL_SPACE(gfx);
+                    size = stride * h;
+                    LOAD_BLOCK(gfx++, (size >> 1) - 1);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTile(gfx++, G_IM_FMT_I, G_IM_SIZ_8b, stride >> 3, tmem, tile, 0, cmt, maskt, lod, cms,
+                               masks, lod);
+                    CHECK_DL_SPACE(gfx);
+                    gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                    data += size;
+                    tmem += size >> 3;
+                    stride = ((stride >> 1) + 7) & ~7;
+                    h >>= 1;
+                    masks--;
+                    maskt--;
+                    lod++;
+                }
+            }
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_NONE);
+            }
+            break;
+        case 3:
+            stride = ((tex->width >> lod) + 3) & ~3;
+            h = tex->height >> lod;
+            for (tile = first; tile < tex->unk02 + first; tile++) {
+                s32 size;
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                           G_TX_CLAMP, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, data);
+                CHECK_DL_SPACE(gfx);
+                size = stride * h;
+                LOAD_BLOCK(gfx++, size - 1);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, stride >> 2, tmem, tile, 0, cmt, maskt, lod, cms,
+                           masks, lod);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                data += size << 1;
+                tmem += size >> 2;
+                stride = ((stride >> 1) + 3) & ~3;
+                h >>= 1;
+                masks--;
+                maskt--;
+                lod++;
+            }
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_NONE);
+            }
+            break;
+        case 4:
+            stride = ((tex->width >> lod) + 3) & ~3;
+            h = tex->height >> lod;
+            for (tile = first; tile < tex->unk02 + first; tile++) {
+                s32 size;
+                CHECK_DL_SPACE(gfx);
+                gDPLoadSync(gfx++);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_32b, 0, tmem, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0,
+                           G_TX_CLAMP, 0, 0);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_32b, 1, data);
+                CHECK_DL_SPACE(gfx);
+                size = stride * h;
+                LOAD_BLOCK(gfx++, size - 1);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTile(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_32b, stride >> 2, tmem, tile, 0, cmt, maskt, lod, cms,
+                           masks, lod);
+                CHECK_DL_SPACE(gfx);
+                gDPSetTileSize(gfx++, tile, 0, 0, (stride - 1) << 2, (h - 1) << 2);
+                data += size << 1;
+                tmem += size >> 2;
+                stride = ((stride >> 1) + 3) & ~3;
+                h >>= 1;
+                masks--;
+                maskt--;
+                lod++;
+            }
+            if (loadTlut) {
+                CHECK_DL_SPACE(gfx);
+                gDPSetTextureLUT(gfx++, G_TT_NONE);
+            }
+            break;
+    }
+    *tmemp = tmem;
+    *datap = data;
+    return gfx;
+}
 
 Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
     struct D_main_bss_80128F08 *tex;
