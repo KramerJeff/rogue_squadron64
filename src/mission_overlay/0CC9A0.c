@@ -729,18 +729,13 @@ extern u8 D_main_bss_80138058[];
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CC9A0", spawnAtAtFootstepDustBurst);
-#if 0
-// NON_MATCHING: score 35 - FPU regalloc/sched of the constant loads: target keeps 1.0f in f0 (loaded 4th) and 5.0f in f2; ours reuses f0 for 5.0f then 1.0f, which also reorders the li.s rodata (1.0f lands last)
 void spawnAtAtFootstepDustBurst(f32 *pos) {
     struct UnkBurstParams params;
-    f32 sx;
-    f32 sy;
+    f32 sx = 1.5f;
+    f32 sy = 2.25f;
 
     params.unk00 = 5.0f;
-    sx = 1.5f;
     params.pos = *(struct UnkVec3 *)pos;
-    params.unk64 = D_main_bss_80130C08 + 0x1C;
     params.unk10 = 0;
     params.unk14 = -2.0f;
     params.unk18 = 0;
@@ -760,16 +755,12 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.unk4C = sx;
     params.unk50 = 0;
     params.unk54 = 0.8f;
-    params.unk58 = params.unk28;
+    params.unk58 = 1.0f;
     params.unk5C = 0;
+    params.unk64 = D_main_bss_80130C08 + 0x1C;
     params.unk6C = 1;
-    if (isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) == 0) {
-        params.unk68 = D_main_bss_80139920;
-    } else {
-        params.unk68 = D_main_bss_801398C0;
-    }
+    params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? D_main_bss_80139920 : D_main_bss_801398C0;
     params.unk6D = 0x10;
-    sy = 2.25f;
     params.unk70 = (u32)(sx * 256.0f);
     params.unk72 = (u32)(sy * 256.0f);
     params.unk74 = 8;
@@ -777,7 +768,6 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.unk7C = 1;
     spawnRandomBurstNpcVariantWrapper(&params);
 }
-#endif
 
 extern char D_mission_overlay_800A6DCC[];
 f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
