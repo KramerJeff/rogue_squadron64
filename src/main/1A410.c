@@ -281,7 +281,255 @@ void postViThreadCommand(s32 arg0) {
     osSendMesg(&D_main_8011A420, (OSMesg)msg, 1);
 }
 
+extern OSViMode osViModeTable[];
+/* per-TV-type (getViModeType) indices into osViModeTable */
+extern u8 D_main_8003780C[];
+extern u8 D_main_80037810[];
+extern u8 D_main_80037814[];
+extern u8 D_main_80037818[];
+extern u8 D_main_8003781C[];
+extern u8 D_main_80037820[];
+extern u8 D_main_80037824[];
+extern u8 D_main_80037828[];
+extern u8 D_main_8003782C[];
+extern u8 D_main_80037830[];
+extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
+extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
+extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
+extern u8 D_main_bss_8011A928[0x2000]; /* VI retrace thread stack (no symbol yet, see the report) */
+extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
+extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
+extern OSMesg D_main_bss_80128D28;
+u8 getViModeType(void);
+void rs_memset(u8 *, u8, u32);
+
+/* needed to match: inlined, so the two &D_main_bss_80128D10 are not cse'd into one saved register */
+static inline void initFrameSyncQueue(void) {
+    osCreateMesgQueue(&D_main_bss_80128D10, &D_main_bss_80128D28, 1);
+    osSendMesg(&D_main_bss_80128D10, NULL, 0);
+}
+
+/* initVideoSubsystem: flagN is bit N of the callers' (advanceVideoFrame, initVideoBootWrapper) flags word */
 INCLUDE_ASM("asm/nonmatchings/main/1A410", initVideoSubsystem);
+
+#if 0
+// NON_MATCHING: score 6 - code identical, only relocations differ: needs the reloc_addrs lines and the D_main_bss_8011A928 symbol listed in the report; when enabling, also delete INCLUDE_RODATA D_main_80000808 and add the .word 0x22257322 rodata asm block at the end of the file
+void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 flag2, u8 ditherFilter, u8 divot,
+                        u8 gamma, u8 interlace, u8 flag7, u8 flag8, u8 is32bit, u32 *fbs, u8 minRetraces,
+                        u8 noThreads) {
+    OSViMode modes[4];
+    u32 fb;
+    s32 shift;
+    f32 yScaleMul;
+    f32 scale;
+    u16 bot;
+    u16 i;
+    u16 *vs; /* vStart as two halves: [0] first line, [1] last line */
+    OSViMode *mode;
+
+    D_main_bss_80128E98.state[0] = 0;
+    D_main_bss_80128E98.state[1] = 0;
+    D_main_bss_80128E98.state[2] = 0;
+    D_main_bss_80128E98.fb[0] = fbs[0];
+    D_main_bss_80128E98.fb[1] = flag7 ? fbs[0] : fbs[1];
+    D_main_bss_80128E98.fb[2] = fbs[2];
+    if (D_main_bss_80128E98.fb[2] != 0) {
+        D_main_bss_80128E98.count = 3;
+    } else {
+        D_main_bss_80128E98.count = 2;
+    }
+    D_main_bss_80128E98.minRetraces = minRetraces;
+    D_main_bss_80128E98.lastShownTime = -1;
+    initFrameSyncQueue();
+    if (!noThreads) {
+        clearFourWordTable();
+        osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
+                       D_main_bss_8011A928 + sizeof(D_main_bss_8011A928), 0x75);
+        osStartThread(&D_main_bss_8011CD28);
+        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, D_main_bss_8011D498,
+                       0x7A);
+        osStartThread(&D_main_bss_8011DA98);
+        osCreateThread(&D_main_bss_8011CED8, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,
+                       D_main_bss_8011C928 + sizeof(D_main_bss_8011C928), 0x7A);
+        osStartThread(&D_main_bss_8011CED8);
+    }
+    fb = bufferArbiterAllocSlot(0);
+    /* needed to match: the size written out in each arm (no shared variable) */
+    if (bpp < 24) {
+        rs_memset((u8 *)fb, 0, width * height * 2);
+        osWritebackDCache((void *)fb, width * height * 2);
+    } else {
+        rs_memset((u8 *)fb, 0, width * height * 4);
+        osWritebackDCache((void *)fb, width * height * 4);
+    }
+    bufferArbiterMarkSlotReady();
+    bufferArbiterProducerMark();
+    if (getViModeType() == 1) {
+        yScaleMul = 0.84f;
+        scale = 1.1904762f;
+        shift = 0x17;
+        bot = bottom;
+        if (bottom != 0) {
+            bot = bottom + 2;
+        }
+    } else {
+        shift = 0;
+        yScaleMul = 1.0f;
+        bot = bottom;
+        scale = 1.0f;
+    }
+    if (is32bit) {
+        if (interlace) {
+            modes[1] = osViModeTable[D_main_80037830[getViModeType()]];
+            modes[3] = osViModeTable[D_main_8003782C[getViModeType()]];
+            modes[0] = modes[1];
+            modes[2] = modes[3];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[0].origin = width * 4;
+                modes[i].fldRegs[1].origin = width * 8;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[0].yScale &= 0xFFFF0000;
+                modes[i].fldRegs[1].yScale &= 0xFFFF0000;
+                if (flag7) {
+                    modes[i].comRegs.width = width * 2;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                } else {
+                    modes[i].comRegs.width = width;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                }
+            }
+        } else {
+            modes[1] = osViModeTable[D_main_80037818[getViModeType()]];
+            modes[3] = modes[1];
+            modes[0] = osViModeTable[D_main_80037814[getViModeType()]];
+            modes[2] = modes[0];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                /* needed to match: the chained ternary store (each arm stores, then the field is reloaded) */
+                modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 4 : 0;
+                modes[i].comRegs.width = width;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[1].yScale = modes[i].fldRegs[0].yScale =
+                    (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - (top + bottom))));
+            }
+            if (width > 320) {
+                modes[0].comRegs.ctrl &= ~0x100;
+                modes[2].comRegs.ctrl &= ~0x100;
+            }
+        }
+    } else {
+        if (interlace) {
+            modes[1] = osViModeTable[D_main_80037828[getViModeType()]];
+            modes[0] = osViModeTable[D_main_80037824[getViModeType()]];
+            modes[3] = osViModeTable[D_main_80037820[getViModeType()]];
+            modes[2] = osViModeTable[D_main_8003781C[getViModeType()]];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[0].origin = width * 2;
+                modes[i].fldRegs[1].origin = width * 4;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[0].yScale &= 0xFFFF0000;
+                modes[i].fldRegs[1].yScale &= 0xFFFF0000;
+                if (flag7) {
+                    modes[i].comRegs.width = width * 2;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                } else {
+                    modes[i].comRegs.width = width;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                }
+            }
+        } else {
+            modes[1] = osViModeTable[D_main_80037810[getViModeType()]];
+            modes[3] = modes[1];
+            modes[0] = osViModeTable[D_main_8003780C[getViModeType()]];
+            modes[2] = modes[0];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 2 : 0;
+                modes[i].comRegs.width = width;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[1].yScale = modes[i].fldRegs[0].yScale =
+                    (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - (top + bottom))));
+            }
+            if (width > 320) {
+                modes[0].comRegs.ctrl &= ~0x100;
+                modes[2].comRegs.ctrl &= ~0x100;
+            }
+        }
+    }
+    waitOnVideoQueue();
+    for (i = 0; i < 4; i++) {
+        D_main_bss_80128D50[i] = modes[i];
+    }
+    /* same choice as swapBufferWithViMode, with flag2/flag7/flag8 in place of D_main_bss_8011A860[2]/[4]/[5] */
+    if (!flag8 || flag7) {
+        mode = &D_main_bss_80128D50[0];
+        if (!flag2) {
+            mode++;
+        }
+    } else {
+        mode = &D_main_bss_80128D50[3];
+        if (flag2) {
+            mode--;
+        }
+    }
+    osViSetMode(mode);
+    if (!is32bit) {
+        osViSetSpecialFeatures(ditherFilter ? OS_VI_DITHER_FILTER_ON : OS_VI_DITHER_FILTER_OFF);
+    }
+    osViSetSpecialFeatures(divot ? OS_VI_DIVOT_ON : OS_VI_DIVOT_OFF);
+    osViSetSpecialFeatures(gamma ? OS_VI_GAMMA_ON : OS_VI_GAMMA_OFF);
+}
+#endif
 
 s32 requestViFeatureChange(s32 arg0) {
     D_main_bss_80128E90 = arg0;
