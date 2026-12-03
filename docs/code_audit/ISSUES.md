@@ -77,6 +77,7 @@ still a draft (score 99).
 | `heavyAttachedAudioEmitterNpcHandler` | `src/main/7B470.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
 | `computeNamedAttachPointTransform` | `src/main/56F50.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
 | `loadTextureTile` | `src/main/1EE30.c` | - | Matched directly with the bug kept (2026-12-03). Format 6 with flag 0xC000 (IA16): the mip-level loop never does `lod++`, so every level after the first gets the first level's shift values in its `SetTile`. Every other format increments it. Reach depends on whether any multi-level HMT texture uses that format; asset data not checked. |
+| `menuControllerInput` | `src/menu_overlay/11B970.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetMenuSelectionGlobalState` returns nothing, but its `v0` is read as the elite state (two sites). `playerVwingMainUpdate` is called with an extra argument, so its `f32` parameter is always 1.0f. |
 | `getSpeechPlaybackElapsedTime` | `src/main/67690.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
 
 ## 5. Needs investigation
