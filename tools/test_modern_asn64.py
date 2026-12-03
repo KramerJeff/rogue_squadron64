@@ -94,6 +94,10 @@ class DelaySlotReorderTest(unittest.TestCase):
         output = instructions(preprocess("\t.set\tnoreorder\n\tsqrt.s\t$f0,$f0\n\tj\t$31\n\tnop\n"))
         self.assertEqual(output, ["sqrt.s $f0,$f0", "j $31", "nop"])
 
+    def test_delay_slot_mul_s_after_mul_s_gets_mulmul_nop(self):
+        output = instructions(preprocess("\t.set\tnoreorder\n\tmul.s\t$f0,$f0,$f0\n\tj\tL\n\tmul.s\t$f2,$f6,$f6\n"))
+        self.assertEqual(output, ["mul.s $f0,$f0,$f0", "nop", "mul.s $f2,$f6,$f6", "j L", "nop"])
+
     def test_jr_counts_as_a_branch(self):
         output = instructions(preprocess("\t.set\tnoreorder\n\tjr\t$2\n\tmultu\t$3,$4\n"))
         self.assertEqual(output, ["multu $3,$4", "jr $2", "nop"])

@@ -5,6 +5,9 @@
 #include "main/01720.h"
 #include "main/02420.h"
 #include "main/3F160.h"
+#include "main/192E0.h"
+#include "main/1D000.h"
+#include "main/5A750.h"
 
 s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
@@ -411,7 +414,185 @@ void destroyNpcSlotChain(u16 arg0) {
     }
 }
 
+/* Transform matrix (unk08) of the NPC in slot idx, NULL if the slot is empty. A macro: as a static inline the
+   result lands in a1 and is copied to s1 (score 39). */
+#define PARENT_MTX(par, idx) { struct D_80130BB8_type *n_ = gNpcSlotList[idx].unk00; par = NULL; if (n_ != NULL) par = (void *)n_->unk08; }
+
+/* Per-NPC data block of an NPC spawned by spawnChildNpcWithTransform (self->unk04). */
+struct ChildNpcData {
+    Mat4x3 mtx;        /* 0x00 rows: position, then three axes (0x24 = last row) */
+    Mat4x3 localMtx;   /* 0x30 transform relative to the parent */
+    Vec3f offset;      /* 0x60 */
+    u16 parentSlot;    /* 0x6C */
+    u16 linkSlot;      /* 0x6E */
+    s32 attachModel;   /* 0x70 */
+    s16 attachIndex;   /* 0x74 */
+    s16 type;          /* 0x76 */
+    u16 flags;         /* 0x78 */
+};
+
+/* View of struct InheritedSpawnMsg as the handler reads it (halfword reads of unk10). On message 1 the handler
+   copies model and attach for every type; spawnInheritedNpcVariantA and B never set them (original game bug,
+   reproduced and documented at those callers). */
+struct ChildSpawnMsgView {
+    u16 type;        /* 0x00 */
+    u16 parentSlot;  /* 0x02 */
+    u8 *mtx;         /* 0x04 */
+    Vec3f *offset;   /* 0x08 */
+    s32 model;       /* 0x0C */
+    u16 unk10;       /* 0x10 */
+    u16 attach;      /* 0x12 */
+    u16 flags;       /* 0x14 */
+};
+
+typedef struct { f32 x, y, z; } ChildVec3;
+
+/* Same body as getNextSlotNpcTypeId. */
+static inline u16 nextSlotNpcTypeIdInline(u16 arg0) {
+    if ((arg0 == 0xFFFF) || (gNpcSlotList[arg0].next_idx == 0xFFFF)) {
+        return 0xFFFF;
+    } else {
+        return gNpcSlotList[gNpcSlotList[arg0].next_idx].unk00->unk16;
+    }
+}
+
+extern u16 D_main_bss_8013959E[]; /* accessed as an array: in_struct, so the load stays after the stores */
+
 INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
+
+#if 0
+// NON_MATCHING: score 54 - matches only with a no-op `if ((s32)self == 2) a = arg2; else a = arg2;` (owner rejected, 2026-12-03); without it cse merges a into arg2 and the s0/s4/s5 assignment differs
+s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
+    struct ChildNpcData *buf;
+    s32 msg;
+    u16 slot;
+    f32 (*par)[3];
+    Mat4x3 sp20;
+    Mat4x3 sp50;
+    Vec3f sp80;
+    Mat4x3 sp90;
+    Mat4x3 spC0;
+    Mat4x3 spF0;
+    s32 sp120;
+    f32 zero;
+    f32 one;
+    struct ChildSpawnMsgView *a;
+
+    msg = arg1;
+    buf = (struct ChildNpcData *)self->unk04;
+    switch (msg) {
+    case 1: {
+        a = arg2;
+        if (a->mtx != NULL) {
+            zmemcpy((u8 *)buf, a->mtx, 0x30);
+        }
+        zero = 0.0f;
+        buf->mtx[3][2] = zero;
+        buf->mtx[3][1] = zero;
+        buf->mtx[3][0] = zero;
+        self->unk08 = (void *)buf;
+        self->unk0C = 0;
+        popNpcSlotFromTail(D_main_bss_8013959E[0], self);
+        buf->flags = a->flags;
+        buf->type = a->type;
+        buf->attachModel = a->model;
+        buf->attachIndex = a->attach;
+        buf->parentSlot = a->parentSlot;
+        switch (buf->type) {
+        case 0:
+            PARENT_MTX(par, a->parentSlot);
+            one = 1.0f;
+            mat34CrossRowsAndCopyPos(sp20, par, one);
+            sp20[3][2] = zero;
+            sp20[3][1] = zero;
+            sp20[3][0] = zero;
+            mat3x3InverseInto(sp50, sp20);
+            sp80[0] = buf->mtx[0][0] - par[0][0];
+            sp80[1] = buf->mtx[0][1] - par[0][1];
+            sp80[2] = buf->mtx[0][2] - par[0][2];
+            transformVec3ByMat34(sp50, sp80, sp90[0]);
+            transformVec3ByMat34(sp50, buf->mtx[1], sp90[1]);
+            transformVec3ByMat34(sp50, buf->mtx[2], sp90[2]);
+            mat34CrossRowsAndCopyPos(buf->localMtx, sp90, one);
+            break;
+        case 1:
+            if (buf->flags & 1) {
+                *(ChildVec3 *)buf->offset = *(ChildVec3 *)a->offset;
+            }
+            break;
+        case 2:
+            PARENT_MTX(par, a->parentSlot);
+            zmemcpy((u8 *)buf, (u8 *)par, 0x30);
+            *(ChildVec3 *)buf->offset = *(ChildVec3 *)((struct ChildSpawnMsgView *)arg2)->offset; /* arg2, not a: s5 */
+            break;
+        }
+        slot = 0xFFFF;
+        {
+            u16 idx = buf->parentSlot;
+            if (idx != 0xFFFF) {
+                if (gNpcSlotList[idx].unk00 != NULL) {
+                    slot = allocateNpcSlot(NULL);
+                    if (slot != 0xFFFF) {
+                        popNpcSlotFromTail(slot, gNpcSlotList[idx].unk00);
+                    }
+                }
+            }
+        }
+        buf->linkSlot = slot;
+        return 1;
+    }
+    case 2:
+        if (buf->linkSlot != 0xFFFF) {
+            destroyNpcSlotChain(buf->linkSlot);
+        }
+        return 1;
+    case 3:
+        break;
+    default:
+        return 1;
+    }
+    {
+        u16 pid = buf->linkSlot;
+        if (pid != 0xFFFF) {
+            pid = nextSlotNpcTypeIdInline(pid); /* the inline puts the entry address in v1, as in the target */
+            if (pid == buf->parentSlot) {
+                switch (buf->type) {
+                case 0:
+                    PARENT_MTX(par, pid);
+                    mat34CrossRowsAndCopyPos(spC0, par, 1.0f);
+                    mat3x4Multiply(spC0, buf->localMtx, spF0);
+                    extractOrthonormalFrameFromStruct(buf->mtx, spF0);
+                tail:
+                    *(ChildVec3 *)buf->mtx[3] = *(ChildVec3 *)par[3];
+                    return 1;
+                case 1:
+                    sp120 = buf->attachIndex;
+                    computeNamedAttachPointTransform((void *)buf->attachModel, 0, 0, &sp120, buf, 0, 0);
+                    if (buf->flags & 1) {
+                        buf->mtx[0][0] = buf->mtx[0][0] + buf->mtx[1][0] * buf->offset[0];
+                        buf->mtx[0][1] = buf->mtx[0][1] + buf->mtx[1][1] * buf->offset[1];
+                        buf->mtx[0][2] = buf->mtx[0][2] + buf->mtx[1][2] * buf->offset[2];
+                    }
+                    PARENT_MTX(par, buf->parentSlot);
+                    break;
+                case 2:
+                    PARENT_MTX(par, pid);
+                    mat34CrossRowsAndCopyPos(spC0, par, 1.0f);
+                    transformVec3ByMat34(spC0, buf->offset, buf->mtx[0]);
+                    *(ChildVec3 *)buf->mtx[1] = *(ChildVec3 *)par[1];
+                    *(ChildVec3 *)buf->mtx[2] = *(ChildVec3 *)par[2];
+                    break;
+                default:
+                    return 1;
+                }
+                goto tail;
+            }
+        }
+    }
+    destroyNpcSlotByIndex(self->unk16);
+    return 1;
+}
+#endif
 
 /* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
  * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */

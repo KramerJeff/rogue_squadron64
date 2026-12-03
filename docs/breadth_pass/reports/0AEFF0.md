@@ -255,3 +255,22 @@ Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlaye
 fake_func), OBJECT MATCH.
 
 **Orchestrator (2026-11-30):** the two `D_main_bss_80130B50` lines went into `reloc_addrs.txt`; after the re-split the draft matched unchanged and `updatePlayerCraftPhysics` (1733) MATCHES.
+
+## Depth pass (giants wave 14): tickCutsceneObject
+
+### tickCutsceneObject (810): MATCH
+The score-4 draft matched with one change: `a = 0.4f; b = 0.7f;` go **after** the
+`h = wrapAngleToCyclicRange(...) - arg0->posY;` call, not before it. Found from the `.sched` dump (cpp, then
+`cc1n64 -dsLtjflgcSR`), not by trial:
+- `a` and `b` are live across later calls (`REG_N_CALLS_CROSSED > 0`), so sched1 adds no dependence that ties
+  them to their side of the `wrapAngleToCyclicRange` call. Scheduling backwards from the block end, both constant
+  loads are ready from the first cycle and are placed just before the call only because higher-priority insns win
+  every cycle until then.
+- Once there, they compete with the `$f12`/`$f14` argument loads: all have priority 1 and the same potential hazard,
+  so the first insn in the luid-sorted ready list wins (highest luid first, because the scheduler works backwards).
+  With the assignments written before the call, their luids are lower than the argument loads and they come out
+  first in the final code. Written after the call, their luids are higher and they come out after the argument
+  loads, in the target's order. sched2 keeps sched1's order.
+- No permuter run.
+
+Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing needed outside this file.

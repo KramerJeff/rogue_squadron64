@@ -81,7 +81,7 @@ struct SkyWalker {
     f32 unk10;                        /* 0x010 */
     f32 unk14;                        /* 0x014 */
     u8 *mesh;                         /* 0x018 */
-    struct TrailSegment segments[16]; /* 0x01C */
+    struct meshdef1 segments[16];     /* 0x01C, two rings of 8 trail segments */
     struct facegroup groups[16];      /* 0x5DC */
     struct HorizonFace hfaces[30];    /* 0x6DC */
     struct vertex hverts[30][4];      /* 0xB14 */
@@ -409,12 +409,11 @@ extern struct rgba D_main_bss_80136E18;
 #define FACE_INDICES(f) ((u16 *)((u8 *)(f) + (((f)->stuffed_data & 0xFC0000) >> 16)))
 #define FACE_SIZE(f) (((f)->stuffed_data & 0x3F000000) >> 22)
 #define ABS(x) ((x) < 0 ? -(x) : (x))
-#define HSEG(i) (*(struct meshdef1 *)&walker->segments[i])
 
 INCLUDE_ASM("asm/nonmatchings/main/5AD20", loadSkyHorizonHob);
 
 #if 0
-// NON_MATCHING: score 343 - structure complete (540/541 insns); register pressure differs: target spills the quad counter (sp94) and keeps the bufs base, seg giv and wall height in s regs, ours spills those instead
+// NON_MATCHING: score 132 - regalloc/scheduling near-miss: i=0 CSEd from offset, beql vs beq on nquads<30 and level-10 tests, sllv giv init, one extra spill
 void loadSkyHorizonHob(struct SkyWalker *walker) {
     u16 *bufs[16];
     u16 counts[16];
@@ -426,13 +425,10 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
     u32 colorB;
     s32 maxY;
     s32 maxX;
-    s16 height;
     s32 nquads;
-    s32 q;
     struct facegroup *fg;
     struct vertex *verts;
     struct face *f;
-    struct face *dst;
     u16 *idx;
     struct HorizonFace *hf;
     struct vertex *hv;
@@ -496,41 +492,44 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
         }
     }
     copy = rs_malloc((u16)offset, 0);
-    q = 0;
+    nquads = 0;
     zmemcpy(copy, (u8 *)fg->face_offset, (u16)offset);
-    height = getLevelConfigHalfword();
-    dst = fg->face_offset;
+    maxX = ((s32 (*)(void))getLevelConfigHalfword)(); /* the target uses the result unextended: the original saw an int return */
+    /* f now walks the destination faces, and is reused for the source face of each horizon quad */
+    f = fg->face_offset;
     for (i = 0; i < 16; i++) {
-        zmemcpy((u8 *)&HSEG(i), (u8 *)obj->meshdef0->inner.meshdef1_pointer, sizeof(struct meshdef1));
-        HSEG(i).next_meshdef1_pointer = NULL;
-        HSEG(i).prev_meshdef1_pointer = NULL;
+        zmemcpy((u8 *)&walker->segments[i], (u8 *)obj->meshdef0->inner.meshdef1_pointer, sizeof(struct meshdef1));
+        walker->segments[i].next_meshdef1_pointer = NULL;
+        walker->segments[i].prev_meshdef1_pointer = NULL;
         if (i < 8) {
-            HSEG(i).unk0C = colorA;
+            walker->segments[i].unk0C = colorA;
         } else {
-            HSEG(i).unk0C = colorB;
+            walker->segments[i].unk0C = colorB;
         }
-        HSEG(i).facegroup_pointer = &walker->groups[i];
-        HSEG(i).some_float = 1.0f;
-        clearStructPair2C30(&HSEG(i));
+        walker->segments[i].facegroup_pointer = &walker->groups[i];
+        walker->segments[i].some_float = 1.0f;
+        clearStructPair2C30(&walker->segments[i]);
         walker->groups[i].next_facegroup = NULL;
         walker->groups[i].prev_facegroup = NULL;
-        walker->groups[i].face_offset = dst;
+        walker->groups[i].face_offset = f;
         walker->groups[i].face_count = counts[i];
         if (i < 8) {
             for (j = 0; j < counts[i]; j++) {
-                f = (struct face *)(copy + bufs[i][j]);
-                zmemcpy((u8 *)dst, (u8 *)f, FACE_SIZE(f));
-                dst = (struct face *)((u8 *)dst + FACE_SIZE(dst));
+                struct face *src = (struct face *)(copy + bufs[i][j]);
+
+                zmemcpy((u8 *)f, (u8 *)src, FACE_SIZE(src));
+                f = (struct face *)((u8 *)f + FACE_SIZE(f));
             }
         } else if (gCurrentLevel != 10) {
-            walker->groups[i].face_offset = (struct face *)&walker->hfaces[q];
+            walker->groups[i].face_offset = (struct face *)&walker->hfaces[nquads];
             walker->groups[i].face_count = counts[i];
-            hv = walker->hverts[q];
-            HSEG(i).vertex_pointers[0] = hv;
+            hv = walker->hverts[nquads];
+            walker->segments[i].vertex_pointers[0] = hv;
             for (j = 0; j < counts[i]; j++) {
                 f = (struct face *)(copy + bufs[i][j]);
                 idx = FACE_INDICES(f);
-                hf = &walker->hfaces[q];
+                f = (struct face *)&walker->hfaces[nquads];
+                hf = (struct HorizonFace *)f;
                 hf->flags = 0x18;
                 hf->flags |= 0x80;
                 hf->material = 0;
@@ -549,19 +548,19 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
                         hv[0] = hv[3];
                         hv[2] = verts[idx[k + 1]];
                         hv[1] = hv[2];
-                        hv[2].y += height;
-                        hv[3].y += height;
+                        hv[2].y += maxX;
+                        hv[3].y += maxX;
                         break;
                     }
                 }
-                q++;
+                nquads++;
                 hv += 4;
             }
-            HSEG(i).vertex_counts[0] = j * 4;
+            walker->segments[i].vertex_counts[0] = j * 4;
         } else {
             walker->groups[i].face_count = 0;
-            walker->groups[i].face_offset = (struct face *)&walker->hfaces[q];
-            HSEG(i).vertex_pointers[0] = walker->hverts[q];
+            walker->groups[i].face_offset = (struct face *)&walker->hfaces[nquads];
+            walker->segments[i].vertex_pointers[0] = walker->hverts[nquads];
         }
     }
     rs_free(copy);
@@ -639,10 +638,6 @@ struct SkyDrawCtx {
 
 f32 cosf(f32);
 
-INCLUDE_ASM("asm/nonmatchings/main/5AD20", setupWalkerSpriteTileQuad);
-
-#if 0
-// NON_MATCHING: score 2 - the y + 1 temp in the last branch lands in a3 instead of v1 (the "(a = y + 1)" is only there to raise a's allocation priority; without it a and x trade a3/t0, score 52); the mp matrix-pointer temp (from the permuter) fixed the early li s8,2
 void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker, f32 *view) {
     f32 dir[3];
     f32 tmp[3];
@@ -692,7 +687,7 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
     f1 = ctx->cam->fov * 0.008726646f;
     f2 = cosf(f1) / sinf(f1);
     for (i = 0; i < 3; i++) {
-        mp = (f32 (*)[3])m;
+        mp = (f32 (*)[3])m; /* needed to match: without it the hoisted li s8,2 moves one slot */
         if (i != 0) {
             angle = 0.0f;
             if (i == 2) {
@@ -753,9 +748,10 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
             r[0].x0 = x;
             r[0].x1 = ctx->cam->width - 1;
             r[0].y0 = (b < y) ? b : y;
+            /* store order (x0, x1, y0, y1 per rect) sets x's live length in sched1, which decides a3/t0 for a and x */
             r[0].y1 = bottom - 1;
-            r[1].x1 = x - 1;
             r[1].x0 = 0;
+            r[1].x1 = x - 1;
             r[1].y0 = (a < y) ? a : y;
             r[1].y1 = bottom - 1;
         } else {
@@ -791,9 +787,9 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
             if (y < b) {
                 d = b;
             }
-            r[1].x1 = x - 1;
             r[0].y1 = d;
             r[1].x0 = 0;
+            r[1].x1 = x - 1;
             r[1].y0 = top;
             c = y;
             if (c < a) {
@@ -867,13 +863,12 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
             r[0].y1 = y;
             r[1].x0 = (xb < x) ? xb : x;
             r[1].x1 = ctx->cam->width - 1;
-            r[1].y0 = (a = y + 1);
+            r[1].y0 = y + 1;
         }
         r[1].y1 = ctx->cam->height - 1;
     }
     ctx->clip->count += 2;
 }
-#endif
 
 
 /* light->dir is read through a u8 cast (and bodyMesh[0] stored through one below) so that these accesses are not
@@ -1010,7 +1005,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         if (walker->mesh != NULL) {
             walker->scale = 18.0f;
             for (i = 0; i < 16; i++) {
-                walker->segments[i].unk1C = *(f32 *)(*ctx + 0x28) - 0.2f;
+                walker->segments[i].some_float = *(f32 *)(*ctx + 0x28) - 0.2f;
             }
             v[0] = view[0];
             v[1] = view[1] / walker->pitchDivisor + walker->horizonY;

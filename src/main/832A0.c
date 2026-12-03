@@ -427,10 +427,6 @@ struct UnkAnimKeyFull {
     s16 (*piv)[3];
 };
 
-extern const f32 D_main_8003DB24;
-extern const f32 D_main_8003DB28;
-extern f32 D_main_8003DB2C;
-
 // TODO: D_main_8003DB18 is only used by C code in this file, through an extern.
 // It should become a literal or const there; until then its bytes are emitted here.
 __asm__(".section .rodata\n"
@@ -458,107 +454,124 @@ __asm__(".section .rodata\n"
         ".word 0x3B800000\n"
         ".section .text\n");
 
-INCLUDE_ASM("asm/nonmatchings/main/832A0", parseModelAnimType2Entry);
-
-#if 0
-// NON_MATCHING: score 99 - same length; float regalloc (DB24 const should be in fa1 not callee-saved, px/py/pz order) and inner-loop prologue scheduling
 void parseModelAnimType2Entry(u32 slot) {
-    Mat4x3 m;
-    Vec4f qr;
-    Vec4f qa;
-    Vec4f qb;
     u32 i;
     u32 j;
     struct UnkAnimKeyFull *key;
     f32 *out;
     s32 k0;
+    struct UnkAnimKeyState *state;
     s32 k1;
     f32 t;
     f32 u;
     f32 px, py, pz;
     f32 sx, sy, sz;
     f32 vx, vy, vz;
-    f32 a, b, c;
-    struct UnkAnimKeyState *state;
+    Mat4x3 m;
+    Vec4f qr;
+    Vec4f qa;
+    Vec4f qb;
 
-    if (isAnimSlotActive(slot)) {
-        for (i = 0; i < D_main_bss_8013A998[slot - 1].unk0->count; i++) {
-            if (D_main_bss_8013A99C[slot - 1].entries[i].unk8 == 1) {
-                for (j = 0; j < D_main_bss_8013A998[slot - 1].unk0->tracks[i].unkE; j++) {
-                    key = &((struct UnkAnimKeyFull *)D_main_bss_8013A998[slot - 1].unk0->tracks[i].keys)[j];
-                    state = &D_main_bss_8013A99C[slot - 1].entries[i].unkC[j];
-                    t = state->unk4;
-                    k0 = state->unk0;
-                    u = D_main_8003DB2C - t;
-                    out = ((f32 **)gActiveModelAnimSlots[slot - 1].unk00)[j];
-                    k1 = k0 + (k0 != key->count - 1);
-
-                    if (key->flags & 1) {
-                        px = (u * key->pos[k0][0] + t * key->pos[k1][0]) * D_main_8003DB24;
-                        py = (u * key->pos[k0][1] + t * key->pos[k1][1]) * D_main_8003DB24;
-                        pz = (u * key->pos[k0][2] + t * key->pos[k1][2]) * D_main_8003DB24;
-                    } else {
-                        px = key->pos[0][0] * D_main_8003DB24;
-                        py = key->pos[0][1] * D_main_8003DB24;
-                        pz = key->pos[0][2] * D_main_8003DB24;
-                    }
-
-                    if (key->flags & 2) {
-                        sx = (u * key->scl[k0][0] + t * key->scl[k1][0]) * D_main_8003DB28;
-                        sy = (u * key->scl[k0][1] + t * key->scl[k1][1]) * D_main_8003DB28;
-                        sz = (u * key->scl[k0][2] + t * key->scl[k1][2]) * D_main_8003DB28;
-                    } else {
-                        sx = key->scl[0][0] * D_main_8003DB28;
-                        sy = key->scl[0][1] * D_main_8003DB28;
-                        sz = key->scl[0][2] * D_main_8003DB28;
-                    }
-
-                    if (key->flags & 4) {
-                        qa[1] = key->rot[k0][0] * D_main_8003DB28;
-                        qa[2] = key->rot[k0][1] * D_main_8003DB28;
-                        qa[3] = key->rot[k0][2] * D_main_8003DB28;
-                        qa[0] = key->rot[k0][3] * D_main_8003DB28;
-                        qb[1] = key->rot[k1][0] * D_main_8003DB28;
-                        qb[2] = key->rot[k1][1] * D_main_8003DB28;
-                        qb[3] = key->rot[k1][2] * D_main_8003DB28;
-                        qb[0] = key->rot[k1][3] * D_main_8003DB28;
-                        slerpQuaternions(qa, qb, t, qr);
-                        quatToRotationMatrix(qr, m);
-                    } else {
-                        qa[1] = key->rot[0][0] * D_main_8003DB28;
-                        qa[2] = key->rot[0][1] * D_main_8003DB28;
-                        qa[3] = key->rot[0][2] * D_main_8003DB28;
-                        qa[0] = key->rot[0][3] * D_main_8003DB28;
-                        quatToRotationMatrix(qa, m);
-                    }
-
-                    if (key->flags & 8) {
-                        vx = (u * key->piv[k0][0] + t * key->piv[k1][0]) * D_main_8003DB24;
-                        vy = (u * key->piv[k0][1] + t * key->piv[k1][1]) * D_main_8003DB24;
-                        vz = (u * key->piv[k0][2] + t * key->piv[k1][2]) * D_main_8003DB24;
-                    } else {
-                        vx = key->piv[0][0] * D_main_8003DB24;
-                        vy = key->piv[0][1] * D_main_8003DB24;
-                        vz = key->piv[0][2] * D_main_8003DB24;
-                    }
-
-                    out[0] = a = m[0][0] * sx;
-                    out[1] = b = m[0][1] * sy;
-                    out[2] = c = m[0][2] * sz;
-                    out[9] = px + vx - px * a - py * b - pz * c;
-                    out[3] = a = m[1][0] * sx;
-                    out[4] = b = m[1][1] * sy;
-                    out[5] = c = m[1][2] * sz;
-                    out[10] = py + vy - px * a - py * b - pz * c;
-                    out[6] = a = m[2][0] * sx;
-                    out[7] = b = m[2][1] * sy;
-                    out[8] = c = m[2][2] * sz;
-                    out[11] = pz + vz - px * a - py * b - pz * c;
-                }
+    if (!isAnimSlotActive(slot)) {
+        return;
+    }
+    for (i = 0; i < D_main_bss_8013A998[slot - 1].unk0->count; i++) {
+        if (D_main_bss_8013A99C[slot - 1].entries[i].unk8 != 1) {
+            continue;
+        }
+        for (j = 0; j < D_main_bss_8013A998[slot - 1].unk0->tracks[i].unkE; j++) {
+            // needed to match: this statement order (key, state, out, k0, k1, t, u) decides sched1 and so the a2/v0 choice
+            key = &((struct UnkAnimKeyFull *)D_main_bss_8013A998[slot - 1].unk0->tracks[i].keys)[j];
+            state = &D_main_bss_8013A99C[slot - 1].entries[i].unkC[j];
+            out = ((f32 **)gActiveModelAnimSlots[slot - 1].unk00)[j];
+            k0 = state->unk0;
+            k1 = k0 + (k0 != key->count - 1);
+            t = state->unk4;
+            u = 1.0f - t;
+            if (key->flags & 1) {
+                px = (u * key->pos[k0][0] + t * key->pos[k1][0]) * 0.00390625f;
+                py = (u * key->pos[k0][1] + t * key->pos[k1][1]) * 0.00390625f;
+                pz = (u * key->pos[k0][2] + t * key->pos[k1][2]) * 0.00390625f;
+            } else {
+                px = key->pos[0][0] * 0.00390625f;
+                py = key->pos[0][1] * 0.00390625f;
+                pz = key->pos[0][2] * 0.00390625f;
+            }
+            if (key->flags & 2) {
+                sx = (u * key->scl[k0][0] + t * key->scl[k1][0]) * 0.000244140625f;
+                sy = (u * key->scl[k0][1] + t * key->scl[k1][1]) * 0.000244140625f;
+                sz = (u * key->scl[k0][2] + t * key->scl[k1][2]) * 0.000244140625f;
+            } else {
+                sx = key->scl[0][0] * 0.000244140625f;
+                sy = key->scl[0][1] * 0.000244140625f;
+                sz = key->scl[0][2] * 0.000244140625f;
+            }
+            if (key->flags & 4) {
+                qa[1] = key->rot[k0][0] * 0.000244140625f;
+                qa[2] = key->rot[k0][1] * 0.000244140625f;
+                qa[3] = key->rot[k0][2] * 0.000244140625f;
+                qa[0] = key->rot[k0][3] * 0.000244140625f;
+                qb[1] = key->rot[k1][0] * 0.000244140625f;
+                qb[2] = key->rot[k1][1] * 0.000244140625f;
+                qb[3] = key->rot[k1][2] * 0.000244140625f;
+                qb[0] = key->rot[k1][3] * 0.000244140625f;
+                slerpQuaternions(qa, qb, t, qr);
+                quatToRotationMatrix(qr, m);
+            } else {
+                qa[1] = key->rot[0][0] * 0.000244140625f;
+                qa[2] = key->rot[0][1] * 0.000244140625f;
+                qa[3] = key->rot[0][2] * 0.000244140625f;
+                qa[0] = key->rot[0][3] * 0.000244140625f;
+                quatToRotationMatrix(qa, m);
+            }
+            if (key->flags & 8) {
+                vx = (u * key->piv[k0][0] + t * key->piv[k1][0]) * 0.00390625f;
+                vy = (u * key->piv[k0][1] + t * key->piv[k1][1]) * 0.00390625f;
+                vz = (u * key->piv[k0][2] + t * key->piv[k1][2]) * 0.00390625f;
+            } else {
+                vx = key->piv[0][0] * 0.00390625f;
+                vy = key->piv[0][1] * 0.00390625f;
+                vz = key->piv[0][2] * 0.00390625f;
+            }
+            // needed to match: per-row temporaries in this order (the chained out[n] = a = ... form does not)
+            {
+                f32 a0, e0, a1, e1, a2;
+                a0 = m[0][0] * sx;
+                out[0] = a0;
+                e0 = px * a0;
+                a1 = m[0][1] * sy;
+                e1 = py * a1;
+                out[1] = a1;
+                a2 = m[0][2] * sz;
+                out[2] = a2;
+                out[9] = px + vx - e0 - e1 - pz * a2;
+            }
+            {
+                f32 a0, e0, a1, e1, a2;
+                a0 = m[1][0] * sx;
+                out[3] = a0;
+                e0 = px * a0;
+                a1 = m[1][1] * sy;
+                e1 = py * a1;
+                out[4] = a1;
+                a2 = m[1][2] * sz;
+                out[5] = a2;
+                out[10] = py + vy - e0 - e1 - pz * a2;
+            }
+            {
+                f32 a0, e0, a1, e1, a2;
+                a0 = m[2][0] * sx;
+                out[6] = a0;
+                e0 = px * a0;
+                a1 = m[2][1] * sy;
+                e1 = py * a1;
+                out[7] = a1;
+                a2 = m[2][2] * sz;
+                out[8] = a2;
+                out[11] = pz + vz - e0 - e1 - pz * a2;
             }
         }
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/832A0", fake_func_80083C28);

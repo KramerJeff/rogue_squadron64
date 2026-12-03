@@ -114,6 +114,9 @@ with open(input_filename, mode="r") as input_file:
     prev_mul: bool = False
     # Whether the previous instruction was a cop1 multiply (mul.s/mul.d) rather than mult/multu
     prev_fmul: bool = False
+    # prev_fmul of the instruction before the previous one: for a delay-slot mul.s, whether the instruction before the
+    # branch was a cop1 multiply
+    branch_prev_fmul: bool = False
     comm_symbols: List[Tuple] = []
     lcomm_symbols: List[Tuple] = []
     # Holds the branch target string if the current instruction is a delay slot
@@ -383,8 +386,10 @@ with open(input_filename, mode="r") as input_file:
                 new_prev_mul = True
             elif identifier in ["mul.s", "mul.d"]:
                 # SN64 reorders delay slot mul.s/mul.d instructions in noreorder
+                # When it moves in front of the branch right after another cop1 multiply, the mulmul nop goes between
+                # them (the linked ROM has no adjacent mul.s pairs; transformVec3ToNpcLocalWithScale in main/1D000)
                 if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
-                    preprocessed.insert(len(preprocessed) - 1, line)
+                    preprocessed.insert(len(preprocessed) - 1, ("\tnop\n" if branch_prev_fmul else "") + line)
                     line = "\tnop\n"
                 # The mulmul nop goes only between two cop1 multiplies: mult followed directly by mul.s gets
                 # none (getGridCellFromWorldPos in main/4A300)
@@ -401,7 +406,8 @@ with open(input_filename, mode="r") as input_file:
             # This isn't great as it doesn't account for macros correctly, but it should be fine for the subset of inputs actually used
             if mfhilo_delay_count > 0:
                 mfhilo_delay_count -= 1
-            
+
+            branch_prev_fmul = prev_fmul
             prev_mul = new_prev_mul
             prev_fmul = new_prev_fmul
             delay_slot = is_branch

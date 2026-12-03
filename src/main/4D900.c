@@ -1386,11 +1386,14 @@ extern s32 D_8010BEA8[][16];
 // Slot 1 of D_main_bss_80138268 under its own symbol.
 extern struct UnkEffectObject D_main_bss_80138360[][6];
 s32 countTrailingZeros16(u16);
+// Draft helper for updateMultiNodeAudioListeners: &gPlayers[i].inner.unk250 as an integer address, so loop.c
+// makes it a giv from a hoisted gPlayers+4+592.
+#define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
 
 INCLUDE_ASM("asm/nonmatchings/main/4D900", updateMultiNodeAudioListeners);
 
 #if 0
-// NON_MATCHING: score 555 - loop givs: target keeps i*0x2A0 in a stack slot and rebuilds &gPlayers[i] from a rematerialized gPlayers+4 (-4), with pl and &pl->unk250 as separate givs; here &gPlayers[i] is reduced to its own pointer
+// NON_MATCHING: score 18 - the switch_view obj index loads unk1C8 via p (460(a0)), not pl (456(s7)); the stack slots of i*672 and i*3 are swapped, the &unk250 giv base is scheduled later in the prologue and its +672 is emitted after s4/s5 at the loop end
 void updateMultiNodeAudioListeners(void) {
     struct UnkEffectObject *cur;
     struct UnkEffectObject *obj;
@@ -1398,9 +1401,12 @@ void updateMultiNodeAudioListeners(void) {
     s32 i;
     struct inner_player_struct *pl;
     struct player_struct *p;
+    struct player_struct *players;
+    struct PlayerMtx *mtx;
 
     for (i = 0; i < 1; i++) {
         pl = &gPlayers[i].inner;
+        mtx = (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + i * sizeof(struct player_struct));
         cur = (struct UnkEffectObject *)D_main_bss_80138D18[i].unk04;
         if (cur->unk00 & 0x10) {
             if (cur->unk08 != 3) {
@@ -1410,7 +1416,10 @@ void updateMultiNodeAudioListeners(void) {
                 continue;
             }
         }
-        p = &gPlayers[i];
+        // players is set after the first continue (maybe_never) and is not block-local (see the identical-arms
+        // if below), so loop.c does not hoist gPlayers+4-4 and &players[i] is rebuilt from the i*672 slot.
+        players = gPlayers;
+        p = &players[i];
         if (p->unk000 == 0) {
             continue;
         }
@@ -1429,11 +1438,16 @@ void updateMultiNodeAudioListeners(void) {
         buttons = D_main_bss_80130B88[i].button;
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
             obj = &D_main_bss_80138268[i][5];
-            obj->unk00 &= ~0x400;
+            // identical arms, cross-jumped away by jump2: only splits the block so players is not block-local
+            if ((s32)players < 0) {
+                obj->unk00 &= ~0x400;
+            } else {
+                obj->unk00 &= ~0x400;
+            }
             obj->unk10.x = p->inner.unk250.m[3][0];
             obj->unk10.y = p->inner.unk250.m[3][1];
             obj->unk10.z = p->inner.unk250.m[3][2];
-            obj->unk28 = pl->unk250;
+            obj->unk28 = *MTX(i);
             if (cur != obj) {
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
                 D_8010CA1C |= 0x100;
@@ -1448,14 +1462,15 @@ void updateMultiNodeAudioListeners(void) {
                 if (cur->unk08 != 3) {
                     continue;
                 }
-                obj = &D_main_bss_80138268[i][pl->unk1C8];
+                // p, not pl: one fewer pl ref drops pl's global-alloc priority below i's (s6/s7 as in the target)
+                obj = &D_main_bss_80138268[i][p->inner.unk1C8];
                 releaseEffectObjectNpcSlots(i, obj->unk08, 1);
                 continue;
             }
             if (gCurrentLevel == LEVEL_ATST) {
                 if (cur->unk08 >= 4) {
                     obj = &D_main_bss_80138268[i][2];
-                    startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+                    startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
                     pl->unk1C8 = obj->unk08;
                     return;
                 }
@@ -1464,31 +1479,33 @@ void updateMultiNodeAudioListeners(void) {
                 obj->unk10.x = p->inner.unk250.m[3][0];
                 obj->unk10.y = p->inner.unk250.m[3][1];
                 obj->unk10.z = p->inner.unk250.m[3][2];
-                obj->unk28 = pl->unk250;
+                obj->unk28 = *MTX(i);
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
                 pl->unk1C8 = obj->unk08;
                 continue;
             }
             obj = &D_main_bss_80138268[i][(cur->unk08 + 1) % 5];
-            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            // mtx here and MTX(i) elsewhere keeps the loop at about 600 insns, so the constant 1 is hoisted and
+            // spilled (target rematerializes it as li tN,1 in the inline copies)
+            startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
             pl->unk1C8 = obj->unk08;
         } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
             obj = &D_main_bss_80138268[i][0];
             obj->unk10.x = p->inner.unk250.m[3][0];
             obj->unk10.y = p->inner.unk250.m[3][1];
             obj->unk10.z = p->inner.unk250.m[3][2];
-            obj->unk28 = pl->unk250;
+            obj->unk28 = *MTX(i);
             releaseEffectObjectNpcSlots(i, 0, 0);
             pl->unk1C8 = 0;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.close_view) {
             obj = &D_main_bss_80138360[i][0];
-            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
             pl->unk1C8 = 1;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
             obj = &D_main_bss_80138268[i][2];
-            startSceneNodeTransitionInline(i, cur, obj, &pl->unk250, 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
             pl->unk1C8 = 2;
             D_8010CA1C &= ~0x100;
         }
@@ -2387,16 +2404,14 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
 }
 
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", destroyEffectObjectAndAssets);
-
-#if 0
-// NON_MATCHING: score 12 - regalloc: item2/type a0/v1 instead of v1/a0; local-alloc gives the case-2 %hi(D_8010C9E0) v1 first (with case 2 as break, the regs are right but the tail is shared); type locals, if-chains, arg0/item reuse, block copies, two permuter runs did not help
 void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
     struct UnkLevelDatItem *item2;
     struct UnkEffectObject *cur;
     struct inner_player_struct *p;
     struct UnkLevelDatItem *item;
     char *name;
+    s32 flags;
+    f32 z;
 
     p = (struct inner_player_struct *)((u8 *)&gPlayers[0].inner + arg0 * sizeof(struct player_struct));
     cur = (struct UnkEffectObject *)D_main_bss_80138D18[arg0].unk04;
@@ -2413,8 +2428,21 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
             case 2:
                 p->posX = item2->pos.x;
                 p->posY = item2->pos.y;
-                D_8010C9E0 |= 0x80;
-                p->posZ = item2->pos.z;
+                // needed to match: the if below has identical arms, which jump2 cross-jumps away (no code).
+                // The block split makes the case-2 %hi(D_8010C9E0) span blocks, so global-alloc (not
+                // local-alloc) assigns it a0 after item2 takes v1. The do { } while (0) gives item2's uses
+                // one loop-depth weight, so item2 outranks the switch index and gets v1 first.
+                flags = D_8010C9E0;
+                do {
+                    if ((s32)item2 > 0) {
+                        z = item2->pos.z;
+                        D_8010C9E0 = flags | 0x80;
+                    } else {
+                        z = item2->pos.z;
+                        D_8010C9E0 = flags | 0x80;
+                    }
+                } while (0);
+                p->posZ = z;
                 return;
             case 1:
                 despawnCraftAnimationSlotNpcs(0);
@@ -2429,7 +2457,6 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
     }
     D_8010C9E0 |= 0x80;
 }
-#endif
 
 void deactivateEffectObject(s32 idx) {
     struct UnkEffectObject *obj;

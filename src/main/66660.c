@@ -2,9 +2,85 @@
 
 #include "main/66660.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/66660", buildPositionAndCallTransformHelper);
-
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+typedef struct SplineVec3 {
+    f32 x;
+    f32 y;
+    f32 z;
+} SplineVec3;
+
+void evalCubicSplineAtTime(void *, f32, void *);
+f32 sinfApprox(f32);
+void buildRotationMatrixSlot1(Mat4x3, f32);
+f32 normalize_vector(Vec3f);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+
+void buildPositionAndCallTransformHelper(void *spline, void *offv, void *outv, void *rotv, f32 arg4, f32 arg5,
+                                         f32 t) {
+#define off ((f32 *)offv)
+#define out ((SplineVec3 *)outv)
+#define rot ((f32 *)rotv)
+    SplineVec3 p0;
+    SplineVec3 p1;
+    SplineVec3 d;
+    SplineVec3 n;
+    Mat4x3 m;
+    f32 prevYaw;
+    f32 diff;
+
+    t = (t * 0.999f) + 0.001f;
+    prevYaw = rot[1];
+    evalCubicSplineAtTime(spline, t - 0.0009f, &p0);
+    p0.x += off[0];
+    p0.y += off[1];
+    p0.z += off[2];
+    evalCubicSplineAtTime(spline, t, &p1);
+    p1.x += off[0];
+    p1.y += off[1];
+    p1.z += off[2];
+    d.x = p1.x - p0.x;
+    d.y = p1.y - p0.y;
+    d.z = p1.z - p0.z;
+    *out = p1;
+    n = d;
+    n.y = 0.0f;
+    normalize_vector((f32 *)&n);
+    if (n.x < 0.0f && n.z < 0.0f) {
+        rot[1] = fabsfAsm(sinfApprox(-n.x) * 57.29578f) - 180.0f;
+    } else if (n.x >= 0.0f && n.z < 0.0f) {
+        rot[1] = -fabsfAsm(sinfApprox(n.x) * 57.29578f) - 180.0f;
+    } else if (n.x < 0.0f && n.z >= 0.0f) {
+        rot[1] = -fabsfAsm(sinfApprox(-n.x) * 57.29578f);
+    } else {
+        rot[1] = fabsfAsm(sinfApprox(n.x) * 57.29578f);
+    }
+    buildRotationMatrixSlot1(m, -rot[1]);
+    transformVec3ByMat34(m, (f32 *)&d, (f32 *)&n);
+    n.x = 0.0f;
+    normalize_vector((f32 *)&n);
+    if (n.y < 0.0f && n.z < 0.0f) {
+        rot[0] = fabsfAsm(sinfApprox(-n.z) * 57.29578f) - 270.0f;
+    } else if (n.y >= 0.0f && n.z < 0.0f) {
+        rot[0] = -fabsfAsm(sinfApprox(-n.z) * 57.29578f) - 90.0f;
+    } else if (n.y < 0.0f && n.z >= 0.0f) {
+        rot[0] = -fabsfAsm(sinfApprox(n.z) * 57.29578f) - 270.0f;
+    } else {
+        rot[0] = fabsfAsm(sinfApprox(n.z) * 57.29578f) - 90.0f;
+    }
+    diff = rot[1] - prevYaw;
+    if (diff > 180.0f) {
+        diff -= 360.0f;
+    }
+    if (diff < -180.0f) {
+        diff += 360.0f;
+    }
+    diff = rot[2] + (diff * arg4);
+    rot[2] = diff * 0.9375f;
+#undef off
+#undef out
+#undef rot
+}
 
 typedef struct BoundsView {
     u8 pad0[0x24];
@@ -14,7 +90,6 @@ typedef struct BoundsView {
 extern Vec3f D_main_8009FC50[8];
 extern u8 D_main_8009FCB0[12][2];
 void mat3x4Multiply(void *, void *, void *);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 
 u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, u8 mode, s32 arg5) {
     Vec3f cube[8];
@@ -88,10 +163,8 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, 
     return 0;
 }
 
-void evalCubicSplineAtTime(void *, s32, f32 *);
-
 void applyDatItemWorldOffset(void *arg0, f32 *arg1, f32 *arg2) {
-    evalCubicSplineAtTime(arg0, 0, arg2);
+    evalCubicSplineAtTime(arg0, 0.0f, arg2);
     arg2[0] += arg1[0];
     arg2[1] += arg1[1];
     arg2[2] += arg1[2];
@@ -101,8 +174,6 @@ struct UnkAnchorTransform {
     u8 pad00[8];
     s32 unk8;
 };
-
-void buildPositionAndCallTransformHelper(void *, void *, void *, struct UnkAnchorTransform *, f32, f32, f32);
 
 void setupActorAnchorTransformType1(void *arg0, void *arg1, void *arg2, struct UnkAnchorTransform *arg3, f32 arg4) {
     buildPositionAndCallTransformHelper(arg0, arg1, arg2, arg3, 1.0f, 1.0f, arg4);

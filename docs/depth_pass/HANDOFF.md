@@ -194,6 +194,10 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
   `D_<seg>_<addr> = 0x<addr>; // ignore:true segment:<seg>` in `symbol_files/ignored_symbols.txt`. Scope it to the
   segment, because the three overlays share vram. Check the `.s` afterwards: only the address comment should be
   left.
+- *A new symbol inside a bss block.* splat only emits a `dlabel` for a bss address that something references
+  directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
+  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
+  addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C.
 - *Several drafts at once.* Batch every reloc and symbol fix of the wave into one re-split. Switching a standard
   draft on means deleting its `INCLUDE_ASM` line, the blank line, `#if 0`, the comment and the matching `#endif`. A
   ten-line Python script that does this (and asserts the shape) avoids hand edits on files of several thousand
@@ -224,6 +228,13 @@ commit only that file and its report, and run the full build, the ROM hash compa
   or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
 - A draft that got worse (higher score than before, or no longer compiles when switched on) should be reverted to
   the committed version. `git diff` on the file shows it; workers are told never to leave one worse.
+- When a worker proposes a struct redeclaration (a global becoming a field of a struct that starts earlier), choose
+  the start that changes the fewest other accesses. In gcc 2.7.2 a field at a nonzero offset is not codegen-neutral:
+  a read-modify-write of it (`s.x ^= 1`) keeps the address in a register, and in_struct changes reloads. Test the
+  rename by a clean build and a ROM byte compare (`cmp -l build/tyler.z64 rogue_squadron.z64`, then `nm -n` on
+  the elf to find the function): check_func reports every renamed relocation as a diff until the refs are
+  re-snapshotted, so it cannot tell a pure rename from a real change. Example: SpSchedFlags at 0x8011A89A, not
+  0x8011A898 (08510 report, "Orchestrator follow-up").
 
 ## What is known not to work
 

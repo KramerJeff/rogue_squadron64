@@ -149,3 +149,23 @@ Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing nee
 - Note: the draft still has `(f32 (*)[3])((u8 *)p->object + 0x28)` (byte offset into the object); the same form is
   in matched code in 0AEFF0/0B9600/0CFB20. The proper fix is the type of `inner_player_struct.object` (it points
   to something with a 4x3 matrix at 0x28, not a `struct object_entry`).
+
+## Depth pass (2026-12-03)
+
+### playerFalconMainUpdate: MATCHED (527)
+- The fix is the step's shape, taken from the build-check fork's `PF_STEP` macro: each arm assigns a temporary
+  (`s = arg2 * -70.0f;` / `s = arg2 * 70.0f;`) and one shared `arg0 += s;` follows the arms, before the wrap. The
+  else (`arg0 = arg1;`) goes after the wrap in plain if/else form, with no `goto`. One `stepFalconAngle` is used for
+  both yaw and pitch. The whole file is `OBJECT MATCH`, and the four-arm structure with the `j end+4; swc1` end of the
+  pitch step comes out on the first compile.
+- Why it works (read from the `.greg`/`.jump2` dumps): with `arg0 += k * c` written in each arm, every arm ends in
+  the same `add.s`. jump2 first checks each `j wrap` against the code that falls into the wrap label, and a one-insn
+  match is enough there. So the +70 arms each merged only the final `add.s` of the -70 fall-through arm and kept
+  their own `mul.s`. With the shared add, the arms end in multiplies. These differ by constant register (`$f30`
+  hoisted 70 against the reloaded -70), so the fall-through check fails, and the arms pair up through the
+  jumps-to-the-same-label check: +70 with +70, -70 with -70. The older "else between arms and wrap" workaround got
+  the pairs right but moved the else block, so the pitch step's tail was wrong.
+- Ruled out on the way: a two-arm form with a conditional-expression test
+  (`if (a < b ? !(d > 180) : a - b > 180)`). It is 133 instructions off: the loop gets smaller, loop.c hoists 180.0
+  into `$f30`, and 70.0 loses its register.
+- Not permuted. Nothing needed outside the file.

@@ -38,6 +38,14 @@ typedef struct {
     /* 0x5 */ volatile u8 audioActive; /* an audio task is pending or running */
 } SpSchedFlags;
 
+/* 0x8011A89A: one byte followed by the scheduler flags, one struct in the original.
+   buildAndRegisterDefaultMaterial stores dpDone with a direct `sb %lo(sym+1)`, which gcc 2.7.2 only emits for a
+   volatile field at a nonzero offset (at offset 0 of a symbol it forces the address into a register). */
+typedef struct {
+    /* 0x0 */ u8 unk0;           /* set by waitForPrevFrameDone, cleared by bufferArbiterProducerScanWait */
+    /* 0x1 */ SpSchedFlags sched;
+} SpSchedState;
+
 /* Post-swap flags, 0x8011A8C8, set together by setPostSwapPendingFlags.  The VI thread clears
    rdpResetPending, so the two functions that wait on it read it with a volatile access; the plain
    set/clear stores show the field itself is not volatile. */
@@ -71,7 +79,7 @@ extern s16         D_main_bss_8011A848;
 extern u8         *D_main_bss_8011A850;
 extern u8         *D_main_bss_8011A854;
 extern u8          D_main_bss_8011A860[];
-extern SpSchedFlags D_main_bss_8011A89B;
+extern SpSchedState D_main_bss_8011A89A;
 extern void      (*D_main_bss_8011A8A4[4])(void);
 // nonmatching D_main_bss_8011A8B0, 0x4
 extern u16         D_main_bss_8011A8B4;

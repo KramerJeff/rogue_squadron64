@@ -2,7 +2,10 @@
 #include "mission_stats.h"
 
 #include "main/1D000.h"
+/* The header takes the object as s32 (its callers pass it that way); the definition below uses its real type. */
+#define func_mission_overlay_800EFDE0 func_mission_overlay_800EFDE0_hdr
 #include "mission_overlay/0F09E0.h"
+#undef func_mission_overlay_800EFDE0
 #include "main/3F160.h"
 #include "main/bss_80139020.h"
 #include "main/04030.h"
@@ -10,7 +13,275 @@
 #include "main/65540.h"
 #include "main/47220.h"
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", func_mission_overlay_800EFDE0);
+struct UnkLosPending {
+    f32 unk00; /* cone cosine */
+    f32 unk04; /* range */
+    f32 unk08; /* alternate cone cosine */
+    f32 unk0C; /* alternate range */
+    f32 unk10; /* retarget timer */
+    char *unk14; /* forced target item name */
+    s8 unk18; /* mode override, 6 = none */
+    s8 unk19; /* fallback mode override, 6 = none */
+    u16 unk1A;
+    u16 unk1C;
+    u16 unk1E;
+    u8 unk20;
+    u8 unk21;
+    u8 unk22;
+    u8 unk23;
+};
+
+struct UnkLosActor {
+    u8 pad000[0x114];
+    struct UnkLosPending pending;
+    u8 pad138[0x60];
+    u16 unk198;
+    s16 unk19A;
+};
+
+struct UnkTargetDatItem {
+    u8 pad00[6];
+    u16 unk06;
+};
+
+extern s32 D_main_bss_80137CE4;
+extern u16 D_main_bss_80139562;
+extern s32 D_mission_overlay_8010B320[];
+extern s32 D_mission_overlay_8010B330[];
+
+u16 getPlayerField2(s32 arg0);
+
+/* func_mission_overlay_800EFDE0 keeps these two results unmasked in a register (no andi after the call), so its
+   original saw them returning s32 rather than the u16 that 3F160.h declares. */
+#define findActiveNpcInSlotChainS32 ((s32 (*)(u16, struct findActiveNpcInSlotChain_arg1 *))findActiveNpcInSlotChain)
+#define revalidateNpcSlotIteratorS32 ((s32 (*)(struct findActiveNpcInSlotChain_arg1 *))revalidateNpcSlotIterator)
+
+static inline void releasePendingChildInline(struct UnkLosPending *p) {
+    if (p->unk20 == 1 && p->unk1A != 0xFFFF) {
+        if (findActiveNpcInSlotChain(p->unk1C, NULL) != 0xFFFF) {
+            unregisterAndFreeNpcSlot(p->unk1E, getNpcContextByIndex(p->unk1E));
+        }
+        p->unk1A = 0xFFFF;
+        p->unk1E = 0xFFFF;
+        p->unk20 = 0;
+    }
+}
+
+static inline s32 attachPendingChildInline(struct UnkLosPending *p, u16 idx) {
+    if (idx != 0xFFFF) {
+        p->unk1E = popNpcSlotFromTail(p->unk1C, getNpcContextByIndex(idx));
+        if (p->unk1E != 0xFFFF) {
+            p->unk1A = idx;
+            p->unk20 = 1;
+            return 1;
+        }
+        p->unk1A = 0xFFFF;
+        p->unk20 = 0;
+    }
+    return 0;
+}
+
+static inline s32 isTargetInConeInline(Mat4x3 from, f32 range, f32 cone, Vec3f to, f32 *dist) {
+    Vec3f v;
+
+    v[0] = to[0] - from[0][0];
+    v[1] = to[1] - from[0][1];
+    v[2] = to[2] - from[0][2];
+    if (range * range < v[0] * v[0] + v[2] * v[2] || vec3Dot(from[1], v) / (vec3Length(from[1]) * vec3Length(v)) < cone) {
+        return 0;
+    }
+    *dist = vec3Length(v);
+    return 1;
+}
+
+u8 func_mission_overlay_800EFDE0(struct UnkLosActor *obj, s32 mode, s32 alt, f32 dt) {
+    struct findActiveNpcInSlotChain_arg1 iter;
+    u16 ids[8]; /* only 4 used; the frame has room for 8 */
+    f32 d;
+    struct UnkLosPending *p = &obj->pending;
+    struct UnkTargetDatItem *item;
+    s32 n;
+    s32 k;
+    s32 idx;
+    u16 cur;
+    u16 best;
+    f32 bestD;
+    f32 range;
+    f32 cone;
+    u8 skipPick;
+    u8 picked;
+    s32 tryAlt;
+    s32 useAlt;
+
+    if (p->unk21 == 0) {
+        return 0;
+    }
+    p->unk10 -= dt;
+    if (p->unk10 > 0.0f) {
+        return 0;
+    }
+    p->unk10 = 1.0f;
+    if (p->unk14 != NULL) {
+        item = getLevelDatItemByName(p->unk14);
+        if (item != NULL && item->unk06 != 0xFFFF && !(getNpcContextByIndex(item->unk06)->unk14 & 0x10)) {
+            releasePendingChildInline(p);
+            if (attachPendingChildInline(p, item->unk06) == 1) {
+                return 1;
+            }
+        }
+    }
+    if (p->unk18 != 6) {
+        mode = p->unk18;
+    }
+    if (p->unk19 != 6) {
+        alt = p->unk19;
+    }
+retry:
+    do {
+        n = 1; // needed to match: the extra loop depth gives n a saved register ahead of obj
+    } while (0);
+    skipPick = 0;
+    picked = 0;
+    switch (mode) {
+        case 7:
+            picked = 1;
+        case 0:
+            ids[0] = 1;
+            skipPick = 1;
+            break;
+        case 8:
+            skipPick = 1;
+            picked = 1;
+        case 1:
+            if (obj->unk19A == 1) {
+                ids[0] = 9;
+            } else {
+                ids[0] = 7;
+            }
+            break;
+        case 9:
+            skipPick = 1;
+            picked = 1;
+        case 2:
+            if (obj->unk19A == 1) {
+                ids[0] = 0;
+            } else {
+                ids[0] = 5;
+            }
+            break;
+        case 10:
+            skipPick = 1;
+            picked = 1;
+        case 3:
+            if (obj->unk19A == 1) {
+                ids[0] = 8;
+            } else {
+                ids[0] = 6;
+            }
+            break;
+        case 5:
+            if (obj->unk19A == 1) {
+                ids[0] = 12;
+            } else {
+                ids[0] = 13;
+            }
+            break;
+        case 4:
+            n = 4;
+            if (obj->unk19A == 1) {
+                ids[0] = 12;
+                ids[2] = 9;
+                ids[1] = 0;
+                ids[3] = 8;
+            } else {
+                ids[0] = 13;
+                ids[1] = 5;
+                ids[2] = 7;
+                ids[3] = 6;
+            }
+            break;
+        case 6:
+            releasePendingChildInline(p);
+            return 0;
+    }
+    best = 0xFFFF;
+    bestD = 0.0f;
+    k = 0;
+    if (n != 0) {
+        do {
+            for (idx = findActiveNpcInSlotChainS32(D_main_bss_80139560[ids[k]], &iter); (u16)idx != 0xFFFF;
+                 idx = revalidateNpcSlotIteratorS32(&iter)) {
+                cur = idx;
+                if (getNpcContextByIndex(cur)->unk14 & 0x10) {
+                    break;
+                }
+                if (picked && getNpcDetailLevelByIndex(cur) != 0) {
+                    continue;
+                }
+                if (isTargetInConeInline(getNpcContextField8(obj->unk198), p->unk04, p->unk00, getNpcContextField8(cur), &d) == 1) {
+                    if (best == 0xFFFF || d < bestD) {
+                        bestD = d;
+                        best = idx;
+                    }
+                }
+            }
+        } while (++k < n);
+    }
+    if (best == 0xFFFF) {
+        if (alt != 6) {
+            mode = alt;
+            alt = 6;
+            goto retry;
+        }
+        mode = alt;
+    }
+    if (skipPick == 0 && obj->unk19A == 1) {
+        useAlt = 0;
+        tryAlt = 0;
+        if (best == 0xFFFF || (s16)((s16)rand() % 100) < D_mission_overlay_8010B320[D_main_bss_80137CE4]) {
+            tryAlt = 1;
+        }
+        if ((s16)((s16)rand() % 100) < D_mission_overlay_8010B330[D_main_bss_80137CE4]) {
+            tryAlt = 1;
+            range = p->unk0C;
+            cone = p->unk08;
+            useAlt = 1;
+        } else {
+            range = p->unk04;
+            cone = p->unk00;
+        }
+        if (tryAlt == 1) {
+            for (idx = findActiveNpcInSlotChainS32(D_main_bss_80139562, &iter); (u16)idx != 0xFFFF;
+                 idx = revalidateNpcSlotIteratorS32(&iter)) {
+                cur = idx;
+                if (getNpcContextByIndex(cur)->unk14 & 0x10) {
+                    break;
+                }
+                if ((u8)isTargetInConeInline(getNpcContextField8(obj->unk198), range, cone, getNpcContextField8(cur), &d) == 1) {
+                    if (useAlt == 1) {
+                        useAlt = 0;
+                        best = 0xFFFF;
+                    }
+                    if (best == 0xFFFF || d < bestD) {
+                        bestD = d;
+                        best = idx;
+                        picked = 1;
+                    }
+                }
+            }
+        }
+    }
+    if (best == getPlayerField2(0) || p->unk23 == 1) {
+        p->unk23 = (p->unk23 == 0);
+        p->unk10 = 5.0f;
+    }
+    p->unk22 = picked;
+    releasePendingChildInline(p);
+    if (best != 0xFFFF) {
+        return attachPendingChildInline(p, best);
+    }
+    return 0;
+}
 
 struct UnkPendingChildState {
     u8 pad00[0x1A];
@@ -62,26 +333,6 @@ u8 isPendingChildNpcActive(struct UnkPendingChildHolder *arg0) {
     }
     return 0;
 }
-
-struct UnkLosPending {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    u8 pad10[0xA];
-    u16 unk1A;
-    u16 unk1C;
-    u16 unk1E;
-    u8 unk20;
-    u8 unk21;
-};
-
-struct UnkLosActor {
-    u8 pad000[0x114];
-    struct UnkLosPending pending;
-    u8 pad138[0x60];
-    u16 unk198;
-};
 
 static inline s32 isVectorWithinConeAndRangeInline(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3) {
     Vec3f sp10;
@@ -593,31 +844,24 @@ static inline s32 getNpcDetailLevelByIndexInline(u16 arg0) {
     return 3 - ((ctx->unk14 & 0xFF) >> 6);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0F09E0", tickProgressChannel);
-
-#if 0
-// NON_MATCHING: score 9 - only the range block differs: target loads 100.0f into f2 first, converts v into f0 and divides into f20; here the conversion writes range (f20) directly (see report)
 u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *arg3) {
     struct UnkViewPointSet set;
     f32 range;
-    s32 v;
     s32 n;
     s32 i;
     u8 r;
 
     switch (arg2) {
         case 0:
-            v = arg0->sub0.unk24;
+            range = arg0->sub0.unk24 / 100.0f;
             break;
         case 1:
-            v = arg0->sub1.unk24;
+            range = arg0->sub1.unk24 / 100.0f;
             break;
         default:
-            v = ((struct UnkAnimTick *)arg2)->unk24;
+            range = ((struct UnkAnimTick *)arg2)->unk24 / 100.0f;
             break;
     }
-    range = v;
-    range /= 100.0f;
     set.unk14 = range;
     r = 0;
     n = gatherAndSortNearbyNpcViewPoints(arg1, D_main_bss_8013957C, &set);
@@ -690,7 +934,6 @@ u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *
     }
     return 0;
 }
-#endif
 
 struct UnkRayHit {
     f32 pos[3];
@@ -863,7 +1106,6 @@ struct UnkNpcHealthStats {
     s32 unk54;
 };
 
-extern s32 D_main_bss_80137CE4;
 void computeBillboardFacingVector(void *, struct UnkRenderVec3Words *);
 
 void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *arg0, struct UnkRenderDescriptor *arg1) {

@@ -642,147 +642,109 @@ extern u32 D_main_bss_8011A838;
 extern f32 D_main_bss_8011A840;
 extern u32 D_main_bss_8011A844;
 
-#define COT_SCALE()                                    \
-    {                                                  \
-        f32 *cache = &D_main_80037844;                 \
-        if (npc->unk20 == *cache) {                    \
-            s = D_main_80037848 / p[2];                \
-        } else {                                       \
-            *cache = npc->unk20;                       \
-            s = npc->unk20 * 0.008726646f;             \
-            D_main_80037848 = cosf(s) / sinf(s);       \
-            s = D_main_80037848 / p[2];                \
-        }                                              \
-    }
+u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale, f32 *outZ) {
+#define cam ((NpcViewParams *)arg0)
+    f32 v[3];
+    f32 r[3];
+    f32 len;
+    f32 k;
+    f32 x, y;
+    f32 ax;
+    f32 dxn, dyp, dyn;
+    f32 *c;
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", transformVec3ToNpcLocalWithScale);
-
-#if 0
-// NON_MATCHING: score 54 - branch A a/b regs swapped ($f0/$f2, 2 nops), branch B x mul/ratio div scheduling; to enable, delete INCLUDE_RODATA D_main_80000984 and add const u32 rodata_pad_1D000[] = {0x3A20496C, 0x6C656761} at the end
-u8 transformVec3ToNpcLocalWithScale(void *arg0, void *arg1, void *arg2, f32 r, f32 *arg4) {
-#define npc ((NpcViewParams *)arg0)
-    Vec3f p;
-    Vec3f v;
-    f32 s;
-    f32 aspect;
-    f32 x;
-    f32 y;
-    f32 b;
-    f32 a;
-    f32 c;
-    f32 d;
-
-    arg1 = (arg1 == NULL) ? (void *)npc->unk2C : arg1;
-    transformVec3ByMat34(arg1, arg2, p);
-    if (arg4 != NULL) {
-        *arg4 = p[2];
+    mat = (mat != NULL) ? mat : (void *)cam->unk2C;
+    transformVec3ByMat34(mat, arg2, v);
+    if (outZ != NULL) {
+        *outZ = v[2];
     }
-    if (r != 0.0f) {
-        rotateVec3ByMat3x3(arg1, D_main_8003784C, v);
-        r *= sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        if (p[0] - r < -125.0f) {
-            return 0;
+    if (scale != 0.0f) {
+        rotateVec3ByMat3x3(mat, D_main_8003784C, r);
+        len = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+        scale = scale * len;
+        if (v[0] - scale < -125.0f) return 0;
+        if (v[1] - scale < -125.0f) return 0;
+        if (v[2] - scale < -125.0f) return 0;
+        if (125.0f < v[0] + scale) return 0;
+        if (125.0f < v[1] + scale) return 0;
+        if (125.0f < v[2] + scale) return 0;
+        if (!(0.0f < v[2] + scale)) return 0;
+        if (v[2] < cam->unk24) {
+            v[2] = cam->unk24;
         }
-        if (p[1] - r < -125.0f) {
-            return 0;
+        if (!(v[2] - scale < cam->unk28)) return 0;
+        c = &D_main_80037844;
+        if (cam->unk20 == *c) {
+            k = D_main_80037848 / v[2];
+        } else {
+            *c = cam->unk20;
+            k = cam->unk20 * 0.008726646f;
+            k = cosf(k) / sinf(k);
+            D_main_80037848 = k;
+            k = k / v[2];
         }
-        if (p[2] - r < -125.0f) {
-            return 0;
-        }
-        if (p[0] + r > 125.0f) {
-            return 0;
-        }
-        if (p[1] + r > 125.0f) {
-            return 0;
-        }
-        if (p[2] + r > 125.0f) {
-            return 0;
-        }
-        if (!(p[2] + r > 0.0f)) {
-            return 0;
-        }
-        if (p[2] < npc->unk24) {
-            p[2] = npc->unk24;
-        }
-        if (!(p[2] - r < npc->unk28)) {
-            return 0;
-        }
-        COT_SCALE();
-        r *= s;
-        x = p[0] * s;
-        y = p[1] * s;
-        a = ((f32)npc->unk10 / (f32)npc->unk14) * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
-            D_main_bss_8011A840;
-        d = -1.0f;
-        c = 1.0f;
-        d -= y;
-        c -= y;
-        b = -a - x;
-        a -= x;
-        if (a < 0.0f) {
-            if (c < 0.0f) {
-                return a * a + c * c < r * r;
+        scale = scale * k;
+        x = v[0] * k;
+        y = v[1] * k;
+        ax = (f32)cam->unk10 / (f32)cam->unk14 * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840;
+        dyp = 1.0f;
+        dyn = -1.0f;
+        dyn -= y;
+        dyp -= y;
+        dxn = -ax;
+        ax -= x;
+        dxn -= x;
+        if (ax < 0.0f) {
+            if (dyp < 0.0f) {
+                return ax * ax + dyp * dyp < scale * scale;
+            } else if (0.0f < dyn) {
+                return ax * ax + dyn * dyn < scale * scale;
+            } else {
+                return fabs(ax) < scale;
             }
-            if (d > 0.0f) {
-                return a * a + d * d < r * r;
+        } else if (0.0f < dxn) {
+            if (dyp < 0.0f) {
+                return dxn * dxn + dyp * dyp < scale * scale;
+            } else if (0.0f < dyn) {
+                return dxn * dxn + dyn * dyn < scale * scale;
+            } else {
+                return dxn < scale;
             }
-            return fabs(a) < r;
-        }
-        if (b > 0.0f) {
-            if (c < 0.0f) {
-                return b * b + c * c < r * r;
+        } else {
+            if (dyp < 0.0f) {
+                return fabs(dyp) < scale;
+            } else if (0.0f < dyn) {
+                return dyn < scale;
+            } else {
+                return 1;
             }
-            if (d > 0.0f) {
-                return b * b + d * d < r * r;
-            }
-            return b < r;
         }
-        if (c < 0.0f) {
-            return fabs(c) < r;
+    } else {
+        if (v[0] < -125.0f) return 0;
+        if (v[1] < -125.0f) return 0;
+        if (v[2] < -125.0f) return 0;
+        if (125.0f < v[0]) return 0;
+        if (125.0f < v[1]) return 0;
+        if (125.0f < v[2]) return 0;
+        if (!(0.0f < v[2])) return 0;
+        if (!(v[2] < cam->unk28)) return 0;
+        c = &D_main_80037844;
+        if (cam->unk20 == *c) {
+            k = D_main_80037848 / v[2];
+        } else {
+            *c = cam->unk20;
+            k = cam->unk20 * 0.008726646f;
+            k = cosf(k) / sinf(k);
+            D_main_80037848 = k;
+            k = k / v[2];
         }
-        if (d > 0.0f) {
-            return d < r;
-        }
-        return 1;
+        x = v[0] * k / ((f32)cam->unk10 / (f32)cam->unk14 * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840);
+        y = v[1] * k;
+        if (((-1.0f < x) & (x < 1.0f)) == 0) return 0;
+        return (-1.0f < y) & (y < 1.0f);
     }
-    if (p[0] < -125.0f) {
-        return 0;
-    }
-    if (p[1] < -125.0f) {
-        return 0;
-    }
-    if (p[2] < -125.0f) {
-        return 0;
-    }
-    if (p[0] > 125.0f) {
-        return 0;
-    }
-    if (p[1] > 125.0f) {
-        return 0;
-    }
-    if (p[2] > 125.0f) {
-        return 0;
-    }
-    if (!(p[2] > 0.0f)) {
-        return 0;
-    }
-    if (!(p[2] < npc->unk28)) {
-        return 0;
-    }
-    COT_SCALE();
-    x = p[0];
-    aspect = ((f32)npc->unk10 / (f32)npc->unk14) * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
-             D_main_bss_8011A840;
-    x *= s;
-    a = x / aspect;
-    y = p[1] * s;
-    if ((a > -1.0f) & (a < 1.0f)) {
-        return (y > -1.0f) & (y < 1.0f);
-    }
-    return 0;
-#undef npc
 }
-#endif
+#undef cam
 
 f32 floatModulo(f32 arg0, f32 arg1) {
     f32 temp_fv0;
@@ -791,4 +753,5 @@ f32 floatModulo(f32 arg0, f32 arg1) {
     return (temp_fv0 - (s32) temp_fv0) * arg1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/1D000", D_main_80000984);
+/* garbage words in the rodata alignment padding after the last literal */
+__asm__(".section .rodata\n.word 0x3A20496C\n.word 0x6C656761\n.section .text");

@@ -108,7 +108,7 @@ typedef struct {
     u8 b160;
 } BurstNpc;
 
-void computeNpcGroupCentroidAndCull(void *, f32, f32 *, void *, void *);
+void computeNpcGroupCentroidAndCull(u8 *, f32, f32 *, void *, void *);
 
 s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
     BurstNpc *s = self->unk04;
@@ -156,7 +156,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         destroyNpcSlotChain(s->h140);
         if (s->h130 != 0xFFFF) {
             v[0] = v[1] = v[2] = 0.0f;
-            computeNpcGroupCentroidAndCull(s, 10000.0f, v, NULL, NULL);
+            computeNpcGroupCentroidAndCull((u8 *)s, 10000.0f, v, NULL, NULL);
         }
         break;
     case 3:
@@ -222,7 +222,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
             s->b160 = 1;
         }
         s->wEC = 0;
-        computeNpcGroupCentroidAndCull(s, s->f12C.f, v, &s->wEC, a2);
+        computeNpcGroupCentroidAndCull((u8 *)s, s->f12C.f, v, &s->wEC, a2);
         s->f12C.f = 0.0f;
         if (s->wEC != 0) {
             initVec4TripletFromArgs((f32 (*)[3])s->v9C, 0.25f, 0.25f, 0.25f);
@@ -388,40 +388,38 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *ar
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", computeNpcGroupCentroidAndCull);
-
-#if 0
-// NON_MATCHING: score 333 - complete hand draft; dt is kept in $f30 instead of the stack slot, sqrtf_recomp is a call (target uses inline sqrt.s), child-loop loads are not CSE'd into fs regs, particle-field reg alloc differs
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
-void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, void *arg4) {
-    u8 *ctx = arg0;
+void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void *arg4) {
     u8 **kids = (u8 **)(ctx + 0x134);
-    f32 sx = 0.0f, sy = 0.0f, sz = 0.0f;
+    f32 sx, sy, sz;
     f32 drag = F(ctx, 0x54);
-    u16 nActive = 0;
-    u16 i = 0;
+    u16 i;
     f32 c[3];
     u16 cur;
     u8 *part;
     u16 next;
 
+    /* cur and next double as the first loop's index and active-child count */
+    sx = sy = sz = 0.0f;
+    cur = next = 0;
     if (kids[0] != NULL) {
-        for (i = 0; kids[i] != NULL; i++) {
-            u8 *k = kids[i];
+        for (; kids[cur] != NULL; cur++) {
+            u8 *k = kids[cur];
             if (*(u8 *)(k + 0x20) == 0) {
                 sx += F(k, 0xC);
                 sy += F(k, 0x10);
                 sz += F(k, 0x14);
             } else {
-                nActive++;
+                next++;
             }
         }
     }
     c[0] = sx * dt;
     c[1] = sy * dt;
     c[2] = sz * dt;
-    if (nActive == 0) {
+    if (next == 0) {
         kids = NULL;
     }
     for (cur = H(ctx, 0x130); cur != 0xFFFF; cur = next) {
@@ -457,50 +455,67 @@ void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, v
             continue;
         }
         {
-            f32 ax = c[0], ay = c[1], az = c[2];
             f32 t;
-            u16 old;
-            f32 f;
+            /* i doubles as the frame-counter snapshot */
 
-            if (kids != NULL && kids[0] != NULL) {
+            sx = c[0];
+            sy = c[1];
+            sz = c[2];
+
+            if (kids != NULL) {
                 for (i = 0; kids[i] != NULL; i++) {
                     u8 *k = kids[i];
                     if (*(u8 *)(k + 0x20) != 0) {
-                        f32 dx = F(part, 4) + F(ctx, 4) - F(k, 0);
-                        f32 dy = F(part, 8) + F(ctx, 8) - F(k, 4);
-                        f32 dz = F(part, 0xC) + F(ctx, 0xC) - F(k, 8);
-                        f32 d2 = dx * dx + dy * dy + dz * dz;
-                        f32 r2 = F(k, 0x18);
+                        f32 px, cx, kx, py, cy, ky, pz, cz, kz;
+                        f32 sq0, sq1, d2, r2;
+
+                        px = F(part, 4);
+                        cx = F(ctx, 4);
+                        kx = F(k, 0);
+                        t = px + cx - kx;
+                        sq0 = t * t;
+                        py = F(part, 8);
+                        cy = F(ctx, 8);
+                        ky = F(k, 4);
+                        t = py + cy - ky;
+                        sq1 = t * t;
+                        pz = F(part, 0xC);
+                        cz = F(ctx, 0xC);
+                        kz = F(k, 8);
+                        t = pz + cz - kz;
+                        d2 = sq0 + sq1 + t * t;
+                        r2 = F(k, 0x18);
                         if (d2 < r2) {
-                            f32 d = sqrtf_recomp(d2);
-                            f32 w = (1.0f - d2 / r2) * dt;
-                            f32 g = F(k, 0x1C) * w / d;
-                            if (g != 0.0f) {
-                                ax += (F(k, 0) - F(part, 4) - F(ctx, 4)) * g;
-                                ay += (F(k, 4) - F(part, 8) - F(ctx, 8)) * g;
-                                az += (F(k, 8) - F(part, 0xC) - F(ctx, 0xC)) * g;
+                            /* d2 is reused for the weight and t for the pull factor */
+                            f32 d = sqrtfAsm(d2);
+                            d2 = (1.0f - d2 / r2) * dt;
+                            t = F(k, 0x1C) * d2 / d;
+                            if (t != 0.0f) {
+                                sx += (kx - px - cx) * t;
+                                sy += (ky - py - cy) * t;
+                                sz += (kz - pz - cz) * t;
                             }
-                            ax += F(k, 0xC) * w;
-                            ay += F(k, 0x10) * w;
-                            az += F(k, 0x14) * w;
+                            sx += F(k, 0xC) * d2;
+                            sy += F(k, 0x10) * d2;
+                            sz += F(k, 0x14) * d2;
                         }
                     }
                 }
             }
-            F(part, 0x10) += ax;
-            ax = F(part, 0x10) * dt;
-            F(part, 0x14) += ay;
-            ay = F(part, 0x14) * dt;
-            F(part, 0x18) += az;
-            az = F(part, 0x18) * dt;
+            F(part, 0x10) += sx;
+            sx = F(part, 0x10) * dt;
+            F(part, 0x14) += sy;
+            sy = F(part, 0x14) * dt;
+            F(part, 0x18) += sz;
+            sz = F(part, 0x18) * dt;
             if (drag != 0.0f) {
-                ax -= ax * drag;
-                ay -= ay * drag;
-                az -= az * drag;
+                sx -= sx * drag;
+                sy -= sy * drag;
+                sz -= sz * drag;
             }
-            F(part, 4) += ax + arg2[0];
-            F(part, 8) += ay + arg2[1];
-            F(part, 0xC) += az + arg2[2];
+            F(part, 4) += sx + arg2[0];
+            F(part, 8) += sy + arg2[1];
+            F(part, 0xC) += sz + arg2[2];
             if (H(part, 0x20) & 0x40) {
                 if (getNextSlotNpcTypeId(H(part, 0x26)) != 0xFFFF) {
                     void *st[4];
@@ -515,9 +530,9 @@ void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, v
             *(s16 *)(part + 0x3C) = (s32)(F(part, 4) * 256.0f * 4.0f);
             *(s16 *)(part + 0x3E) = (s32)(F(part, 8) * 256.0f * 4.0f);
             *(s16 *)(part + 0x40) = (s32)(F(part, 0xC) * 256.0f * 4.0f);
-            old = H(part, 0x26);
+            i = H(part, 0x26) & 0xFF00;
             H(part, 0x26) = (u32)((f32)H(part, 0x26) + (f32)H(part, 0x28) * dt);
-            if ((H(part, 0x26) & 0xFF00) != (old & 0xFF00)) {
+            if ((H(part, 0x26) & 0xFF00) != i) {
                 if (H(part, 0x26) >= H(part, 0x24)) {
                     if (H(part, 0x20) & 0x10) {
                         H(part, 0x26) = H(part, 0x24) - 0x100;
@@ -528,10 +543,10 @@ void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, v
                 }
                 H(part, 0x46) = ((u16 *)*(void **)(part + 0x64))[H(part, 0x26) >> 8];
             }
-            old = H(part, 0x2C);
+            i = H(part, 0x2C) & 0xFF00;
             H(part, 0x2C) = (u32)((f32)H(part, 0x2C) + (f32)H(part, 0x2E) * dt);
-            if ((H(part, 0x2C) & 0xFF00) != (old & 0xFF00)) {
-                *(u32 *)(part + 0x60) = *(u32 *)(*(u8 **)(part + 0x68) + ((H(part, 0x2C) >> 6) & 0x3FC));
+            if ((H(part, 0x2C) & 0xFF00) != i) {
+                *(SfW4 *)(part + 0x60) = ((SfW4 *)*(void **)(part + 0x68))[H(part, 0x2C) >> 8];
             }
             F(part, 0x54) += (f32)*(s16 *)(part + 0x30) * 0.00390625f * dt;
             if (F(part, 0x54) < 0.0001f) {
@@ -553,7 +568,6 @@ void computeNpcGroupCentroidAndCull(void *arg0, f32 dt, f32 *arg2, void *arg3, v
 }
 #undef F
 #undef H
-#endif
 
 typedef struct {
     s32 a, b, c;
@@ -579,10 +593,23 @@ typedef struct NpcCtxInit {
     s16 h7C;
 } NpcCtxInit;
 
+struct UnkTargetVec3Words {
+    s32 v[3];
+};
+
+struct UnkNpcTargetCtx {
+    u8 pad000[0x140];
+    u16 unk140;
+    u8 pad142[2];
+    struct UnkTargetVec3Words unk144;
+    u8 pad150[0xC];
+    f32 unk15C;
+};
+
 INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
 
 #if 0
-// NON_MATCHING: score 8 - store/load scheduling: li a2,4 and the D_main_bss_80137E72 lui/li 0xFFFF sit a few slots off; sw w64 to the stack copy lands one store late
+// NON_MATCHING: score 4 - only the tail: id zero-extend (andi s0,v0) and li s1,0xffff are sched1 register births placed after the D_main_bss_80137E72 lui, so the lui gets v1 not v0; pre-call block now matches
 static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
     f32 c10, c2, c1, c07, c5, zero;
     s32 pal;
@@ -597,7 +624,6 @@ static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
     c1 = 1.0f;
     c07 = 0.7f;
     c5 = 5.0f;
-    self->h70 = 0xC;
     self->f18 = zero;
     self->f14 = zero;
     self->f10 = zero;
@@ -611,6 +637,7 @@ static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
     self->f54 = zero;
     self->w68 = 0;
     self->b6C = 0;
+    self->h70 = 0xC;
     self->b6D = 0;
     self->h72 = 0;
     self->h74 = 0;
@@ -636,48 +663,54 @@ typedef struct {
 extern BurstSpawnerState D_main_bss_80130BE0;
 extern u16 D_main_bss_80137E72;
 
+/* Inlined copy of assignNpcTargetAndPosition (defined below); spawnRandomBurstNpc inlines its body. */
+static inline void assignTargetInl(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
+    struct UnkNpcTargetCtx *ctx = NULL;
+
+    if (arg0 != 0xFFFF && arg1 != 0xFFFF) {
+        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+        if (ctx != NULL) {
+            if (ctx->unk140 == 0xFFFF) {
+                ctx->unk140 = findFreeNpcSlotByKey(arg0, arg1);
+            }
+            if (arg2 != NULL) {
+                ctx->unk144 = *arg2;
+            }
+            ctx->unk15C = arg3;
+        }
+    }
+}
+
 void spawnRandomBurstNpc(u16 arg0) {
     NpcCtxInit tmpl;
     u8 *ctx;
     u16 id;
-    u16 key;
-    u8 *npc;
 
     ctx = getNpcContextField8(arg0);
     if (ctx != NULL) {
         initCtxInl(&tmpl, ctx);
+        tmpl.f0 = 5.0f;
         tmpl.w64 = (s32)D_main_bss_80130C08;
         tmpl.b6C = 6;
         tmpl.w68 = (s32)D_main_bss_80130C04;
         tmpl.b6D = 0x10;
         tmpl.h70 = 0x19;
-        tmpl.f0 = 5.0f;
         tmpl.h72 = 0x100;
         tmpl.f58 = 1.0f;
         tmpl.f14 = -1.0f;
         tmpl.h3C = 0x168;
         tmpl.h7C |= 2;
         id = spawnNpcOfType(randomBurstNpcHandlerVariant, &tmpl, 4, 15);
-        key = D_main_bss_80137E72;
         D_main_bss_80130BE0.b20 = 1;
         D_main_bss_80130BE0.w4 = 0;
         D_main_bss_80130BE0.wC = 0;
         D_main_bss_80130BE0.w10 = 0;
         D_main_bss_80130BE0.w14 = 0;
         D_main_bss_80130BE0.f1C = 1.0f;
-        npc = NULL;
         D_main_bss_80130BE0.f0 = 113.0f;
         D_main_bss_80130BE0.f8 = 115.0f;
         D_main_bss_80130BE0.f18 = 128.0f;
-        if (id != 0xFFFF && key != 0xFFFF) {
-            slotDispatcherIter(id, 0x1000, &npc);
-            if (npc != NULL) {
-                if (*(u16 *)(npc + 0x140) == 0xFFFF) {
-                    *(u16 *)(npc + 0x140) = findFreeNpcSlotByKey(id, key);
-                }
-                *(s32 *)(npc + 0x15C) = 0;
-            }
-        }
+        assignTargetInl(id, D_main_bss_80137E72, NULL, 0.0f);
     }
 }
 #endif
@@ -777,19 +810,6 @@ void attachChildNpcByIndex(u16 arg0, void *arg1) {
         }
     }
 }
-
-struct UnkTargetVec3Words {
-    s32 v[3];
-};
-
-struct UnkNpcTargetCtx {
-    u8 pad000[0x140];
-    u16 unk140;
-    u8 pad142[2];
-    struct UnkTargetVec3Words unk144;
-    u8 pad150[0xC];
-    f32 unk15C;
-};
 
 void assignNpcTargetAndPosition(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
     struct UnkNpcTargetCtx *ctx = NULL;

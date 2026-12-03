@@ -176,16 +176,16 @@ void spTaskSchedulerThread(void) {
     D_main_bss_80128D3C = NULL;
     D_main_bss_80128D44 = 0;
     D_main_bss_80128D40 = NULL;
-    D_main_bss_8011A89B.audioActive = 0;
+    D_main_bss_8011A89A.sched.audioActive = 0;
     D_main_bss_80128D34 = -1;
     while (1) {
         osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
         switch (msg->type) {
             case 1:
-                if (D_main_bss_8011A89B.rspBusy == 0 && D_main_bss_8011A89B.audioActive == 0) {
+                if (D_main_bss_8011A89A.sched.rspBusy == 0 && D_main_bss_8011A89A.sched.audioActive == 0) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D38 = msg->task;
-                    D_main_bss_8011A89B.rspBusy = 1;
+                    D_main_bss_8011A89A.sched.rspBusy = 1;
                     D_main_bss_80128C78 = getTimeLow32();
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
@@ -195,14 +195,14 @@ void spTaskSchedulerThread(void) {
                 }
                 break;
             case 2:
-                if (D_main_bss_8011A89B.audioActive == 0) {
-                    D_main_bss_8011A89B.audioActive = 1;
-                    if (D_main_bss_8011A89B.rspBusy != 0) {
+                if (D_main_bss_8011A89A.sched.audioActive == 0) {
+                    D_main_bss_8011A89A.sched.audioActive = 1;
+                    if (D_main_bss_8011A89A.sched.rspBusy != 0) {
                         osSpTaskYield();
                         D_main_bss_80128D40 = msg->task;
                     } else {
-                        D_main_bss_8011A89B.yieldState = 2;
-                        D_main_bss_8011A89B.rspBusy = 1;
+                        D_main_bss_8011A89A.sched.yieldState = 2;
+                        D_main_bss_8011A89A.sched.rspBusy = 1;
                         osSpTaskLoad(msg->task);
                         osSpTaskStartGo(msg->task);
                     }
@@ -217,34 +217,34 @@ void spTaskSchedulerThread(void) {
                     osSpTaskStartGo(D_main_bss_80128D40);
                     D_main_bss_80128D40 = NULL;
                     if (r == 0) {
-                        D_main_bss_8011A89B.yieldState = 0;
+                        D_main_bss_8011A89A.sched.yieldState = 0;
                     } else {
-                        D_main_bss_8011A89B.yieldState = 1;
+                        D_main_bss_8011A89A.sched.yieldState = 1;
                     }
                     break;
                 }
-                if (D_main_bss_8011A89B.yieldState == 1) {
-                    D_main_bss_8011A89B.audioActive = 0;
+                if (D_main_bss_8011A89A.sched.yieldState == 1) {
+                    D_main_bss_8011A89A.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 1);
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_8011A89B.yieldState = 0;
+                    D_main_bss_8011A89A.sched.yieldState = 0;
                     break;
                 }
-                if (D_main_bss_8011A89B.yieldState == 0) {
+                if (D_main_bss_8011A89A.sched.yieldState == 0) {
                     if (D_main_bss_80128D44 != 0) {
                         D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
                         D_main_bss_80128D44 = 0;
                         osSendMesg(&D_main_bss_8011A818, NULL, 0);
                     }
-                    if (D_main_bss_8011A89B.audioActive != 0) {
-                        D_main_bss_8011A89B.audioActive = 0;
+                    if (D_main_bss_8011A89A.sched.audioActive != 0) {
+                        D_main_bss_8011A89A.sched.audioActive = 0;
                         osSendMesg(&D_main_bss_8011A800, NULL, 0);
                     }
                 } else {
-                    D_main_bss_8011A89B.audioActive = 0;
+                    D_main_bss_8011A89A.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 0);
-                    D_main_bss_8011A89B.yieldState = 0;
+                    D_main_bss_8011A89A.sched.yieldState = 0;
                 }
                 if (D_main_bss_80128D3C != NULL) {
                     D_main_bss_80128D38 = D_main_bss_80128D3C;
@@ -255,7 +255,7 @@ void spTaskSchedulerThread(void) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D30 = osGetTime();
                 } else {
-                    D_main_bss_8011A89B.rspBusy = 0;
+                    D_main_bss_8011A89A.sched.rspBusy = 0;
                 }
                 break;
         }
@@ -281,7 +281,251 @@ void postViThreadCommand(s32 arg0) {
     osSendMesg(&D_main_8011A420, (OSMesg)msg, 1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1A410", initVideoSubsystem);
+extern OSViMode osViModeTable[];
+/* per-TV-type (getViModeType) indices into osViModeTable */
+extern u8 D_main_8003780C[];
+extern u8 D_main_80037810[];
+extern u8 D_main_80037814[];
+extern u8 D_main_80037818[];
+extern u8 D_main_8003781C[];
+extern u8 D_main_80037820[];
+extern u8 D_main_80037824[];
+extern u8 D_main_80037828[];
+extern u8 D_main_8003782C[];
+extern u8 D_main_80037830[];
+extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
+extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
+extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
+/* D_main_bss_8011A920 (u32, bss_801128E0.h) is followed by the VI retrace thread stack: 0x2000 bytes at +0x8. */
+#define VI_RETRACE_STACK_TOP ((u8 *)&D_main_bss_8011A920 + 0x8 + 0x2000) /* integer address arithmetic: the stack has no symbol of its own */
+extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
+extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
+extern OSMesg D_main_bss_80128D28;
+u8 getViModeType(void);
+void rs_memset(u8 *, u8, u32);
+
+/* needed to match: inlined, so the two &D_main_bss_80128D10 are not cse'd into one saved register */
+static inline void initFrameSyncQueue(void) {
+    osCreateMesgQueue(&D_main_bss_80128D10, &D_main_bss_80128D28, 1);
+    osSendMesg(&D_main_bss_80128D10, NULL, 0);
+}
+
+/* initVideoSubsystem: flagN is bit N of the callers' (advanceVideoFrame, initVideoBootWrapper) flags word */
+void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 flag2, u8 ditherFilter, u8 divot,
+                        u8 gamma, u8 interlace, u8 flag7, u8 flag8, u8 is32bit, u32 *fbs, u8 minRetraces,
+                        u8 noThreads) {
+    OSViMode modes[4];
+    u32 fb;
+    s32 shift;
+    f32 yScaleMul;
+    f32 scale;
+    u16 bot;
+    u16 i;
+    u16 *vs; /* vStart as two halves: [0] first line, [1] last line */
+    OSViMode *mode;
+
+    D_main_bss_80128E98.state[0] = 0;
+    D_main_bss_80128E98.state[1] = 0;
+    D_main_bss_80128E98.state[2] = 0;
+    D_main_bss_80128E98.fb[0] = fbs[0];
+    D_main_bss_80128E98.fb[1] = flag7 ? fbs[0] : fbs[1];
+    D_main_bss_80128E98.fb[2] = fbs[2];
+    if (D_main_bss_80128E98.fb[2] != 0) {
+        D_main_bss_80128E98.count = 3;
+    } else {
+        D_main_bss_80128E98.count = 2;
+    }
+    D_main_bss_80128E98.minRetraces = minRetraces;
+    D_main_bss_80128E98.lastShownTime = -1;
+    initFrameSyncQueue();
+    if (!noThreads) {
+        clearFourWordTable();
+        osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
+                       VI_RETRACE_STACK_TOP, 0x75);
+        osStartThread(&D_main_bss_8011CD28);
+        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, D_main_bss_8011D498,
+                       0x7A);
+        osStartThread(&D_main_bss_8011DA98);
+        osCreateThread(&D_main_bss_8011CED8, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,
+                       D_main_bss_8011C928 + sizeof(D_main_bss_8011C928), 0x7A);
+        osStartThread(&D_main_bss_8011CED8);
+    }
+    fb = bufferArbiterAllocSlot(0);
+    /* needed to match: the size written out in each arm (no shared variable) */
+    if (bpp < 24) {
+        rs_memset((u8 *)fb, 0, width * height * 2);
+        osWritebackDCache((void *)fb, width * height * 2);
+    } else {
+        rs_memset((u8 *)fb, 0, width * height * 4);
+        osWritebackDCache((void *)fb, width * height * 4);
+    }
+    bufferArbiterMarkSlotReady();
+    bufferArbiterProducerMark();
+    if (getViModeType() == 1) {
+        yScaleMul = 0.84f;
+        scale = 1.1904762f;
+        shift = 0x17;
+        bot = bottom;
+        if (bottom != 0) {
+            bot = bottom + 2;
+        }
+    } else {
+        shift = 0;
+        yScaleMul = 1.0f;
+        bot = bottom;
+        scale = 1.0f;
+    }
+    if (is32bit) {
+        if (interlace) {
+            modes[1] = osViModeTable[D_main_80037830[getViModeType()]];
+            modes[3] = osViModeTable[D_main_8003782C[getViModeType()]];
+            modes[0] = modes[1];
+            modes[2] = modes[3];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[0].origin = width * 4;
+                modes[i].fldRegs[1].origin = width * 8;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[0].yScale &= 0xFFFF0000;
+                modes[i].fldRegs[1].yScale &= 0xFFFF0000;
+                if (flag7) {
+                    modes[i].comRegs.width = width * 2;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                } else {
+                    modes[i].comRegs.width = width;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                }
+            }
+        } else {
+            modes[1] = osViModeTable[D_main_80037818[getViModeType()]];
+            modes[3] = modes[1];
+            modes[0] = osViModeTable[D_main_80037814[getViModeType()]];
+            modes[2] = modes[0];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                /* needed to match: the chained ternary store (each arm stores, then the field is reloaded) */
+                modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 4 : 0;
+                modes[i].comRegs.width = width;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[1].yScale = modes[i].fldRegs[0].yScale =
+                    (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - (top + bottom))));
+            }
+            if (width > 320) {
+                modes[0].comRegs.ctrl &= ~0x100;
+                modes[2].comRegs.ctrl &= ~0x100;
+            }
+        }
+    } else {
+        if (interlace) {
+            modes[1] = osViModeTable[D_main_80037828[getViModeType()]];
+            modes[0] = osViModeTable[D_main_80037824[getViModeType()]];
+            modes[3] = osViModeTable[D_main_80037820[getViModeType()]];
+            modes[2] = osViModeTable[D_main_8003781C[getViModeType()]];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u32)(top * scale);
+                vs[1] -= (u32)(bot * scale);
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[0].origin = width * 2;
+                modes[i].fldRegs[1].origin = width * 4;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[0].yScale &= 0xFFFF0000;
+                modes[i].fldRegs[1].yScale &= 0xFFFF0000;
+                if (flag7) {
+                    modes[i].comRegs.width = width * 2;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
+                } else {
+                    modes[i].comRegs.width = width;
+                    modes[i].fldRegs[0].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                    modes[i].fldRegs[1].yScale |=
+                        (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - ((top + bottom) >> 1))));
+                }
+            }
+        } else {
+            modes[1] = osViModeTable[D_main_80037810[getViModeType()]];
+            modes[3] = modes[1];
+            modes[0] = osViModeTable[D_main_8003780C[getViModeType()]];
+            modes[2] = modes[0];
+            for (i = 0; i < 4; i++) {
+                vs = (u16 *)&modes[i].fldRegs[0].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                vs = (u16 *)&modes[i].fldRegs[1].vStart;
+                vs[0] += (u16)(u32)(top * scale) * 2;
+                vs[1] -= (u16)(u32)(bot * scale) * 2;
+                vs[0] -= shift * 2;
+                vs[1] += shift * 2;
+                modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 2 : 0;
+                modes[i].comRegs.width = width;
+                modes[i].comRegs.xScale = (width << 10) / 640;
+                modes[i].fldRegs[1].yScale = modes[i].fldRegs[0].yScale =
+                    (u16)(u32)(yScaleMul * ((height << 10) / (0xF0 - (top + bottom))));
+            }
+            if (width > 320) {
+                modes[0].comRegs.ctrl &= ~0x100;
+                modes[2].comRegs.ctrl &= ~0x100;
+            }
+        }
+    }
+    waitOnVideoQueue();
+    for (i = 0; i < 4; i++) {
+        D_main_bss_80128D50[i] = modes[i];
+    }
+    /* same choice as swapBufferWithViMode, with flag2/flag7/flag8 in place of D_main_bss_8011A860[2]/[4]/[5] */
+    if (!flag8 || flag7) {
+        mode = &D_main_bss_80128D50[0];
+        if (!flag2) {
+            mode++;
+        }
+    } else {
+        mode = &D_main_bss_80128D50[3];
+        if (flag2) {
+            mode--;
+        }
+    }
+    osViSetMode(mode);
+    if (!is32bit) {
+        osViSetSpecialFeatures(ditherFilter ? OS_VI_DITHER_FILTER_ON : OS_VI_DITHER_FILTER_OFF);
+    }
+    osViSetSpecialFeatures(divot ? OS_VI_DIVOT_ON : OS_VI_DIVOT_OFF);
+    osViSetSpecialFeatures(gamma ? OS_VI_GAMMA_ON : OS_VI_GAMMA_OFF);
+}
 
 s32 requestViFeatureChange(s32 arg0) {
     D_main_bss_80128E90 = arg0;
@@ -570,8 +814,8 @@ void postSwapRdpReset(void) {
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);
             msg = &D_main_80128CE0;
-            D_main_bss_8011A89B.gfxSent = 1;
-            D_main_bss_8011A89B.dpNotify = 1;
+            D_main_bss_8011A89A.sched.gfxSent = 1;
+            D_main_bss_8011A89A.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80128CE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -613,13 +857,15 @@ void dpInterruptHandlerThread(void) {
         osRecvMesg(&D_main_bss_8011A408, NULL, 1);
         D_main_bss_80128D34 = (u32)osGetTime() - D_main_bss_80128D30;
         D_main_bss_80128EDC = getTimeSinceLastFrame();
-        if (D_main_bss_8011A89B.dpNotify != 0) {
+        if (D_main_bss_8011A89A.sched.dpNotify != 0) {
             osSendMesg(&D_main_8011A7E8, NULL, 0);
         }
-        D_main_bss_8011A89B.dpDone = 0;
+        D_main_bss_8011A89A.sched.dpDone = 0;
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/1A410", D_main_80000808);
 
 INCLUDE_ASM("asm/nonmatchings/main/1A410", fake_func_8001C3FC);
+
+/* Garbage word in the rodata alignment padding after the last literal. */
+__asm__(".section .rodata\n.word 0x22257322\n.section .text\n");

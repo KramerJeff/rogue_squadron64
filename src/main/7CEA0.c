@@ -1354,10 +1354,6 @@ extern void *D_main_bss_80130C04;
 f32 fabsf(f32);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", spawnWorldDevastatorVacuumDebris);
-
-#if 0
-// NON_MATCHING: score 4 - burst 2 only: target loads the constant 1 for unk6C into v1 above the abs.s and stores it before unk68; mine loads it into v0 after the unk68 store; every unk6C and unk68 position swept, do{}while(0) barrier at every statement, a C04 local set in both bursts (54), permuter x3
 void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
     struct HmtTex_7CEA0 tex;
     f32 pos[3];
@@ -1366,6 +1362,7 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
     f32 a;
     f32 b;
     u16 slot;
+    u8 one;
 
     arg0->unk2B8 -= 0.033333335f;
     if (arg0->unk2B8 <= 0.0f) {
@@ -1456,6 +1453,9 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         attachChildNpcByIndex(slot, &arg0->seg[0]);
         attachChildNpcByIndex(slot, &arg0->seg[1]);
 
+        // needed to match: the 1 for tmpl.unk6C is set before the volatile abs.s (li v1,1 above it in the target);
+        // the asm is a full sched barrier, so it has to be a register set in the source before the fabsfAsm call
+        one = 1;
         a = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 0.6f) * 0.7f;
         b = 0.1f;
         tmpl.unk00 = 5.0f;
@@ -1480,10 +1480,10 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         tmpl.unk50 = 0.0f;
         tmpl.unk54 = 0.8f;
         tmpl.unk58 = 1.0f;
-        tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
         tmpl.unk5C = 0.0f;
+        tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
+        tmpl.unk6C = one;
         tmpl.unk68 = D_main_bss_80130C04;
-        tmpl.unk6C = 1;
         tmpl.unk6D = 0x10;
         tmpl.unk70 = (u32)(a * 256.0f);
         tmpl.unk72 = (u32)(b * 256.0f);
@@ -1495,7 +1495,6 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         attachChildNpcByIndex(slot, &arg0->seg[3]);
     }
 }
-#endif
 
 /* The actor object (ctx->obj); only the "do not re-orient" flag at 0x112 is read here. */
 struct WdObj_7CEA0 {
@@ -2765,44 +2764,58 @@ struct TimedEffectOwner {
 extern s32 D_main_bss_80137CE4;
 f32 cosf(f32);
 
-INCLUDE_ASM("asm/nonmatchings/main/7CEA0", npcSpawnInitTimedEffect);
-
-#if 0
-// NON_MATCHING: score 3 - regalloc: target loads ctx->unk34 into a2 and copies to s1, mine loads s1 and copies to a2 (cse keeps the load canonical); copy before call, decl swaps, split do-while, comma copy in the arg, cse block split, permuter 900s ruled out; a do{}while(0) end between copy and uses makes data canonical in cse1 but cse2 merges it back
 void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
     struct TimedEffectCtx *ctx = arg0->unk4;
     struct TimedEffectData *p;
     struct TimedEffectData *data;
     s32 r;
     struct UnkSpawnNpcObject *obj;
+    u8 *q;
+    f32 c;
 
-    do {
-        obj = ctx->unk38;
-        p = ctx->unk34;
+    obj = ctx->unk38;
+    p = ctx->unk34;
+    // needed to match: both branches below have identical arms, which jump2 cross-jumps away (no code).
+    // This one is a cse block boundary between the data = p copy and the call, so the load stays in a2
+    // and data gets its own saved register (move s1,a2 in the delay slot).
+    if (obj) {
         ctx->unk1B2 = 0;
-        r = setNpcHealth(obj, p->unk6C, p);
+        q = p->unk6C;
         data = p;
-        ctx->unkE8 = ctx->unkEC = ctx->unkF0 = ctx->unkF4 = r;
-        ctx->unkF9 = 0;
-        ctx->unkFA = 0;
-        ctx->unkF8 = 1;
-        ctx->unk54 = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
-        ctx->unk58 = data->unkA8;
-        ctx->unk5C = 0.0f;
-        ctx->unk60 = 0.0f;
-        ctx->unk64 = 1.0f / data->unkB0;
-        ctx->unk68 = data->unkAC;
-        ctx->unkD8 = 0;
-        ctx->unkD9 = 0;
-        ctx->unk6C = 0;
-        ctx->unk2B8 = 0;
-        ctx->unkDC = cosf(0.017453292f * (D_main_bss_80137CE4 + (f32 *)data)[0xDC / 4]);
+    } else {
+        ctx->unk1B2 = 0;
+        q = p->unk6C;
+        data = p;
+    }
+    r = setNpcHealth(obj, q, p);
+    ctx->unkE8 = ctx->unkEC = ctx->unkF0 = ctx->unkF4 = r;
+    ctx->unkF9 = 0;
+    ctx->unkFA = 0;
+    ctx->unkF8 = 1;
+    ctx->unk54 = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
+    ctx->unk58 = data->unkA8;
+    ctx->unk5C = 0.0f;
+    ctx->unk60 = 0.0f;
+    ctx->unk64 = 1.0f / data->unkB0;
+    ctx->unk68 = data->unkAC;
+    ctx->unkD8 = 0;
+    ctx->unkD9 = 0;
+    ctx->unk6C = 0;
+    ctx->unk2B8 = 0;
+    c = cosf(0.017453292f * (D_main_bss_80137CE4 + (f32 *)data)[0xDC / 4]);
+    // needed to match: makes the %hi(D_main_bss_80137CE4) pseudo span blocks (global), so it gets s2 after ctx/data
+    if ((s32)ctx > 0) {
+        ctx->unkDC = c;
         ctx->unkE0 = (D_main_bss_80137CE4 + (f32 *)data)[0xD8 / 4];
         ctx->unkE4 = (D_main_bss_80137CE4 + (f32 *)data)[0xE0 / 4];
         setObjectDetailLevel(ctx->unk38, ctx->unk34->unkB4);
-    } while (0);
+    } else {
+        ctx->unkDC = c;
+        ctx->unkE0 = (D_main_bss_80137CE4 + (f32 *)data)[0xD8 / 4];
+        ctx->unkE4 = (D_main_bss_80137CE4 + (f32 *)data)[0xE0 / 4];
+        setObjectDetailLevel(ctx->unk38, ctx->unk34->unkB4);
+    }
 }
-#endif
 
 struct UnkSpawnNpcObject {
     u8 pad000[0x1A7];

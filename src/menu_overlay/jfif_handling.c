@@ -126,27 +126,23 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A7730);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", loadJfifAsset);
-#if 0
-// NON_MATCHING: score 12 - regalloc: the hoisted error code 11 (unknown marker) gets s4 and done gets s1;
-// target has 11 in s1, done in s2, jump table base in s4 (original likely a literal 11 that loop.c hoisted)
 JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     JfifState *s;
     s32 size;
     void *h;
-    u8 unk;
-    u8 done;
     u8 r;
+    u8 done;
     u32 len;
     u32 i;
+    u8 m;
 
     s = rs_malloc(0x7F0, 0);
     if (s == NULL) {
         goto nomem;
     }
-    rs_memset(s, 0, 0x7F0);
+    rs_memset((u8 *)s, 0, 0x7F0);
     r = resetJfifDecodeState(s, params);
-    if (r) {
+    if (r != 0) {
         goto fail;
     }
     size = get_asset_size_extra(D_main_bss_80137CFC, name);
@@ -161,27 +157,25 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
         goto nomem;
     }
     h = (void *)findAssetAcrossSegments(dmaCtx, NULL, D_main_bss_80137CFC, name, 0);
-    if (setupAssetDma(dmaCtx, NULL, h, 0, size, s->data)) {
+    if (setupAssetDma(dmaCtx, NULL, h, 0, size, s->data) != 0) {
         goto dmafail;
     }
     teardownAssetDma(dmaCtx, h);
     allocZeroedCellRecord((struct UnkJfifCellOwner *)s);
     done = 0;
     s->ptr = s->data;
-
     do {
-        unk = 11;
-        if (*s->ptr++ != 0xFF) {
+        if ((m = *s->ptr++) != 0xFF) {
             goto badmarker;
         }
         while (*s->ptr == 0xFF) {
             s->ptr++;
         }
-        r = *s->ptr++;
-        switch (r) {
+        m = *s->ptr++;
+        switch (m) {
             case 0xD8:
                 r = parseJfifSOIMarker(s);
-                if (r) {
+                if (r != 0) {
                     goto fail;
                 }
                 break;
@@ -202,42 +196,53 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
                 return NULL;
             case 0xC0:
                 r = parseJfifSOF0Marker(s);
-                if (r) {
+                if (r != 0) {
                     goto fail;
                 }
                 break;
             case 0xDB:
                 r = parseJfifDQTMarker(s);
-                if (r) {
+                if (r != 0) {
                     goto fail;
                 }
                 break;
             case 0xC4:
                 r = parseJfifDHTMarker(s);
-                if (r) {
+                if (r != 0) {
                     goto fail;
                 }
                 break;
             case 0xDA:
                 r = paserJfifSOSMarker(s);
-                if (r) {
+                if (r != 0) {
                     goto fail;
                 }
                 done = 1;
                 s->start = s->ptr;
                 break;
-            case 0xFE:
-                len = (u16)((s->ptr[0] << 8) | s->ptr[1]) - 2;
+            case 0xFE: {
+                s32 hi = s->ptr[0] << 8;
+                len = (s->ptr[1] | hi) - 2;
+            }
                 s->ptr += 2;
                 for (i = 0; i < len; i++) {
                     s->ptr++;
                 }
                 break;
+            case 0xD9:
+                *err = 0xB;
+                goto out;
+            case 0xDD:
+                *err = 0xB;
+                goto out;
+            case 0xDC:
+                *err = 0xB;
+                goto out;
             default:
-                *err = unk;
-                return NULL;
+                *err = 0xB;
+                goto out;
         }
-    } while (!done);
+    } while (done == 0);
     *err = 0;
     return s;
 nomem:
@@ -254,9 +259,9 @@ badmarker:
     return NULL;
 fail:
     *err = r;
+out:
     return NULL;
 }
-#endif
 
 s32 resetJfifDecodeState(JfifState *s, void *params) {
     zmemcpy((u8 *)s, (u8 *)params, 0x30);
@@ -999,10 +1004,11 @@ void allocCellGeometryBuffer(JfifState *s) {
 
 // Colour-convert the decoded component planes into one output tile (4/8-bit grey, RGBA5551 or RGB888),
 // decoding more MCU rows first when the tile reaches past the decoded band.
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", buildDebrisMeshFromCells);
 
 #if 0
-// NON_MATCHING: score 88 - insns and frame match; regalloc: averaging address temps (q0 t1 not a0) push dx to t0 not t1, generic cb/cr a2/t1 not t0/v1, generic hs/vs andi order swapped
+// NON_MATCHING: score 25 - insns match; generic block: cb in t1 not t0, hs/vs andi order swapped in preheader, b2 loaded after b1 in averaging, one addu operand order at 0xc60
 s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     s16 n;
     s16 i;
@@ -1168,8 +1174,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cb2 = v0 * 10;
-                                cr2 = w0_ * 10;
+                                cb2 = ((v0 << 2) + v0) << 1;
+                                cr2 = ((w0_ << 2) + w0_) << 1;
                                 cb2 += v1 * 3;
                                 cr2 += w1_ * 3;
                                 cb2 += v2 * 3;
@@ -1192,7 +1198,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         dy = 0;
                     }
                     for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
-                        y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                        { u8 yy = ((u8 *)s->comp[0].buf)[col + row * w0]; y = yy; }
                         p = (col >> hs) + (row >> vs) * w1;
                         if (col != 0 && col != s->widthAlign - 1) {
                             dx = (col & 1) ? 1 : -1;
@@ -1216,8 +1222,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cb2 = v0 * 10;
-                                cr2 = w0_ * 10;
+                                cb2 = ((v0 << 2) + v0) << 1;
+                                cr2 = ((w0_ << 2) + w0_) << 1;
                                 cb2 += v1 * 3;
                                 cr2 += w1_ * 3;
                                 cb2 += v2 * 3;
@@ -1270,13 +1276,9 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             q2 = crp + p;
                             {
                                 u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cr = v0 * 10;
-                                cr += v1 * 3;
-                                cr += v2 * 3;
+                                cr = v0 * 10 + v1 * 3 + v2 * 3;
                                 cb = cr >> 4;
-                                cr = w0_ * 10;
-                                cr += w1_ * 3;
-                                cr += w2_ * 3;
+                                cr = w0_ * 10 + w1_ * 3 + w2_ * 3;
                                 cr >>= 4;
                             }
                         }

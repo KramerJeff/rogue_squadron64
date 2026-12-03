@@ -1,6 +1,10 @@
 #include "common.h"
 
 #include "main/463D0.h"
+#include "main/02420.h"
+#include "main/192E0.h"
+#include "main/47220.h"
+#include "main/bss_80136FD0.h"
 
 typedef struct {
     u8 pad0[5];
@@ -41,6 +45,7 @@ typedef struct SelCell {
     u8 *tile;
 } SelCell;
 
+/* the four template grid cells at D_main_bss_80137170 (same layout as GridCell in main/4A300.c) */
 typedef struct {
     u8 pad0[0xA];
     u16 a;
@@ -48,8 +53,29 @@ typedef struct {
     u16 c;
     u16 d;
     u16 e;
-    u8 pad14[0xB8 - 0x14];
+    u16 flags;
+    u8 pad16[2];
+    s16 x;
+    s16 z;
+    u8 pad1C[2];
+    u16 unk1E;
+    u8 pad20[0x10];
+    u8 unk30;
+    u8 pad31[0x44 - 0x31];
+    u8 *heights;
+    u8 pad48[0x57 - 0x48];
+    u8 unk57;
+    u8 pad58[0xB8 - 0x58];
 } GridVariantSrc;
+
+/* "player_StartPosition" item of the level .dat */
+typedef struct {
+    u8 pad0[0x60];
+    s32 unk60;
+    s32 unk64;
+    f32 unk68;
+    f32 unk6C;
+} GridStartPosItem;
 
 typedef struct {
     u8 b[4];
@@ -91,11 +117,197 @@ extern GridTileSet D_main_bss_801374D0[];
 extern s32 D_main_bss_801375C0;
 extern s32 D_main_8009DEC0;
 
+extern f32 D_main_bss_80136FA8;
+extern u8 D_main_bss_80137150;
+extern f32 D_main_bss_80137154;
+extern f32 D_main_bss_80137158;
+extern f32 D_main_bss_8013715C;
+extern f32 D_main_bss_80137160;
+extern f32 D_main_bss_80137164;
+extern u16 D_main_bss_801374B0[16];
+extern f32 D_main_bss_80136FD0[8];
+/* heights of tile 0 and tile 2 of D_main_bss_801374D0[0]; splat names them as their own symbols */
+extern u8 D_main_bss_801374D5[];
+extern u8 D_main_bss_8013750C[];
+
 s32 isCraftAvailableByIdx(s32);
+f32 sinf(f32);
+/* defined in main/4A300.c with its own GridCell type (same layout) */
+void emitGridCellTileStrip(GridVariantSrc *, struct hmp_context *);
+void emitGridCellTileStripAdjacent(GridVariantSrc *, struct hmp_context *);
+void emitGridCellTileStripDiagonal(GridVariantSrc *, struct hmp_context *);
+void mapCellGeometryToGridSpace(GridVariantSrc *);
 
-INCLUDE_ASM("asm/nonmatchings/main/463D0", initGridLayerFromLevelData);
+void initGridLayerFromLevelData(struct hmp_context *arg0, s32 arg1) {
+    GridStartPosItem *dat;
+    s32 i;
+    s32 v;
+    struct hmp_tile *p;
+    struct hmp_tile *e;
+    u16 *cp;
 
-INCLUDE_ASM("asm/nonmatchings/main/463D0", updateGridLayerScroll);
+    D_main_bss_80137150 = 0;
+    dat = getLevelDatItemByName("player_StartPosition");
+    if (dat == 0) {
+        return;
+    }
+    v = dat->unk60;
+    if (v == 0) {
+        return;
+    }
+    D_main_bss_801375C0 = 0x7F - v;
+    e = arg0->tiles;
+    D_main_bss_80137164 = (f32)dat->unk64;
+    D_main_bss_8013715C = dat->unk68;
+    D_main_bss_80137160 = dat->unk6C;
+    D_main_bss_80136FA8 = D_main_bss_80137164 * arg0->unk10 * 0.00390625f;
+    p = e;
+    for (i = 0; i < arg1; i++, p++) {
+        if (!(p->min_height < D_main_bss_801375C0)) {
+            p->flags |= 8;
+            p->min_height = (f32)D_main_bss_801375C0 - D_main_bss_80137164;
+        } else {
+            if (p->max_height < D_main_bss_801375C0) {
+                continue;
+            }
+            p->flags |= 0x10;
+        }
+        p->max_height = (f32)D_main_bss_801375C0 + D_main_bss_80137164;
+        D_main_bss_80137150 = 1;
+    }
+    i = 0;
+    e = arg0->tiles;
+    v = 0;
+    if (arg0->width * arg0->height > 0) {
+        do {
+            cp = (u16 *)(i * 2 + (s32)arg0->tile_indices); /* integer address arithmetic, needed to match */
+            if (e[*cp & 0x1FFF].flags & 0x18) {
+                *cp |= 0x2000;
+                arg0->tile_indices[i] &= 0x3FFF;
+                if (e[arg0->tile_indices[i] & 0x1FFF].flags & 0x10) {
+                    v++;
+                }
+            }
+            i++;
+        } while (i < arg0->width * arg0->height);
+    }
+    if (v > 0) {
+        D_main_bss_80137148[0] = rs_malloc(v * 25, 0);
+        D_main_bss_80137148[1] = rs_malloc(v * 25, 0);
+    }
+    zmemcpy((u8 *)&D_main_bss_80137450, (u8 *)arg0, sizeof(struct hmp_context));
+    D_main_bss_80137450.tile_indices = D_main_bss_801374B0;
+    D_main_bss_80137450.height = 4;
+    D_main_bss_80137450.width = 4;
+    D_main_bss_80137450.tiles = (struct hmp_tile *)D_main_bss_801374D0;
+    D_main_bss_80137450.unk08 = 0;
+    for (v = 0; v < 4; v++) {
+        D_main_bss_80137170[v].x = v % 2 + 1;
+        D_main_bss_80137170[v].z = v / 2 + 1;
+        D_main_bss_80137170[v].unk30 = 0;
+        D_main_bss_80137170[v].e = 0;
+        D_main_bss_80137170[v].d = 0;
+        D_main_bss_80137170[v].c = 0;
+        D_main_bss_80137170[v].b = 0;
+        D_main_bss_80137170[v].a = 0;
+        D_main_bss_80137170[v].flags = 0;
+        D_main_bss_80137170[v].unk1E = 0xFFFF;
+    }
+    for (v = 0; v < 4; v++) {
+        for (i = 0; i < 4; i++) {
+            D_main_bss_801374B0[v * 4 + i] = (v + 1) % 2 * 2 + (i + 1) % 2;
+        }
+    }
+    D_main_bss_80137151 = 0;
+    D_main_bss_80137168 = 0;
+    {
+        f32 z = 0.0f; /* one shared 0.0f; two literal stores do not match */
+        D_main_bss_80137158 = z;
+        D_main_bss_80137154 = z;
+    }
+}
+
+/* height of wave sample k in this row: sine table value times the row amplitude, around D_main_bss_801375C0 */
+#define WAVE_HEIGHT(k, s) (s32)(D_main_bss_80136FD0[k] * (s) + (f32)D_main_bss_801375C0)
+
+void updateGridLayerScroll(f32 dt) {
+    f32 ph;
+    f32 s;
+    s32 i;
+    s32 j;
+    u8 *row0;  /* this row of the left tile's heights */
+    u8 *row1;  /* this row of the right tile's heights */
+    u8 *h1;    /* right tile's heights + 3 */
+    u8 *h0;    /* left tile's heights + 4 */
+    u8 *top1;  /* tile 1 */
+    u8 *bot0;  /* tile 2 */
+    u8 *bot1;  /* tile 3 */
+
+    if (D_main_bss_80137150 == 0) {
+        return;
+    }
+    D_main_bss_80137168 = 0;
+    D_main_bss_80137151 = D_main_bss_80137151 == 0;
+    D_main_bss_80137154 += D_main_bss_8013715C * 3.1415927f * dt;
+    D_main_bss_80137158 += D_main_bss_80137160 * 3.1415927f * dt;
+    ph = D_main_bss_80137154;
+    for (i = 0; i < 8; i++) {
+        D_main_bss_80136FD0[i] = sinf(ph);
+        ph += 0.7853982f;
+    }
+
+    /* top pair of tiles (0 and 1) of the buffer being built */
+    row0 = (D_main_bss_80137151 * 0x78) + D_main_bss_801374D5;
+    top1 = (D_main_bss_80137151 * 0x78) + (D_main_bss_801374D5 + 0x19);
+    row1 = top1 + 5;
+    h1 = top1 + 8;
+    h0 = row0 + 4;
+    ph = D_main_bss_80137158;
+    for (j = 0; j < 5; j++, row0 += 5, row1 += 5) {
+        s = sinf(ph) * D_main_bss_80137164;
+        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, s);
+        h0[j * 5 - 3] = WAVE_HEIGHT(1, s);
+        h0[j * 5 - 2] = WAVE_HEIGHT(2, s);
+        h0[j * 5 - 1] = WAVE_HEIGHT(3, s);
+        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, s);
+        h1[j * 5 - 2] = WAVE_HEIGHT(5, s);
+        h1[j * 5 - 1] = WAVE_HEIGHT(6, s);
+        h1[j * 5] = WAVE_HEIGHT(7, s);
+        ph += 0.7853982f;
+    }
+    /* the bottom pair's first row repeats the top pair's last row */
+    ph -= 0.7853982f;
+
+    /* bottom pair of tiles (2 and 3) */
+    bot0 = (D_main_bss_80137151 * 0x78) + D_main_bss_8013750C;
+    row0 = bot0 + 5;
+    bot1 = (D_main_bss_80137151 * 0x78) + (D_main_bss_8013750C + 0x1E);
+    row1 = bot1 + 5;
+    h1 = bot1 + 8;
+    h0 = bot0 + 9;
+    for (j = 0; j < 5; j++, row0 += 5, row1 += 5) {
+        s = sinf(ph) * D_main_bss_80137164;
+        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, s);
+        h0[j * 5 - 3] = WAVE_HEIGHT(1, s);
+        h0[j * 5 - 2] = WAVE_HEIGHT(2, s);
+        h0[j * 5 - 1] = WAVE_HEIGHT(3, s);
+        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, s);
+        h1[j * 5 - 2] = WAVE_HEIGHT(5, s);
+        h1[j * 5 - 1] = WAVE_HEIGHT(6, s);
+        h1[j * 5] = WAVE_HEIGHT(7, s);
+        ph += 0.7853982f;
+    }
+
+    D_main_bss_80137450.tiles = (struct hmp_tile *)&D_main_bss_801374D0[D_main_bss_80137151];
+    for (j = 0; j < 4; j++) {
+        D_main_bss_80137170[j].heights = D_main_bss_801374D0[D_main_bss_80137151].e[j].bytes;
+        emitGridCellTileStrip(&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripAdjacent(&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripDiagonal(&D_main_bss_80137170[j], &D_main_bss_80137450);
+        mapCellGeometryToGridSpace(&D_main_bss_80137170[j]);
+        D_main_bss_80137170[j].unk57 = 1;
+    }
+}
 
 void selectGridCellTileVariant(SelCell *arg0, void *arg1, s32 arg2, s32 arg3) {
     s32 i = 0;

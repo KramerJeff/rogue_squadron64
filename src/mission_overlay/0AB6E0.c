@@ -196,14 +196,10 @@ static inline void poseSpeederFlap(u8 *obj, struct meshdef0 *node, f32 angle) {
     ((struct PlayerMtx *)((s32)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
 
 /* Called with a literal k: the constant is substituted into the call and loaded with lui into a1. */
-static inline void speederBootVec(struct SnowSpeederState *st, f32 k, f32 scale, f32 dt) {
-    computeBootConfigScaledVec4(st->playerIndex, k, k, &D_main_bss_8013800C[st->playerIndex], scale, dt);
+static inline void speederBootVec(struct SnowSpeederState *st, s32 idx, f32 k, f32 scale, f32 dt) {
+    computeBootConfigScaledVec4(st->playerIndex, k, k, &D_main_bss_8013800C[idx], scale, dt);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AB6E0", composeEffectObjectTransformMatrix);
-
-#if 0
-// NON_MATCHING: score 2 - only sched1 order: lui a1,0x3d40 (inlined k) lands before lw v0,0(s2) of the final call
 void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
     struct SnowSpeederState *st = argv;
     struct inner_player_struct *p = &gPlayers[st->playerIndex].inner;
@@ -216,6 +212,8 @@ void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
     f32 t0;
     f32 t1;
     f32 t2;
+    s32 i;
+    f32 scale;
 
     if (*(u16 *)(SPEEDER_PLAYER_ADDR(p->unk0B8) + 0x180) & 1) { /* gPlayers[p->unk0B8].inner.unk180.flags */
         spd = p->unk0CC[8];
@@ -326,9 +324,13 @@ void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
     } else if (t2 < t1) {
         t2 = t1;
     }
-    speederBootVec(st, 0.046875f, st->unk2D ? 0.75f : 1.0f, dt);
+    /* one int variable for the tow flag and then the player index: with two sets, sched1 does not treat the
+       index load as a register birth, so it stays ahead of the lui a1 of k as in the target */
+    i = st->unk2D;
+    scale = i ? 0.75f : 1.0f;
+    i = st->playerIndex;
+    speederBootVec(st, i, 0.046875f, scale, dt);
 }
-#endif
 
 typedef struct {
     f32 x, y, z;

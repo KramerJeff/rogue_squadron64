@@ -76,6 +76,7 @@ still a draft (score 99).
 | `spawnInheritedNpcVariantC` | `src/main/3F160.c` | 17 | Ignores a failed attach point lookup. Asset data not checked. |
 | `heavyAttachedAudioEmitterNpcHandler` | `src/main/7B470.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
 | `computeNamedAttachPointTransform` | `src/main/56F50.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
+| `loadTextureTile` | `src/main/1EE30.c` | - | Matched directly with the bug kept (2026-12-03). Format 6 with flag 0xC000 (IA16): the mip-level loop never does `lod++`, so every level after the first gets the first level's shift values in its `SetTile`. Every other format increments it. Reach depends on whether any multi-level HMT texture uses that format; asset data not checked. |
 | `getSpeechPlaybackElapsedTime` | `src/main/67690.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
 
 ## 5. Needs investigation

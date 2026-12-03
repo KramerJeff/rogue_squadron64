@@ -411,10 +411,14 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
     return missing;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
+// Writes the G_VTX command for the vertices loaded so far. Inlined, so the count is read at its own address.
+static inline void closeFaceVtxLoad(void) {
+    D_main_bss_8011A448->words.w0 =
+        0x04000000 |
+        (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+    D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
+}
 
-#if 0
-// NON_MATCHING: score 17 - B6: with one struct for the buffer and its count, gcc reuses the count it loaded for the compare; the target reloads it by its own address (lui/lbu) for the vertex-load command, which only the old second-symbol __asm__ alias reproduced. A volatile read reloads through s3 instead (two lbu, score 3 after relocs)
 Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg5) {
     u8 slots[4];
     u8 i;
@@ -423,10 +427,7 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
     missing = lookupCachedFaceVertsA(idx, n, slots);
     if (missing != 0) {
         if (0x20 - D_main_bss_8011A44C.count < missing) {
-            D_main_bss_8011A448->words.w0 =
-                0x04000000 |
-                (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
+            closeFaceVtxLoad();
             D_main_bss_801142C0++;
             if (D_main_bss_801142C0 == 0) {
                 D_main_bss_801142C0 = 1;
@@ -463,7 +464,6 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
     }
     return gfx;
 }
-#endif
 
 #define DL_ENSURE_ROOM()                                     \
     if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {        \
@@ -737,18 +737,96 @@ s32 clearStructPair2C30(struct meshdef1 *arg0) {
     return 1;
 }
 
-extern u8 D_main_bss_8011A89A;
 void waitForPostSwapAck(void);
 void clearFrameReadyFlag(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
-    D_main_bss_8011A89A = 1;
+    D_main_bss_8011A89A.unk0 = 1;
     clearFrameReadyFlag();
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", beginFrameDLChunk);
+// Per-frame DL ranges, one 0xC-byte entry per render pass (D_main_bss_80117C00 of them). The asm reaches each
+// field through its own symbol, so each field is a separate stride-0xC view.
+struct DlRangeWord {
+    u16 v;
+    u8 pad[10];
+}; // size 0xC
+extern struct DlRangeWord D_main_bss_8011A470[]; // first draw-ref index
+extern struct DlRangeWord D_main_bss_8011A472[]; // end draw-ref index
+extern struct DlRangeWord D_main_bss_8011A474[]; // late extra DL range start
+extern struct DlRangeWord D_main_bss_8011A476[]; // late extra DL range end
+extern struct DlRangeWord D_main_bss_8011A478[]; // early extra DL range start
+extern struct DlRangeWord D_main_bss_8011A47A[]; // early extra DL range end
+extern Gfx *D_main_bss_8011A4D0[];
+extern u64 *D_main_bss_8011A4C0;
+extern u8 D_main_80037658[];
+// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
+struct DrawRefWord12 {
+    u32 v;
+    u8 pad[8];
+}; // size 0xC
+extern struct DrawRefWord12 D_main_bss_80116400[];
+extern struct DrawRefWord12 D_main_bss_80116404[];
+
+s32 beginFrameDLChunk(void) {
+    struct D_main_bss_80117C08_type *n;
+    s32 k;
+    s32 st;
+    s32 j;
+    s32 i;
+
+    D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    if (D_main_bss_8011DC50 != NULL) {
+        D_main_bss_8011DC50->words.w0 = 0x07000000;
+        D_main_bss_8011DC50->words.w1 = (u32)(D_main_bss_8011DC58 - 1);
+    } else {
+        D_main_bss_8011A4C0 = (u64 *)D_main_bss_8011DC58;
+        gSPDisplayList(D_main_bss_8011DC58++, D_main_80037658);
+    }
+    for (k = 0; k < D_main_bss_80117C00; k++) {
+        st = D_main_bss_8011A470[k].v;
+        DL_ENSURE_ROOM();
+        gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+        st++;
+        for (j = D_main_bss_8011A478[k].v; j < D_main_bss_8011A47A[k].v; j++) {
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+        }
+        for (; st < D_main_bss_8011A472[k].v; st++) {
+            if (D_main_bss_80116404[st].v != 0) {
+                DL_ENSURE_ROOM();
+                gSPMatrix(D_main_bss_8011DC58++, D_main_bss_80116404[st].v, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            }
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+        }
+        for (i = 0x3F; i >= 0; i--) {
+            for (n = D_main_bss_8011D498[k].unk000[i]; n != NULL; n = n->next) {
+                if (n->mtx != NULL) {
+                    DL_ENSURE_ROOM();
+                    gSPMatrix(D_main_bss_8011DC58++, n->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                }
+                DL_ENSURE_ROOM();
+                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+            }
+        }
+        for (j = D_main_bss_8011A474[k].v; j < D_main_bss_8011A476[k].v; j++) {
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+        }
+        for (i = 0x1F; i >= 0; i--) {
+            for (n = D_main_bss_8011D498[k].unk100[i]; n != NULL; n = n->next) {
+                DL_ENSURE_ROOM();
+                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+            }
+        }
+    }
+    DL_ENSURE_ROOM();
+    D_main_bss_8011DC50 = D_main_bss_8011DC58++;
+    return 1;
+}
 
 s32 initRenderStateArrays(void) {
     s32 var_a1;
@@ -904,7 +982,7 @@ void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -914,12 +992,12 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89B.dpNotify != 0) {
+    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89B.dpNotify = 0;
+        D_main_bss_8011A89A.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     bufferArbiterProducerMark();
     cnt = &D_main_bss_80128E98.count;
     do {
@@ -998,7 +1076,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE; // stays out of the beqz delay slot; two locals so each has one known value
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A89B.gfxSent;
+    flagE = &D_main_bss_8011A89A.sched.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -1008,7 +1086,7 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A89B.dpNotify;
+    flag = &D_main_bss_8011A89A.sched.dpNotify;
     pending = *flag;
     if (D_main_bss_801163C8[D_main_bss_8011A899] != NULL) {
         slot = bufferArbiterAllocSlot(1);
@@ -1022,8 +1100,8 @@ s32 submitGfxFrame(void) {
             gspTask.ucode = (u64 *)D_main_800377C0;
             gspTask.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A89B.gfxSent = 1;
-            D_main_bss_8011A89B.dpNotify = 1;
+            D_main_bss_8011A89A.sched.gfxSent = 1;
+            D_main_bss_8011A89A.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -1038,7 +1116,7 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A89B.gfxSent = 0;
+        D_main_bss_8011A89A.sched.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
@@ -1170,10 +1248,6 @@ void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct Mater
 
 extern u8 D_main_bss_8011A898;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", heapFreeListDequeue);
-
-#if 0
-// NON_MATCHING: score 8 - ctx->flags is loaded before the D_main_bss_8011A440 store where the target keeps it after (needs that store in_struct: 8011A438/43C/440 look like one struct, like FaceVtxLoad), and the join after the w0 if/else schedules the a*5 sll before the w1 reload
 // reserveAlignedDLSpace with the count update before the *arg3 store: inlined, this gives the target order.
 static inline Gfx *reserveAlignedDLSpaceI(Gfx *arg0, u8 *arg1, u8 arg2, u32 **arg3, u32 arg4) {
     s32 v;
@@ -1202,7 +1276,9 @@ static inline Gfx *reserveAlignedDLSpaceI(Gfx *arg0, u8 *arg1, u8 arg2, u32 **ar
         }
     }
     v = D_main_bss_8011A440;
-    D_main_bss_8011A440 += arg2;
+    // needed to match: an in_struct store (gcc 2.7 MEM_IN_STRUCT), so the caller's ctx->flags load stays after
+    // it; 8011A438/43C/440 were probably one struct in the original, like FaceVtxLoad
+    ((struct { u8 v; } *)&D_main_bss_8011A440)->v += arg2;
     *arg3 = (u32 *)D_main_bss_8011A43C + v;
     return arg0;
 }
@@ -1272,14 +1348,16 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     }
     p[1].words.w0 = offs;
     p->words.w1 = ((slots[0] * 5) << 16) | ((slots[1] * 5) << 8) | (slots[2] * 5);
+    // The w1 update is written in each arm; jump2 cross-jumps the two copies into the target's join.
     if (flags & 8) {
         p->words.w0 = 0xB4000004;
         a = slots[3];
+        p->words.w1 |= (a * 5) << 24;
     } else {
         p->words.w0 = 0xBF000000;
         a = slots[0];
+        p->words.w1 |= (a * 5) << 24;
     }
-    p->words.w1 |= (a * 5) << 24;
     if (flags & 4) {
         s16 *st;
         f32 *uv;
@@ -1330,7 +1408,6 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     D_main_bss_8011DC58 = p;
     return flags;
 }
-#endif
 
 void emitTexturedFaceGeometry(struct TexFace *face, u32 *out, u32 *src, struct FaceVtx *vtx,
                               struct FaceVtx *srcVtx, s32 arg5, struct FaceMeshCtx *ctx, u8 mask, u8 count) {
@@ -2062,7 +2139,198 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     return 1;
 }
 
+struct SceneRenderCtx;
+extern struct DrawRefWord12 D_main_bss_80116408[];
+// Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
+struct DrawRefWord20 {
+    u32 v;
+    u8 pad[0x10];
+}; // size 0x14
+struct DrawRefByte20 {
+    u8 v;
+    u8 pad[0x13];
+}; // size 0x14
+extern struct DrawRefWord20 D_main_bss_80117C0C[];
+extern struct DrawRefWord20 D_main_bss_80117C10[];
+extern struct DrawRefWord20 D_main_bss_80117C14[];
+extern struct DrawRefByte20 D_main_bss_80117C18[];
+
+// A depth/material bucket entry as the draw loops read it (transformSceneLights fills it).
+struct TexFaceNode {
+    struct TexFaceNode *next; /* 0x00 */
+    struct TexFace *face;     /* 0x04 */
+};
+
 INCLUDE_ASM("asm/nonmatchings/main/08510", submitSceneNodeRender);
+
+#if 0
+// NON_MATCHING: score 5 - only scheduling: at entry the ctx spill (sw a3,0x2C(sp)) and move t0,a1 land after the frame store, and at 0x898 the 256.0f load sits between lw t1,0x24(sp) and lwc1 f0,0x2C(t1)
+// Closes the colour batch that reserveAndEmitDLEntry opened (the G_MOVEWORD-style 0x02 command at 8011A438).
+static inline void closeFaceColLoad(void) {
+    D_main_bss_8011A438->words.w0 = ((((D_main_bss_8011A440 * 4) + 0xF) & 0xFFF0) - 1 & 0xFFFF) | 0x02000000;
+    D_main_bss_8011A438->words.w1 = ((struct { u32 v; } *)&D_main_bss_8011A43C)->v;
+}
+
+s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct meshdef1 *arg2, struct SceneRenderCtx *ctx,
+                          u8 arg4) {
+    u8 opaque;
+    u8 depth;
+    u8 r0;
+    u8 r1;
+    u32 flags;
+    s32 j;
+    struct TexFaceNode *node;
+    u32 prev;
+    s32 last;
+    u32 i;
+    u16 mat;
+    s32 n;
+    s32 c;
+    struct SceneMeshNode *mesh = (struct SceneMeshNode *)arg2;
+
+    mesh->frame = D_main_bss_8011A894;
+    if (arg2->unk0C & 8) {
+        D_main_bss_801163FC = &mesh->a;
+        D_main_bss_8011A7DC = &mesh->aTail;
+        D_main_bss_8011A4C4 = &mesh->vtx[0];
+        D_main_bss_8011A4AC = &mesh->col[0];
+        D_main_bss_8011A4BC = &mesh->e;
+        D_main_bss_8011A4B8 = &mesh->faces;
+        mesh->a = NULL;
+        mesh->vtx[0] = NULL;
+        mesh->vtx[1] = NULL;
+        mesh->col[0] = NULL;
+        mesh->col[1] = NULL;
+        mesh->faces = NULL;
+        mesh->e = NULL;
+        D_main_bss_8011D094[0] = 0x40;
+        D_main_bss_801163BC[0] = 0x40;
+        mesh->flags2 |= 0xC0000000;
+        mesh->flags |= 0x10;
+    } else {
+        mesh->flags2 &= ~0x40000000;
+    }
+    flags = mesh->flags;
+    transformSceneLights((struct LitMesh *)mesh, (f32 *)world, inv, &opaque, &depth);
+    if (opaque) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        mesh->dlA = D_main_bss_8011DC58;
+        if (arg4) {
+            D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
+            D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)mesh;
+        }
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
+        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        last = -1;
+        for (i = 0; i < D_main_bss_8011A8B8; i++) {
+            if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                node = (struct TexFaceNode *)D_main_bss_8010E8A8.heads[i];
+                mat = node->face->matIdx;
+                if (mat != last) {
+                    emitMaterialTexturedDL(mat, flags, (i & ~1) ? 0 : 8, &r1, &r0);
+                    last = mat;
+                }
+                DL_ENSURE_ROOM();
+                if (i & 1) {
+                    gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                } else {
+                    gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                }
+                prev = ~node->face->flags;
+                do {
+                    prev = heapFreeListDequeue(node->face, (struct FaceMeshCtx *)mesh, prev, (s32)ctx);
+                    node = node->next;
+                } while (node != NULL);
+            }
+        }
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        closeFaceColLoad();
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        mesh->dlA = NULL;
+    }
+    if (depth) {
+        if (opaque) {
+            recordDeferredDrawRefA(mesh->flags2, (Gfx *)-1);
+        }
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        mesh->dlB = D_main_bss_8011DC58;
+        if (arg4) {
+            j = (s32)(world[3][2] * 256.0f / 512.0f);
+            do {
+            if (j >= 0) {
+                c = 0x3F;
+                if (j < 0x40) {
+                    c = j;
+                }
+            } else {
+                c = 0;
+            }
+            } while (0);
+            n = D_main_bss_801143A0;
+            ((struct { s32 v; } *)&D_main_bss_801143A0)->v = n + 1;
+            D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[c];
+            D_main_bss_8011D498[D_main_bss_80117C00].unk000[c] = &D_main_bss_80117C08[n];
+            D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
+            D_main_bss_80117C14[n].v = (u32)mesh;
+            D_main_bss_80117C18[n].v = opaque == 0;
+        }
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
+        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        last = -1;
+        for (j = 0x3FF; j >= 0; j--) {
+            if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                node = (struct TexFaceNode *)D_main_bss_8010E8B0[j];
+                prev = ~node->face->flags;
+                do {
+                    i = node->face->matIdx;
+                    if (i != last) {
+                        DL_ENSURE_ROOM();
+                        gDPPipeSync(D_main_bss_8011DC58++);
+                        emitMaterialTexturedDLAlt(i, flags, (node->face->flags & 4) ? 0 : 8, &r1);
+                        DL_ENSURE_ROOM();
+                        if (j & 0x200) {
+                            gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                        } else {
+                            gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                        }
+                        last = i;
+                    }
+                    prev = heapFreeListDequeue(node->face, (struct FaceMeshCtx *)mesh, prev, (s32)ctx);
+                    node = node->next;
+                } while (node != NULL);
+            }
+        }
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        closeFaceColLoad();
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        mesh->dlB = NULL;
+    }
+    recordDeferredDrawRefB(mesh->flags2);
+    D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+    D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+    D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A899];
+    D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A899];
+    D_main_bss_8011A4BC = &D_main_bss_8011A4A0[D_main_bss_8011A899];
+    D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
+    return 1;
+}
+#endif
 
 // Material record walked in step with the patch slots of an unlit mesh.
 struct UnlitMat {
@@ -2085,14 +2353,6 @@ struct UnlitMat {
     u16 flags;             /* 0x2E */
 };
 
-// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
-struct DrawRefWord12 {
-    u32 v;
-    u8 pad[8];
-}; // size 0xC
-extern struct DrawRefWord12 D_main_bss_80116400[];
-extern struct DrawRefWord12 D_main_bss_80116404[];
-extern struct DrawRefWord12 D_main_bss_80116408[];
 
 s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
     u8 rs[2];
@@ -2539,6 +2799,339 @@ Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", renderLitMeshFaceGroup);
 
+#if 0
+// NON_MATCHING: score 4 - only the clamp temp differs (target a0, here s5): the clamp reuses lut only to give lut more refs than last so global alloc orders j(s4) > lut/tex(s5) > last(s6) > node > fog(s4) > fogd(s7); with a plain c local the order flips lut and last (score 46, every s5/s6 swapped). lut = i >> 1; lut -= 1; gives the same order but hoists srl s5 above the material call (score 7). The lo reuse in the height conversion keeps lo the CSE canonical copy (move s0,v1 / ori s0,v1,2)
+// A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
+// oriented ones (flags & 3).
+struct SpriteFace {
+    u8 pad00[8];
+    struct FaceVtx vtx; /* 0x08 */
+    u16 flags;          /* 0x10 */
+    u16 matIdx;         /* 0x12 */
+    u8 pad14[0xC];
+    f32 width;          /* 0x20 */
+    f32 height;         /* 0x24 */
+    u8 pad28[4];
+    u8 rgba[4];         /* 0x2C */
+};
+struct SpriteFaceNode {
+    struct SpriteFaceNode *next; /* 0x00 */
+    struct SpriteFace *face;     /* 0x04 */
+};
+extern u8 D_main_bss_8011A873; // fog colour r, g, b
+struct FogRgb {
+    u8 r, g, b;
+};
+#define FOG_RGB ((struct FogRgb *)&D_main_bss_8011A873)
+extern u8 D_main_80037780[];
+Gfx *buildOrientedFaceGeometry(Gfx *, void *, f32 (*)[3]);
+
+// Appends one vertex to the vertex load (closing the load and opening a new one when it is full) and returns its
+// slot through *slot.
+static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        gfx = emitAllocatedDLCommand(gfx, 0);
+    }
+    ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = *v;
+    *slot = D_main_bss_8011A44C.count++;
+    return gfx;
+}
+static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
+    if (0x20 - D_main_bss_8011A44C.count < 1) {
+        closeFaceVtxLoad();
+        D_main_bss_801142C0++;
+        if (D_main_bss_801142C0 == 0) {
+            D_main_bss_801142C0 = 1;
+        }
+        gfx = emitAllocatedDLCommand(gfx, 0);
+    }
+    ((struct FaceVtx *)D_main_bss_8011A44C.buf)[D_main_bss_8011A44C.count] = *v;
+    return gfx;
+}
+
+#define SPRITE_PACKET(pk, colour, fogp, lutExpr)                                                           \
+    pk[0].words.w0 = 0xBD000000 | (((slot * 5) & 0xFF) << 8) | (mode & 0xFF);                              \
+    pk[0].words.w1 = colour;                                                                               \
+    pk[1].words.w0 = (fogp->r << 24) | (fogp->g << 16) | (fogp->b << 8);                                   \
+    pk[1].words.w1 = ((u32)(f->width * 256.0f) << 16) | ((lo = (u32)(f->height * 256.0f)) & 0xFFFF);              \
+    pk[2].words.w0 = lutExpr;                                                                              \
+    pk[2].words.w1 = 0;
+// The fog colour 8011A873 as an offset from 8011A8B8: the target computes it from the &8011A8B8 register of the
+// loop test (both were fields of one struct in the original).
+#define FOG_VIA_8B8 ((u8 *)&D_main_bss_8011A8B8 - 0x45)
+#define SPRITE_MODE()                              \
+    lo = (f->flags >> 10) & 1;                     \
+    if (f->flags & 0x800) {                        \
+        mode = lo | 2;                             \
+    } else {                                       \
+        mode = lo;                                 \
+    }                                              \
+    if (f->flags & 0x1000) {                       \
+        mode |= 4;                                 \
+    }
+
+s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
+    u8 opaqueA;
+    u8 opaqueB;
+    u8 depthA;
+    u8 depthB;
+    u16 minDepth;
+    u16 maxDepth;
+    u8 r0;
+    u8 r1;
+    u16 slot;
+    u32 flags;
+    u32 i;
+    s32 j;
+    s32 c;
+    s32 n;
+    struct SpriteFaceNode *fn;
+    struct SpriteFace *f;
+    u32 mode;
+    u32 lo;
+    struct FogRgb *fog;
+    u32 lut;
+    u32 tex;
+    s32 last;
+    struct FogRgb *fogd;
+    Gfx *g;
+    Gfx *gd;
+
+    node->frame = D_main_bss_8011A894;
+    if (node->flags & 8) {
+        D_main_bss_801163FC = &node->a;
+        D_main_bss_8011A7DC = &node->aTail;
+        D_main_bss_8011A4C4 = &node->vtx[0];
+        D_main_bss_8011A4AC = &node->col[0];
+        D_main_bss_8011A4BC = &node->e;
+        D_main_bss_8011A4B8 = &node->faces;
+        node->a = NULL;
+        node->vtx[0] = NULL;
+        node->vtx[1] = NULL;
+        node->col[0] = NULL;
+        node->col[1] = NULL;
+        node->faces = NULL;
+        node->e = NULL;
+        D_main_bss_8011D094[0] = 0x40;
+        D_main_bss_801163BC[0] = 0x40;
+        node->flags2 |= 0xC0000000;
+        node->flags |= 0x10;
+    } else {
+        node->flags2 &= ~0x40000000;
+    }
+    flags = node->flags;
+    flags |= 0x280000;
+    resetVertexCacheSlot((struct SortFaceList *)node, (f32 *)world, &opaqueA, &opaqueB, &depthA, &depthB, &minDepth,
+                         &maxDepth);
+    if (opaqueB || opaqueA) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        node->dlA = D_main_bss_8011DC58;
+        D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+        D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
+        D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)node;
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        DL_ENSURE_ROOM();
+        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        if (opaqueA) {
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            for (i = 0; i < ((struct { u32 v; } *)&D_main_bss_8011A8B8)->v; i++) {
+                fog = (struct FogRgb *)FOG_VIA_8B8;
+                if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
+                    DL_ENSURE_ROOM();
+                    gDPPipeSync(D_main_bss_8011DC58++);
+                    emitMaterialTexturedDL(fn->face->matIdx, flags, 4, &r1, &r0);
+                    lut = (i >> 1) - 1;
+                    lut = (getTextureLUTFieldAt8(lut) << 21) | ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0);
+                    do {
+                        f = fn->face;
+                        if (!(f->flags & 3)) {
+                            D_main_bss_8011DC58 = pushSpriteFaceVert(D_main_bss_8011DC58, &f->vtx, &slot);
+                            SPRITE_MODE();
+                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
+                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
+                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            }
+                            if (f->flags & 0x200) {
+                                g = D_main_bss_8011DC58;
+                                SPRITE_PACKET(g,
+                                              (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
+                                              fog, lut);
+                            } else {
+                                g = D_main_bss_8011DC58;
+                                SPRITE_PACKET(g, 0xFFFFFFFF, fog, lut);
+                            }
+                            D_main_bss_8011DC58 += 3;
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        if (opaqueB) {
+            DL_ENSURE_ROOM();
+            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            for (i = 0; i < D_main_bss_8011A8B8; i++) {
+                if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
+                    DL_ENSURE_ROOM();
+                    gDPPipeSync(D_main_bss_8011DC58++);
+                    emitMaterialTexturedDL(fn->face->matIdx, flags, 0x14, &r1, &r0);
+                    do {
+                        if (fn->face->flags & 3) {
+                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, fn->face, world);
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        node->dlA = NULL;
+    }
+    if (depthB || depthA) {
+        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        node->dlB = D_main_bss_8011DC58;
+        j = (s32)(world[3][2] * 256.0f / 512.0f);
+        if (j >= 0) {
+            lut = 0x3F;
+            if (j < 0x40) {
+                lut = j;
+            }
+        } else {
+            lut = 0;
+        }
+        n = D_main_bss_801143A0;
+        D_main_bss_801143A0 = n + 1;
+        D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut];
+        D_main_bss_8011D498[D_main_bss_80117C00].unk000[lut] = &D_main_bss_80117C08[n];
+        D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+        D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
+        D_main_bss_80117C14[n].v = (u32)node;
+        D_main_bss_80117C18[n].v = !(opaqueB || opaqueA);
+        flags |= 0x280000;
+        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        DL_ENSURE_ROOM();
+        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        if (depthA) {
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            last = -1;
+            for (j = maxDepth; j >= minDepth; j--) {
+                fogd = FOG_RGB;
+                if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8B0[j];
+                    do {
+                        f = fn->face;
+                        if (!(f->flags & 3)) {
+                            i = f->matIdx;
+                            if (i != last) {
+                                DL_ENSURE_ROOM();
+                                gDPPipeSync(D_main_bss_8011DC58++);
+                                emitMaterialTexturedDLAlt(i, flags, 4, &r1);
+                                last = i;
+                            }
+                            D_main_bss_8011DC58 = pushSpriteFaceVert2(D_main_bss_8011DC58, &f->vtx);
+                            slot = D_main_bss_8011A44C.count;
+                            D_main_bss_8011A44C.count = slot + 1;
+                            lut = D_main_bss_8011A444[last].D_80128F08_index;
+                            SPRITE_MODE();
+                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
+                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
+                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            }
+                            if (f->flags & 0x200) {
+                                gd = D_main_bss_8011DC58;
+                                SPRITE_PACKET(gd,
+                                              (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
+                                              fogd,
+                                              (getTextureLUTFieldAt8(lut) << 21) |
+                                                  ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
+                            } else {
+                                gd = D_main_bss_8011DC58;
+                                SPRITE_PACKET(gd, 0xFFFFFFFF, fogd,
+                                              (getTextureLUTFieldAt8(lut) << 21) |
+                                                  ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
+                            }
+                            D_main_bss_8011DC58 += 3;
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        if (depthB) {
+            DL_ENSURE_ROOM();
+            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            last = -1;
+            for (j = maxDepth; j >= minDepth; j--) {
+                if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
+                    fn = (struct SpriteFaceNode *)D_main_bss_8010E8B0[j];
+                    do {
+                        f = fn->face;
+                        if (f->flags & 3) {
+                            i = f->matIdx;
+                            if (i != last) {
+                                DL_ENSURE_ROOM();
+                                gDPPipeSync(D_main_bss_8011DC58++);
+                                emitMaterialTexturedDLAlt(i, flags, 0x14, &r1);
+                                last = i;
+                            }
+                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, f, world);
+                        }
+                        fn = fn->next;
+                    } while (fn != NULL);
+                }
+            }
+            closeFaceVtxLoad();
+            D_main_bss_801142C0++;
+            if (D_main_bss_801142C0 == 0) {
+                D_main_bss_801142C0 = 1;
+            }
+        }
+        DL_ENSURE_ROOM();
+        gSPEndDisplayList(D_main_bss_8011DC58++);
+    } else {
+        node->dlB = NULL;
+    }
+    D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
+    D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+    D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A899];
+    D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A899];
+    D_main_bss_8011A4BC = &D_main_bss_8011A4A0[D_main_bss_8011A899];
+    D_main_bss_8011A4B8 = &D_main_bss_8011A468[D_main_bss_8011A899];
+    return 1;
+}
+
+#undef SPRITE_PACKET
+#undef SPRITE_MODE
+#undef FOG_VIA_8B8
+#undef FOG_RGB
+#endif
+
 struct SceneGraphNode {
     struct SceneGraphNode *next;  /* 0x00 */
     u8 pad04[8];
@@ -2567,7 +3160,7 @@ extern f32 D_main_bss_801163C0;
 extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 extern f32 D_main_bss_8011D088;
-s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, s32);
+s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct meshdef1 *, struct SceneRenderCtx *, u8);
 s32 renderLitTexturedMeshFaces(); // no prototype: it takes a fourth parameter (see its draft)
 s32 renderFlatMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
 s32 renderLitMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
@@ -2607,19 +3200,6 @@ s32 processMeshdef1ForLod(struct meshdef1 *arg0, f32 (*arg1)[3], struct SceneRen
 
 // Struct view (gcc 2.7 MEM_IN_STRUCT): keeps processSceneNode's last frame test after the flags2 store.
 extern struct { s32 v; } D_main_bss_8011A894_s __asm__("D_main_bss_8011A894");
-// Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
-struct DrawRefWord20 {
-    u32 v;
-    u8 pad[0x10];
-}; // size 0x14
-struct DrawRefByte20 {
-    u8 v;
-    u8 pad[0x13];
-}; // size 0x14
-extern struct DrawRefWord20 D_main_bss_80117C0C[];
-extern struct DrawRefWord20 D_main_bss_80117C10[];
-extern struct DrawRefWord20 D_main_bss_80117C14[];
-extern struct DrawRefByte20 D_main_bss_80117C18[];
 extern struct SceneMeshNode *D_main_bss_8010E090[];
 
 // Returns s32 with explicit (u8) casts: the draw path returns ok without an andi, every other path masks.
@@ -2826,9 +3406,448 @@ void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", drawSubtitleText);
+// Camera block passed by 4D900, 6E500 and 1381D0; traverseSceneGraphRecursive takes it as its render ctx.
+struct CameraSetup {
+    struct SceneGraphNode *scene; /* 0x00 */
+    struct SceneLight *lights;    /* 0x04 */
+    struct SubtitleNode *late;    /* 0x08 */
+    struct SubtitleNode *early;   /* 0x0C */
+    s32 width;                    /* 0x10 */
+    s32 height;                   /* 0x14 */
+    s32 centerX;                  /* 0x18 */
+    s32 centerY;                  /* 0x1C */
+    f32 fov;                      /* 0x20 */
+    f32 nearPlane;                /* 0x24 */
+    f32 farPlane;                 /* 0x28 */
+    f32 mtx[4][3];                /* 0x2C */
+};
+struct GlyphPos {
+    s16 x;
+    s16 y;
+};
+// A grid of text glyphs (material indices, 0xFFFF = blank) drawn as textured rectangles.
+struct SubtitleNode {
+    struct SubtitleNode *next; /* 0x00 */
+    u8 pad04[4];
+    u16 cols;                  /* 0x08 */
+    u16 rows;                  /* 0x0A */
+    u16 *glyphs;               /* 0x0C */
+    struct GlyphPos *pos;      /* 0x10 per-glyph offsets, used when flags & 0x10 */
+    u32 flags;                 /* 0x14 */
+    f32 x;                     /* 0x18 */
+    f32 y;                     /* 0x1C */
+    f32 depth;                 /* 0x20 */
+    f32 scaleX;                /* 0x24 */
+    f32 scaleY;                /* 0x28 */
+    u8 r, g, b, a;             /* 0x2C */
+};
+// Glyph cell queued in a material bucket (same pool and buckets as the face sort).
+struct GlyphBucketNode {
+    struct GlyphBucketNode *next; /* 0x0 */
+    u16 col;                      /* 0x4 */
+    u16 row;                      /* 0x6 */
+};
+// Depth-sorted DL list nodes of the 32-bucket half of D_main_bss_8011D498[k] (D_main_bss_8011D598 is its +0x100).
+struct TextDlRef {
+    struct TextDlRef *next; /* 0x0 */
+    Gfx *dl;                /* 0x4 */
+};
+struct TextDlRefDl {
+    Gfx *dl;
+    u8 pad[4];
+};
+struct TextDepthBuckets {
+    struct TextDlRef *heads[0x20];
+    u8 pad[0x100];
+}; // size 0x180
+extern struct TextDepthBuckets D_main_bss_8011D598[];
+extern struct TextDlRef D_main_bss_8011A5D0[];
+extern struct TextDlRefDl D_main_bss_8011A5D4[];
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setupCameraMatrices);
+// Through an inline so the conversion result is a separate pseudo, copied into w/h as in the target.
+static inline u32 glyphPixels(u16 size, f32 scale) {
+    return size * scale * 4.0f;
+}
+
+// Draws a glyph grid as texture rectangles in its own DL chunk: glyphs are bucketed by texture (the face-sort
+// pool and buckets), then each bucket emits its material and rectangles. flags & 1 queues the chunk in the
+// depth-sorted list (D_main_bss_8011D598) instead of the extra DL ranges (D_main_bss_8011A4D0).
+void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
+    u8 r0;
+    u8 r1;
+    u16 dsdx; // declared first: the spill slots of dsdx, dtdy, hi, baseX, baseY follow pseudo creation order
+    u16 dtdy;
+    struct GlyphBucketNode *pool;
+    struct GlyphBucketNode *b;
+    Gfx *start;
+    u32 mode;
+    u32 flags;
+    u32 k;
+    u32 n;
+    u16 row;
+    u16 col;
+    u16 d;
+    u16 lo;
+    u16 hi;
+    u16 mat;
+    u16 tex;
+    u32 w;
+    u32 h;
+    u16 baseX;
+    u16 baseY;
+    f32 scale;
+    struct GlyphPos *pos;
+    s16 x; // s16, not s32: no zero-extension of baseX/baseY for loop.c to hoist out of the glyph loops
+    s16 y;
+
+    D_main_bss_8011A454++;
+    if (D_main_bss_8011A454 == 0) {
+        D_main_bss_8011A454 = 1;
+    }
+    for (k = 0; k < D_main_bss_8011A8BC; k++) {
+        D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
+        if (D_main_bss_80114380 == D_main_bss_8011A8B8) {
+            D_main_bss_80114380 = 0;
+        }
+        D_main_bss_8010F8B0[D_main_bss_801143A4++] = 0;
+        if (D_main_bss_801143A4 == 0x400) {
+            D_main_bss_801143A4 = 0;
+        }
+    }
+    pool = (struct GlyphBucketNode *)D_main_bss_801143B0;
+    lo = 0xFFFF;
+    hi = 0;
+    n = 0;
+    for (row = 0; row < node->rows; row++) {
+        for (col = 0; col < node->cols; n++, col++) { // n++ first: sched1 then loads cols before col++
+            if (node->glyphs[n] != 0xFFFF) {
+                // the ternary, not "d = 0; if (...)", gives the target's v0/v1 choice for the glyph and table base
+                d = (D_main_bss_8011A444[node->glyphs[n]].material_type & 1)
+                        ? D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index + 1
+                        : 0;
+                if (d < lo) {
+                    lo = d;
+                }
+                if (hi < d) {
+                    hi = d;
+                }
+                b = pool++;
+                b->col = col;
+                b->row = row;
+                if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                    b->next = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                } else {
+                    b->next = NULL;
+                    D_main_bss_8010E8A8.stamps[d] = D_main_bss_8011A454;
+                }
+                D_main_bss_8010E8A8.heads[d] = (struct FaceBucketNode *)b;
+            }
+        }
+    }
+    start = D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    flags = node->flags;
+    mode = 0x210000;
+    if (!(flags & 4)) {
+        mode = 0x230000;
+    }
+    if (!(flags & 8)) {
+        mode |= 0x40000;
+    }
+    if (flags & 0x20) {
+        mode |= 0x8000;
+    }
+    mode |= flags & 0x1C00000;
+    mode |= flags & 0xE000000;
+    if (flags & 0xC) {
+        DL_ENSURE_ROOM();
+        if (node->depth <= D_main_bss_8011A8CC) {
+            scale = D_main_bss_8011A8CC * 256.0f;
+        } else {
+            scale = node->depth * 256.0f;
+        }
+        D_main_bss_8011D088 = (u16)((((D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale) * 511.0f + 511.0f) * 32.0f);
+        mode |= 0x80000;
+    }
+    D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, mode, &r0, &r1);
+    DL_ENSURE_ROOM();
+    if (node->flags & 2) {
+        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, node->r, node->g, node->b, node->a);
+    } else {
+        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, 0xFF, 0xFF, 0xFF, 0xFF);
+    }
+    baseX = (s32)((node->x + cam->centerX) * 4.0f);
+    baseY = (s32)((node->y + cam->centerY) * 4.0f);
+    dsdx = 1024.0f / node->scaleX;
+    dtdy = 1024.0f / node->scaleY;
+    if (node->flags & 0x10) {
+        pos = node->pos;
+    } else {
+        n = 0;
+        while (node->glyphs[n] == 0xFFFF) {
+            n++;
+        }
+        tex = D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index;
+        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+    }
+    if (!(node->flags & 1)) { // a fresh read of node->flags, not the earlier flags variable (register choice)
+        D_main_bss_8011A4D0[D_main_bss_8011A460++] = start;
+        for (d = lo; d <= hi; d++) {
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                b = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                n = b->col + b->row * node->cols;
+                mat = node->glyphs[n];
+                DL_ENSURE_ROOM();
+                gDPPipeSync(D_main_bss_8011DC58++);
+                emitMaterialTexturedDL(mat, mode, 4, &r1, &r0);
+                for (; b != NULL; b = b->next) {
+                    if (node->flags & 0x10) {
+                        n = b->col + b->row * node->cols;
+                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+                        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+                        x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
+                        y = baseY + (s32)(pos[n].y * node->scaleY * 4.0f);
+                    } else {
+                        x = baseX + w * b->col;
+                        y = baseY + h * b->row;
+                    }
+                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                }
+            }
+        }
+    } else {
+        n = 0;
+        if (node->flags & 0xC) {
+            n = (s32)(node->depth * 256.0f / 1024.0f);
+            n = (n > 0x1F) ? 0x1F : n;
+        }
+        k = D_main_bss_8011A4A8++;
+        D_main_bss_8011A5D0[k].next = D_main_bss_8011D598[D_main_bss_80117C00].heads[n];
+        D_main_bss_8011D598[D_main_bss_80117C00].heads[n] = &D_main_bss_8011A5D0[k];
+        D_main_bss_8011A5D4[k].dl = start;
+        for (d = lo; d <= hi; d++) {
+            if (D_main_bss_8010E8A8.stamps[d] == D_main_bss_8011A454) {
+                b = (struct GlyphBucketNode *)D_main_bss_8010E8A8.heads[d];
+                n = b->col + b->row * node->cols;
+                mat = node->glyphs[n];
+                DL_ENSURE_ROOM();
+                gDPPipeSync(D_main_bss_8011DC58++);
+                emitMaterialTexturedDLAlt(mat, mode, 4, &r1);
+                for (; b != NULL; b = b->next) {
+                    if (node->flags & 0x10) {
+                        n = b->col + b->row * node->cols;
+                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
+                        h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
+                        x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
+                        y = baseY + (s32)(pos[n].y * node->scaleY * 4.0f);
+                    } else {
+                        x = baseX + w * b->col;
+                        y = baseY + h * b->row;
+                    }
+                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                }
+            }
+        }
+    }
+    DL_ENSURE_ROOM();
+    gSPEndDisplayList(D_main_bss_8011DC58++);
+}
+// Integer and fraction halves of an N64 Mtx.
+struct MtxHalves {
+    s16 i[16];
+    u16 f[16];
+};
+
+extern s32 D_main_bss_8011A844;
+extern f32 D_main_bss_8011A840;
+extern f32 D_main_bss_8011A4C8;
+extern f32 D_main_bss_8011A878;
+extern f32 D_main_bss_8011A87C;
+extern u8 D_main_bss_8011A864;
+extern u8 D_main_bss_8011A870;
+extern u8 D_main_bss_8011A871;
+extern u8 D_main_bss_8011A872;
+extern u8 D_main_bss_8011A873;
+extern u8 D_main_bss_8011A874;
+extern u8 D_main_bss_8011A875;
+extern f32 D_main_bss_801142D0[4][3];
+void guPerspective(Mtx *, u16 *, f32, f32, f32, f32, f32);
+void guScale(Mtx *, f32, f32, f32);
+void guMtxCatL(Mtx *, Mtx *, Mtx *);
+void drawSubtitleText(struct SubtitleNode *, struct CameraSetup *);
+
+// More in_struct views of the frame globals (see frameStateU8 above): in setupCameraMatrices the fog distance,
+// fog colour, 864 flag, 870 word and the second scissor's bounds are read after the Gfx stores before them, as
+// struct fields would be. The first scissor's 83C is a plain read: an inline call is pre-expanded at the start
+// of the statement, which would load it before the 838 conversion.
+static inline u32 frameStateU32(u32 *p) {
+    return ((struct { u32 v; } *)p)->v;
+}
+static inline u16 frameStateU16(u16 *p) {
+    return ((struct { u16 v; } *)p)->v;
+}
+static inline f32 frameStateF32(f32 *p) {
+    return ((struct { f32 v; } *)p)->v;
+}
+
+s32 setupCameraMatrices(struct CameraSetup *cam) {
+    Mtx flip;
+    u16 vp[8];
+    u16 perspNorm;
+    f32 fogNear;
+    f32 fogFar;
+    f32 scale;
+    f32 t;
+    f32 range;
+    Gfx *g;
+    struct SubtitleNode *n;
+
+    guPerspective((Mtx *)D_main_bss_8011DC5C, &perspNorm, cam->fov,
+                  ((f32)cam->width / (f32)cam->height) * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
+                      D_main_bss_8011A840,
+                  cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
+    guScale(&flip, 1.0f, 1.0f, -1.0f);
+    guMtxCatL(&flip, (Mtx *)D_main_bss_8011DC5C, (Mtx *)D_main_bss_8011DC5C);
+    D_main_bss_8011A7D4 = (f32)((((struct MtxHalves *)D_main_bss_8011DC5C)->i[10] << 16) |
+                                ((struct MtxHalves *)D_main_bss_8011DC5C)->f[10]) / 65536.0f;
+    D_main_bss_801163C0 = (f32)((((struct MtxHalves *)D_main_bss_8011DC5C)->i[14] << 16) |
+                                ((struct MtxHalves *)D_main_bss_8011DC5C)->f[14]) / 65536.0f;
+    D_main_bss_8011A8CC = cam->nearPlane;
+    D_main_bss_8011A4C8 = cam->farPlane;
+    D_main_bss_8011A90A = cam->centerX - cam->width / 2;
+    D_main_bss_8011A90C = cam->centerY - cam->height / 2;
+    D_main_bss_8011A90E = cam->centerX + cam->width / 2 - 1;
+    D_main_bss_8011A910 = cam->centerY + cam->height / 2 - 1;
+    D_main_bss_8011A470[D_main_bss_80117C00].v = D_main_bss_80128C6C;
+    // Viewport (vscale, vtrans) written straight into the display list after a 0x03800000 movemem header.
+    vp[0] = (cam->width * 4) >> 1;
+    vp[1] = (cam->height * 4) >> 1;
+    vp[2] = 0x1FF;
+    vp[3] = 0;
+    vp[4] = cam->centerX * 4;
+    vp[5] = cam->centerY * 4;
+    vp[6] = 0x1FF;
+    vp[7] = 0;
+    D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+    D_main_bss_80116404[D_main_bss_80128C6C].v = 0;
+    D_main_bss_80116408[D_main_bss_80128C6C++].v = 0;
+    gDPPipeSync(D_main_bss_8011DC58++);
+    gDPLoadSync(D_main_bss_8011DC58++);
+    gDPTileSync(D_main_bss_8011DC58++);
+    gSPMatrix(D_main_bss_8011DC58++, D_main_bss_8011DC5C, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+    D_main_bss_8011DC5C += 8;
+    gSPPerspNormalize(D_main_bss_8011DC58++, perspNorm);
+    g = D_main_bss_8011DC58;
+    g[0].words.w0 = 0x03800000;
+    g[0].words.w1 = 0;
+    g[1].words.w0 = (vp[0] << 16) | vp[1];
+    g[1].words.w1 = (vp[2] << 16) | vp[3];
+    g[2].words.w0 = (vp[4] << 16) | vp[5];
+    g[2].words.w1 = (vp[6] << 16) | vp[7];
+    D_main_bss_8011DC58 = g + 3;
+
+    if (frameStateF32(&D_main_bss_8011A878) <= D_main_bss_8011A8CC) {
+        scale = D_main_bss_8011A8CC * 256.0f;
+    } else {
+        scale = frameStateF32(&D_main_bss_8011A878) * 256.0f;
+    }
+    t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
+    if (t < -1.0f) {
+        fogNear = 0.0f;
+    } else {
+        fogNear = (t + 1.0f) / 2.0f;
+    }
+    if (D_main_bss_8011A87C <= D_main_bss_8011A8CC) {
+        scale = D_main_bss_8011A8CC * 256.0f;
+    } else {
+        scale = D_main_bss_8011A87C * 256.0f;
+    }
+    t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
+    if (t < -1.0f) {
+        fogFar = 0.0f;
+    } else {
+        fogFar = (t + 1.0f) / 2.0f;
+    }
+    if (fogFar <= fogNear) {
+        fogNear = fogFar - 0.0001;
+    }
+    range = fogFar - fogNear;
+    gMoveWd(D_main_bss_8011DC58++, 8, 0, (s32)((0.5f / range) * 65536.0f));
+    gMoveWd(D_main_bss_8011DC58++, 0xA, 0, (s32)(((0.5f - fogNear) / range) * 65536.0f));
+    gDPSetFogColor(D_main_bss_8011DC58++, frameStateU8(&D_main_bss_8011A873), frameStateU8(&D_main_bss_8011A874),
+                   frameStateU8(&D_main_bss_8011A875), 0xFF);
+    if (frameStateU8(&D_main_bss_8011A864)) {
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+    }
+    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE, 0, 0, frameStateU32(&D_main_bss_8011A838), D_main_bss_8011A83C);
+    if (frameStateU8(&D_main_bss_8011A870) && (frameStateU32((u32 *)&D_main_bss_8011A870) & 0xFFFF00)) {
+        emitFrameRdpInitDl(D_main_bss_8011A872, D_main_bss_8011A871);
+    } else {
+        gDPSetDepthImage(D_main_bss_8011DC58++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
+        D_main_bss_8010E010[D_main_bss_8010DFD6++] = D_main_bss_8011DC58;
+        if (frameStateS16(&D_main_bss_8011A848) >= 0x18) {
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_32b, frameStateU32(&D_main_bss_8011A838), 0);
+        } else {
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, frameStateU32(&D_main_bss_8011A838), 0);
+        }
+    }
+    if (D_main_80037650) {
+        D_main_80037650 = 0;
+        emitColorFillRect();
+    }
+    DL_ENSURE_ROOM();
+    gDPPipeSync(D_main_bss_8011DC58++);
+    DL_ENSURE_ROOM();
+    if (D_main_bss_8011A864) {
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+    }
+    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE,
+                  (s16)D_main_bss_8011A90A < 0 ? 0 : D_main_bss_8011A90A,
+                  (s16)D_main_bss_8011A90C < 0 ? 0 : D_main_bss_8011A90C,
+                  frameStateU16(&D_main_bss_8011A90E) < frameStateU32(&D_main_bss_8011A838) ? frameStateU16(&D_main_bss_8011A90E) : frameStateU32(&D_main_bss_8011A838) - 1,
+                  frameStateU16(&D_main_bss_8011A910) < frameStateU32(&D_main_bss_8011A83C) ? frameStateU16(&D_main_bss_8011A910) : frameStateU32(&D_main_bss_8011A83C) - 1);
+    gSPEndDisplayList(D_main_bss_8011DC58++);
+    if (cam->scene != NULL) {
+        s32 pad[4]; // unused: the target frame has 16 bytes of locals allocated after perspNorm
+        mat3x3InverseInto(D_main_bss_801142D0, cam->mtx);
+        if (!traverseSceneGraphRecursive(cam->scene, cam->mtx, NULL, (struct SceneRenderCtx *)cam)) {
+            return 0;
+        }
+    }
+    D_main_bss_8011A472[D_main_bss_80117C00].v = D_main_bss_80128C6C;
+    n = cam->early;
+    if (n != NULL) {
+        D_main_bss_8011A478[D_main_bss_80117C00].v = D_main_bss_8011A460;
+        do {
+            drawSubtitleText(n, cam);
+            n = n->next;
+        } while (n != NULL);
+        D_main_bss_8011A47A[D_main_bss_80117C00].v = D_main_bss_8011A460;
+    } else {
+        D_main_bss_8011A478[D_main_bss_80117C00].v = 0;
+        D_main_bss_8011A47A[D_main_bss_80117C00].v = 0;
+    }
+    n = cam->late;
+    if (n != NULL) {
+        D_main_bss_8011A474[D_main_bss_80117C00].v = D_main_bss_8011A460;
+        do {
+            drawSubtitleText(n, cam);
+            n = n->next;
+        } while (n != NULL);
+        D_main_bss_8011A476[D_main_bss_80117C00].v = D_main_bss_8011A460;
+    } else {
+        D_main_bss_8011A474[D_main_bss_80117C00].v = 0;
+        D_main_bss_8011A476[D_main_bss_80117C00].v = 0;
+    }
+    D_main_bss_80117C00++;
+    if (++((struct { s32 v; } *)&D_main_bss_8011A894)->v == 0) {
+        ((struct { s32 v; } *)&D_main_bss_8011A894)->v = 1;
+    }
+    return 1;
+}
 
 extern u8 D_main_bss_8011A86C;
 extern u8 D_main_bss_8011A86D;
@@ -2916,25 +3935,33 @@ extern u8 D_main_bss_8011A867;
 extern u8 D_main_bss_8011A868;
 extern Gfx *D_main_bss_8011A8C4;
 extern u8 D_main_bss_801142C2;
-extern volatile u32 D_main_bss_8011A8B8_v __asm__("D_main_bss_8011A8B8");
-extern struct { u32 v; } D_main_bss_8011A8B8_s __asm__("D_main_bss_8011A8B8");
-extern struct { u16 v; } D_main_bss_8011A8B4_s __asm__("D_main_bss_8011A8B4");
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
+// In_struct stores (gcc 2.7.2 MEM_IN_STRUCT), each at its own constant address.
+static inline void setU8S(u8 *p, u8 v) {
+    ((struct { u8 v; } *)p)->v = v;
+}
+static inline void setS32S(s32 *p, s32 v) {
+    ((struct { s32 v; } *)p)->v = v;
+}
+static inline void setF32S(f32 *p, f32 v) {
+    ((struct { f32 v; } *)p)->v = v;
+}
 
-#if 0
-// NON_MATCHING: score 41 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried (33 with separate u8 flag symbols; the SpSchedFlags struct makes gcc keep &dpDone in a register)
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
                                    struct DisplayListBuffer *pool, u32 poolSize, Gfx **dlBufs, u8 *arg10,
                                    s32 arg11, s32 outBuf, s32 outSize, u32 flags, u8 arg15, u16 nMats,
                                    u16 lutSize) {
     struct material_entry mat;
+    u32 pad[2]; // unused; the target frame has 8 more bytes
     struct DisplayListBuffer *p;
     struct DisplayListBuffer *prev;
     struct DisplayListBuffer *end;
     s32 i;
-    u32 n;
-    Gfx **nv;
+    u32 u;
+    u32 *pc;
+    Gfx *t9;
+    u32 k71;
+    u8 r89;
     u32 j;
     u8 k;
     u8 *rm;
@@ -2975,7 +4002,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     } else {
         D_main_bss_801143AC = NULL;
     }
-    for (i = 0; i < D_main_bss_8011A8B4_s.v; i++) {
+    for (i = 0; i < ((struct { u16 v; } *)&D_main_bss_8011A8B4)->v; i++) {
         D_main_bss_8011A444[i].material_type = 0;
     }
     mat.material_type = 2;
@@ -2983,43 +4010,56 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     if (registerHmtTextureInTable(&mat, NULL, 1) == 0xFFFF) {
         return 0;
     }
-    n = D_main_bss_8011A8B4 + 1;
-    D_main_bss_8011A8B8_s.v = n * 2;
-    D_main_bss_8011A8BC = n * 2 / 255 + 2;
-    D_main_bss_8010E8A8.heads = rs_malloc(n * 8, 0);
-    D_main_bss_8010E8A8.stamps = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
-    D_main_bss_8011A899 = 0;
+    pc = &D_main_bss_8011A8B8;
+    *pc = (D_main_bss_8011A8B4 + 1) * 2;
+    D_main_bss_8011A8BC = *pc / 255 + 2;
+    D_main_bss_8010E8A8.heads = rs_malloc((D_main_bss_8011A8B4 + 1) * 8, 0);
+    D_main_bss_8010E8A8.stamps = rs_malloc(*pc, 0);
+    setU8S(&D_main_bss_8011A899, 0);
     D_main_bss_8011A8C0[0] = dlBufs[0];
-    D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
-    D_main_bss_8011A89B.dpDone = D_main_bss_8011A89B.dpNotify = 0;
+    t9 = dlBufs[1];
+    k71 = flags >> 9;
+    k71 ^= 1;
+    k71 &= 1;
+    D_main_bss_8011A89A.sched.dpNotify = 0;
+    r89 = D_main_bss_8011A89A.sched.dpNotify;
     D_main_bss_801142C4 = NULL;
-    D_main_bss_8011A454 = 1;
-    D_main_bss_8011A870 = 1;
-    D_main_bss_8011A872 = 1;
-    D_main_bss_8011A873 = 0xFF;
-    D_main_bss_8011A874 = 0xFF;
-    D_main_bss_8011A875 = 0xFF;
-    D_main_bss_8011A858 = 0x40;
-    D_main_bss_8011A871 = ((flags >> 9) ^ 1) & 1;
-    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent = 0;
-    D_main_bss_8011A86C = 0;
-    D_main_bss_8011A86D = 0;
-    D_main_bss_8011A86E = 0;
-    D_main_bss_8011A878 = 400.0f;
-    D_main_bss_8011A87C = 720.0f;
-    D_main_bss_8011A898 = 0;
-    D_main_bss_8011A88C = 0;
-    D_main_bss_8011A85C = 0;
+    setU8S(&D_main_bss_8011A454, 1);
+    setU8S(&D_main_bss_8011A870, 1);
+    setU8S(&D_main_bss_8011A872, 1);
+    setU8S(&D_main_bss_8011A873, 0xFF);
+    setU8S(&D_main_bss_8011A874, 0xFF);
+    setU8S(&D_main_bss_8011A875, 0xFF);
+    setU8S(&D_main_bss_8011A871, k71);
+    setS32S(&D_main_bss_8011A858, 0x40);
+    D_main_bss_8011A89A.sched.dpDone = r89;
+    D_main_bss_8011A89A.sched.gfxSent = 0;
+    setU8S(&D_main_bss_8011A86C, 0);
+    setU8S(&D_main_bss_8011A86D, 0);
+    setU8S(&D_main_bss_8011A86E, 0);
+    setF32S(&D_main_bss_8011A878, 400.0f);
+    setF32S(&D_main_bss_8011A87C, 720.0f);
+    setU8S(&D_main_bss_8011A898, 0);
+    setU8S(&D_main_bss_8011A88C, 0);
+    setS32S(&D_main_bss_8011A85C, 0);
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
-    D_main_bss_8011A89B.yieldState = 0;
-    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the gfxSent accesses
-        D_main_bss_8010E8A8.stamps[j] = 0;
+    setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
+    D_main_bss_8011A89A.sched.rspBusy = D_main_bss_8011A89A.sched.gfxSent;
+    D_main_bss_8011A89A.sched.yieldState = 0;
+    u = 0;
+    if (D_main_bss_8011A8B8 != 0) {
+        do {
+            D_main_bss_8010E8A8.stamps[u] = 0;
+            u++;
+        } while (u < D_main_bss_8011A8B8);
     }
     D_main_bss_80114380 = 0;
-    for (j = 0; j < 0x400; j++) {
-        D_main_bss_8010F8B0[j] = 0;
-    }
+    u = 0;
+    do {
+        D_main_bss_8010F8B0[u] = 0;
+        u++;
+    } while (u < 0x400);
     D_main_bss_801143A4 = 0;
     initTextureLUTAndAllocBuffers(lutSize, lutSize);
     end = pool + poolSize / sizeof(struct DisplayListBuffer);
@@ -3049,10 +4089,9 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A8F0.v = -1;
     D_main_bss_8011A900 = -1;
     D_main_bss_8011A904 = 0;
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     return 1;
 }
-#endif
 
 void clearPendingViChanges(void);
 void clearPostSwapPendingFlags(void);
@@ -3066,7 +4105,7 @@ extern OSId D_main_bss_8010E008;
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
 // advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -3075,12 +4114,12 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89B.dpNotify != 0) {
+    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89B.dpNotify = 0;
+        D_main_bss_8011A89A.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     bufferArbiterProducerMark();
     do {
         waitOnVideoQueue();

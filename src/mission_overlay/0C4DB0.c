@@ -189,10 +189,6 @@ u16 loadAndRelocateAsset(char *, char *, u32);
 void *findNamedEntryInCurrentObject(char *);
 char *strcpy(char *, const char *);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", initializeRadar);
-
-#if 0
-// NON_MATCHING: score 37 - face init loop: target bases its address giv at face+0x23 (color.a), mine at face+0x08; branch block order of the color if/else
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) {
     struct Radar *radar;
     struct RadarFaceView *face;
@@ -266,9 +262,9 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->facegroup.prev_facegroup = NULL;
     radar->facegroup.next_facegroup = NULL;
     radar->facegroup.face_offset = (struct face *)radar->faces;
+    face = (struct RadarFaceView *)radar->faces; // separate from the face_offset store: the target copies it (move a1,v0)
     radar->facegroup.face_count = 8;
-    face = (struct RadarFaceView *)radar->faces;
-    for (n = 0; n < 16; n++, face++) {
+    for (n = 0; n < 16; face++, n++) { // increment order needed to match
         face->flags = 4;
         face->stuffed = 0x090C8005;
         face->unk08 = 0;
@@ -283,17 +279,17 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
         face->tc[2][0] = 0x1000;
         face->tc[2][1] = 0;
         if (n >= 8) {
+            face->unk08 = radar->textureId1 << 16;
             face->color.r = 255;
             face->color.g = 255;
             face->color.b = 255;
             face->color.a = 210;
-            face->unk08 = radar->textureId1 << 16;
         } else {
+            face->unk08 = radar->textureId2 << 16;
             face->color.r = 255;
             face->color.g = 143;
             face->color.b = 32;
             face->color.a = 255;
-            face->unk08 = radar->textureId2 << 16;
         }
     }
 
@@ -390,7 +386,6 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->unkDCC = 2.0f;
     return radar;
 }
-#endif
 
 void updateCraftSelectAnimState(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ, f32 alpha) {
     struct RadarFaceView *face;
@@ -610,11 +605,6 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
     }
 }
 
-
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0C4DB0", renderRadarSweep);
-
-#if 0
-// NON_MATCHING: score 33 - loop head: target truncs start+0.5 twice (seg and frac from a copied reg), mine CSEs one trunc; hoisted const fregs permuted
 void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
     struct rgba col;
     struct RadarFaceView *face;
@@ -630,6 +620,7 @@ void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
     s32 i0;
     s32 next;
     f32 x;
+    f32 frac2;
 
     face = &((struct RadarFaceView *)radar->faces)[7];
     v = radar->radarmeshdef1.vertex_pointers[0];
@@ -670,12 +661,19 @@ void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
         if (start < end) {
             do {
                 x = start + 0.5f;
-                frac = x;
+                // no-op branch (identical arms, merged by jump2), needed to match: the join stops
+                // cse from knowing frac == x, so (s32)frac is truncated again as in the target
+                if (n > 0) {
+                    frac = x;
+                } else {
+                    frac = x;
+                }
                 seg = (s32)x;
                 frac -= (s32)frac;
                 i0 = seg % 8;
                 face->vi[1] = i0;
-                next = (i0 + 1) % 8;
+                next = i0 + 1;
+                next %= 8;
                 face->vi[2] = next;
                 if (n == 0) {
                     v[8].x = v[i0].x + (v[next].x - v[i0].x) * frac;
@@ -691,25 +689,28 @@ void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
                 face->tc[2][0] = (u32)(acc / range * 4096.0f);
                 start += 1.0f - frac;
                 if (start > end) {
-                    x = end + 0.5f;
-                    frac = x;
-                    frac -= (s32)frac;
-                    v[9].x = v[i0].x + (v[(i0 + 1) % 8].x - v[i0].x) * frac;
-                    v[9].y = v[i0].y + (v[(i0 + 1) % 8].y - v[i0].y) * frac;
-                    v[9].z = v[i0].z + (v[(i0 + 1) % 8].z - v[i0].z) * frac;
+                    do { // needed to match: sets the hoisted 0.5f register's priority
+                        x = end + 0.5f;
+                    } while (0);
+                    next = i0 + 1;
+                    // a separate variable from frac, and x reused, are both needed to match
+                    frac2 = x;
+                    frac2 -= (s32)frac2;
+                    v[9].x = v[i0].x + (v[next % 8].x - v[i0].x) * frac2;
+                    v[9].y = v[i0].y + (v[next % 8].y - v[i0].y) * frac2;
+                    v[9].z = v[i0].z + (v[next % 8].z - v[i0].z) * frac2;
                     start = end;
                     face->vi[2] = 9;
                 }
                 face->color = col;
-                n++;
                 face--;
+                n++;
             } while (n < 8 && start < end);
         }
     }
     radar->facegroup.face_offset = (struct face *)(face + 1);
     radar->facegroup.face_count = n + 8;
 }
-#endif
 
 struct RadarMat43 {
     f32 m[4][3];

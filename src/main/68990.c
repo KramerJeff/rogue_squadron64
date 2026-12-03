@@ -366,10 +366,6 @@ f32 sampleHmpTileHeightBicubic(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, H
     return best;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/68990", sampleTerrainAtNpcPosition);
-
-#if 0
-// NON_MATCHING: score 55 - complete; the target stores sz (spilled, sp+0x40) and reloads it for the sz == 0.0f test where ours compares f0 (3 insns short), and the f6/f28 reload-register rotation that follows from it
 s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     f32 py;
     f32 dx;
@@ -388,11 +384,13 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     f32 fz1;
     f32 fz2;
     f32 fz3;
-    f32 a;
-    f32 b;
+    /* one step pair per branch, each set once: sched1 then orders the (1 - t) term as the target does */
+    f32 a2;
+    f32 b2;
+    f32 a3;
+    f32 b3;
     u16 *p;
     s32 outside;
-    s32 k;
     s32 m;
     HmpTile *cell;
 
@@ -445,12 +443,12 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 sx = (1.0f - (f32)(s32)px) - px;
             }
         } else {
+            /* same shape as sz below; a shared int k here makes sx the spilled one */
             if (dx < 0.0f) {
-                k = (s32)px;
+                sx = (f32)(s32)px - px;
             } else {
-                k = (s32)px + 1;
+                sx = (f32)((s32)px + 1) - px;
             }
-            sx = (f32)k - px;
             if (sx == 0.0f) {
                 sx = -1.0f;
             }
@@ -462,12 +460,12 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 sz = (1.0f - (f32)(s32)pz) - pz;
             }
         } else {
+            /* sz set in each arm: the join label makes reload reload the spilled sz for the test below */
             if (dz < 0.0f) {
-                k = (s32)pz;
+                sz = (f32)(s32)pz - pz;
             } else {
-                k = (s32)pz + 1;
+                sz = (f32)((s32)pz + 1) - pz;
             }
-            sz = (f32)k - pz;
             if (sz == 0.0f) {
                 sz = -1.0f;
             }
@@ -521,20 +519,19 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 }
                 tz = sampleHmpTileHeightBicubic(fx2, py, fz2, sx * 4.0f, dy * tx, dz * tx * 4.0f, cell);
                 if (tz < 1.0f) {
-                    a = tx; /* permuter find: the extra reference to a swaps the a/b products below into f2/f4 */
-                    t += a * tz * (1.0f - t);
+                    t += tx * tz * (1.0f - t);
                     break;
                 }
             }
-            a = dz * tx;
-            b = dy * tx;
             t += tx * (1.0f - t);
+            a2 = dz * tx;
+            b2 = dy * tx;
             px += sx;
             dx -= sx;
-            pz += a;
-            py += b;
-            dy -= b;
-            dz -= a;
+            pz += a2;
+            dz -= a2;
+            py += b2;
+            dy -= b2;
             if (!outside || ((m = (s32)px) > 0 && m < D_main_bss_80136DC0.stride)) {
                 if (dx >= 0.0f) {
                     p++;
@@ -561,15 +558,15 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                     break;
                 }
             }
-            a = dx * tz;
-            b = dy * tz;
             t += tz * (1.0f - t);
+            a3 = dx * tz;
+            b3 = dy * tz;
             pz += sz;
             dz -= sz;
-            px += a;
-            dx -= a;
-            py += b;
-            dy -= b;
+            px += a3;
+            dx -= a3;
+            py += b3;
+            dy -= b3;
             if (!outside || ((m = (s32)pz) > 0 && m < D_main_bss_80136DC0.rows)) {
                 if (dz >= 0.0f) {
                     p += D_main_bss_80136DC0.stride;
@@ -589,7 +586,6 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     }
     return 0;
 }
-#endif
 
 s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
     s32 ix;

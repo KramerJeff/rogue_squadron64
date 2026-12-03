@@ -89,10 +89,6 @@ void allocateNpcMeshVertexBuffer(u8 *arg0, u8 *arg1)
   *((u32 *) (mesh + 0xC)) |= 0x09010008;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/7B470", transformMeshVerticesForNpc);
-
-#if 0
-// NON_MATCHING: score 77 - 65536 now stays in the loop (divisor through a local) and the clamps reuse r/g/b like the target; left: the target copies arg0 to t5 (arg0 has no a0 preference there), so a0/a1/a3/t1 differ, plus the clamp branch layout and a b/a register swap. Tried: typed parameter instead of the void * copy.
 struct NpcMeshLight {
     u8 c[4];
     f32 d[4];
@@ -118,91 +114,91 @@ struct NpcMeshState {
     struct NpcMeshLight light[4];
 };
 
-void transformMeshVerticesForNpc(void *state) {
-    struct NpcMeshState *arg0 = state;
-    u32 **out;
-    s16 *vert;
+/* Typed parameter, not a void * copy: global-alloc then gives n a higher priority than o, so o goes to t5. */
+void transformMeshVerticesForNpc(struct NpcMeshState *o) {
+    u32 **dst;
     s32 n;
+    s16 *v;
     s32 i;
-    f32 r, g, b, a;
-    f32 t, len, k;
-    f32 cr;
-    s32 d;
-    s16 vy;
-    s16 ly;
-    u32 *p;
+    f32 r, g, b;
+    f32 a;
+    f32 d;
+    f32 c;
     u32 col;
-    struct NpcMeshLight *l;
-    struct NpcMeshLight *cp;
+    struct NpcMeshLight *L;
+    // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
+    // Unused counters (flow deletes them), needed to match: without them the light loop's continue paths and
+    // block layout change (score 29).
+    u8 checked;
+    u8 lit;
 
-    out = arg0->out;
-    n = arg0->mesh->vertexCount;
-    vert = arg0->mesh->verts;
-    if (n > 0) {
-        do {
-            a = 0.0f;
-            b = 0.0f;
-            g = 0.0f;
-            r = 0.0f;
-            l = arg0->light;
-            cp = arg0->light;
-            for (i = 0; i < 4; l++, i++, cp++) {
-                if (l->flags != 0) {
-                    if (l->flags & 2) {
-                        len = sqrtfAsm(vert[0] * vert[0] + vert[2] * vert[2]);
-                        t = len;
-                        if (len > 0.0f) {
-                            t = (f32)(l->v[0] * vert[0] + l->v[2] * vert[2]) * 256.0f / len;
-                        }
-                    } else if (l->flags & 4) {
-                        vy = vert[1];
-                        ly = l->v[1];
-                        d = ly - vy;
-                        if (vy >= ly) {
-                            d = vy - ly;
-                        }
-                        t = (256.0f - (f32)d) * 256.0f;
-                    } else {
-                        t = (f32)(l->v[0] * vert[0] + l->v[1] * vert[1] + l->v[2] * vert[2]);
-                    }
-                    k = l->thresh;
-                    t = t - k;
-                    if (!(t <= 0.0f)) {
-                        f32 div = 65536.0f;
-                        div -= k;
-                        t = t / div;
-                        r += (f32)cp->c[0] + l->d[0] * t;
-                        g += (f32)l->c[1] + l->d[1] * t;
-                        b += (f32)l->c[2] + l->d[2] * t;
-                        a += (f32)l->c[3] + l->d[3] * t;
-                    }
+    dst = o->out;
+    n = o->mesh->vertexCount;
+    v = o->mesh->verts;
+    for (; n > 0; ) {
+        checked = 0;
+        lit = 0;
+        a = 0.0f;
+        b = a;
+        g = a;
+        r = a;
+        for (i = 0, L = o->light; i < 4; L++, i++) {
+            checked++;
+            if (L->flags == 0) {
+                continue;
+            }
+            if (L->flags & 2) {
+                s32 x = v[0];
+                s32 z = v[2];
+                d = sqrtfAsm((f32)(x * x + z * z));
+                if (0.0f < d) {
+                    d = (f32)(L->v[0] * x + L->v[2] * z) * 256.0f / d;
                 }
+            } else if (L->flags & 4) {
+                s32 y = v[1];
+                s32 k = L->v[1];
+                s32 t;
+                if (y < k) {
+                    t = k - y;
+                } else {
+                    t = y - k;
+                }
+                d = (256.0f - (f32)t) * 256.0f;
+            } else {
+                d = (f32)(L->v[0] * v[0] + L->v[1] * v[1] + L->v[2] * v[2]);
             }
-            if (r < 0.0f) { cr = 0.0f; } else { cr = r; if (cr > 255.0f) { cr = 255.0f; } }
-            r = cr;
-            if (g < 0.0f) { cr = 0.0f; } else { cr = g; if (cr > 255.0f) { cr = 255.0f; } }
-            g = cr;
-            if (b < 0.0f) { cr = 0.0f; } else { cr = b; if (cr > 255.0f) { cr = 255.0f; } }
-            b = cr;
-            if (a < 0.0f) { cr = 0.0f; } else { cr = a; if (cr > 255.0f) { cr = 255.0f; } }
-            col = ((s32)r << 24) | ((s32)g << 16) | ((s32)b << 8) | (s32)cr;
-            if (*out != NULL) {
-                p = *out;
-                do {
-                    out++;
-                    *p = col;
-                    p = *out;
-                } while (p != NULL);
+            d -= L->thresh;
+            if (d <= 0.0f) {
+                continue;
             }
-            n--;
-            vert += 4;
-            out++;
-        } while (n > 0);
+            d = d / (65536.0f - L->thresh);
+            r += L->c[0] + L->d[0] * d;
+            g += L->c[1] + L->d[1] * d;
+            b += L->c[2] + L->d[2] * d;
+            a += L->c[3] + L->d[3] * d;
+            lit++;
+        }
+        c = (r < 0.0f) ? 0.0f : ((255.0f < r) ? 255.0f : r);
+        r = c;
+        c = (g < 0.0f) ? 0.0f : ((255.0f < g) ? 255.0f : g);
+        g = c;
+        c = (b < 0.0f) ? 0.0f : ((255.0f < b) ? 255.0f : b);
+        b = c;
+        c = (a < 0.0f) ? 0.0f : ((255.0f < a) ? 255.0f : a);
+        a = c; // a lives to the end, so cse makes it the source of the zero inits (a in $f12, b in $f18)
+        col = ((s32)r << 24) | ((s32)g << 16) | ((s32)b << 8) | (s32)a;
+        while (*dst != NULL) {
+            **dst = col;
+            dst++;
+        }
+        n--;
+        v += 4;
+        dst++;
     }
-    arg0->mesh->flags |= 0x20;
-    arg0->mesh->flags &= ~0x180;
+    o->mesh->flags |= 0x20;
+    o->mesh->flags &= ~0x180;
 }
-#endif
+
 
 #define F32(p, o) (*(f32 *)((p) + (o)))
 #define S16(p, o) (*(s16 *)((p) + (o)))
@@ -331,7 +327,6 @@ extern u8 D_main_800A0D88[];
 extern void *D_main_bss_8013A970;
 
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
-void transformMeshVerticesForNpc(void *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
@@ -547,7 +542,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         struct D_main_bss_801394E8_type *mesh;
 
         if (checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
-            transformMeshVerticesForNpc(&d->ms);
+            transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
             do {
@@ -711,7 +706,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
         }
         if (i < 4 && checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
             mat34CrossRowsAndCopyPosPtr(d->mesh->meshdef0[0].mtx, d->frame, d->scale);
-            transformMeshVerticesForNpc(&d->ms);
+            transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
             do {

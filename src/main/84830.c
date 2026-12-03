@@ -1269,17 +1269,37 @@ extern struct UnkPoolByte D_main_bss_8013D8D0[]; /* +0x50 */
 extern struct UnkPoolHalf D_main_bss_8013D936[]; /* +0xB6 */
 extern struct UnkPoolByte D_main_bss_8013D939_b[] __asm__("D_main_bss_8013D939"); /* +0xB9 */
 
-static inline s32 isVoiceLowerPriority(s32 a, s32 b) {
-    if (D_main_bss_8013D8AE[a].unk00 != D_main_bss_8013D8AE[b].unk00) {
-        return D_main_bss_8013D8AE[a].unk00 < D_main_bss_8013D8AE[b].unk00;
-    }
-    return (u32)D_main_bss_8013D8A8[b].unk00 > (u32)D_main_bss_8013D8A8[a].unk00;
-}
-
 INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
 
 #if 0
-// NON_MATCHING: score 20 - regalloc in the inlined priority compare only: AE[i]/AE[best] land in v1/v0 (target v0/v1) and the A8 pair loads best first; the do-while nests are loop-depth weights that fix i/offset (t0/t1) and arg0/bound (t8/t9); any loop inside the inline breaks the A8 giv
+// PENDING_OWNER: this C matches (check_func MATCH, 2026-12-03), but only with LOOP_WEIGHT macros that nest up to 18 do { } while (0) levels to raise flow's loop-depth reference weights; the owner has to approve that trick class before it is switched on (the score-20 draft it replaces used the same idea at fewer levels)
+/* Loop-depth weights for register allocation in allocateSynthVoice: flow counts each reference inside a loop
+   with the loop depth as its weight, so every do { } while (0) level around a statement raises the allocation
+   priority of the pseudos it uses without changing the code. */
+#define LOOP_WEIGHT1(s) do { s } while (0);
+#define LOOP_WEIGHT2(s) LOOP_WEIGHT1(LOOP_WEIGHT1(s))
+#define LOOP_WEIGHT4(s) LOOP_WEIGHT2(LOOP_WEIGHT2(s))
+#define LOOP_WEIGHT8(s) LOOP_WEIGHT4(LOOP_WEIGHT4(s))
+#define LOOP_WEIGHT16(s) LOOP_WEIGHT8(LOOP_WEIGHT8(s))
+
+static inline s32 isVoiceLowerPriority(s32 a, s32 b) {
+    u32 x;
+    u32 y;
+    if (D_main_bss_8013D8AE[a].unk00 != D_main_bss_8013D8AE[b].unk00) {
+        // no-op branch (identical arms, merged by jump2): the extra use of the AE[a] byte raises its
+        // priority above AE[b]'s, so AE[a] gets v0
+        if (D_main_bss_8013D8AE[a].unk00 != 0) {
+            return D_main_bss_8013D8AE[a].unk00 < D_main_bss_8013D8AE[b].unk00;
+        }
+        return D_main_bss_8013D8AE[a].unk00 < D_main_bss_8013D8AE[b].unk00;
+    }
+    // weights: the A8[a] load must outrank the shorter-lived A8[b] load in local-alloc (v0/v1), and the
+    // A8[b] weight keeps the best offset above the loop's i offset (a0)
+    LOOP_WEIGHT4(LOOP_WEIGHT1(x = D_main_bss_8013D8A8[a].unk00;))
+    LOOP_WEIGHT2(y = D_main_bss_8013D8A8[b].unk00;)
+    return x < y;
+}
+
 s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 limit;
     s32 keyCount;
@@ -1314,8 +1334,8 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
                     groupCount++;
                     if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
                         if (groupBest == -1 || isVoiceLowerPriority(i, groupBest)) {
-                            // needed: the loop depth weights i so it gets t0 over its offset
-                            do { do { do { do { do { do { groupBest = i; } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
+                            // weights: i must outrank its 0x17C offset (t0/t1); 18 to 20 levels here match, 17 and 21 do not
+                            LOOP_WEIGHT16(LOOP_WEIGHT2(groupBest = i;))
                         }
                     }
                 }
@@ -1323,18 +1343,15 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
                     keyCount++;
                     if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
                         if (keyBest == -1 || isVoiceLowerPriority(i, keyBest)) {
-                            // needed: the loop depth weights i so it gets t0 over its offset
-                            do { do { do { do { do { do { keyBest = i; } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
+                            // weights, as above
+                            LOOP_WEIGHT16(LOOP_WEIGHT2(keyBest = i;))
                         }
                     }
                 }
             }
             if (keyCount >= arg1) {
                 if (keyBest != -1) {
-                    do { // needed: weights arg0 (t8, above the loop bound t9)
-                    if (arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
-                        return keyBest;
-                    } } while (0);
+                    LOOP_WEIGHT1(if (arg0 >= D_main_bss_8013D8AE[keyBest].unk00) { return keyBest; }) // weights arg0 (t8) above the loop bound (t9)
                 }
                 return -1;
             }
@@ -3404,7 +3421,7 @@ struct UnkChannelVoice {
 INCLUDE_ASM("asm/nonmatchings/main/84830", tickAudioChannel);
 
 #if 0
-// NON_MATCHING: score 60 - (104 before the ACC0 addend relocs went in) what is left: the default "done = 0" block (target: last, at C8E4, not cross-jumped into) and lui 0x4000 scheduled before the BB/24 loads, which shift every later branch offset
+// NON_MATCHING: score 60 - default "done = 0" block (target: last, at C8E4, not cross-jumped into; every default-last form gives 841 insns) and lui 0x4000 scheduled before the BB/24 loads; lui fix known (BB/24 loads into set-twice locals) but it moves local-alloc to 66
 void tickAudioChannel(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;
@@ -4252,23 +4269,15 @@ void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/84830", isAudioFaderRampActive);
-
-#if 0
-// NON_MATCHING: score 8 - regalloc: target has v0 unavailable to the block-local regs (4 in v1, B2C byte in a0, B24 in v1, offset a1) so r=0 stays in v0 through both tests; reusing r for B24 got 10 -> 8, ~30 return/ternary/goto/return-type forms do not free v0
 u32 isAudioFaderRampActive(u8 arg0) {
-    u32 r;
-
-    r = 0;
-    if (D_main_bss_80141B2C[arg0].unk00 != 4) {
-        r = D_main_bss_80141B24[arg0].unk00;
-        if (r != 0) {
-            r = D_main_bss_80141B20[arg0].unk00 < 0;
-        }
+    // The constant returns set v0 directly (a returned expression goes through a pseudo), and jump.c turns the
+    // last test plus `return 1` into the srl store-flag, so v0 = 0 stays live from the first test.
+    if (D_main_bss_80141B2C[arg0].unk00 != 4 && D_main_bss_80141B24[arg0].unk00 != 0 &&
+        D_main_bss_80141B20[arg0].unk00 < 0) {
+        return 1;
     }
-    return r;
+    return 0;
 }
-#endif
 
 extern struct UnkFaderWordB D_main_bss_80141B34[];
 extern struct UnkFaderWordB D_main_bss_80141B38[];

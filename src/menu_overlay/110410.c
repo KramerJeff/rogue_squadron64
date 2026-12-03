@@ -843,14 +843,612 @@ void composeNpcOrientationMatrix(void) {
     }
 }
 
+struct Unk3DListener;
+struct HangarSongCmd {
+    s32 unk0;
+    u8 pad04[0xC];
+    s32 unk10;
+};
+struct HangarMaterialLink {
+    u8 pad00[8];
+    struct meshdef1 *unk8;
+};
+struct HangarMaterial {
+    u8 pad00[0x10];
+    struct HangarMaterialLink *unk10;
+};
+void evalCubicSplineAtTime(struct HangarCamRoute *, f32, f32 *);
+struct HangarMaterial *lookupHmtMaterialByName(void *, char *, s32 *);
+void releaseSceneObjectMeshTree(void *);
+void playSongIfMusyXActive(struct HangarSongCmd *, s32 *);
+void queueAudioVoiceCmd(u8, u16, s32, u8);
+s32 beginSceneRenderFrame(s32);
+s32 requestViFeatureChange(s32);
+void rs_memset(u8 *, u8, u32);
+void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
+s32 findAudioChannelById(s32);
+void craftSelectionVoiceLineHelper(void);
+s32 tickEasedCameraKeyframeBlend(Vec3f, Vec3f, f32);
+struct UnkCraftVec3Words;
+void initCraftSelectVectors(struct UnkCraftVec3Words *, struct UnkCraftVec3Words *);
+void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
+f32 sinf(f32);
+extern u8 D_main_bss_80130B60;
+extern f32 D_menu_overlay_800CC3E8;
+extern Vec3f D_menu_overlay_800CC3EC;
+extern f32 D_menu_overlay_800CC414[];
+extern f32 D_menu_overlay_800CC430[];
+extern f32 D_menu_overlay_800CC44C[];
+extern struct HangarSongCmd D_menu_overlay_800CC46C;
+extern Vec3f D_menu_overlay_800CC494;
+extern Vec3f D_menu_overlay_800CC4A0;
+extern Vec3f D_menu_overlay_800CC4AC;
+extern Mat4x3 D_menu_overlay_800CD69C;
+extern u8 D_menu_overlay_800CD6CC;
+extern s32 D_menu_overlay_800CD6D4;
+extern u8 D_menu_overlay_800CD6E5;
+extern u8 D_menu_overlay_800CD6E6;
+extern u8 D_menu_overlay_800CD6E9;
+extern f32 D_menu_overlay_800CD6EC;
+extern f32 D_menu_overlay_800CD6F0;
+extern f32 gHangarCameraOrbitAccum;
+extern f32 D_menu_overlay_800CD6F8;
+extern f32 D_menu_overlay_800CD6FC;
+extern f32 D_menu_overlay_800CD700;
+extern f32 D_menu_overlay_800CD70C;
+extern f32 gHangarCameraOrbitTargetCache;
+extern f32 D_menu_overlay_800CD714;
+extern struct HangarVec3 D_menu_overlay_800CD774[];
+extern Vec3f D_menu_overlay_800CD7F0;
+extern Vec3f D_menu_overlay_800CD820;
+extern Vec3f D_menu_overlay_800CD830;
+extern Vec3f D_menu_overlay_800CD840;
+extern Vec3f D_menu_overlay_800CD850;
+extern Vec3f D_menu_overlay_800CD860;
+extern Vec3f D_menu_overlay_800CD870;
+extern Vec3f D_menu_overlay_800CD880;
+extern s32 D_menu_overlay_800CD970;
+extern struct Unk3DListener D_menu_overlay_800CD980;
+extern u16 D_menu_overlay_800CDA58;
+
+#define ABSDIFF(a, b) (((a) < (b)) ? ((b) - (a)) : ((a) - (b)))
+#define V3(v) (*(struct HangarVec3 *)(v))
+#define HBAY(i) gHangarBayDescriptorArrayPtr[i]
+#define HDAT(i) ((struct HangarDatItem *)gHangarBayDescriptorArrayPtr[i].unk8)
+
+// Used by the updateHangarBayScene draft: the anchor copy goes through an inline so the destination
+// address is evaluated before the route index (case 5).
+static inline void hangarCopyVec3(void *dst, void *src) {
+    *(struct HangarVec3 *)dst = *(struct HangarVec3 *)src;
+}
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
+
+#if 0
+// NON_MATCHING: score 13 - case 5 anchor copy: the route index lbu and &D_CD890 base are scheduled early (target: base early, lbu after HBAY); case 4: mov.s $f20 before addiu s1
+void updateHangarBayScene(u8 level) {
+    struct HangarVec3 diff;
+    struct HangarVec3 dir;
+    struct HangarVec3 pos;
+    struct HangarVec3 rot;
+    Mat4x3 mtx;
+    Mat4x3 rotY;
+    f32 delta;
+    f32 dist;
+    f32 speed;
+    f32 step;
+    f32 prevYaw;
+    f32 roll;
+    f32 t;
+    u8 firstFrame;
+    u16 i;
+    u8 back;
+    u16 render;
+    u16 vi;
+
+    rs_memset((u8 *)&rot, 0, sizeof(rot));
+    if (hangarCameraState == 2) {
+        if ((ABSDIFF(gHangarCameraOrbitAccum, D_menu_overlay_800CC414[hangarDesiredBay]) < 0.0002f) &&
+            (ABSDIFF(D_menu_overlay_800CD6F8, D_menu_overlay_800CC430[hangarDesiredBay]) < 0.0002f)) {
+            hangarCameraState = 3;
+            hangarSettledBay = hangarDesiredBay;
+            gHangarCurrentBayCraft = hangarBaytoMap1Map[hangarSettledBay];
+            gHangarCameraOrbitTargetCache = HDAT(gHangarCurrentBayCraft)->pos.y;
+        }
+        delta = D_menu_overlay_800CC414[hangarDesiredBay] - gHangarCameraOrbitAccum;
+        dist = ABSDIFF(D_menu_overlay_800CC414[hangarDesiredBay], gHangarCameraOrbitAccum);
+        if (dist > 0.5f) {
+            delta = -delta;
+            dist = 1.0f - dist;
+        }
+        speed = dist + 0.005f;
+        if (speed > 0.13f) {
+            speed = 0.13f;
+        }
+        if (delta < 0.0f) {
+            speed = -speed;
+        }
+        if (!(ABSDIFF(D_menu_overlay_800CD6EC, speed) > 0.004f)) {
+            step = ABSDIFF(D_menu_overlay_800CD6EC, speed) * 0.5f;
+        } else {
+            step = 0.004f;
+        }
+        if (D_menu_overlay_800CD6EC < speed) {
+            D_menu_overlay_800CD6EC += step;
+        }
+        if (speed < D_menu_overlay_800CD6EC) {
+            D_menu_overlay_800CD6EC -= step;
+        }
+        if (ABSDIFF(gHangarCameraOrbitAccum, D_menu_overlay_800CC414[hangarDesiredBay]) < 0.0002f) {
+            D_menu_overlay_800CD6EC = 0.0f;
+        }
+        delta = D_menu_overlay_800CC430[hangarDesiredBay] - D_menu_overlay_800CD6F8;
+        dist = ABSDIFF(D_menu_overlay_800CC430[hangarDesiredBay], D_menu_overlay_800CD6F8);
+        if (dist > 0.5f) {
+            delta = -delta;
+            dist = 1.0f - dist;
+        }
+        speed = dist + 0.005f;
+        if (speed > 0.17f) {
+            speed = 0.17f;
+        }
+        if (delta < 0.0f) {
+            speed = -speed;
+        }
+        if (!(ABSDIFF(D_menu_overlay_800CD6F0, speed) > 0.007f)) {
+            step = ABSDIFF(D_menu_overlay_800CD6F0, speed) * 0.5f;
+        } else {
+            step = 0.007f;
+        }
+        if (D_menu_overlay_800CD6F0 < speed) {
+            D_menu_overlay_800CD6F0 += step;
+        }
+        if (speed < D_menu_overlay_800CD6F0) {
+            D_menu_overlay_800CD6F0 -= step;
+        }
+        if (ABSDIFF(D_menu_overlay_800CD6F8, D_menu_overlay_800CC430[hangarDesiredBay]) < 0.0002f) {
+            D_menu_overlay_800CD6F0 = 0.0f;
+        }
+    }
+    firstFrame = 0;
+    craftSelectionVoiceLineHelper();
+    switch (hangarCameraState) {
+        case 0:
+            gHangarCameraOrbitAccum = 0.0f;
+            hangarCameraState = 1;
+            firstFrame = 1;
+            D_menu_overlay_800CD6CC = 0;
+            D_menu_overlay_800CDA14 = 0.0f;
+            D_menu_overlay_800CDA11 = 0;
+            D_menu_overlay_800CD6DC = 0.0f;
+            D_menu_overlay_800CD6E5 = 0;
+            D_menu_overlay_800CD6E6 = 1;
+            D_menu_overlay_800CD70C = 3.0f;
+            D_menu_overlay_800CC3E8 = 0.5f;
+            gHangarCameraOrbitTargetCache = HDAT(gHangarCurrentBayCraft)->pos.y;
+        case 1:
+            gHangarCameraOrbitAccum += D_menu_overlay_800CD604 / 3.0f;
+            for (i = 0; i < 8; i++) {
+                if (hangarBaytoMap1Map[i] == gHangarCurrentBayCraft) {
+                    break;
+                }
+            }
+            if (gHangarCameraOrbitAccum >= 1.0f) {
+                hangarDesiredBay = i;
+                hangarSettledBay = i;
+                D_menu_overlay_800CD6DC = 1.0f;
+                gHangarCameraOrbitAccum = D_menu_overlay_800CC414[i];
+                hangarCameraState = 3;
+                D_menu_overlay_800CD6F8 = D_menu_overlay_800CC430[i];
+                break;
+            }
+            D_menu_overlay_800CD6DC = quadraticEaseInOut(gHangarCameraOrbitAccum);
+            evalCubicSplineAtTime(&D_menu_overlay_800CD890[D_menu_overlay_800CD6E6], D_menu_overlay_800CC430[i], D_menu_overlay_800CD800);
+            D_menu_overlay_800CD800[0] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->x;
+            D_menu_overlay_800CD800[1] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->y;
+            D_menu_overlay_800CD800[2] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->z;
+            evalCubicSplineAtTime(&D_menu_overlay_800CD890[D_menu_overlay_800CD6E5], D_menu_overlay_800CC414[i], D_menu_overlay_800CD810);
+            D_menu_overlay_800CD810[0] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->x;
+            D_menu_overlay_800CD810[1] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->y;
+            D_menu_overlay_800CD810[2] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->z;
+            if (hangarCameraState != 3) {
+                lerpVec3(D_menu_overlay_800CD810, (f32 *)&((struct HangarVec3 *)&D_menu_overlay_800CD714)[gHangarCurrentBayCraft],
+                         D_menu_overlay_800CD810, quadraticEaseInOut(gHangarCameraOrbitAccum));
+            }
+            break;
+        case 2:
+            gHangarCameraOrbitAccum += D_menu_overlay_800CD6EC * D_menu_overlay_800CD604;
+            D_menu_overlay_800CD6F8 += D_menu_overlay_800CD6F0 * D_menu_overlay_800CD604;
+            if (gHangarCameraOrbitAccum < 0.0f) {
+                gHangarCameraOrbitAccum += 1.0f;
+            }
+            if (gHangarCameraOrbitAccum >= 1.0f) {
+                gHangarCameraOrbitAccum -= 1.0f;
+            }
+            if (D_menu_overlay_800CD6F8 < 0.0f) {
+                D_menu_overlay_800CD6F8 += 1.0f;
+            }
+            if (D_menu_overlay_800CD6F8 >= 1.0f) {
+                D_menu_overlay_800CD6F8 -= 1.0f;
+            }
+            evalCubicSplineAtTime(&D_menu_overlay_800CD890[D_menu_overlay_800CD6E6], D_menu_overlay_800CD6F8, D_menu_overlay_800CD800);
+            D_menu_overlay_800CD800[0] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->x;
+            D_menu_overlay_800CD800[1] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->y;
+            D_menu_overlay_800CD800[2] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E6].pos->z;
+            evalCubicSplineAtTime(&D_menu_overlay_800CD890[D_menu_overlay_800CD6E5], gHangarCameraOrbitAccum, D_menu_overlay_800CD810);
+            D_menu_overlay_800CD810[0] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->x;
+            D_menu_overlay_800CD810[1] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->y;
+            D_menu_overlay_800CD810[2] += D_menu_overlay_800CD890[D_menu_overlay_800CD6E5].pos->z;
+        case 3:
+            D_menu_overlay_800CD6E0 += (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] == 8) ? D_menu_overlay_800CD604 * -1.0f : D_menu_overlay_800CD604;
+            if (D_menu_overlay_800CD6E0 > 1.0f) {
+                D_menu_overlay_800CD6E0 = 1.0f;
+            }
+            if (D_menu_overlay_800CD6E0 < 0.0f) {
+                D_menu_overlay_800CD6E0 = 0.0f;
+            }
+            if ((hangarCameraState == 3) && (D_menu_overlay_800CD6CC != 0)) {
+                goto startSelect;
+            }
+            if (D_menu_overlay_800CD6CC != 0) {
+                break;
+            }
+            if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
+                if (!(D_menu_overlay_800CD6D8 & (1 << hangarBaytoCraftNameMap[hangarDesiredBay]))) {
+                    bsearchFactor5TableByU16Key(0x19, 0x5F, 0x40);
+                } else if (hangarCameraState == 3) {
+                select:
+                    bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+                startSelect:
+                    initCraftSelectVectors((struct UnkCraftVec3Words *)D_menu_overlay_800CD810, (struct UnkCraftVec3Words *)D_menu_overlay_800CD800);
+                    D_menu_overlay_800CD714 = 0.0f;
+                    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)HBAY(D_menu_overlay_800CDA58).model, NULL, 0x10000000, 0x20000000);
+                    hangarCameraState = 5;
+                    if (D_menu_overlay_800CDA18 != NULL) {
+                        setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+                    }
+                    D_menu_overlay_800CC46C.unk0 = D_menu_overlay_800CD96C;
+                    D_menu_overlay_800CC46C.unk10 = findAudioChannelById(4);
+                    playSongIfMusyXActive(&D_menu_overlay_800CC46C, &D_menu_overlay_800CD970);
+                    if (D_main_bss_80130B60 >= 0x6F) {
+                        stopVoiceByHandleLocked(D_menu_overlay_800CD974);
+                    }
+                    for (i = 1; i < 9; i++) {
+                        if ((HBAY(i).unk230 != 0) && (i != gHangarCurrentBayCraft)) {
+                            factor5RemoveListNode((struct factor5_list_node *)HBAY(i).audio);
+                        }
+                    }
+                } else {
+                    bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+                    D_menu_overlay_800CD6CC = 1;
+                }
+            }
+            if (D_menu_overlay_800CD6CC != 0) {
+                break;
+            }
+            if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x800200) {
+                do {
+                    hangarDesiredBay = (hangarDesiredBay == 6) ? 0 : hangarDesiredBay + 1;
+                } while (((hangarBaytoCraftNameMap[hangarDesiredBay] == 5) && !hangarMilleniumFalconAvailable) ||
+                         ((hangarBaytoCraftNameMap[hangarDesiredBay] == 8) && !hangarNabooStarfighterAvailable));
+                goto moveSound;
+            } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x400100) {
+                do {
+                    hangarDesiredBay = (hangarDesiredBay == 0) ? 6 : hangarDesiredBay - 1;
+                } while (((hangarBaytoCraftNameMap[hangarDesiredBay] == 5) && !hangarMilleniumFalconAvailable) ||
+                         ((hangarBaytoCraftNameMap[hangarDesiredBay] == 8) && !hangarNabooStarfighterAvailable));
+            moveSound:
+                bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+            setState2:
+                hangarCameraState = 2;
+                D_menu_overlay_800CDA14 = 0.0f;
+                startPlayerSlotAnimationChannel((struct AnimPhaseState *)D_menu_overlay_800CD66C,
+                                                getGameOrFrontText(hangarBaytoCraftNameMap[hangarDesiredBay] + 0x18));
+            } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x200800) {
+                if ((hangarBaytoCraftNameMap[hangarSettledBay] == 5) && hangarTieInterceptorAvailable) {
+                    V3(D_menu_overlay_800CD870) = V3(D_menu_overlay_800CD810);
+                    V3(D_menu_overlay_800CD880) = V3(D_menu_overlay_800CD800);
+                    D_menu_overlay_800CD6E9 = hangarSettledBay;
+                    evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], 0.0f, D_menu_overlay_800CD850);
+                    D_menu_overlay_800CD850[0] += D_menu_overlay_800CD890[4].pos->x;
+                    D_menu_overlay_800CD850[1] += D_menu_overlay_800CD890[4].pos->y;
+                    D_menu_overlay_800CD850[2] += D_menu_overlay_800CD890[4].pos->z;
+                    evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], 0.0f, D_menu_overlay_800CD860);
+                    D_menu_overlay_800CD860[0] += D_menu_overlay_800CD890[5].pos->x;
+                    D_menu_overlay_800CD860[1] += D_menu_overlay_800CD890[5].pos->y;
+                    D_menu_overlay_800CD860[2] += D_menu_overlay_800CD890[5].pos->z;
+                    bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                    hangarDesiredBay = 7;
+                    hangarSettledBay = 7;
+                    D_menu_overlay_800CD6FC = 0.0f;
+                    D_menu_overlay_800CD700 = 1.0f;
+                    initCraftSelectVectors((struct UnkCraftVec3Words *)D_menu_overlay_800CD810, (struct UnkCraftVec3Words *)D_menu_overlay_800CD800);
+                    if (D_menu_overlay_800CDA18 != NULL) {
+                        D_menu_overlay_800CDA11 = hangarBaytoMap1Map[6];
+                        setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+                    }
+                    hangarCameraState = 4;
+                    D_menu_overlay_800CDA14 = 9.0f;
+                }
+            }
+            break;
+        case 4:
+            back = 0;
+            if ((D_menu_overlay_800CD700 < 0.0f) && (D_menu_overlay_800CD6FC == 0.0f)) {
+                back = 1;
+            }
+            if ((u8)tickEasedCameraKeyframeBlend(!back ? D_menu_overlay_800CD850 : D_menu_overlay_800CD870,
+                                                 !back ? D_menu_overlay_800CD860 : D_menu_overlay_800CD880,
+                                                 D_menu_overlay_800CD604 * 3.5f)) {
+                t = quadraticEaseInOut(D_menu_overlay_800CD6FC);
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], t, D_menu_overlay_800CD850);
+                D_menu_overlay_800CD850[0] += D_menu_overlay_800CD890[4].pos->x;
+                D_menu_overlay_800CD850[1] += D_menu_overlay_800CD890[4].pos->y;
+                D_menu_overlay_800CD850[2] += D_menu_overlay_800CD890[4].pos->z;
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], t, D_menu_overlay_800CD860);
+                D_menu_overlay_800CD860[0] += D_menu_overlay_800CD890[5].pos->x;
+                D_menu_overlay_800CD860[1] += D_menu_overlay_800CD890[5].pos->y;
+                D_menu_overlay_800CD860[2] += D_menu_overlay_800CD890[5].pos->z;
+                if (D_menu_overlay_800CD700 > 0.0f) {
+                    if (D_menu_overlay_800CD6FC < 1.0f) {
+                        D_menu_overlay_800CD6FC += D_menu_overlay_800CD604 / 5.0f;
+                        if (D_menu_overlay_800CD6FC > 1.0f) {
+                            D_menu_overlay_800CD6FC = 1.0f;
+                            startPlayerSlotAnimationChannel((struct AnimPhaseState *)D_menu_overlay_800CD66C, getGameOrFrontText(0x1E));
+                            gHangarCurrentBayCraft = 7;
+                            gHangarCameraOrbitTargetCache = HDAT(7)->pos.y;
+                            D_menu_overlay_800CDA14 = 4.0f;
+                        }
+                    } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
+                        goto select;
+                    } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x100400) {
+                        bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                        D_menu_overlay_800CD700 = -1.0f;
+                    }
+                } else if (D_menu_overlay_800CD6FC == 0.0f) {
+                    hangarDesiredBay = D_menu_overlay_800CD6E9;
+                    hangarSettledBay = D_menu_overlay_800CD6E9;
+                    goto setState2;
+                } else {
+                    D_menu_overlay_800CD6FC -= D_menu_overlay_800CD604 / 5.0f;
+                    if (D_menu_overlay_800CD6FC < 0.0f) {
+                        D_menu_overlay_800CD6FC = 0.0f;
+                        initCraftSelectVectors((struct UnkCraftVec3Words *)D_menu_overlay_800CD810, (struct UnkCraftVec3Words *)D_menu_overlay_800CD800);
+                    }
+                }
+            }
+            break;
+        case 5:
+            if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
+            launch:
+                if (!isPlayerShipActive()) {
+                    D_menu_overlay_800CD6D4 = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
+                    updateTextOverlayLookupEntry(D_menu_overlay_800CD668, (struct TextOverlayDims *)&D_menu_overlay_800CD670, 24.0f);
+                    queueAudioVoiceCmd(0, 0x15E, D_menu_overlay_800CD970, 1);
+                    playSimpleAudioCmd(0, 0x15E, 0xFE);
+                    hangarCameraState = 8;
+                    break;
+                }
+            }
+            if (D_menu_overlay_800CD6DC > 0.0f) {
+                D_menu_overlay_800CD6DC -= D_menu_overlay_800CD604 * 200.0f / 255.0f;
+                if (D_menu_overlay_800CD6DC <= 0.0f) {
+                    D_menu_overlay_800CD6DC = 0.0f;
+                }
+            }
+            if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] == 6) {
+                lerpVec3(D_menu_overlay_800CD7F0, (f32 *)&D_menu_overlay_800CD774[gHangarCurrentBayCraft], (f32 *)&D_menu_overlay_800CD774[9],
+                         quadraticEaseInOut(HBAY(gHangarCurrentBayCraft).timer / HBAY(gHangarCurrentBayCraft).period));
+            } else {
+                V3(D_menu_overlay_800CD7F0) = D_menu_overlay_800CD780[gHangarCurrentBayCraft - 1];
+            }
+            tickEasedCameraKeyframeBlend(D_menu_overlay_800CD7F0, &HBAY(gHangarCurrentBayCraft).pos.x, D_menu_overlay_800CD604);
+            D_menu_overlay_800CD714 += D_menu_overlay_800CD604 / 3.4953814f;
+            if (D_menu_overlay_800CD714 > 1.0f) {
+                D_menu_overlay_800CD714 = 1.0f;
+            }
+            if (HDAT(gHangarCurrentBayCraft)->pos.y != 26.0f) {
+                HDAT(gHangarCurrentBayCraft)->pos.y =
+                    quadraticEaseInOut(1.0f - D_menu_overlay_800CD714) * (gHangarCameraOrbitTargetCache - 26.0f) + 26.0f;
+                HBAY(gHangarCurrentBayCraft).soundId = D_menu_overlay_800CD714 * 12032.0f + 256.0f;
+            }
+            if (HBAY(gHangarCurrentBayCraft).timer < HBAY(gHangarCurrentBayCraft).period) {
+                if (HDAT(gHangarCurrentBayCraft)->pos.y < 26.5f) {
+                    HBAY(gHangarCurrentBayCraft).timer += D_menu_overlay_800CD604 * 4.5f;
+                }
+                t = HBAY(gHangarCurrentBayCraft).timer / HBAY(gHangarCurrentBayCraft).period;
+                t = (t > 1.0f) ? 1.0f : quadraticEaseInOut(t);
+                {
+                    struct HangarBayDescriptor *d = &HBAY(gHangarCurrentBayCraft);
+                    buildPositionAndCallTransformHelper(d->anchor, d->unk8 + 0x10, &d->pos, &d->rot.x, d->unk224, d->scale, t);
+                }
+                if (t == 1.0f) {
+                    struct HangarCamRoute *r;
+                    s32 k;
+                    D_menu_overlay_800CD714 = 0.0f;
+                    k = D_menu_overlay_800CC5E8[level] + 2;
+                    hangarCopyVec3(HBAY(gHangarCurrentBayCraft).anchor, (r = &D_menu_overlay_800CD890[k])->anchor);
+                    HDAT(gHangarCurrentBayCraft)->pos = *r->pos;
+                    V3(D_menu_overlay_800CD830) = HBAY(gHangarCurrentBayCraft).pos;
+                    V3(D_menu_overlay_800CD840) = HBAY(gHangarCurrentBayCraft).rot;
+                    if (D_menu_overlay_800CD840[1] < -180.0f) {
+                        D_menu_overlay_800CD840[1] += 360.0f;
+                    }
+                    if (D_menu_overlay_800CD840[1] > 180.0f) {
+                        D_menu_overlay_800CD840[1] -= 360.0f;
+                    }
+                    hangarCameraState = 6;
+                }
+            }
+            break;
+        case 6:
+            if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
+                goto launch;
+            }
+            D_menu_overlay_800CD714 += D_menu_overlay_800CD604 * D_menu_overlay_800CC44C[gHangarCurrentBayCraft - 1];
+            if (D_menu_overlay_800CD714 > 1.0f) {
+                D_menu_overlay_800CD714 = 1.0f;
+            }
+            setupActorAnchorTransformType1(HBAY(gHangarCurrentBayCraft).anchor, HBAY(gHangarCurrentBayCraft).unk8 + 0x10, &pos,
+                                           (struct UnkAnchorTransform *)&rot, 0.0f);
+            lerpVec3(&HBAY(gHangarCurrentBayCraft).pos.x, D_menu_overlay_800CD830, &pos.x, quadraticEaseInOut(D_menu_overlay_800CD714));
+            lerpVec3(&HBAY(gHangarCurrentBayCraft).rot.x, D_menu_overlay_800CD840, &rot.x, quadraticEaseInOut(D_menu_overlay_800CD714));
+            if (D_menu_overlay_800CD714 == 1.0f) {
+                D_menu_overlay_800CD714 = 0.0f;
+                hangarCameraState = 7;
+            }
+            V3(D_menu_overlay_800CD800) = HBAY(gHangarCurrentBayCraft).pos;
+            break;
+        case 7:
+            if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
+                goto launch;
+            }
+            D_menu_overlay_800CD714 += D_menu_overlay_800CD604 / 4.2129f;
+            if (D_menu_overlay_800CD714 > 1.0f) {
+                D_menu_overlay_800CD714 = 1.0f;
+            }
+            if ((D_menu_overlay_800CD714 > 0.95f) && !isPlayerShipActive()) {
+                D_menu_overlay_800CD6D4 = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
+                updateTextOverlayLookupEntry(D_menu_overlay_800CD668, (struct TextOverlayDims *)&D_menu_overlay_800CD670, 24.0f);
+                queueAudioVoiceCmd(0, 0x190, D_menu_overlay_800CD970, 1);
+                playSimpleAudioCmd(0, 0x190, 0xFE);
+            }
+            if (D_menu_overlay_800CC3E8 < 3.0f) {
+                D_menu_overlay_800CC3E8 += D_menu_overlay_800CD604 / 3.0f;
+            }
+            D_menu_overlay_800CD70C = 8.0f;
+            D_menu_overlay_800CD810[0] = D_menu_overlay_800CD7F0[0];
+            D_menu_overlay_800CD810[1] = D_menu_overlay_800CD7F0[1] + quadraticEaseInOut(D_menu_overlay_800CD714);
+            D_menu_overlay_800CD810[2] = D_menu_overlay_800CD7F0[2] + quadraticEaseInOut(D_menu_overlay_800CD714);
+            V3(D_menu_overlay_800CD800) = HBAY(gHangarCurrentBayCraft).pos;
+            buildPositionAndCallTransformHelper(HBAY(gHangarCurrentBayCraft).anchor, HBAY(gHangarCurrentBayCraft).unk8 + 0x10,
+                                                &HBAY(gHangarCurrentBayCraft).pos, &HBAY(gHangarCurrentBayCraft).rot.x,
+                                                HBAY(gHangarCurrentBayCraft).unk224, HBAY(gHangarCurrentBayCraft).scale,
+                                                2.0f * quadraticEaseInOut(D_menu_overlay_800CD714 * 0.5f));
+            break;
+        case 8:
+            break;
+    }
+    diff.x = D_menu_overlay_800CD800[0] - D_menu_overlay_800CD810[0];
+    diff.y = D_menu_overlay_800CD800[1] - D_menu_overlay_800CD810[1];
+    diff.z = D_menu_overlay_800CD800[2] - D_menu_overlay_800CD810[2];
+    dir = diff;
+    dir.y = 0.0f;
+    prevYaw = D_menu_overlay_800CD820[1];
+    normalize_vector(&dir.x);
+    if ((dir.x < 0.0f) && (dir.z < 0.0f)) {
+        D_menu_overlay_800CD820[1] = fabsfAsm(sinfApprox(-dir.x) * 57.29578f) - 180.0f;
+    }
+    if ((dir.x >= 0.0f) && (dir.z < 0.0f)) {
+        D_menu_overlay_800CD820[1] = -fabsfAsm(sinfApprox(dir.x) * 57.29578f) - 180.0f;
+    }
+    if ((dir.x < 0.0f) && (dir.z >= 0.0f)) {
+        D_menu_overlay_800CD820[1] = -fabsfAsm(sinfApprox(-dir.x) * 57.29578f);
+    }
+    if ((dir.x >= 0.0f) && (dir.z >= 0.0f)) {
+        D_menu_overlay_800CD820[1] = fabsfAsm(sinfApprox(dir.x) * 57.29578f);
+    }
+    if (D_menu_overlay_800CD820[1] < 0.0f) {
+        D_menu_overlay_800CD820[1] += 360.0f;
+    }
+    buildRotationMatrixSlot1(rotY, -D_menu_overlay_800CD820[1]);
+    transformVec3ByMat34(rotY, &diff.x, &dir.x);
+    dir.x = 0.0f;
+    normalize_vector(&dir.x);
+    if ((dir.y < 0.0f) && (dir.z < 0.0f)) {
+        D_menu_overlay_800CD820[0] = fabsfAsm(sinfApprox(-dir.z) * 57.29578f) - 270.0f;
+    }
+    if ((dir.y >= 0.0f) && (dir.z < 0.0f)) {
+        D_menu_overlay_800CD820[0] = -fabsfAsm(sinfApprox(-dir.z) * 57.29578f) - 90.0f;
+    }
+    if ((dir.y < 0.0f) && (dir.z >= 0.0f)) {
+        D_menu_overlay_800CD820[0] = -fabsfAsm(sinfApprox(dir.z) * 57.29578f) - 270.0f;
+    }
+    if ((dir.y >= 0.0f) && (dir.z >= 0.0f)) {
+        D_menu_overlay_800CD820[0] = fabsfAsm(sinfApprox(dir.z) * 57.29578f) - 90.0f;
+    }
+    roll = D_menu_overlay_800CD820[1] - prevYaw;
+    if (roll > 180.0f) {
+        roll -= 360.0f;
+    }
+    if (roll < -180.0f) {
+        roll += 360.0f;
+    }
+    if (hangarCameraState != 1) {
+        roll = D_menu_overlay_800CD820[2] + roll * 0.5f;
+    } else {
+        roll = 0.0f;
+    }
+    D_menu_overlay_800CD820[2] = firstFrame ? 0.0f : roll * 337.5f / 360.0f;
+    clearVec4QuadStruct(mtx);
+    composeRotationMatrixSlot2(mtx, D_menu_overlay_800CD820[2]);
+    composeRotationMatrixSlot0(mtx, D_menu_overlay_800CD820[0]);
+    composeRotationMatrixSlot1(mtx, D_menu_overlay_800CD820[1]);
+    D_menu_overlay_800CC3EC[0] = D_menu_overlay_800CD810[0] + sinf(D_menu_overlay_800CD608 / 21.0f) * 0.11f;
+    D_menu_overlay_800CC3EC[1] = D_menu_overlay_800CD810[1];
+    D_menu_overlay_800CC3EC[2] = D_menu_overlay_800CD810[2] + sinf(D_menu_overlay_800CD608 / 27.0f) * 0.09f;
+    addVec3At0x24(mtx, D_menu_overlay_800CC3EC[0], D_menu_overlay_800CC3EC[1], D_menu_overlay_800CC3EC[2]);
+    D_menu_overlay_800CC494[0] = D_menu_overlay_800CC3EC[0];
+    D_menu_overlay_800CC494[1] = D_menu_overlay_800CC3EC[1];
+    D_menu_overlay_800CC494[2] = D_menu_overlay_800CC3EC[2];
+    D_menu_overlay_800CC4AC[0] = mtx[0][2];
+    D_menu_overlay_800CC4AC[1] = mtx[1][2];
+    D_menu_overlay_800CC4AC[2] = mtx[2][2];
+    D_menu_overlay_800CC4A0[0] = -mtx[0][1];
+    D_menu_overlay_800CC4A0[1] = -mtx[1][1];
+    D_menu_overlay_800CC4A0[2] = -mtx[2][1];
+    if (D_menu_overlay_800CD968 == 0) {
+        register3DAudioListenerNode(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
+                                    D_menu_overlay_800CC4A0, 2.0f, 2.0f, 200.0f, 0, 0x7F);
+        D_menu_overlay_800CD968 = 1;
+    }
+    setMusyX3DProperties(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
+                         D_menu_overlay_800CC4A0, 0x7F);
+    mat3x3InverseInto(D_menu_overlay_800CD69C, mtx);
+    render = 0;
+    vi = 0;
+    if ((D_menu_overlay_800CD6EC == 0.0f) && (D_menu_overlay_800CD6F0 == 0.0f) && (hangarCameraState == 3)) {
+        vi = 1;
+        if (D_menu_overlay_800CD600 != gHangarCurrentBayCraft) {
+            if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] != 0) {
+                applyFlagsToMeshTreeOrList((struct UnkMeshTree *)HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
+                releaseSceneObjectMeshTree(HBAY(gHangarCurrentBayCraft).model);
+                D_menu_overlay_800CD600 = gHangarCurrentBayCraft;
+            } else {
+                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a", NULL)->unk10->unk8,
+                                           0x20000000, 0x10000000);
+                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b", NULL)->unk10->unk8,
+                                           0x20000000, 0x10000000);
+                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
+            }
+        }
+    } else {
+        render |= 1;
+        if (D_menu_overlay_800CD600 != 0) {
+            if (hangarMap1ToCraftIdMap[D_menu_overlay_800CD600] != 0) {
+                applyFlagsToMeshTreeOrList((struct UnkMeshTree *)HBAY(D_menu_overlay_800CD600).model, NULL, 0x10000000, 0x20000000);
+                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CD600).model);
+                D_menu_overlay_800CD600 = 0;
+            } else {
+                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a", NULL)->unk10->unk8,
+                                           0x10000000, 0x20000000);
+                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b", NULL)->unk10->unk8,
+                                           0x10000000, 0x20000000);
+                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
+                D_menu_overlay_800CD600 = 0;
+            }
+        }
+    }
+    beginSceneRenderFrame(render);
+    requestViFeatureChange(vi);
+}
+#endif
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 s32 mostlyMusyxFlagGatedHelper(void *);
 f32 sinf(f32);
 void updateAnimatedTextureStreaming(s32, void *, f32);
 extern f32 D_menu_overlay_800CC3E8;
-extern u8 D_menu_overlay_800CC3EC[];
 extern f32 D_menu_overlay_800CD70C;
 extern u16 D_menu_overlay_800CDA48;
 extern u16 D_menu_overlay_800CDA52;

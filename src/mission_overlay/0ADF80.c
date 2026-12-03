@@ -24,10 +24,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0ADF80", D_mission_overlay_800A
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0ADF80", D_mission_overlay_800A53F8);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0ADF80", updateCinematicCameraStateMachine);
-
-#if 0
-// NON_MATCHING: score 60 - 593 vs 592 instructions. Same structure and frame; remaining: register naming of idx/offset/pointer in the case 4 and final loops (target keeps the idx*0xF8 offset in s1 and the pointer in s0), a branch-likely delay slot (li s3,1) in case 3, addu operand order.
 extern f32 D_mission_overlay_80109670[3];
 extern u8 D_main_bss_80138058[];
 extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
@@ -66,17 +62,13 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
     f32 len;
     f32 bestLen;
     f32 scaled;
-    f32 y;
     f32 w;
     s32 i;
     s32 j;
-    s32 idx3;
-    s32 idx4;
-    s32 c;
     s32 idx;
+    s32 c;
     s32 anyUnset;
     u8 flag;
-    struct D_mission_overlay_8010B6E0_type *inst;
     struct D_mission_overlay_8010B6E0_type *base;
     struct D_mission_overlay_8010B6E8_type *st = &D_mission_overlay_8010B6E8;
 
@@ -96,8 +88,8 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
             d[2] /= len;
             buildTrackedPointMatrix(d, arg0, len, base);
             *(CamV3 *)D_mission_overlay_8010B6E0->unk00 = *(CamV3 *)arg0;
-            D_mission_overlay_8010B6E0->unkF5 = 0;
             D_mission_overlay_8010B6E0->unk0C = 0.0f;
+            D_mission_overlay_8010B6E0->unkF5 = 0;
             D_mission_overlay_8010B6E0->unkF4 = 1;
             st->unk02 = 1;
             st->unk00 = 2;
@@ -117,9 +109,9 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
             d[1] /= len;
             d[2] /= len;
         }
-        inst = &D_mission_overlay_8010B6E0[st->unk01];
-        if (inst->unkF4 != 0) {
-            buildTrackedPointMatrix(d, arg0, len, inst);
+        if (D_mission_overlay_8010B6E0[st->unk01].unkF4 != 0) {
+            struct D_mission_overlay_8010B6E0_type *cur = &D_mission_overlay_8010B6E0[st->unk01];
+            buildTrackedPointMatrix(d, arg0, len, cur);
             if (0.33f <= len) {
                 st->unk01 = (st->unk01 + 1) % 60;
                 if (st->unk02 < 0x3C) {
@@ -140,17 +132,17 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         scaled = dt * 0.42f;
         if (i < st->unk02) {
             do {
-                idx3 = st->unk01 - i;
-                if (idx3 < 0) {
-                    idx3 += 60;
+                idx = st->unk01 - i;
+                if (idx < 0) {
+                    idx += 60;
                 }
-                if (D_mission_overlay_8010B6E0[idx3].unkF4 != 0) {
+                if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
                     bestLen = 1000.0f;
                     c = 0;
                     do {
-                        d[0] = arg1[c][0][0] - D_mission_overlay_8010B6E0[idx3].unk00[0];
-                        d[1] = arg1[c][0][1] - D_mission_overlay_8010B6E0[idx3].unk00[1];
-                        d[2] = arg1[c][0][2] - D_mission_overlay_8010B6E0[idx3].unk00[2];
+                        d[0] = arg1[c][0][0] - D_mission_overlay_8010B6E0[idx].unk00[0];
+                        d[1] = arg1[c][0][1] - D_mission_overlay_8010B6E0[idx].unk00[1];
+                        d[2] = arg1[c][0][2] - D_mission_overlay_8010B6E0[idx].unk00[2];
                         len = vec3Length(d);
                         if (len < bestLen) {
                             bestLen = len;
@@ -160,9 +152,9 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                     } while (c < 4);
                     if (0.17f < bestLen) {
                         f32 k = scaled / bestLen;
-                        D_mission_overlay_8010B6E0[idx3].unk00[0] += best[0] * k;
-                        D_mission_overlay_8010B6E0[idx3].unk00[1] += best[1] * k;
-                        D_mission_overlay_8010B6E0[idx3].unk00[2] += best[2] * k;
+                        D_mission_overlay_8010B6E0[idx].unk00[0] += best[0] * k;
+                        D_mission_overlay_8010B6E0[idx].unk00[1] += best[1] * k;
+                        D_mission_overlay_8010B6E0[idx].unk00[2] += best[2] * k;
                     }
                 }
                 i++;
@@ -176,19 +168,18 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         i = 0;
         if (st->unk02 != 0) {
             do {
-                idx4 = st->unk01 - i;
-                if (idx4 < 0) {
-                    idx4 += 60;
+                idx = st->unk01 - i;
+                if (idx < 0) {
+                    idx += 60;
                 }
-                inst = &D_mission_overlay_8010B6E0[idx4];
-                if (inst->unkF4 != 0) {
-                    y = inst->unk00[1] + inst->unk0C * dt;
-                    inst->unk0C += dt * 0.22f;
-                    inst->unk00[1] = y;
-                    w = wrapAngleToCyclicRange(inst->unk00[0], inst->unk00[2], D_main_bss_80138058, 0);
-                    if (w < inst->unk00[1]) {
-                        D_mission_overlay_8010B6E0[idx4].unk00[1] = w;
-                        D_mission_overlay_8010B6E0[idx4].unkF5 = 1;
+                if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
+                    struct D_mission_overlay_8010B6E0_type *cur = &D_mission_overlay_8010B6E0[idx];
+                    cur->unk00[1] += cur->unk0C * dt;
+                    cur->unk0C += dt * 0.22f;
+                    w = wrapAngleToCyclicRange(cur->unk00[0], cur->unk00[2], D_main_bss_80138058, 0);
+                    if (w < cur->unk00[1]) {
+                        D_mission_overlay_8010B6E0[idx].unk00[1] = w;
+                        D_mission_overlay_8010B6E0[idx].unkF5 = 1;
                     }
                 }
                 i++;
@@ -212,34 +203,29 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         if (idx < 0) {
             idx += 60;
         }
-        inst = &D_mission_overlay_8010B6E0[idx];
-        if (inst->unkF4 != 0) {
-            f32 z;
+        if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
             if (i != 0) {
-                j = st->unk01 + 1 - i;
+                j = st->unk01 - (i - 1);
                 if (j < 0) {
                     j += 60;
                 }
-                d[0] = D_mission_overlay_8010B6E0[j].unk00[0] - inst->unk00[0];
-                d[1] = D_mission_overlay_8010B6E0[j].unk00[1] - inst->unk00[1];
-                z = D_mission_overlay_8010B6E0[j].unk00[2];
+                d[0] = D_mission_overlay_8010B6E0[j].unk00[0] - D_mission_overlay_8010B6E0[idx].unk00[0];
+                d[1] = D_mission_overlay_8010B6E0[j].unk00[1] - D_mission_overlay_8010B6E0[idx].unk00[1];
+                d[2] = D_mission_overlay_8010B6E0[j].unk00[2] - D_mission_overlay_8010B6E0[idx].unk00[2];
             } else {
-                d[0] = st->unk44[0] - inst->unk00[0];
-                d[1] = st->unk44[1] - inst->unk00[1];
-                z = st->unk44[2];
+                d[0] = st->unk44[0] - D_mission_overlay_8010B6E0[idx].unk00[0];
+                d[1] = st->unk44[1] - D_mission_overlay_8010B6E0[idx].unk00[1];
+                d[2] = st->unk44[2] - D_mission_overlay_8010B6E0[idx].unk00[2];
             }
-            d[2] = z - inst->unk00[2];
             anyUnset |= D_mission_overlay_8010B6E0[idx].unkF5 == 0;
             len = normalize_vector(d);
-            inst = &D_mission_overlay_8010B6E0[idx];
-            buildTrackedPointMatrix(d, inst->unk00, len, inst);
+            buildTrackedPointMatrix(d, D_mission_overlay_8010B6E0[idx].unk00, len, &D_mission_overlay_8010B6E0[idx]);
         }
     }
     if (anyUnset == 0 && flag != 0) {
         st->unk00 = 0;
     }
 }
-#endif
 
 extern struct { u8 pad[4]; u8 *cam; } D_main_bss_80138D18;
 
