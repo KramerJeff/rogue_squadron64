@@ -411,10 +411,14 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
     return missing;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", emitFaceDLCommands);
+// Writes the G_VTX command for the vertices loaded so far. Inlined, so the count is read at its own address.
+static inline void closeFaceVtxLoad(void) {
+    D_main_bss_8011A448->words.w0 =
+        0x04000000 |
+        (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+    D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
+}
 
-#if 0
-// NON_MATCHING: score 17 - B6: with one struct for the buffer and its count, gcc reuses the count it loaded for the compare; the target reloads it by its own address (lui/lbu) for the vertex-load command, which only the old second-symbol __asm__ alias reproduced. A volatile read reloads through s3 instead (two lbu, score 3 after relocs)
 Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg5) {
     u8 slots[4];
     u8 i;
@@ -423,10 +427,7 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
     missing = lookupCachedFaceVertsA(idx, n, slots);
     if (missing != 0) {
         if (0x20 - D_main_bss_8011A44C.count < missing) {
-            D_main_bss_8011A448->words.w0 =
-                0x04000000 |
-                (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-            D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
+            closeFaceVtxLoad();
             D_main_bss_801142C0++;
             if (D_main_bss_801142C0 == 0) {
                 D_main_bss_801142C0 = 1;
@@ -463,7 +464,6 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
     }
     return gfx;
 }
-#endif
 
 #define DL_ENSURE_ROOM()                                     \
     if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {        \
@@ -748,7 +748,86 @@ s32 waitForPrevFrameDone(void) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", beginFrameDLChunk);
+// Per-frame DL ranges, one 0xC-byte entry per render pass (D_main_bss_80117C00 of them). The asm reaches each
+// field through its own symbol, so each field is a separate stride-0xC view.
+struct DlRangeWord {
+    u16 v;
+    u8 pad[10];
+}; // size 0xC
+extern struct DlRangeWord D_main_bss_8011A470[]; // first draw-ref index
+extern struct DlRangeWord D_main_bss_8011A472[]; // end draw-ref index
+extern struct DlRangeWord D_main_bss_8011A474[]; // late extra DL range start
+extern struct DlRangeWord D_main_bss_8011A476[]; // late extra DL range end
+extern struct DlRangeWord D_main_bss_8011A478[]; // early extra DL range start
+extern struct DlRangeWord D_main_bss_8011A47A[]; // early extra DL range end
+extern Gfx *D_main_bss_8011A4D0[];
+extern u64 *D_main_bss_8011A4C0;
+extern u8 D_main_80037658[];
+// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
+struct DrawRefWord12 {
+    u32 v;
+    u8 pad[8];
+}; // size 0xC
+extern struct DrawRefWord12 D_main_bss_80116400[];
+extern struct DrawRefWord12 D_main_bss_80116404[];
+
+s32 beginFrameDLChunk(void) {
+    struct D_main_bss_80117C08_type *n;
+    s32 k;
+    s32 st;
+    s32 j;
+    s32 i;
+
+    D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    if (D_main_bss_8011DC50 != NULL) {
+        D_main_bss_8011DC50->words.w0 = 0x07000000;
+        D_main_bss_8011DC50->words.w1 = (u32)(D_main_bss_8011DC58 - 1);
+    } else {
+        D_main_bss_8011A4C0 = (u64 *)D_main_bss_8011DC58;
+        gSPDisplayList(D_main_bss_8011DC58++, D_main_80037658);
+    }
+    for (k = 0; k < D_main_bss_80117C00; k++) {
+        st = D_main_bss_8011A470[k].v;
+        DL_ENSURE_ROOM();
+        gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+        st++;
+        for (j = D_main_bss_8011A478[k].v; j < D_main_bss_8011A47A[k].v; j++) {
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+        }
+        for (; st < D_main_bss_8011A472[k].v; st++) {
+            if (D_main_bss_80116404[st].v != 0) {
+                DL_ENSURE_ROOM();
+                gSPMatrix(D_main_bss_8011DC58++, D_main_bss_80116404[st].v, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            }
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+        }
+        for (i = 0x3F; i >= 0; i--) {
+            for (n = D_main_bss_8011D498[k].unk000[i]; n != NULL; n = n->next) {
+                if (n->mtx != NULL) {
+                    DL_ENSURE_ROOM();
+                    gSPMatrix(D_main_bss_8011DC58++, n->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                }
+                DL_ENSURE_ROOM();
+                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+            }
+        }
+        for (j = D_main_bss_8011A474[k].v; j < D_main_bss_8011A476[k].v; j++) {
+            DL_ENSURE_ROOM();
+            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+        }
+        for (i = 0x1F; i >= 0; i--) {
+            for (n = D_main_bss_8011D498[k].unk100[i]; n != NULL; n = n->next) {
+                DL_ENSURE_ROOM();
+                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+            }
+        }
+    }
+    DL_ENSURE_ROOM();
+    D_main_bss_8011DC50 = D_main_bss_8011DC58++;
+    return 1;
+}
 
 s32 initRenderStateArrays(void) {
     s32 var_a1;
@@ -1170,10 +1249,6 @@ void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct Mater
 
 extern u8 D_main_bss_8011A898;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", heapFreeListDequeue);
-
-#if 0
-// NON_MATCHING: score 8 - ctx->flags is loaded before the D_main_bss_8011A440 store where the target keeps it after (needs that store in_struct: 8011A438/43C/440 look like one struct, like FaceVtxLoad), and the join after the w0 if/else schedules the a*5 sll before the w1 reload
 // reserveAlignedDLSpace with the count update before the *arg3 store: inlined, this gives the target order.
 static inline Gfx *reserveAlignedDLSpaceI(Gfx *arg0, u8 *arg1, u8 arg2, u32 **arg3, u32 arg4) {
     s32 v;
@@ -1202,7 +1277,9 @@ static inline Gfx *reserveAlignedDLSpaceI(Gfx *arg0, u8 *arg1, u8 arg2, u32 **ar
         }
     }
     v = D_main_bss_8011A440;
-    D_main_bss_8011A440 += arg2;
+    // needed to match: an in_struct store (gcc 2.7 MEM_IN_STRUCT), so the caller's ctx->flags load stays after
+    // it; 8011A438/43C/440 were probably one struct in the original, like FaceVtxLoad
+    ((struct { u8 v; } *)&D_main_bss_8011A440)->v += arg2;
     *arg3 = (u32 *)D_main_bss_8011A43C + v;
     return arg0;
 }
@@ -1272,14 +1349,16 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     }
     p[1].words.w0 = offs;
     p->words.w1 = ((slots[0] * 5) << 16) | ((slots[1] * 5) << 8) | (slots[2] * 5);
+    // The w1 update is written in each arm; jump2 cross-jumps the two copies into the target's join.
     if (flags & 8) {
         p->words.w0 = 0xB4000004;
         a = slots[3];
+        p->words.w1 |= (a * 5) << 24;
     } else {
         p->words.w0 = 0xBF000000;
         a = slots[0];
+        p->words.w1 |= (a * 5) << 24;
     }
-    p->words.w1 |= (a * 5) << 24;
     if (flags & 4) {
         s16 *st;
         f32 *uv;
@@ -1330,7 +1409,6 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     D_main_bss_8011DC58 = p;
     return flags;
 }
-#endif
 
 void emitTexturedFaceGeometry(struct TexFace *face, u32 *out, u32 *src, struct FaceVtx *vtx,
                               struct FaceVtx *srcVtx, s32 arg5, struct FaceMeshCtx *ctx, u8 mask, u8 count) {
@@ -2085,13 +2163,6 @@ struct UnlitMat {
     u16 flags;             /* 0x2E */
 };
 
-// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
-struct DrawRefWord12 {
-    u32 v;
-    u8 pad[8];
-}; // size 0xC
-extern struct DrawRefWord12 D_main_bss_80116400[];
-extern struct DrawRefWord12 D_main_bss_80116404[];
 extern struct DrawRefWord12 D_main_bss_80116408[];
 
 s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
@@ -2916,14 +2987,20 @@ extern u8 D_main_bss_8011A867;
 extern u8 D_main_bss_8011A868;
 extern Gfx *D_main_bss_8011A8C4;
 extern u8 D_main_bss_801142C2;
-extern volatile u32 D_main_bss_8011A8B8_v __asm__("D_main_bss_8011A8B8");
-extern struct { u32 v; } D_main_bss_8011A8B8_s __asm__("D_main_bss_8011A8B8");
-extern struct { u16 v; } D_main_bss_8011A8B4_s __asm__("D_main_bss_8011A8B4");
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
 
 #if 0
-// NON_MATCHING: score 41 - order of the ~25 independent global init stores before the clear loops (sched2, register reuse) and the a2/a3 clear-loop counter that follows; two permuter runs and a statement-move sweep tried (33 with separate u8 flag symbols; the SpSchedFlags struct makes gcc keep &dpDone in a register)
+// NON_MATCHING: score 33 - no __asm__ aliases now; left: sched order of the ~25 independent global stores around the volatile SpSchedFlags accesses (871/142C4 stores late, &dpDone kept in a register); a sweep moving each store to every position found nothing better
+// The stamp clear loop, inlined so it reads D_main_bss_8011A8B8 at its own address (no CSE with the s0 address).
+static inline void clearFaceBucketStampsI(void) {
+    u32 j;
+
+    for (j = 0; j < D_main_bss_8011A8B8; j++) {
+        D_main_bss_8010E8A8.stamps[j] = 0;
+    }
+}
+
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
                                    struct DisplayListBuffer *pool, u32 poolSize, Gfx **dlBufs, u8 *arg10,
                                    s32 arg11, s32 outBuf, s32 outSize, u32 flags, u8 arg15, u16 nMats,
@@ -2975,7 +3052,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     } else {
         D_main_bss_801143AC = NULL;
     }
-    for (i = 0; i < D_main_bss_8011A8B4_s.v; i++) {
+    for (i = 0; i < ((struct { u16 v; } *)&D_main_bss_8011A8B4)->v; i++) {
         D_main_bss_8011A444[i].material_type = 0;
     }
     mat.material_type = 2;
@@ -2984,10 +3061,10 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
         return 0;
     }
     n = D_main_bss_8011A8B4 + 1;
-    D_main_bss_8011A8B8_s.v = n * 2;
+    ((struct { u32 v; } *)&D_main_bss_8011A8B8)->v = n * 2;
     D_main_bss_8011A8BC = n * 2 / 255 + 2;
     D_main_bss_8010E8A8.heads = rs_malloc(n * 8, 0);
-    D_main_bss_8010E8A8.stamps = rs_malloc(D_main_bss_8011A8B8_s.v, 0);
+    D_main_bss_8010E8A8.stamps = rs_malloc(((struct { u32 v; } *)&D_main_bss_8011A8B8)->v, 0);
     D_main_bss_8011A899 = 0;
     D_main_bss_8011A8C0[0] = dlBufs[0];
     D_main_bss_8011A8C4 = *(nv = &dlBufs[1]); // the nv copy gives dlBufs s3 and lutSize s4
@@ -3013,9 +3090,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
     D_main_bss_8011A89B.yieldState = 0;
-    for (j = 0; j < D_main_bss_8011A8B8_v; j++) { // volatile: the first limit load stays after the gfxSent accesses
-        D_main_bss_8010E8A8.stamps[j] = 0;
-    }
+    clearFaceBucketStampsI();
     D_main_bss_80114380 = 0;
     for (j = 0; j < 0x400; j++) {
         D_main_bss_8010F8B0[j] = 0;
