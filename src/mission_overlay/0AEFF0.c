@@ -433,10 +433,6 @@ void spawnGatedDistanceEffectPair(u16, void *, f32, f32, f32, f32, f32, s32, f32
 f32 sinf(f32);
 f32 cosf(f32);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0AEFF0", tickCutsceneObject);
-
-#if 0
-// NON_MATCHING: score 4 - only the 0.4f default (a, $f20) is scheduled before the posX/posZ argument loads of wrapAngleToCyclicRange instead of after; a/b order, thresh placement, split h, arg locals, inline, do-while(0) and a permuter run did not fix it
 void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32 *arg3, f32 *arg4, u8 *arg5,
                         u8 *arg6) {
     struct TerrainSample ground[2];
@@ -467,9 +463,9 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
         updateActive3DAudioSource((struct Unk3DAudioSource *)&arg0->unk208, (struct Unk3DVec *)&arg0->posX,
                                   (struct Unk3DVec *)&arg0->unk010, 0x7D);
     }
+    h = wrapAngleToCyclicRange(arg0->posX, arg0->posZ, D_main_bss_80138058, 0) - arg0->posY;
     a = 0.4f;
     b = 0.7f;
-    h = wrapAngleToCyclicRange(arg0->posX, arg0->posZ, D_main_bss_80138058, 0) - arg0->posY;
     thresh = 0.2f;
     switch (arg0->unk0B4) {
         case 0:
@@ -720,7 +716,6 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
     gPlayers[arg0->unk0B8].inner.unk250.m[3][1] = arg0->posY;
     gPlayers[arg0->unk0B8].inner.unk250.m[3][2] = arg0->posZ;
 }
-#endif
 
 struct SceneObjectEntry {
     u16 type;          /* 0x00 */
