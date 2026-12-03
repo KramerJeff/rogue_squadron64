@@ -40,11 +40,7 @@ void emitGridCellTileStripDiagonal(GridCell *, struct hmp_context *);
 void mapCellGeometryToGridSpace(GridCell *);
 float sqrtf(float);
 
-static inline f32 sqrtf_inline(f32 x) {
-    f32 r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 flushPendingGridCellTiles(void) {
     GridCell *cell;
@@ -149,28 +145,28 @@ void emitGridCellTileStrip(GridCell *cell, struct hmp_context *ctx) {
 
     dx = left[3] - c[1];
     dz = up[15] - c[5];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
 
     dx = c[3] - right[1];
     dz = up[19] - c[9];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[1][0] = dx / len;
     n[1][1] = h / len;
     n[1][2] = dz / len;
 
     dx = left[23] - c[21];
     dz = c[15] - down[5];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[2][0] = dx / len;
     n[2][1] = h / len;
     n[2][2] = dz / len;
 
     dx = c[23] - right[21];
     dz = c[19] - down[9];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[3][0] = dx / len;
     n[3][1] = h / len;
     n[3][2] = dz / len;
@@ -224,35 +220,35 @@ void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
 
     dx = c[1] - c[3];
     dz = up[17] - c[7];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
 
     dx = left[13] - c[11];
     dz = c[5] - c[15];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[1][0] = dx / len;
     n[1][1] = h / len;
     n[1][2] = dz / len;
 
     dx = c[11] - c[13];
     dz = c[7] - c[17];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[2][0] = dx / len;
     n[2][1] = h / len;
     n[2][2] = dz / len;
 
     dx = c[13] - right[11];
     dz = c[9] - c[19];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[3][0] = dx / len;
     n[3][1] = h / len;
     n[3][2] = dz / len;
 
     dx = c[21] - c[23];
     dz = c[17] - down[7];
-    len = sqrtf_inline(dx * dx + hSq + dz * dz);
+    len = sqrtfAsm(dx * dx + hSq + dz * dz);
     n[4][0] = dx / len;
     n[4][1] = h / len;
     n[4][2] = dz / len;
@@ -261,10 +257,6 @@ void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
     cell->flags = (cell->flags & ~3) | 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/4A300", emitGridCellTileStripDiagonal);
-
-#if 0
-// NON_MATCHING: score 16 - scheduling only: target puts li 1/ptr init for each loop between sqrt and div (ours after the stores, forced by the do-while barrier that stops reload_cse turning sll 1 into sllv) and keeps i++/slti after the stores in the loop
 void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     s32 idx;
     s8 *c;
@@ -310,97 +302,92 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
         down = ctx->tiles[ctx->tile_indices[idx] & 0x1FFF].height_values;
     }
 
+    n = &D_main_bss_80137A54[cell->tiles[2]];
     dx = left[8] - c[6];
     dz = c[0] - c[10];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
-    n = &D_main_bss_80137A54[cell->tiles[2]];
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
-    do {
-    } while (0);
     for (i = 1; i < 4; i++) {
         dx = c[i + 4] - c[i + 6];
         dz = c[i + 0] - c[i + 10];
-        len = sqrtf_inline(dx * dx + h * h + dz * dz);
+        len = sqrtfAsm(dx * dx + h * h + dz * dz);
         n[i][0] = dx / len;
         n[i][1] = h / len;
         n[i][2] = dz / len;
     }
     dx = c[8] - right[6];
     dz = c[4] - c[14];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[4][0] = dx / len;
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
+    n = &D_main_bss_80137A54[cell->tiles[3]];
     dx = left[18] - c[16];
     dz = c[10] - c[20];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
-    n = &D_main_bss_80137A54[cell->tiles[3]];
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
-    do {
-    } while (0);
     for (i = 1; i < 4; i++) {
         dx = c[i + 14] - c[i + 16];
         dz = c[i + 10] - c[i + 20];
-        len = sqrtf_inline(dx * dx + h * h + dz * dz);
+        len = sqrtfAsm(dx * dx + h * h + dz * dz);
         n[i][0] = dx / len;
         n[i][1] = h / len;
         n[i][2] = dz / len;
     }
     dx = c[18] - right[16];
     dz = c[14] - c[24];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[4][0] = dx / len;
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
+    n = &D_main_bss_80137A54[cell->tiles[4]];
     dx = c[0] - c[2];
     dz = up[16] - c[6];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
-    n = &D_main_bss_80137A54[cell->tiles[4]];
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[0][0] = dx / len;
     n[0][1] = h / len;
     n[0][2] = dz / len;
     dx = c[2] - c[4];
     dz = up[18] - c[8];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[1][0] = dx / len;
     n[1][1] = h / len;
     n[1][2] = dz / len;
     dx = c[10] - c[12];
     dz = c[6] - c[16];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[2][0] = dx / len;
     n[2][1] = h / len;
     n[2][2] = dz / len;
     dx = c[12] - c[14];
     dz = c[8] - c[18];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[3][0] = dx / len;
     n[3][1] = h / len;
     n[3][2] = dz / len;
     dx = c[20] - c[22];
     dz = c[16] - down[6];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[4][0] = dx / len;
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
+    n = &D_main_bss_80137A54[cell->tiles[0]];
     dx = c[22] - c[24];
     dz = c[18] - down[8];
-    len = sqrtf_inline(dx * dx + h * h + dz * dz);
-    n = &D_main_bss_80137A54[cell->tiles[0]];
+    len = sqrtfAsm(dx * dx + h * h + dz * dz);
     n[4][0] = dx / len;
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
     cell->flags &= ~3;
 }
-#endif
 
 void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **lights, f32 x, f32 y, f32 z) {
     struct light_object *light;
@@ -438,7 +425,7 @@ void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **li
                 } else {
                     t = 1.0f - dot / radius;
                 }
-                dot = sqrtf_inline(t);
+                dot = sqrtfAsm(t);
                 goto accum;
             }
         } else {
@@ -459,7 +446,7 @@ void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **li
                         g += light->rgb_intensity[1];
                         b += light->rgb_intensity[2];
                     } else {
-                        dot *= 1.0f / sqrtf_inline(distSq) - 1.0f / radius;
+                        dot *= 1.0f / sqrtfAsm(distSq) - 1.0f / radius;
 accum:
                         r += light->rgb_intensity[0] * dot;
                         g += light->rgb_intensity[1] * dot;
@@ -713,7 +700,7 @@ void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u
                     g += light->rgb_intensity[1];
                     b += light->rgb_intensity[2];
                 } else {
-                    dot *= 1.0f / sqrtf_inline(distSq) - 1.0f / radius;
+                    dot *= 1.0f / sqrtfAsm(distSq) - 1.0f / radius;
                     r += light->rgb_intensity[0] * dot;
                     g += light->rgb_intensity[1] * dot;
                     b += light->rgb_intensity[2] * dot;
