@@ -662,3 +662,61 @@ classes, so the matching C sits under `#if 0` with a `// PENDING_OWNER:` note an
 
 Gate after the 115E00 commit: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted,
 `check_all.sh` 159 files, 0 failing.
+
+## Depth wave 15 (2026-12-03)
+
+Four Opus workers at a time, each slot refilled as it came back (about 30 workers, one 429 usage-limit pause), paused
+by the owner with every open draft saved. The lesson of the wave: **port the build-check fork's version first.** Ten
+of the matches were fork ports, most on the first compile, once its `__asm__` aliases became the real callees (with
+corrected prototypes) or in_struct array reads, and its `register asm` pins became plain C (one variable in several
+roles, the cse copy-chain source, a dead clamp). `forkports.py` in the session scratchpad lists the functions still
+in asm here that the fork has in C.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/544B0.c` | `dispatchOverlaySetupByParentAssetName` draft 7 -> 2 | `7079bbb` |
+| `main/4D900.c` | `destroyEffectObjectAndAssets`; `updateMultiNodeAudioListeners` draft 555 -> 18 | `a170bd7` |
+| `main/40F10.c` | `computeNpcGroupCentroidAndCull`; `spawnRandomBurstNpc` draft 8 -> 4 | `e9610b3` |
+| `menu_overlay/jfif_handling.c` | `loadJfifAsset` (fork port, 12 -> 5 -> 0); `buildDebrisMeshFromCells` draft 88 -> 25 | `f2dc9f3`, `bc4894f` |
+| `mission_overlay/0BAFF0.c` | `playerFalconMainUpdate`; file all C | `2d3b989` |
+| `main/4A300.c` | `emitGridCellTileStripDiagonal` (sqrtfAsm) | `92ebb77` |
+| `main/7A8E0.c` | `setNewAndPreviousButtonsPressed` draft 13 -> 6 | `a5f29b3` |
+| `mission_overlay/0C4DB0.c` | `renderRadarSweep`, `initializeRadar` | `8432522` |
+| `mission_overlay/0C7EB0.c` | `dealDamagetoDatItem` | `54191dd` |
+| `mission_overlay/0CC9A0.c` | `spawnAtAtFootstepDustBurst` | `b6a6b10` |
+| `mission_overlay/0EDD50.c` | `claimSongSlotForCurrentHandle` (compound no-op branch, flagged to the owner) | `13cfebd` |
+| `main/3EBA0.c` | `mainGameLoop` (`deadSum` dead store, flagged to the owner) | `649f318` |
+| `main/68990.c` | `sampleTerrainAtNpcPosition` | `33d9b4d` |
+| `mission_overlay/0ADF80.c` | `updateCinematicCameraStateMachine` | `16e7731` |
+| `menu_overlay/11B970.c` | `updateMenuPerFrame`; **draft** giant `menuControllerInput` (131) | `677189b` |
+| `menu_overlay/intro_crawl_handling.c` | drafts `buildModelViewerTextPage` 44 -> 7, `runModelViewerLoop` 50 -> 7 | `51d41be` |
+| `mission_overlay/0AB2D0.c` | `parseDatEventTriggers` (draft 54) | `0af8cfa` |
+| `main/66660.c` | `buildPositionAndCallTransformHelper` (fork port); file all C | `582dba8` |
+| `mission_overlay/0ED2F0.c` | `tickCraftMountedAnimationEffect` (fork port) | `b2b93f8` |
+| `main/7B470.c` | `transformMeshVerticesForNpc` (draft 77; two dead counters kept, flagged) | `760fd60` |
+| `main/832A0.c` | `parseModelAnimType2Entry` (draft 99; 90-order statement sweep) | `20fa695` |
+| `main/3F160.c` | `spawnChildNpcWithTransform` (fork port; `== 2` no-op branch and an array-read global, flagged) | `5c171d1` |
+| `main/24D30.c` | `flushDebugTextOverlay` (fork port) | `489197c` |
+| `mission_overlay/0B64C0.c` | `playerAwingInit` (fork port); file all C | `a4f8c33` |
+| `mission_overlay/0CFB20.c` | `playerAtStUpdate`, `spawnScaledBootVec4Effect` (dead clamps, flagged); file all C | `2557eb3` |
+| `main/1D000.c` | `transformVec3ToNpcLocalWithScale` draft 54 -> 18 (matches with a modern-asn64 fix) | `f9b269e` |
+| `main/61FC0.c` | `measurePlayerSlotTextLayout` draft 64 -> 37 (paused) | `f44004d` |
+| `main/08510.c` | `buildAndRegisterDefaultMaterial` draft 33 -> 25 (paused; matches with a struct rebase) | `ef9ec64` |
+| `cinematic_overlay/1381D0.c` | `spawnNpcBurstAlongSegment` draft 193 -> 58 (paused); `despawnCutsceneNpcSlot` unchanged at 8 | `303815e` |
+
+25 functions matched.
+
+**Not yet done (next gate, on a quiet tree):**
+- Append the 11B970 relocs (`D_menu_overlay_800CF180 +0x10` at rom 0x11C708/0x11C710, `gGameSettings +0x20` at
+  0x11E6D4/0x11E6D8), re-split, and re-measure the `menuControllerInput` draft.
+- Fix `tools/modern-asn64.py`: when it moves a delay-slot `mul.s`/`mul.d` out in front of a branch right after another
+  `mul`, it must insert the mulmul `nop` (the linked ROM has no adjacent `mul.s` pairs). Patch and test case are in
+  the `1D000` report, "Depth pass 2". Then run `test_modern_asn64.py` and enable the `1D000` draft.
+- Optional: rebase the SpSchedFlags declaration to a struct at `0x8011A898` (users in 1A410, 02420, 24570, 08510);
+  that makes `buildAndRegisterDefaultMaterial` match. Proposal in the `08510` report.
+- The full build and hash were last run at the wave 14 gate; every file in this wave was checked with `check_func.py`
+  (`OBJECT MATCH`) before its commit.
+
+**Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked), and whether the dead-code
+shapes flagged above (compound and `== K` no-op branches, dead counters, dead clamps, the `deadSum` store) count as
+the approved no-op-branch and dead-store classes.
