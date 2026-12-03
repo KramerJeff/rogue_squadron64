@@ -201,3 +201,35 @@ Diagnosis of the clamp from RTL dumps (`-dj -ds -dL -dl`):
   (ternary, `r`, early return, early return in reverse orientation, bounds as parameters), `goto` chains,
   `r = t; if ... ` (7, same as the base), the write-back if without else on `t` (83).
 
+## Depth pass 17 (wave 17, 2026-12-03)
+
+Default compiler (gcc 2.8.1 -O2). Both drafts matched; the file is `OBJECT MATCH` with no function left in assembly.
+Each match uses one owner-approved trick, commented in the source.
+
+### buildModelViewerTextPage (425) - MATCH (score 7 -> 0)
+
+The missing `move s0,zero` is a zero-valued pseudo set in the character loop's top block and kept live by a read in
+the line-finish code that disappears only after register allocation. A dead clamp does that: flow deletes the clamp's
+set but not its branch, so the read keeps the zero alive, and jump2 deletes the empty branch (and its compare, through
+`delete_computation`) after reload and sched2. The added C is:
+- `i = 0;` right after `c = *p++;` (the loop index, which every later loop resets anyway), and
+- `if (i > nverts) { i = nverts; }` right after `clearStructPair2C30(&mesh->m);`, marked `TODO(revisit)`.
+
+Because the clamp sits after the line-finish calls, the zero crosses calls and gets s0, the same register `i` already
+has, so there is no new saved register. Other placements found with a separate `u16 n` (`n = 0;` at the char-loop top):
+after `clearStructPair2C30` or just before `if (centered)` match (with `> nverts`, `> 4` or `!= 0`); after `zmemcpy`,
+inside the `nverts` block, gives 30. With `i` itself, a clamp before `if (centered)` gives 2, and `> nspaces` gives 29. A
+plain `i = 0;` at the start of the line-finish code (no clamp) is not deleted: cse then drops the centring loop's own
+`i = 0`, `i` lives across the calls and the frame grows by 8 (179).
+
+### runModelViewerLoop (658) - MATCH (score 7 -> 0)
+
+The clamp is the plain if/else-if/else into `r`, followed by `t = r;`, with a dead store `t = 1.0f;` next to `r = 1.0f;`
+in the middle arm. jump.c turns `if (c) x = a; else x = b;` into `x = b; if (c) x = a;` only when the arm is a single
+set followed by the jump. A second set in the arm stops that on every jump pass, and flow then deletes the dead
+store, which leaves the target's plain layout: `bc1t`, `mov.s f0,f6` in each delay slot, fall-through `mov.s f0,f20`,
+join `mov.s f20,f0`. A dead store in both bound arms gives 2; the same with each `t = bound` before the `r = bound`
+also gives 2; without the dead store it is 17 (the jump.c transform). The `clampUnitF` inline helper is gone.
+
+Nothing outside the file needs changing.
+

@@ -163,16 +163,6 @@ s32 isUnlockBitSet(u8);
 void setUnlockBitAndPersist(u8);
 void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
 
-/* Clamp to [0, 1], writing the bound back into the argument (gives the target's if/else-if branch shape). */
-static inline f32 clampUnitF(f32 x) {
-    if (x < 0.0f) {
-        x = 0.0f;
-    } else if (x > 1.0f) {
-        x = 1.0f;
-    }
-    return x;
-}
-
 /* Push a mesh node onto the front of the view's draw list. */
 #define VIEW_PUSH(node)                                                                              \
     do {                                                                                             \
@@ -183,10 +173,6 @@ static inline f32 clampUnitF(f32 x) {
         D_menu_overlay_800D0370.head = (node);                                                       \
     } while (0)
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", runModelViewerLoop);
-
-#if 0
-// NON_MATCHING: score 7 - clamp: target keeps the result in f0 (plain bc1t, delay mov.s f0,f6 per bound, fallthrough mov.s f0,f20, join mov.s f20,f0); here the delay slots and moves differ
 void runModelViewerLoop(u8 ctrl, u8 craft) {
     char name[0x20];
     struct meshdef0_inner page;
@@ -328,7 +314,17 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                     done = 1;
                 }
                 t = D_menu_overlay_800D0120[i].unk04;
-                t = clampUnitF(t);
+                if (t < 0.0f) {
+                    r = 0.0f;
+                } else if (t > 1.0f) {
+                    r = 1.0f;
+                    /* Dead store (t = r follows), needed to match: with two sets in this arm jump.c does not turn
+                       the inner if/else into `r = t; if (t > 1) r = 1;`, so the target's plain if/else layout stays. */
+                    t = 1.0f;
+                } else {
+                    r = t;
+                }
+                t = r;
                 initVec4TripletFromArgs(mtx, 0.0125f, 0.0125f, 0.0125f);
                 buildPositionAndCallTransformHelper(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
                                                     &D_menu_overlay_800D0120[i].unk50, D_menu_overlay_800D0120[i].unk5C,
@@ -400,7 +396,6 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     shutdownModelViewer();
     setUnlockBitAndPersist(craft + 1);
 }
-#endif
 
 
 void initModelViewer(void) {
@@ -455,10 +450,6 @@ u32 strlen(const char *);
 void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/intro_crawl_handling", buildModelViewerTextPage);
-
-#if 0
-// NON_MATCHING: score 7 - one move s0,zero short: the target zeroes s0 (the u16 i) in the delay slot of the char loop c==newline beq, which keeps p++ before the compare
 f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
     struct {
         u8 spaces[16];
@@ -530,6 +521,11 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
         sy = 1.0f;
         while (TRUE) {
             c = *p++;
+            // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
+            /* Dead store plus the dead clamp below (every loop resets i before reading it, so gcc deletes the
+               clamp), needed to match: the clamp keeps this i = 0 alive until jump2, which is the target's
+               `move s0,zero` in the delay slot of the c == '\n' beq (p++ stays before the compare). */
+            i = 0;
             if (c == '\n' || c == '\0' || stop == p || (x > 7.7f && c == ' ')) {
                 stop = NULL;
                 if (nverts != 0) {
@@ -540,6 +536,10 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                 }
                 mesh->m.vertex_counts[0] = nverts;
                 clearStructPair2C30(&mesh->m);
+                // TODO(revisit): dead clamp, see the i = 0 above.
+                if (i > nverts) {
+                    i = nverts;
+                }
                 if (nverts != 0) {
                     w = ((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0] +
                         findCharEntryByteByKey(3, 0) * 0.015625f * sx;
@@ -651,7 +651,6 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
     clearVec4QuadStruct(page->mtx);
     return y;
 }
-#endif
 
 
 
