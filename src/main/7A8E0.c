@@ -10,16 +10,16 @@
 INCLUDE_ASM("asm/nonmatchings/main/7A8E0", setNewAndPreviousButtonsPressed);
 
 #if 0
-// NON_MATCHING: score 13 - gPrevious/gNew base registers swapped (s0/s1); target frame is 0x28 (a 2-word spare local, unknown origin; why[2] reproduces the frame size)
+// NON_MATCHING: score 6 - loop body and s0/s1 now match (second counter j); only the preheader emits gNew's lui/addiu before gPrev's: at equal refs the pointer set first is longer-lived and loses s0, so the target needs extra refs on gPrev
 void setNewAndPreviousButtonsPressed(void) {
     u32 why[2];
-    u32 i;
+    u32 i, j;
     u32 buttons;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0, j = 0; i < 4; i++, j++) {
         buttons = readControllerInputs(i);
-        gNewButtonsPressed[i] = buttons;
-        gNewButtonsPressed[i] &= ~gPreviousButtonsPressed[i];
+        gNewButtonsPressed[j] = buttons;
+        gNewButtonsPressed[j] &= ~gPreviousButtonsPressed[i];
         gPreviousButtonsPressed[i] = buttons;
     }
 }
