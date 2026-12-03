@@ -630,3 +630,35 @@ Four Opus workers, with each slot refilled as it came back (eight workers in all
 volatile `sqrtfAsm` (the declined sqrt-helper decision).
 Gate after `defde48`: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files,
 0 failing. The initVideoSubsystem stack symbol had to become `D_main_bss_8011A920 + 0x2008` (see the hand-off).
+
+## Depth wave 14 (2026-12-03)
+
+Four Opus workers at a time, each slot refilled as it came back (12 workers), then one re-split gate. The lesson of
+the wave: **read the RTL dumps first.** Drafts that the permuter and long edit lists had not moved for days matched
+in minutes from `.sched`/`.lreg`/`.loop`.
+
+| File | Result | Commit |
+|---|---|---|
+| `mission_overlay/0EC590.c` | `npcPowerUpUpdate` (479, fork port) | `472e7a9` |
+| `mission_overlay/0AEFF0.c` | giant `tickCutsceneObject` (draft 4): one assignment moved below a call, from the `.sched` dump | `b24b3f2` |
+| `mission_overlay/0AB6E0.c` | giant `composeEffectObjectTransformMatrix` (draft 2): a twice-set local defeats sched1's register-birth priority | `7ce9e1d` |
+| `main/08510.c` | giants `setupCameraMatrices` (915) and `drawSubtitleText` (1188); **draft** giant `renderLitMeshFaceGroup` (1924, score 4, one clamp temp in s5) | `bb53d7c`, `4ab202f`, `8126b80` |
+| `menu_overlay/115E00.c` | `runScriptedCraftCinematicEvent` (719, fork port), after two `MIPS_LO16` relocs at the gate | `a9a8c0a`, gate commit |
+| `main/7CEA0.c` | drafts `npcSpawnInitTimedEffect` (3) and `spawnWorldDevastatorVacuumDebris` (4): identical-arm no-op branches, a store-order sweep | `201058d` |
+| `main/738F0.c` | draft `distanceAndDopplerNpcHelper` (2): stores in field order; file all C | `08c2d48` |
+| `main/5AD20.c` | draft `setupWalkerSpriteTileQuad` (2); `loadSkyHorizonHob` draft 343 -> 132 | `d630040` |
+| `main/48A50.c` | draft `loadLevelTextureCache` (1): the loop written counting up; `processGridCellByDistance` 66 -> 6 | `1992725` |
+| `main/84830.c` | draft `isAudioFaderRampActive` (8). `allocateSynthVoice` matches but is parked (see below); `tickAudioChannel` unchanged at 60 | `82009f6` |
+| `menu_overlay/110410.c` | `updateHangarBayScene` draft 28 -> 13; `hangarInitialize` unchanged at 4 | `1edf2c3` |
+| `mission_overlay/0CFB20.c`, `0EA6E0.c` | no change (`playerAtStUpdate` 4, `spawnScaledBootVec4Effect` 6, `initObjectAnimAndDetail` 3); analyses in the reports | `92cde45`, `e4e2b4e` |
+
+12 functions matched, 4 of them giants (7 giants left, 5 of them drafts: `renderLitMeshFaceGroup` 4,
+`hangarInitialize` 4, `submitSceneNodeRender` 5, `updateHangarBayScene` 13, `tickAudioChannel` 60, plus
+`buildDebrisMeshFromCells` 88 and `menuControllerInput` undrafted).
+
+**Needs an owner decision:** `allocateSynthVoice` (main/84830) matches only with `do { } while (0)` nested up to 18
+levels deep, used as flow loop-depth weights to steer register allocation. That is not one of the approved trick
+classes, so the matching C sits under `#if 0` with a `// PENDING_OWNER:` note and the function stays in asm.
+
+Gate after the 115E00 commit: ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted,
+`check_all.sh` 159 files, 0 failing.

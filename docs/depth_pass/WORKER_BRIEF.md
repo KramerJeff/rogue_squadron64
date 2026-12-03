@@ -11,7 +11,7 @@ file, never `make` / `splat` / git, file must end at `OBJECT MATCH`, no sub-agen
 repo), the draft format, the rodata bookkeeping and the list of matching tricks. This brief only says what is
 different.
 
-**Never run `python`, `python3`, `py` or `pip` on the Windows side**, not even `python3 --version` with its errors
+**Never run `python`, `python3`, `py` or `pip` on the Windows side**, not even `python - <<EOF` or `python3 --version` with its errors
 hidden. Windows has only the Microsoft Store stub, and running it opens the Store's Python install page on the
 user's screen. Run every Python command inside WSL.
 
@@ -361,6 +361,103 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   counter); read the target's register reuse before declaring separate variables.
 - The permuter's base score can be far off for an `-O3` gcc 2.7.2 giant (53005 against check_func's 5); compare
   the two before trusting a run.
+- A constant set (`a = 0.4f;`) scheduled before a call's argument loads when the target has it after: move the
+  assignment below the call statement. Next to the call it ties with the `$f12`/`$f14` loads, and the insn with the
+  higher luid (later in the source) wins. In `.sched` the loser shows `insn N has a greater potential hazard`
+  (`tickCutsceneObject`, mission_overlay/0AEFF0, matched from the dump after the permuter and a list of edits
+  failed).
+- A load into a pseudo that is set exactly once gets sched1's "register birth" priority (`7f000001` in the `-dS`
+  ready list) and wins ties it should lose, such as against a `lui aN` argument constant. Give the load a destination
+  set twice: reuse an int local that held an earlier value in the same hard register, and pass it into the inline as a
+  parameter. The second set must survive combine (`x = a; x *= k;` in one expression does not count)
+  (`composeEffectObjectTransformMatrix`, mission_overlay/0AB6E0).
+- **Read the `.sched` dump first for a one-pair scheduling diff.** On 2026-12-03 two giant drafts that the permuter
+  and long edit lists had not moved (`tickCutsceneObject` 4, `composeEffectObjectTransformMatrix` 2) each matched in
+  about four minutes from the dump.
+- An unused block-scoped computation in a fork port (`{ f32 x = G; if (x < m) x = m; }`) can decide the match through
+  its block boundary even though gcc deletes it. Test removing it before cleaning it out; if it has to stay, keep it
+  with a comment (`runScriptedCraftCinematicEvent`, menu_overlay/115E00: 2 with it, 9 without).
+- gcc 2.7 CSE forgets every varying-address load (`p->field`) at **any** memory store, even to an unrelated
+  global. So when the target reloads the same field several times, count the reloads: each one marks a statement
+  boundary with a store in between. sched1 still hoists those loads above scalar stores (`setupCameraMatrices`,
+  main/08510).
+- gcc 2.7 `preexpand_calls` evaluates inline calls in an expression before the rest of it. A `static inline`
+  in_struct view therefore loads earlier than a plain global in the same statement; use the view where the load
+  must stay after a store, and a plain read where it is late only because of expression order (same function).
+- Missing frame bytes after address-taken scalars: an unused array local inside an inner block. A function-level
+  array is allocated before the scalars and shifts their offsets (same function).
+- **An if/else with identical arms** is a block boundary that leaves no code (jump2 cross-jumps it after reload),
+  while cse, flow and local-alloc still see the split. Uses: keep a copy that cse would merge (the target loads into
+  an argument register and copies to a saved register before a call), or make a pseudo span blocks so global-alloc
+  rather than local-alloc assigns it. Test with `>`/`<` on a register that is live anyway, not `==`/`!=`: cse
+  substitutes the constant in one arm and the arms stop being identical. Comment it as a no-op branch
+  (`npcSpawnInitTimedEffect`, main/7CEA0).
+- `fabsfAsm` is a full scheduling barrier for registers too. Anything the target has above the `abs.s` must come
+  before the call in the source (`spawnWorldDevastatorVacuumDebris`, same file).
+- When only store order is left, a script that compiles every plausible order settles it fast (120 orders in about
+  1.5 minutes, same function).
+- sched1 tie-break order (2.8.1 `sched.c`): priority, then dependence on the last scheduled insn (independent beats
+  anti/output beats true), then the later luid. A `do { } while (0)` **inside** a `static inline` keeps its loop notes
+  after inlining and makes the first insn of its body a full barrier; the same wrapper in the caller does not
+  (mission_overlay/0CFB20 report, depth pass 3).
+- Combine folds a parameter's copy from its incoming register into its only use unless the value is used twice,
+  crosses a block, or the incoming register is set in between. Stack arguments are stored before register arguments
+  are loaded. The `.sched` dumps have CRLF line endings.
+- The target reloads a loop-invariant `u16` spill with `lhu` at every use inside a loop: make the sum's destination
+  `s16`, which stops loop.c hoisting the `zero_extend` (`drawSubtitleText`, main/08510; the `-dL` dump prints
+  "moved to" lines for hoisted insns).
+- An unsigned float-to-int conversion copied into a saved register (`mfc1`/`or`, then `move sN` in both arms): a
+  `static inline` that returns the converted value. In `drawSubtitleText` this also fixed the whole s-register map.
+- Spill slots follow pseudo creation order: declare locals in the order of the target's slots.
+- `d = c ? a : 0;` and `d = 0; if (c) d = a;` give local-alloc different v0/v1 choices; try both when two
+  temporaries are swapped. A clamp with a temporary (`li v1,31` in the delay slot, then moves) is
+  `n = (n > 0x1F) ? 0x1F : n;`; the `(n < 0x20) ? n : 0x1F` form gives `beqzl` with no temporary.
+- The permuter is unusable on the 08510 giants (base scores 32140 and 53005 against check_func's 6 and 5).
+- An inline `copy(dst, src)` helper evaluates the destination address before the source index; a plain
+  `*a = *b` whose index came from an earlier statement loads the index first (`updateHangarBayScene`,
+  menu_overlay/110410: 28 -> 13).
+- A store order found by moving one statement at a time can stall at a small score, because each single move also
+  changes register allocation (sched1 runs before local-alloc). Restart from the struct's natural field order, or a
+  matched sibling's order (`distanceAndDopplerNpcHelper`, main/738F0: stuck at 2 through two permuter passes,
+  matched on the first compile in field order).
+- gcc 2.8.1 measures live lengths after sched1, so reordering independent stores can flip a near-tie in
+  global-alloc priority with no other change in the code. When two pseudos' priorities are within about 1%,
+  enumerate the store orders in the block (`setupWalkerSpriteTileQuad`, main/5AD20).
+- `idx = f + off; ... use(idx)` gets folded by combine; reassigning `f` in between keeps `idx` alive in its own
+  saved register. A spill slot or saved register shared in the target means one C variable with several roles:
+  merging variables took `loadSkyHorizonHob` from 343 to 132.
+- Limits of the identical-arms trick (mission_overlay/0EA6E0 report, 2026-12-03): cse treats the fall-through arm
+  and the labelled arm differently; reload_cse can drop a reload in one arm only; a constant used after the join is
+  emitted to `.rodata` again unless held in a variable; an arm of a single copy is hoisted by jump1. A "load into v0,
+  `move s0,v0`" target needs the source still live after the copy at allocation time, or local-alloc ties the two
+  (`combine_regs`) and global-alloc's copy preference gives them one register. Global priority is
+  `floor_log2(refs) * refs / live_length` with flow's ref counts. cse2 ignores loop notes, so `do { } while (0)`
+  splits blocks for cse1 only.
+- The target strength-reduces an address with a pointer decrement, and `.loop` says the giv is "not worth while,
+  0 vs 4": write the loop counting **up**. loop.c reverses it, and the givs of a reversed biv are always reduced
+  (`loadLevelTextureCache`, main/48A50, after two permuter passes).
+- A missing `move t1,a1` around an early-return check: compute the value into one variable before the branch and
+  copy it into another after it; combine cannot merge across the block (`processGridCellByDistance`, same file).
+  When the target keeps one C value in different registers in different regions, use one variable per region.
+- **Work out global-alloc order by hand from `.lreg`**: it prints "Register N used R times across L insns";
+  priority is `floor_log2(R) * R / L` with refs weighted by loop depth. Merging two variables whose lives never
+  overlap adds their refs, splitting a shared one drops it, and plain copies add nothing (they are deleted first).
+  A small scripted sweep over split/merge choices found steps that hand edits missed (`renderLitMeshFaceGroup`,
+  main/08510: 279 -> 4).
+- Target `move sN,vX` then `ori sN,vX,2`, yours an in-place `ori sN,sN,2`: jump.c turns `if (c) m = lo|2; else m =
+  lo;` into `m = lo; if (c) m = lo|2;` and CSE makes `m` canonical when it outlives `lo`. Give `lo` a reference after
+  `m`'s last use (same function).
+- gcc 2.7.2 sets v0 directly for `return 0;`/`return 1;` but sends a returned expression through a pseudo. To keep
+  v0 = 0 live from the first test, write `if (a && b && c) return 1; return 0;` (`isAudioFaderRampActive`,
+  main/84830).
+- Nesting `do { } while (0)` many levels deep to inflate flow's loop-depth weights is **not an approved trick** (owner
+  decision pending since 2026-12-03, `allocateSynthVoice` in main/84830). One or two levels as a block boundary are
+  fine; do not stack them as a weight.
+- The default-case cross-jump in `tickAudioChannel` (a separate `done = 0` block that jump2 always merges) survived
+  every C form tried; treat it as a dead end.
+- The target loads a compare's second operand first, and a local does not change it: compare the fields directly
+  with that field first (`if (t->scale[1] > t->scale[0])`), and give the fall-through its own `else big = ...;`
+  instead of setting the local before the `if` (`npcPowerUpUpdate`, mission_overlay/0EC590).
 - The target uses a callee's `u16`/`u8` result without masking it after the call: call through a commented cast to
   an `s32`-returning function pointer rather than changing the shared prototype (`func_mission_overlay_800EFDE0`,
   same file).
