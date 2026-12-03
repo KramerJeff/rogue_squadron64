@@ -320,10 +320,6 @@ static inline u16 hangarAddBay(u16 flags, char *name) {
     return ++D_menu_overlay_800CDA40;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarInitialize);
-
-#if 0
-// NON_MATCHING: score 4 - camera-list loop init only (target `addiu v1; move a0,v1` + `beqz s2`, here a pointer compare)
 void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     char buf[128];
     char *planet;
@@ -389,24 +385,24 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     D_menu_overlay_800CD668 = allocateSlotTable(8);
     for (i = 0; i < 1; i++) {
         cam = &D_menu_overlay_800CD610[i];
-        if (cam != D_menu_overlay_800CD610) {
-            cam->prev = cam - 1;
+        if (i != 0) {
+            cam->prev = &D_menu_overlay_800CD610[i - 1];
         } else {
             cam->prev = NULL;
         }
-        cam->unk0 = 0;
-        cam->unk8 = 0;
-        cam->unkC = 0;
-        cam->unk10 = 0;
-        cam->unk14 = 0;
-        cam->unk18 = 0;
-        cam->unk1C = 0;
-        cam->unk20 = 0;
-        cam->unk24 = 0;
-        cam->unk28 = 0;
-        cam->unk2C = 0;
-        cam->unk30 = 0;
-        cam->unk34 = 0;
+        D_menu_overlay_800CD610[i].unk0 = 0;
+        D_menu_overlay_800CD610[i].unk8 = 0;
+        D_menu_overlay_800CD610[i].unkC = 0;
+        D_menu_overlay_800CD610[i].unk10 = 0;
+        D_menu_overlay_800CD610[i].unk14 = 0;
+        D_menu_overlay_800CD610[i].unk18 = 0;
+        D_menu_overlay_800CD610[i].unk1C = 0;
+        D_menu_overlay_800CD610[i].unk20 = 0;
+        D_menu_overlay_800CD610[i].unk24 = 0;
+        D_menu_overlay_800CD610[i].unk28 = 0;
+        D_menu_overlay_800CD610[i].unk2C = 0;
+        D_menu_overlay_800CD610[i].unk30 = 0;
+        D_menu_overlay_800CD610[i].unk34 = 0;
     }
     D_menu_overlay_800CD610[0].unk8 = 0;
     D_menu_overlay_800CD610[0].unk24 = 3.9f;
@@ -675,7 +671,6 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x34), 0, -0x100, -0x82);
     hangarSetSecondaryWeaponDisplay(level, hangarMap1ToCraftIdMap[gHangarCurrentBayCraft]);
 }
-#endif
 
 s32 pollControllerInputs(void);
 void setNewAndPreviousButtonsPressed(void);
