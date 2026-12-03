@@ -1512,7 +1512,7 @@ static inline void bootScaleV(f32 dt) { computeBootConfigScaledVec4(0, 0.046875f
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/0CFB20", playerAtStUpdate);
 
 #if 0
-// NON_MATCHING: score 4 - case 3 only: *dt should load first into $f2 and be stored to 0x14 before move a2 and the 1.0f store; the *dt load depends on the 0x10 store (may-alias), and a by-value helper loads it first but keeps the stores in arg order (9). Helper shapes and two permuter runs tried
+// NON_MATCHING: score 4 - case 3 only: *dt should load first into $f2 and be stored to 0x14 before move a2 and the 1.0f store; the *dt load depends on the 0x10 store (may-alias), and a by-value helper loads it first but keeps the stores in arg order (9); a do { } while (0) inside the by-value helper gives the store order but pins lui a3 first and the 1.0f load late (7). See the 0CFB20 report, depth pass 3
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->unk04;
     struct inner_player_struct *ps;
