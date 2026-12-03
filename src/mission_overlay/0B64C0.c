@@ -29,7 +29,85 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B64C0", D_mission_overlay_800A
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/0B64C0", D_mission_overlay_800A59A0);
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0B64C0", playerAwingInit);
+extern s32 D_main_bss_80130B58;
+void *lookupHmtMaterialByName(void *, char *, void *);
+
+void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
+    struct inner_player_struct *p = &gPlayers[arg1].inner;
+    f32 hp;
+    f32 a, b, c, d, e, f, g, h, i, j, k, l, m, n, o;
+
+    p->unk180.flags = arg2;
+    arg0[0] = arg1;
+    p->unk0B4 = 2;
+    initPlayerCraftMovementMode(p);
+    hp = 75.0f;
+    if (D_main_bss_80130B58 & 0x40) {
+        hp = 40.0f;
+    }
+    a = 0.046875f;
+    b = 3.0f;
+    c = 0.03125f;
+    d = 1.6f;
+    e = 1.8f;
+    f = 15.0f;
+    g = 10.0f;
+    h = -40.0f;
+    i = -38.23f;
+    j = 40.0f;
+    k = 65.0f;
+    l = 180.0f;
+    m = 0.75f;
+    n = 2.0f;
+    o = 0.1f;
+    p->currentHealth = hp;
+    p->maxHealth = hp;
+    p->unk0CC[28] = 0.0f;
+    p->unk0CC[32] = 0.0f;
+    p->unk0CC[20] = 0.0f;
+    p->unk0CC[3] = 0.0f;
+    p->unk0CC[4] = 0.0f;
+    p->unk0CC[5] = 0.0f;
+    p->blaster_to_fire = 0;
+    p->unk0CC[7] = b;
+    p->unk0CC[8] = b;
+    p->unk0CC[9] = a;
+    p->unk0CC[10] = c;
+    p->unk0CC[11] = d;
+    p->unk0CC[12] = e;
+    p->unk0CC[14] = f;
+    p->unk0CC[15] = g;
+    p->unk0CC[17] = h;
+    p->unk0CC[18] = i;
+    p->unk0CC[19] = j;
+    p->unk0CC[21] = k;
+    p->unk0CC[22] = l;
+    p->unk0CC[25] = m;
+    p->unk0CC[26] = n;
+    p->unk0CC[27] = 20.0f;
+    p->unk0CC[29] = g;
+    p->unk0CC[30] = 60.0f;
+    p->unk0CC[31] = g;
+    p->unk0CC[33] = 5.0f;
+    p->unk0CC[34] = 50.0f;
+    p->unk0CC[23] = o;
+    p->unk0CC[24] = o;
+    ((u8 *)arg0)[0x48] = 0;
+    p->unk160[0] = 0.0f;
+    p->unk160[1] = o;
+    p->unk160[2] = 0.4f;
+    p->unk170[0] = 0.0f;
+    p->unk170[1] = o;
+    arg0[3] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 1);
+    arg0[4] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 2);
+    arg0[7] = (s32)lookupHmtMaterialByName(p->object, "rot_b", arg0 + 5);
+    arg0[8] = (s32)lookupHmtMaterialByName(p->object, "rot_a", arg0 + 6);
+    arg0[11] = (s32)lookupHmtMaterialByName(p->object, "l_gn_trn", arg0 + 9);
+    arg0[12] = (s32)lookupHmtMaterialByName(p->object, "r_gn_trn", arg0 + 10);
+    *(u16 *)(arg0 + 13) = 0xFFFF;
+    arg0[14] = 0;
+    arg0[15] = 0;
+}
 
 typedef struct {
     s32 playerIndex;          /* 0x00 */
