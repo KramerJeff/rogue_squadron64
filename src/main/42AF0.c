@@ -292,7 +292,9 @@ extern f32 D_main_8009DE94[];
 extern f32 D_main_8009DEB4;
 extern struct {
     u8 pad00[0xC];
-    u32 flags;
+    u32 flags;     /* 0x0C */
+    u8 pad10[0x13];
+    u8 unk23;      /* 0x23 */
 } gGameSettings;
 void buildGridCellMesh(struct GridMesh *);
 
@@ -778,7 +780,231 @@ void markHighLodCellsInGrid(f32 arg0, f32 arg1, f32 arg2, f32 arg3) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/42AF0", load_level_hmp);
+int sprintf(char *, const char *, ...);
+s32 get_asset_size_extra(s32, char *);
+s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
+u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
+s32 teardownAssetDma(OSId, void *);
+s32 scaleObjectPosToGridUnits(void *, s32);
+s32 getLevelTimeLimit(void);
+extern s32 D_main_bss_80137CFC;
+extern OSId D_main_bss_80138920;
+
+/* The lighting block as an array: the global light at 0x0C is light 0. */
+struct LightingView {
+    u32 count;                      /* 0x00 */
+    struct rgba shadow;             /* 0x04 */
+    struct rgba world;              /* 0x08 */
+    struct light_object lights[1];  /* 0x0C */
+};
+
+struct LevelLight {
+    struct LevelLight *next; /* 0x00 */
+    struct LevelLight *prev; /* 0x04 */
+    u8 active;               /* 0x08 */
+    u8 pad09[0xF];
+    Vec3f pos;               /* 0x18 */
+    Vec3f dir;               /* 0x24 */
+    u8 pad30[0x28];
+}; // size 0x58
+
+extern struct LevelLight D_main_bss_80136E20[4];
+extern struct LevelLight *D_main_bss_80138D24;
+extern Vec3f D_main_bss_80136FB0;
+
+#define LIGHTS (((struct LightingView *) hmpFile->light_data)->lights)
+
+/*
+ * arg0 is `const`: that marks its stack home read-only, so sched2 may hoist the reload of arg0 above the
+ * last D_main_bss_80136FB0 store (needed to match). Variables with several roles, as the target's
+ * registers show: `size` is also the tile roughness sum, `i` also the asset handle, `n` also the row.
+ * The header declares two parameters; loadLevelAssets passes a third, unused one.
+ */
+s32 load_level_hmp(const s32 arg0, char *arg1) {
+    char path[40];
+    Vec3f v;
+    s32 size;
+    s32 i;
+    s32 count;
+    s32 n;
+    s32 pass;
+    s32 c;
+    s32 d;
+    s32 tiles;
+    f32 x;
+    f32 z;
+
+    sprintf(path, "%s/hmp", arg1);
+    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    hmpFile = rs_malloc(size, 0);
+    i = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
+    setupAssetDma(D_main_bss_80138920, NULL, (void *) i, 0, size, hmpFile);
+    teardownAssetDma(D_main_bss_80138920, (void *) i);
+    hmpFile->tiles = (struct hmp_tile *) ((u8 *) hmpFile->tiles + (s32) hmpFile);
+    hmpFile->light_data = (struct lighting_data *) ((u8 *) hmpFile->light_data + (s32) hmpFile);
+    D_main_bss_80136DC0.tile_indices = hmpFile->tile_indices;
+    D_main_bss_80136DC0.tiles = hmpFile->tiles;
+
+    tiles = hmpFile->tile_count;
+    for (i = 0; i < tiles; i++) {
+        size = 0;
+        for (n = 1; n < 4; n++) {
+            for (c = 1; c < 4; c++) {
+                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[(c - 1) + n * 5];
+                if (d >= 0) {
+                    size += d;
+                } else {
+                    size += D_main_bss_80136DC0.tiles[i].height_values[(c - 1) + n * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                }
+                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[(c + 1) + n * 5];
+                if (d >= 0) {
+                    size += d;
+                } else {
+                    size += D_main_bss_80136DC0.tiles[i].height_values[(c + 1) + n * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                }
+                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[c + (n - 1) * 5];
+                if (d >= 0) {
+                    size += d;
+                } else {
+                    size += D_main_bss_80136DC0.tiles[i].height_values[c + (n - 1) * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                }
+                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[c + (n + 1) * 5];
+                if (d >= 0) {
+                    size += d;
+                } else {
+                    size += D_main_bss_80136DC0.tiles[i].height_values[c + (n + 1) * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                }
+            }
+        }
+        if (size < 20) {
+            D_main_bss_80136DC0.tiles[i].flags |= 1;
+        }
+    }
+
+    x = hmpFile->floats[0];
+    D_main_bss_80136DC0.unk20[0] = x;
+    D_main_bss_80136DC0.unk20[1] = x + hmpFile->width * 2.0f;
+    z = hmpFile->floats[2];
+    D_main_bss_80136DC0.unk2C[0] = z;
+    D_main_bss_80136DC0.unk2C[1] = z + hmpFile->height * 2.0f;
+    D_main_bss_80136DC0.unk20[2] = hmpFile->width * 2.0f;
+    D_main_bss_80136DC0.unk2C[2] = hmpFile->height * 2.0f;
+    D_main_bss_80136DC0.width = hmpFile->width;
+    D_main_bss_80136DC0.height = hmpFile->height;
+    D_main_bss_80136DC0.unk10 = hmpFile->scales[1] * 256.0f;
+    D_main_bss_80136DC0.unk14[0] = x;
+    D_main_bss_80136DC0.unk14[1] = hmpFile->floats[1];
+    D_main_bss_80136DC0.unk14[2] = z;
+    D_main_bss_80136DC0.unk08 = rs_malloc(D_main_bss_80136DC0.width * D_main_bss_80136DC0.height * 2, 0);
+    for (i = 0; i < D_main_bss_80136DC0.width * D_main_bss_80136DC0.height; i++) {
+        D_main_bss_80136DC0.unk08[i] = 0xFFFF;
+    }
+    for (i = 0; i < D_main_bss_80136DC0.width * D_main_bss_80136DC0.height; i++) {
+        if (D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[i] & 0x1FFF].flags & 1) {
+            D_main_bss_80136DC0.tile_indices[i] |= 0x8000;
+        }
+    }
+
+    sprintf(path, "%s_TEX", arg1);
+    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    D_main_bss_80136DC0.tex_pointer = rs_malloc(size, 0);
+    i = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
+    setupAssetDma(D_main_bss_80138920, NULL, (void *) i, 0, size, D_main_bss_80136DC0.tex_pointer);
+    teardownAssetDma(D_main_bss_80138920, (void *) i);
+    for (i = 0; i < hmpFile->texture_count; i++) {
+        ((u16 *) D_main_bss_80136DC0.tex_pointer)[(i << 1) | 1] = 0xFFFF;
+    }
+
+    pass = 0;
+    n = 0;
+    count = 0;
+    populateCraftSelectGrid(hmpFile->texture_count);
+    for (; pass < 2; pass++) {
+        for (i = 0; i < (s32) hmpFile->light_data->light_object_count; i++) {
+            if (LIGHTS[i].active == 0) {
+                if (LIGHTS[i].unk0F != 0 && gGameSettings.unk23 == 0) {
+                    continue;
+                }
+                if (n > 0 || pass != 0) {
+                    continue;
+                }
+                normalize_vector(LIGHTS[i].location);
+                if (LIGHTS[i].mode != 0) {
+                    LIGHTS[i].rgb_intensity[0] = -LIGHTS[i].rgb_intensity[0];
+                    LIGHTS[i].rgb_intensity[1] = -LIGHTS[i].rgb_intensity[1];
+                    LIGHTS[i].rgb_intensity[2] = -LIGHTS[i].rgb_intensity[2];
+                }
+                if (arg0 == 0) {
+                    D_main_bss_80136E20[n].next = NULL;
+                    if (n == 0) {
+                        D_main_bss_80136E20[0].prev = NULL;
+                    } else {
+                        D_main_bss_80136E20[n].prev = &D_main_bss_80136E20[n - 1];
+                        D_main_bss_80136E20[n - 1].next = &D_main_bss_80136E20[n];
+                    }
+                    D_main_bss_80136E20[n].active = 1;
+                    D_main_bss_80136E20[n].pos[0] = LIGHTS[i].location[0];
+                    D_main_bss_80136E20[n].pos[1] = LIGHTS[i].location[1];
+                    D_main_bss_80136E20[n].pos[2] = LIGHTS[i].location[2];
+                    v[0] = LIGHTS[i].rgb_intensity[0] / 255.0f;
+                    v[1] = LIGHTS[i].rgb_intensity[1] / 255.0f;
+                    v[2] = LIGHTS[i].rgb_intensity[2] / 255.0f;
+                    normalize_vector(v);
+                    D_main_bss_80136E20[n].dir[0] = v[0];
+                    D_main_bss_80136E20[n].dir[1] = v[1];
+                    D_main_bss_80136E20[n].dir[2] = v[2];
+                }
+                D_main_bss_80136DC0.lights[n++] = &LIGHTS[i];
+            } else if (LIGHTS[i].active == 1) {
+                if (LIGHTS[i].mode != 0 && pass == 1) {
+                    LIGHTS[i].rgb_intensity[0] = -LIGHTS[i].rgb_intensity[0];
+                    LIGHTS[i].rgb_intensity[1] = -LIGHTS[i].rgb_intensity[1];
+                    LIGHTS[i].rgb_intensity[2] = -LIGHTS[i].rgb_intensity[2];
+                }
+                if (pass == 0) {
+                    count += scaleObjectPosToGridUnits(&LIGHTS[i], 0);
+                } else {
+                    scaleObjectPosToGridUnits(&LIGHTS[i], 1);
+                }
+            }
+        }
+        if (pass == 0) {
+            allocAndInitDoublyLinkedNodePool12(count + D_main_bss_80130C4C + getLevelTimeLimit());
+            if (count == 0) {
+                break;
+            }
+        }
+    }
+    if (n < 4) {
+        D_main_bss_80136DC0.lights[n] = NULL;
+    }
+    D_main_bss_80136DC0.rgb[0] = hmpFile->light_data->terrain_shadow_color.r;
+    D_main_bss_80136DC0.rgb[1] = hmpFile->light_data->terrain_shadow_color.g;
+    D_main_bss_80136DC0.rgb[2] = hmpFile->light_data->terrain_shadow_color.b;
+    D_main_bss_80136FB0[0] = hmpFile->light_data->world_light_color.r / 255.0f;
+    D_main_bss_80136FB0[1] = hmpFile->light_data->world_light_color.g / 255.0f;
+    D_main_bss_80136FB0[2] = hmpFile->light_data->world_light_color.b / 255.0f;
+    if (arg0 == 0) {
+        if (n < 4) {
+            D_main_bss_80136E20[n].next = NULL;
+            if (n == 0) {
+                D_main_bss_80136E20[0].prev = NULL;
+            } else {
+                D_main_bss_80136E20[n].prev = &D_main_bss_80136E20[n - 1];
+                D_main_bss_80136E20[n - 1].next = &D_main_bss_80136E20[n];
+            }
+            D_main_bss_80136E20[n].active = 0;
+            D_main_bss_80136E20[n].dir[0] = 0.5f;
+            D_main_bss_80136E20[n].dir[1] = 0.5f;
+            D_main_bss_80136E20[n].dir[2] = 0.5f;
+            n++;
+        }
+        if (n > 0) {
+            D_main_bss_80138D24 = D_main_bss_80136E20;
+        }
+    }
+    return 1;
+}
 
 struct CutsceneActor {
     struct CutsceneActor *next; /* 0x00 */
