@@ -403,7 +403,7 @@ static inline s32 glyphAdvance(struct someFontThing *font, s32 x, u8 c) {
 INCLUDE_ASM("asm/nonmatchings/main/61FC0", measurePlayerSlotTextLayout);
 
 #if 0
-// NON_MATCHING: score 37 - all instructions match; only global alloc of str/font/pos (target s0/s1/s2, ours s2/s0/s1): font's priority 12578 > str's 4210, see report
+// NON_MATCHING: score 37 - all instructions match; only global alloc of str/font/pos (target s0/s1/s2, ours s2/s0/s1): needs priority str > font > pos, only loop-depth weights reach it, see report
 void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
     struct someFontThing *font;
     struct xy_offset *pos;
