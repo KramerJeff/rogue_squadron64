@@ -916,10 +916,16 @@ extern u16 D_menu_overlay_800CDA58;
 #define HBAY(i) gHangarBayDescriptorArrayPtr[i]
 #define HDAT(i) ((struct HangarDatItem *)gHangarBayDescriptorArrayPtr[i].unk8)
 
+// Used by the updateHangarBayScene draft: the anchor copy goes through an inline so the destination
+// address is evaluated before the route index (case 5).
+static inline void hangarCopyVec3(void *dst, void *src) {
+    *(struct HangarVec3 *)dst = *(struct HangarVec3 *)src;
+}
+
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
 
 #if 0
-// NON_MATCHING: score 28 - reloc addends are in (was 38); t==1.0f anchor-copy block schedules the lbu index before the D_CD890 base; one mov.s/addiu swap in case 4
+// NON_MATCHING: score 13 - case 5 anchor copy: the route index lbu and &D_CD890 base are scheduled early (target: base early, lbu after HBAY); case 4: mov.s $f20 before addiu s1
 void updateHangarBayScene(u8 level) {
     struct HangarVec3 diff;
     struct HangarVec3 dir;
@@ -1261,7 +1267,7 @@ void updateHangarBayScene(u8 level) {
                     s32 k;
                     D_menu_overlay_800CD714 = 0.0f;
                     k = D_menu_overlay_800CC5E8[level] + 2;
-                    *(struct HangarVec3 *)HBAY(gHangarCurrentBayCraft).anchor = *(struct HangarVec3 *)(r = &D_menu_overlay_800CD890[k])->anchor;
+                    hangarCopyVec3(HBAY(gHangarCurrentBayCraft).anchor, (r = &D_menu_overlay_800CD890[k])->anchor);
                     HDAT(gHangarCurrentBayCraft)->pos = *r->pos;
                     V3(D_menu_overlay_800CD830) = HBAY(gHangarCurrentBayCraft).pos;
                     V3(D_menu_overlay_800CD840) = HBAY(gHangarCurrentBayCraft).rot;
