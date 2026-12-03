@@ -171,10 +171,6 @@ extern OSId D_main_bss_80137A40;
 extern void *D_main_bss_80137A48;
 void hudDisplayUpdateWorker(OSId *arg0);
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", loadLevelTextureCache);
-
-#if 0
-// NON_MATCHING: score 1 - only the pixel loop differs: the target strength-reduces its address (addiu v0,v0,-1 in the bgez delay slot) where gcc here recomputes cache + i (loop.c: giv "not worth while", benefit 0); loop forms, index casts and pointer forms tried
 void loadLevelTextureCache(s32 arg0) {
     struct LevelTexCache *cache;
     s32 i;
@@ -204,7 +200,9 @@ void loadLevelTextureCache(s32 arg0) {
     tail[4].prev = D_main_bss_80137A46 - 1;
     tail[4].next = 0xFFFF;
     cache = rs_malloc(sizeof(struct LevelTexCache), 0);
-    for (i = 0xFFF; i >= 0; i--) {
+    /* Counts up: loop.c reverses this loop and must then strength-reduce the address (the target
+       counts down with the pointer in v0); a count-down loop leaves the address giv "not worth while". */
+    for (i = 0; i < 0x1000; i++) {
         cache->pixels[i] = i;
     }
     for (i = 0; i < 0x100; i++) {
@@ -238,7 +236,6 @@ void loadLevelTextureCache(s32 arg0) {
     startServiceWorker(D_main_bss_80137A40);
     getLoadedTextureCount();
 }
-#endif
 
 /* Entries 3 and 4 are list heads, 5.. are chained. */
 void buildGridCellAdjacencyTable(void) {
@@ -485,14 +482,18 @@ extern s32 D_main_8009DED0;
 INCLUDE_ASM("asm/nonmatchings/main/48A50", processGridCellByDistance);
 
 #if 0
-// NON_MATCHING: score 66 - one insn short (target computes unk1C << 1 into a1 and copies it to t1) and regalloc of short temps (0xFFFF constant a2, pool node pointers); to enable, replace the INCLUDE_RODATA D_main_8003A810 line with the three padding words given in the 48A50 report; the two do-while (0) give i s0
+// NON_MATCHING: score 6 - only regalloc in the tex-map block after the unk1C check: the D_main_bss_80136DC0 base is a2 (target t2), the first tex_pointer load a1 (target v1) and the &tex[slot] address v1 (target a2); to enable, replace the INCLUDE_RODATA D_main_8003A810 line with the three padding words given in the 48A50 report
 void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     u32 i;
     u16 slot;
     u16 entry;
     u16 tileIdx;
     s32 e;
+    s32 nx;
+    s32 pv;
+    s32 ent;
     struct GridCellNode *cells;
+    struct GridCellNode *pool;
     struct GridCellNode *link;
     struct GridLayerNode *layer;
     struct hmp_tile *tile;
@@ -524,13 +525,13 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         }
     } else {
         i = cell->col + cell->row * D_main_bss_80136DC0.width;
-        cells = D_main_bss_80137A5C;
+        pool = D_main_bss_80137A5C;
         slot = D_main_bss_80136FC0;
-        cells[cell->next].prev = cell->prev;
-        cells[cell->prev].next = cell->next;
-        cell->next = cells[0].next;
+        pool[cell->next].prev = cell->prev;
+        pool[cell->prev].next = cell->next;
+        cell->next = pool[0].next;
         if (cell->next != 0xFFFF) {
-            cells[cell->next].prev = cell->index;
+            pool[cell->next].prev = cell->index;
         }
         cell->prev = 0;
         D_main_bss_80137A5C[0].next = cell->index;
@@ -543,11 +544,13 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
             cell->unk08 = 0xFFFF;
             cell->unk06 = 0xFFFF;
             cell->unk04 = 0xFFFF;
-            if (gDoublyLinkedNodePool12[slot].next != 0xFFFF) {
-                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[slot].next].prev = gDoublyLinkedNodePool12[slot].prev;
+            nx = gDoublyLinkedNodePool12[slot].next;
+            if (nx != 0xFFFF) {
+                gDoublyLinkedNodePool12[nx].prev = gDoublyLinkedNodePool12[slot].prev;
             }
-            if (gDoublyLinkedNodePool12[slot].prev != 0xFFFF) {
-                gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[slot].prev].next = gDoublyLinkedNodePool12[slot].next;
+            pv = gDoublyLinkedNodePool12[slot].prev;
+            if (pv != 0xFFFF) {
+                gDoublyLinkedNodePool12[pv].next = gDoublyLinkedNodePool12[slot].next;
             } else {
                 D_main_bss_80136FC0 = gDoublyLinkedNodePool12[slot].next;
             }
@@ -595,19 +598,21 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         cell->unk4C = 0;
         cell->unk1C = tile->texmap_idx;
     }
+    /* the shift is done before the return check and copied after it (target: a1, then move t1,a1); holding it in tex shares tex's pseudo */
+    tex = (u16 *)(cell->unk1C << 1);
     if (cell->unk1C == 0xFFFF) {
         return;
     }
-    entry = cell->unk1C;
-    slot = entry << 1;
+    slot = (s32)tex;
     tex = (u16 *)D_main_bss_80136DC0.tex_pointer;
-    if (tex[slot] & 0x8000) {
-        tex[slot] |= 0x4000;
-        tex = (u16 *)D_main_bss_80136DC0.tex_pointer;
+    nx = tex[slot];
+    if (nx & 0x8000) {
+        ((u16 *)D_main_bss_80136DC0.tex_pointer)[slot] = nx | 0x4000;
+        do { tex = (u16 *)D_main_bss_80136DC0.tex_pointer; } while (0);
         slot = (tex[slot] & 0x3FFF) << 1;
-        entry = tex[slot | 1];
-        if (entry != 0xFFFF) {
-            layer = &D_main_bss_80137614[entry & 0x3FFF];
+        ent = tex[slot | 1];
+        if (ent != 0xFFFF) {
+            layer = &D_main_bss_80137614[ent & 0x3FFF];
             if (layer->isLoaded) {
                 tex[(cell->unk1C << 1) | 1] = layer->materialId;
             }
@@ -629,8 +634,8 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         if (layer->next != 0xFFFF) {
             D_main_bss_80137614[layer->next].prev = entry;
         }
-        D_main_bss_80137614[0].next = entry;
         layer->prev = 0;
+        D_main_bss_80137614[0].next = entry;
         cell->unk4C = layer->materialId;
         return;
     }
@@ -654,8 +659,8 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     if (layer->next != 0xFFFF) {
         D_main_bss_80137614[layer->next].prev = entry;
     }
-    D_main_bss_80137614[0].next = entry;
     layer->prev = 0;
+    D_main_bss_80137614[0].next = entry;
     layer->unk08 = slot;
     layer->isLoaded = 0;
     D_main_bss_80137A20[i] = 1;
