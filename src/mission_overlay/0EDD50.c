@@ -49,6 +49,7 @@ void claimSongSlotForCurrentHandle(s32 arg0) {
     for (i = 0; i < 8; i++) {
         v = D_mission_overlay_8010C270[i].unk0;
         if (v == ((D_mission_overlay_8010C0E0.unk4 << 16) | D_mission_overlay_8010C0E0.unk6)) {
+            // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
             /* no-op branch (identical arms, merged by cross-jumping): it makes v span blocks so that global-alloc,
                not local-alloc, places the slot load, which leaves arg0 in a0 */
             if (v > 0 && v != i) {

@@ -453,6 +453,12 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - Nesting `do { } while (0)` many levels deep to inflate flow's loop-depth weights is **not an approved trick** (owner
   decision pending since 2026-12-03, `allocateSynthVoice` in main/84830). One or two levels as a block boundary are
   fine; do not stack them as a weight.
+- **Dead code that compiles to nothing** (owner decision, 2026-12-03). Approved when it reads like code a programmer
+  could have left behind: unused counters (`7B470`), dead clamps into an unread variable (`0CFB20`), and identical-arms
+  no-op branches with a real-looking test, compound ones included (`0EDD50`). Comment what it steers and put
+  `// TODO(revisit): owner-approved dead-code trick (2026-12-03); ...` above it. **Not approved yet**, same status as
+  deep `do { } while (0)`: a test with no meaning, chosen only for its register effect (`(s32)self == 2` in `3F160`),
+  and an accumulator nobody reads (`deadSum` in `3EBA0`). Use them only in drafts.
 - The default-case cross-jump in `tickAudioChannel` (a separate `done = 0` block that jump2 always merges) survived
   every C form tried; treat it as a dead end.
 - loop.c puts hoisted invariants at the end of the preheader: a user-written init there comes before them, a giv init

@@ -1247,6 +1247,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
             }
             arg0->unk60 = stick * ((D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.thrust) ? 5.0f : 3.0f);
         } else {
+            // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
             // Dead (k is reassigned before use): keeps sx live out of the first block for sched1, and
             // jump2 deletes the empty branch, leaving only the volatile sx load.
             if (sx < 0.0f) {
@@ -1578,6 +1579,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         *(AtStMtx *)&ps->posX = *(AtStMtx *)pl;
         {
             f32 d = *dt;
+            // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
             /* Dead clamp (gcc deletes it), needed to match: d crosses its block boundary, so it is loaded first
                into its own FPR and stored to 0x14 before the 1.0f store. */
             {
@@ -1716,6 +1718,7 @@ void npcInitFromTemplate(struct AtStOwner *arg0) {
 }
 
 void spawnScaledBootVec4Effect(s32 arg0, f32 arg1) {
+    // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
     /* Dead clamp (gcc deletes it), needed to match: arg1 crosses the block (mtc1 a1 at entry instead of sw a1), and
        the double compare holds $f0-$f3 at allocation, which puts arg1 in $f4. */
     {

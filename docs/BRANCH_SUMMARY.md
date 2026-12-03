@@ -709,9 +709,12 @@ in asm here that the fork has in C.
 **Still open:** optionally rebase the SpSchedFlags declaration to a struct at `0x8011A898` (users in 1A410, 02420,
 24570, 08510); that makes `buildAndRegisterDefaultMaterial` match. Proposal in the `08510` report.
 
-**Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked), and whether the dead-code
-shapes flagged above (compound and `== K` no-op branches, dead counters, dead clamps, the `deadSum` store) count as
-the approved no-op-branch and dead-store classes.
+**Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked), the `(s32)self == 2`
+no-op branch in `spawnChildNpcWithTransform` (3F160) and the `deadSum` store in `mainGameLoop` (3EBA0). Both of those
+are committed as matches.
+
+**Decided 2026-12-03:** the dead counters (7B470), the dead clamps (0CFB20) and the compound no-op branch (0EDD50) are
+approved, each with a `TODO(revisit)` comment to look for the original source shape later.
 
 Gate after the wave (2026-12-03): `tools/modern-asn64.py` now inserts the mulmul `nop` when it moves a delay-slot
 `mul.s`/`mul.d` out in front of a branch right after another cop1 multiply (new test; 13 tests pass). The four 11B970
