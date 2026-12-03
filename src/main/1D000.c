@@ -642,10 +642,6 @@ extern u32 D_main_bss_8011A838;
 extern f32 D_main_bss_8011A840;
 extern u32 D_main_bss_8011A844;
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", transformVec3ToNpcLocalWithScale);
-
-#if 0
-// NON_MATCHING: score 18 - OBJECT MATCH with a modern-asn64 fix (mulmul nop when a delay-slot mul.s is moved out after a mul.s, 2 sites); to enable, also delete INCLUDE_RODATA D_main_80000984 and add __asm__(".section .rodata\n.word 0x3A20496C\n.word 0x6C656761\n.section .text"); at the end
 u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale, f32 *outZ) {
 #define cam ((NpcViewParams *)arg0)
     f32 v[3];
@@ -749,7 +745,6 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
     }
 }
 #undef cam
-#endif
 
 f32 floatModulo(f32 arg0, f32 arg1) {
     f32 temp_fv0;
@@ -758,4 +753,5 @@ f32 floatModulo(f32 arg0, f32 arg1) {
     return (temp_fv0 - (s32) temp_fv0) * arg1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/1D000", D_main_80000984);
+/* garbage words in the rodata alignment padding after the last literal */
+__asm__(".section .rodata\n.word 0x3A20496C\n.word 0x6C656761\n.section .text");

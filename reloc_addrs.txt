@@ -770,3 +770,7 @@ rom:0x114590 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
 rom:0x114594 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
 rom:0x118188 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08
 rom:0x118198 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08
+rom:0x11C708 reloc:MIPS_HI16 symbol:D_menu_overlay_800CF180 addend:+0x10
+rom:0x11C710 reloc:MIPS_LO16 symbol:D_menu_overlay_800CF180 addend:+0x10
+rom:0x11E6D4 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x20
+rom:0x11E6D8 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x20

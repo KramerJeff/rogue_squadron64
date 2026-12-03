@@ -706,17 +706,16 @@ in asm here that the fork has in C.
 
 25 functions matched.
 
-**Not yet done (next gate, on a quiet tree):**
-- Append the 11B970 relocs (`D_menu_overlay_800CF180 +0x10` at rom 0x11C708/0x11C710, `gGameSettings +0x20` at
-  0x11E6D4/0x11E6D8), re-split, and re-measure the `menuControllerInput` draft.
-- Fix `tools/modern-asn64.py`: when it moves a delay-slot `mul.s`/`mul.d` out in front of a branch right after another
-  `mul`, it must insert the mulmul `nop` (the linked ROM has no adjacent `mul.s` pairs). Patch and test case are in
-  the `1D000` report, "Depth pass 2". Then run `test_modern_asn64.py` and enable the `1D000` draft.
-- Optional: rebase the SpSchedFlags declaration to a struct at `0x8011A898` (users in 1A410, 02420, 24570, 08510);
-  that makes `buildAndRegisterDefaultMaterial` match. Proposal in the `08510` report.
-- The full build and hash were last run at the wave 14 gate; every file in this wave was checked with `check_func.py`
-  (`OBJECT MATCH`) before its commit.
+**Still open:** optionally rebase the SpSchedFlags declaration to a struct at `0x8011A898` (users in 1A410, 02420,
+24570, 08510); that makes `buildAndRegisterDefaultMaterial` match. Proposal in the `08510` report.
 
 **Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked), and whether the dead-code
 shapes flagged above (compound and `== K` no-op branches, dead counters, dead clamps, the `deadSum` store) count as
 the approved no-op-branch and dead-store classes.
+
+Gate after the wave (2026-12-03): `tools/modern-asn64.py` now inserts the mulmul `nop` when it moves a delay-slot
+`mul.s`/`mul.d` out in front of a branch right after another cop1 multiply (new test; 13 tests pass). The four 11B970
+relocs are in `reloc_addrs.txt`; re-split, clean build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs
+snapshotted. `transformVec3ToNpcLocalWithScale` (main/1D000) is enabled and the hash still matches; `check_all.sh`
+159 files, 0 failing. The `menuControllerInput` draft re-measures at 127 (was 131). Wave 15 total: 26 functions
+matched.

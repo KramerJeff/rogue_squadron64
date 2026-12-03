@@ -520,7 +520,7 @@ struct UnkCraftPreviewEffect {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", menuControllerInput);
 
 #if 0
-// NON_MATCHING: score 131 - reload spill-reg rotation (t1..t4) differs from 0xa24 on, plus 3 small orders (CC974 base, CC89C/CF150 lui, CF090 vs preview load); to enable delete INCLUDE_RODATA 6644..684C (keep 6850/6854) and add the D_CF190/D_80130B60 reloc fixes
+// NON_MATCHING: score 127 (after the wave 15 gate relocs) - reload spill-reg rotation (t1..t4) differs from 0xa24 on, plus 3 small orders (CC974 base, CC89C/CF150 lui, CF090 vs preview load); to enable delete INCLUDE_RODATA 6644..684C (keep 6850/6854); the CF180+0x10 and gGameSettings+0x20 relocs are in
 struct UnkTieSwapObj;
 
 struct MciLink {
