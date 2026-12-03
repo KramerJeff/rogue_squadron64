@@ -737,13 +737,12 @@ s32 clearStructPair2C30(struct meshdef1 *arg0) {
     return 1;
 }
 
-extern u8 D_main_bss_8011A89A;
 void waitForPostSwapAck(void);
 void clearFrameReadyFlag(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
-    D_main_bss_8011A89A = 1;
+    D_main_bss_8011A89A.unk0 = 1;
     clearFrameReadyFlag();
     return 1;
 }
@@ -983,7 +982,7 @@ void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -993,12 +992,12 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89B.dpNotify != 0) {
+    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89B.dpNotify = 0;
+        D_main_bss_8011A89A.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     bufferArbiterProducerMark();
     cnt = &D_main_bss_80128E98.count;
     do {
@@ -1077,7 +1076,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE; // stays out of the beqz delay slot; two locals so each has one known value
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A89B.gfxSent;
+    flagE = &D_main_bss_8011A89A.sched.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -1087,7 +1086,7 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A89B.dpNotify;
+    flag = &D_main_bss_8011A89A.sched.dpNotify;
     pending = *flag;
     if (D_main_bss_801163C8[D_main_bss_8011A899] != NULL) {
         slot = bufferArbiterAllocSlot(1);
@@ -1101,8 +1100,8 @@ s32 submitGfxFrame(void) {
             gspTask.ucode = (u64 *)D_main_800377C0;
             gspTask.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A89B.gfxSent = 1;
-            D_main_bss_8011A89B.dpNotify = 1;
+            D_main_bss_8011A89A.sched.gfxSent = 1;
+            D_main_bss_8011A89A.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -1117,7 +1116,7 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A89B.gfxSent = 0;
+        D_main_bss_8011A89A.sched.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
@@ -3937,10 +3936,6 @@ extern u8 D_main_bss_8011A868;
 extern Gfx *D_main_bss_8011A8C4;
 extern u8 D_main_bss_801142C2;
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", buildAndRegisterDefaultMaterial);
-
-#if 0
-// NON_MATCHING: score 25 - fork order; only the volatile dpDone/871 stores differ: a volatile store at offset 0 of a symbol gets a forced lui/addiu address. Instructions match (scratch test) with 871 via setU8S and dpDone as a nonzero-offset field of a struct at 8011A898 (see report)
 // In_struct stores (gcc 2.7.2 MEM_IN_STRUCT), each at its own constant address.
 static inline void setU8S(u8 *p, u8 v) {
     ((struct { u8 v; } *)p)->v = v;
@@ -3950,12 +3945,6 @@ static inline void setS32S(s32 *p, s32 v) {
 }
 static inline void setF32S(f32 *p, f32 v) {
     ((struct { f32 v; } *)p)->v = v;
-}
-static inline void setU8V(u8 *p, u8 v) {
-    *(volatile u8 *)p = v;
-}
-static inline void setDpDone(u8 v) {
-    D_main_bss_8011A89B.dpDone = v;
 }
 
 u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6,
@@ -4032,8 +4021,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     k71 = flags >> 9;
     k71 ^= 1;
     k71 &= 1;
-    D_main_bss_8011A89B.dpNotify = 0;
-    r89 = D_main_bss_8011A89B.dpNotify;
+    D_main_bss_8011A89A.sched.dpNotify = 0;
+    r89 = D_main_bss_8011A89A.sched.dpNotify;
     D_main_bss_801142C4 = NULL;
     setU8S(&D_main_bss_8011A454, 1);
     setU8S(&D_main_bss_8011A870, 1);
@@ -4041,10 +4030,10 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     setU8S(&D_main_bss_8011A873, 0xFF);
     setU8S(&D_main_bss_8011A874, 0xFF);
     setU8S(&D_main_bss_8011A875, 0xFF);
-    setU8V(&D_main_bss_8011A871, k71);
+    setU8S(&D_main_bss_8011A871, k71);
     setS32S(&D_main_bss_8011A858, 0x40);
-    D_main_bss_8011A89B.dpDone = r89;
-    D_main_bss_8011A89B.gfxSent = 0;
+    D_main_bss_8011A89A.sched.dpDone = r89;
+    D_main_bss_8011A89A.sched.gfxSent = 0;
     setU8S(&D_main_bss_8011A86C, 0);
     setU8S(&D_main_bss_8011A86D, 0);
     setU8S(&D_main_bss_8011A86E, 0);
@@ -4056,8 +4045,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
     setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
-    D_main_bss_8011A89B.rspBusy = D_main_bss_8011A89B.gfxSent;
-    D_main_bss_8011A89B.yieldState = 0;
+    D_main_bss_8011A89A.sched.rspBusy = D_main_bss_8011A89A.sched.gfxSent;
+    D_main_bss_8011A89A.sched.yieldState = 0;
     u = 0;
     if (D_main_bss_8011A8B8 != 0) {
         do {
@@ -4100,10 +4089,9 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A8F0.v = -1;
     D_main_bss_8011A900 = -1;
     D_main_bss_8011A904 = 0;
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     return 1;
 }
-#endif
 
 void clearPendingViChanges(void);
 void clearPostSwapPendingFlags(void);
@@ -4117,7 +4105,7 @@ extern OSId D_main_bss_8010E008;
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
 // advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A89B.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -4126,12 +4114,12 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89B.dpNotify != 0) {
+    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89B.dpNotify = 0;
+        D_main_bss_8011A89A.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A = 0;
+    D_main_bss_8011A89A.unk0 = 0;
     bufferArbiterProducerMark();
     do {
         waitOnVideoQueue();

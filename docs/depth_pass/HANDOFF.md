@@ -228,6 +228,13 @@ commit only that file and its report, and run the full build, the ROM hash compa
   or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
 - A draft that got worse (higher score than before, or no longer compiles when switched on) should be reverted to
   the committed version. `git diff` on the file shows it; workers are told never to leave one worse.
+- When a worker proposes a struct redeclaration (a global becoming a field of a struct that starts earlier), choose
+  the start that changes the fewest other accesses. In gcc 2.7.2 a field at a nonzero offset is not codegen-neutral:
+  a read-modify-write of it (`s.x ^= 1`) keeps the address in a register, and in_struct changes reloads. Test the
+  rename by a clean build and a ROM byte compare (`cmp -l build/tyler.z64 rogue_squadron.z64`, then `nm -n` on
+  the elf to find the function): check_func reports every renamed relocation as a diff until the refs are
+  re-snapshotted, so it cannot tell a pure rename from a real change. Example: SpSchedFlags at 0x8011A89A, not
+  0x8011A898 (08510 report, "Orchestrator follow-up").
 
 ## What is known not to work
 

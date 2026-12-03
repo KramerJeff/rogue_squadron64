@@ -176,16 +176,16 @@ void spTaskSchedulerThread(void) {
     D_main_bss_80128D3C = NULL;
     D_main_bss_80128D44 = 0;
     D_main_bss_80128D40 = NULL;
-    D_main_bss_8011A89B.audioActive = 0;
+    D_main_bss_8011A89A.sched.audioActive = 0;
     D_main_bss_80128D34 = -1;
     while (1) {
         osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
         switch (msg->type) {
             case 1:
-                if (D_main_bss_8011A89B.rspBusy == 0 && D_main_bss_8011A89B.audioActive == 0) {
+                if (D_main_bss_8011A89A.sched.rspBusy == 0 && D_main_bss_8011A89A.sched.audioActive == 0) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D38 = msg->task;
-                    D_main_bss_8011A89B.rspBusy = 1;
+                    D_main_bss_8011A89A.sched.rspBusy = 1;
                     D_main_bss_80128C78 = getTimeLow32();
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
@@ -195,14 +195,14 @@ void spTaskSchedulerThread(void) {
                 }
                 break;
             case 2:
-                if (D_main_bss_8011A89B.audioActive == 0) {
-                    D_main_bss_8011A89B.audioActive = 1;
-                    if (D_main_bss_8011A89B.rspBusy != 0) {
+                if (D_main_bss_8011A89A.sched.audioActive == 0) {
+                    D_main_bss_8011A89A.sched.audioActive = 1;
+                    if (D_main_bss_8011A89A.sched.rspBusy != 0) {
                         osSpTaskYield();
                         D_main_bss_80128D40 = msg->task;
                     } else {
-                        D_main_bss_8011A89B.yieldState = 2;
-                        D_main_bss_8011A89B.rspBusy = 1;
+                        D_main_bss_8011A89A.sched.yieldState = 2;
+                        D_main_bss_8011A89A.sched.rspBusy = 1;
                         osSpTaskLoad(msg->task);
                         osSpTaskStartGo(msg->task);
                     }
@@ -217,34 +217,34 @@ void spTaskSchedulerThread(void) {
                     osSpTaskStartGo(D_main_bss_80128D40);
                     D_main_bss_80128D40 = NULL;
                     if (r == 0) {
-                        D_main_bss_8011A89B.yieldState = 0;
+                        D_main_bss_8011A89A.sched.yieldState = 0;
                     } else {
-                        D_main_bss_8011A89B.yieldState = 1;
+                        D_main_bss_8011A89A.sched.yieldState = 1;
                     }
                     break;
                 }
-                if (D_main_bss_8011A89B.yieldState == 1) {
-                    D_main_bss_8011A89B.audioActive = 0;
+                if (D_main_bss_8011A89A.sched.yieldState == 1) {
+                    D_main_bss_8011A89A.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 1);
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_8011A89B.yieldState = 0;
+                    D_main_bss_8011A89A.sched.yieldState = 0;
                     break;
                 }
-                if (D_main_bss_8011A89B.yieldState == 0) {
+                if (D_main_bss_8011A89A.sched.yieldState == 0) {
                     if (D_main_bss_80128D44 != 0) {
                         D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
                         D_main_bss_80128D44 = 0;
                         osSendMesg(&D_main_bss_8011A818, NULL, 0);
                     }
-                    if (D_main_bss_8011A89B.audioActive != 0) {
-                        D_main_bss_8011A89B.audioActive = 0;
+                    if (D_main_bss_8011A89A.sched.audioActive != 0) {
+                        D_main_bss_8011A89A.sched.audioActive = 0;
                         osSendMesg(&D_main_bss_8011A800, NULL, 0);
                     }
                 } else {
-                    D_main_bss_8011A89B.audioActive = 0;
+                    D_main_bss_8011A89A.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 0);
-                    D_main_bss_8011A89B.yieldState = 0;
+                    D_main_bss_8011A89A.sched.yieldState = 0;
                 }
                 if (D_main_bss_80128D3C != NULL) {
                     D_main_bss_80128D38 = D_main_bss_80128D3C;
@@ -255,7 +255,7 @@ void spTaskSchedulerThread(void) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D30 = osGetTime();
                 } else {
-                    D_main_bss_8011A89B.rspBusy = 0;
+                    D_main_bss_8011A89A.sched.rspBusy = 0;
                 }
                 break;
         }
@@ -814,8 +814,8 @@ void postSwapRdpReset(void) {
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);
             msg = &D_main_80128CE0;
-            D_main_bss_8011A89B.gfxSent = 1;
-            D_main_bss_8011A89B.dpNotify = 1;
+            D_main_bss_8011A89A.sched.gfxSent = 1;
+            D_main_bss_8011A89A.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80128CE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -857,10 +857,10 @@ void dpInterruptHandlerThread(void) {
         osRecvMesg(&D_main_bss_8011A408, NULL, 1);
         D_main_bss_80128D34 = (u32)osGetTime() - D_main_bss_80128D30;
         D_main_bss_80128EDC = getTimeSinceLastFrame();
-        if (D_main_bss_8011A89B.dpNotify != 0) {
+        if (D_main_bss_8011A89A.sched.dpNotify != 0) {
             osSendMesg(&D_main_8011A7E8, NULL, 0);
         }
-        D_main_bss_8011A89B.dpDone = 0;
+        D_main_bss_8011A89A.sched.dpDone = 0;
     }
 }
 

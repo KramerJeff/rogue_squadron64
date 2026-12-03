@@ -5,7 +5,6 @@
 #include "main/1A410.h"
 #include "main/bss_801128E0.h"
 
-extern u8 D_main_bss_8011A89A;
 extern u8 *D_main_bss_8010FCB0;
 
 OSMesgQueue D_main_8010FEE0;
@@ -36,7 +35,7 @@ void ensureHeapInitialized(void) {
     struct heapBlockHeader *base;
     struct D_main_bss_8010FF08_type region;
 
-    if (D_main_bss_8010FEFC == NULL && D_main_bss_8011A89A == 0 && !(*(u32 *)(D_main_bss_8010FCB0 + 0x44) & 0x80)) {
+    if (D_main_bss_8010FEFC == NULL && D_main_bss_8011A89A.unk0 == 0 && !(*(u32 *)(D_main_bss_8010FCB0 + 0x44) & 0x80)) {
         base = (struct heapBlockHeader *)acquireFreeBufferSlot();
         if (*(u32 *)(D_main_bss_8010FCB0 + 0x44) & 0x200) {
             buildHeapFreeList(&D_main_bss_8010FEFC, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);

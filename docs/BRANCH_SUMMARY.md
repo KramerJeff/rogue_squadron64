@@ -719,3 +719,11 @@ relocs are in `reloc_addrs.txt`; re-split, clean build, ROM hash `ed42eed1ee2db6
 snapshotted. `transformVec3ToNpcLocalWithScale` (main/1D000) is enabled and the hash still matches; `check_all.sh`
 159 files, 0 failing. The `menuControllerInput` draft re-measures at 127 (was 131). Wave 15 total: 26 functions
 matched.
+
+SpSchedFlags rebase (2026-12-03, after the gate): the scheduler flags are now the `sched` field of `SpSchedState` at
+0x8011A89A (one leading byte), so the volatile dpDone store is at a nonzero offset and gets gcc 2.7.2's direct
+`sb %lo(sym+1)`. `buildAndRegisterDefaultMaterial` (main/08510) matches. Users in 02420, 08510 and 1A410 renamed; the
+`8011A89B+n` relocs moved to `8011A89A+(n+1)`. Re-split, clean build, ROM hash
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0 failing. Wave 15 total: 27
+functions matched. (A struct at 0x8011A898, as first proposed, broke submitGfxFrame and heapWalker; see the 08510
+report.)
