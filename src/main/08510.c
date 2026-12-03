@@ -3076,7 +3076,218 @@ void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16
 
 INCLUDE_ASM("asm/nonmatchings/main/08510", drawSubtitleText);
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", setupCameraMatrices);
+// Camera block passed by 4D900, 6E500 and 1381D0; traverseSceneGraphRecursive takes it as its render ctx.
+struct CameraSetup {
+    struct SceneGraphNode *scene; /* 0x00 */
+    struct SceneLight *lights;    /* 0x04 */
+    struct SubtitleNode *late;    /* 0x08 */
+    struct SubtitleNode *early;   /* 0x0C */
+    s32 width;                    /* 0x10 */
+    s32 height;                   /* 0x14 */
+    s32 centerX;                  /* 0x18 */
+    s32 centerY;                  /* 0x1C */
+    f32 fov;                      /* 0x20 */
+    f32 nearPlane;                /* 0x24 */
+    f32 farPlane;                 /* 0x28 */
+    f32 mtx[4][3];                /* 0x2C */
+};
+struct SubtitleNode {
+    struct SubtitleNode *next;
+};
+// Integer and fraction halves of an N64 Mtx.
+struct MtxHalves {
+    s16 i[16];
+    u16 f[16];
+};
+
+extern s32 D_main_bss_8011A844;
+extern f32 D_main_bss_8011A840;
+extern f32 D_main_bss_8011A4C8;
+extern f32 D_main_bss_8011A878;
+extern f32 D_main_bss_8011A87C;
+extern u8 D_main_bss_8011A864;
+extern u8 D_main_bss_8011A870;
+extern u8 D_main_bss_8011A871;
+extern u8 D_main_bss_8011A872;
+extern u8 D_main_bss_8011A873;
+extern u8 D_main_bss_8011A874;
+extern u8 D_main_bss_8011A875;
+extern f32 D_main_bss_801142D0[4][3];
+void guPerspective(Mtx *, u16 *, f32, f32, f32, f32, f32);
+void guScale(Mtx *, f32, f32, f32);
+void guMtxCatL(Mtx *, Mtx *, Mtx *);
+void drawSubtitleText(struct SubtitleNode *, struct CameraSetup *);
+
+// More in_struct views of the frame globals (see frameStateU8 above): in setupCameraMatrices the fog distance,
+// fog colour, 864 flag, 870 word and the second scissor's bounds are read after the Gfx stores before them, as
+// struct fields would be. The first scissor's 83C is a plain read: an inline call is pre-expanded at the start
+// of the statement, which would load it before the 838 conversion.
+static inline u32 frameStateU32(u32 *p) {
+    return ((struct { u32 v; } *)p)->v;
+}
+static inline u16 frameStateU16(u16 *p) {
+    return ((struct { u16 v; } *)p)->v;
+}
+static inline f32 frameStateF32(f32 *p) {
+    return ((struct { f32 v; } *)p)->v;
+}
+
+s32 setupCameraMatrices(struct CameraSetup *cam) {
+    Mtx flip;
+    u16 vp[8];
+    u16 perspNorm;
+    f32 fogNear;
+    f32 fogFar;
+    f32 scale;
+    f32 t;
+    f32 range;
+    Gfx *g;
+    struct SubtitleNode *n;
+
+    guPerspective((Mtx *)D_main_bss_8011DC5C, &perspNorm, cam->fov,
+                  ((f32)cam->width / (f32)cam->height) * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) *
+                      D_main_bss_8011A840,
+                  cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
+    guScale(&flip, 1.0f, 1.0f, -1.0f);
+    guMtxCatL(&flip, (Mtx *)D_main_bss_8011DC5C, (Mtx *)D_main_bss_8011DC5C);
+    D_main_bss_8011A7D4 = (f32)((((struct MtxHalves *)D_main_bss_8011DC5C)->i[10] << 16) |
+                                ((struct MtxHalves *)D_main_bss_8011DC5C)->f[10]) / 65536.0f;
+    D_main_bss_801163C0 = (f32)((((struct MtxHalves *)D_main_bss_8011DC5C)->i[14] << 16) |
+                                ((struct MtxHalves *)D_main_bss_8011DC5C)->f[14]) / 65536.0f;
+    D_main_bss_8011A8CC = cam->nearPlane;
+    D_main_bss_8011A4C8 = cam->farPlane;
+    D_main_bss_8011A90A = cam->centerX - cam->width / 2;
+    D_main_bss_8011A90C = cam->centerY - cam->height / 2;
+    D_main_bss_8011A90E = cam->centerX + cam->width / 2 - 1;
+    D_main_bss_8011A910 = cam->centerY + cam->height / 2 - 1;
+    D_main_bss_8011A470[D_main_bss_80117C00].v = D_main_bss_80128C6C;
+    // Viewport (vscale, vtrans) written straight into the display list after a 0x03800000 movemem header.
+    vp[0] = (cam->width * 4) >> 1;
+    vp[1] = (cam->height * 4) >> 1;
+    vp[2] = 0x1FF;
+    vp[3] = 0;
+    vp[4] = cam->centerX * 4;
+    vp[5] = cam->centerY * 4;
+    vp[6] = 0x1FF;
+    vp[7] = 0;
+    D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+    D_main_bss_80116404[D_main_bss_80128C6C].v = 0;
+    D_main_bss_80116408[D_main_bss_80128C6C++].v = 0;
+    gDPPipeSync(D_main_bss_8011DC58++);
+    gDPLoadSync(D_main_bss_8011DC58++);
+    gDPTileSync(D_main_bss_8011DC58++);
+    gSPMatrix(D_main_bss_8011DC58++, D_main_bss_8011DC5C, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+    D_main_bss_8011DC5C += 8;
+    gSPPerspNormalize(D_main_bss_8011DC58++, perspNorm);
+    g = D_main_bss_8011DC58;
+    g[0].words.w0 = 0x03800000;
+    g[0].words.w1 = 0;
+    g[1].words.w0 = (vp[0] << 16) | vp[1];
+    g[1].words.w1 = (vp[2] << 16) | vp[3];
+    g[2].words.w0 = (vp[4] << 16) | vp[5];
+    g[2].words.w1 = (vp[6] << 16) | vp[7];
+    D_main_bss_8011DC58 = g + 3;
+
+    if (frameStateF32(&D_main_bss_8011A878) <= D_main_bss_8011A8CC) {
+        scale = D_main_bss_8011A8CC * 256.0f;
+    } else {
+        scale = frameStateF32(&D_main_bss_8011A878) * 256.0f;
+    }
+    t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
+    if (t < -1.0f) {
+        fogNear = 0.0f;
+    } else {
+        fogNear = (t + 1.0f) / 2.0f;
+    }
+    if (D_main_bss_8011A87C <= D_main_bss_8011A8CC) {
+        scale = D_main_bss_8011A8CC * 256.0f;
+    } else {
+        scale = D_main_bss_8011A87C * 256.0f;
+    }
+    t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
+    if (t < -1.0f) {
+        fogFar = 0.0f;
+    } else {
+        fogFar = (t + 1.0f) / 2.0f;
+    }
+    if (fogFar <= fogNear) {
+        fogNear = fogFar - 0.0001;
+    }
+    range = fogFar - fogNear;
+    gMoveWd(D_main_bss_8011DC58++, 8, 0, (s32)((0.5f / range) * 65536.0f));
+    gMoveWd(D_main_bss_8011DC58++, 0xA, 0, (s32)(((0.5f - fogNear) / range) * 65536.0f));
+    gDPSetFogColor(D_main_bss_8011DC58++, frameStateU8(&D_main_bss_8011A873), frameStateU8(&D_main_bss_8011A874),
+                   frameStateU8(&D_main_bss_8011A875), 0xFF);
+    if (frameStateU8(&D_main_bss_8011A864)) {
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+    }
+    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE, 0, 0, frameStateU32(&D_main_bss_8011A838), D_main_bss_8011A83C);
+    if (frameStateU8(&D_main_bss_8011A870) && (frameStateU32((u32 *)&D_main_bss_8011A870) & 0xFFFF00)) {
+        emitFrameRdpInitDl(D_main_bss_8011A872, D_main_bss_8011A871);
+    } else {
+        gDPSetDepthImage(D_main_bss_8011DC58++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
+        D_main_bss_8010E010[D_main_bss_8010DFD6++] = D_main_bss_8011DC58;
+        if (frameStateS16(&D_main_bss_8011A848) >= 0x18) {
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_32b, frameStateU32(&D_main_bss_8011A838), 0);
+        } else {
+            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, frameStateU32(&D_main_bss_8011A838), 0);
+        }
+    }
+    if (D_main_80037650) {
+        D_main_80037650 = 0;
+        emitColorFillRect();
+    }
+    DL_ENSURE_ROOM();
+    gDPPipeSync(D_main_bss_8011DC58++);
+    DL_ENSURE_ROOM();
+    if (D_main_bss_8011A864) {
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+    }
+    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE,
+                  (s16)D_main_bss_8011A90A < 0 ? 0 : D_main_bss_8011A90A,
+                  (s16)D_main_bss_8011A90C < 0 ? 0 : D_main_bss_8011A90C,
+                  frameStateU16(&D_main_bss_8011A90E) < frameStateU32(&D_main_bss_8011A838) ? frameStateU16(&D_main_bss_8011A90E) : frameStateU32(&D_main_bss_8011A838) - 1,
+                  frameStateU16(&D_main_bss_8011A910) < frameStateU32(&D_main_bss_8011A83C) ? frameStateU16(&D_main_bss_8011A910) : frameStateU32(&D_main_bss_8011A83C) - 1);
+    gSPEndDisplayList(D_main_bss_8011DC58++);
+    if (cam->scene != NULL) {
+        s32 pad[4]; // unused: the target frame has 16 bytes of locals allocated after perspNorm
+        mat3x3InverseInto(D_main_bss_801142D0, cam->mtx);
+        if (!traverseSceneGraphRecursive(cam->scene, cam->mtx, NULL, (struct SceneRenderCtx *)cam)) {
+            return 0;
+        }
+    }
+    D_main_bss_8011A472[D_main_bss_80117C00].v = D_main_bss_80128C6C;
+    n = cam->early;
+    if (n != NULL) {
+        D_main_bss_8011A478[D_main_bss_80117C00].v = D_main_bss_8011A460;
+        do {
+            drawSubtitleText(n, cam);
+            n = n->next;
+        } while (n != NULL);
+        D_main_bss_8011A47A[D_main_bss_80117C00].v = D_main_bss_8011A460;
+    } else {
+        D_main_bss_8011A478[D_main_bss_80117C00].v = 0;
+        D_main_bss_8011A47A[D_main_bss_80117C00].v = 0;
+    }
+    n = cam->late;
+    if (n != NULL) {
+        D_main_bss_8011A474[D_main_bss_80117C00].v = D_main_bss_8011A460;
+        do {
+            drawSubtitleText(n, cam);
+            n = n->next;
+        } while (n != NULL);
+        D_main_bss_8011A476[D_main_bss_80117C00].v = D_main_bss_8011A460;
+    } else {
+        D_main_bss_8011A474[D_main_bss_80117C00].v = 0;
+        D_main_bss_8011A476[D_main_bss_80117C00].v = 0;
+    }
+    D_main_bss_80117C00++;
+    if (++((struct { s32 v; } *)&D_main_bss_8011A894)->v == 0) {
+        ((struct { s32 v; } *)&D_main_bss_8011A894)->v = 1;
+    }
+    return 1;
+}
 
 extern u8 D_main_bss_8011A86C;
 extern u8 D_main_bss_8011A86D;
