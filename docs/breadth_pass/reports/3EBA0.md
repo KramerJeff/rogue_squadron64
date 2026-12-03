@@ -115,3 +115,7 @@ all 9 (single set, folded). `struct MissionState *st = &gMissionState; f(st->med
 `struct MissionState *`, and `f(medals + 0xC)`: 3 (hoists `&gMissionState`, then `addiu a0,s1,12`). `if (cine != NULL)`:
 11. Consecutive-set forms (`p = &gMissionState; p += 0xC`, `p = &p[0xC]`, `(u8 *)&...activeUnlockFlags` plus
 `sizeof(u32)`, a `u32` variant, a function-level or block-local variable): all 2. No permuter run.
+
+## Wave 16 gate (orchestrator)
+
+`mainGameLoop` enabled and matching after the reloc_addrs override `gMissionState addend:+0xC` at rom 0x3EEFC/0x3EF00.

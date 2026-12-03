@@ -27,10 +27,6 @@
 // Interim BSS externs
 extern u8 D_main_bss_80137CE0;
 
-INCLUDE_ASM("asm/nonmatchings/main/3EBA0", mainGameLoop);
-
-#if 0
-// NON_MATCHING: score 2 - code identical, only the relocation of the hoisted medals address differs: ours is gMissionState+0xC, the target .s names it D_main_bss_80130B1C (needs a reloc_addrs override at rom 0x3EEFC/0x3EF00, see report)
 void mainGameLoop(s32 *arg0) {
     u8 i;
     u8 prevMaxLevel;
@@ -227,6 +223,5 @@ void mainGameLoop(s32 *arg0) {
     nextOuter:;
     }
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/3EBA0", fake_func_8003E55C);
