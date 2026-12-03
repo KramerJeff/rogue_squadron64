@@ -126,21 +126,18 @@ extern u32 D_main_bss_8013889C;
 void dispatchOverlaySetupByParentAssetName(s32, struct AnimTexState *, u16);
 void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
 
-INCLUDE_ASM("asm/nonmatchings/main/544B0", dispatchOverlaySetupByParentAssetName);
-
-#if 0
-// NON_MATCHING: score 2 - registers now right (i s2, short walker s1); only `move s2,zero` sits before the wnd_a if instead of in the loop preheader. The do-while(0) weights the walker sh (8 refs) above i once i=0 is set before the if (live 51 insns); with i=0 in the preheader (live 37) i still wins (see report)
 void *findModelChildNodeByName(void *, char *);
 void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 extern u16 D_main_bss_80137C70;
 
 void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self, u16 unused) {
-    s32 i;
-    char **namep = (char **)model;
-    char *name = *namep;
-    s16 type;
     char buf[16];
+    s16 type;
+    s32 i;
+    char *name;
+    struct OverlayMeshModel **n;
 
+    name = *(char **)model;
     if (rs_strcmp((u8 *)name, (u8 *)"awing") != 0) {
         if (rs_strcmp((u8 *)name, (u8 *)"vwing") != 0) {
             if (rs_strcmp((u8 *)name, (u8 *)"xwing") != 0) {
@@ -183,25 +180,29 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
         return;
     }
     self->unk04 = (f32 *)model;
-    self->unk08 = findModelChildNodeByName((void *)model, "wnd_a");
-    i = 0;
-    if (self->unk08 != NULL) {
-        (*self->unk08)->flags &= ~8;
+    n = findModelChildNodeByName((void *)model, "wnd_a");
+    self->unk08 = n;
+    if (n != NULL) {
+        (*n)->flags &= ~8;
         setMaterialFlagByIdInMeshTree(*self->unk08, 0xFFFF, D_main_bss_80137C70);
     }
     self->unk0C = NULL;
     self->unk10 = NULL;
-    do {
+    for (i = 0; i < 2; i++) {
         (&self->unk1C)[i] = rs_malloc(0x80, 0);
         sprintf(buf, "eng_%c", i + 'a');
-        (&self->unk14)[i] = findModelChildNodeByName((void *)model, buf);
-        if ((&self->unk14)[i] != NULL) {
-            (*(&self->unk14)[i])->flags &= ~8;
+        n = findModelChildNodeByName((void *)model, buf);
+        (&self->unk14)[i] = n;
+        /* the flag is cleared in each arm; one store after the if gives the loop counter and the
+           unk24 walker swapped saved registers (score 7) */
+        if (n != NULL) {
+            (*n)->flags &= ~8;
             zmemcpy((u8 *)(&self->unk1C)[i], (u8 *)(*(&self->unk14)[i])->positions, 0x80);
+            self->unk24[i] = 0;
+        } else {
+            self->unk24[i] = 0;
         }
-        do { self->unk24[i] = 0; } while (0);
-        i++;
-    } while (i < 2);
+    }
     switch (self->unk02) {
     case 0:
         self->unk2C = 3.0f;
@@ -232,13 +233,15 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
         self->unk30 = 4.5f;
         break;
     case 8:
-        self->unk0C = findModelChildNodeByName((void *)model, "crm_a");
-        if (self->unk0C != NULL) {
-            (*self->unk0C)->flags &= ~8;
+        n = findModelChildNodeByName((void *)model, "crm_a");
+        self->unk0C = n;
+        if (n != NULL) {
+            (*n)->flags &= ~8;
         }
-        self->unk10 = findModelChildNodeByName((void *)model, "crm_b");
-        if (self->unk10 != NULL) {
-            (*self->unk10)->flags &= ~8;
+        n = findModelChildNodeByName((void *)model, "crm_b");
+        self->unk10 = n;
+        if (n != NULL) {
+            (*n)->flags &= ~8;
         }
         /* fallthrough */
     case 7:
@@ -247,7 +250,6 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
         break;
     }
 }
-#endif
 
 
 void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 speed) {
