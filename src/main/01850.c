@@ -232,9 +232,12 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     return 0;
 }
 
-// The pre-NMI thread stack: 0x800 bytes ending at 0x8010DDA0, where the thread struct D_main_8010DDA0 starts. It has no
-// symbol yet (splat folds it into D_main_bss_8010D59C), see the 01850 report.
-extern u8 D_main_bss_8010D5A0[0x800];
+// D_main_bss_8010D59C (a u16 counter, main/08510) is followed by the pre-NMI thread stack: 0x800 bytes at +0x4, ending
+// at 0x8010DDA0 where the thread struct D_main_8010DDA0 starts.
+extern u16 D_main_bss_8010D59C;
+// integer address arithmetic: the stack has no symbol of its own (splat gives a bss address reached only through an
+// addend no label)
+#define PRE_NMI_STACK_TOP ((u8 *)&D_main_bss_8010D59C + 0x4 + 0x800)
 
 // End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so D_main_bss_8010D200
 // is loaded again here as in the target.
@@ -249,10 +252,6 @@ static inline u8 *mainBssEnd(void) {
     return start + size;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/01850", thread3_video_handle);
-
-#if 0
-// NON_MATCHING: score 2 - only the osCreateThread stack-top relocation differs: target names D_main_8010DDA0, the C uses D_main_bss_8010D5A0 + 0x800 (needs that symbol and two reloc_addrs lines, see the report)
 void thread3_video_handle(void *arg0) {
     s32 spill;
     u32 n;
@@ -263,7 +262,7 @@ void thread3_video_handle(void *arg0) {
     struct game_config *cfg;
 
     osCreateMesgQueue(&D_main_8010D580, &D_main_8010DFD0, 1);
-    osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, D_main_bss_8010D5A0 + sizeof(D_main_bss_8010D5A0), 0x7F);
+    osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, PRE_NMI_STACK_TOP, 0x7F);
     osStartThread(&D_main_8010DDA0);
     cfg = getGameConfig(0);
     D_main_bss_8010FCB0 = cfg;
@@ -309,7 +308,6 @@ void thread3_video_handle(void *arg0) {
     }
     while (1) {}
 }
-#endif
 
 s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb, struct game_config_0x1C *disp) {
     s32 spill;
@@ -361,10 +359,6 @@ static inline void clearBootBss(void) {
     func_entry_8000040C(D_main_bss_8010D200, D_238C2);
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/01850", rs_main);
-
-#if 0
-// NON_MATCHING: score 2 - only the 0x238C2 size relocation differs: the target has a literal lui/addiu (D_238C2 is ignored), the C references D_238C2 (un-ignore it, see the report)
 void rs_main(void) {
     clearBootBss();
     clearMainBss();
@@ -372,7 +366,6 @@ void rs_main(void) {
     osCreateThread(&gIdleThread, 0, (void (*)(void *))idle_thread_handle, NULL, D_main_bss_8010FED8, 10);
     osStartThread(&gIdleThread);
 }
-#endif
 
 void preNmiResetThread(void) {
     osCreateMesgQueue(&D_main_8010DFD8, &D_main_8010D598, 1);
