@@ -158,3 +158,46 @@ nested ternary, separate result variable (with and without else), bounds as para
 
 The `reloc_addrs.txt` line proposed by the first depth pass (`rom:0x131498`) is now in the repo; the remaining score
 is all the clamp.
+
+## Depth pass 3 (wave 16, 2026-12-03)
+
+No fork lead (the build-check fork has both as `INCLUDE_ASM`; its `runMenuModelViewerScreen` is a different function
+in 11B970). Both drafts unchanged at score 7; the source file is back to its state before the pass (`OBJECT MATCH`).
+
+### buildModelViewerTextPage - score 7, unchanged
+
+What the extra `move s0,zero` must be: it is filled into the `c == '\n'` `beq` delay slot from *before* the branch
+(reorg's `fill_simple_delay_slots`; the target thread starts with `beqz s1` and the fall-through thread with a jump,
+so it cannot come from either thread). At the hard-register level it is dead on every path (each later loop sets s0
+first, and the default case overwrites it with `andi s0,s5,0xff`), so in the original it was a pseudo that flow saw
+as live, set to 0 in the char loop's top block.
+- `i = 0;` after `c = *p++;` with one or more of the following loops written `for (; ...)`: 174-183 (the extra
+  live range costs a saved register; frame +8). Plain `i = 0;` there: flow deletes it (7).
+- Permuter (900 s, `-j 2`): best was a pointer copy `q = p;` after `c = *p++`, used for `stop == q` and
+  `stop = q - 2`. check_func: score 3, size 425 (count right), but it gives `move s0,s8` where the target has
+  `move s0,zero`, and the retry code then reads `s0` instead of `s8`. So the target's value is a zero-valued pseudo
+  that is live from the char-loop top into the line-finish code; no natural C for it found. Not kept.
+
+### runModelViewerLoop - score 7, unchanged
+
+Diagnosis of the clamp from RTL dumps (`-dj -ds -dL -dl`):
+- The target is the plain if/else layout *without* jump.c's "if (c) x = a; else x = b; -> x = b; if (c) x = a"
+  transform: `if (!(t > 1)) goto ELSE; r = 1.0; goto J; ELSE: r = t;`. Reorg fills the `bc1f` slot with `r = 1.0`
+  from the fall-through and then inverts the branch over the `j`, giving `bc1t J` / `mov.s f0,f6` / `mov.s f0,f20`.
+  Reload inherits the `1.0` reload register (f6) from the compare into the copy.
+- Every C form tried gets transformed. Conditions (gcc 2.8.1 jump.c): B (the else value) must be a REG, SUBREG or
+  constant (`const_double` counts), with no notes except a matching REG_EQUAL. Forms where `t` is the else value
+  (`(t > 1) ? 1 : t`, if/else with `r`, inline with `r`, early returns, `goto clamped`) give `r = t; if (...) r = 1`
+  (score 17, size 659; the first bound is already right in all of them). Reading the else value from memory
+  (`r = D_menu_overlay_800D0120[i].unk04`) blocks the jump1 transform but the jump pass after cse does it anyway (17).
+- The reverse orientation (`!(t > 1.0f) ? t : 1.0f`, `t <= 1.0f`, if/else) is transformed into
+  `r = 1.0; if (1 < t) skip; r = t`, which is the right branch shape, but the copy lands before the compare, so the
+  `1.0` and `r` share f0 (`li.s f0` + `c.lt.s f0`) and `bc1fl` replaces `bc1t`. It also changes loop.c's
+  decisions in the craft loop: `zero_extend(craft)` (regno 250) is hoisted into a saved register (`move s7,v1`) and the
+  frame grows by 8 (83-91). loop.c's rule here: savings 2 x life 2 x threshold against the loop's real-insn count;
+  113 insns with 11 earlier moves keeps it in the loop (as the target does), 111 insns or 10 moves hoists it.
+- Clamp forms tried this pass (about 40, scripted): nested ternaries with every spelling of both compares
+  (`<`, `!(>=)`, `>=`, `!(<)` x `>`, `1 <`, `!(>)`, `<=`, `!(1 <)`), if/else-if/else into `r`, inline helpers
+  (ternary, `r`, early return, early return in reverse orientation, bounds as parameters), `goto` chains,
+  `r = t; if ... ` (7, same as the base), the write-back if without else on `t` (83).
+
