@@ -28,6 +28,10 @@
 extern u8 D_main_bss_80137CE0;
 extern u8 D_main_bss_80130B1C[];
 
+INCLUDE_ASM("asm/nonmatchings/main/3EBA0", mainGameLoop);
+
+#if 0
+// NON_MATCHING: score 9 - matches only with a dead `deadSum += (s32)cine;` accumulator before dispatchCinematicFromMainLoop (owner rejected, 2026-12-03); without it cine is not kept and hoisted after the jump table address
 void mainGameLoop(s32 *arg0) {
     u8 i;
     u8 prevMaxLevel;
@@ -40,8 +44,6 @@ void mainGameLoop(s32 *arg0) {
     s32 m20;
     s32 m800;
     u8 *cine;
-    s32 deadSum = 0; // see the dispatchCinematicFromMainLoop call
-    s32 deadNext;
 
     D_main_bss_80138920 = *arg0;
     setProfilerBarGate(0);
@@ -179,10 +181,6 @@ void mainGameLoop(s32 *arg0) {
                     if ((gGameSettings.currentLevel == 0xF && prevMaxLevel < 0x10) || ms->anyExtraLevelsUnlocked != 0) {
                         loadOverlay(2);
                         cine = D_main_bss_80130B1C;
-                        // needed to match: a dead accumulator cycle (deleted later, no code) gives cine a second
-                        // use in this block, so cse keeps it and loop.c hoists it after the jump table address
-                        deadNext = deadSum + (s32)cine;
-                        deadSum = deadNext;
                         dispatchCinematicFromMainLoop(cine, 0);
                         loadOverlay(1);
                         menuOverlayInit(&gGameSettings, 8, 0);
@@ -225,5 +223,6 @@ void mainGameLoop(s32 *arg0) {
     nextOuter:;
     }
 }
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/3EBA0", fake_func_8003E55C);

@@ -456,9 +456,9 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - **Dead code that compiles to nothing** (owner decision, 2026-12-03). Approved when it reads like code a programmer
   could have left behind: unused counters (`7B470`), dead clamps into an unread variable (`0CFB20`), and identical-arms
   no-op branches with a real-looking test, compound ones included (`0EDD50`). Comment what it steers and put
-  `// TODO(revisit): owner-approved dead-code trick (2026-12-03); ...` above it. **Not approved yet**, same status as
-  deep `do { } while (0)`: a test with no meaning, chosen only for its register effect (`(s32)self == 2` in `3F160`),
-  and an accumulator nobody reads (`deadSum` in `3EBA0`). Use them only in drafts.
+  `// TODO(revisit): owner-approved dead-code trick (2026-12-03); ...` above it. **Rejected** (owner, 2026-12-03): a
+  test with no meaning, chosen only for its register effect (`(s32)self == 2` in `3F160`), and an accumulator nobody
+  reads (`deadSum` in `3EBA0`). Both functions went back to drafts; never commit a match that depends on either.
 - The default-case cross-jump in `tickAudioChannel` (a separate `done = 0` block that jump2 always merges) survived
   every C form tried; treat it as a dead end.
 - loop.c puts hoisted invariants at the end of the preheader: a user-written init there comes before them, a giv init
@@ -531,9 +531,9 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - The target hoists a user-visible address **after** loop.c's own invariants (after the jump-table address): a user
   init before the loop cannot do that. Set the value inside the loop, use it only in that block, and give it a second
   use that cse keeps. A single `acc += v` does not keep `v` alive (cse does not count a use in its own set); an
-  initialised two-variable cycle (`next = sum + v; sum = next;`) survives cse and loop and is deleted by flow, a dead
-  store with a comment (`mainGameLoop`, main/3EBA0: fork shape 35 -> 4, this 4 -> 0). Never leave the accumulator
-  uninitialised, as the fork does.
+  initialised two-variable cycle (`next = sum + v; sum = next;`) survives cse and loop and is deleted by flow
+  (`mainGameLoop`, main/3EBA0: fork shape 35 -> 4, this 4 -> 0). **The owner rejected this accumulator (2026-12-03)**:
+  it is not allowed in a committed match, and `mainGameLoop` is a draft (score 9 without it).
 - Target stores a spilled value and reloads it at once for a compare (`swc1 f0,X(sp); lwc1 f6,X(sp); c.eq.s f6`)
   where yours compares the register: at reload time the store and the use were in different blocks (reload
   inheritance stops at a CODE_LABEL). Compute the value in each arm of the if/else, not into a shared temporary
@@ -590,7 +590,8 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - In the identical-arms copy trick, the test adds references too: `> x` only to the variables in the arms, but
   `== K` also to the constant-K pseudo cse reuses for the compare, which can flip a near-tie in global allocation.
   A plain copy `a = arg2;` is merged by cse unless something keeps both alive (`spawnChildNpcWithTransform`,
-  main/3F160).
+  main/3F160). The owner rejected the `(s32)self == 2` test used there (2026-12-03): the test must read like real
+  code, so that function is a draft (score 54).
 - An address landing in the wrong register because local-alloc ties it to an `sll` result: look for a matched
   small function with the same body and call a `static inline` copy of it.
 - A fork `register asm` pin on a call result and on a value derived from it is often "one C variable, several

@@ -685,7 +685,7 @@ in asm here that the fork has in C.
 | `mission_overlay/0C7EB0.c` | `dealDamagetoDatItem` | `54191dd` |
 | `mission_overlay/0CC9A0.c` | `spawnAtAtFootstepDustBurst` | `b6a6b10` |
 | `mission_overlay/0EDD50.c` | `claimSongSlotForCurrentHandle` (compound no-op branch, flagged to the owner) | `13cfebd` |
-| `main/3EBA0.c` | `mainGameLoop` (`deadSum` dead store, flagged to the owner) | `649f318` |
+| `main/3EBA0.c` | `mainGameLoop` (`deadSum` dead store; owner rejected it, back to a draft, score 9) | `649f318` |
 | `main/68990.c` | `sampleTerrainAtNpcPosition` | `33d9b4d` |
 | `mission_overlay/0ADF80.c` | `updateCinematicCameraStateMachine` | `16e7731` |
 | `menu_overlay/11B970.c` | `updateMenuPerFrame`; **draft** giant `menuControllerInput` (131) | `677189b` |
@@ -695,7 +695,7 @@ in asm here that the fork has in C.
 | `mission_overlay/0ED2F0.c` | `tickCraftMountedAnimationEffect` (fork port) | `b2b93f8` |
 | `main/7B470.c` | `transformMeshVerticesForNpc` (draft 77; two dead counters kept, flagged) | `760fd60` |
 | `main/832A0.c` | `parseModelAnimType2Entry` (draft 99; 90-order statement sweep) | `20fa695` |
-| `main/3F160.c` | `spawnChildNpcWithTransform` (fork port; `== 2` no-op branch and an array-read global, flagged) | `5c171d1` |
+| `main/3F160.c` | `spawnChildNpcWithTransform` (fork port; `== 2` no-op branch rejected by the owner, back to a draft, score 54) | `5c171d1` |
 | `main/24D30.c` | `flushDebugTextOverlay` (fork port) | `489197c` |
 | `mission_overlay/0B64C0.c` | `playerAwingInit` (fork port); file all C | `a4f8c33` |
 | `mission_overlay/0CFB20.c` | `playerAtStUpdate`, `spawnScaledBootVec4Effect` (dead clamps, flagged); file all C | `2557eb3` |
@@ -709,9 +709,11 @@ in asm here that the fork has in C.
 **Still open:** optionally rebase the SpSchedFlags declaration to a struct at `0x8011A898` (users in 1A410, 02420,
 24570, 08510); that makes `buildAndRegisterDefaultMaterial` match. Proposal in the `08510` report.
 
-**Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked), the `(s32)self == 2`
-no-op branch in `spawnChildNpcWithTransform` (3F160) and the `deadSum` store in `mainGameLoop` (3EBA0). Both of those
-are committed as matches.
+**Owner decisions pending:** `allocateSynthVoice` (deep `do { } while (0)` weights, parked).
+
+**Rejected 2026-12-03:** the `(s32)self == 2` no-op branch in `spawnChildNpcWithTransform` (3F160) and the `deadSum`
+store in `mainGameLoop` (3EBA0). Both functions are drafts again, without the trick (scores 54 and 9); the wave 15
+total drops from 27 to 25 functions.
 
 **Decided 2026-12-03:** the dead counters (7B470), the dead clamps (0CFB20) and the compound no-op branch (0EDD50) are
 approved, each with a `TODO(revisit)` comment to look for the original source shape later.

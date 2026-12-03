@@ -458,6 +458,10 @@ static inline u16 nextSlotNpcTypeIdInline(u16 arg0) {
 
 extern u16 D_main_bss_8013959E[]; /* accessed as an array: in_struct, so the load stays after the stores */
 
+INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
+
+#if 0
+// NON_MATCHING: score 54 - matches only with a no-op `if ((s32)self == 2) a = arg2; else a = arg2;` (owner rejected, 2026-12-03); without it cse merges a into arg2 and the s0/s4/s5 assignment differs
 s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
     struct ChildNpcData *buf;
     s32 msg;
@@ -478,14 +482,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
     buf = (struct ChildNpcData *)self->unk04;
     switch (msg) {
     case 1: {
-        // no-op branch, identical arms (jump2 merges them): keeps a as its own copy of arg2 (s0, with arg2 in s5
-        // for the type 2 read below), and the == 2 test adds a reference to the constant 2 so that it gets s4.
-        // A plain `a = arg2;` is merged into arg2 by cse (score 54); a `>` test gives s4/s5 swapped (score 8).
-        if ((s32)self == 2) {
-            a = arg2;
-        } else {
-            a = arg2;
-        }
+        a = arg2;
         if (a->mtx != NULL) {
             zmemcpy((u8 *)buf, a->mtx, 0x30);
         }
@@ -595,6 +592,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
     destroyNpcSlotByIndex(self->unk16);
     return 1;
 }
+#endif
 
 /* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
  * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */

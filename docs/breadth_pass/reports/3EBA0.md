@@ -70,3 +70,8 @@ the dead cycle, so it costs no code. It is commented in the source as needed to 
 Tried and not needed: the fork's `{ s32 f0 = ...; }` top statement (the draft's chained `% 2` form matches too), its
 `m200` block and `t1` block (plain `&=` statements match), and `m800` in the 0x400 block (the literal matches).
 No permuter.
+
+## Owner decision (2026-12-03)
+
+The owner rejected the `deadSum` accumulator. The function is back in `INCLUDE_ASM` with the trick-free draft beneath it
+(score 9); the section above records what the trick did. A match needs a form that reads like real code.
