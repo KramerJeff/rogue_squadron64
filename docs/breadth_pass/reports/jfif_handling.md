@@ -96,3 +96,27 @@ default error is written as explicit `case 0xD9:`, `case 0xDD:`, `case 0xDC:` an
   a3 and t0, the wrong way round. The next step is to find C that gives sched1 this order (for example the b2
   address before the b0 load, and the q loads before the cb shift). `climb2.py` in `~/rs64_work/depth_jfif2/` adds the
   2058<2056 constraint but has not been run yet (its arguments still need fixing).
+
+## Depth pass (4)
+
+`buildDebrisMeshFromCells` (score 25 -> MATCH, 923 insns), no permuter. Two changes, both found from the dumps and
+a 0.6 s scratch compile loop (`~/rs64_work/depth16_jfif/`: `xcheck.py` scores a scratch copy against build/ref,
+`var.py` runs a list of text edits, `blk.py` prints one block's sched1 order with the hard regs from `.greg`).
+
+- Generic averaging arm (25 -> 3): the third sample is read in its own block after the first two terms are summed,
+  `cr = v0 * 10 + v1 * 3; { u8 v2 = cbp[p]; cr += v2 * 3; } cb = cr >> 4;`, and the same for Cr. The `b2`/`q2`
+  pointer locals are gone. This moves the b2 address insn after the `b1 * 3` insns in the chain (sched1 keeps
+  original order between "birthing" insns), which stretches the `b1 * 3` quantity by one insn. Its local-alloc
+  priority then ties with the `*b1` byte's and the lower quantity number wins: `*b1` gets v0, `b1 * 3` a0, the b2
+  byte a1, and sched2 then hoists the b2 load as in the target. The q0 address also dies before `cb = cr >> 4`, so
+  global-alloc gives `cb` t0. About 60 other forms of the sums (shift forms, temporaries, accumulators, index
+  forms, u8/u16/u32/s32 locals, inline pointers) all stayed at 25 or got worse; the local-alloc simulator from
+  depth pass 3 (`lsim2.py`, `climb2.py`) showed the needed shape: any insn inside the `b1 * 3` live range.
+- The hs tie (3 -> 0): `hs` (pseudo 92, 10 refs / 297 insns) and the 0x10 non-scaled row product that loop.c hoists
+  (5 / 99) tie exactly in global-alloc priority, and the first one allocated is the one spilled. The loop.c pseudo
+  always has the higher number, so `hs` lost. Writing the row product through a function-level `s32 rowoff`
+  declared before `hs` (`rowoff = (row >> vs) * w1; p = (col >> hs) + rowoff;` inside the inner loop, still hoisted
+  by loop.c) gives it a lower pseudo number, so it wins the tie and is spilled, as in the target. Declared after
+  `vs` it scores 37; assigned before the `y` load it adds an insn. The operand swap `(row >> vs) * w1 + (col >> hs)`
+  from depth pass 1 is gone with it, and so is the `{ u8 yy = ...; y = yy; }` loop-threshold padding in the 0x10
+  non-scaled loop (no longer needed).

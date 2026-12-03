@@ -1005,10 +1005,6 @@ void allocCellGeometryBuffer(JfifState *s) {
 // Colour-convert the decoded component planes into one output tile (4/8-bit grey, RGBA5551 or RGB888),
 // decoding more MCU rows first when the tile reaches past the decoded band.
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/jfif_handling", buildDebrisMeshFromCells);
-
-#if 0
-// NON_MATCHING: score 25 - insns match; generic block: cb in t1 not t0, hs/vs andi order swapped in preheader, b2 loaded after b1 in averaging, one addu operand order at 0xc60
 s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     s16 n;
     s16 i;
@@ -1017,6 +1013,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     u8 *bl;
     s32 w0;
     s32 w1;
+    s32 rowoff;
     u32 x;
     u16 row;
     u16 col;
@@ -1198,8 +1195,11 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         dy = 0;
                     }
                     for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
-                        { u8 yy = ((u8 *)s->comp[0].buf)[col + row * w0]; y = yy; }
-                        p = (col >> hs) + (row >> vs) * w1;
+                        y = ((u8 *)s->comp[0].buf)[col + row * w0];
+                        // a named row offset (a lower pseudo than hs) wins the exact global-alloc priority tie
+                        // with hs, so the row offset is the one spilled, as in the target
+                        rowoff = (row >> vs) * w1;
+                        p = (col >> hs) + rowoff;
                         if (col != 0 && col != s->widthAlign - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
@@ -1249,9 +1249,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                 for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
                     y = ((u8 *)s->comp[0].buf)[col + row * w0];
                     if ((s->flags & 0x18) == 8) {
-                        // operand order here only moves the hs/vs zero-extensions in the preheader; it breaks a
-                        // global-alloc priority tie so hs lands in s7 and the 0x10 row products in s6
-                        cb = ((u8 *)s->comp[1].buf)[(row >> vs) * w1 + (col >> hs)];
+                        cb = ((u8 *)s->comp[1].buf)[(col >> hs) + (row >> vs) * w1];
                         cr = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
                     } else {
                         p = (col >> hs) + (row >> vs) * w1;
@@ -1263,7 +1261,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         {
                             u8 *cbp;
                             u8 *crp;
-                            u8 *b0, *b1, *b2, *q0, *q1, *q2;
+                            u8 *b0, *b1, *q0, *q1;
                             cbp = s->comp[1].buf;
                             crp = s->comp[2].buf;
                             b0 = cbp + p;
@@ -1272,13 +1270,21 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             b1 = cbp + p;
                             q1 = crp + p;
                             p += dy * w1;
-                            b2 = cbp + p;
-                            q2 = crp + p;
                             {
-                                u8 v0 = *b0, v1 = *b1, v2 = *b2, w0_ = *q0, w1_ = *q1, w2_ = *q2;
-                                cr = v0 * 10 + v1 * 3 + v2 * 3;
+                                u8 v0 = *b0, v1 = *b1, w0_ = *q0, w1_ = *q1;
+                                // the third sample is read in its own block after the first two terms are summed:
+                                // that sets the sched1 order local-alloc needs (cb in t0, the b2 byte in a1)
+                                cr = v0 * 10 + v1 * 3;
+                                {
+                                    u8 v2 = cbp[p];
+                                    cr += v2 * 3;
+                                }
                                 cb = cr >> 4;
-                                cr = w0_ * 10 + w1_ * 3 + w2_ * 3;
+                                cr = w0_ * 10 + w1_ * 3;
+                                {
+                                    u8 w2_ = crp[p];
+                                    cr += w2_ * 3;
+                                }
                                 cr >>= 4;
                             }
                         }
@@ -1297,7 +1303,6 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     }
     return 1;
 }
-#endif
 
 void cloneCellBufferWithAlloc(JfifState *s) {
     s32 size = 0x580;
