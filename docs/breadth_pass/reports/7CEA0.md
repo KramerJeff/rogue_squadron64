@@ -318,3 +318,53 @@ settled the slot-reuse and address-cse rules in a few minutes; 2 -> match: 10 mi
   main/55250.c, but the only caller passes 0x80/0x90/0xA0/0xB0 as positive values (`li a1,0x80`); with s8 they
   would be sign-extended. This file uses a local prototype with `u8, u8`. Suggest changing header and definition
   to u8 (the definition only stores them with sb, so 55250.c should still match), then this local prototype can go.
+
+## Depth pass (2026-12-03)
+
+Assigned: npcSpawnInitTimedEffect (draft, score 3), spawnWorldDevastatorVacuumDebris (draft, score 4). **Both
+MATCHED.** File ends `OBJECT MATCH`, 23 functions in C (only the `fake_func_80082268` padding stays as asm). Nothing
+needed outside the file. Both were worked from the RTL dumps (`cc1n64 -dsLtjflgcSR` on the cpp output), not by
+trial edits.
+
+### npcSpawnInitTimedEffect (75) - MATCHED (score 3 -> 0)
+The earlier passes had the cause right: in one cse block, `make_regs_eqv` keeps the loaded ctx->unk34 pseudo
+canonical, so a C copy is always merged and the load ends up in the long-lived s-register. gcc 2.8.1 makes the new
+register of a copy canonical only when it lives past the cse block, and then it also rewrites the call argument.
+What works is a cse2-visible block boundary that costs no code: an if/else with **identical arms**, which
+cross-jumping (jump2, after reload) deletes.
+- `if (obj) { ctx->unk1B2 = 0; q = p->unk6C; data = p; } else { same }` before the call. After the join label,
+  cse no longer knows `data == p`: p dies at the a2 argument, and `data` gets its own saved register. The copy is
+  the last insn before the jal, so reorg puts `move s1,a2` in the delay slot. With `q` (the a1 argument) computed
+  in the arms ahead of the copy, the copy ends up last. Without `q`, the `addiu a1` takes the delay slot (35).
+- With that split, ctx and data became global pseudos and the `%hi(D_main_bss_80137CE4)` pseudo, local to the last
+  block, got s0 from local-alloc ahead of them (ctx s1 / data s2 / hi s0, score 4). A second identical-arms branch
+  after the cosf call, `if ((s32)ctx > 0) { tail } else { tail }`, with both arms holding the remaining D_main
+  reads, makes the hi pseudo span blocks (cse path-follows into both arms, so it stays one pseudo). It becomes
+  global and is allocated after ctx and data: s0/s1/s2 as in the target. The condition is on ctx, which is live
+  to the end anyway; a `>` test records no equivalence, so cse does not change the arms. With `ctx` in an `==` test,
+  cse would substitute 0 in the else arm.
+- The cosf result goes through `c` and is stored inside the arms (`ctx->unkDC = c;`), which puts the swc1 after
+  the `lw` of D_main as in the target (4 -> 0).
+- The old `do { } while (0)` wrapper is no longer needed (loop.c calls it phony and hoists nothing).
+
+### spawnWorldDevastatorVacuumDebris (451) - MATCHED (score 4 -> 0)
+- In the `.sched` dump, the `fabsfAsm` volatile asm depends on every register and every memory reference
+  (reg_pending_sets_all + flush_pending_lists). Nothing crosses it in either scheduling pass. The target's
+  `li v1,1` above the abs.s therefore has to be a register set in the source before the fabsfAsm call. It is a
+  `u8 one = 1;` set just before the `a = ...` line, and `tmpl.unk6C = one;` (score 4 -> 18 at first, with v1 already
+  right).
+- After that, only the store order of the burst-2 tail was left. The final order comes from sched2 (after reload,
+  with no birthing priority). An enumeration of the 120 orders of unk64/unk5C/unk68/unk6C/unk6D found exactly one
+  match: `unk5C, unk64, unk6C, unk68, unk6D`.
+
+### Reusable lessons
+- **Identical-arms if/else as a free cse boundary.** When cse merges a copy that the target keeps (a value loaded
+  into an argument register plus a saved-register copy made before the call), put the copy into both arms of an
+  identical-arms `if` placed before the call. jump2 cross-jumps the arms and deletes the branch after reload, so
+  no code is left, but cse1/cse2, flow and local-alloc all saw the join label.
+- Splitting a function into blocks turns block-local pseudos into globals and changes who goes first: local-alloc
+  hands out s0 to a block-local pseudo before global-alloc runs. A second identical-arms branch that a pseudo spans
+  makes it global as well. Use a `>`/`<` condition on a register that is live anyway: an `==`/`!=` test makes cse
+  substitute the constant in one arm, the arms differ, and the branch stays.
+- `fabsfAsm` (volatile asm) is a full scheduling barrier for registers too, not only for memory. An insn the target
+  shows above it must come before it in the source.
