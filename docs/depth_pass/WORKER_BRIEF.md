@@ -289,6 +289,14 @@ call is allocated by local-alloc first, into a call-saved register, which then h
 across that call. Copying a parameter into a working local straight after the first call (`str = arg3;` after
 `x = invokeMenuOverlayHeaderCallback(0);`) is the natural C shape; a copy at the top of the function is just
 coalesced (`measurePlayerSlotTextLayout`, main/61FC0, wave 17: 37 -> 0 after two passes tried to flip priorities).
+Two more conflict levers (`processGridCellByDistance`, main/48A50, wave 20, after about 450 priority-only compiles
+in wave 17): a variable that plays two roles inherits the first role's hard-register preference (an offset `ofs`
+later reused for an address put the address in a2), and a dead store behind a NULL check on a value keeps that value
+live past another pseudo's birth without emitting code, so the other pseudo moves out of its register.
+A constant register set exactly once gets a `REG_EQUIV` note in local-alloc's `update_equiv_regs`, which **doubles
+its `REG_LIVE_LENGTH`** in `.lreg` (13 insns shows as 26), halving its priority. A second set removes the doubling,
+but cse deletes a redundant set on any path it can see, and flow deletes a dead one before counting sets
+(`despawnCutsceneNpcSlot`, 1381D0, wave 20: still at score 8, see that report).
 
 What decides which pseudo-register gets which hard register in these compilers (gcc 2.7.2 / 2.8.1 global
 allocation): pseudos are allocated in priority order, and priority grows with the number of references and shrinks

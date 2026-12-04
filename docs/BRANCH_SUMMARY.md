@@ -821,3 +821,16 @@ One worker. `spawnNpcBurstAlongSegment` (cinematic_overlay/1381D0) matches by ca
 
 Depth queue now: every remaining draft is blocked on an owner decision or the sqrt helper, or was declared a dead end
 (`processGridCellByDistance` 6, `despawnCutsceneNpcSlot` 8).
+
+## Depth wave 20 (2026-12-03)
+
+Two workers on the last drafts not blocked on the owner.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/48A50.c` | `processGridCellByDistance` (integer address arithmetic, an always-false NULL-check dead store, one `do { } while (0)` around a test); file all C | `40f8dd9` |
+| `cinematic_overlay/1381D0.c` | `despawnCutsceneNpcSlot` unchanged at 8: the 0xFFFF constant's live length is doubled by `REG_EQUIV`, and no legal second set survives cse and flow | `153e2b3` |
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0
+failing. Every remaining function is now blocked on an owner decision or the sqrt helper, or (`despawnCutsceneNpcSlot`)
+has been worked by five workers.
