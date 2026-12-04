@@ -806,3 +806,9 @@ hand-written asm files (94A80, 080E0, 6B8B0). Also flagged: the `const` paramete
 
 Gate: clean build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0
 failing. Depth queue left: 10 drafts, all blocked (sqrt helper, owner decisions) or worked to a dead end. Not pushed.
+
+## Depth wave 18 (2026-12-03)
+
+One worker (the only target still moving). `spawnNpcBurstAlongSegment` (cinematic_overlay/1381D0) draft 35 -> 6 by
+statement order alone (cases 0-5 match; case 6 has one `li` pair swapped and two stores early), `33f4139`. The branch
+was pushed to origin before this wave (owner approved); no PR.

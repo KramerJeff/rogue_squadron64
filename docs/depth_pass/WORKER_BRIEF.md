@@ -383,7 +383,13 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   rejected.
 - In gcc 2.8.1 sched1, stores of equal priority keep source order and a mul into a set-once pseudo is placed as late
   as its latency allows. A target that keeps a stored value live past a later `mul.s` of it (a fresh FPR for the
-  product) has the store statement late in the source, not early (1381D0, wave 17).
+  product) has the store statement late in the source, not early (1381D0, wave 17). Loads, negs, muls and `li`s are
+  register births that drop in right before their first consumer, so the load still lands in the block head. Read the
+  `-dS` ready-list trace (`ready list at T-n`) to see it (wave 18 took cases 2/4/5 of `spawnNpcBurstAlongSegment` from
+  28 diff lines to 0 by statement order alone).
+- Constant loads in a block of stores drift up past consecutive stores (each cycle they wait out the load latency
+  while another store is placed) and stop at the next birth insn. That decides which literals land in the block
+  head, their FPRs and their `.rodata` order.
 - In a function with many switch cases, score each case's address range separately and search one case at a time
   from the combined best; a whole-function score hides which case a move helped. A statement a search keeps at the
   wrong spot: try it at every position (about 30 compiles) before a longer search (`spawnNpcBurstAlongSegment`,
