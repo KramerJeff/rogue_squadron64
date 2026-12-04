@@ -141,7 +141,7 @@ SECTIONS
         build/src/main/06560.o(.text);
         build/src/main/07800.o(.text);
         build/src/main/07F80.o(.text);
-        build/src/main/080E0.o(.text);
+        build/asm/main/080E0.o(.text);
         build/src/main/08120.o(.text);
         build/src/main/08510.o(.text);
         build/asm/main/192E0.o(.text);
@@ -415,7 +415,7 @@ SECTIONS
         build/asm/libultra/os/yieldthread.o(.data);
         build/asm/data/main/rspbootText.o(.data);
         build/asm/main/8F970.o(.data);
-        build/src/main/94A80.o(.data);
+        build/asm/main/94A80.o(.data);
         build/src/main/94F50.o(.data);
         build/src/main/97D20.o(.data);
         build/src/main/98960.o(.data);
@@ -529,7 +529,7 @@ SECTIONS
         build/asm/libultra/os/yieldthread.o(.rodata);
         build/asm/data/main/rspbootText.o(.rodata);
         build/asm/main/8F970.o(.rodata);
-        build/src/main/94A80.o(.rodata);
+        build/asm/main/94A80.o(.rodata);
         build/src/main/94F50.o(.rodata);
         build/src/main/97D20.o(.rodata);
         build/asm/data/main/aspMainText.o(.rodata);
@@ -607,6 +607,7 @@ SECTIONS
         build/src/main/67690.o(.text);
         build/src/main/68990.o(.text);
         build/src/main/6A6F0.o(.text);
+        build/asm/main/6B8B0_hasm.o(.text);
         build/src/main/6B8B0.o(.text);
         build/src/main/6C310.o(.text);
         build/src/main/6E500.o(.text);
@@ -622,7 +623,7 @@ SECTIONS
         build/src/main/832A0.o(.text);
         build/src/main/84830.o(.text);
         build/asm/main/8F970.o(.text);
-        build/src/main/94A80.o(.text);
+        build/asm/main/94A80.o(.text);
         build/src/main/94F50.o(.text);
         build/src/main/97D20.o(.text);
         build/src/main/98960.o(.text);
@@ -644,7 +645,7 @@ SECTIONS
         build/src/main/06560.o(.data);
         build/src/main/07800.o(.data);
         build/src/main/07F80.o(.data);
-        build/src/main/080E0.o(.data);
+        build/asm/main/080E0.o(.data);
         build/src/main/08120.o(.data);
         build/src/main/08510.o(.data);
         build/asm/main/192E0.o(.data);
