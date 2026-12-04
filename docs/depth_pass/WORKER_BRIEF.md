@@ -298,6 +298,21 @@ its `REG_LIVE_LENGTH`** in `.lreg` (13 insns shows as 26), halving its priority.
 but cse deletes a redundant set on any path it can see, and flow deletes a dead one before counting sets
 (`despawnCutsceneNpcSlot`, 1381D0, wave 20: still at score 8, see that report).
 
+**A store in each arm of a nested if is free weight.** When a loop index has to outrank another pseudo (its
+`i * size` offset, say), write a best-candidate update as nested ifs with one `best = i` per arm:
+`if (best != -1) { if (a[i] != a[best]) { if (a[i] < a[best]) best = i; } else if (b[i] < b[best]) best = i; } else best = i;`.
+jump2 merges the identical arms after register allocation, so the extra references cost no code. This is the shape
+of the original library source, and it replaced 18 levels of `do { } while (0)` weights (`allocateSynthVoice`,
+main/84830, MusyX phase 1, 2026-12-04). A related sign: `bne a,b,L` with `sltu` in its delay slot and `L: beqz` can
+be two merged `if (x < y) best = i;` tails, not a value-returning compare inline. Before guessing weights, work out
+`floor_log2(refs) * refs / length` from the `.lreg` "used N times across M insns" lines. Also, one struct-array view
+over parallel per-field globals is a dead end: loop strength reduction turns the shared base into a pointer
+(164 against 20).
+
+**For library code, read the library first.** The MusyX audio code (main/84830, 94F50, 8F970) has a decompiled
+GameCube counterpart at WSL `~/rs64_work/musyx_ref` (AxioDL/musyx, CC0). Read it for control flow and shapes; write
+our own C; see `docs/depth_pass/MUSYX_PLAN.md`.
+
 What decides which pseudo-register gets which hard register in these compilers (gcc 2.7.2 / 2.8.1 global
 allocation): pseudos are allocated in priority order, and priority grows with the number of references and shrinks
 with the length of the live range; ties go to the pseudo created first. So to swap two registers, change one of
