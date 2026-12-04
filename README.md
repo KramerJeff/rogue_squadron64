@@ -348,8 +348,8 @@ Rules:
   statements, and delete the `INCLUDE_RODATA` line for anything the compiler now emits itself. Keep the line, and
   use `extern`, only when a function still in assembly also uses that symbol. `check_func.py` reports a `.rodata`
   size problem when this is wrong.
-- **No inline assembly** in C functions. The one exception is the `sqrtfAsm` helper (a bare `sqrt.s` without
-  the NaN check) described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
+- **No inline assembly** in C functions. The exceptions are the `sqrtfAsm` and `sqrtfAsmMovable` helpers (a bare
+  `sqrt.s` without the NaN check, volatile or not) and `fabsfAsm`, described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
   relocation: that is a fix for the symbol files or yaml.
 - **Wrong symbols or relocations** (an unpaired `%lo`, a symbol that should be `gPlayers + 4`) are fixed in
   `symbol_files/` or `reloc_addrs.txt` followed by a fresh split. Never edit `asm/` by hand.

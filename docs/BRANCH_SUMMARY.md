@@ -834,3 +834,20 @@ Two workers on the last drafts not blocked on the owner.
 Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0
 failing. Every remaining function is now blocked on an owner decision or the sqrt helper, or (`despawnCutsceneNpcSlot`)
 has been worked by five workers.
+
+## Owner decisions applied (2026-12-04)
+
+The owner approved four of the open items. allocateSynthVoice and tickAudioChannel stay in assembly for now.
+
+| Decision | Result | Commit |
+|---|---|---|
+| Rename `u64DivU64` to `__udivdi3` | `emitProfilerBarSegment` matches (main/24570) | `cdaecb9` |
+| Non-volatile `sqrtfAsmMovable` helper | `normalize_vector`, `quatFromAxisAngleSafe`, `convertMat3x4ToQuat` (main/1D000) and `buildOrientedFaceGeometry` (main/08510) match | `dd6c1f2`, `17ea8bb` |
+| Identical-arms branch on `type == 2` | `spawnChildNpcWithTransform` matches (main/3F160) | `a34a700` |
+| Hand-written assembly as `hasm` segments | `main/080E0`, `main/94A80` and the first three functions of `main/6B8B0` (now `main/6B8B0_hasm`) leave the C queue | `094e961` |
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files (two C
+files became assembly), 0 failing.
+
+Still open: `allocateSynthVoice` (deep `do { } while (0)`; next step is to check MusyX's own source for its natural
+form), `tickAudioChannel` (needs an insn cross-jumping cannot see), `despawnCutsceneNpcSlot` (8, worked out).

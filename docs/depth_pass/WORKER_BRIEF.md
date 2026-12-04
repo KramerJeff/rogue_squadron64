@@ -611,7 +611,7 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   the jump-to-jump check (`playerFalconMainUpdate`, mission_overlay/0BAFF0, from the fork's macro form after two
   permuter runs failed).
 - Check that the file's sqrt/abs helper is the standard volatile `sqrtfAsm`/`fabsfAsm` before blaming the scheduler.
-  An older home-made non-volatile helper is no barrier; a target with a loop init or `i++` right after the `sqrt.s`
+  The non-volatile `sqrtfAsmMovable` (approved 2026-12-04, see the breadth brief) is no barrier; a target with a loop init or `i++` right after the `sqrt.s`
   wants the volatile one, and then any address computation the target mixes in before the sqrt comes before the call
   in the source (`emitGridCellTileStripDiagonal`, main/4A300).
 - loop.c strength-reduces a biv's givs starting with the one that comes **last** in the body (the list is built by

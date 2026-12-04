@@ -173,11 +173,12 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
 
 **Verifying.**
 - `check_func.py <file>` must end in `OBJECT MATCH`.
-- `grep -n __asm__` the file. Only the `sqrtfAsm`/`fabsfAsm` helpers and a trailing rodata padding `.word` block are
-  acceptable.
+- `grep -n __asm__` the file. Only the `sqrtfAsm`/`sqrtfAsmMovable`/`fabsfAsm` helpers and a trailing rodata padding `.word`
+  block are acceptable.
 - The owner-approved trick classes are a no-op branch, integer address arithmetic and a dead store, each with a
   comment; dead code that reads like leftover code (unused counters, dead clamps) marked `// TODO(revisit):`
-  (2026-12-03); an always-false NULL check guarding a dead store (2026-12-03, 7A8E0). Rejected: other meaningless
+  (2026-12-03); an always-false NULL check guarding a dead store (2026-12-03, 7A8E0); an identical-arms branch on a real field
+  (`type == 2` in 3F160, 2026-12-04), marked `// TODO(revisit):`. Rejected: other meaningless
   tests (`(s32)self == 2`) and unread accumulators. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is accepted only when the target assembly shows the original does the same, with a `// original game bug, kept to match` comment (owner decision 2026-12-01).
 - A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
   kill leftovers.
@@ -231,8 +232,8 @@ Exactly as in the breadth pass: check the worker's file yourself with `check_fun
 commit only that file and its report, and run the full build, the ROM hash comparison and
 `check_func.py --snapshot` only when no worker is running. Two extra checks for depth results:
 
-- Read the diff of anything that matched after a long struggle. Reject inline assembly other than the `sqrtfAsm`
-  and `fabsfAsm` helpers, and reject a "match" that works by defining symbols or data in an `__asm__` block to dodge a relocation
+- Read the diff of anything that matched after a long struggle. Reject inline assembly other than the `sqrtfAsm`,
+  `sqrtfAsmMovable` and `fabsfAsm` helpers, and reject a "match" that works by defining symbols or data in an `__asm__` block to dodge a relocation
   or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
 - A draft that got worse (higher score than before, or no longer compiles when switched on) should be reverted to
   the committed version. `git diff` on the file shows it; workers are told never to leave one worse.
