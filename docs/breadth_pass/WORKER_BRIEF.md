@@ -144,13 +144,18 @@ Tricks that produced matches earlier in this project:
 - `sqrtf` only becomes `sqrt.s` without a NaN check in files built with `-ffast-math`. In other files a bare
   `sqrt.s` in the target has matched with what was probably an inline-asm sqrt in the original headers:
   `static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-  Use exactly this name and form.
+  Use exactly this name and form. When the target schedules other instructions across the `sqrt.s` (a volatile
+  asm is a barrier), use the non-volatile form, approved by the owner on 2026-12-04, under exactly this name:
+  `static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
+  It matched `normalize_vector`, `quatFromAxisAngleSafe`, `convertMat3x4ToQuat` (main/1D000) and
+  `buildOrientedFaceGeometry` (main/08510). Statement order can change once the barrier is gone: `normalize_vector`
+  needed its divides back in v[0], v[1], v[2] order.
 - `fabsf` the same way: when the target's `abs.s` stays where the source puts it (not moved into a branch delay
   slot, no other instruction such as a loop's `i++` scheduled across it), the original was probably an inline-asm
   abs. Use exactly
   `static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-  It matched `computeCraftSelectTurnFromInput` in mission_overlay/0AEFF0. `sqrtfAsm` and `fabsfAsm` are the only
-  inline assembly allowed for code: never write other instructions in `__asm__` to force a match.
+  It matched `computeCraftSelectTurnFromInput` in mission_overlay/0AEFF0. `sqrtfAsm`, `sqrtfAsmMovable` and `fabsfAsm` are the
+  only inline assembly allowed for code: never write other instructions in `__asm__` to force a match.
 - gcc 2.7.2 files: whether a global is reloaded after a store depends on its MEM_IN_STRUCT flag. If the target
   reloads where yours does not (or the reverse), access the same symbol through a struct-typed alias
   (`extern struct { u8 v; } D_x_s __asm__("D_x");`) or through a plain scalar pointer.

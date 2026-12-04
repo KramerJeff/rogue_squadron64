@@ -125,24 +125,21 @@ s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1);
 
 extern s32 D_main_bss_80137CE4;
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/0EA6E0", initObjectAnimAndDetail);
-
-#if 0
-// NON_MATCHING: score 3 - target loads the second ctx->tmpl into v0 for the addu and copies it to s0 in the jal delay slot, mine loads it straight into s0
 void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
 
     ctx = arg0->ctx;
     if (setNpcHealth(ctx->obj, &ctx->tmpl->health, (void *)ctx->tmpl) > 0) {
+        tmpl = ctx->tmpl;
         ctx->state = 0;
         ctx->recoil = 0.0f;
         ctx->unk6E = 0;
         ctx->fade = 1.0f;
         ctx->unk58 = (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[2] * 10.0f;
-        tmpl = ctx->tmpl;
-        initActorMotionParams(ctx->obj, (D_main_bss_80137CE4 + tmpl->unkB4)[0], (D_main_bss_80137CE4 + tmpl->unkB4)[1],
-                              (D_main_bss_80137CE4 + tmpl->unkB4)[3], (D_main_bss_80137CE4 + tmpl->unkB4)[4]);
+        initActorMotionParams(ctx->obj, (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[0],
+                              (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[1], (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[3],
+                              (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[4]);
         initObjectAnimSubstruct(ctx->obj, tmpl->unkB4[5], tmpl->unkB4[6], tmpl->unkB4[7], tmpl->unkB4[8],
                                 spawnObjectImpactEffectWithSound, 0, 10.0f, 15.0f, 0.0f);
         setObjectDetailLevel(ctx->obj, ctx->tmpl->unkA0);
@@ -150,7 +147,6 @@ void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
         ctx->state = 3;
     }
 }
-#endif
 
 extern f32 D_mission_overlay_8010B184[];
 extern u8 D_mission_overlay_8010B198[];

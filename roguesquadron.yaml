@@ -110,7 +110,8 @@ segments:
       - [0x06560, c,     "main/06560"]
       - [0x07800, c,     "main/07800"]
       - [0x07F80, c,     "main/07F80"]
-      - [0x080E0, c,     "main/080E0"]
+      # hand-written assembly (__udivdi3 and floatToInt use 64-bit ops and mfc1 in a jr delay slot)
+      - [0x080E0, hasm,  "main/080E0"]
       - [0x08120, c,     "main/08120"]
       - [0x08510, c,     "main/08510"]
       # This is a bunch of hand written code (seemingly matrix math related)
@@ -382,7 +383,10 @@ segments:
       - [0x67690, c,     "main/67690"]
       - [0x68990, c,     "main/68990"]
       - [0x6A6F0, c,     "main/6A6F0"]
-      - [0x6B8B0, c,     "main/6B8B0"]
+      # hand-written assembly: transformObjectColliderCenter, intersectSegmentWithObjectSphere, decrypt_ns_hmt
+      - [0x6B8B0, hasm,  "main/6B8B0_hasm"]
+      # the C part of 6B8B0 starts at applyLevelScreenAndCameraSettings; it keeps the 6B8B0 name
+      - [0x6BC00, c,     "main/6B8B0"]
       - [0x6C310, c,     "main/6C310"]
       - [0x6E500, c,     "main/6E500"]
       - [0x700B0, c,     "main/700B0"]
@@ -397,7 +401,8 @@ segments:
       - [0x832A0, c,     "main/832A0"]
       - [0x84830, c,     "main/84830"]
       - [0x8F970, asm,     "main/8F970"]
-      - [0x94A80, c,     "main/94A80"]
+      # hand-written MusyX assembly (note rate and volume/pan math)
+      - [0x94A80, hasm,  "main/94A80"]
       - [0x94F50, c,     "main/94F50"]
       - [0x97D20, c,     "main/97D20"]
       - [0x98960, c,     "main/98960"]

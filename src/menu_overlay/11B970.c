@@ -435,7 +435,7 @@ struct UnkMenuRenderCtx {
 
 struct MenuDashString {
     char c[9];
-}; // "--------" (D_menu_overlay_800A6658), copied by value
+}; // "--------", copied by value
 
 struct NabooT16Entry {
     s32 unk00;
@@ -517,10 +517,6 @@ struct UnkCraftPreviewEffect {
     s32 unk14;
 };
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/11B970", menuControllerInput);
-
-#if 0
-// NON_MATCHING: score 127 (after the wave 15 gate relocs) - reload spill-reg rotation (t1..t4) differs from 0xa24 on, plus 3 small orders (CC974 base, CC89C/CF150 lui, CF090 vs preview load); to enable delete INCLUDE_RODATA 6644..684C (keep 6850/6854); the CF180+0x10 and gGameSettings+0x20 relocs are in
 struct UnkTieSwapObj;
 
 struct MciLink {
@@ -676,6 +672,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
     u16 i;
     u32 n;
     s32 keep;
+    s32 sel;
     f32 dt;
     f32 fade;
     f32 colorT;
@@ -891,7 +888,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                         break;
                     }
                     state = 0xE;
-                    goto previous;
+                    // written out (not goto previous): this copy is cross-jumped away later but its reload sets the t-register rotation
+                    next = view->unk05;
+                    goto startTransition;
                 } else if (getControllerNewButtonsPressed(arg0) & 0x9000) {
                     switch (view->kind[view->unk94]) {
                     case 25:
@@ -948,8 +947,8 @@ void menuControllerInput(u8 arg0, u8 flags) {
                             loadSlot = 1;
                             applySaveSlotToMissionState(D_menu_overlay_800CF162);
                         startGame:
-                            newGame = 1;
                             loadT = 1.0f;
+                            newGame = 1;
                             state = 0xA;
                         }
                         break;
@@ -963,7 +962,12 @@ void menuControllerInput(u8 arg0, u8 flags) {
                         break;
                     case 5:
                     toggle:
-                        ent = &D_menu_overlay_800CC974[(u16)view->entry[view->unk94]];
+                        {
+                            u16 idx = view->entry[view->unk94];
+                            struct UnkSettingsMenuEntry *base = D_menu_overlay_800CC974;
+
+                            ent = &base[idx];
+                        }
                         if (ent->unk4 == 1) {
                             gGameSettings.unlockAndSettingsFlags[1] ^= 1 << ent->unk6;
                         } else {
@@ -1042,14 +1046,14 @@ void menuControllerInput(u8 arg0, u8 flags) {
                         break;
                     case 22:
                         bsearchFactor5TableByU16Key(0x6A, 0x64, 0x40);
-                        state = 0x11;
                         volSel = 1;
+                        state = 0x11;
                         volStep = 0;
                         break;
                     case 23:
                         bsearchFactor5TableByU16Key(0x6A, 0x64, 0x40);
-                        state = 0x11;
                         volSel = 2;
+                        state = 0x11;
                         volStep = 0;
                         break;
                     case 24:
@@ -1064,7 +1068,8 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     case 16:
                         switch (optItem) {
                         case 0:
-                            keep = (u8)gGameSettings.unlockAndSettingsFlags[1] & 0x80;
+                            keep = (u8)gGameSettings.unlockAndSettingsFlags[1];
+                            keep &= 0x80;
                             initIdleDemoTimersAndSave();
                             serializeSettingsToSaveAndPersist();
                             if (keep) {
@@ -1216,7 +1221,11 @@ void menuControllerInput(u8 arg0, u8 flags) {
             switch (bioStep) {
             case 0:
                 e = getStructField0xC(D_menu_overlay_800CF15C);
-                bio = &D_menu_overlay_800CC89C[D_menu_overlay_800CF150];
+                {
+                    struct some_biography_thing *base = D_menu_overlay_800CC89C;
+
+                    bio = &base[D_menu_overlay_800CF150];
+                }
                 e->texture_count = bio->unk08 >> 6;
                 e->unknown0A = bio->unk0A >> 5;
                 ((struct MciTextCtx *)D_menu_overlay_800CF15C)->unk30 = bio->unk08;
@@ -1300,7 +1309,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     if (bioBack == 0) {
                         goto startTransition;
                     }
-                    goto previous;
+                    // written out (not goto previous): this copy is cross-jumped away later but its reload sets the t-register rotation
+                    next = view->unk05;
+                    goto startTransition;
                 }
                 break;
             }
@@ -1478,9 +1489,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
             }
             break;
         case 11:
-            keep = handleNabooActionButtons(0, state, dt, view, fade, arg0);
-            if (keep != 0xFFFF) {
-                state = keep;
+            sel = handleNabooActionButtons(0, state, dt, view, fade, arg0);
+            if (sel != 0xFFFF) {
+                state = sel;
                 break;
             }
             goto menu;
@@ -1715,7 +1726,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 }
                 t = 1.0f - volT;
                 updateUiSpriteScrollAndAlpha(D_menu_overlay_800CF078, t, y, vol[volSel]);
-                activateAnimationKeyframe(5, view->unk94, (u32)((1.0f - t * 0.75f) * 254.0f));
+                t *= 0.75f;
+                t = 1.0f - t;
+                activateAnimationKeyframe(5, view->unk94, (u32)(t * 254.0f));
                 activateAnimationKeyframe(8, 1, (u32)((1.0f - volT) * 254.0f));
                 activateAnimationKeyframe(8, 2, (u32)((1.0f - volT) * 254.0f));
                 if (volT == 1.0f) {
@@ -1747,11 +1760,14 @@ void menuControllerInput(u8 arg0, u8 flags) {
         if (state == 2) {
             initVec4TripletFromArgs((f32 (*)[3])((u8 *)preview->unk14 + 0x20), 0.35664f, 0.14275f, 1.0f);
             addVec3At0x24((f32 (*)[3])((u8 *)preview->unk14 + 0x20), -0.00168f, -0.00081f, 2.41421f);
-            if ((*(s32 *)((u8 *)preview->unk14 + 4) = D_menu_overlay_800CF090.unk00) != 0) {
-                *(s32 *)(*(u8 **)((u8 *)preview->unk14 + 4) + 4) = preview->unk14 + 4;
-            }
-            *(s32 *)((u8 *)preview->unk14 + 8) = 0;
-            D_menu_overlay_800CF090.unk00 = preview->unk14 + 4;
+            // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
+            do {
+                if ((*(s32 *)((u8 *)preview->unk14 + 4) = D_menu_overlay_800CF090.unk00) != 0) {
+                    *(s32 *)(*(u8 **)((u8 *)preview->unk14 + 4) + 4) = preview->unk14 + 4;
+                }
+                *(s32 *)((u8 *)preview->unk14 + 8) = 0;
+                D_menu_overlay_800CF090.unk00 = preview->unk14 + 4;
+            } while (0);
         }
         if (!(flags & 2) || idle < 0.0f) {
             e = getStructField0xC(D_menu_overlay_800CF104);
@@ -1812,133 +1828,69 @@ void menuControllerInput(u8 arg0, u8 flags) {
     }
     runMusyXTaskLocked();
 }
-#endif
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6644);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A664C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6654);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6658);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6664);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6670);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6678);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6680);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6684);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6688);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A668C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6690);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6694);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6698);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A669C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A66A0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", jtbl_menu_overlay_800A66A8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A66F0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A66F4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", jtbl_menu_overlay_800A66F8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6760);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6764);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6768);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", jtbl_menu_overlay_800A6770);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6794);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6798);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A679C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67A0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67A4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", jtbl_menu_overlay_800A67A8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67BC);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67C0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67C4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67C8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67CC);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67D0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67D4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67D8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67DC);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67E0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67E4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67E8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67EC);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67F0);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A67F4);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", jtbl_menu_overlay_800A67F8);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A680C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6810);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6814);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6818);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A681C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6820);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6824);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6828);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A682C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6830);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6834);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6838);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A683C);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6840);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6844);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6848);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A684C);
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/11B970", D_menu_overlay_800A6850);
 
@@ -2056,9 +2008,7 @@ void buildHudAmmoReadout(void) {
 extern struct UnkMaterialTextureEffectSlot D_menu_overlay_800CF180[];
 
 
-extern struct UnkFourBytes D_menu_overlay_800A6654;
 extern struct some_texture_context *D_menu_overlay_800CF10C;
-extern char D_menu_overlay_800A6678[];
 s32 strlen(char *);
 extern s8 D_menu_overlay_800CF161;
 extern s8 D_menu_overlay_800CF162;
@@ -2089,7 +2039,7 @@ void readAccountForSelectionScreen(void) {
             sprintf((char *)sp10, "level%d", lvl);
             rs_strcpy(D_menu_overlay_800CF180[i].name, (u8 *)D_menu_overlay_800CF180[i].unk0C);
             if (strlen((char *)D_menu_overlay_800CF180[i].name) != 3) {
-                *(struct UnkFourBytes *)D_menu_overlay_800CF180[i].name = D_menu_overlay_800A6654;
+                *(struct UnkFourBytes *)D_menu_overlay_800CF180[i].name = *(struct UnkFourBytes *)"---";
             }
             D_menu_overlay_800CF180[i].unk14 = ((u8 *)D_menu_overlay_800CF180[i].unk0C)[4];
             parseAccountDataBytes((struct account_data *)D_menu_overlay_800CF180[i].unk0C, sp30);
@@ -2097,8 +2047,8 @@ void readAccountForSelectionScreen(void) {
         } else {
             D_menu_overlay_800CF180[i].unk0C = 0;
             D_menu_overlay_800CF180[i].unk14 = 0;
-            *(struct UnkFourBytes *)D_menu_overlay_800CF180[i].name = D_menu_overlay_800A6654;
-            sprintf((char *)sp10, D_menu_overlay_800A6678);
+            *(struct UnkFourBytes *)D_menu_overlay_800CF180[i].name = *(struct UnkFourBytes *)"---";
+            sprintf((char *)sp10, "empty");
             arg = NULL;
         }
         setupCraftAnimationFlagSet(arg);
@@ -2132,7 +2082,6 @@ void resetMaterialTextureEffectSlots(void) {
     }
 }
 
-extern char D_menu_overlay_800A6678[];
 s32 strlen(char *);
 extern char D_menu_overlay_800CF1A1[];
 extern s8 D_menu_overlay_800CF162;
@@ -2209,7 +2158,7 @@ void setMaterialTextureByName(u8 a, char *b, f32 c) {
         found:
             s0->unk16 = 1;
             s0->unk41 = 2;
-            s0->unk15 = rs_strcmp((u8 *)D_menu_overlay_800CF180 + 0x21 + (u8)m * 0x48, (u8 *)D_menu_overlay_800A6678) == 0;
+            s0->unk15 = rs_strcmp((u8 *)D_menu_overlay_800CF180 + 0x21 + (u8)m * 0x48, (u8 *)"empty") == 0;
             break;
         case 2:
             v1 = &D_menu_overlay_800CF180[(u8)i];
@@ -2716,7 +2665,6 @@ struct ConcertHallEntry {
 
 extern struct UnkMenuView gCurrentMenuData;
 extern char D_menu_overlay_800A5FD4[];
-extern struct MenuDashString D_menu_overlay_800A6658;
 extern char D_menu_overlay_800CF050[];
 extern s8 D_menu_overlay_800CF151;
 extern struct ConcertHallEntry D_menu_overlay_800CCE1C[];
@@ -2986,7 +2934,7 @@ struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.text[n] = "12345678";
         gCurrentMenuData.kind[n] = 0x14;
         n++;
-        *(struct MenuDashString *)gCurrentMenuData.text[0] = D_menu_overlay_800A6658;
+        *(struct MenuDashString *)gCurrentMenuData.text[0] = *(struct MenuDashString *)"--------";
         gCurrentMenuData.text[n] = D_menu_overlay_800A5FD4;
         n++;
         gCurrentMenuData.text[n] = getGameOrFrontText(0xB9);
@@ -4373,7 +4321,6 @@ extern s8 D_menu_overlay_800CCC54;
 extern s8 D_menu_overlay_800CCC55;
 extern s8 D_menu_overlay_800CCC56;
 extern s8 D_menu_overlay_800CCC57;
-extern struct UnkFourBytes D_menu_overlay_800A6654;
 void updateMenuPerFrame(struct UnkMenuView *, f32, f32, u8, u8);
 
 u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *arg3, f32 arg4, u8 arg5) {
@@ -4475,7 +4422,7 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
                 D_menu_overlay_800CCC50 = 0;
                 D_menu_overlay_800CCC57 = 0;
                 D_menu_overlay_800CCC55 = 1;
-                *(struct UnkFourBytes *)((u8 *)&D_menu_overlay_800CF180[D_menu_overlay_800CF162] + 0x10) = D_menu_overlay_800A6654;
+                *(struct UnkFourBytes *)((u8 *)&D_menu_overlay_800CF180[D_menu_overlay_800CF162] + 0x10) = *(struct UnkFourBytes *)"---";
             } else {
                 bsearchFactor5TableByU16Key(0x19, 0x64, 0x40);
             }
@@ -4767,7 +4714,6 @@ void tickMenuOptionEntry(u8 arg0) {
     }
 }
 
-extern char D_menu_overlay_800A6644[];
 extern void *D_menu_overlay_800CF0FC;
 extern s32 D_menu_overlay_800CF070;
 extern struct ui_element *D_menu_overlay_800CFE34;
@@ -4806,7 +4752,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
     musicWait = 1.0f;
     dir = 1.0f;
     timer = scene;
-    sprintf(buf, D_menu_overlay_800A6644, (s16)((s16)rand() % 7) + 1);
+    sprintf(buf, "back%d", (s16)((s16)rand() % 7) + 1);
     skip = 0;
     restarted = skip;
     state = 0;

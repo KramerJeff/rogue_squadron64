@@ -384,7 +384,7 @@ f32 samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
 extern s8 D_main_8009ED88[];
 extern struct xy_offset D_main_8009ED90[];
 
-/* Printable-glyph path of measurePlayerSlotTextLayout, inlined there (only its draft uses it for now). */
+/* Printable-glyph path of measurePlayerSlotTextLayout, inlined there. */
 static inline void placeFontGlyph(struct someFontThing *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, s32 c) {
     u16 *tbl;
 
@@ -400,10 +400,6 @@ static inline s32 glyphAdvance(struct someFontThing *font, s32 x, u8 c) {
     return x + w;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/61FC0", measurePlayerSlotTextLayout);
-
-#if 0
-// NON_MATCHING: score 37 - all instructions match; only global alloc of str/font/pos (target s0/s1/s2, ours s2/s0/s1): font's priority 12578 > str's 4210, see report
 void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
     struct someFontThing *font;
     struct xy_offset *pos;
@@ -413,7 +409,6 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
     u8 tab;
     struct xy_offset *posBase;
     u16 *idsBase;
-    u16 *tbl;
     s16 x;
     u8 c;
     s32 g;
@@ -422,6 +417,7 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
     s16 k;
     s16 w;
     s32 d;
+    char *str;
 
     tab = 0;
     y = 0;
@@ -430,10 +426,11 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
     idsBase = arg1->texture_id_pointer;
     posBase = arg1->xy_offset_pointer;
     x = invokeMenuOverlayHeaderCallback(0);
+    str = arg3;
     ids = idsBase;
     pos = posBase;
     while (1) {
-        c = *arg3++;
+        c = *str++;
         switch (c) {
             case 0:
                 goto end;
@@ -482,15 +479,15 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
         count++;
         if ((D_main_bss_80139960 & 4) && x > D_main_bss_80139964) {
             while (1) {
-                arg3--;
-                c = *arg3;
+                str--;
+                c = *str;
                 if (font->unk020[c] != 0xFF) {
                     pos--;
                     ids--;
                     count--;
                 }
                 if (c == ' ') {
-                    *arg3 = '\n';
+                    *str = '\n';
                     break;
                 }
             }
@@ -515,7 +512,6 @@ end:
         }
     }
 }
-#endif
 
 void measurePlayerSlotTextLayout(u16,struct ui_element_mk2 *, u16, char *, s16, s16);
 

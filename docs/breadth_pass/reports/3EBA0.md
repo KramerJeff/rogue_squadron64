@@ -75,3 +75,47 @@ No permuter.
 
 The owner rejected the `deadSum` accumulator. The function is back in `INCLUDE_ASM` with the trick-free draft beneath it
 (score 9); the section above records what the trick did. A match needs a form that reads like real code.
+
+## Depth pass wave 16 (2026-12-03)
+
+### mainGameLoop (367 insns): DRAFT, score 9 -> 2 (code identical; relocation name only)
+
+Trick-free form found. The cinematic argument is `gMissionState.medalPerLevel` (`D_main_bss_80130B1C` is
+`gMissionState + 0xC`; menu_overlay/11B970 passes the same address to `calculatePlayerRank`). The draft now writes it
+as two-step address arithmetic in a block-local:
+
+```c
+u8 *medals = (u8 *)&gMissionState;
+medals += 0xC;
+dispatchCinematicFromMainLoop(medals, 0);
+```
+
+Why it works (from the `.loop` dumps): in a loop with calls, `scan_loop` substitutes a pseudo that is set once and used
+once in the same block straight into its use (`reg_single_usage` + `validate_replace_rtx`) and deletes the set. That is
+what folded every `cine = ...; f(cine)` form into `a0` (score 9). The substitution needs `n_times_set == 1`; with two
+consecutive invariant sets of the same pseudo (`consec_sets_invariant_p`) the pair is a "consec" movable instead, is
+hoisted after the jump table (insn order), cse2/combine fold the `+ 0xC`, and flow deletes the dead first set. Result:
+the target's `lui; addiu s1, %lo(..+0xC)` and `move a0,s1`, byte for byte. The old `deadSum` accumulator only worked
+because it was a second use of `cine`.
+
+The one difference: this tree's target `.s` names the address `D_main_bss_80130B1C`, so the relocation is
+`D_main_bss_80130B1C` vs our `gMissionState+0xC` (score 2, `OBJECT DIFFERS` only on these two relocations; the linked
+bytes are the same). Written with `D_main_bss_80130B1C - 0xC` as the base it is a full `MATCH`, which proves the rest,
+but that form is not acceptable code. **Orchestrator:** add to `reloc_addrs.txt`
+```
+rom:0x3EEFC reloc:MIPS_HI16 symbol:gMissionState addend:+0xC
+rom:0x3EF00 reloc:MIPS_LO16 symbol:gMissionState addend:+0xC
+```
+re-split, rebuild, check the hash, snapshot, then switch the draft on (`try_enable_drafts.py` will do it). Also removed
+the now unused `extern u8 D_main_bss_80130B1C[];` from the file.
+
+Forms tested (scores): `cine = D` / direct `D` / `gMissionState.medalPerLevel` / `&...medalPerLevel[0]` / set before
+`loadOverlay(2)` / `(u8 *)&gMissionState + 0xC` / `(u8 *)((u32)&gMissionState + 0xC)` / inline returning the address:
+all 9 (single set, folded). `struct MissionState *st = &gMissionState; f(st->medalPerLevel)`, an inline taking
+`struct MissionState *`, and `f(medals + 0xC)`: 3 (hoists `&gMissionState`, then `addiu a0,s1,12`). `if (cine != NULL)`:
+11. Consecutive-set forms (`p = &gMissionState; p += 0xC`, `p = &p[0xC]`, `(u8 *)&...activeUnlockFlags` plus
+`sizeof(u32)`, a `u32` variant, a function-level or block-local variable): all 2. No permuter run.
+
+## Wave 16 gate (orchestrator)
+
+`mainGameLoop` enabled and matching after the reloc_addrs override `gMissionState addend:+0xC` at rom 0x3EEFC/0x3EF00.

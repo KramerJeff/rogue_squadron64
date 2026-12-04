@@ -606,10 +606,6 @@ struct UnkNpcTargetCtx {
     f32 unk15C;
 };
 
-INCLUDE_ASM("asm/nonmatchings/main/40F10", spawnRandomBurstNpc);
-
-#if 0
-// NON_MATCHING: score 4 - only the tail: id zero-extend (andi s0,v0) and li s1,0xffff are sched1 register births placed after the D_main_bss_80137E72 lui, so the lui gets v1 not v0; pre-call block now matches
 static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
     f32 c10, c2, c1, c07, c5, zero;
     s32 pal;
@@ -684,6 +680,8 @@ static inline void assignTargetInl(u16 arg0, u16 arg1, struct UnkTargetVec3Words
 void spawnRandomBurstNpc(u16 arg0) {
     NpcCtxInit tmpl;
     u8 *ctx;
+    /* needed to match: the key's address taken up front puts its lui after the 0xFFFF compare constant */
+    u16 *key = &D_main_bss_80137E72;
     u16 id;
 
     ctx = getNpcContextField8(arg0);
@@ -710,10 +708,10 @@ void spawnRandomBurstNpc(u16 arg0) {
         D_main_bss_80130BE0.f0 = 113.0f;
         D_main_bss_80130BE0.f8 = 115.0f;
         D_main_bss_80130BE0.f18 = 128.0f;
-        assignTargetInl(id, D_main_bss_80137E72, NULL, 0.0f);
+        /* struct view: the in_struct load depends on the stores above, so it stays last as in the target */
+        assignTargetInl(id, ((struct { u16 v; } *)key)->v, NULL, 0.0f);
     }
 }
-#endif
 
 
 void freeNpcBurstSpawnerTables(void) {

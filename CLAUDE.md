@@ -117,8 +117,9 @@ Rules:
   delete the `INCLUDE_RODATA` line the compiler now emits for you. Keep the line and use `extern` only when a
   function still in assembly also references that symbol. `check_func.py` reports a `.rodata` size problem when
   this is wrong.
-- **No inline assembly in code**, except the two helpers described in the breadth worker brief: `sqrtfAsm`
-  (`sqrt.s` without a NaN check) and `fabsfAsm` (an `abs.s` the compiler will not schedule across). Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
+- **No inline assembly in code**, except the three helpers described in the breadth worker brief: `sqrtfAsm`
+  (`sqrt.s` without a NaN check), `sqrtfAsmMovable` (the same `sqrt.s`, not volatile, approved 2026-12-04) and
+  `fabsfAsm` (an `abs.s` the compiler will not schedule across). Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
   symbol-file or yaml fix.
 - **Original-game bugs are reproduced, with a comment** (owner decision, 2026-12-01). When the target assembly shows
   that the original reads an unset value, skips a check or reads past a table, write C that does the same and say so:

@@ -232,17 +232,37 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/01850", thread3_video_handle);
+// D_main_bss_8010D59C (a u16 counter, main/08510) is followed by the pre-NMI thread stack: 0x800 bytes at +0x4, ending
+// at 0x8010DDA0 where the thread struct D_main_8010DDA0 starts.
+extern u16 D_main_bss_8010D59C;
+// integer address arithmetic: the stack has no symbol of its own (splat gives a bss address reached only through an
+// addend no label)
+#define PRE_NMI_STACK_TOP ((u8 *)&D_main_bss_8010D59C + 0x4 + 0x800)
 
-#if 0
-// NON_MATCHING: score 28 - blocked outside the file: the original reads width/height/depth/sx/sy (s1..s5) uninitialised when cfg->unk00 != 0 (score 16 without the = 0), the 0x47490 heap-end size is a linker symbol (D_47490 is ignored), and the heap-end base and the osCreateThread stack top are different symbols from D_main_bss_8010D200 / D_main_8010DDA0 in the original (not CSEd)
+// End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so D_main_bss_8010D200
+// is loaded again here as in the target.
+static inline u8 *mainBssEnd(void) {
+    u8 *start = (u8 *)D_main_bss_8010D200;
+    s32 size;
+
+    // the block keeps the size load after the start address, as in the target
+    do {
+        size = (s32)main_bss_BSS_SIZE;
+    } while (0);
+    return start + size;
+}
+
 void thread3_video_handle(void *arg0) {
     s32 spill;
-    u16 width = 0, height = 0, depth = 0, sx = 0, sy = 0;
+    u32 n;
+    struct FramebufferPartition *base;
+    s32 heapTop;
+    // original game bug, kept to match: width, height, depth, sx and sy (s1..s5) are read unset when cfg->unk00 != 0
+    u16 width, height, depth, sx, sy;
     struct game_config *cfg;
 
     osCreateMesgQueue(&D_main_8010D580, &D_main_8010DFD0, 1);
-    osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, &D_main_8010DDA0, 0x7F);
+    osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, PRE_NMI_STACK_TOP, 0x7F);
     osStartThread(&D_main_8010DDA0);
     cfg = getGameConfig(0);
     D_main_bss_8010FCB0 = cfg;
@@ -257,10 +277,15 @@ void thread3_video_handle(void *arg0) {
         depth = 0x20;
     }
     if (partitionFramebufferMemory(D_main_bss_8010D200, &spill, width, height, depth, ((cfg->unk2C.unk18 >> 9) ^ 1) & 1)) {
-        initMainHeap(1, D_main_bss_8010D200, (u8 *)D_main_bss_8010D200 + 0x47490, D_main_bss_801163D8[3]);
+        n = 1;
+        base = D_main_bss_8010D200;
+        heapTop = D_main_bss_801163D8[3];
     } else {
-        initMainHeap(0, NULL, (u8 *)D_main_bss_8010D200 + 0x47490, spill);
+        n = 0;
+        base = NULL;
+        heapTop = spill;
     }
+    initMainHeap(n, base, mainBssEnd(), heapTop);
     if (!initServiceRegistry()) {
         while (1) {}
     }
@@ -283,7 +308,6 @@ void thread3_video_handle(void *arg0) {
     }
     while (1) {}
 }
-#endif
 
 s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb, struct game_config_0x1C *disp) {
     s32 spill;
@@ -323,18 +347,25 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/01850", rs_main);
+// 0x238C2: a size symbol of unknown origin (ignored in symbol_files/ignored_symbols.txt, so the target has a literal).
+extern u8 D_238C2[];
 
-#if 0
-// NON_MATCHING: score 10 - the two clear sizes (0x238C2, 0x47490) are lui+addiu in the target (linker symbols in the original), and the two clears use different start symbols so D_main_bss_8010D200 is not cached in s0
+// The two BSS clears are inline helpers: inside an inline gcc 2.7.2 does not CSE the start address into s0.
+static inline void clearMainBss(void) {
+    func_entry_8000040C(D_main_bss_8010D200, main_bss_BSS_SIZE);
+}
+
+static inline void clearBootBss(void) {
+    func_entry_8000040C(D_main_bss_8010D200, D_238C2);
+}
+
 void rs_main(void) {
-    func_entry_8000040C(D_main_bss_8010D200, (void *)0x238C2);
-    func_entry_8000040C(D_main_bss_8010D200, (void *)0x47490);
+    clearBootBss();
+    clearMainBss();
     osInitialize();
     osCreateThread(&gIdleThread, 0, (void (*)(void *))idle_thread_handle, NULL, D_main_bss_8010FED8, 10);
     osStartThread(&gIdleThread);
 }
-#endif
 
 void preNmiResetThread(void) {
     osCreateMesgQueue(&D_main_8010DFD8, &D_main_8010D598, 1);

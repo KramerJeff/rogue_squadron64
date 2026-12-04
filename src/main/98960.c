@@ -145,8 +145,6 @@ void stopStreamedVoice(s32 arg0) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/98960", compute3DSourceSpatialMix);
-
 struct Unk3DVecCopy {
     f32 v[3];
 };
@@ -167,6 +165,87 @@ struct Unk3DAudioNode {
     u16 unk3E;
     f32 unk40;
 };
+
+struct Unk3DListener {
+    struct Unk3DListener *next;
+    struct Unk3DListener *prev;
+    s32 unk8;
+    Vec3f pos;
+    Vec3f vel;
+    Vec3f up;
+    Vec3f right;
+    Vec3f back;
+    Mat4x3 unk48;
+    f32 unk78;
+    f32 unk7C;
+    f32 unk80;
+    f32 unk84;
+};
+
+extern struct Unk3DListener *D_main_bss_80153418;
+
+void compute3DSourceSpatialMix(struct Unk3DAudioNode *src, f32 *vol, f32 *dop, f32 *panX, f32 *panY, f32 *frontArg) {
+    f32 *front = frontArg;
+    Vec3f d;
+    Vec3f dv;
+    Vec3f out;
+    struct Unk3DListener *l;
+    f32 dist;
+    f32 rel;
+    f32 k;
+    f32 r;
+    f32 f;
+
+    *vol = 0.0f;
+    *dop = 1.0f;
+    k = 0.016666668f;
+    for (l = D_main_bss_80153418; l != NULL; l = l->next) {
+        d[0] = src->pos.v[0] - l->pos[0];
+        d[1] = src->pos.v[1] - l->pos[1];
+        d[2] = src->pos.v[2] - l->pos[2];
+        dist = sqrtf_recomp(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (dist <= src->unk24) {
+            r = dist / src->unk24;
+            *vol += l->unk84 * (src->unk2C + (src->unk28 - src->unk2C) * (1.0f - ((1.0f - src->unk30) * r + src->unk30 * r * r)));
+            if (!(src->unk8 & 0x80000)) {
+                if ((src->unk8 & 8) || (l->unk8 & 1)) {
+                    dv[0] = l->vel[0] - src->vel.v[0];
+                    dv[1] = l->vel[1] - src->vel.v[1];
+                    dv[2] = l->vel[2] - src->vel.v[2];
+                    rel = sqrtf_recomp(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
+                    if (0.0f < rel) {
+                        d[0] = (src->pos.v[0] + src->vel.v[0] * k) - (l->pos[0] + l->vel[0] * k);
+                        d[1] = (src->pos.v[1] + src->vel.v[1] * k) - (l->pos[1] + l->vel[1] * k);
+                        d[2] = (src->pos.v[2] + src->vel.v[2] * k) - (l->pos[2] + l->vel[2] * k);
+                        if (sqrtf_recomp(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) < dist) {
+                            *dop = l->unk80 / (l->unk80 - rel);
+                        } else {
+                            *dop = l->unk80 / (l->unk80 + rel);
+                        }
+                    }
+                }
+                transformVec3ByAffineMatrix(l->unk48, src->pos.v, out);
+                if (0.0f <= out[2]) {
+                    f = 1.0f;
+                    if (out[2] < l->unk78) {
+                        f = out[2] / l->unk78;
+                    }
+                } else {
+                    f = -1.0f;
+                    if (-l->unk7C < out[2]) {
+                        f = out[2] / l->unk7C;
+                    }
+                }
+                *front = f;
+                if (!(out[0] == 0.0 && out[1] == 0.0 && out[2] == 0.0f)) {
+                    normalizeVec3(out);
+                }
+                *panX = out[0];
+                *panY = out[1];
+            }
+        }
+    }
+}
 
 
 static inline u8 clampMixByte(u8 value) {
@@ -448,25 +527,8 @@ void tickAndReap3DAudioVoices(void) {
     }
 }
 
-struct Unk3DListener {
-    struct Unk3DListener *next;
-    struct Unk3DListener *prev;
-    s32 unk8;
-    Vec3f pos;
-    Vec3f vel;
-    Vec3f up;
-    Vec3f right;
-    Vec3f back;
-    Mat4x3 unk48;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-};
-
 extern f32 D_main_8003DECC;
 extern f32 D_main_8003DED0;
-extern struct Unk3DListener *D_main_bss_80153418;
 
 s32 setMusyX3DProperties(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, u8 arg5) {
     Mat4x3 m;

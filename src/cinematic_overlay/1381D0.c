@@ -2684,10 +2684,6 @@ extern u8 D_main_bss_80139870[];
 extern struct CutsceneBurstChild D_cinematic_overlay_800B1AF0;
 void despawnCutsceneNpcSlot(u8);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnNpcBurstAlongSegment);
-
-#if 0
-// NON_MATCHING: score 58 - 459 vs 460 insns; case 6 now sign-extends rand(); statement orders found by a scripted sched1 search (cases 2/4/5 kept identical, tail cross-jumps from the unk74 store); left: load order/FPR choice in 2/4/5 (m[1][1] loaded first), value-to-FPR swaps in cases 1 and 6
 void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
     struct CutsceneBurstTemplate t;
@@ -2731,111 +2727,111 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk14 -= 0.1f;
             break;
         case 1:
-            t.unk6D = 0x10;
+            t.unk6C = 2;
             t.unk64 = D_main_bss_80130C08 + 0x18;
             t.unk68 = D_main_bss_80130C04;
-            t.unk7C |= 8;
+            t.unk6D = 0x10;
             t.unk70 = 0xC;
             t.unk58 = 1.0f;
-            t.unk72 = 0x55;
+            t.unk7C |= 8;
             t.unk38 = 0.01f;
-            t.unk3C = 0xF;
             t.unk54 = 0.95f;
             t.unk40 = 20.0f;
             t.unk48 = 2.5f;
-            t.unk18 = -m[1][2];
-            t.unk14 = -m[1][1];
-            t.unk3E = 0xF;
             t.unk10 = -m[1][0];
+            t.unk14 = -m[1][1];
+            t.unk18 = -m[1][2];
+            t.unk72 = 0x55;
             t.unk14 -= 0.2;
-            t.unk6C = 2;
             t.unk10 *= 3.5f;
+            t.unk3C = 0xF;
+            t.unk3E = 0xF;
             t.unk18 *= 3.5f;
             t.unk14 *= 3.5f;
             break;
         case 2:
+            t.unk64 = D_main_bss_80139870;
             t.unk10 = 0.0f;
             t.unk14 = 0.0f;
-            t.unk64 = D_main_bss_80139870;
             t.unk6C = 11;
             t.unk6E = 0x1E00;
-            t.unk18 = 0.0f;
             t.unk6D = 0x10;
-            t.unk3C = 0;
             t.unk70 = 0x40;
+            t.unk18 = 0.0f;
             t.unk68 = D_main_bss_80130C04 + 0x40;
-            t.unk14 = -m[1][1];
+            t.unk3C = 0;
+            t.unk7C |= 0x18;
             t.unk58 = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk10 *= 1.75f;
-            t.unk14 *= 1.75f;
             t.unk3E = 0;
             t.unk54 = 0.8f;
-            t.unk7C |= 0x18;
-            t.unk18 = -m[1][2];
             t.unk72 = 0x55;
-            t.unk18 *= 1.75f;
+            t.unk78 |= 0x09000000;
+            t.unk40 = 8.0f;
+            t.unk4C = 1.0f;
+            t.unk10 = -m[1][0];
+            t.unk18 = -m[1][2];
+            t.unk10 *= 1.75f;
+            t.unk14 = -m[1][1];
             t.unk38 = 0.0f;
             t.unk74 = 100;
-            t.unk4C = 1.0f;
-            t.unk40 = 8.0f;
-            t.unk78 |= 0x09000000;
+            t.unk14 *= 1.75f;
+            t.unk18 *= 1.75f;
             break;
         case 4:
+            t.unk64 = D_main_bss_80139870;
             t.unk10 = 0.0f;
             t.unk14 = 0.0f;
-            t.unk64 = D_main_bss_80139870;
             t.unk6C = 11;
             t.unk6E = 0x1E00;
-            t.unk18 = 0.0f;
             t.unk6D = 0x10;
-            t.unk3C = 0;
             t.unk70 = 0x2C0;
+            t.unk18 = 0.0f;
             t.unk68 = D_main_bss_80130C04 + 0x40;
-            t.unk14 = -m[1][1];
+            t.unk3C = 0;
+            t.unk7C |= 0x18;
             t.unk58 = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk10 *= 1.75f;
-            t.unk14 *= 1.75f;
             t.unk3E = 0;
             t.unk54 = 0.8f;
-            t.unk7C |= 0x18;
-            t.unk18 = -m[1][2];
             t.unk72 = 0xB00;
-            t.unk18 *= 1.75f;
+            t.unk78 |= 0x09000000;
+            t.unk40 = 8.0f;
+            t.unk4C = 1.0f;
+            t.unk10 = -m[1][0];
+            t.unk18 = -m[1][2];
+            t.unk10 *= 1.75f;
+            t.unk14 = -m[1][1];
             t.unk38 = 0.0f;
             t.unk74 = 100;
-            t.unk4C = 1.0f;
-            t.unk40 = 8.0f;
-            t.unk78 |= 0x09000000;
+            t.unk14 *= 1.75f;
+            t.unk18 *= 1.75f;
             break;
         case 5:
+            t.unk64 = D_main_bss_80139870;
             t.unk10 = 0.0f;
             t.unk14 = 0.0f;
-            t.unk64 = D_main_bss_80139870;
             t.unk6C = 11;
             t.unk6E = 0x1E00;
-            t.unk18 = 0.0f;
             t.unk6D = 0x10;
-            t.unk3C = 0;
             t.unk70 = 0x230;
+            t.unk18 = 0.0f;
             t.unk68 = D_main_bss_80130C04 + 0x40;
-            t.unk14 = -m[1][1];
+            t.unk3C = 0;
+            t.unk7C |= 0x18;
             t.unk58 = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk10 *= 2.25f;
-            t.unk14 *= 2.25f;
             t.unk3E = 0;
             t.unk54 = 0.8f;
-            t.unk7C |= 0x18;
-            t.unk18 = -m[1][2];
             t.unk72 = 0x8C0;
-            t.unk18 *= 2.25f;
+            t.unk78 |= 0x09000000;
+            t.unk40 = 5.0f;
+            t.unk4C = 1.0f;
+            t.unk10 = -m[1][0];
+            t.unk18 = -m[1][2];
+            t.unk10 *= 2.25f;
+            t.unk14 = -m[1][1];
             t.unk38 = 0.0f;
             t.unk74 = 150;
-            t.unk4C = 1.0f;
-            t.unk40 = 5.0f;
-            t.unk78 |= 0x09000000;
+            t.unk14 *= 2.25f;
+            t.unk18 *= 2.25f;
             break;
         case 3:
             t.unk64 = D_main_bss_80139870;
@@ -2847,11 +2843,11 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk7C |= 8;
             t.unk10 = 0.0f;
             t.unk58 = 1.0f;
-            t.unk40 = 8.0f;
             t.unk14 = 0.0f;
-            t.unk78 |= 0x09000000;
             t.unk18 = 0.0f;
             t.unk54 = 0.8f;
+            t.unk78 |= 0x09000000;
+            t.unk40 = 8.0f;
             t.unk72 = 0x55;
             t.unk3C = 0;
             t.unk4C = 1.0f;
@@ -2867,19 +2863,19 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk14 *= 1.5f;
             break;
         case 6:
-            t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6C = 1;
+            t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6E = 0;
             t.unk68 = (s32)D_cinematic_overlay_800B1AE0[(s16)((s16)rand() % 3)];
-            D_cinematic_overlay_800B1AF0.unk14 = 0;
-            t.unk58 = 1.0f;
             t.unk6D = 0x20;
             t.unk7C |= 8;
+            t.unk72 = 1;
             t.unk70 = 0x1E;
             t.unk54 = 0.0f;
+            t.unk58 = 1.0f;
             t.unk78 |= 0x09000000;
             t.unk40 = 80.0f;
-            t.unk38 = 0.02f;
+            t.unk4C = 3.0f;
             t.unk74 = 0x1E;
             t.unk10 = 0.0f;
             t.unk14 = -0.25f;
@@ -2888,15 +2884,15 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk24 = 0.0f;
             t.unk28 = 0.0f;
             t.unk2C = 0.0f;
-            t.unk72 = 1;
-            t.unk4C = 3.0f;
             t.unk30 = 0.0f;
-            t.unk3C = 0x1C;
             t.unk34 = 1.2f;
+            t.unk3C = 0x1C;
             t.unk3E = 0x1C;
+            t.unk38 = 0.02f;
             D_cinematic_overlay_800B1AF0.unk0C = 0;
-            D_cinematic_overlay_800B1AF0.unk10 = 0.25f;
+            D_cinematic_overlay_800B1AF0.unk14 = 0;
             D_cinematic_overlay_800B1AF0.unk20 = 0;
+            D_cinematic_overlay_800B1AF0.unk10 = 0.25f;
             attachChildNpcByIndex(spawnRandomBurstNpcVariantWrapper(&t), &D_cinematic_overlay_800B1AF0);
             return;
     }
@@ -2909,7 +2905,6 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
         spawnRandomBurstNpcVariantWrapper(&t);
     }
 }
-#endif
 
 extern u32 strCinPlCraftsVwing[];
 extern u32 D_cinematic_overlay_800A518C[];
@@ -3568,7 +3563,7 @@ void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", despawnCutsceneNpcSlot);
 
 #if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); see report for what was tried
+// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (id 4 refs/10 insns beats the constant 4/26, whose length local-alloc doubles as a set-once REG_EQUIV constant; cse removes every second set); the build-check fork needs register asm pins; see report
 void despawnCutsceneNpcSlot(u8 arg0) {
     u16 temp_s1;
     u16 temp_a0;

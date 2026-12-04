@@ -1386,14 +1386,10 @@ extern s32 D_8010BEA8[][16];
 // Slot 1 of D_main_bss_80138268 under its own symbol.
 extern struct UnkEffectObject D_main_bss_80138360[][6];
 s32 countTrailingZeros16(u16);
-// Draft helper for updateMultiNodeAudioListeners: &gPlayers[i].inner.unk250 as an integer address, so loop.c
-// makes it a giv from a hoisted gPlayers+4+592.
+// &gPlayers[i].inner.unk250 as an integer address (matching trick for updateMultiNodeAudioListeners): loop.c then
+// makes it a giv from a hoisted gPlayers+4+592, as in the target.
 #define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
 
-INCLUDE_ASM("asm/nonmatchings/main/4D900", updateMultiNodeAudioListeners);
-
-#if 0
-// NON_MATCHING: score 18 - the switch_view obj index loads unk1C8 via p (460(a0)), not pl (456(s7)); the stack slots of i*672 and i*3 are swapped, the &unk250 giv base is scheduled later in the prologue and its +672 is emitted after s4/s5 at the loop end
 void updateMultiNodeAudioListeners(void) {
     struct UnkEffectObject *cur;
     struct UnkEffectObject *obj;
@@ -1401,12 +1397,10 @@ void updateMultiNodeAudioListeners(void) {
     s32 i;
     struct inner_player_struct *pl;
     struct player_struct *p;
-    struct player_struct *players;
     struct PlayerMtx *mtx;
 
     for (i = 0; i < 1; i++) {
         pl = &gPlayers[i].inner;
-        mtx = (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + i * sizeof(struct player_struct));
         cur = (struct UnkEffectObject *)D_main_bss_80138D18[i].unk04;
         if (cur->unk00 & 0x10) {
             if (cur->unk08 != 3) {
@@ -1416,10 +1410,10 @@ void updateMultiNodeAudioListeners(void) {
                 continue;
             }
         }
-        // players is set after the first continue (maybe_never) and is not block-local (see the identical-arms
-        // if below), so loop.c does not hoist gPlayers+4-4 and &players[i] is rebuilt from the i*672 slot.
-        players = gPlayers;
-        p = &players[i];
+        p = &gPlayers[i];
+        // set after p: the gPlayers+4+592 add is then the last use of gPlayers+4, so loop.c does not force the
+        // gPlayers+4-4 of p out of the loop (p is rebuilt from the spilled i*672 as in the target)
+        mtx = MTX(i);
         if (p->unk000 == 0) {
             continue;
         }
@@ -1438,16 +1432,11 @@ void updateMultiNodeAudioListeners(void) {
         buttons = D_main_bss_80130B88[i].button;
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
             obj = &D_main_bss_80138268[i][5];
-            // identical arms, cross-jumped away by jump2: only splits the block so players is not block-local
-            if ((s32)players < 0) {
-                obj->unk00 &= ~0x400;
-            } else {
-                obj->unk00 &= ~0x400;
-            }
+            obj->unk00 &= ~0x400;
             obj->unk10.x = p->inner.unk250.m[3][0];
             obj->unk10.y = p->inner.unk250.m[3][1];
             obj->unk10.z = p->inner.unk250.m[3][2];
-            obj->unk28 = *MTX(i);
+            obj->unk28 = *mtx;
             if (cur != obj) {
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
                 D_8010CA1C |= 0x100;
@@ -1462,15 +1451,14 @@ void updateMultiNodeAudioListeners(void) {
                 if (cur->unk08 != 3) {
                     continue;
                 }
-                // p, not pl: one fewer pl ref drops pl's global-alloc priority below i's (s6/s7 as in the target)
-                obj = &D_main_bss_80138268[i][p->inner.unk1C8];
+                obj = &D_main_bss_80138268[i][pl->unk1C8];
                 releaseEffectObjectNpcSlots(i, obj->unk08, 1);
                 continue;
             }
             if (gCurrentLevel == LEVEL_ATST) {
                 if (cur->unk08 >= 4) {
                     obj = &D_main_bss_80138268[i][2];
-                    startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
+                    startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
                     pl->unk1C8 = obj->unk08;
                     return;
                 }
@@ -1479,39 +1467,47 @@ void updateMultiNodeAudioListeners(void) {
                 obj->unk10.x = p->inner.unk250.m[3][0];
                 obj->unk10.y = p->inner.unk250.m[3][1];
                 obj->unk10.z = p->inner.unk250.m[3][2];
-                obj->unk28 = *MTX(i);
+                obj->unk28 = *mtx;
                 releaseEffectObjectNpcSlots(i, obj->unk08, 0);
-                pl->unk1C8 = obj->unk08;
-                continue;
+                // shared store (jump2 merges the two copies anyway): one fewer pl reference puts pl below i in
+                // global-alloc priority, so i/pl get s6/s7 as in the target
+                goto setView;
             }
             obj = &D_main_bss_80138268[i][(cur->unk08 + 1) % 5];
-            // mtx here and MTX(i) elsewhere keeps the loop at about 600 insns, so the constant 1 is hoisted and
-            // spilled (target rematerializes it as li tN,1 in the inline copies)
-            startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
+            // MTX(i) again, not mtx: CSE cannot reuse mtx after this join, so the address is a fresh i*672 giv
+            // here, which makes loop.c reduce the i*672 giv before the i*3 one (their spill slots as in the target)
+            startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
+        setView:
             pl->unk1C8 = obj->unk08;
         } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
             obj = &D_main_bss_80138268[i][0];
             obj->unk10.x = p->inner.unk250.m[3][0];
             obj->unk10.y = p->inner.unk250.m[3][1];
             obj->unk10.z = p->inner.unk250.m[3][2];
-            obj->unk28 = *MTX(i);
+            obj->unk28 = *mtx;
             releaseEffectObjectNpcSlots(i, 0, 0);
             pl->unk1C8 = 0;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.close_view) {
             obj = &D_main_bss_80138360[i][0];
-            startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
+            startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
             pl->unk1C8 = 1;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
             obj = &D_main_bss_80138268[i][2];
-            startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
+            // TODO(revisit): integer address arithmetic with a negated offset (same address as mtx). Needed to
+            // match: CSE does not recognise it as mtx, so this is the last occurrence of the &unk250 giv and
+            // loop.c reduces it right after the D_main_bss_80138930 one (s3 between s1 and s4 as in the target).
+            // Spelled MTX(i) or mtx it is CSE'd into mtx (score 303); (i << 5) * 21 also matches.
+            startSceneNodeTransitionInline(i, cur, obj,
+                                           (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 -
+                                                                -i * sizeof(struct player_struct)),
+                                           0.75f, 0.0f);
             pl->unk1C8 = 2;
             D_8010CA1C &= ~0x100;
         }
     }
 }
-#endif
 
 void resetEffectObjectVecQuads(s32 arg0) {
     struct UnkEffectObject *obj;

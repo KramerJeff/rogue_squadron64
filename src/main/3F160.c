@@ -458,10 +458,6 @@ static inline u16 nextSlotNpcTypeIdInline(u16 arg0) {
 
 extern u16 D_main_bss_8013959E[]; /* accessed as an array: in_struct, so the load stays after the stores */
 
-INCLUDE_ASM("asm/nonmatchings/main/3F160", spawnChildNpcWithTransform);
-
-#if 0
-// NON_MATCHING: score 54 - matches only with a no-op `if ((s32)self == 2) a = arg2; else a = arg2;` (owner rejected, 2026-12-03); without it cse merges a into arg2 and the s0/s4/s5 assignment differs
 s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
     struct ChildNpcData *buf;
     s32 msg;
@@ -482,7 +478,17 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
     buf = (struct ChildNpcData *)self->unk04;
     switch (msg) {
     case 1: {
-        a = arg2;
+        // TODO(revisit): identical-arms branch on the spawn type, approved by the owner 2026-12-04; replace it if the original source shape turns up.
+        /* No-op branch on the spawn type (identical arms, merged by cross-jumping). The join it leaves until jump2
+           stops cse (both passes) from following the copy into the uses of a, so a stays a separate register (s0)
+           from arg2 (s5, read again for type 2). A plain `a = arg2;` is merged into arg2 (score 54). The == 2
+           compare reuses the constant-2 register of the outer switch; a test without it (NULL, flags, type 0/1)
+           raises arg2's allocation priority over that constant's and swaps s4/s5 (score 8). */
+        if (((struct ChildSpawnMsgView *)arg2)->type == 2) {
+            a = arg2;
+        } else {
+            a = arg2;
+        }
         if (a->mtx != NULL) {
             zmemcpy((u8 *)buf, a->mtx, 0x30);
         }
@@ -592,7 +598,6 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
     destroyNpcSlotByIndex(self->unk16);
     return 1;
 }
-#endif
 
 /* Message passed to spawnChildNpcWithTransform. On message 1 the handler always reads unk0C and the low half of unk10;
  * it reads unk08 for type 2, and for type 1 when bit 0 of unk14 is set. */

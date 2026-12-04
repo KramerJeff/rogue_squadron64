@@ -24,8 +24,8 @@ u32 computeElapsedMillis(void) {
     temp_v1 = osGetTime();
     temp_s0_2 = temp_v1 - temp_s0;
     D_main_80037620 = temp_v1;
-    temp_ret = u64DivU64((u64)temp_s0_2 * 1000000000, osClockRate);
-    return u64DivU64(temp_ret, 1000);
+    temp_ret = __udivdi3((u64)temp_s0_2 * 1000000000, osClockRate);
+    return __udivdi3(temp_ret, 1000);
 }
 
 f32 getViModePeriod(void) {

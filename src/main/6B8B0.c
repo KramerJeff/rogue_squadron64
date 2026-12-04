@@ -348,13 +348,8 @@ struct D_main_800A05D0_type D_main_800A05D0[] = {
     0x0000},
 };
 
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", transformObjectColliderCenter);
-
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", intersectSegmentWithObjectSphere);
-
-// Looking at the assembly for this, I'm forced to wonder if it was hand-written...
-INCLUDE_ASM("asm/nonmatchings/main/6B8B0", decrypt_ns_hmt);
-
+// transformObjectColliderCenter, intersectSegmentWithObjectSphere and decrypt_ns_hmt come before this file in ROM.
+// They are hand-written assembly (the hasm segment main/6B8B0_hasm in roguesquadron.yaml).
 
 void applyLevelScreenAndCameraSettings(void) {
     struct D_main_800A05D0_type *level;

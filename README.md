@@ -31,45 +31,41 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-12-03, after depth waves 13 to 15. Functions in asm are the `INCLUDE_ASM` lines in `src/`, without
-the padding `fake_func_*` stubs. Functions in C are the functions in each file's object, minus those still in asm.
-"Code bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM` (padding
-excluded from both). To compare with earlier dates, use the asm column: 293 on 2026-11-28, 111 on 2026-12-01, 47 now.
+Counts as of 2026-12-04, after depth waves 16 to 20 and the MusyX wave. Functions in asm are the `INCLUDE_ASM` lines
+in `src/`, without the padding `fake_func_*` stubs. Functions in C are the functions in each file's object, minus those
+still in asm. "Code bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`
+(padding excluded from both). To compare with earlier dates, use the asm column: 293 on 2026-11-28, 111 on
+2026-12-01, 47 on 2026-12-03, 4 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 72 | 53 | 1,116 | 37 | 96.8% | 92.1% |
+| `main` | 70 | 68 | 1,139 | 2 | 99.8% | 99.1% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
-| `mission_overlay` | 69 | 68 | 782 | 1 | 99.9% | 99.9% |
-| `menu_overlay` | 9 | 5 | 204 | 6 | 97.1% | 73.0% |
-| `cinematic_overlay` | 1 | 0 | 55 | 3 | 94.8% | 93.0% |
-| **Total** | **159** | **134** | **2,184** | **47** | **97.9%** | **92.5%** |
+| `mission_overlay` | 69 | 69 | 782 | 0 | **100%** | **100%** |
+| `menu_overlay` | 9 | 9 | 210 | 0 | **100%** | **100%** |
+| `cinematic_overlay` | 1 | 0 | 58 | 2 | 96.7% | 97.7% |
+| **Total** | **157** | **154** | **2,216** | **4** | **99.8%** | **99.5%** |
 
-The functions left in assembly are about 20,500 instructions, and the seven giants are most of them:
+`main` has two fewer C files than before: `main/080E0` and `main/94A80` turned out to be hand-written assembly and are
+now built as splat `hasm` segments, together with the first three functions of `main/6B8B0` (14 functions in all).
 
-| Instructions | Functions left |
-|---|---:|
-| up to 100 | 18 |
-| 101-200 | 7 |
-| 201-400 | 7 |
-| 401-800 | 8 |
-| over 800 | 7 (the largest is 3,641) |
+The four functions left in assembly are 1,309 instructions:
 
-There are also **28 near-miss drafts** in the tree: C that compiles to almost the right code, kept under
-`#if 0 // NON_MATCHING: score N` blocks next to the `INCLUDE_ASM` they would replace. 16 of them have a score of 10 or
-less. All seven giants have a draft; three are within 5 (`renderLitMeshFaceGroup` 4, `hangarInitialize` 4,
-`submitSceneNodeRender` 5), and the largest, `menuControllerInput`, is at 127. Two drafts wait on an owner decision
-rather than on the compiler: `allocateSynthVoice` (matches only with deeply nested `do { } while (0)` weights) and the
-two whose matching tricks were rejected (`mainGameLoop` 9, `spawnChildNpcWithTransform` 54). 19 functions have no
-draft yet, 16 of them under 200 instructions.
+| Function | File | Instructions | Why it is still in assembly |
+|---|---|---:|---|
+| `tickAudioChannel` | `main/84830` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. The one legal route left, an identical-arms branch in the switch default, waits on an owner decision. |
+| `load_cutscene` | `cinematic_overlay/1381D0` | 185 | The `.text` of the old draft matches; it shares rodata strings with a function that was in assembly when it was written. |
+| `mat3x3InverseInto` | `main/1D000` | 133 | The old draft needs register pins and a barrier; no plain-C version yet. |
+| `despawnCutsceneNpcSlot` | `cinematic_overlay/1381D0` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, worked out as a dead end in wave 20. |
 
 Not counted above, because they are not game C:
 
 - **libultra**: 115 files (about 55 KB) of Nintendo's SDK, assembled from splat's output and identified against
   [ultralib](https://github.com/decompals/ultralib). The yaml notes the version is older than `J`.
 - **Hand-written assembly** in `main`: matrix and vector math (`main/192E0`), a block with 64-bit `sd` instructions
-  (`main/25480`), part of the MusyX audio engine (`main/8F970`), and a block that uses branches to load the program
-  counter (`main/9E3D0`). About 27 KB in total.
+  (`main/25480`), part of the MusyX audio engine (`main/8F970`, and its note-rate and volume/pan math in
+  `main/94A80`), a block that uses branches to load the program counter (`main/9E3D0`), `__udivdi3` and `floatToInt`
+  (`main/080E0`), and three collision and decryption helpers at the start of `main/6B8B0` (`main/6B8B0_hasm`).
 - **Assets**: the data blob from ROM `0x144340` to the end of the 16 MB ROM, included as a binary.
 
 For live numbers, run `python3 tools/match_queue.py` (functions left per file) and `python3 tools/depth_queue.py`
@@ -100,6 +96,13 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   compiler's RTL dumps (`.sched`, `.lreg`) before editing blind, and port the fork's version of a function first.
   Original-game bugs are now reproduced with a comment where the target shows them (listed in
   [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md)).
+- **3-4 Dec 2026**: depth waves 16 to 20, a round of owner decisions and a **MusyX wave**. They matched 29 functions,
+  six of them giants, and moved 14 hand-written functions to `hasm` segments, taking the asm count from 47 to 4.
+  `mission_overlay` and `menu_overlay` are now entirely C. The owner approved a non-volatile `sqrt.s` helper
+  (`sqrtfAsmMovable`), an identical-arms branch on a real field, an always-false NULL check, and renaming
+  `u64DivU64` to libgcc's `__udivdi3`. The audio code is Factor 5's MusyX, and the decompiled GameCube MusyX
+  ([AxioDL/musyx](https://github.com/AxioDL/musyx)) gave `allocateSynthVoice` its original shape without any trick
+  ([`docs/depth_pass/MUSYX_PLAN.md`](docs/depth_pass/MUSYX_PLAN.md)).
 
 ---
 
@@ -348,8 +351,8 @@ Rules:
   statements, and delete the `INCLUDE_RODATA` line for anything the compiler now emits itself. Keep the line, and
   use `extern`, only when a function still in assembly also uses that symbol. `check_func.py` reports a `.rodata`
   size problem when this is wrong.
-- **No inline assembly** in C functions. The one exception is the `sqrtfAsm` helper (a bare `sqrt.s` without
-  the NaN check) described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
+- **No inline assembly** in C functions. The exceptions are the `sqrtfAsm` and `sqrtfAsmMovable` helpers (a bare
+  `sqrt.s` without the NaN check, volatile or not) and `fabsfAsm`, described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
   relocation: that is a fix for the symbol files or yaml.
 - **Wrong symbols or relocations** (an unpaired `%lo`, a symbol that should be `gPlayers + 4`) are fixed in
   `symbol_files/` or `reloc_addrs.txt` followed by a fresh split. Never edit `asm/` by hand.

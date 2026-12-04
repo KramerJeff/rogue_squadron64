@@ -108,7 +108,6 @@ extern u8 D_main_bss_80130B38;
 extern struct SkyCameraSet D_main_bss_80136DC0;
 extern struct SkyLightDir *D_main_bss_80136E08;
 extern u8 *D_main_bss_80138D1C;
-extern char D_main_8003AE10[];
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -401,8 +400,6 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/5AD20", D_main_8003AE10);
-
 u16 findTextureByName(char *);
 extern struct rgba D_main_bss_80136E18;
 
@@ -410,10 +407,6 @@ extern struct rgba D_main_bss_80136E18;
 #define FACE_SIZE(f) (((f)->stuffed_data & 0x3F000000) >> 22)
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-INCLUDE_ASM("asm/nonmatchings/main/5AD20", loadSkyHorizonHob);
-
-#if 0
-// NON_MATCHING: score 132 - regalloc/scheduling near-miss: i=0 CSEd from offset, beql vs beq on nquads<30 and level-10 tests, sllv giv init, one extra spill
 void loadSkyHorizonHob(struct SkyWalker *walker) {
     u16 *bufs[16];
     u16 counts[16];
@@ -442,7 +435,7 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
     colorA = getLevelConfigWordA() | 0x3D0008;
     colorB = getLevelConfigWordB() | 0x3D0008;
     copyLevelConfigPackedWord(&color);
-    obj = getHobObjectByName(D_main_8003AE10);
+    obj = getHobObjectByName("sky");
     fg = obj->meshdef0->inner.meshdef1_pointer->facegroup_pointer;
     verts = obj->meshdef0->inner.meshdef1_pointer->vertex_pointers[0];
     findTextureByName("sky_horizon");
@@ -469,6 +462,13 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
     walker->unk14 = maxX * 0.00390625f;
     offset = 0;
     nquads = 0;
+    // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
+    /* Dead clamp (maxX is reassigned before its next use, so gcc deletes it), needed to match: its branch label
+       sits between `offset = 0` and the loop's `i = 0` until jump2, so reload_cse no longer rewrites `i = 0` as
+       a copy of offset (`move s3,s4`); the slti compare keeps the block's schedule. */
+    if (maxX < 10) {
+        maxX = 10;
+    }
     for (i = 0, f = fg->face_offset; i < fg->face_count;
          i++, offset += (f->stuffed_data >> 22) & 0xFC, f = (struct face *)((u8 *)f + ((f->stuffed_data >> 22) & 0xFC))) {
         idx = (u16 *)((u8 *)f + ((f->stuffed_data >> 16) & 0xFC));
@@ -480,8 +480,9 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
         if (!(f->flags & 8)) {
             continue;
         }
+        k = 0;
         if (nquads < 30) {
-            for (k = 0; k < 4; k++) {
+            for (; k < 4; k++) {
                 if (ABS(maxY - verts[idx[k]].y) < 10) {
                     bufs[j + 8][counts[j + 8]] = offset;
                     nquads++;
@@ -525,15 +526,15 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
             walker->groups[i].face_count = counts[i];
             hv = walker->hverts[nquads];
             walker->segments[i].vertex_pointers[0] = hv;
-            for (j = 0; j < counts[i]; j++) {
+            for (j = 0; j < counts[i]; j++, nquads++) {
                 f = (struct face *)(copy + bufs[i][j]);
                 idx = FACE_INDICES(f);
                 f = (struct face *)&walker->hfaces[nquads];
                 hf = (struct HorizonFace *)f;
                 hf->flags = 0x18;
-                hf->flags |= 0x80;
-                hf->material = 0;
                 hf->stuffed_data = 0x090C5000;
+                hf->material = 0;
+                hf->flags |= 0x80;
                 hf->colors[0] = D_main_bss_80136E18;
                 hf->colors[1] = D_main_bss_80136E18;
                 hf->colors[2] = color;
@@ -553,14 +554,14 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
                         break;
                     }
                 }
-                nquads++;
                 hv += 4;
             }
             walker->segments[i].vertex_counts[0] = j * 4;
         } else {
-            walker->groups[i].face_count = 0;
             walker->groups[i].face_offset = (struct face *)&walker->hfaces[nquads];
-            walker->segments[i].vertex_pointers[0] = walker->hverts[nquads];
+            walker->groups[i].face_count = 0;
+            hv = walker->hverts[nquads];
+            walker->segments[i].vertex_pointers[0] = hv;
         }
     }
     rs_free(copy);
@@ -568,8 +569,6 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
         rs_free(bufs[i]);
     }
 }
-#endif
-
 
 void linkDirectionalTrailSegments(f32 *frame, struct SkyTrailState *state) {
     struct TrailSegment *segments = state->segments;
@@ -930,7 +929,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         }
         sprintf(path, "level/sky_%c", (i < 10) ? i + '0' : i + 'W');
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
-        walker->mesh = walkMeshdef0List(D_main_8003AE10);
+        walker->mesh = walkMeshdef0List("sky");
         loadSkyHorizonHob(walker);
         if (D_main_bss_80130B39 != 0 && D_main_bss_80130B38 != 0) {
             walker->horizonY = 7.0f;

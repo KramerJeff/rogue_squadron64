@@ -320,10 +320,6 @@ static inline u16 hangarAddBay(u16 flags, char *name) {
     return ++D_menu_overlay_800CDA40;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", hangarInitialize);
-
-#if 0
-// NON_MATCHING: score 4 - camera-list loop init only (target `addiu v1; move a0,v1` + `beqz s2`, here a pointer compare)
 void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     char buf[128];
     char *planet;
@@ -389,24 +385,24 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     D_menu_overlay_800CD668 = allocateSlotTable(8);
     for (i = 0; i < 1; i++) {
         cam = &D_menu_overlay_800CD610[i];
-        if (cam != D_menu_overlay_800CD610) {
-            cam->prev = cam - 1;
+        if (i != 0) {
+            cam->prev = &D_menu_overlay_800CD610[i - 1];
         } else {
             cam->prev = NULL;
         }
-        cam->unk0 = 0;
-        cam->unk8 = 0;
-        cam->unkC = 0;
-        cam->unk10 = 0;
-        cam->unk14 = 0;
-        cam->unk18 = 0;
-        cam->unk1C = 0;
-        cam->unk20 = 0;
-        cam->unk24 = 0;
-        cam->unk28 = 0;
-        cam->unk2C = 0;
-        cam->unk30 = 0;
-        cam->unk34 = 0;
+        D_menu_overlay_800CD610[i].unk0 = 0;
+        D_menu_overlay_800CD610[i].unk8 = 0;
+        D_menu_overlay_800CD610[i].unkC = 0;
+        D_menu_overlay_800CD610[i].unk10 = 0;
+        D_menu_overlay_800CD610[i].unk14 = 0;
+        D_menu_overlay_800CD610[i].unk18 = 0;
+        D_menu_overlay_800CD610[i].unk1C = 0;
+        D_menu_overlay_800CD610[i].unk20 = 0;
+        D_menu_overlay_800CD610[i].unk24 = 0;
+        D_menu_overlay_800CD610[i].unk28 = 0;
+        D_menu_overlay_800CD610[i].unk2C = 0;
+        D_menu_overlay_800CD610[i].unk30 = 0;
+        D_menu_overlay_800CD610[i].unk34 = 0;
     }
     D_menu_overlay_800CD610[0].unk8 = 0;
     D_menu_overlay_800CD610[0].unk24 = 3.9f;
@@ -675,7 +671,6 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x34), 0, -0x100, -0x82);
     hangarSetSecondaryWeaponDisplay(level, hangarMap1ToCraftIdMap[gHangarCurrentBayCraft]);
 }
-#endif
 
 s32 pollControllerInputs(void);
 void setNewAndPreviousButtonsPressed(void);
@@ -916,16 +911,12 @@ extern u16 D_menu_overlay_800CDA58;
 #define HBAY(i) gHangarBayDescriptorArrayPtr[i]
 #define HDAT(i) ((struct HangarDatItem *)gHangarBayDescriptorArrayPtr[i].unk8)
 
-// Used by the updateHangarBayScene draft: the anchor copy goes through an inline so the destination
+// Used by updateHangarBayScene: the anchor copy goes through an inline so the destination
 // address is evaluated before the route index (case 5).
 static inline void hangarCopyVec3(void *dst, void *src) {
     *(struct HangarVec3 *)dst = *(struct HangarVec3 *)src;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
-
-#if 0
-// NON_MATCHING: score 13 - case 5 anchor copy: the route index lbu and &D_CD890 base are scheduled early (target: base early, lbu after HBAY); case 4: mov.s $f20 before addiu s1
 void updateHangarBayScene(u8 level) {
     struct HangarVec3 diff;
     struct HangarVec3 dir;
@@ -1180,12 +1171,12 @@ void updateHangarBayScene(u8 level) {
             if ((u8)tickEasedCameraKeyframeBlend(!back ? D_menu_overlay_800CD850 : D_menu_overlay_800CD870,
                                                  !back ? D_menu_overlay_800CD860 : D_menu_overlay_800CD880,
                                                  D_menu_overlay_800CD604 * 3.5f)) {
-                t = quadraticEaseInOut(D_menu_overlay_800CD6FC);
-                evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], t, D_menu_overlay_800CD850);
+                f32 e = quadraticEaseInOut(D_menu_overlay_800CD6FC); // block-local (set once): orders mov.s $f20 after move a0,s1
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[4], e, D_menu_overlay_800CD850);
                 D_menu_overlay_800CD850[0] += D_menu_overlay_800CD890[4].pos->x;
                 D_menu_overlay_800CD850[1] += D_menu_overlay_800CD890[4].pos->y;
                 D_menu_overlay_800CD850[2] += D_menu_overlay_800CD890[4].pos->z;
-                evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], t, D_menu_overlay_800CD860);
+                evalCubicSplineAtTime(&D_menu_overlay_800CD890[5], e, D_menu_overlay_800CD860);
                 D_menu_overlay_800CD860[0] += D_menu_overlay_800CD890[5].pos->x;
                 D_menu_overlay_800CD860[1] += D_menu_overlay_800CD890[5].pos->y;
                 D_menu_overlay_800CD860[2] += D_menu_overlay_800CD890[5].pos->z;
@@ -1263,11 +1254,22 @@ void updateHangarBayScene(u8 level) {
                     buildPositionAndCallTransformHelper(d->anchor, d->unk8 + 0x10, &d->pos, &d->rot.x, d->unk224, d->scale, t);
                 }
                 if (t == 1.0f) {
+                    u8 *tbl;
+                    u8 *lp;
+                    struct HangarCamRoute *rb;
+                    struct HangarBayDescriptor *d;
                     struct HangarCamRoute *r;
                     s32 k;
                     D_menu_overlay_800CD714 = 0.0f;
-                    k = D_menu_overlay_800CC5E8[level] + 2;
-                    hangarCopyVec3(HBAY(gHangarCurrentBayCraft).anchor, (r = &D_menu_overlay_800CD890[k])->anchor);
+                    tbl = D_menu_overlay_800CC5E8;
+                    lp = &tbl[level];
+                    // Integer address arithmetic (not &HBAY(...)): it puts the scaled index first in the
+                    // addu, as in the target.
+                    d = (struct HangarBayDescriptor *)(gHangarCurrentBayCraft * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);
+                    rb = D_menu_overlay_800CD890;
+                    k = *lp + 2;
+                    r = &rb[k];
+                    hangarCopyVec3(d->anchor, r->anchor);
                     HDAT(gHangarCurrentBayCraft)->pos = *r->pos;
                     V3(D_menu_overlay_800CD830) = HBAY(gHangarCurrentBayCraft).pos;
                     V3(D_menu_overlay_800CD840) = HBAY(gHangarCurrentBayCraft).rot;
@@ -1442,7 +1444,6 @@ void updateHangarBayScene(u8 level) {
     beginSceneRenderFrame(render);
     requestViFeatureChange(vi);
 }
-#endif
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 s32 mostlyMusyxFlagGatedHelper(void *);
