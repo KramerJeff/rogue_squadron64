@@ -911,16 +911,12 @@ extern u16 D_menu_overlay_800CDA58;
 #define HBAY(i) gHangarBayDescriptorArrayPtr[i]
 #define HDAT(i) ((struct HangarDatItem *)gHangarBayDescriptorArrayPtr[i].unk8)
 
-// Used by the updateHangarBayScene draft: the anchor copy goes through an inline so the destination
+// Used by updateHangarBayScene: the anchor copy goes through an inline so the destination
 // address is evaluated before the route index (case 5).
 static inline void hangarCopyVec3(void *dst, void *src) {
     *(struct HangarVec3 *)dst = *(struct HangarVec3 *)src;
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/110410", updateHangarBayScene);
-
-#if 0
-// NON_MATCHING: score 11 - case 5 anchor copy only: the route index lbu is scheduled before HBAY and the &D_CD890 base late (target: base early in a2, lbu after HBAY)
 void updateHangarBayScene(u8 level) {
     struct HangarVec3 diff;
     struct HangarVec3 dir;
@@ -1258,11 +1254,22 @@ void updateHangarBayScene(u8 level) {
                     buildPositionAndCallTransformHelper(d->anchor, d->unk8 + 0x10, &d->pos, &d->rot.x, d->unk224, d->scale, t);
                 }
                 if (t == 1.0f) {
+                    u8 *tbl;
+                    u8 *lp;
+                    struct HangarCamRoute *rb;
+                    struct HangarBayDescriptor *d;
                     struct HangarCamRoute *r;
                     s32 k;
                     D_menu_overlay_800CD714 = 0.0f;
-                    k = D_menu_overlay_800CC5E8[level] + 2;
-                    hangarCopyVec3(HBAY(gHangarCurrentBayCraft).anchor, (r = &D_menu_overlay_800CD890[k])->anchor);
+                    tbl = D_menu_overlay_800CC5E8;
+                    lp = &tbl[level];
+                    // Integer address arithmetic (not &HBAY(...)): it puts the scaled index first in the
+                    // addu, as in the target.
+                    d = (struct HangarBayDescriptor *)(gHangarCurrentBayCraft * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);
+                    rb = D_menu_overlay_800CD890;
+                    k = *lp + 2;
+                    r = &rb[k];
+                    hangarCopyVec3(d->anchor, r->anchor);
                     HDAT(gHangarCurrentBayCraft)->pos = *r->pos;
                     V3(D_menu_overlay_800CD830) = HBAY(gHangarCurrentBayCraft).pos;
                     V3(D_menu_overlay_800CD840) = HBAY(gHangarCurrentBayCraft).rot;
@@ -1437,7 +1444,6 @@ void updateHangarBayScene(u8 level) {
     beginSceneRenderFrame(render);
     requestViFeatureChange(vi);
 }
-#endif
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 s32 mostlyMusyxFlagGatedHelper(void *);
