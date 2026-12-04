@@ -2640,10 +2640,6 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/08510", buildOrientedFaceGeometry);
-
-#if 0
-// NON_MATCHING: score 13 - only the volatile sqrtfAsm differs: the target sets the vec2Cross2D a0/a1 before sqrt.s, and a volatile asm is a scheduling barrier (a non-volatile sqrt.s asm matches). The appendOrientedFaceVert inline keeps the count accesses at constant addresses
 // A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.
 struct OrientedFace {
     u8 pad00[8];
@@ -2665,7 +2661,8 @@ extern f32 D_main_bss_8011A7D4;
 extern f32 D_main_bss_8011A8CC;
 f32 sinf(f32);
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+// sqrt.s without the NaN check, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
+static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
@@ -2730,7 +2727,7 @@ Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3
         tmp[1] = -1.0f;
         tmp[2] = 0.0f;
         c = vec3Dot(tmp, dir);
-        s = sqrtfAsm(1.0f - c * c);
+        s = sqrtfAsmMovable(1.0f - c * c);
         if (vec2Cross2D(tmp, dir) > 0.0f) {
             s = -s;
         }
@@ -2802,7 +2799,6 @@ Gfx *buildOrientedFaceGeometry(Gfx *gfx, struct OrientedFace *face, f32 (*mtx)[3
 }
 
 #undef PUSH_ORIENTED_VERT
-#endif
 
 // A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
 // oriented ones (flags & 3).
@@ -2827,7 +2823,7 @@ struct FogRgb {
 };
 #define FOG_RGB ((struct FogRgb *)&D_main_bss_8011A873)
 extern u8 D_main_80037780[];
-Gfx *buildOrientedFaceGeometry(Gfx *, void *, f32 (*)[3]);
+Gfx *buildOrientedFaceGeometry(Gfx *, struct OrientedFace *, f32 (*)[3]);
 
 // Appends one vertex to the vertex load (closing the load and opening a new one when it is full) and returns its
 // slot through *slot.
