@@ -7,23 +7,26 @@
 #include "main/033C0.h"
 #include "main/7A8E0.h"
 
-INCLUDE_ASM("asm/nonmatchings/main/7A8E0", setNewAndPreviousButtonsPressed);
-
-#if 0
-// NON_MATCHING: score 6 - loop body and s0/s1 now match (second counter j); only the preheader emits gNew's lui/addiu before gPrev's: at equal refs the pointer set first is longer-lived and loses s0, so the target needs extra refs on gPrev
 void setNewAndPreviousButtonsPressed(void) {
-    u32 why[2];
-    u32 i, j;
+    u32 why[2]; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
+    u32 i;
     u32 buttons;
+    u32 *prev;
 
-    for (i = 0, j = 0; i < 4; i++, j++) {
+    for (i = 0; i < 4; i++) {
+        prev = &gPreviousButtonsPressed[i];
+        // TODO(revisit): owner-approved dead-code trick (2026-12-03): a dead store behind a NULL check on prev.
+        // flow deletes the store (buttons is reassigned below) and jump2 the empty branch, but the branch's use
+        // of prev gives gPreviousButtonsPressed's pointer the extra weighted refs that win it s0.
+        if (prev == NULL) {
+            buttons = 0;
+        }
         buttons = readControllerInputs(i);
-        gNewButtonsPressed[j] = buttons;
-        gNewButtonsPressed[j] &= ~gPreviousButtonsPressed[i];
-        gPreviousButtonsPressed[i] = buttons;
+        gNewButtonsPressed[i] = buttons;
+        gNewButtonsPressed[i] &= ~*prev;
+        *prev = buttons;
     }
 }
-#endif
 
 u32 getControllerButtonAndStick(u8 arg0) {
     f32 var_fv1;
