@@ -2687,7 +2687,7 @@ void despawnCutsceneNpcSlot(u8);
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnNpcBurstAlongSegment);
 
 #if 0
-// NON_MATCHING: score 48 - 460 insns (was 459: t.unk10 = -m10 directly followed by t.unk10 *= k loses the neg store), float literals now in target .rodata order (the old draft had two pairs swapped, which the score did not show); case 0 and case 3 match; left: neg stores before the in-place mul in the 2/4/5 tail (target keeps neg and product in separate FPRs), m10/m12 load order in case 1, &t/a0 and two store placements in case 6
+// NON_MATCHING: score 35 - 460 insns, every .rodata literal in place; cases 0, 1 and 3 match; cases 2/4/5 (28): neg stores land before their in-place mul.s (target: mul into a fresh FPR, neg stored later), and the orders that fix m10 move its load into the cross-jumped tail (458 insns); case 6 (7): unk6D/unk70 li order and the unk2C/unk34/unk74 store placement
 void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
     struct CutsceneBurstTemplate t;
@@ -2732,24 +2732,24 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             break;
         case 1:
             t.unk6C = 2;
-            t.unk6D = 0x10;
             t.unk64 = D_main_bss_80130C08 + 0x18;
             t.unk68 = D_main_bss_80130C04;
-            t.unk7C |= 8;
+            t.unk6D = 0x10;
             t.unk70 = 0xC;
             t.unk58 = 1.0f;
-            t.unk72 = 0x55;
+            t.unk7C |= 8;
             t.unk38 = 0.01f;
-            t.unk3C = 0xF;
             t.unk54 = 0.95f;
             t.unk40 = 20.0f;
             t.unk48 = 2.5f;
-            t.unk18 = -m[1][2];
-            t.unk14 = -m[1][1];
-            t.unk3E = 0xF;
             t.unk10 = -m[1][0];
+            t.unk14 = -m[1][1];
+            t.unk18 = -m[1][2];
+            t.unk72 = 0x55;
             t.unk14 -= 0.2;
             t.unk10 *= 3.5f;
+            t.unk3C = 0xF;
+            t.unk3E = 0xF;
             t.unk18 *= 3.5f;
             t.unk14 *= 3.5f;
             break;
@@ -2867,34 +2867,34 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk14 *= 1.5f;
             break;
         case 6:
-            t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6C = 1;
+            t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6E = 0;
             t.unk68 = (s32)D_cinematic_overlay_800B1AE0[(s16)((s16)rand() % 3)];
-            D_cinematic_overlay_800B1AF0.unk14 = 0;
-            t.unk58 = 1.0f;
-            t.unk4C = 3.0f;
-            t.unk6D = 0x20;
-            t.unk7C |= 8;
-            t.unk72 = 1;
             t.unk70 = 0x1E;
             t.unk54 = 0.0f;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 80.0f;
-            t.unk38 = 0.02f;
-            t.unk74 = 0x1E;
-            t.unk10 = 0.0f;
+            t.unk58 = 1.0f;
+            t.unk4C = 3.0f;
             t.unk14 = -0.25f;
+            t.unk34 = 1.2f;
+            t.unk10 = 0.0f;
+            t.unk6D = 0x20;
+            t.unk7C |= 8;
+            t.unk2C = 0.0f;
             t.unk18 = 0.0f;
+            t.unk72 = 1;
             t.unk20 = 1.2f;
             t.unk24 = 0.0f;
             t.unk28 = 0.0f;
-            t.unk2C = 0.0f;
-            t.unk30 = 0.0f;
+            t.unk40 = 80.0f;
+            t.unk78 |= 0x09000000;
+            t.unk38 = 0.02f;
+            t.unk74 = 0x1E;
             t.unk3C = 0x1C;
-            t.unk34 = 1.2f;
             t.unk3E = 0x1C;
+            t.unk30 = 0.0f;
             D_cinematic_overlay_800B1AF0.unk0C = 0;
+            D_cinematic_overlay_800B1AF0.unk14 = 0;
             D_cinematic_overlay_800B1AF0.unk20 = 0;
             D_cinematic_overlay_800B1AF0.unk10 = 0.25f;
             attachChildNpcByIndex(spawnRandomBurstNpcVariantWrapper(&t), &D_cinematic_overlay_800B1AF0);
@@ -3568,7 +3568,7 @@ void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", despawnCutsceneNpcSlot);
 
 #if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); see report for what was tried
+// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); the build-check fork's body as plain C gives the same RTL (it needs register asm pins); see report
 void despawnCutsceneNpcSlot(u8 arg0) {
     u16 temp_s1;
     u16 temp_a0;
