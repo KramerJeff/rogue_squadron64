@@ -2684,10 +2684,6 @@ extern u8 D_main_bss_80139870[];
 extern struct CutsceneBurstChild D_cinematic_overlay_800B1AF0;
 void despawnCutsceneNpcSlot(u8);
 
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", spawnNpcBurstAlongSegment);
-
-#if 0
-// NON_MATCHING: score 6 - 460 insns, .rodata in place; cases 0-5 match; case 6 (6): li v1/a1 order for unk6D/unk70 and the unk14/unk34 stores land ahead of field order
 void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
     struct CutsceneBurstTemplate t;
@@ -2871,28 +2867,28 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6E = 0;
             t.unk68 = (s32)D_cinematic_overlay_800B1AE0[(s16)((s16)rand() % 3)];
-            t.unk70 = 0x1E;
-            t.unk54 = 0.0f;
-            t.unk58 = 1.0f;
-            t.unk4C = 3.0f;
-            t.unk14 = -0.25f;
-            t.unk34 = 1.2f;
             t.unk6D = 0x20;
             t.unk7C |= 8;
             t.unk72 = 1;
-            t.unk40 = 80.0f;
+            t.unk70 = 0x1E;
+            t.unk54 = 0.0f;
+            t.unk58 = 1.0f;
             t.unk78 |= 0x09000000;
+            t.unk40 = 80.0f;
+            t.unk4C = 3.0f;
             t.unk74 = 0x1E;
             t.unk10 = 0.0f;
+            t.unk14 = -0.25f;
             t.unk18 = 0.0f;
             t.unk20 = 1.2f;
             t.unk24 = 0.0f;
             t.unk28 = 0.0f;
             t.unk2C = 0.0f;
             t.unk30 = 0.0f;
-            t.unk38 = 0.02f;
+            t.unk34 = 1.2f;
             t.unk3C = 0x1C;
             t.unk3E = 0x1C;
+            t.unk38 = 0.02f;
             D_cinematic_overlay_800B1AF0.unk0C = 0;
             D_cinematic_overlay_800B1AF0.unk14 = 0;
             D_cinematic_overlay_800B1AF0.unk20 = 0;
@@ -2909,7 +2905,6 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
         spawnRandomBurstNpcVariantWrapper(&t);
     }
 }
-#endif
 
 extern u32 strCinPlCraftsVwing[];
 extern u32 D_cinematic_overlay_800A518C[];
