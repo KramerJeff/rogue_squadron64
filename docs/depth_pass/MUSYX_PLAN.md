@@ -11,6 +11,18 @@
 Both functions in `main/84830.c` are MusyX code. Factor 5's sound library is the audio engine of this game. This plan
 uses a decompiled MusyX to find the shapes the original source most likely had, before falling back to tricks.
 
+## Results (2026-12-04)
+
+- **Phase 1: `allocateSynthVoice` matched** (`26381d4`), with no tricks. MusyX's nested-if best-candidate update,
+  with one `best = i` per arm, gave `i` the weight the 18-level nest used to fake.
+- **Phase 2: `tickAudioChannel` is closed** at score 58 under the stop rule. The target rules out both MusyX leads:
+  - it has no step guard;
+  - every case assigns `done`, even after the ops that always return 0.
+
+  The function stays in assembly unless an invisible insn before the loop-test label can be written in allowed C.
+  The identical-arms default (not approved) is the one route left untested.
+- Phases 3 and 4 have not started.
+
 ## What was found
 
 **AxioDL/musyx** (<https://github.com/AxioDL/musyx>, CC0 licence, active as of 2026-12-02) is a decompiled MusyX

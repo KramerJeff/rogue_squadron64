@@ -309,6 +309,18 @@ be two merged `if (x < y) best = i;` tails, not a value-returning compare inline
 over parallel per-field globals is a dead end: loop strength reduction turns the shared base into a pointer
 (164 against 20).
 
+**Check a reference source's fingerprints in the target before writing its shape.** Look at:
+- where the jump table's out-of-range entries point;
+- the bounds check's delay slot;
+- which registers are saved;
+- whether calls to ops that always return 0 still feed `v0` into the result.
+
+For tickAudioChannel these settled both MusyX leads before any C was written (MusyX phase 2). A later version of a
+library guides structure only: MusyX's `void` ops and its 32-step guard came after this game's version. In gcc
+2.7.2, `find_cross_jump` skips every NOTE and CODE_LABEL as it walks back from the target label. So labels, loop
+notes and an empty `do { } while (0)` cannot stop cross-jumping at a fall-through. Only a real USE or CLOBBER insn,
+or an insn that differs, can.
+
 **For library code, read the library first.** The MusyX audio code (main/84830, 94F50, 8F970) has a decompiled
 GameCube counterpart at WSL `~/rs64_work/musyx_ref` (AxioDL/musyx, CC0). Read it for control flow and shapes; write
 our own C; see `docs/depth_pass/MUSYX_PLAN.md`.

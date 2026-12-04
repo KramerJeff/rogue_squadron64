@@ -851,3 +851,21 @@ files became assembly), 0 failing.
 
 Still open: `allocateSynthVoice` (deep `do { } while (0)`; next step is to check MusyX's own source for its natural
 form), `tickAudioChannel` (needs an insn cross-jumping cannot see), `despawnCutsceneNpcSlot` (8, worked out).
+
+## MusyX wave (2026-12-04)
+
+The owner approved reading a decompiled GameCube MusyX (AxioDL/musyx, CC0, cloned at WSL `~/rs64_work/musyx_ref`) and
+declined the `LOOP_WEIGHT` nest. Plan: `docs/depth_pass/MUSYX_PLAN.md`. Two Opus workers ran one after the other,
+because both functions are in main/84830.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/84830.c` | `allocateSynthVoice` matches with no tricks: MusyX's nested-if best-candidate update replaces the 18-level `do { } while (0)` weights and the no-op branch | `26381d4` |
+| `main/84830.c` | `tickAudioChannel` closed at 58: the target has no step guard, and every case assigns `done`, so neither MusyX lead applies | this log commit |
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
+failing.
+
+For the owner: an earlier function in main/84830 (around line 1551) still uses a 6-level `do { } while (0)` nest. It
+was committed in an earlier pass and is the same kind of trick that was just declined for allocateSynthVoice. The
+nested-if shape may replace it.
