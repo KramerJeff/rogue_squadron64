@@ -3563,7 +3563,7 @@ void tickCutsceneNpcSlots(struct cuts_file_constant *arg0, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", despawnCutsceneNpcSlot);
 
 #if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (global.c priority: id 4 refs/10 insns beats the constant 4/26); the build-check fork's body as plain C gives the same RTL (it needs register asm pins); see report
+// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (id 4 refs/10 insns beats the constant 4/26, whose length local-alloc doubles as a set-once REG_EQUIV constant; cse removes every second set); the build-check fork needs register asm pins; see report
 void despawnCutsceneNpcSlot(u8 arg0) {
     u16 temp_s1;
     u16 temp_a0;
