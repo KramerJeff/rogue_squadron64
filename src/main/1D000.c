@@ -6,6 +6,8 @@
 #include "main/1D000.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+// The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
+static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 f32 sinfApprox(f32 y) {
     f32 s2;
@@ -298,20 +300,15 @@ f32 vec3Length(Vec3f arg0) {
     return sqrtf((arg0[0] * arg0[0]) + (arg0[1] * arg0[1]) + (arg0[2] * arg0[2]));
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", normalize_vector);
-
-#if 0
-// NON_MATCHING: score 7 - two FPU registers swapped (y and z); a non-volatile sqrt.s matches
 f32 normalize_vector(Vec3f v) {
     f32 len;
 
-    len = sqrtfAsm(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    len = sqrtfAsmMovable(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     v[0] /= len;
-    v[2] /= len;
     v[1] /= len;
+    v[2] /= len;
     return len;
 }
-#endif
 
 f32 vec3NormalizeInto(Vec3f dst, Vec3f src) {
     f32 len;
@@ -363,10 +360,6 @@ void quatFromCardinalAxis(Vec4f arg0, u8 arg1, f32 arg2) {
     arg0[3] *= temp_fs0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", quatFromAxisAngleSafe);
-
-#if 0
-// NON_MATCHING: score 15 - sqrt.s is not a delay-slot candidate in the target (bc1tl instead), so an asm sqrt, but volatile sqrtfAsm cannot let c.eq.s move above it
 void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
     f32 half;
     f32 len;
@@ -375,10 +368,10 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
     half = angle * 0.008726646f;
     sum = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
     /* dead store: pulls the CSE'd sqrt.s into the first block, straight into $f22 */
-    len = sqrtf(sum);
-    if ((half != 0.0f) & (sqrtf(sum) != 0.0f)) {
+    len = sqrtfAsmMovable(sum);
+    if ((half != 0.0f) & (sqrtfAsmMovable(sum) != 0.0f)) {
         q[0] = cosf(half);
-        half = sinf(half) / sqrtf(sum);
+        half = sinf(half) / sqrtfAsmMovable(sum);
         q[1] = axis[0] * half;
         q[2] = axis[1] * half;
         q[3] = axis[2] * half;
@@ -389,7 +382,6 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
         q[0] = 1.0f;
     }
 }
-#endif
 
 void quatFromAxisAngle(Vec4f arg0, Vec3f arg1, f32 arg2) {
     f32 temp_fs0;
@@ -472,10 +464,6 @@ void quatToRotationMatrix(Vec4f arg0, Mat4x3 arg1) {
     arg1[3][0] = (arg1[3][1] = (arg1[3][2] = 0.0f));
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/1D000", convertMat3x4ToQuat);
-
-#if 0
-// NON_MATCHING: score 2 - addu pair (&rj[k], &q[i]) after the second sqrt.s swapped; volatile sqrtfAsm is a barrier, a non-volatile asm sqrt matches
 void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
     extern u8 D_main_80037840[];
     f32 tr;
@@ -499,7 +487,7 @@ void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
     tr = a + b + c;
     if (tr > 0.0f) {
         f32 h = 0.5f;
-        s = sqrtfAsm(tr + 1.0f);
+        s = sqrtfAsmMovable(tr + 1.0f);
         arg1[0] = s * h;
         s = h / s;
         arg1[1] = (arg0[2][1] - arg0[1][2]) * s;
@@ -524,14 +512,13 @@ void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
     ri = (f32 *)(i * 12 + (s32)arg0);
     rj = (f32 *)(nv + (s32)arg0);
     half = 0.5f;
-    s = sqrtfAsm((ri[i] - (rj[j] + (rk = (f32 *)(k * 12 + (s32)arg0))[k])) + 1.0f);
+    s = sqrtfAsmMovable((ri[i] - (rj[j] + (rk = (f32 *)(k * 12 + (s32)arg0))[k])) + 1.0f);
     q[i] = s * half;
     s = half / s;
     arg1[0] = (rk[j] - rj[k]) * s;
     q[j] = (rj[i] + ri[j]) * s;
     q[k] = (arg0[k][i] + ri[k]) * s;
 }
-#endif
 
 void slerpQuaternions(Vec4f arg0, Vec4f arg1, f32 arg2, Vec4f arg3) {
     f32 temp_ft3;
