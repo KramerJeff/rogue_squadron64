@@ -283,6 +283,13 @@ target**, and mark it with `// original game bug, kept to match: <what>`. Rules:
 
 ## Register allocation
 
+**When a high-priority pseudo takes the saved register the target gives a lower-priority one, change the conflicts,
+not the order.** A value that lives only inside basic block 0 (a call does not end a block in gcc 2.8.1) but across a
+call is allocated by local-alloc first, into a call-saved register, which then hard-conflicts with everything live
+across that call. Copying a parameter into a working local straight after the first call (`str = arg3;` after
+`x = invokeMenuOverlayHeaderCallback(0);`) is the natural C shape; a copy at the top of the function is just
+coalesced (`measurePlayerSlotTextLayout`, main/61FC0, wave 17: 37 -> 0 after two passes tried to flip priorities).
+
 What decides which pseudo-register gets which hard register in these compilers (gcc 2.7.2 / 2.8.1 global
 allocation): pseudos are allocated in priority order, and priority grows with the number of references and shrinks
 with the length of the live range; ties go to the pseudo created first. So to swap two registers, change one of
@@ -326,8 +333,13 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   of what is inside it, which can flip local-alloc's FP register choices (08510).
 - **gcc 2.8.1 jump.c turns `if (c) x = a; else x = b;` into `x = b; if (c) x = a;`** whenever `b` is a REG, SUBREG
   or constant (`const_double` too). Reading `b` from memory blocks only the first jump pass; the pass after cse still
-  converts it. About 40 clamp forms were tried on `runModelViewerLoop` (intro_crawl_handling) and none kept the plain
-  if/else layout, so a target with that layout needs something else (see that report).
+  converts it. **The fix: a dead store as a second set in the arm** (`r = 1.0f; t = 1.0f;` with `t = r;` after the
+  if/else). With two sets jump.c leaves the if/else alone, and flow deletes the dead store afterwards
+  (`runModelViewerLoop`, intro_crawl_handling, wave 17, after about 40 clamp forms failed).
+- A target `move sN,zero` that is dead at the hard-register level comes from a zero pseudo kept live by a dead clamp
+  (`i = 0;` then later `if (i > n) i = n;` on a variable reset before its next read): flow deletes the clamp's set but
+  keeps its branch until jump2. Put the clamp after a call if the zero must land in a saved register
+  (`buildModelViewerTextPage`, intro_crawl_handling, wave 17; mark both `TODO(revisit)`).
 - A float that sched1 should place late (`mov.s $f20,$f0` after an argument move): if the variable is assigned many
   times in the function it never gets sched1's birthing boost. A block-local set once does
   (`updateHangarBayScene` case 4, menu_overlay/110410).
@@ -343,11 +355,42 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - A `li t5,24; move v0,t5; sw; ori; sw` sequence is reload_cse rewriting a `flags |= 0x80` load, not a fold. When
   gcc 2.8.1's flow deletes a store because the same address is written again later, a store to another field in
   between keeps it (5AD20: a store-order sweep took the draft from 101 to 1).
+- reload_cse forgets register values only at a CODE_LABEL, not at a jump. If the target has `move sN,zero` where yours
+  has `move sN,sM` (a copy of another register holding 0), a label must sit between the two constant sets. A dead
+  clamp on a variable that is reassigned before its next use puts one there: flow deletes the set, and jump2 deletes
+  the empty branch only after reload_cse and sched2 have run. sched2 sees the clamp's compare, so the test matters:
+  an `slti` compare (`< 10`) left the schedule alone, a sign test (`< 0`) moved a move one slot (`loadSkyHorizonHob`,
+  wave 17; mark it `TODO(revisit)`).
+- **An empty `do { } while (0);` is a sched1/sched2 barrier that weights nothing**: its loop notes attach to the next
+  insn, so a constant load after it cannot move into an earlier load's latency slot, and with no body no refs are
+  weighted (a body inside the loop doubles its refs and can swap registers). Comment it as a compiled-out debug macro
+  (`submitSceneNodeRender`, main/08510, wave 17). In the SN gcc 2.7.2 build jump2 runs after sched2 (`-dJR` dumps), so
+  a dead branch is also a sched2 barrier there, but it turns the values around it into global pseudos.
 - loop.c `force_movables` hoists an unwanted insn when it is the last use of a moved register. Change which
   statement uses that register last and the hoist stops (`updateMultiNodeAudioListeners`, main/4D900).
 - Giv reduction order follows the last occurrence of each giv group, in reverse body order. It decides the stack
   slots of spilled givs and the order of the loop-end increments. `move_movables` lowers its threshold by 3 after
   each insn it moves (4D900).
+- To keep a `P = &D[i]; move a0,P` copy in a list-init loop, give the address a second use as a giv init
+  (`cam->prev = &D[i - 1]`) and write the field stores in index form (`D[i].unkN = 0`), not through the pointer.
+  Neither change alone does it (`hangarInitialize`, menu_overlay/110410, wave 17, after the sibling light-list loop
+  in 115E00).
+- A dead store guarded by a branch on register P adds weighted refs to P without adding code: jump1 keeps the store
+  if the variable is used elsewhere, flow deletes it (the variable is reassigned before any read), and jump2 deletes
+  the empty branch after sched2. At the loop top, before the first call, it leaves the schedule alone. It is the legal
+  shape of a fork `__asm__("" :: "r"(x))` use barrier, but the test must read like real code: an always-false NULL
+  check is owner-approved (2026-12-03, `setNewAndPreviousButtonsPressed`, main/7A8E0, wave 17); `(s32)self == 2` was
+  rejected.
+- In gcc 2.8.1 sched1, stores of equal priority keep source order and a mul into a set-once pseudo is placed as late
+  as its latency allows. A target that keeps a stored value live past a later `mul.s` of it (a fresh FPR for the
+  product) has the store statement late in the source, not early (1381D0, wave 17).
+- In a function with many switch cases, score each case's address range separately and search one case at a time
+  from the combined best; a whole-function score hides which case a move helped. A statement a search keeps at the
+  wrong spot: try it at every position (about 30 compiles) before a longer search (`spawnNpcBurstAlongSegment`,
+  1381D0, wave 17: case 1 went from 4 diff lines to 0 this way).
+- When two register births tie in sched1, the one later in the source goes later. To move a global's `lui` after
+  another birth, take the global's address in a pointer local at the top of the function and read through it later:
+  plain C with no dead code (`spawnRandomBurstNpc`, main/40F10, wave 17).
 - sched1 gives a pseudo that is set once the "birthing" priority 0x7f000001; split constants (`lui`) never get it.
   So a loaded value that must come after a `lui` needs a variable that is set twice (`tickAudioChannel`, main/84830).
 - jump2 cross-jumps fall-through code down to a single insn, and USE/CLOBBER insns are invisible to it. A block the
@@ -733,6 +776,12 @@ sometimes finds a statement reorder; it does not fix a wrong type, a missing ins
   `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero`
   It works in `~/permuter_runs/<func>/` in WSL and changes nothing in the repo. Run it in the background and keep
   working on your next function meanwhile.
+- **On a giant, wrap only the block that differs in `PERM_RANDOMIZE( ... )`** in the run's `base.c`
+  (`updateHangarBayScene`, 2374 insns: score 10 to 0 in 847 iterations, about 15 minutes at `-j 2`, wave 17).
+- pycparser misreads `x * sizeof(struct T) + y` in `base.c` as the cast `(struct T)(+y)` and every candidate fails to
+  compile; write `(sizeof(struct T))`.
+- If a `do { } while (0);` barrier brings a form close, try the same form without it: the permuter's winning step on
+  `updateHangarBayScene` was deleting the barrier.
 - Limits, because other workers share this machine: one run at a time, `-j 2`, at most 15 minutes per run and four
   runs per function.
 - Look at the result with `python3 tools/permuter_best.py <func>` (prints the function from the best candidate;

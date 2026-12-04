@@ -176,7 +176,9 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
 - `grep -n __asm__` the file. Only the `sqrtfAsm`/`fabsfAsm` helpers and a trailing rodata padding `.word` block are
   acceptable.
 - The owner-approved trick classes are a no-op branch, integer address arithmetic and a dead store, each with a
-  comment. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is accepted only when the target assembly shows the original does the same, with a `// original game bug, kept to match` comment (owner decision 2026-12-01).
+  comment; dead code that reads like leftover code (unused counters, dead clamps) marked `// TODO(revisit):`
+  (2026-12-03); an always-false NULL check guarding a dead store (2026-12-03, 7A8E0). Rejected: other meaningless
+  tests (`(s32)self == 2`) and unread accumulators. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is accepted only when the target assembly shows the original does the same, with a `// original game bug, kept to match` comment (owner decision 2026-12-01).
 - A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
   kill leftovers.
 - The same report may arrive twice (once at hand-back, again when the worker's background job ends). Check

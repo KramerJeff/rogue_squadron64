@@ -776,3 +776,33 @@ stack got no `dlabel`), `D_238C2` un-ignored and defined in `provisional.ld` for
 `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted; the four drafts enabled (`initObjectAnimAndDetail` by
 hand, then a second build, hash and snapshot to drop the `func_mission_overlay_800E9B10` alabel split from
 `build/ref`). `check_all.sh`: 159 files, 0 failing. Not pushed.
+
+## Depth wave 17 (2026-12-03)
+
+Four Opus workers at a time, refilled as they came back, until no unblocked target was left.
+
+| File | Result | Commit |
+|---|---|---|
+| `main/5AD20.c` | `loadSkyHorizonHob` (dead clamp, `TODO(revisit)`); `"sky"` is a literal now | `ca26b92` |
+| `main/08510.c` | giant `submitSceneNodeRender` (one empty `do { } while (0);`, commented as a compiled-out macro) | `38054c8` |
+| `menu_overlay/110410.c` | giants `hangarInitialize` (plain C) and `updateHangarBayScene` (integer address arithmetic, found by a `PERM_RANDOMIZE` permuter run); file all C | `3782135`, `4a6f0fa` |
+| `main/40F10.c` | `spawnRandomBurstNpc` (pointer local; the wave 16 s32/unprototyped-call casts removed, struct-view read kept) | `20fa8f7` |
+| `menu_overlay/intro_crawl_handling.c` | `buildModelViewerTextPage` (dead store + dead clamp), `runModelViewerLoop` (dead store); file all C | `b3be50c` |
+| `main/61FC0.c` | `measurePlayerSlotTextLayout` (plain C: a parameter copied into a local after the first call) | `57964ee` |
+| `main/7A8E0.c` | `setNewAndPreviousButtonsPressed` (always-false NULL check, approved by the owner this wave) | `1a6395b` |
+| `cinematic_overlay/1381D0.c` | `spawnNpcBurstAlongSegment` draft 48 -> 35; `despawnCutsceneNpcSlot` unchanged at 8 (dead end) | `5388255` |
+| `main/84830.c` | `tickAudioChannel` unchanged at 58: needs an invisible insn after the default case (an empty `__asm__` gives 2) | `8af94da` |
+| `main/48A50.c` | `processGridCellByDistance` unchanged at 6 (about 450 compiles) | `794c15a` |
+
+10 functions matched.
+
+**Decided 2026-12-03:** an always-false NULL check guarding a dead store is allowed (owner: "allow the always false
+null checks"). It does not cover the 3F160 identical-arms `type == 2` match, which is still held.
+
+**Owner decisions pending:** `tickAudioChannel` (no approved trick gives an invisible insn for gcc 2.7.2 jump2
+cross-jumping), `spawnChildNpcWithTransform` (3F160), `allocateSynthVoice`, the `u64DivU64` rename (24570), the
+hand-written asm files (94A80, 080E0, 6B8B0). Also flagged: the `const` parameter (42AF0), the `- -i*sizeof` arithmetic
+(4D900) and the single empty `do { } while (0);` barriers (08510).
+
+Gate: clean build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 159 files, 0
+failing. Depth queue left: 10 drafts, all blocked (sqrt helper, owner decisions) or worked to a dead end. Not pushed.
