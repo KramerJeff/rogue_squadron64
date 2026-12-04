@@ -295,10 +295,6 @@ void setProfilerBarGate(u8 arg0) {
     D_main_80038CE0 = arg0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/24570", emitProfilerBarSegment);
-
-#if 0
-// NON_MATCHING: score 2 - code is identical; only the two 64-bit divide calls name __udivdi3 where the target names u64DivU64 (needs a symbol rename)
 Gfx *emitProfilerBarSegment(Gfx *dl, u32 ticks, s16 y, u8 r, u8 g, u8 b) {
     u64 nanos;
     u32 width;
@@ -334,6 +330,5 @@ Gfx *emitProfilerBarSegment(Gfx *dl, u32 ticks, s16 y, u8 r, u8 g, u8 b) {
     }
     return dl;
 }
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/main/24570", fake_func_80024128);

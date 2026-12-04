@@ -3103,8 +3103,8 @@ installPeriodicCallback = 0x80007380;
 periodicCallbackWorker  = 0x80007480;
 
 fake_func_800074D8 = 0x800074D8; // defined:true type:u32
-// GCC compiler helper __udivdi3-equivalent: 64-bit unsigned divide; combines (a0:a1) into dividend u64, (a2:a3) into divisor u64, ddivu, returns quotient in (v0:v1)
-u64DivU64          = 0x800074E0;
+// libgcc __udivdi3: 64-bit unsigned divide (gcc emits calls to it for u64 /); combines (a0:a1) into dividend u64, (a2:a3) into divisor u64, ddivu, returns quotient in (v0:v1)
+__udivdi3          = 0x800074E0;
 
 fake_func_8000751C = 0x8000751C; // defined:true type:u32
 // real function rs_strcasecmp
