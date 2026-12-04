@@ -389,7 +389,12 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   28 diff lines to 0 by statement order alone).
 - Constant loads in a block of stores drift up past consecutive stores (each cycle they wait out the load latency
   while another store is placed) and stop at the next birth insn. That decides which literals land in the block
-  head, their FPRs and their `.rodata` order.
+  head, their FPRs and their `.rodata` order. sched2 then lifts each float-constant load to the block top as far as
+  its register allows, so float-literal and `.rodata` order come from register allocation, which comes from where
+  sched1 dropped each load: put an integer statement (a `li` birth) between two stores to stop a constant there. A
+  read-modify-write (`x |= k`) between two stores keeps v0/v1 busy and moves a constant into another register.
+  Once field order pins most of a store block, enumerate the leftover statement orders (720 orders, then a
+  best-first sweep, matched case 6 of `spawnNpcBurstAlongSegment`, 1381D0, wave 19).
 - In a function with many switch cases, score each case's address range separately and search one case at a time
   from the combined best; a whole-function score hides which case a move helped. A statement a search keeps at the
   wrong spot: try it at every position (about 30 compiles) before a longer search (`spawnNpcBurstAlongSegment`,
