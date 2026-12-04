@@ -479,10 +479,6 @@ done:
 extern u16 *D_main_bss_80136DCC; /* D_main_bss_80136DC0.tex_pointer; the asm names it separately */
 extern s32 D_main_8009DED0;
 
-INCLUDE_ASM("asm/nonmatchings/main/48A50", processGridCellByDistance);
-
-#if 0
-// NON_MATCHING: score 6 - only regalloc in the tex-map block after the unk1C check: the D_main_bss_80136DC0 base is a2 (target t2), the first tex_pointer load a1 (target v1) and the &tex[slot] address v1 (target a2); to enable, replace the INCLUDE_RODATA D_main_8003A810 line with the three padding words given in the 48A50 report
 void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     u32 i;
     u16 slot;
@@ -499,6 +495,8 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     struct hmp_tile *tile;
     u16 *map;
     u16 *tex;
+    struct hmp_context *ctx;
+    s32 ofs;
 
     if (dist < 0.8f) {
         if (cell->prev == 3) {
@@ -568,13 +566,16 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
             cell->unk1E = slot;
         }
         do {
-            tileIdx = D_main_bss_80136DC0.tile_indices[i];
+            /* integer address arithmetic: ofs holds the tile offset here and the tex entry address below; sharing
+               one variable gives the later address the a2 preference this one has */
+            ofs = i * 2;
+            tileIdx = *(u16 *)(ofs + (s32)D_main_bss_80136DC0.tile_indices);
         } while (0);
         tile = &D_main_bss_80136DC0.tiles[tileIdx & 0x1FFF];
         if (tileIdx & 0x8000) {
             cell->u.s.flags |= 4;
         }
-        if (D_main_bss_80136DC0.tile_indices[i] & 0x4000) {
+        if (*(u16 *)(ofs + (s32)D_main_bss_80136DC0.tile_indices) & 0x4000) {
             cell->u.s.flags |= 8;
         }
         if (tile->flags & 8) {
@@ -604,19 +605,30 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         return;
     }
     slot = (s32)tex;
-    tex = (u16 *)D_main_bss_80136DC0.tex_pointer;
-    nx = tex[slot];
+    ctx = &D_main_bss_80136DC0;
+    // TODO(revisit): owner-approved dead-code trick (2026-12-03): a dead store behind a NULL check on tex.
+    // flow deletes the store (nx is reassigned below) and jump2 the empty branch, but the test keeps the shift
+    // in tex live past ctx's birth, which keeps ctx out of a1 so that it takes t2.
+    if (tex == NULL) {
+        nx = 0;
+    }
+    ofs = slot * 2 + (s32)ctx->tex_pointer;
+    nx = *(u16 *)ofs;
     if (nx & 0x8000) {
-        ((u16 *)D_main_bss_80136DC0.tex_pointer)[slot] = nx | 0x4000;
-        do { tex = (u16 *)D_main_bss_80136DC0.tex_pointer; } while (0);
+        *(u16 *)ofs = nx | 0x4000;
+        tex = (u16 *)ctx->tex_pointer;
         slot = (tex[slot] & 0x3FFF) << 1;
         ent = tex[slot | 1];
-        if (ent != 0xFFFF) {
-            layer = &D_main_bss_80137614[ent & 0x3FFF];
-            if (layer->isLoaded) {
-                tex[(cell->unk1C << 1) | 1] = layer->materialId;
+        /* compiled-out macro: the do-while doubles the weight of the 0xFFFF constant's refs, so it is allocated
+           before ctx and takes t0 */
+        do {
+            if (ent != 0xFFFF) {
+                layer = &D_main_bss_80137614[ent & 0x3FFF];
+                if (layer->isLoaded) {
+                    tex[(cell->unk1C << 1) | 1] = layer->materialId;
+                }
             }
-        }
+        } while (0);
     }
     map = D_main_bss_80136DCC;
     entry = map[(u16)(slot | 1)];
@@ -669,7 +681,6 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     sendServiceMessage(D_main_bss_80138920, D_main_bss_80137A40, (struct D_80111100_type *)&D_main_bss_80137620[i], 0);
     D_main_8009DED0++;
 }
-#endif
 
 void recycleGridCellToFreeList(void) {
     s32 i;
@@ -775,4 +786,10 @@ void hudDisplayUpdateWorker(OSId *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/48A50", fake_func_800496F4);
 
-INCLUDE_RODATA("asm/nonmatchings/main/48A50", D_main_8003A810);
+/* three padding words that follow 0.5f (D_main_8003A810, which the C now emits) in the original */
+__asm__(".section .rodata
+.word 0xAFB005A8
+.word 0xAFA70564
+.word 0xAFA00010
+.section .text
+");
