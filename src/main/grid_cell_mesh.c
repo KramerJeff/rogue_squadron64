@@ -5,6 +5,7 @@
 #include "main/npc_slots.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_layer.h"
+#include "main/bss_80136FD0.h"
 
 typedef struct GridCell {
     /* 0x00 */ u16 unk0;
@@ -732,7 +733,6 @@ void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u
     }
 }
 
-extern u8 (*D_main_bss_80137A50)[100];
 extern s32 D_main_bss_80137A74;
 
 void buildGridCellMesh(GridCell *cell) {

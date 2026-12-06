@@ -6,6 +6,7 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
+#include "main/bss_80130B10.h"
 #include "main/bss_80139020.h"
 #include "main/random_effect_npcs.h"
 #include "main/mesh_objects.h"
@@ -66,7 +67,6 @@ struct UnkBurstVariantTemplate {
     u16 unk7C;
 };
 
-extern s32 D_main_bss_80130C04;
 extern u16 D_main_bss_80139870[]; /* explosion texture ids, filled by loadAssetAndIterateSubchunks in random_effect_npcs */
 
 u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
@@ -820,8 +820,6 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
 void *rs_malloc(u32, u16);
 extern struct UnkColor4b D_main_800A0B38[];
 extern f32 D_main_800A0B84[];
-extern s32 D_main_bss_80130B50;
-extern u8 *D_main_bss_80130C08;
 
 s32 walkDatTreeAndAllocSubtypeBuffers(struct DatNode *node, void *arg1, void *arg2, s32 arg3, s32 arg4, s32 arg5) {
     s32 idx;

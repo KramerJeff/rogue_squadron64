@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
@@ -1461,8 +1462,6 @@ struct AtStViewEntry {
 extern u8 D_main_8009E5F8[];
 extern u8 D_mission_overlay_8010A6DC[];
 extern struct AtStViewEntry D_main_bss_80138D18[];
-extern s32 D_mission_overlay_8010C9E0;
-extern s32 D_mission_overlay_8010CA1C;
 void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
 void resetTransientPlayerStateFlags(void);

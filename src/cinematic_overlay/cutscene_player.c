@@ -56,6 +56,7 @@ struct account_data;
 #include "main/controller_input.h"
 #include "main/random_effect_npcs.h"
 #include "main/bss_80130B10.h"
+#include "main/bss_80130BD0.h"
 #include "main/npc_cues_emitters.h"
 #include "main/explosion_effects.h"
 #include "main/song_sequencer.h"
@@ -127,7 +128,6 @@ struct CinematicLoopCtx {
 extern s32 D_main_bss_80137CE4;
 extern u8 D_main_bss_80130B38;
 extern u8 D_main_bss_80130BA0;
-extern s32 D_main_bss_80130B50;
 extern u8 D_cinematic_overlay_800B09B0;
 extern s32 D_cinematic_overlay_800B09C0[4];
 extern struct some_ui_list_root *D_cinematic_overlay_800B0AFC;
@@ -506,7 +506,6 @@ extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
 extern f32 D_main_bss_80136FAC;
 extern f32 D_main_bss_80136FBC;
-extern u8 D_main_bss_80136E18[3];
 void loadWeaponsHobObjects(void);
 struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getCinematicStateSubObject(struct UnkCinematicFade *arg0);
@@ -527,9 +526,9 @@ void setupCutsceneLevel(u32 arg0, u8 arg1) {
             break;
         case 3:
             if (D_main_bss_80130B38 != 0) {
-                D_main_bss_80136E18[0] = 0;
-                D_main_bss_80136E18[1] = 0;
-                D_main_bss_80136E18[2] = 0;
+                D_main_bss_80136E18.r = 0;
+                D_main_bss_80136E18.g = 0;
+                D_main_bss_80136E18.b = 0;
                 D_cinematic_overlay_800B0B10 = loadBackdropAsset("big_cor", 0x40, 0x20, 0);
                 insertLookupEntry(D_cinematic_overlay_800B0B00, getCinematicStateSubObject(D_cinematic_overlay_800B0B10), 0x14);
                 buildCutsceneGradientBuffers();
@@ -544,9 +543,9 @@ void setupCutsceneLevel(u32 arg0, u8 arg1) {
             break;
         case 19:
             setGridLayerScrollX(1.0f);
-            D_main_bss_80136E18[0] = 0xFF;
-            D_main_bss_80136E18[1] = 0xFF;
-            D_main_bss_80136E18[2] = 0xFF;
+            D_main_bss_80136E18.r = 0xFF;
+            D_main_bss_80136E18.g = 0xFF;
+            D_main_bss_80136E18.b = 0xFF;
             D_cinematic_overlay_800B0B04 = loadBackdropAsset("nin", 0x40, 0x40, 0);
             D_cinematic_overlay_800B0B08 = loadBackdropAsset("f5", 0x40, 0x20, 0);
             D_cinematic_overlay_800B0B0C = loadBackdropAsset("factor", 0x80, 0x20, 1);
@@ -678,7 +677,6 @@ extern struct some_ui_list_root *D_cinematic_overlay_800B0B00;
 extern u8 D_cinematic_overlay_800B0B14;
 extern u8 D_cinematic_overlay_800B0B1D;
 extern u8 *D_cinematic_overlay_800B0B18;
-extern u8 D_main_bss_80136E18[3];
 void linkHudNodeAndComputeScreenPos(struct CinematicRenderCtx *);
 
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
@@ -713,7 +711,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     arg0->unk00 = (void *)D_cinematic_overlay_800B09C0[0];
     arg0->unk08 = NULL;
     arg0->unk0C = rebuildActiveDisplayObjectList(D_cinematic_overlay_800B0B00);
-    setFrameLevelStateBytes(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2]);
+    setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
     setupCameraMatrices((struct CameraSetup *)arg0);
     initRenderStateArrays();
     setRenderStateFlagByteOne(0);
@@ -952,8 +950,6 @@ struct CutsceneCraftCtx {
 
 extern struct CutsceneSlotOffset D_800B04AC[];
 extern void *D_cinematic_overlay_800B0B40[32];
-extern s32 D_main_bss_80130B58;
-extern s32 D_main_bss_80130B50;
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
 void releaseSceneObjectMeshTree(void *);
@@ -2660,8 +2656,6 @@ struct CutsceneBurstChild {
     u8 unk20;  /* 0x20 */
 };
 
-extern u8 *D_main_bss_80130C08;
-extern s32 D_main_bss_80130C04;
 extern u8 D_main_bss_80139870[];
 extern struct CutsceneBurstChild D_cinematic_overlay_800B1AF0;
 void despawnCutsceneNpcSlot(u8);
@@ -2948,7 +2942,6 @@ void processCutsceneActions(struct cuts_file_constant *arg0, u8 arg1) {
     }
 }
 
-extern s32 D_main_bss_80130B50;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
 
@@ -2987,9 +2980,9 @@ f32 computeCutsceneScreenScale(u32 frame) {
     if (frame >= 745 && frame < 776) {
         v = ((f32)frame - 745.0f) / 30.0f;
         v = quadraticEaseInOut(1.0f - v) * 255.0f;
-        D_main_bss_80136E18[0] = v;
-        D_main_bss_80136E18[1] = v;
-        D_main_bss_80136E18[2] = v;
+        D_main_bss_80136E18.r = v;
+        D_main_bss_80136E18.g = v;
+        D_main_bss_80136E18.b = v;
     }
     if (frame >= 301 && frame < 320) {
         setGridLayerScrollBounds(19.75f, 19.75f);

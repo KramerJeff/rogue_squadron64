@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "PR/sptask.h"
 #include "main/bss_801128E0.h"
 #define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr
 #include "main/display_list_builder.h"
@@ -1026,33 +1027,13 @@ void bufferArbiterProducerScanWait(void) {
     } while (i != D_main_bss_80128E98.count);
 }
 
-// Overlay of OSTask_t (PR/sptask.h is not in include/).
-struct GspTaskYield {
-    u32 type;               /* 0x00 */
-    u32 flags;              /* 0x04 */
-    u64 *ucode_boot;        /* 0x08 */
-    u32 ucode_boot_size;    /* 0x0C */
-    u64 *ucode;             /* 0x10 */
-    u32 ucode_size;         /* 0x14 */
-    u64 *ucode_data;        /* 0x18 */
-    u32 ucode_data_size;    /* 0x1C */
-    u64 *dram_stack;        /* 0x20 */
-    u32 dram_stack_size;    /* 0x24 */
-    void *output_buff;      /* 0x28 */
-    u32 output_buff_size;   /* 0x2C */
-    u64 *data_ptr;          /* 0x30 */
-    u32 data_size;          /* 0x34 */
-    void *yield_data_ptr;   /* 0x38 */
-    u32 yield_data_size;    /* 0x3C */
-};
-extern struct GspTaskYield gspTask; // really an OSTask
 extern u64 *D_main_bss_8011A4C0;
 extern s32 D_main_800377C0;
 extern s32 D_main_800377C4;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 extern u8 D_main_80112AE0;                    // scheduler message: type byte
-extern struct GspTaskYield *D_main_bss_80112AE4; // scheduler message: task
+extern OSTask *D_main_bss_80112AE4; // scheduler message: task
 extern u8 D_main_bss_801142C2; // the vertex-cache slot byte
 s32 bufferArbiterAllocSlot(u8);
 s32 getInactiveBufferIndex(void);
@@ -1106,12 +1087,12 @@ s32 submitGfxFrame(void) {
         if (slot != 0) {
             emitCombinerStateAndPatch(slot, getInactiveBufferIndex());
             osWritebackDCacheAll();
-            gspTask.data_ptr = D_main_bss_8011A4C0 - 1;
-            gspTask.data_size = 0;
-            gspTask.ucode_boot = (u64 *)rspbootTextStart;
-            gspTask.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
-            gspTask.ucode = (u64 *)D_main_800377C0;
-            gspTask.ucode_data = (u64 *)D_main_800377C4;
+            gspTask.t.data_ptr = D_main_bss_8011A4C0 - 1;
+            gspTask.t.data_size = 0;
+            gspTask.t.ucode_boot = (u64 *)rspbootTextStart;
+            gspTask.t.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
+            gspTask.t.ucode = (u64 *)D_main_800377C0;
+            gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
             D_main_bss_8011A870.sched.sched.gfxSent = 1;
             D_main_bss_8011A870.sched.sched.dpNotify = 1;
@@ -3665,7 +3646,6 @@ struct MtxHalves {
     u16 f[16];
 };
 
-extern s32 D_main_bss_8011A844;
 extern f32 D_main_bss_8011A840;
 extern f32 D_main_bss_8011A4C8;
 extern u8 D_main_bss_8011A864;
@@ -3899,7 +3879,6 @@ void setRenderViewScaleFloat(f32 arg0) {
 void *rs_malloc(u32, u16);
 extern void *D_main_bss_801163B4;
 extern void *D_main_bss_801143AC;
-extern s32 D_main_bss_8011A844;
 extern s32 D_main_bss_8011A84C;
 extern u8 D_main_bss_8011A862;
 extern u8 D_main_bss_8011A863;
@@ -4017,8 +3996,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     setU8S(&D_main_bss_8011A870.unk28, 0);
     setU8S(&D_main_bss_8011A870.overlayOn, 0);
     setS32S(&D_main_bss_8011A85C, 0);
-    gspTask.output_buff = (void *)outBuf;
-    gspTask.output_buff_size = outBuf + (outSize - 0x10);
+    gspTask.t.output_buff = (void *)outBuf;
+    gspTask.t.output_buff_size = outBuf + (outSize - 0x10);
     setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
     D_main_bss_8011A870.sched.sched.rspBusy = D_main_bss_8011A870.sched.sched.gfxSent;
     D_main_bss_8011A870.sched.sched.yieldState = 0;
@@ -4143,8 +4122,8 @@ s32 initVideoBootWrapper(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 a
     if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
                                          arg12, arg13, arg14, arg15, arg16, arg17)) {
         createMaterialPool();
-        gspTask.yield_data_ptr = rs_malloc(0x1000, 0x80);
-        gspTask.yield_data_size = 0xC00;
+        gspTask.t.yield_data_ptr = rs_malloc(0x1000, 0x80);
+        gspTask.t.yield_data_size = 0xC00;
         return 1;
     }
     return 0;

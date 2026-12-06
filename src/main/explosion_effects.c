@@ -6,6 +6,8 @@
 #include "main/npc_slots.h"
 #include "textures.h"
 #include "main/random_effect_npcs.h"
+#include "main/bss_80130B10.h"
+#include "main/bss_80136FD0.h"
 #include "main/bss_80139020.h"
 #include "main/random_numbers.h"
 #include "main/explosion_effects.h"
@@ -448,8 +450,6 @@ struct UnkBurstVariantTemplate {
 };
 
 extern s32 gCurrentLevel;
-extern s32 D_main_bss_80130C04;
-extern s32 D_main_bss_80130C08;
 
 
 u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
@@ -1596,11 +1596,6 @@ struct UnkGeneratorDatEntry {
     Vec3f pos; /* 0x10 */
 };
 
-struct UnkLevelDatView {
-    struct dat_file_header *dat;
-};
-
-extern struct UnkLevelDatView D_main_bss_801375D8;
 extern struct UnkColor4 D_main_8003D220;
 extern struct UnkColor4 D_main_8003D224;
 
@@ -1649,10 +1644,10 @@ void npcPowerGeneratorHandleDestruction(void) {
         found = 0;
         more = 1;
         while (more) {
-            if ((u32)i >= D_main_bss_801375D8.dat->type2_count) {
+            if ((u32)i >= D_main_bss_801375D8.unk00->type2_count) {
                 break;
             }
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.dat->type2_ptrs[i];
+            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[i];
             d[0] = obj->pos[0] - cam[0];
             d[1] = obj->pos[1] - cam[1];
             d[2] = obj->pos[2] - cam[2];
@@ -1669,7 +1664,7 @@ void npcPowerGeneratorHandleDestruction(void) {
         if (found != 0) {
             color0 = D_main_8003D220;
             color1 = D_main_8003D224;
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.dat->type2_ptrs[idx[(s16)rand() % found]];
+            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[idx[(s16)rand() % found]];
             scale = 0.2f;
             len = distanceFromCameraToPointInline(obj->pos);
             if (len > 4.0f) {

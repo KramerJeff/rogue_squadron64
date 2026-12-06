@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
 
@@ -22,7 +23,6 @@
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
 
-extern s32 D_main_bss_80130B58;
 
 s32 countTrailingZeros16(u16);
 
@@ -274,7 +274,6 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
 }
 
 extern u8 D_mission_overlay_801099BC[];
-extern u32 D_mission_overlay_8010CA1C;
 void computeTieInterceptorTransform(TieState *, f32);
 
 

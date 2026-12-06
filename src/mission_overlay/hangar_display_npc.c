@@ -16,6 +16,7 @@
 #include "controller_settings.h"
 #include "game_settings.h"
 #include "PR/os_cont.h"
+#include "main/bss_80130B10.h"
 
 void *findNamedEntryInCurrentObject(char *arg0);
 
@@ -94,7 +95,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_
 extern struct rgba D_mission_overlay_8010A414;
 extern struct rgba D_mission_overlay_8010A418;
 extern struct rgba D_mission_overlay_8010A41C;
-extern u8 *D_main_bss_80130C08;
 
 void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f32 dt) {
     u8 i;

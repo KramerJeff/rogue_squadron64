@@ -17,6 +17,7 @@
 #include "main/debris_npcs.h"
 #include "mission_stats.h"
 #include "common_variables.h"
+#include "main/bss_80130B10.h"
 
 void vec3Cross(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(f32 *);
@@ -426,7 +427,6 @@ typedef struct {
 } GuidedTypeQuery;
 
 extern s32 D_main_bss_80139740;
-extern u8 *D_main_bss_80130C04;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern u16 D_main_bss_8013957C;

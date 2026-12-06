@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -22,7 +23,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_t16", D_mission_overlay_
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_t16", D_mission_overlay_800A5FE8);
 
-extern s32 D_main_bss_80130B58;
 
 s32 countTrailingZeros16(u16);
 
@@ -216,7 +216,6 @@ typedef struct {
 
 extern u8 D_mission_overlay_80109A40[];
 extern T16Cell D_main_bss_80138D18[];
-extern u32 D_mission_overlay_8010CA1C;
 
 
 void computeT16Transform(T16State *, f32);

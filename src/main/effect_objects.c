@@ -35,7 +35,6 @@ extern u16 D_8010BE38;
 extern u16 D_main_bss_8013957C;
 extern s32 D_main_8009DEE0[][4];
 extern u32 D_8010C9E0;
-extern s32 D_main_8009EC10;
 
 // A float triple, an array so that the vector helpers may read all three.
 struct UnkEffVec3 {
@@ -2452,7 +2451,7 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
                 loadPlayerStartPosition(p, 0);
                 break;
             case 0x26:
-                D_main_8009EC10 = (s32)name;
+                D_main_8009EC10 = name;
                 D_8010C9E0 |= 0x40;
                 return;
             }
@@ -2656,7 +2655,7 @@ void requestCinematicNodeEvent(s32 arg0) {
         state = D_main_bss_80138D18[arg0].unk04;
         if (!(state->unk0 & 0x10) || state->unk8 == 3) {
             D_main_8009EBBC = 1;
-            D_main_8009EC10 = D_main_8009EBC0;
+            D_main_8009EC10 = (char *)D_main_8009EBC0;
             D_8010C9E0 |= 0x40;
         }
     }

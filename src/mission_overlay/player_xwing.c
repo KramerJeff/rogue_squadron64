@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
 #include "PR/os.h"
@@ -25,7 +26,6 @@
 #include "mission_overlay/player_hud_tracking.h"
 #include "main/craft_npc_spawning.h"
 
-extern s32 D_main_bss_80130B58;
 u32 D_mission_overlay_8010BC80[4];
 f32 D_mission_overlay_8010BC90[4];
 
@@ -412,7 +412,6 @@ void playXwingEngineSound(XwState *e, f32 dt) {
 }
 
 extern u8 D_mission_overlay_801097BC[];
-extern u32 D_mission_overlay_8010CA1C;
 
 void playWeaponFireSound(XwState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);

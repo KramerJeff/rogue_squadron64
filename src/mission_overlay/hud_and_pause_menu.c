@@ -339,8 +339,6 @@ struct HudCamState {
 };
 
 extern struct HudCamState *D_main_bss_80138D1C;
-extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
-extern s32 D_main_bss_80130B50; /* gGameSettings.unlockAndSettingsFlags[1] */
 extern s16 D_main_bss_80137D00;
 // D_main_bss_80139560[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
@@ -923,7 +921,6 @@ struct PauseScreenHud {
 
 extern u8 D_mission_overlay_8010C9F1;
 extern u8 D_mission_overlay_80109D80[];
-extern s32 D_main_bss_80130B50; // gGameSettings.unlockAndSettingsFlags[1]
 extern u8 D_main_bss_80130B60;  // gGameSettings.musicVolume
 extern u8 D_main_bss_80130B61;  // gGameSettings.soundFxVolume
 extern u8 D_main_bss_80130B62;  // gGameSettings.speechVolume

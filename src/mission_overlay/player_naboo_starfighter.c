@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "PR/ultratypes.h"
 #include "controller_settings.h"
 #include "player.h"
@@ -22,7 +23,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", D_mi
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", D_mission_overlay_800A60D8);
 
-extern s32 D_main_bss_80130B58;
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 extern f32 D_mission_overlay_8010BEA8[4][0x10];
 s32 countTrailingZeros16(u16);
@@ -282,7 +282,6 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
 }
 
 
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109AAC[];
 
 

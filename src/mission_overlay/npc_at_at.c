@@ -1,4 +1,6 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
+#include "main/bss_80130B10.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
@@ -725,7 +727,6 @@ struct UnkBurstParams {
     s16 unk7C;
 };
 
-extern u8 *D_main_bss_80130C08;
 extern u8 D_main_bss_80138058[];
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
@@ -758,7 +759,7 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.unk54 = 0.8f;
     params.unk58 = 1.0f;
     params.unk5C = 0;
-    params.unk64 = D_main_bss_80130C08 + 0x1C;
+    params.unk64 = (s32)D_main_bss_80130C08 + 0x1C;
     params.unk6C = 1;
     params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? D_main_bss_80139920 : D_main_bss_801398C0;
     params.unk6D = 0x10;
@@ -867,7 +868,6 @@ extern struct UnkAtAtModel *D_main_bss_80138D1C;
 extern f32 D_mission_overlay_8010A610;
 extern f32 D_mission_overlay_8010A614;
 extern u8 D_mission_overlay_8010A654[];
-extern s32 D_mission_overlay_8010C9E0;
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void parseModelAnimType2Entry(s32);

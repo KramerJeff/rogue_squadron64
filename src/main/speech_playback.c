@@ -6,6 +6,7 @@
 #include "main/bss_80130BD0.h"
 #include "main/musyx_synth.h"
 #include "main/voice_pool.h"
+#include "main/bss_80130B10.h"
 
 u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 
@@ -266,7 +267,6 @@ typedef struct SubtitleSlot {
 } SubtitleSlot; // size 0xC
 
 extern SubtitleSlot subtitleSlots[16];
-extern s32 D_main_bss_80130B50;
 
 void playSpeechClip(s32 clip, u8 arg1, f32 time, u16 flags) {
     SubtitleSlot *slot;

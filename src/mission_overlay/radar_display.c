@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "player.h"
 
 #include "main/craft_npc_spawning.h"
@@ -182,7 +183,6 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
     }
 }
 
-extern u32 D_mission_overlay_8010CA1C;
 extern s32 gCurrentLevel;
 void *rs_malloc(u32, u16);
 u16 loadAndRelocateAsset(char *, char *, u32);

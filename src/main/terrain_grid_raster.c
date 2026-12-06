@@ -11,6 +11,10 @@
 #include "main/npc_slots.h"
 #include "main/grid_layer.h"
 #include "main/dat_file_loading.h"
+#include "game_settings.h"
+#include "main/bss_80130B10.h"
+#include "main/bss_80130BD0.h"
+#include "main/bss_80136FD0.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -290,12 +294,6 @@ struct GridNode {
 extern struct GridNode *D_main_bss_80132DC0[][0x40];
 extern f32 D_main_8009DE94[];
 extern f32 D_main_8009DEB4;
-extern struct {
-    u8 pad00[0xC];
-    u32 flags;     /* 0x0C */
-    u8 pad10[0x13];
-    u8 unk23;      /* 0x23 */
-} gGameSettings;
 void buildGridCellMesh(struct GridMesh *);
 
 extern void *D_main_bss_80136E1C;
@@ -540,7 +538,7 @@ s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
         if (flags & 8) {
             t = 0.0f;
             level = 1;
-            if (gGameSettings.flags & 0x08000000) {
+            if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 m = node->mesh;
                 ((u8 *) m)[0xB6] = 0;
                 ((u8 *) m)[0xB5] = 0;
@@ -553,7 +551,7 @@ s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
             }
         } else if (flags & 4) {
             level = 2;
-            if (gGameSettings.flags & 0x08000000) {
+            if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 m = node->mesh;
                 ((u8 *) m)[0x56] = 0xFF;
                 ((u8 *) m)[0x55] = 0xFF;
@@ -654,11 +652,9 @@ f32 cosf(f32);
 void recycleGridCellToFreeList(void);
 extern u8 *D_main_bss_80138D1C;
 extern Vec3f D_main_bss_80130C10[5];
-extern s32 D_main_bss_80137A50;
 extern s32 D_main_bss_80137A60;
 extern s32 D_main_bss_80137A68[2];
 extern s32 D_main_bss_80137A74;
-extern u32 D_main_bss_8013889C;
 extern f32 D_main_8009DEAC;
 extern f32 D_main_8009DEB0;
 
@@ -684,7 +680,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     a = (fov * 3.1415927f) / 180.0f;
     D_main_bss_80137A74 = D_main_bss_80137A60;
     D_main_bss_80130C10[0][2] = (p->m[3][2] - D_main_bss_80136DC0.unk14[2]) * 0.5f;
-    D_main_bss_80137A50 = idx;
+    D_main_bss_80137A50 = (u8 (*)[100])idx;
     v[0] = x;
     v[1] = -3.0f;
     a = sinf(a) / cosf(a);
@@ -1062,11 +1058,9 @@ s32 requestViFeatureChange(s32);
 s32 beginSceneRenderFrame(s32);
 s32 cinematicSplineWalkerNpcHandler(void *, u16, void *);
 extern s32 D_8010CA1C;
-extern s32 D_main_bss_80130B50;
 extern u8 D_main_bss_80138838;
 extern struct CameraHolder D_main_bss_80138D18;
 extern u8 D_main_bss_80130B39;
-extern u8 D_main_bss_80136E18[3];
 extern f32 D_main_bss_80136FBC;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
@@ -1135,7 +1129,7 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
             computeGridLayerScrollOffset(arg2->unk0);
             far = *(f32 *) (arg2->unk0 + 0x28);
             near = far * D_main_bss_80136FBC;
-            setViewStateBytesAndFadeScale(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2], near, 32.0f / (far - near));
+            setViewStateBytesAndFadeScale(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b, near, 32.0f / (far - near));
             setMissionLevelInitByte(1);
             cond = 0;
             if (D_main_bss_80130B39 != 1) {
@@ -1343,7 +1337,6 @@ u16 load_full_header_image(char *);
 int sprintf(char *, const char *, ...);
 extern u8 D_main_bss_80130B39;
 extern u16 D_main_bss_80130C4C;
-extern u8 D_main_bss_80136E18[3];
 extern char D_main_bss_80136F80[];
 extern f32 D_main_bss_80136FAC;
 extern f32 D_main_bss_80136FBC;
@@ -1376,8 +1369,8 @@ void loadLevelAssets(s32 arg0) {
         D_main_bss_80136FBC = 0.3f;
     }
     D_main_bss_80136FAC = 5.0f;
-    copyLevelConfigColorTriple(D_main_bss_80136E18);
-    setFrameLevelStateBytes(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2]);
+    copyLevelConfigColorTriple((u8 *)&D_main_bss_80136E18);
+    setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
     setMissionLevelInitByte(1);
     var_ft0 = 2.0f;
     D_main_bss_80130C54 = 16.0f;

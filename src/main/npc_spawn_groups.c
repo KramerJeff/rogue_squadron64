@@ -11,11 +11,10 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/bss_80139020.h"
 #include "main/asset_subchunk_loading.h"
+#include "main/bss_80130B10.h"
 
 extern void *D_main_bss_80130BD0;
 extern s16 D_main_bss_80130BD4;
-extern void *D_main_bss_80130C04;
-extern void *D_main_bss_80130C08;
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 

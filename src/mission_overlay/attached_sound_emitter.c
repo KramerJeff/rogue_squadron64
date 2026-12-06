@@ -44,8 +44,9 @@ typedef struct {
 } Emitter3DTarget;
 
 extern Emitter3DDesc D_mission_overlay_80109B00[];
-extern s32 D_main_bss_80130B58[];
 extern u16 D_main_bss_80139598;
+/* AUDIT: kept, the scalar s32 in main/bss_80130B10.h gives the load a different schedule: the header's type gives DIFF 9 in attached3DSoundEmitterNpcHandler */
+extern s32 D_main_bss_80130B58[];
 s32 mostlyMusyxFlagGatedHelper(void *);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }

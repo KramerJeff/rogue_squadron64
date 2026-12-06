@@ -10,6 +10,7 @@
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
 #include "main/texture_loader.h"
+#include "main/bss_80136FD0.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -119,7 +120,6 @@ struct AnimTexState {
 };
 
 extern u8 D_main_bss_80130B3A;
-extern u32 D_main_bss_8013889C;
 
 void dispatchOverlaySetupByParentAssetName(s32, struct AnimTexState *, u16);
 void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);

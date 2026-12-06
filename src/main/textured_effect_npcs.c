@@ -23,6 +23,7 @@
 #include "mission_overlay/dat_event_triggers.h"
 #include "main/craft_npc_spawning.h"
 #include "main/object_collision.h"
+#include "main/bss_80130B10.h"
 
 typedef struct {
     f32 x, y, z;
@@ -1038,7 +1039,6 @@ struct BurstTemplate_7CEA0 {
     s16 unk7C;
 };
 
-extern s32 D_main_bss_80130C08;
 extern u8 D_main_bss_80138058[];
 extern u8 D_main_bss_801398C0[];
 extern u8 D_main_bss_80139920[];
@@ -1349,7 +1349,6 @@ struct VacuumCtx_7CEA0 {
     f32 unk2B8;
 };
 
-extern void *D_main_bss_80130C04;
 f32 fabsf(f32);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

@@ -19,6 +19,7 @@
 #include "factor5_list.h"
 #include "levels.h"
 #include "main/object_collision.h"
+#include "main/bss_80136FD0.h"
 
 
 u8 D_main_8009ECF0[] = {
@@ -244,7 +245,6 @@ struct MissionStatsLocal {
 };
 extern struct MissionStatsLocal missionStats;
 
-extern u32 D_main_bss_8013889C;
 extern u16 D_main_bss_8013957C;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;

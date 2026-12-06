@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
@@ -280,7 +281,6 @@ typedef struct CmTable {
     CmRef **refs;
 } CmTable;
 
-extern CmTable *D_main_bss_801375D8;
 extern u16 D_main_bss_8013959C;
 
 s32 craftMountedAnimationNpcHandler(CmNpc *arg0, s32 msg, CmSrc *arg2) {
@@ -302,7 +302,7 @@ s32 craftMountedAnimationNpcHandler(CmNpc *arg0, s32 msg, CmSrc *arg2) {
         src = p->src;
         if (src->hasRef != 0) {
             s32 idx = *(u16 *)(src->refOff + (s32)src + 0xA6);
-            CmRef *t = D_main_bss_801375D8->refs[idx];
+            CmRef *t = ((CmTable *)D_main_bss_801375D8.unk00)->refs[idx];
             p->rx = t->x;
             p->rz = t->z;
             p->tx = p->rx + t->dx;

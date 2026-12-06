@@ -12,7 +12,9 @@
 #include "textures.h"
 #include "main/asset_dma_manifest.h"
 #include "main/level_config.h"
+#include "main/bss_80130B10.h"
 #include "main/bss_80130BD0.h"
+#include "main/bss_80136FD0.h"
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
@@ -194,7 +196,6 @@ extern struct CurvedPathRefA *D_main_bss_80136E08;
 extern struct CurvedPathRefB *D_main_bss_80138D1C;
 extern u32 D_main_bss_8013A524;
 extern u16 D_main_bss_8013A520;
-extern u32 D_main_bss_8013889C;
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
 
@@ -699,7 +700,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 extern u16 D_main_bss_8013957C;
 extern s32 D_main_bss_80137CE4;
-extern s32 D_main_bss_80130B50;
 extern s32 D_8010CA20;
 s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
 

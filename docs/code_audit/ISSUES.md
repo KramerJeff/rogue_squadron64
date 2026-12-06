@@ -196,6 +196,19 @@ Regenerated counts: 1 high, 26 medium, 88 low function symbols; 20 high, 27 low 
 - `initServiceRegistry` returns `s32` in the header; `boot_threads.c` casts the result to `u8`, which the original
   tests (medium class).
 
+**Status 2026-12-06 (high-class globals):** 17 of the 20 fixed; the regenerated list has 0 high, 27 medium and 85 low
+function symbols, 3 high and 27 low globals. Each fixed global has one declaration in the bss header for its address
+(`bss_801128E0.h`, `bss_80130B10.h`, `bss_80130BD0.h`, `bss_80136FD0.h`) or in `effect_objects.h`; local externs are
+gone from 51 files. `D_80000318` is libultra's `osMemSize` (added to `provisional.ld`), `gspTask` is an `OSTask`
+(the local `GspTaskYield` and `RsOSTask` copies are gone), `struct UnkLevelDat` moved into `bss_80136FD0.h` and the
+files that viewed `D_main_bss_801375D8` as their own pointer type now cast its field `unk00`, `D_main_bss_80136E18`
+is a `struct rgba`, and `terrain_grid_raster.c` uses `gGameSettings.unlockAndSettingsFlags[0]`. Left:
+
+- `D_main_bss_80130B58`: `attached_sound_emitter.c` keeps `extern s32 D_main_bss_80130B58[];` (AUDIT): as a scalar
+  the load is scheduled above a store, DIFF 9.
+- `D_main_bss_80136DC0` (`struct hmp_context`, four per-file views) and `D_main_bss_80138D18` (an array of scene or
+  camera slots, 18 per-file views): each needs one shared struct written from all the views, a pass of its own.
+
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
 - **Low class:** pointer type, pointer against 32-bit integer, signedness, narrow width, or an empty `()` list. Also

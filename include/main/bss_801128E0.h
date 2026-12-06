@@ -3,6 +3,7 @@
 
 #include "PR/os.h"
 #include "PR/mbi.h"
+#include "PR/sptask.h"
 #include "PR/ultratypes.h"
 
 // Commented out variables are fake
@@ -141,5 +142,8 @@ extern FbArbiter   D_main_bss_80128E98;      // 0x80128E98..0x80128ED7
 extern s32         D_main_bss_80128ED8;
 extern u32         D_main_bss_80128EDC;
 extern u32         D_main_bss_80128EE0;
+
+extern s32 D_main_bss_8011A844;
+extern OSTask gspTask; /* the graphics task handed to the scheduler */
 
 #endif

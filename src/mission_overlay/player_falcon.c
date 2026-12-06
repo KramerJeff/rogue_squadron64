@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "mission_overlay/player_falcon.h"
@@ -48,7 +49,6 @@ void clearVec4QuadStruct(Mat4x3);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
 
-extern s32 D_main_bss_80130B58;
 
 void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
@@ -414,7 +414,6 @@ typedef struct {
 } FalconUpdCam;
 
 extern FalconUpdCam D_main_bss_80138D18[];
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109990[];
 
 void playerFalconInit(FalconState *, s32, s32);

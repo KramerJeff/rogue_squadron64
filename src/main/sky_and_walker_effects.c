@@ -16,6 +16,7 @@
 #include "main/level_config.h"
 #include "main/192E0.h"
 #include "main/random_numbers.h"
+#include "main/bss_80130BD0.h"
 
 struct vertex D_main_8009ECC0[] = {
     {0xFF80, 0x0000, 0xFF80, 0x0000},
@@ -400,7 +401,6 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
 }
 
 u16 findTextureByName(char *);
-extern struct rgba D_main_bss_80136E18;
 
 #define FACE_INDICES(f) ((u16 *)((u8 *)(f) + (((f)->stuffed_data & 0xFC0000) >> 16)))
 #define FACE_SIZE(f) (((f)->stuffed_data & 0x3F000000) >> 22)

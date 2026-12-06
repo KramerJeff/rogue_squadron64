@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "mission_overlay/song_slots_cues.h"
 #include "main/random_numbers.h"
@@ -612,7 +614,6 @@ extern s32 D_mission_overlay_8010C30C;
 extern u8 D_mission_overlay_8010C264;
 extern u8 D_mission_overlay_8010C266;
 extern u8 D_mission_overlay_8010C260;
-extern u32 D_mission_overlay_8010C9E0;
 extern u8 D_mission_overlay_8010C2F4;
 
 void tickSongFadeTimer(f32 dt) {
@@ -735,7 +736,6 @@ struct SongNode {
     s16 unk6;
 };
 
-extern struct SceneDat *D_main_bss_801375D8;
 extern s32 D_main_bss_80138920;
 extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010B2EC[];
@@ -760,8 +760,8 @@ void preloadSceneReferencedSongs(void) {
     }
     used = rs_malloc(n, 0);
     rs_memset(used, 0, n);
-    for (i = 0; i < D_main_bss_801375D8->count; i++) {
-        item = D_main_bss_801375D8->items[i];
+    for (i = 0; i < ((struct SceneDat *)D_main_bss_801375D8.unk00)->count; i++) {
+        item = ((struct SceneDat *)D_main_bss_801375D8.unk00)->items[i];
         if (item->flags & 0x80) {
             if (item->unk3C >= 2) {
                 used[item->unk3C - 2] = 1;
@@ -1082,7 +1082,6 @@ void startLevelBackgroundMusic(f32 arg0) {
     }
 }
 
-extern u32 D_mission_overlay_8010CA20;
 extern u8 D_mission_overlay_8010C267;
 
 s32 tickObjectSoundCueState(struct SongRequest *obj) {
@@ -1155,7 +1154,6 @@ struct StageMusicDatItem {
     f32 unk54;
 };
 
-extern u32 D_mission_overlay_8010CA20;
 
 void triggerStageMusicForNamedDatItem(char *name, s32 which) {
     struct StageMusicDatItem *item;

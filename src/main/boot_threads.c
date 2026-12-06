@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "PR/os.h"
+#include "PR/sptask.h"
 
 #include "main/bss_801128E0.h"
 #include "game_config.h"
@@ -53,7 +54,7 @@ extern OSMesgQueue D_main_8010D580;
 extern OSThread D_main_8010DDA0;
 extern OSMesg D_main_8010DFD0;
 void preNmiResetThread(void);
-extern u32 D_80000318;
+
 
 // Interim BSS externs
 // This stuff very messy because I don't want to keep going back to 8010D200.bss.s
@@ -154,7 +155,7 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
         top = 0x80400000;
     } else {
-        top = D_80000318 | 0x80000000;
+        top = osMemSize | 0x80000000;
     }
     prev = top - aligned_z;
     D_main_bss_801163D8[3] = prev;

@@ -34,6 +34,8 @@
 #undef load_hmt_and_hob
 #include "main/resource_tracking.h"
 #include "main/song_sequencer.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130B10.h"
 
 // Interim Data externs
 extern u8 hangarActiveSecondaryWeaponString;
@@ -259,12 +261,10 @@ void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
 void updateHangarBayScene(u8);
 extern Vec3f D_menu_overlay_800CC52C[8];
 extern enum PlayerCraft dDefaultCraftForLevel[];
-extern u32 D_main_bss_8013889C;
 extern OSId D_main_bss_80138920;
 // load_hmt_and_hob is defined with an s16 third parameter, but this caller passes 0x8000 unextended
 void load_hmt_and_hob(char *, void *, u32, u32);
 
-extern s32 D_main_bss_80130B58;
 extern u8 D_main_bss_80130B62;
 extern u32 D_main_bss_80130B68;
 extern u8 D_menu_overlay_800CC3E0[];
@@ -1737,8 +1737,6 @@ const char D_menu_overlay_800A5854[] = "%s%s%s";
 const char strMenuWngrotB[20] = "%s%s\x00\x04\x18\x80\x00\x62\x18\x21\x00\x03\x21\x00\x00\x82\x20\x21";
 
 extern char D_menu_overlay_800A514C[]; // ""
-// gGameSettings.unlockAndSettingsFlags[0]; the asm refers to it by this symbol
-extern u32 D_main_bss_80130B4C;
 
 char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft craft) {
     struct BridgeSecWeaponTextIds textIds = bridgeSecondaryWeaponTextIds;

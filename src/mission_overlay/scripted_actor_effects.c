@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
 #include "main/npc_slots.h"
 
 #include "level_objectives.h"
@@ -739,7 +740,6 @@ struct UnkType1LevelDat {
     u8 pad00[0x3C];
     struct UnkEffectCmd **cmds;
 };
-extern struct UnkType1LevelDat *D_main_bss_801375D8;
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
@@ -875,7 +875,7 @@ anim:
         /* the table sits at a byte offset from the source */
         struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->unkD8 + 0xD4));
         fired = updateNpcEffectIntensity((struct UnkEffectActor *)arg0,
-                                         D_main_bss_801375D8->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
+                                         ((struct UnkType1LevelDat *)D_main_bss_801375D8.unk00)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
         idx = s->unk3C + 1;
         s->unk3C = idx;
         if (idx < s->unk24->unk28) {

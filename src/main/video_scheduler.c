@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "PR/sptask.h"
 #include "main/bss_801128E0.h"
 #include "main/video_scheduler.h"
 #include "main/display_list_builder.h"
@@ -19,31 +20,7 @@ extern OSMesg D_main_bss_8011DC64;
 extern u32 D_main_bss_80128D30;
 extern u64 *D_main_bss_8011A4C0;
 extern u8 D_main_80128CE0;
-// local copy of libultra's OSTask_t (PR/sptask.h is not in include/)
-typedef struct {
-    u32 type;
-    u32 flags;
-    u64 *ucode_boot;
-    u32 ucode_boot_size;
-    u64 *ucode;
-    u32 ucode_size;
-    u64 *ucode_data;
-    u32 ucode_data_size;
-    u64 *dram_stack;
-    u32 dram_stack_size;
-    u64 *output_buff;
-    u64 *output_buff_size;
-    u64 *data_ptr;
-    u32 data_size;
-    u64 *yield_data_ptr;
-    u32 yield_data_size;
-} RsOSTask_t;
-typedef union {
-    RsOSTask_t t;
-    long long force_structure_alignment;
-} RsOSTask;
-extern RsOSTask *D_main_bss_80128CE4;
-extern RsOSTask gspTask;
+extern OSTask *D_main_bss_80128CE4;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 void clearFrameReadyFlag(void);
@@ -145,22 +122,22 @@ s32 getInactiveBufferIndex(void) {
 
 typedef struct {
     u8 type;
-    RsOSTask *task;
+    OSTask *task;
 } RsSpMsg;
 extern OSMesg D_main_8011A8D0;
 extern OSMesg D_main_bss_80114384;
 extern OSMesg D_main_bss_80128C68;
 extern u8 D_main_bss_80128C70;
 extern u32 D_main_bss_80128C78;
-extern RsOSTask *D_main_bss_80128D38;
-extern RsOSTask *D_main_bss_80128D3C;
-extern RsOSTask *D_main_bss_80128D40;
+extern OSTask *D_main_bss_80128D38;
+extern OSTask *D_main_bss_80128D3C;
+extern OSTask *D_main_bss_80128D40;
 extern u8 D_main_bss_80128D44;
 u32 getTimeLow32(void);
-void osSpTaskLoad(RsOSTask *tp);
-void osSpTaskStartGo(RsOSTask *tp);
+void osSpTaskLoad(OSTask *tp);
+void osSpTaskStartGo(OSTask *tp);
 void osSpTaskYield(void);
-u32 osSpTaskYielded(RsOSTask *tp);
+u32 osSpTaskYielded(OSTask *tp);
 void spTaskSchedulerThread(void) {
     RsSpMsg *msg;
     u8 *evt;

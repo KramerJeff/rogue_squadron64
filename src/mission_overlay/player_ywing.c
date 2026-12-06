@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "PR/ultratypes.h"
 #include "controller_settings.h"
 #include "player.h"
@@ -44,7 +45,6 @@ typedef struct {
 
 extern EffectCueMeta D_main_bss_80138D18[];
 
-extern s32 D_main_bss_80130B58;
 
 void playerYwingInit(YwingState *arg0, s32 arg1, s32 arg2) {
     struct inner_player_struct *p = &gPlayers[arg1].inner;
@@ -321,7 +321,6 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_801098DC[];
 
 void spawnTexturedExplosionBurst(YwingState *, f32);

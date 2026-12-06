@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "mission_overlay/player_awing.h"
 #include "PR/ultratypes.h"
@@ -29,7 +30,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", D_mission_overla
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", D_mission_overlay_800A59A0);
 
-extern s32 D_main_bss_80130B58;
 
 void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     struct inner_player_struct *p = &gPlayers[arg1].inner;
@@ -505,7 +505,6 @@ smooth:
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_8010986C[];
 
 void playerAwingInit(s32 *, s32, s32);

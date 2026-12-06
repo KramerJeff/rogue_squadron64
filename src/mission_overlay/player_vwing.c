@@ -1,4 +1,5 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -17,7 +18,6 @@
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 
-extern s32 D_main_bss_80130B58;
 void playerVwingInit(s32 *, s32, s32);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", D_mission_overlay_800A5C20);
@@ -453,8 +453,6 @@ lock:
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u32 D_mission_overlay_8010CA1C;
-extern s32 D_main_bss_80130B58;
 extern u8 D_mission_overlay_8010996C[];
 
 void playerVwingInit(s32 *, s32, s32);

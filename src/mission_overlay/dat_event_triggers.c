@@ -1,6 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/dat_npc_setup.h"
+#include "main/bss_80136FD0.h"
 
 typedef struct {
     u16 unk0;
@@ -23,7 +24,6 @@ typedef struct {
     u8 pad[0x3C];
     DatObjective **objs;
 } DatObjectList;
-extern DatObjectList *D_main_bss_801375D8;
 
 /* The reuse of d and s as temporaries fixes the FP register allocation. */
 s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
@@ -49,7 +49,7 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
     x = arg0->x + arg0->vx * dt;
     y = arg0->y + arg0->vy * dt;
     z = arg0->z + arg0->vz * dt;
-    objs = D_main_bss_801375D8->objs;
+    objs = ((DatObjectList *)D_main_bss_801375D8.unk00)->objs;
     do {
         o = objs[v & 0xFFF];
         if (v & 0x4000) {

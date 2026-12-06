@@ -10,6 +10,7 @@
 #include "main/image_downscale.h"
 #include "textures.h"
 #include "main/texture_loader.h"
+#include "main/bss_80136FD0.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -104,7 +105,6 @@ extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
 extern s16 D_main_bss_8013805C;
 extern u32 D_main_bss_80130B68;
-extern u32 D_main_bss_8013889C;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -693,7 +693,6 @@ struct UnkRenderCtx {
     f32 unk28;                   /* 0x28 */
 };
 
-extern u32 D_main_bss_8013889C;
 
 // TODO(revisit): matching trick accepted by the owner 2026-12-06 (ISSUES.md section 11).
 // Matching trick, no legitimate form found yet: the four do { } while (0) nests below (10 levels) only weight

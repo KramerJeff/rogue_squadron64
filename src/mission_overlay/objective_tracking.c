@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/effect_objects.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "level_objectives.h"
 #include "mission_state.h"
@@ -340,8 +342,6 @@ f32 getObjectiveGlobalFloat(void) {
     return D_mission_overlay_8010C9E4;
 }
 
-extern u32 D_mission_overlay_8010C9E0;
-extern u32 D_mission_overlay_8010CA20;
 
 void setHudEnableBit4(void) {
     if (D_mission_overlay_8010CA20 == 0) {
@@ -386,8 +386,6 @@ u8 addTimerHandleWrapper(void (*handle)(), f32 timerValue) {
     return addTimerHandle(handle, timerValue);
 }
 
-extern u8 *D_main_8009EC10;
-extern u32 D_mission_overlay_8010C9E0;
 
 void setHudFlagBit40AndStoreArg(u8 *arg0) {
     D_main_8009EC10 = arg0;

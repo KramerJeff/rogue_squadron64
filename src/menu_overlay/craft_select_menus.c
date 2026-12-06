@@ -33,6 +33,7 @@
 #include "main/song_sequencer.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/dat_file_loading.h"
+#include "main/bss_80136FD0.h"
 
 // Interim BSS externs
 extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
@@ -187,7 +188,6 @@ struct BridgeRenderCtxFull {
 
 extern struct BridgeLight D_menu_overlay_800CDB20[4];
 extern u8 D_main_bss_80130B62;
-extern u32 D_main_bss_8013889C;
 extern OSId D_main_bss_80138920;
 extern s32 D_menu_overlay_800CDCE0;
 extern s32 D_menu_overlay_800CDCE4;

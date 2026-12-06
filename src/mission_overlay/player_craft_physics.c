@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130B10.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "controller_settings.h"
 #include "game_settings.h"
@@ -139,8 +142,6 @@ struct RumbleTrailEntry {
 extern u8 D_mission_overlay_8010BBD0[][12];
 extern u16 D_mission_overlay_8010B7B0[13][20];
 extern u16 D_mission_overlay_8010B9C0[13][20];
-extern u32 D_main_bss_80130B50;
-extern u32 D_mission_overlay_8010CA20;
 
 
 static inline void scheduleSceneFormatMessageTimedInline(struct inner_player_struct *arg0, s32 arg1) {
@@ -365,7 +366,6 @@ void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1
     arg0->unk198[0] = arg0->unk198[1] = arg0->unk198[2] = 0.0f;
 }
 
-extern u32 D_mission_overlay_8010CA20;
 
 struct UnkPlayerFlags184 {
     u8 pad000[0x184];
@@ -720,7 +720,6 @@ struct SceneObjectList {
     struct SceneObjectEntry **items;
 };
 
-extern struct SceneObjectList *D_main_bss_801375D8;
 extern s32 gObjectiveCounts[0x80];
 extern u8  gObjectiveBooleans[0x80];
 
@@ -734,8 +733,8 @@ struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
 
     bestDist = 1e7f;
     best = NULL;
-    for (i = 0; i < D_main_bss_801375D8->count; i++) {
-        obj = D_main_bss_801375D8->items[i];
+    for (i = 0; i < ((struct SceneObjectList *)D_main_bss_801375D8.unk00)->count; i++) {
+        obj = ((struct SceneObjectList *)D_main_bss_801375D8.unk00)->items[i];
         if (obj->type != 2) {
             continue;
         }
@@ -856,7 +855,6 @@ struct UnkSceneSlot144 {
 extern struct UnkPlayerVec2A0 D_main_bss_8013803C[];
 extern struct UnkSceneSlot144 D_main_bss_80138D18[];
 extern u8 D_mission_overlay_8010CA18;
-extern u32 D_mission_overlay_8010C9E0;
 void orthonormalizeFrame(Mat4x3);
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
@@ -900,7 +898,6 @@ struct UnkSlot3E0 {
 };
 
 extern struct UnkSlot3E0 D_main_bss_80138A28[];
-extern u32 D_mission_overlay_8010CA1C;
 void resetHudInstancesAndUnbindNpcs(void);
 void triggerPlayerVehicleSpecialSlotEffect(void);
 
@@ -1002,7 +999,6 @@ skip:
 }
 
 
-extern u32 D_mission_overlay_8010CA1C;
 void resetHudInstancesAndUnbindNpcs(void);
 void triggerPlayerVehicleSpecialSlotEffect(void);
 void spawnScatteredDebrisParticles(struct inner_player_struct *);
@@ -2040,8 +2036,6 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
     slotDispatcherIter(D_main_bss_8013957E, 9, &event);
 }
 
-extern u32 D_main_bss_80130B50;
-extern u32 D_mission_overlay_8010CA20;
 extern u8 D_mission_overlay_8010BBD0[][12];
 
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *arg0, s32 arg1) {

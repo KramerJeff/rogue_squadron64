@@ -4,6 +4,7 @@
 #include "rs_math.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
+#include "main/bss_801128E0.h"
 
 double fabs(double); /* gcc builtin, expanded inline (no fabs is linked) */
 
@@ -630,7 +631,6 @@ extern f32 D_main_80037848;
 extern Vec3f D_main_8003784C;
 extern u32 D_main_bss_8011A838;
 extern f32 D_main_bss_8011A840;
-extern u32 D_main_bss_8011A844;
 
 u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale, f32 *outZ) {
 #define cam ((NpcViewParams *)arg0)
@@ -676,7 +676,7 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
         scale = scale * k;
         x = v[0] * k;
         y = v[1] * k;
-        ax = (f32)cam->unk10 / (f32)cam->unk14 * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840;
+        ax = (f32)cam->unk10 / (f32)cam->unk14 * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840;
         dyp = 1.0f;
         dyn = -1.0f;
         dyn -= y;
@@ -728,7 +728,7 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
             D_main_80037848 = k;
             k = k / v[2];
         }
-        x = v[0] * k / ((f32)cam->unk10 / (f32)cam->unk14 * ((f32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840);
+        x = v[0] * k / ((f32)cam->unk10 / (f32)cam->unk14 * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840);
         y = v[1] * k;
         if (((-1.0f < x) & (x < 1.0f)) == 0) return 0;
         return (-1.0f < y) & (y < 1.0f);

@@ -54,6 +54,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Second code audit, roadmap phase 4](#second-code-audit-roadmap-phase-4-2026-12-06) (2026-12-06)
 - [Documentation consolidated](#documentation-consolidated-2026-12-06) (2026-12-06)
 - [Declaration wave: high-class functions](#declaration-wave-high-class-functions-2026-12-06) (2026-12-06)
+- [Declaration wave: high-class globals](#declaration-wave-high-class-globals-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 
 ## Port pass from the build-check fork (2026-11-28)

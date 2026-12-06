@@ -8,6 +8,7 @@
 #include "secondary_weapons.h"
 
 #include "main/bss_80139020.h"
+#include "main/bss_80130B10.h"
 #include "main/math_vec_trig.h"
 #include "main/texture_loader.h"
 #include "main/npc_slots.h"
@@ -27,7 +28,6 @@ static struct hud_struct D_mission_overlay_8010CA30[2];
 
 // Interim Data externs
 extern char *D_mission_overlay_8010B424[];
-extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90B0);
 

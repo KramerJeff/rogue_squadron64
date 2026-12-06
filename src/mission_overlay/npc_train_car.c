@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
 
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -914,10 +915,11 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
     }
 }
 
-extern struct {
+struct TrainDat {
     s32 count;
     struct CraftTemplate **ptrs;
-} *D_main_bss_801375D8;
+};
+#define TRAIN_DAT ((struct TrainDat *)D_main_bss_801375D8.unk00)
 
 /* The first link of a dat item's self-relative list. */
 #define DAT_REL_LINKS(list) ((struct DatLink *)((u8 *)&(list) + (list).offset))
@@ -956,7 +958,7 @@ void tickTrainCarStateMachine(struct AttachActor *car) {
         if (more == 0) {
             break;
         }
-        e = D_main_bss_801375D8->ptrs[link->idx];
+        e = TRAIN_DAT->ptrs[link->idx];
         car->unkCA[i] = e->unk6;
         car->unkEA[i] = 1;
         switch (e->type) {
@@ -1139,8 +1141,6 @@ struct WalkerBurstTemplate {
     u8 pad7E[2];
 };
 
-extern s32 D_main_bss_80130C04;
-extern s32 D_main_bss_80130C08;
 
 void tickWalkerCraftWithLimbsAndDestruction(struct AttachActor *arg0) {
     struct WalkerBurstTemplate tmpl;
@@ -1153,11 +1153,11 @@ void tickWalkerCraftWithLimbsAndDestruction(struct AttachActor *arg0) {
     tmpl.unk6D = 0x10;
     tmpl.unk70 = 0x80;
     tmpl.unk72 = 0x400;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x18;
+    tmpl.unk64 = (s32)D_main_bss_80130C08 + 0x18;
     tmpl.unk14 = -3.0f;
     tmpl.unk3C = 0;
     tmpl.unk3E = 0;
-    tmpl.unk68 = D_main_bss_80130C04;
+    tmpl.unk68 = (s32)D_main_bss_80130C04;
     tmpl.unk58 = 1.0f;
     tmpl.unk7C |= 2;
     tmpl.unk18 = zero;

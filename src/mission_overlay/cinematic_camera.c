@@ -6,6 +6,7 @@
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/cinematic_camera.h"
+#include "main/bss_80130B10.h"
 
 // Interim BSS externs
 extern struct D_mission_overlay_8010B6E0_type *D_mission_overlay_8010B6E0;
@@ -346,7 +347,6 @@ s32 emitEffectParticlesAlongPath(f32 *origin, u8 *state, f32 *pts, f32 maxDist, 
 
 extern char D_mission_overlay_800A53E0[];
 extern u8 D_mission_overlay_800A53F8[];
-extern s32 D_main_bss_80130B50;
 extern s32 D_mission_overlay_8010B738;
 
 void loadEffectModelInstancePool(void) {

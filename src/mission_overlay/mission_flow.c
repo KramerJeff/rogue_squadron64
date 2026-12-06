@@ -42,6 +42,8 @@
 #include "main/voice_subtitles.h"
 #include "main/npc_cues_emitters.h"
 #include "main/dat_npc_setup.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130BD0.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -97,7 +99,6 @@ extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138890;
-extern s32 D_main_bss_8013889C;
 extern u8 D_main_bss_80138924;
 extern u8 D_main_bss_80138925;
 extern u8 D_main_bss_80138927;
@@ -257,8 +258,6 @@ struct MissionTickEntry {
     s32 (*fn)(u8, f32);
 };
 
-extern s32 D_main_bss_80130B50;
-extern u8 D_main_bss_80136E18[3];
 extern s32 D_main_bss_80138260;
 extern struct MissionTickEntry D_mission_overlay_8010B350[];
 struct meshdef1;
@@ -465,7 +464,7 @@ void func_mission_overlay_800FA6A4(void) {
             }
             D_mission_overlay_8010C9E8--;
         } else {
-            setFrameLevelStateBytes(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2]);
+            setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
             refreshEffectObjectCamerasAndState();
         }
         D_main_bss_8013889C++;
@@ -478,7 +477,6 @@ void func_mission_overlay_800FA6A4(void) {
 
 #include "player.h"
 
-extern s32 D_main_bss_80130B4C;
 extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
 extern char D_main_bss_80138840[];
@@ -622,8 +620,6 @@ struct D_main_bss_80138D20_view {
 };
 
 extern s32 D_main_8009EBC0;
-extern s32 D_main_8009EC10;
-extern struct Vec3Copy D_main_bss_801375F8;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
 extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
@@ -643,12 +639,12 @@ s32 setupMissionTransitionScreenOverlay(void) {
     if (D_mission_overlay_8010CA20 != 7 && D_mission_overlay_8010CA20 != 0) {
         return 0;
     }
-    if (D_main_8009EC10 != D_main_8009EBC0) {
-        D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
+    if ((s32)D_main_8009EC10 != D_main_8009EBC0) {
+        *(struct Vec3Copy *)D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
         D_mission_overlay_8010CA1C |= 8;
         lookupActivePlayerCraftGridCell();
     }
-    initEffectObjectFromLevelData(0, (char *)D_main_8009EC10);
+    initEffectObjectFromLevelData(0, D_main_8009EC10);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.3176471f);
     view->unk20 = 49.330357f;

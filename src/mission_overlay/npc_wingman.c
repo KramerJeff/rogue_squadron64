@@ -1,4 +1,6 @@
 #include "common.h"
+#include "mission_overlay/mission_flow.h"
+#include "main/bss_80130B10.h"
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -294,7 +296,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", D_mission_overlay
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern f32 D_main_bss_80130BA4;
-extern s32 D_mission_overlay_8010CA20;
 
 typedef struct {
     f32 t0;
@@ -471,8 +472,6 @@ typedef struct {
     s32 w78;
     u16 h7C;
 } WbCtx;
-extern s32 D_main_bss_80130C04;
-extern s32 D_main_bss_80130C08;
 
 void npcWingmanSpawnBurstEffects(void *argv) {
     u8 *arg0 = argv;
@@ -484,10 +483,10 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     initNpcContextFromTransform(&c, arg0, 0);
     c.b6C = 2;
     c.b6D = 0x10;
-    c.w64 = D_main_bss_80130C08 + 0x18;
+    c.w64 = (s32)D_main_bss_80130C08 + 0x18;
     c.h3C = 5;
     c.f58 = 1.0f;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.h7C |= 2;
     c.h3E = 5;
     c.f18 = -1.0f;
@@ -520,10 +519,10 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     c.h3C = 5;
     c.h3E = 5;
     c.f54 = 0.8f;
-    c.w64 = D_main_bss_80130C08 + 0xC;
+    c.w64 = (s32)D_main_bss_80130C08 + 0xC;
     c.f40 = 20.0f;
     c.f4C = 1.2f;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.h74 = 0x50;
     c.h7C |= 2;
     c.h7C &= ~1;
@@ -537,9 +536,9 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     c.f58 = 1.0f;
     c.b6C = 6;
     c.b6D = 0x10;
-    c.w64 = D_main_bss_80130C08;
+    c.w64 = (s32)D_main_bss_80130C08;
     c.f18 = zero;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.f10 = zero;
     c.h3C = 5;
     c.h3E = 5;

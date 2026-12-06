@@ -39,6 +39,8 @@
 #include "main/video_scheduler.h"
 #include "main/debris_npcs.h"
 #include "save.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130B10.h"
 
 // Interim BSS externs
 extern struct some_ui_list_root *D_menu_overlay_800CF078;
@@ -144,7 +146,6 @@ f32 sinf(f32);
 f32 cosf(f32);
 
 extern char D_menu_overlay_800A6A1C[];
-extern u32 D_main_bss_8013889C;
 
 void applyTieInterceptorAnimState(struct UnkMenuView *, u16, u8);
 
@@ -2667,7 +2668,6 @@ extern u16 languageTextIds[];
 extern u8 gConcertHallDisplayIndex;
 extern u8 D_main_bss_80130B2F;
 extern u8 D_main_bss_80130B46;
-extern s32 D_main_bss_80130B58;
 u8 handleGameSettingsMenu(u8, struct UnkMenuView *, u8, u8, u8);
 
 struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
