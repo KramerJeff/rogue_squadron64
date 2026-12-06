@@ -17,6 +17,7 @@
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "main/bss_80139020.h"
 #include "main/matrix_frame_math.h"
 #include "main/random_effect_npcs.h"
@@ -160,10 +161,8 @@ struct DebrisInfoMsg {
     s32 health; /* 0x04 */
 };
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 extern u8 D_main_bss_80138058[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 

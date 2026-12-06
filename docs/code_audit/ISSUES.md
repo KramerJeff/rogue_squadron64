@@ -174,6 +174,28 @@ ignores a result declared `void` elsewhere or a pointer and an integer travel in
 one from `349a37a`: delete the local copy and include the owning header. The real cases (C16 to C18) are fixed.
 `D_main_bss_801375D8` is a struct in `dat_file_loading.c` and a pointer elsewhere; every user reads its first word.
 
+**Status 2026-12-06 (roadmap step 1, high-class functions):** 26 of the 27 fixed. Each now has one prototype in its
+owning header (new headers `menu_overlay/jfif_handling.h`, `main/voice_decode.h`, `main/image_downscale.h`), the
+local copies in 54 files are gone, and callers that use a file-local view struct cast at the call. Definitions
+retyped as the triage proposed: `allocAndSetupModelInstance` takes `void *`, `playSongIfMusyXActive` the song
+command pointers, `spawnHeavyMechSubEffect` a `char *` name, `lookupHmtMaterialByName` returns `void *`, the two
+`runMenu*Screen` take the unused `s32` their caller passes, and `findNpcInScaledBoxRegionExcludingPair` takes the
+excluded index as `s32` and narrows it into a `u16` local (the caller in `guided_effect_npcs.c` passes an int).
+Regenerated counts: 1 high, 26 medium, 88 low function symbols; 20 high, 27 low globals. Left, each with an
+`AUDIT` comment:
+
+- `initVideoBootWrapper`: `boot_threads.c` keeps its own wider prototype. The original caller passed `u16`/`s32`
+  unextended; the header's (the definition's) `s16`/`u8`/`u16` gives DIFF 22 in `thread3_video_handle`, and widening
+  the definition gives DIFF 22 in `initVideoBootWrapper`.
+- `load_hmt_and_hob` (medium class): `hangar_scene.c` passes `0x8000` unextended into the `s16` parameter, so it
+  keeps a `u32` prototype and hides the header's copy with a `#define`/`#undef` around `#include "main/mesh_objects.h"`.
+- `loadControllerModel` (`menu_screens.c`): the struct-pointer return of `walkMeshdef0List` gives DIFF 9 against a
+  `void *` return, so that one call goes through a cast function pointer.
+- `startStreamedSampleVoice`'s callback is typed `u8 (*)(u16 *, u32, u16 *, u32, s32)`; `voice_pool.c` passes
+  `accumulateVoiceSampleOffset`, an `s32 (s32 x5)`, through a cast. The callee masks the `u8` it reads.
+- `initServiceRegistry` returns `s32` in the header; `boot_threads.c` casts the result to `u8`, which the original
+  tests (medium class).
+
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
 - **Low class:** pointer type, pointer against 32-bit integer, signedness, narrow width, or an empty `()` list. Also

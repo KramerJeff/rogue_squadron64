@@ -16,6 +16,7 @@
 #include "main/dat_file_loading.h"
 #include "main/animation_phase_pools.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "main/matrix_frame_math.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
@@ -174,8 +175,6 @@ extern u16 D_main_bss_801399F4;
 extern u16 D_main_bss_80139582;
 extern u8 D_main_bss_80138058[];
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -506,7 +505,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             if (ctx->anim == 0) {
                 if (gGameSettings.unk23 != 0) {
                     if (ctx->frameIdx >= 2) {
-                        if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
+                        if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
                             ctx->state = 1;
                         }
                         tickFighterSquadronWithSplinePaths(ctx, dt);
@@ -516,7 +515,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     ctx->timer += dt;
                     if (ctx->timer >= 1.0f) {
                         ctx->timer -= 1.0f;
-                        if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
+                        if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
                             ctx->state = 1;
                         }
                         tickFighterSquadronWithSplinePaths(ctx, dt);

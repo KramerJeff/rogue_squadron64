@@ -57,7 +57,6 @@ struct IdleCameraArgs {
     Mat4x3 matrix;
 }; // size 0x5C
 
-void setupCameraMatrices(struct IdleCameraArgs *);
 u8 initSaveData(void *, s32 (*)(s32));
 void rs_free(void *);
 void resetGameSettingsAndMissionStats(void);
@@ -92,7 +91,7 @@ void runIdleFramesAndLoadSaveData(void) {
         pollControllerInputs();
         waitForPrevFrameDone();
         frameStartReset();
-        setupCameraMatrices(&camera);
+        setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 0x20);
@@ -127,7 +126,7 @@ void runIdleFramesAndLoadSaveData(void) {
         pollControllerInputs();
         waitForPrevFrameDone();
         frameStartReset();
-        setupCameraMatrices(&camera);
+        setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 8);

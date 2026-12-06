@@ -44,7 +44,6 @@ typedef struct {
     Vec3f v;
 } FalconVec;
 
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 void clearVec4QuadStruct(Mat4x3);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
@@ -225,10 +224,10 @@ static inline void foldMaterialChain(struct inner_player_struct *p, struct meshd
 void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) {
     f32 zero;
 
-    s->mat[0] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_trns", (s32 *)&s->slot[0]);
-    s->mat[1] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_1", (s32 *)&s->slot[1]);
-    s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_tr_2", (s32 *)&s->slot[2]);
-    s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_2", (s32 *)&s->slot[3]);
+    s->mat[0] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "top_trns", (s32 *)&s->slot[0]);
+    s->mat[1] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rohr_t_1", (s32 *)&s->slot[1]);
+    s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "top_tr_2", (s32 *)&s->slot[2]);
+    s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rohr_t_2", (s32 *)&s->slot[3]);
 
     foldMaterialChain(p, s->mat[0], s->m[0]);
     foldMaterialChain(p, s->mat[2], s->m[1]);
@@ -418,7 +417,6 @@ extern FalconUpdCam D_main_bss_80138D18[];
 extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109990[];
 
-void *walkMeshdef0List(char *);
 void playerFalconInit(FalconState *, s32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -440,7 +438,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0xC4, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("falcon");
+        p->object = walkMeshdef0List("falcon");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

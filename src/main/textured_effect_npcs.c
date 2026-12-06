@@ -6,6 +6,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
+#include "main/heavy_mech_effects.h"
 #include "main/explosion_effects.h"
 #include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
@@ -1110,7 +1111,6 @@ struct WalkerCtx_7CEA0 {
     u8 unk1F8[0x30];
 };
 
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 void updateWalkerLegStrideAndDust(struct WalkerCtx_7CEA0 *arg0) {
     f32 base[3];
@@ -1283,7 +1283,6 @@ struct TwoPtOwner_7CEA0 {
     struct TwoPtCtx_7CEA0 *unk4;
 };
 
-void *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct TwoPtArg_7CEA0 *arg2) {
@@ -1295,7 +1294,7 @@ s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct
 
     switch (arg1) {
         case 1:
-            ctx->unk30 = walkMeshdef0List("debris1");
+            ctx->unk30 = (struct TwoPtMesh_7CEA0 *)walkMeshdef0List("debris1");
             ctx->unk00[0][0] = arg2->unk00->unk04[0] + arg2->unk04->unk04[0];
             ctx->unk00[0][1] = arg2->unk00->unk04[1] + arg2->unk04->unk04[1];
             ctx->unk00[0][2] = arg2->unk00->unk04[2] + arg2->unk04->unk04[2];
@@ -1585,9 +1584,7 @@ s32 registerTextureAnimSlot(char *, u8, u8, f32, u16);
 void setPlayerSlotPositionVec3(u8, void *);
 void spawnNpcWithRandomRotation(f32 *);
 void concatChildTransformAlongChain(void *, f32 *);
-u16 spawnHeavyMechSubEffect(struct WdHeavyTmpl_7CEA0 *, struct D_80130BB8_type *, char *);
 void spawnByteAnimDebrisDefault(f32 *);
-u8 *lookupHmtMaterialByName(void *, char *, void *);
 
 /* Message 3, state 3. An inline: its scale vector is a stack temporary that is freed again, so message 4's locals
  * start at the bottom of the frame as in the target. */
@@ -1887,7 +1884,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
                                 spawnNpcWithRandomRotation((void *)&ht);
                                 p = getNpcContextField8(ctx->unk114[idx]);
-                                concatChildTransformAlongChain(lookupHmtMaterialByName(ctx->mesh, name, NULL), mtx[0]);
+                                concatChildTransformAlongChain(lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, name, NULL), mtx[0]);
                                 ht.unk20 = p[0] - mtx[3][0];
                                 ht.unk24 = p[1] - mtx[3][1];
                                 ht.unk28 = p[2] - mtx[3][2];
@@ -1897,7 +1894,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 ht.unk14 = 1.2f;
                                 ht.unk2C = 45.0f;
                                 ht.unk18 = -1.0f;
-                                ctx->unk11C[idx] = spawnHeavyMechSubEffect(&ht, self, name);
+                                ctx->unk11C[idx] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, name);
                                 destroyNpcSlotByIndex(ctx->unk114[idx]);
                                 ctx->unk114[idx] = 0xFFFF;
                                 ctx->partsDead |= 1 << idx;
@@ -2056,7 +2053,6 @@ struct AvMsg_7CEA0 {
     u8 type;
 };
 
-u8 *lookupHmtMaterialByName(void *, char *, void *);
 struct UnkNpcHealth;
 void mat3x4Multiply(void *, void *, void *);
 void extractOrthonormalFrameFromStruct(void *, void *);
@@ -2133,7 +2129,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                 name = "btm";
                 break;
             }
-            obj->mesh = walkMeshdef0List(name);
+            obj->mesh = (u8 *)walkMeshdef0List(name);
             obj->type = *(s16 *)(spawn + 0x3A);
             *(struct AvFrame_7CEA0 *)obj = *(struct AvFrame_7CEA0 *)(spawn + 4);
             obj->vel.x = obj->vel.y = obj->vel.z = 0.0f;
@@ -2146,9 +2142,9 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
             *(u8 **)(arg0 + 0xC) = obj->mesh;
             obj->slotA8 = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
             obj->slotAA = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
-            obj->nodes[0] = lookupHmtMaterialByName(obj->mesh, D_main_800A0D9C[obj->type].unk00[0], &obj->meshNodes[0]);
-            obj->nodes[1] = lookupHmtMaterialByName(obj->mesh, D_main_800A0D9C[obj->type].unk00[1], &obj->meshNodes[1]);
-            obj->nodes[2] = lookupHmtMaterialByName(obj->mesh, D_main_800A0D9C[obj->type].unk00[2], &obj->meshNodes[2]);
+            obj->nodes[0] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[0], (s32 *)&obj->meshNodes[0]);
+            obj->nodes[1] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[1], (s32 *)&obj->meshNodes[1]);
+            obj->nodes[2] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[2], (s32 *)&obj->meshNodes[2]);
             obj->unk8C = 0.0f;
             obj->unk90 = 0.0f;
             obj->radius = *(f32 *)(*(u8 **)obj->mesh + 0x44) * obj->scale;
@@ -2199,7 +2195,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                 }
                 {
                     s32 hit = 0;
-                    func_mission_overlay_800EFDE0((s32)obj->obj, *(s32 *)(obj->rec + 0x7C), *(s32 *)(obj->rec + 0x80), dt);
+                    func_mission_overlay_800EFDE0((struct UnkLosActor *)obj->obj, *(s32 *)(obj->rec + 0x7C), *(s32 *)(obj->rec + 0x80), dt);
                     aimOrientNpcTowardTarget((struct AimCtx_7CEA0 *)obj, dt);
                     if (isPendingChildNpcActive(obj->obj) == 1) {
                         tmp.saved = *(struct AvFrame_7CEA0 *)obj;
@@ -2455,7 +2451,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
     switch (arg1) {
         case 1:
             sp = arg2;
-            s->mesh = walkMeshdef0List("shldgen");
+            s->mesh = (struct VortexMesh_7CEA0 *)walkMeshdef0List("shldgen");
             s->tex = *(struct HmtTex_7CEA0 *)sp->unk00;
             s->tex.unk24[0] = s->tex.unk24[1] = s->tex.unk24[2] = 0.0f;
             s->unk3C = 1.0f / s->mesh->unk00->unk34 * sp->unk30;
@@ -2581,7 +2577,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             s = rs_malloc(0xA0, 0);
             arg0->unk04 = s;
             arg0->unk14 |= 0x100;
-            s->mesh = walkMeshdef0List("vortex");
+            s->mesh = (struct VortexMesh_7CEA0 *)walkMeshdef0List("vortex");
             applyFlagsToMeshTreeOrList(s->mesh, 0, 0x10000, 0);
             s->tex = v->tex;
             s->tex.unk24[0] = s->tex.unk24[1] = s->tex.unk24[2] = 0.0f;

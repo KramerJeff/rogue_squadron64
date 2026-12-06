@@ -26,7 +26,6 @@
 #include "main/craft_npc_spawning.h"
 
 extern s32 D_main_bss_80130B58;
-u8 *lookupHmtMaterialByName(void *, u8 *, s32 *);
 u32 D_mission_overlay_8010BC80[4];
 f32 D_mission_overlay_8010BC90[4];
 
@@ -112,8 +111,8 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
     D_mission_overlay_8010BC80[e->idx] = 0;
     D_mission_overlay_8010BC90[e->idx] = e->f4;
     e->f14 = 1.0f;
-    e->wingA = lookupHmtMaterialByName((void *)p->object, (u8 *)"wngrot_a", 0);
-    e->wingB = lookupHmtMaterialByName((void *)p->object, (u8 *)"wngrot_b", 0);
+    e->wingA = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_a", 0);
+    e->wingB = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_b", 0);
     buildRotationMatrixFromEulerAngles((void *)(e->wingA + 0x1C), 0.0f, 0.0f, -10.0f);
     buildRotationMatrixFromEulerAngles((void *)(e->wingB + 0x1C), 0.0f, 0.0f, 10.0f);
     e->b19 = 0;
@@ -415,7 +414,6 @@ void playXwingEngineSound(XwState *e, f32 dt) {
 extern u8 D_mission_overlay_801097BC[];
 extern u32 D_mission_overlay_8010CA1C;
 
-void *walkMeshdef0List(char *);
 void playWeaponFireSound(XwState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -437,7 +435,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         state = rs_malloc(0x28, 0);
         self->unk04 = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("xwing");
+        p->object = walkMeshdef0List("xwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

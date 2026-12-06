@@ -142,7 +142,6 @@ struct NpcDebrisSetMsg {
 
 extern s32 D_main_bss_80137CE4;
 f32 sinf(f32);
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 void npcInitChildLinkedToParent(struct NpcDebrisSlot *npc, s32 arg1, struct NpcDebrisParent *parent) {
     struct NpcDebrisContext *ctx;

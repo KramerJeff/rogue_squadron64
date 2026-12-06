@@ -112,7 +112,6 @@ extern u8 *D_main_bss_80138D1C;
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 s32 isCraftAvailableByIdx(s32);
-u8 *walkMeshdef0List(char *);
 void loadSkyHorizonHob(struct SkyWalker *);
 void loadTopCloudsAsset(struct SkyWalker *);
 f32 getLevelConfigFloatA(void);
@@ -929,7 +928,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         }
         sprintf(path, "level/sky_%c", (i < 10) ? i + '0' : i + 'W');
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
-        walker->mesh = walkMeshdef0List("sky");
+        walker->mesh = (u8 *)walkMeshdef0List("sky");
         loadSkyHorizonHob(walker);
         if (D_main_bss_80130B39 != 0 && D_main_bss_80130B38 != 0) {
             walker->horizonY = 7.0f;
@@ -952,7 +951,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
                 name = "gnrc_stuff/jade_moon";
             }
             load_hmt_and_hob(name, 0, 0, 0);
-            *(u8 **)((u8 *)walker + 0xED4) = walkMeshdef0List("jade_moon");
+            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("jade_moon");
             orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
             walker->bodyScale[0] = 2.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x470000, 0);
@@ -961,11 +960,11 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 0:
         case 0x10:
             load_hmt_and_hob("gnrc_stuff/tat_sun", 0, 0, 0);
-            walker->bodyMesh[0] = walkMeshdef0List("tat_sun");
+            walker->bodyMesh[0] = (u8 *)walkMeshdef0List("tat_sun");
             orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136DC0.light, 1.8f, 0.0f, 0.0f, 0.0f);
             walker->bodyScale[0] = 1.4f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x9070000, 0);
-            walker->bodyMesh[1] = walkMeshdef0List("tat_sun2");
+            walker->bodyMesh[1] = (u8 *)walkMeshdef0List("tat_sun2");
             orientSkyBody(v, walker->bodyOffset[1], D_main_bss_80136DC0.light, 1.8f, -10.0f, 0.0f, 15.0f);
             walker->bodyScale[1] = 1.5f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[1], 0, 0x9070000, 0);
@@ -973,7 +972,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             break;
         case 1:
             load_hmt_and_hob("gnrc_stuff/bark_moon", 0, 0, 0);
-            *(u8 **)((u8 *)walker + 0xED4) = walkMeshdef0List("moon");
+            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("moon");
             orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
             walker->bodyScale[0] = 1.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x70000, 0);

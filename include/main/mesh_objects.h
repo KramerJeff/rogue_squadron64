@@ -48,4 +48,9 @@ struct UnkNameTreeCursor;
 u8   readFirstNameTreeEntry(struct UnkNameTreeOwner *, struct UnkNameTreeCursor *);
 u8   readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *);
 
+s32  computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *, u8 *name, s32, s32 *, f32 *, Mat4x3, s32);
+struct UnkHmtOwner;
+void *lookupHmtMaterialByName(struct UnkHmtOwner *, u8 *name, s32 *);
+struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);
+
 #endif

@@ -10,6 +10,7 @@
 #include "main/bss_80139020.h"
 #include "main/grid_cell_mesh.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
 #include "main/random_effect_npcs.h"
@@ -86,7 +87,6 @@ s8 bss_pad_5FA70[3];
 u8 D_main_bss_80139864[4];
 
 extern u8 D_main_bss_80138058[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
     f32 d[3];
@@ -431,11 +431,7 @@ extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern u16 D_main_bss_8013957C;
 extern f32 D_main_bss_80139B58[3];
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);
 void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
-/* The definition (main/npc_cues_emitters) takes the excluded index as u16; this caller passes it as an int
- * (li a3,-1 / lhu with no andi), so the original prototype it saw had an int there. */
-u16 findNpcInScaledBoxRegionExcludingPair(f32 *, u16, f32, s32, u16, void *);
 void spawnByteAnimDebrisDefault(f32 *);
 
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {

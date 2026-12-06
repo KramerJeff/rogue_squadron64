@@ -9,6 +9,8 @@
 #include "main/math_vec_trig.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/mesh_objects.h"
+#include "main/heavy_mech_effects.h"
+#include "main/model_animation.h"
 // Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
 // int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
 s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
@@ -503,7 +505,6 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
 extern f32 D_mission_overlay_8010A630[];
 void clearModelAnimChannelEntry(s32);
 void releaseModelAnimSlot(s32);
-s32 flattenAnimTreeAndAllocateSlot(s32, s32);
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
 
@@ -522,7 +523,7 @@ void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     initActorRenderDescriptorWithNpcVelocity(actor->unk38, (void *)actor->unk34);
     ten = 10.0f;
     actor->unk84 = 1.0f / (actor->unk84 * actor->unk88);
-    actor->unk78 = flattenAnimTreeAndAllocateSlot(actor->unk30->unk18, actor->unk70[actor->unk6F]);
+    actor->unk78 = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)actor->unk30->unk18, (struct UnkAnimHeader *)actor->unk70[actor->unk6F]);
     actor->unk7C = markModelAnimChannelEntryActive(actor->unk78, 0);
     setModelAnimSlotCycleDuration(actor->unk78, actor->unk84);
     if (actor->unk6F == 0) {
@@ -770,7 +771,6 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
 }
 
 extern char D_mission_overlay_800A6DCC[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void spawnAtAtFootstepDustBurst(f32 *);
 
 void updateAtAtLegArticulation(struct UnkAtAtActor *actor) {
@@ -868,8 +868,6 @@ extern f32 D_mission_overlay_8010A610;
 extern f32 D_mission_overlay_8010A614;
 extern u8 D_mission_overlay_8010A654[];
 extern s32 D_mission_overlay_8010C9E0;
-void *walkMeshdef0List(char *);
-void *lookupHmtMaterialByName(void *, char *, void *);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void parseModelAnimType2Entry(s32);
@@ -878,7 +876,6 @@ void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 void spawnNpcWithRandomRotation(f32 *);
-u16 spawnHeavyMechSubEffect(struct AtAtHeavyMechTmpl *, struct D_80130BB8_type *, char *);
 
 /* Footstep sounds of the walk cycle (the same code as advanceAtStEffectPhaseSound in npc_at_st.c). */
 static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u8 *kinds) {
@@ -949,8 +946,8 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk0C = (u32)ctx->unk30;
         if (health > 0) {
             ctx->unk60 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-            ctx->unk3C = lookupHmtMaterialByName(ctx->unk30, "joint_4", &ctx->unk44);
-            ctx->unk40 = lookupHmtMaterialByName(ctx->unk30, "head", &ctx->unk48);
+            ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
+            ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
             ctx->unk66 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
             if (tmpl->unkA4 != 0) {
                 ctx->unk68 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
@@ -978,8 +975,8 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         } else {
             ctx->unk60 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
             popNpcSlotFromTail(D_main_bss_80139560[10], self);
-            ctx->unk3C = lookupHmtMaterialByName(ctx->unk30, "joint_4", &ctx->unk44);
-            ctx->unk40 = lookupHmtMaterialByName(ctx->unk30, "head", &ctx->unk48);
+            ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
+            ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
             ctx->unkE0 = 0xFFFF;
             ctx->unkE2 = 0xFFFF;
         }
@@ -1032,7 +1029,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             clearPendingChildNpc(ctx->unk38);
             setObjectFlagBit4((void *)self);
         }
-        ctx->unk78 = flattenAnimTreeAndAllocateSlot(ctx->unk30->unk18, ctx->unk70[ctx->unk6F]);
+        ctx->unk78 = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->unk30->unk18, (struct UnkAnimHeader *)ctx->unk70[ctx->unk6F]);
         ctx->unk7C = markModelAnimChannelEntryActive(ctx->unk78, 0);
         ctx->unk84 = 1.0f / (ctx->unk34->unk90 * ctx->unk88);
         if (ctx->unkE6 != 4 && !(ctx->unk34->unk4C & 0x40000000)) {
@@ -1045,7 +1042,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             seekAllModelAnimChannelsInSlotToTime(ctx->unk78, 1.0f);
             spawnNpcWithRandomRotation((void *)&ht);
             ht.unk18 = 0.0f;
-            spawnHeavyMechSubEffect(&ht, self, "joint_4");
+            spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "joint_4");
         }
         return 1;
     }
@@ -1116,7 +1113,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             los = 0; /* before the calls: the target clears it in the delay slot of the seek */
             seekAllModelAnimChannelsInSlotToTime(ctx->unk78, ctx->unk80 * ctx->unk84);
-            func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkA8, ctx->unk34->unkAC, dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkA8, ctx->unk34->unkAC, dt);
             tickAtAtBodyTransform(ctx, dt);
             if (isPendingChildNpcActive(ctx->unk38) == 1) {
                 union AtAtFrame saved;
@@ -1193,7 +1190,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 unregisterAndFreeNpcSlot(ctx->unk62, self);
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->unk78, ctx->unk80 * ctx->unk84);
-            func_mission_overlay_800EFDE0((s32)ctx->unk38, 6, 6, dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, 6, 6, dt);
             tickAtAtBodyTransform(ctx, dt);
             break;
         }
@@ -1369,7 +1366,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     npcAtAtHandleDestruction(ctx, 1);
                     spawnNpcWithRandomRotation((void *)&ht);
                     ht.unk18 = 0.0f;
-                    spawnHeavyMechSubEffect(&ht, self, "joint_4");
+                    spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "joint_4");
                     ctx->unkE6 = 4;
                     ctx->unk30->unk08 &= ~0x40;
                     if (ctx->unkE2 != 0xFFFF) {

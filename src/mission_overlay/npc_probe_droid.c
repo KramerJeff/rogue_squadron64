@@ -154,7 +154,6 @@ void initProbeDroidScatterLaunch(Probe *arg0) {
 }
 
 extern void orthonormalizeFrame(void *);
-extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 extern void rs_free(void *);
 extern u8 D_main_bss_80138058[];
 
@@ -270,7 +269,6 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 
 extern void *rs_malloc(u32, u16);
 
-extern void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
 extern void spawnByteAnimDebrisDefault(void *);
@@ -310,7 +308,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         probe = rs_malloc(0x11C, 0);
         *(Probe **)(arg0 + 4) = probe;
         probe->rec = arg2;
-        probe->mesh = walkMeshdef0List("probe_droid");
+        probe->mesh = (u8 *)walkMeshdef0List("probe_droid");
         *(u8 **)(probe->mesh + 4) = D_mission_overlay_8010A600;
         composeEulerRotationXYZ((f32 (*)[3])probe, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         probe->pos = *(ProbeVec3 *)(arg2 + 0x10);
@@ -425,7 +423,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 }
             }
         common:
-            func_mission_overlay_800EFDE0(probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
             if (validateActorTargetLOS((struct UnkLosActor *)probe->obj)) {
                 applyToObjectSubstructByFlag((u8 *)probe->obj, dt, 0.0f, 0);
             }

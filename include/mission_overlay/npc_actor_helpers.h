@@ -14,7 +14,8 @@ struct UnkScriptOwner;
 u8   returnZero_800F3258(struct UnkScriptOwner *, s32);
 s32  copyPipeDelimitedField(char *, s32, char *);
 s32  copyRandomPipeDelimitedField(char *, char *);
-u8   func_mission_overlay_800EFDE0(s32, s32, s32, f32); /* still asm */
+struct UnkLosActor;
+u8   func_mission_overlay_800EFDE0(struct UnkLosActor *, s32, s32, f32);
 
 typedef struct {
     f32 v[3];

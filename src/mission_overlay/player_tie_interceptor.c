@@ -277,7 +277,6 @@ extern u8 D_mission_overlay_801099BC[];
 extern u32 D_mission_overlay_8010CA1C;
 void computeTieInterceptorTransform(TieState *, f32);
 
-void *walkMeshdef0List(char *);
 
 
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
@@ -300,7 +299,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         state = rs_malloc(0x18, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("tie_inter");
+        p->object = walkMeshdef0List("tie_inter");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

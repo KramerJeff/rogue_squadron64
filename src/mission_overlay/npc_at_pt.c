@@ -27,6 +27,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/mesh_objects.h"
+#include "main/model_animation.h"
 // Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
 // int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
 s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
@@ -352,7 +353,6 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
 
 extern void clearModelAnimChannelEntry(s32);
 extern void releaseModelAnimSlot(s32);
-extern s32 flattenAnimTreeAndAllocateSlot(void *, void *);
 extern s32 markModelAnimChannelEntryActive(s32, s32);
 extern void setModelAnimSlotCycleDuration(s32, f32);
 
@@ -380,7 +380,7 @@ void func_mission_overlay_800EA470(AtPt *arg0) {
         return;
     }
     arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-    arg0->animSlot = flattenAnimTreeAndAllocateSlot(arg0->mesh->meshdef0[0].unknown_meshdef0_pointer1, arg0->anim[arg0->animIdx]);
+    arg0->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)arg0->mesh->meshdef0[0].unknown_meshdef0_pointer1, arg0->anim[arg0->animIdx]);
     arg0->chan = markModelAnimChannelEntryActive(arg0->animSlot, 0);
     setModelAnimSlotCycleDuration(arg0->animSlot, arg0->dur);
     playStateGatedDestroySound(arg0, 10.0f, 1);
@@ -440,8 +440,6 @@ extern f32 D_mission_overlay_8010B160[3];
 extern struct AtPtCamera *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-void *lookupHmtMaterialByName(void *, char *, void *);
 void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *, f32 *);
 void spawnByteAnimDebrisDefault(f32 *);
@@ -528,8 +526,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk0C = (u32)ctx->mesh;
         ctx->slot7A = popNpcSlotFromTail(D_main_bss_80139560[14], self);
         ctx->slot7C = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
-        ctx->gunMat = lookupHmtMaterialByName(ctx->mesh, "rohr_tra", &ctx->gunPart);
-        ctx->barrelMat = lookupHmtMaterialByName(ctx->mesh, "barrel_t", &ctx->barrelPart);
+        ctx->gunMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
+        ctx->barrelMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
         ctx->slot80 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
             ctx->slot82 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
@@ -562,7 +560,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->anim[0] = load_model_animation("reb_stuff/atpt_walk");
         ctx->anim[1] = load_model_animation("reb_stuff/atpt_start");
         ctx->anim[2] = load_model_animation("reb_stuff/atpt_stop");
-        ctx->animSlot = flattenAnimTreeAndAllocateSlot(ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
+        ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
         ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
         ctx->phase = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f);
         ctx->dur = 1.0f / (ctx->tmpl->unk90 * ctx->rate);
@@ -645,7 +643,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkAC, ctx->tmpl->unkB0, dt)) {
+            if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkAC, ctx->tmpl->unkB0, dt)) {
                 ctx->state = 1;
             }
             computeNpcOrientationFromAimVectors(ctx, dt);

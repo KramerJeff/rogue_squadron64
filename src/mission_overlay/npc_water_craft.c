@@ -729,9 +729,7 @@ struct CraftSetMsg {
 
 extern f32 D_mission_overlay_8010AF60[3];
 extern struct CraftPathDef D_mission_overlay_8010AF78[];
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 f32 sinf(f32);
 void spawnSpeedGatedTrailEffect(u16, void *, f32, f32, f32, f32, f32, s32, f32);
 
@@ -820,19 +818,19 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->unk88 = 1.0f;
         for (i = 0; i < 2; i++) {
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk0[i] != NULL) {
-                ctx->unk3C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk0[i],
+                ctx->unk3C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk0[i],
                                                         (s32 *)&ctx->unk54[i]);
             } else {
                 ctx->unk3C[i] = NULL;
             }
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk8[i] != NULL) {
-                ctx->unk44[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk8[i],
+                ctx->unk44[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk8[i],
                                                         (s32 *)&ctx->unk5C[i]);
             } else {
                 ctx->unk44[i] = NULL;
             }
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk10[i] != NULL) {
-                ctx->unk4C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk10[i],
+                ctx->unk4C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk10[i],
                                                         (s32 *)&ctx->unk64[i]);
             } else {
                 ctx->unk4C[i] = NULL;
@@ -921,7 +919,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             tickStructureWithDestructionAndChildren(ctx, dt);
             switch (ctx->unk99) {
             case 0:
-                func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
                 tickCraftSplineOrientationVariant(ctx, dt);
                 transformCraftAnchorsApplySubFx2(ctx, dt);
                 ctx->unkFC -= dt;
@@ -939,7 +937,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
                 break;
             case 1:
-                func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
                 tickCraftSplineOrientationVariant(ctx, dt);
                 transformCraftAnchorsApplySubFx2(ctx, dt);
                 ctx->unkFC -= dt;

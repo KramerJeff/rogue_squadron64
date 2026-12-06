@@ -416,8 +416,6 @@ extern struct CutsceneCamSlot *D_main_bss_80138D1C;
 extern f32 D_mission_overlay_8010B7A4;
 extern f32 D_mission_overlay_8010BC6C;
 extern f32 D_mission_overlay_8010BC70;
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
-f32 sampleTerrainSurfaceAtWorldXz(f32, f32, void *, f32 *);
 /* the callers saw a u16 first parameter (lhu); defined with s16 in main/explosion_effects.c */
 void spawnGatedDistanceEffectPair(u16, void *, f32, f32, f32, f32, f32, s32, f32);
 f32 sinf(f32);
@@ -771,7 +769,6 @@ struct LevelStartItem {
 
 extern struct hmp_context D_main_bss_80136DC0;
 extern f32 D_mission_overlay_8010B7A4;
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
 void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
 void computeAngleToTargetFromTransform(Mat4x3, Vec3f, Vec3f);
@@ -934,7 +931,7 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     triggerPlayerVehicleSpecialSlotEffect();
     destroySceneNpcsAndUnlinkInline(arg0);
     arg0->unk1CC = allocateNpcSlot(NULL);
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (s32)ground);
+    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }
@@ -975,7 +972,7 @@ skip:
     *(f32 *)((u8 *)arg0 + 0xC0) = 0.0f;
 
     scheduleSceneFormatMessageTimedInline(arg0, 12);
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (s32)ground);
+    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }
@@ -1179,7 +1176,7 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
         arg0->currentHealth = 0.0f;
         arg0->unk184 = 20.0f;
         orthonormalizeFrame(arg0->frame.m);
-        wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (s32)ground);
+        wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
         if (ground[1] <= arg0->frame.v.pos[1]) {
             arg0->frame.v.pos[1] = ground[1] - 0.125f;
         }
@@ -1200,7 +1197,7 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
             arg0->unk0CC[7] = 0.0f;
         }
     }
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (s32)ground);
+    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }

@@ -12,7 +12,6 @@
 #include "main/dat_npc_setup.h"
 
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-void *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
 
 typedef struct {
@@ -50,7 +49,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *ar
             s1->f0C = t;
         }
         {
-            u8 *m = walkMeshdef0List(*(char **)(arg2 + 0x5C));
+            u8 *m = (u8 *)walkMeshdef0List(*(char **)(arg2 + 0x5C));
             *(u8 **)s1 = m;
             *(u16 *)(m + 8) |= 0x20;
         }

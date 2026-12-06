@@ -45,7 +45,6 @@ typedef struct {
 extern EffectCueMeta D_main_bss_80138D18[];
 
 extern s32 D_main_bss_80130B58;
-void *lookupHmtMaterialByName(void *, char *, void *);
 
 void playerYwingInit(YwingState *arg0, s32 arg1, s32 arg2) {
     struct inner_player_struct *p = &gPlayers[arg1].inner;
@@ -100,7 +99,7 @@ void playerYwingInit(YwingState *arg0, s32 arg1, s32 arg2) {
     arg0->lockTarget = 0xFFFF;
     arg0->targetAngle = 0.0f;
     arg0->angle = 0.0f;
-    arg0->obj = lookupHmtMaterialByName(p->object, "tpgn_trn", &arg0->node);
+    arg0->obj = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "tpgn_trn", (s32 *)&arg0->node);
 }
 
 extern struct {
@@ -325,7 +324,6 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
 extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_801098DC[];
 
-void *walkMeshdef0List(char *);
 void spawnTexturedExplosionBurst(YwingState *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -347,7 +345,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0x18, 0);
         self->unk04 = (void *)state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("ywing");
+        p->object = walkMeshdef0List("ywing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

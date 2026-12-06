@@ -239,9 +239,7 @@ typedef struct {
 
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A880[];
-void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-s32 lookupHmtMaterialByName(void *, char *, void *);
 void spawnByteAnimDebrisDefault(void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -307,8 +305,8 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             }
             *(u16 *)(n + 0x62) = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
             *(f32 *)(n + 0x5C) = (*(f32 *)(n + 0x50) / 0.075f) * -0.54f;
-            *(s32 *)(n + 0x3C) = lookupHmtMaterialByName(*(void **)(n + 0x30), "toptrns", n + 0x44);
-            *(s32 *)(n + 0x40) = lookupHmtMaterialByName(*(void **)(n + 0x30), "barreltr", n + 0x48);
+            *(s32 *)(n + 0x3C) = lookupHmtMaterialByName(*(void **)(n + 0x30), "toptrns", (s32 *)(n + 0x44));
+            *(s32 *)(n + 0x40) = lookupHmtMaterialByName(*(void **)(n + 0x30), "barreltr", (s32 *)(n + 0x48));
             o = 0x12;
             if (*(s32 *)(arg2 + 0xA0) == 1) {
                 o = 0xE;
@@ -378,7 +376,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         case 1:
             func_mission_overlay_800AA6D0(n, dt, *(u8 **)(n + 0x34) + 0x34);
             dispatchEffectByActorType(*(s32 *)(n + 0x38), dt);
-            if (func_mission_overlay_800EFDE0(*(s32 *)(n + 0x38), *(s32 *)(*(u8 **)(n + 0x34) + 0xA8), *(s32 *)(*(u8 **)(n + 0x34) + 0xAC), dt) != 0) {
+            if (func_mission_overlay_800EFDE0((struct UnkLosActor *)*(s32 *)(n + 0x38), *(s32 *)(*(u8 **)(n + 0x34) + 0xA8), *(s32 *)(*(u8 **)(n + 0x34) + 0xAC), dt) != 0) {
                 n[0xF3] = 1;
             }
             npcTankDroidComputeAimMotion(n, dt);

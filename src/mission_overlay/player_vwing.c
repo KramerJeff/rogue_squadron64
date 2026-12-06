@@ -18,7 +18,6 @@
 #include "main/craft_npc_spawning.h"
 
 extern s32 D_main_bss_80130B58;
-void *lookupHmtMaterialByName(void *, char *, void *);
 void playerVwingInit(s32 *, s32, s32);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", D_mission_overlay_800A5C20);
@@ -80,8 +79,8 @@ void playerVwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.2f;
     p->unk190 = 0;
-    arg0[3] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 1);
-    arg0[4] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 2);
+    arg0[3] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
+    arg0[4] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
     *(u16 *)(arg0 + 8) = 0xFFFF;
 }
 
@@ -352,7 +351,6 @@ done:
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-s32 playSpeechClipOncePerChange(u32, u16);
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
@@ -459,8 +457,6 @@ extern u32 D_mission_overlay_8010CA1C;
 extern s32 D_main_bss_80130B58;
 extern u8 D_mission_overlay_8010996C[];
 
-void *walkMeshdef0List(char *);
-void *lookupHmtMaterialByName(void *, char *, void *);
 void playerVwingInit(s32 *, s32, s32);
 void initVec4TripletFromArgs(void *, f32, f32, f32);
 void mat3x4Multiply(void *, void *, void *);
@@ -487,7 +483,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0x30, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("vwing");
+        p->object = walkMeshdef0List("vwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

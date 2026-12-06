@@ -7,6 +7,7 @@
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "main/matrix_frame_math.h"
+#include "main/image_downscale.h"
 #include "textures.h"
 #include "main/texture_loader.h"
 
@@ -98,7 +99,6 @@ s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
 u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 s32 teardownAssetDma(OSId, void *);
 void decrypt_ns_hmt(u8 *, s32, u32);
-void downscaleImageHalfResBoxFilter(struct texture_entry *);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
 extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
@@ -175,9 +175,9 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                 }
             }
             if (flags & 2) {
-                downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                 if (flags & 4) {
-                    downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                    downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                 }
             }
         }
@@ -1315,7 +1315,7 @@ struct UnkHmtOwner {
     struct UnkHmtMaterial materials[1];
 };
 
-u8 *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
+void *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
     struct UnkHmtMaterialName *e = arg0->unk0->unk28;
     s32 i;
 

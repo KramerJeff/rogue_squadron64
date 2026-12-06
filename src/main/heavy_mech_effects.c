@@ -7,6 +7,8 @@
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
+#include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 
 typedef struct HmNode {
     struct HmNode *next;
@@ -26,10 +28,8 @@ typedef struct {
 } HmMsg;
 
 extern u8 D_main_bss_80138058[];
-HmNode *lookupHmtMaterialByName(void *, s32, void *);
 void zmemcpy(u8 *, u8 *, u32);
 void mat3x4Multiply(f32 *, f32 *, f32 *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
 void orthonormalizeFrame(void *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
@@ -68,7 +68,8 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         void *dst;
 
         k = 0;
-        *(HmNode **)(d + 4) = lookupHmtMaterialByName((void *)getNpcContextByIndex(*(u16 *)arg)->unk0C, *(s32 *)(arg + 4), 0);
+        *(HmNode **)(d + 4) = lookupHmtMaterialByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->unk0C,
+                                                      (u8 *)*(s32 *)(arg + 4), 0);
         *(u16 *)d = findFreeNpcSlotByKey(npc->unk16, *(u16 *)arg);
         node = *(HmNode **)(d + 4);
         nx = node->parent;
@@ -333,7 +334,7 @@ void spawnNpcWithRandomRotation(f32 *arg0) {
 struct UnkHeavyMechTemplate {
     u16 unk0;
     u8 pad2[2];
-    s32 unk4;
+    char *name;
 };
 
 struct UnkHeavyMechSource {
@@ -345,9 +346,9 @@ struct UnkHeavyMechSource {
 
 s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMechSource *arg1, s32 arg2) {
+u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMechSource *arg1, char *arg2) {
     arg0->unk0 = arg1->unk16;
-    arg0->unk4 = arg2;
+    arg0->name = arg2;
     return spawnNpcOfType(heavyMechSubEffectNpcHandler, arg0, 2, arg1->unk19 + 1);
 }
 

@@ -168,6 +168,21 @@ python3 tools/audit/audit.py decls --touching <files of the wave> --fail-on-high
 
 Then log the wave in `docs/HISTORY.md` and move its reusable lessons into the brief or this file.
 
+## A declaration wave
+
+How the high-class mismatches of ISSUES section 6 were fixed (2026-12-06), for the medium and low classes next.
+
+1. The orchestrator writes one prototype per symbol into its owning header (new header if none), retypes a
+   definition only where the triage shows the definition is the weak side, makes every defining file include its own
+   header, and checks those files. No worker runs during this.
+2. `check_all.sh` now lists the callers that break (local copies conflict with the header). Add the files the
+   generated list names that do not break (they do not include the header yet). Split them into disjoint sets of
+   about 11 files; one Sonnet worker per set deletes the local copies, includes the header, casts at the call where
+   a file-local view struct is used, and keeps a copy with an `AUDIT` comment only when removing it changes code.
+   54 files took five workers about seven minutes.
+3. Review the kept copies: some are better fixed in the definition (narrow into a local). Then the gate, and
+   regenerate `docs/code_audit/declaration_mismatches.md` with `audit.py decls --markdown`.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.

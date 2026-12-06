@@ -16,4 +16,6 @@ void destroySceneNpcsAndUnlink(struct inner_player_struct*);
 void decayWeaponCooldownTimer(void*, f32);
 f32  getWeaponChargeLevel(void);
 
+void playSpeechClipOncePerChange(u32, u16);
+
 #endif

@@ -388,11 +388,11 @@ u16 load_full_header_image(char *name) {
     return D_main_bss_80137C70;
 }
 
-void *allocAndSetupModelInstance(s32 arg0) {
+void *allocAndSetupModelInstance(void *model) {
     void *inst = rs_malloc(0x34, 0);
 
     if (inst != NULL) {
-        dispatchOverlaySetupByParentAssetName(arg0, (struct AnimTexState *)inst, 0xFFFF);
+        dispatchOverlaySetupByParentAssetName((s32)model, (struct AnimTexState *)inst, 0xFFFF);
     }
     return inst;
 }

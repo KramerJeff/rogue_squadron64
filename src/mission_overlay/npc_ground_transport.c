@@ -645,9 +645,7 @@ struct NpcSetMsg {
 extern f32 D_mission_overlay_8010A960[];
 extern struct NpcPathDef D_mission_overlay_8010A970[];
 extern f32 D_mission_overlay_8010C0A0;
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 f32 sinf(f32);
 void zmemcpy(u8 *, u8 *, u32);
 
@@ -735,13 +733,13 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
         ctx->unk84 = 1.0f;
         for (i = 0; i < 2; i++) {
             if (D_mission_overlay_8010AA04[ctx->unkCF].unk00[i] != NULL) {
-                ctx->unk3C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk00[i],
+                ctx->unk3C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk00[i],
                                                         (s32 *)&ctx->unk4C[i]);
             } else {
                 ctx->unk3C[i] = NULL;
             }
             if (D_mission_overlay_8010AA04[ctx->unkCF].unk08[i] != NULL) {
-                ctx->unk44[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk08[i],
+                ctx->unk44[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk08[i],
                                                         (s32 *)&ctx->unk54[i]);
             } else {
                 ctx->unk44[i] = NULL;
@@ -834,7 +832,7 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
             dispatchEffectByActorType(ctx->unk38, dt);
             groundTransportBob(ctx, dt);
             func_mission_overlay_800DE4EC(ctx, dt);
-            func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
             tickEnemyCraftWithDestruction(ctx, dt);
             transformCraftDualAnchorsAndApplyMotion(ctx, dt);
             break;

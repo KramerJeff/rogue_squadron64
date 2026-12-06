@@ -127,7 +127,6 @@ extern f32 D_menu_overlay_800CDB14;
 extern void *D_menu_overlay_800CDFA4;
 extern f32 D_menu_overlay_800CE6A4;
 extern u8 bridgeMenuPreviousLevel;
-void setupCameraMatrices(void *);
 void handleCraftSelectInput(void);
 void runScriptedCraftCinematicEvent(f32);
 void spawnOrientedEffectWithEasedSpin(void);
@@ -201,7 +200,6 @@ extern struct ui_element D_menu_overlay_800CDD80;
 extern u32 D_menu_overlay_800CDAD0;
 extern f32 D_menu_overlay_800CDB18;
 char *extractTextBeforeFmtChar(char *);
-struct MeshListObj *walkMeshdef0List(char *);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
 extern struct BridgeSceneEntry D_menu_overlay_800CDCF0[4];
@@ -320,7 +318,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = walkMeshdef0List(extractTextBeforeFmtChar(scene->name));
+        scene->mesh = (struct MeshListObj *)walkMeshdef0List((u8 *)extractTextBeforeFmtChar(scene->name));
         clearVec4QuadStruct((void *) ((u8 *) scene->mesh + 0x28));
         applyFlagsToMeshTreeOrList(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
@@ -411,7 +409,7 @@ s32 tickCraftSelectScreen(void) {
     BRIDGE_LIST_PUSH(gBridgeScenes[0].mesh);
     frameStartReset();
     gBridgeRenderCtx.unk8 = rebuildActiveDisplayObjectList(D_menu_overlay_800CDCDC);
-    setupCameraMatrices(&gBridgeRenderCtx);
+    setupCameraMatrices((struct CameraSetup *)&gBridgeRenderCtx);
     drawFrameProfilerBars();
     submitGfxFrame();
     handleLevelSelectStartConfirm();

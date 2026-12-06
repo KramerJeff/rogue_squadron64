@@ -4,6 +4,7 @@
 #define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr
 #include "main/display_list_builder.h"
 #undef enqueueMeshForDeferredRelease
+#include "main/video_scheduler.h"
 #include "main/texture_loader.h"
 #include "main/render_mode_profiler.h"
 #include "main/debug_text.h"
@@ -4069,7 +4070,6 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
 
 void clearPendingViChanges(void);
 void clearPostSwapPendingFlags(void);
-void initVideoSubsystem(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u8, s32);
 u8 buildAndRegisterDefaultMaterial(s16, s16, s16, s16, s16, s32, s32, struct DisplayListBuffer *, u32, Gfx **, u8 *, s32,
                                    s32, s32, u32, u8, u16, u16);
 void swapBufferWithViMode(void);
@@ -4120,7 +4120,7 @@ s32 advanceVideoFrame(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5
     clearPendingViChanges();
     clearPostSwapPendingFlags();
     initVideoSubsystem(arg0, arg1, arg2, arg3, arg4, (arg14 >> 2) & 1, (arg14 >> 3) & 1, (arg14 >> 4) & 1,
-                       (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, arg5,
+                       (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, (u32 *)arg5,
                        arg15, 1);
     if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
                                         arg12, arg13, arg14, arg15, arg16, arg17)) {
@@ -4138,7 +4138,7 @@ s32 initVideoBootWrapper(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 a
     clearPendingViChanges();
     clearPostSwapPendingFlags();
     initVideoSubsystem(arg0, arg1, arg2, arg3, arg4, (arg14 >> 2) & 1, (arg14 >> 3) & 1, (arg14 >> 4) & 1,
-                       (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, arg5,
+                       (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, (u32 *)arg5,
                        arg15, 0);
     if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
                                          arg12, arg13, arg14, arg15, arg16, arg17)) {

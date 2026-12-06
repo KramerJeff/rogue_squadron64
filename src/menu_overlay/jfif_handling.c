@@ -3,6 +3,7 @@
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "main/string_utils.h"
+#include "menu_overlay/jfif_handling.h"
 
 
 typedef struct JfifHuffTable {

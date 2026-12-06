@@ -59,6 +59,9 @@ struct account_data;
 #include "main/npc_cues_emitters.h"
 #include "main/explosion_effects.h"
 #include "main/song_sequencer.h"
+#include "main/resource_tracking.h"
+#include "main/model_animation.h"
+#include "main/boot_threads.h"
 #include "main/snd_file_parsing.h"
 
 struct cutsceneIdMapEntry {
@@ -677,7 +680,6 @@ extern u8 D_cinematic_overlay_800B0B1D;
 extern u8 *D_cinematic_overlay_800B0B18;
 extern u8 D_main_bss_80136E18[3];
 void linkHudNodeAndComputeScreenPos(struct CinematicRenderCtx *);
-void setupCameraMatrices(struct CinematicRenderCtx *);
 
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     void **p;
@@ -693,7 +695,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         arg0->unk08 = NULL;
         arg0->unk0C = NULL;
         linkHudNodeAndComputeScreenPos(arg0);
-        setupCameraMatrices(arg0);
+        setupCameraMatrices((struct CameraSetup *)arg0);
         D_cinematic_overlay_800B09B0--;
         return;
     }
@@ -712,7 +714,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     arg0->unk08 = NULL;
     arg0->unk0C = rebuildActiveDisplayObjectList(D_cinematic_overlay_800B0B00);
     setFrameLevelStateBytes(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2]);
-    setupCameraMatrices(arg0);
+    setupCameraMatrices((struct CameraSetup *)arg0);
     initRenderStateArrays();
     setRenderStateFlagByteOne(0);
     arg0->unk0C = NULL;
@@ -721,15 +723,15 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     if (D_cinematic_overlay_800B0B1D != 0) {
         arg0->unk00 = *p;
     }
-    setupCameraMatrices(arg0);
+    setupCameraMatrices((struct CameraSetup *)arg0);
     initRenderStateArrays();
     arg0->unk00 = saved;
     arg0->unk08 = rebuildActiveDisplayObjectList(D_cinematic_overlay_800B0AFC);
     linkHudNodeAndComputeScreenPos(arg0);
-    setupCameraMatrices(arg0);
+    setupCameraMatrices((struct CameraSetup *)arg0);
     if (D_cinematic_overlay_800B0B18 != NULL && D_cinematic_overlay_800B0B14 != 0) {
         initRenderStateArrays();
-        setupCameraMatrices(arg0);
+        setupCameraMatrices((struct CameraSetup *)arg0);
         saved24 = arg0->unk24;
         saved28 = arg0->unk28;
         arg0->unk24 = 0.1171875f;
@@ -746,7 +748,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         } while (0);
         arg0->unk00 = &((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk0C;
         do {
-            setupCameraMatrices(arg0);
+            setupCameraMatrices((struct CameraSetup *)arg0);
             setRenderStateFlagByteThree(1);
             setRenderStateFlagByteOne(0);
         } while (0);
@@ -952,9 +954,6 @@ extern struct CutsceneSlotOffset D_800B04AC[];
 extern void *D_cinematic_overlay_800B0B40[32];
 extern s32 D_main_bss_80130B58;
 extern s32 D_main_bss_80130B50;
-u8 *walkMeshdef0List(char *);
-void *allocAndSetupModelInstance(void *);
-s32 flattenAnimTreeAndAllocateSlot(s32, void *);
 s32 markModelAnimChannelEntryActive(s32, s32);
 void setModelAnimSlotCycleDuration(s32, f32);
 void releaseSceneObjectMeshTree(void *);
@@ -1078,7 +1077,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
                 D_cinematic_overlay_800B0B40[assetIdx] = load_asset_with_malloc_flags(gCutsceneAssetPaths[assetIdx].anim, 0x10);
                 model_animation_offset_convert(D_cinematic_overlay_800B0B40[assetIdx]);
             }
-            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot(((struct CutsceneHobView *)gCutsceneEntries[i].unk050)->unk18,
+            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)((struct CutsceneHobView *)gCutsceneEntries[i].unk050)->unk18,
                                                                 D_cinematic_overlay_800B0B40[assetIdx]);
             gCutsceneEntries[i].unk05C = markModelAnimChannelEntryActive(ENTRY_U32(i, 0x58), 0);
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
@@ -1103,7 +1102,6 @@ struct CutsceneSceneNode {
 extern void *D_cinematic_overlay_800B09C4;
 void seekAllModelAnimChannelsInSlotToTime(u32, f32);
 void parseModelAnimType2Entry(u32);
-void updateAnimatedTextureStreaming(void *, void *, f32);
 
 #define ENTRY_NODE(i) ((struct CutsceneSceneNode *)&gCutsceneEntries[i].unk004)
 #define HOB_NODE(i) ((struct CutsceneSceneNode *)((u8 *)gCutsceneEntries[i].unk050 + 0xC))
@@ -1249,7 +1247,7 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
                 parseModelAnimType2Entry(ENTRY_U32(i, 0x58));
             }
             if (gCutsceneEntries[i].unk003 & 1) {
-                updateAnimatedTextureStreaming(gCutsceneEntries[i].unk060, D_cinematic_overlay_800B1A08, 6.0f);
+                updateAnimatedTextureStreaming(gCutsceneEntries[i].unk060, (f32 *)D_cinematic_overlay_800B1A08, 6.0f);
             }
             if (gCutsceneEntries[i].unk054 == NULL && *(dat = &gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
                 walkDatTreeAndScaleLeafByFloat(dat, gCutsceneEntries[i].unk050, arg3);
@@ -1685,7 +1683,6 @@ extern u16 D_cinematic_overlay_800B09B4;
 extern u16 D_cinematic_overlay_800B09B6;
 extern u16 D_cinematic_overlay_800B09B8;
 extern struct CinematicVideoMode D_800B072C[][20];
-void runVideoFrameTick(struct game_config_0x10 *, struct game_config_0x2C *, struct game_config_0x1C *);
 s32 findManifestEntryByName(char *);
 void clearSceneBssRegion(u8);
 void allocAllInitialNpcSlots(void);
@@ -1931,7 +1928,6 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/cutscene_player", D_cinematic
 
 extern char D_cinematic_overlay_800A54A8[];
 extern char D_cinematic_overlay_800A54B4[];
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 void composeInterpolatedNodeMatricesAlt(u8 *, u8 *, s32, s32, f32);
 
 void applyCutsceneSlotMaterialOverrides(void) {
@@ -3608,13 +3604,14 @@ void destroyAllNpcsInSlotChain(s32 arg0) {
 extern u8 *D_cinematic_overlay_800B0B18;
 extern char D_cinematic_overlay_800A5578[];
 extern char D_cinematic_overlay_800A5594[];
-u8 *walkMeshdef0List(char *);
 
 void maybeLoadYwingCutscene(u8 arg0, u8 arg1) {
+    u8 *m;
     D_cinematic_overlay_800B0B18 = 0;
     if (((arg0 == 4) && (arg1 == 1)) || ((arg0 == 7) && (arg1 == 0))) {
         load_hmt_and_hob(D_cinematic_overlay_800A5578, NULL, 1, 0x10000);
-        D_cinematic_overlay_800B0B18 = walkMeshdef0List(D_cinematic_overlay_800A5594);
+        m = (u8 *)walkMeshdef0List(D_cinematic_overlay_800A5594);
+        D_cinematic_overlay_800B0B18 = m;
     }
 }
 

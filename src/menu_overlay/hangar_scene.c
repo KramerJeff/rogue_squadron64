@@ -28,6 +28,12 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "main/display_list_builder.h"
 #include "main/animation_phase_pools.h"
+/* AUDIT: kept local load_hmt_and_hob (u32 third parameter, the header says s16); hide the header copy */
+#define load_hmt_and_hob load_hmt_and_hob_hdr
+#include "main/mesh_objects.h"
+#undef load_hmt_and_hob
+#include "main/resource_tracking.h"
+#include "main/song_sequencer.h"
 
 // Interim Data externs
 extern u8 hangarActiveSecondaryWeaponString;
@@ -137,6 +143,8 @@ struct HangarDrawList {
 // Hangar model draw list (its type is opaque to gracefulMenuShutdown)
 extern struct HangarModelLink *D_menu_overlay_800CD670;
 #define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&D_menu_overlay_800CD670)
+#define HANGAR_HMT(owner, name) \
+    ((struct HangarMaterial *)lookupHmtMaterialByName((struct UnkHmtOwner *)(owner), (u8 *)(name), NULL))
 
 void loadCutsceneAssetsByIndex(u16 index) {
 
@@ -249,8 +257,6 @@ struct ShadowHob;
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color);
 void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
 void updateHangarBayScene(u8);
-u8 *walkMeshdef0List(char *);
-void *allocAndSetupModelInstance(void *);
 extern Vec3f D_menu_overlay_800CC52C[8];
 extern enum PlayerCraft dDefaultCraftForLevel[];
 extern u32 D_main_bss_8013889C;
@@ -505,10 +511,10 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
         } else if (c == '1') {
             base = i;
         }
-        gHangarBayDescriptorArrayPtr[i].model = (struct HangarModel *)walkMeshdef0List(
+        gHangarBayDescriptorArrayPtr[i].model = (struct HangarModel *)walkMeshdef0List((u8 *)(
             ((i != D_menu_overlay_800CDA56) || hangarNabooStarfighterAvailable)
                 ? hangarExtractName((char *)gHangarBayDescriptorArrayPtr[i].unk0)
-                : "xwing");
+                : "xwing"));
         gHangarBayDescriptorArrayPtr[i].model->unk4 = D_menu_overlay_800CC3E0;
         item = (struct HangarDatItem *)(gHangarBayDescriptorArrayPtr[i].unk8 = getDatItemByName(hangarDatFilePointer, (i == D_menu_overlay_800CDA54)
                                                           ? "planet"
@@ -675,7 +681,6 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
 
 s32 pollControllerInputs(void);
 void setNewAndPreviousButtonsPressed(void);
-void setupCameraMatrices(void *);
 void hangarUpdateSecWeaponIfChanged(u8, u8, f32);
 void updateHangarBayScene(u8);
 void composeNpcOrientationMatrix(void);
@@ -725,7 +730,7 @@ s32 runHangarSelectionFrame(u8 arg0) {
             loadCutsceneAssetsByIndex(i);
         }
     }
-    setupCameraMatrices(&HANGAR_DRAW_LIST);
+    setupCameraMatrices((struct CameraSetup *)&HANGAR_DRAW_LIST);
     initRenderStateArrays();
     HANGAR_DRAW_LIST.head = NULL;
     HANGAR_DRAW_LIST.unk8 = rebuildActiveDisplayObjectList(D_menu_overlay_800CD668);
@@ -735,7 +740,7 @@ s32 runHangarSelectionFrame(u8 arg0) {
             loadCutsceneAssetsByIndex(i);
         }
     }
-    setupCameraMatrices(&HANGAR_DRAW_LIST);
+    setupCameraMatrices((struct CameraSetup *)&HANGAR_DRAW_LIST);
     drawFrameProfilerBars();
     submitGfxFrame();
     if ((getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x4000) && !isPlayerShipActive()) {
@@ -854,9 +859,7 @@ struct HangarMaterial {
     struct HangarMaterialLink *unk10;
 };
 void evalCubicSplineAtTime(struct HangarCamRoute *, f32, f32 *);
-struct HangarMaterial *lookupHmtMaterialByName(void *, char *, s32 *);
 void releaseSceneObjectMeshTree(void *);
-void playSongIfMusyXActive(struct HangarSongCmd *, s32 *);
 void queueAudioVoiceCmd(u8, u16, s32, u8);
 s32 beginSceneRenderFrame(s32);
 s32 requestViFeatureChange(s32);
@@ -1100,7 +1103,7 @@ void updateHangarBayScene(u8 level) {
                     }
                     D_menu_overlay_800CC46C.unk0 = D_menu_overlay_800CD96C;
                     D_menu_overlay_800CC46C.unk10 = findAudioChannelById(4);
-                    playSongIfMusyXActive(&D_menu_overlay_800CC46C, &D_menu_overlay_800CD970);
+                    playSongIfMusyXActive((struct SongCmd *)&D_menu_overlay_800CC46C, &D_menu_overlay_800CD970);
                     if (D_main_bss_80130B60 >= 0x6F) {
                         stopVoiceByHandleLocked(D_menu_overlay_800CD974);
                     }
@@ -1417,9 +1420,9 @@ void updateHangarBayScene(u8 level) {
                 releaseSceneObjectMeshTree(HBAY(gHangarCurrentBayCraft).model);
                 D_menu_overlay_800CD600 = gHangarCurrentBayCraft;
             } else {
-                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a", NULL)->unk10->unk8,
+                applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a")->unk10->unk8,
                                            0x20000000, 0x10000000);
-                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b", NULL)->unk10->unk8,
+                applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b")->unk10->unk8,
                                            0x20000000, 0x10000000);
                 releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
             }
@@ -1432,9 +1435,9 @@ void updateHangarBayScene(u8 level) {
                 releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CD600).model);
                 D_menu_overlay_800CD600 = 0;
             } else {
-                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a", NULL)->unk10->unk8,
+                applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a")->unk10->unk8,
                                            0x10000000, 0x20000000);
-                applyFlagsToMeshTreeOrList(NULL, lookupHmtMaterialByName(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b", NULL)->unk10->unk8,
+                applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b")->unk10->unk8,
                                            0x10000000, 0x20000000);
                 releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
                 D_menu_overlay_800CD600 = 0;
@@ -1448,7 +1451,6 @@ void updateHangarBayScene(u8 level) {
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
 s32 mostlyMusyxFlagGatedHelper(void *);
 f32 sinf(f32);
-void updateAnimatedTextureStreaming(s32, void *, f32);
 extern f32 D_menu_overlay_800CC3E8;
 extern f32 D_menu_overlay_800CD70C;
 extern u16 D_menu_overlay_800CDA48;
@@ -1529,7 +1531,7 @@ void hangarTickCameraOrbit(void) {
         addVec3At0x24((void *)BAY(i).model->unk28, BAY(i).pos.v[0], BAY(i).pos.v[1], BAY(i).pos.v[2]);
         if (BAY(i).flags.h & 1) {
             if (BAY(i).flags.h & 0x200) {
-                updateAnimatedTextureStreaming(BAY(i).unk20C, D_menu_overlay_800CC3EC,
+                updateAnimatedTextureStreaming((struct AnimTexState *)BAY(i).unk20C, D_menu_overlay_800CC3EC,
                                                (i == gHangarCurrentBayCraft) ? D_menu_overlay_800CD70C : 3.0f);
             }
             if (BAY(i).unk230 != 0) {

@@ -996,6 +996,12 @@ Loop shapes:
 
 ## Types, addressing and expressions
 
+- **A narrow parameter in a prototype changes the caller**: the caller sign- or zero-extends the argument (`li a3,-1`
+  stays `li`, but `0x8000` becomes `li -0x8000`, and a `u16` local gets an `andi`). When the target caller passes a
+  value unextended, the prototype it saw had an `int` there. If the definition only uses the value narrowed, make
+  its parameter `s32` and narrow into a local (`u16 excl = arg3;`): that kept
+  `findNpcInScaledBoxRegionExcludingPair` matching. It did not work for `initVideoBootWrapper` (DIFF 22), whose
+  stack arguments are read directly.
 - A `u8` local assigned once gets an in-place `andi 0xFF`; reusing one `u8` variable for several reads makes it a
   longer-lived pseudo and changes registers.
 - **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field

@@ -59,7 +59,6 @@ struct SnowSpeederState {
 
 
 extern u8 D_main_8009EBBC;
-void *lookupHmtMaterialByName(void *, char *, s32 *);
 
 void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     struct SnowSpeederState *st = argv;
@@ -135,10 +134,10 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     st->unk04 = 0.0f;
     st->unk08 = 0.0f;
     /* the third argument receives the node pointer (the callee declares it s32 *) */
-    st->unk0C = lookupHmtMaterialByName(p->object, "botrns_l", (s32 *)&st->unk1C);
-    st->unk10 = lookupHmtMaterialByName(p->object, "botrns_r", (s32 *)&st->unk20);
-    st->unk14 = lookupHmtMaterialByName(p->object, "uptrns_l", (s32 *)&st->unk24);
-    st->unk18 = lookupHmtMaterialByName(p->object, "uptrns_r", (s32 *)&st->unk28);
+    st->unk0C = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "botrns_l", (s32 *)&st->unk1C);
+    st->unk10 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "botrns_r", (s32 *)&st->unk20);
+    st->unk14 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "uptrns_l", (s32 *)&st->unk24);
+    st->unk18 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "uptrns_r", (s32 *)&st->unk28);
     p->unk194 = 4;
     resetEffectSequenceState();
     st->unk2F = 0xFF;
@@ -424,7 +423,6 @@ struct EffectSlotEvent {
 extern f32 D_mission_overlay_801096B0;
 extern char D_mission_overlay_800A536C[];
 u16 findNearestNpcWithinRange(f32, f32 *, void *, s32 *);
-void playSpeechClipOncePerChange(u32, u16);
 void beginCameraViewTransition(void *, void *, u8 *);
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updateCinematicCameraStateMachine(void *, void *, f32);
@@ -568,7 +566,6 @@ L_CFC:
 struct UnkVehicleSlotState;
 extern struct UnkVehicleSlotState *D_mission_overlay_8010B6D0;
 extern u8 D_mission_overlay_8010964C[];
-void *walkMeshdef0List(char *);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
 s32 attachedMeshOverlayNpcHandler();
@@ -622,7 +619,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         self->unk04 = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
         D_mission_overlay_8010B6D0 = (struct UnkVehicleSlotState *)state;
-        p->object = (struct object_entry *)walkMeshdef0List("snowspeeder");
+        p->object = walkMeshdef0List("snowspeeder");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

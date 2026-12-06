@@ -13,6 +13,7 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/model_projection_helpers.h"
 #include "menu_overlay/format_text_elements.h"
+#include "menu_overlay/jfif_handling.h"
 
 /*
 BSS, for when matching it is possible
@@ -81,7 +82,6 @@ struct FormatMsgReply {
 }; // size 0x18
 
 int sprintf(char *, const char *, ...);
-void buildDebrisMeshFromCells(void *, void *);
 void freeJfifDecodeState(void *);
 extern char D_menu_overlay_800A5C40[];
 
@@ -458,9 +458,9 @@ void tickFormatMessageWorker(OSId *arg0) {
             for (j = 0; j < 1; j++) {
                 sprintf(glyphs.mat.material_name + 2, D_menu_overlay_800A5C40, glyphs.unk10);
                 sprintf(glyphs.tex.texture_name_offset + 2, D_menu_overlay_800A5C40, glyphs.unk10);
-                buildDebrisMeshFromCells(glyphs.unk6C, glyphs.tex.pixel_offsets[0]);
+                buildDebrisMeshFromCells((struct JfifState *)glyphs.unk6C, (u8 *)glyphs.tex.pixel_offsets[0]);
                 if (ctx->unk1C & 6) {
-                    buildDebrisMeshFromCells(glyphs.unk70, glyphs.tex.pixel_offsets[1]);
+                    buildDebrisMeshFromCells((struct JfifState *)glyphs.unk70, (u8 *)glyphs.tex.pixel_offsets[1]);
                 }
                 entry = (u16 *)(glyphs.unk10 * 2 + (s32)ctx->unk14);
                 *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&glyphs.mat, &glyphs.tex, 0U)
@@ -609,9 +609,9 @@ void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkForma
     for (i = 0; i < arg2; i++) {
         sprintf(arg1->mat.material_name + 2, D_menu_overlay_800A5C40, arg1->unk10);
         sprintf(arg1->tex.texture_name_offset + 2, D_menu_overlay_800A5C40, arg1->unk10);
-        buildDebrisMeshFromCells(arg1->unk6C, arg1->tex.pixel_offsets[0]);
+        buildDebrisMeshFromCells((struct JfifState *)arg1->unk6C, (u8 *)arg1->tex.pixel_offsets[0]);
         if (arg0->unk1C & 6) {
-            buildDebrisMeshFromCells(arg1->unk70, arg1->tex.pixel_offsets[1]);
+            buildDebrisMeshFromCells((struct JfifState *)arg1->unk70, (u8 *)arg1->tex.pixel_offsets[1]);
         }
         entry = (u16 *)(arg1->unk10 * 2 + (s32)arg0->unk14);
         *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&arg1->mat, &arg1->tex, 0U)

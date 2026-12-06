@@ -53,6 +53,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Last-four pass](#last-four-pass-2026-12-06) (2026-12-06)
 - [Second code audit, roadmap phase 4](#second-code-audit-roadmap-phase-4-2026-12-06) (2026-12-06)
 - [Documentation consolidated](#documentation-consolidated-2026-12-06) (2026-12-06)
+- [Declaration wave: high-class functions](#declaration-wave-high-class-functions-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 
 ## Port pass from the build-check fork (2026-11-28)
@@ -1060,7 +1061,17 @@ worker briefs into `matching/WORKER_BRIEF.md`; the two hand-offs and `DRAIN_TODO
 progress table re-measured (3 of 2,216 functions in assembly). Dropped as stale: November queues, counts and
 reservation lists, finished-pass costs, the port-pass candidate CSV.
 
-## File renames (2026-12-06)
+## Declaration wave: high-class functions (2026-12-06)
+
+Branch `claude/code-audit-2`, roadmap step 1 (ISSUES section 6). The orchestrator put one prototype per function in
+its owning header for the 27 high-class symbols (three new headers) and retyped six definitions; five Sonnet workers
+then removed the local copies from 54 files, with casts where a file uses its own view struct. Two kept copies were
+revisited: `findNpcInScaledBoxRegionExcludingPair` was fixed in the definition (an `s32` parameter narrowed into a
+local), so `guided_effect_npcs.c` includes the header again; `initVideoBootWrapper` stays a kept copy in
+`boot_threads.c` (DIFF 22 either way). High class 27 to 1; globals high 21 to 20 as a side effect. Details and the
+other exceptions are in ISSUES section 6. Lessons: the brief ("Types, addressing and expressions", narrow
+parameters) and the hand-off ("A declaration wave").
+
 
 Branch `claude/rename-source-files`, merged as PR #15. The C files that were named by ROM offset now have
 descriptive names. The proposal was written on 2026-12-01 and re-checked against the code on 2026-12-06, when all but

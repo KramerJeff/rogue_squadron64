@@ -2,6 +2,7 @@
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
+#include "main/image_downscale.h"
 
 void sampleRgbBoxFilter2x2AtSubpixel(u16 *arg0, u8 *arg1, s32 arg2, f32 arg3, f32 arg4) {
     s32 y0 = (s32)(arg4 + 0.0f) * arg2;
@@ -31,7 +32,7 @@ void sampleRgbBoxFilter2x2AtSubpixel(u16 *arg0, u8 *arg1, s32 arg2, f32 arg3, f3
 }
 
 
-typedef struct {
+typedef struct HalfImg {
     s8 *data;
     u8 pad4[0x24];
     u16 w;

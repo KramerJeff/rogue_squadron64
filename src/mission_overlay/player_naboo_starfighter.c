@@ -26,7 +26,6 @@ extern s32 D_main_bss_80130B58;
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 extern f32 D_mission_overlay_8010BEA8[4][0x10];
 s32 countTrailingZeros16(u16);
-void *lookupHmtMaterialByName(void *, char *, void *);
 
 void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     s32 *arg0 = argv;
@@ -81,8 +80,8 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
     ((u8 *)arg0)[4] = 0;
     *(u16 *)((u8 *)arg0 + 6) = 0xFFFF;
-    arg0[7] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 5);
-    arg0[8] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 6);
+    arg0[7] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 5);
+    arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 6);
 }
 
 extern struct {
@@ -286,7 +285,6 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
 extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109AAC[];
 
-void *walkMeshdef0List(char *);
 
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -308,7 +306,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         state = rs_malloc(0x24, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("koelsch");
+        p->object = walkMeshdef0List("koelsch");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

@@ -5,6 +5,8 @@
 #include "main/bss_801128E0.h"
 #include "game_config.h"
 #include "main/boot_threads.h"
+#include "main/main_heap.h"
+#include "main/service_workers.h"
 #include "main/controller_si_polling.h"
 #include "main/overlay_dma_flags.h"
 #include "main/asset_dma_manifest.h"
@@ -40,13 +42,9 @@ extern u8 D_80100400[];
 extern struct game_config *D_main_bss_8010FCB0;
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
-extern void initMainHeap(u32, struct FramebufferPartition *, u8 *, s32);
-extern void coalesceFreeHeapBlocks(u32, struct FramebufferPartition *, u8 *, s32);
-extern u8 initServiceRegistry(void);
 extern void setViModeType(void);
-extern OSId registerServiceWorker(u16, s32, u8, void (*)(s32 *));
-extern void startServiceWorker(OSId);
-extern void initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
+/* AUDIT: kept, header declares narrower s16/u16/u8 args: removing it gives DIFF 22 in thread3_video_handle */
+extern s32 initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
 extern u8 advanceVideoFrame(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
 extern s32 reapplyDisplayMode(s32, u8, u8, u8, u16, s32);
 extern void musyxNoopStub(void);
@@ -282,8 +280,8 @@ void thread3_video_handle(void *arg0) {
         base = NULL;
         heapTop = spill;
     }
-    initMainHeap(n, base, mainBssEnd(), heapTop);
-    if (!initServiceRegistry()) {
+    initMainHeap(n, (struct D_main_bss_8010FF08_type *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
+    if (!(u8)initServiceRegistry()) {
         while (1) {}
     }
     if (!initDmaSlots(0, returnZeroStub)) {
@@ -321,9 +319,12 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
         depth = 0x20;
     }
     if (partitionFramebufferMemory(&D_main_bss_8010D208, &spill, width, height, depth, ((fb->unk18 >> 9) ^ 1) & 1)) {
-        coalesceFreeHeapBlocks(1, &D_main_bss_8010D208, (u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE, D_main_bss_801163D8[3]);
+        coalesceFreeHeapBlocks(1, (struct D_main_bss_8010FF08_type *)&D_main_bss_8010D208,
+                               (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)D_main_bss_801163D8[3]);
     } else {
-        coalesceFreeHeapBlocks(0, NULL, (u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE, spill);
+        coalesceFreeHeapBlocks(0, NULL, (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)spill);
     }
     if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
                           D_main_bss_801163D8[4], (fb->unk04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],

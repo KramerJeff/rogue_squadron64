@@ -150,7 +150,6 @@ void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f
     }
 }
 
-void *walkMeshdef0List(char *);
 struct UnkMat4x3Copy {
     f32 m[4][3];
 };

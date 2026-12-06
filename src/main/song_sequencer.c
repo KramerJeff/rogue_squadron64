@@ -1154,10 +1154,10 @@ void processSongByHandle(struct SongCmd *cmd, s32 *out, s32 arg2) {
 }
 
 
-void playSongIfMusyXActive(s32 arg0, s32 arg1) {
+void playSongIfMusyXActive(struct SongCmd *cmd, s32 *out) {
     if (gMusyXActiveFlag != 0) {
         factor5MutexAcquire();
-        processSongByHandle((struct SongCmd *) arg0, (s32 *) arg1, 0);
+        processSongByHandle(cmd, out, 0);
         factor5MutexRelease();
     }
 }

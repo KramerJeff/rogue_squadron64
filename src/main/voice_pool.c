@@ -3,6 +3,8 @@
 
 #include "main/voice_pool.h"
 #include "main/display_list_builder.h"
+#include "main/streamed_voices_3d_audio.h"
+#include "main/voice_decode.h"
 
 /*
  * The per-voice control block at offset 0x1200 of the voice stream (see struct UnkSpeechVoiceStream). unk0 is the
@@ -283,7 +285,6 @@ extern u32 D_main_bss_8015466C;
 extern u32 D_main_bss_80154678;
 extern u32 D_main_bss_80154680;
 void stopStreamedVoice(s32);
-s32 startStreamedSampleVoice(u8, s32, s32, u32, u8, u8, u8, u8, s32 (*)(s32, s32, s32, s32, s32), s32);
 
 void serviceVoicePoolFrame(void) {
     s32 i;
@@ -310,11 +311,11 @@ void serviceVoicePoolFrame(void) {
                     D_main_bss_80154620[i].unk0 = 2;
                     D_main_bss_80154640[i].v = progress;
                     advanceVoiceStateToPlaying((u8 *)v);
-                    v->unk120C = startStreamedSampleVoice(D_main_bss_80154624[i].v, D_main_bss_80154630[i].v,
+                    v->unk120C = startStreamedSampleVoice(D_main_bss_80154624[i].v, (u16 *)D_main_bss_80154630[i].v,
                                                           D_main_bss_80154634[i].v, D_main_80153420[i].unk1208,
                                                           D_main_bss_80154621[i].v, D_main_bss_80154622[i].v,
                                                           D_main_bss_80154623[i].v, D_main_bss_80154639[i].v,
-                                                          accumulateVoiceSampleOffset, i);
+                                                          (u8 (*)(u16 *, u32, u16 *, u32, s32))accumulateVoiceSampleOffset, i);
                     if (v->unk120C == -1) {
                         stopVoice((u8 *)v);
                         D_main_bss_80154620[i].unk0 = 0;
@@ -553,7 +554,6 @@ struct UnkVoiceStreamSvc {
     u8 unk11DE;
 };
 
-void decodeAndFillVoiceBlock(struct UnkVoiceStreamSvc *, u8 *);
 
 void serviceStreamingVoice(u8 *arg0) {
     struct UnkVoiceStreamSvc *v = (struct UnkVoiceStreamSvc *)arg0;
@@ -608,7 +608,7 @@ fill:
         if (budget <= 0) {
             break;
         }
-        decodeAndFillVoiceBlock(v, v->unk198 + ((v->unk11D8 % v->unk19C) >> 2) * 8);
+        decodeAndFillVoiceBlock((struct VoiceDecodeState *)v, v->unk198 + ((v->unk11D8 % v->unk19C) >> 2) * 8);
         count = v->unk11A0 - 1;
         v->unk11A0 = count;
         v->unk11CC = (v->unk11C8 >> 3) & ~3;

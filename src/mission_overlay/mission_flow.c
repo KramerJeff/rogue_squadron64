@@ -265,7 +265,6 @@ struct meshdef1;
 void extractOrthonormalFrameFromStruct(void *, void *);
 void linkHudNodeAndComputeScreenPos(void *);
 s32 pollControllerInputs(void);
-void setupCameraMatrices(void *);
 void tickVoiceSubtitleDisplay(f32);
 void updateMultiNodeAudioListeners(void);
 f32 getDemoRecordedTimestep(f32);
@@ -461,7 +460,7 @@ void func_mission_overlay_800FA6A4(void) {
                     cam->unk8 = NULL;
                     cam->unk14 = 0;
                     cam->unk10 = 0;
-                    setupCameraMatrices(&cam->unk8);
+                    setupCameraMatrices((struct CameraSetup *)&cam->unk8);
                 }
             }
             D_mission_overlay_8010C9E8--;
@@ -629,7 +628,6 @@ extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
 extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
 extern u8 D_main_bss_80130B41;
-void initEffectObjectFromLevelData(s32, s32);
 u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
 void setSubtitleOverlayScreenPos(s16, s16);
@@ -650,7 +648,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
         D_mission_overlay_8010CA1C |= 8;
         lookupActivePlayerCraftGridCell();
     }
-    initEffectObjectFromLevelData(0, D_main_8009EC10);
+    initEffectObjectFromLevelData(0, (char *)D_main_8009EC10);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.3176471f);
     view->unk20 = 49.330357f;

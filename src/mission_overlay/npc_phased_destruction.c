@@ -222,7 +222,6 @@ typedef struct {
     u8 pad11[7];
     u8 b18;
 } PhasedScriptMessage;
-void *walkMeshdef0List(s32);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
@@ -249,7 +248,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
     case 1:
         o->item = arg;
         it = arg;
-        o->mesh = walkMeshdef0List(it->meshName);
+        o->mesh = walkMeshdef0List((u8 *)it->meshName);
         o->phase = it->phase;
         o->pos.x = it->pos[0];
         o->pos.y = it->pos[1];

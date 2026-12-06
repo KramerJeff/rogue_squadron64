@@ -22,4 +22,7 @@ s32  setMusyX3DProperties(struct Unk3DListener *, f32 *, f32 *, f32 *, f32 *, u8
 s32  register3DAudioListenerNode(struct Unk3DListener *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);
 s32  unlinkMusyXListNode(struct Unk3DListener *);
 
+s32  startStreamedSampleVoice(u8 key, u16 *buf, u32 len, u32 rate, u8, u8, u8, u8,
+                              u8 (*fn)(u16 *, u32, u16 *, u32, s32), s32);
+
 #endif

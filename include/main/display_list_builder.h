@@ -92,4 +92,8 @@ s32  setViewStateBytesAndFadeScale(s32, s32, s32, f32, f32);
 s32  setViewStateTripletBytes(s32, s32, s32);
 void setRenderViewScaleFloat(f32);
 
+s32 initVideoBootWrapper(s16, s16, s16, s16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
+struct CameraSetup;
+s32 setupCameraMatrices(struct CameraSetup *);
+
 #endif

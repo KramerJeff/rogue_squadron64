@@ -8,8 +8,8 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
+#include "main/mesh_objects.h"
 
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 struct D_80130BB0_type *gNpcSlotList;
 u16 gNpcSlotListTail;
@@ -575,7 +575,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
                     return 1;
                 case 1:
                     sp120 = buf->attachIndex;
-                    computeNamedAttachPointTransform((void *)buf->attachModel, 0, 0, &sp120, buf, 0, 0);
+                    computeNamedAttachPointTransform((void *)buf->attachModel, 0, 0, &sp120, (f32 *)buf, 0, 0);
                     if (buf->flags & 1) {
                         buf->mtx[0][0] = buf->mtx[0][0] + buf->mtx[1][0] * buf->offset[0];
                         buf->mtx[0][1] = buf->mtx[0][1] + buf->mtx[1][1] * buf->offset[1];

@@ -25,7 +25,6 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
 
-void *lookupHmtMaterialByName(s32, char *, s32 *);
 extern s32 D_main_bss_80137CE4;
 extern f32 D_mission_overlay_8010A910[];
 s32 npcWingmanState0(void *);
@@ -56,8 +55,8 @@ void npcWingmanResetState(void *arg0) {
             *(f32 *)(npc + 0xE8) = 1.0f;
         }
         *(s32 *)(npc + 0xEC) = 0;
-        *(void **)(npc + 0x98) = lookupHmtMaterialByName(*(s32 *)(npc + 0x30), "wngrot_a", NULL);
-        *(void **)(npc + 0x9C) = lookupHmtMaterialByName(*(s32 *)(npc + 0x30), "wngrot_b", NULL);
+        *(void **)(npc + 0x98) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_a", NULL);
+        *(void **)(npc + 0x9C) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_b", NULL);
         npc[0xF0] = 0;
     }
 }
@@ -563,7 +562,6 @@ void npcWingmanSpawnBurstEffects(void *argv) {
 
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 void orthonormalizeFrame(Mat4x3);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 extern u8 D_main_bss_80138058[];
 
@@ -738,7 +736,6 @@ typedef struct {
     s16 kind;
 } WmSpawn;
 
-void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 struct D_80130BB8_type;
 extern u16 D_main_bss_80139584;
@@ -786,7 +783,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             name = "t16";
             break;
         }
-        s0->mesh = walkMeshdef0List(name);
+        s0->mesh = (u8 **)walkMeshdef0List(name);
         s0->rec = arg2;
         s0->x = *(f32 *)(arg2 + 0x10);
         s0->y = *(f32 *)(arg2 + 0x14);
@@ -907,7 +904,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 npcWingmanUpdateEngineAudio((u8 *)s0, dt);
             }
             mat34CrossRowsAndCopyPos((u8 *)s0->mesh + 0x28, s0, s0->scale);
-            func_mission_overlay_800EFDE0(s0->obj, *(s32 *)(s0->rec + 0xB8), *(s32 *)(s0->rec + 0xBC), dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)s0->obj, *(s32 *)(s0->rec + 0xB8), *(s32 *)(s0->rec + 0xBC), dt);
             if (validateActorTargetLOS((struct UnkLosActor *)s0->obj) == 1) {
                 applyToObjectSubstructByFlag((u8 *)s0->obj, dt, 0.0f, 0);
             }
@@ -1529,24 +1526,24 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         switch (*(u16 *)rec) {
         case 0x13:
             kind = 2;
-            s1->mesh = walkMeshdef0List("tie_bomber");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_bomber");
             break;
         case 0x12:
             kind = 1;
-            s1->mesh = walkMeshdef0List("tie_inter");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_inter");
             break;
         case 0x29:
             kind = 3;
-            s1->mesh = walkMeshdef0List("tie_d");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_d");
             break;
         case 0x43:
             kind = 4;
-            s1->mesh = walkMeshdef0List("v_tcc_hi");
+            s1->mesh = (u8 *)walkMeshdef0List("v_tcc_hi");
             break;
         case 0xC:
         default:
             kind = 0;
-            s1->mesh = walkMeshdef0List("tie_fighter");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_fighter");
             break;
         }
         *(u8 **)(s1->mesh + 4) = D_mission_overlay_8010A930;
@@ -1679,7 +1676,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             s1->state = 1;
         case 1:
             dispatchEffectByActorType(s1->obj, dt);
-            func_mission_overlay_800EFDE0(s1->obj, *(s32 *)(s1->def + 0xBC), 6, dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)s1->obj, *(s32 *)(s1->def + 0xBC), 6, dt);
             npcTieVariantTickAttachmentEffect((u8 *)s1, dt);
             break;
         case 2:

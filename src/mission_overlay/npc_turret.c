@@ -128,7 +128,6 @@ s32 spawnNpcDestructionEffect();
 s32 playNpcAmbientEffect();
 s32 spawnNpcImpactEffectVariant();
 s32 playNpcStateChangeEffect();
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 void initNpcActorFromSpawnMessage(NiActor *arg0) {
     struct NiObj *o = arg0->obj;
@@ -600,7 +599,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 void spawnByteAnimDebrisDefault(f32 *);
 s32 mostlyMusyxFlagGatedHelper(void *);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 
 static inline void turretBoneBegin(Mat4x3 m, struct meshdef0 *bone) {
     clearVec4QuadStruct(m);
@@ -733,9 +731,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 n1 = "barrel_t";
                 n2 = "barrels";
             }
-            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n0, (s32 *)&ctx->bone[0]);
-            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n1, (s32 *)&ctx->bone[1]);
-            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n2, (s32 *)&ctx->bone[2]);
+            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
+            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
+            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
             ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 6 : 8], self);
             if (tmpl->unk90 != 0) {
                 ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
@@ -768,7 +766,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->timer -= dt;
         switch (ctx->state) {
         case 0:
-            func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
             ctx->state = 1;
             break;
         case 1:
@@ -791,7 +789,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 break;
             }
             if (D_main_bss_801399F8[k] == 1) {
-                func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unk94, 6, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
                 ctx->state = 1;
                 updateNpcOrientationFromMotion(ctx, dt);
                 if (TURRET_AIM_HAS_LOS(ctx) != 0) {

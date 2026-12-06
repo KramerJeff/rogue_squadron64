@@ -30,7 +30,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", D_mission_overla
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", D_mission_overlay_800A59A0);
 
 extern s32 D_main_bss_80130B58;
-void *lookupHmtMaterialByName(void *, char *, void *);
 
 void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     struct inner_player_struct *p = &gPlayers[arg1].inner;
@@ -98,12 +97,12 @@ void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk160[2] = 0.4f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = o;
-    arg0[3] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 1);
-    arg0[4] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 2);
-    arg0[7] = (s32)lookupHmtMaterialByName(p->object, "rot_b", arg0 + 5);
-    arg0[8] = (s32)lookupHmtMaterialByName(p->object, "rot_a", arg0 + 6);
-    arg0[11] = (s32)lookupHmtMaterialByName(p->object, "l_gn_trn", arg0 + 9);
-    arg0[12] = (s32)lookupHmtMaterialByName(p->object, "r_gn_trn", arg0 + 10);
+    arg0[3] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
+    arg0[4] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
+    arg0[7] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rot_b", arg0 + 5);
+    arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rot_a", arg0 + 6);
+    arg0[11] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "l_gn_trn", arg0 + 9);
+    arg0[12] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "r_gn_trn", arg0 + 10);
     *(u16 *)(arg0 + 13) = 0xFFFF;
     arg0[14] = 0;
     arg0[15] = 0;
@@ -509,7 +508,6 @@ smooth:
 extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_8010986C[];
 
-void *walkMeshdef0List(char *);
 void playerAwingInit(s32 *, s32, s32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
 s32 attached3DSoundEmitterNpcHandler();
@@ -531,7 +529,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0x4C, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("awing");
+        p->object = walkMeshdef0List("awing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

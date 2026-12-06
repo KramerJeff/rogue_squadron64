@@ -12,6 +12,7 @@
 #include "main/craft_npc_spawning.h"
 #include "main/npc_spawn_groups.h"
 #include "main/mesh_objects.h"
+#include "main/heavy_mech_effects.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/debris_npcs.h"
 #include "main/texture_loader.h"
@@ -66,7 +67,6 @@ struct UnkCameraObject {
 extern struct UnkCameraObject *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 struct UnkSprayParticleSlot {
     u8 pad00[0xC];
@@ -97,7 +97,6 @@ extern struct UnkSprayParticleSlot D_main_bss_8013A920;
 extern u8 D_main_bss_8013A944;
 
 char *strcpy(char *, const char *);
-struct UnkMeshRoot *walkMeshdef0List(char *);
 void *load_asset(char *);
 void full_header_image_offset_convert(struct texture_entry *, u32);
 void rs_free(void *);
@@ -136,7 +135,7 @@ void initWaterSprayParticles(void) {
     D_main_bss_8013A8F0.unk10 = 1.5f;
     D_main_bss_8013A920.unk10 = 0.5f;
     load_hmt_and_hob((char *)D_main_8003CEF0, 0, 0, 0);
-    mesh = walkMeshdef0List((char *)D_main_8003CF04);
+    mesh = (struct UnkMeshRoot *)walkMeshdef0List((char *)D_main_8003CF04);
     texId = findTextureByName((char *)D_main_8003CF10);
     releaseTextureLutEntry(texId);
     img = load_asset((char *)D_main_8003CF20);
@@ -2284,9 +2283,7 @@ struct PgDebrisMsg {
     struct PgVec3 pos;
 };
 
-u8 *lookupHmtMaterialByName(void *, char *, void *);
 void spawnNpcWithRandomRotation(f32 *);
-u16 spawnHeavyMechSubEffect(struct PgHeavyTmpl *, struct D_80130BB8_type *, char *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
 extern u8 D_main_bss_80130BA0;
@@ -2361,13 +2358,13 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame[0][0], ctx->frame[0][1], ctx->frame[0][2]);
             self->unk08 = (void *)ctx;
             self->unk0C = (u32)ctx->mesh;
-            ctx->node[0] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "base", &ctx->joint[0]);
-            ctx->node[1] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "maintrns", &ctx->joint[1]);
-            ctx->node[2] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "top_top", &ctx->joint[2]);
+            ctx->node[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "base", (s32 *)&ctx->joint[0]);
+            ctx->node[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "maintrns", (s32 *)&ctx->joint[1]);
+            ctx->node[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "top_top", (s32 *)&ctx->joint[2]);
             strcpy(name, "cb_trns1");
             for (i = 0; i < 8; i++) {
                 ctx->coilNode[i] =
-                    (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, name, &ctx->coilJoint[i]);
+                    (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, name, (s32 *)&ctx->coilJoint[i]);
                 name[7]++;
             }
             strcpy(name, "cb1");
@@ -2423,7 +2420,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         spawnNpcWithRandomRotation((f32 *)&ht);
                         ht.unk18 = 0.0f;
                         sprintf(text, "cb_trns%d", i + 1);
-                        spawnHeavyMechSubEffect(&ht, self, text);
+                        spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, text);
                         destroyNpcSlotByIndex(ctx->coilSlot[i]);
                         ctx->coilSlot[i] = 0xFFFF;
                     }
@@ -2600,7 +2597,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             ctx->coilSlot[idx] = 0xFFFF;
                             spawnNpcWithRandomRotation((f32 *)&ht);
                             ht.unk18 = 0.0f;
-                            spawnHeavyMechSubEffect(&ht, self, name);
+                            spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, name);
                             if (++ctx->coilsDown == 8) {
                                 ctx->state = alive;
                                 spawnNpcWithRandomRotation((f32 *)&ht);
@@ -2613,14 +2610,14 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 ht.unk14 = 2.4f;
                                 ht.unk2C = 5.0f;
                                 ht.unk18 = 2.5f;
-                                ctx->fx[0] = spawnHeavyMechSubEffect(&ht, self, "maintrns");
+                                ctx->fx[0] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "maintrns");
                                 ht.unk08[2] = 0.9f;
                                 ht.unk14 = 1.3f;
                                 ht.unk08[0] = 0.2f;
                                 ht.unk08[1] = 0.2f;
                                 ht.unk2C = 45.0f;
                                 ht.unk18 = 3.4f;
-                                ctx->fx[1] = spawnHeavyMechSubEffect(&ht, self, "base");
+                                ctx->fx[1] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "base");
                                 if (D_main_bss_80130B39 == 0) {
                                     unregisterAndFreeNpcSlot(ctx->slot146, self);
                                     unregisterAndFreeNpcSlot(ctx->slot148, self);

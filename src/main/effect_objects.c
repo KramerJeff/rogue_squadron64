@@ -10,6 +10,7 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/effect_objects.h"
+#include "main/terrain_sampling.h"
 #include "mission_overlay/vector_angle_helpers.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/level_config.h"
@@ -154,12 +155,10 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *, f32);
 void updateEffectObjectOrientationQuat(struct UnkSceneNode *, struct UnkEffectObject *, f32);
 struct UnkEffectPieceDef;
 void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *, s32, void *, f32, s32);
-void setupCameraMatrices(void *);
 void getConfigFloatPair(f32 *, f32 *);
 f32 sinf(f32);
 f32 cosf(f32);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 extern u8 D_main_bss_80138058[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -2513,16 +2512,16 @@ void refreshEffectObjectCamerasAndState(void) {
         s10 = node->unk10;
         s14 = node->unk14;
         node->unk10 = node->unk14 = 0;
-        setupCameraMatrices(camp);
+        setupCameraMatrices((struct CameraSetup *)camp);
         initRenderStateArrays();
         setRenderStateFlagByteOne(0);
         node->unk08 = node->unk68;
         node->unk10 = node->unk14 = 0;
-        setupCameraMatrices(camp);
+        setupCameraMatrices((struct CameraSetup *)camp);
         initRenderStateArrays();
         setRenderStateFlagByteOne(0);
         node->unk08 = cam;
-        setupCameraMatrices(camp);
+        setupCameraMatrices((struct CameraSetup *)camp);
         node->unk08 = node->unk6C;
         if (node->unk08 != 0) {
             initRenderStateArrays();
@@ -2533,7 +2532,7 @@ void refreshEffectObjectCamerasAndState(void) {
             setRenderStateFlagByteThree(0);
             setRenderStateFlagByteTwo(1);
             setActiveRenderListPtr(NULL);
-            setupCameraMatrices(camp);
+            setupCameraMatrices((struct CameraSetup *)camp);
             setRenderStateFlagByteThree(1);
             setRenderStateFlagByteOne(0);
             node->unk2C = a;
@@ -2545,7 +2544,7 @@ void refreshEffectObjectCamerasAndState(void) {
         node->unk08 = node->unk70;
         save = node->unk34;
         clearVec4QuadStruct((void *)&node->unk34);
-        setupCameraMatrices(&node->unk08);
+        setupCameraMatrices((struct CameraSetup *)&node->unk08);
         node->unk34 = save;
     }
 }

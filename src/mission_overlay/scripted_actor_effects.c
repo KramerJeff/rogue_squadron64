@@ -4,6 +4,8 @@
 #include "level_objectives.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/math_vec_trig.h"
+#include "main/npc_cues_emitters.h"
+#include "main/terrain_sampling.h"
 #include "main/random_numbers.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/dat_file_loading.h"
@@ -208,7 +210,6 @@ struct UnkNpcFrame {
 
 void vec3Cross(Vec3f, Vec3f, Vec3f);
 void orthonormalizeFrame(Mat4x3);
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 extern u8 D_main_bss_80138058[];
 
 struct UnkVec4f {
@@ -741,7 +742,6 @@ struct UnkType1LevelDat {
 extern struct UnkType1LevelDat *D_main_bss_801375D8;
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
-f32 sampleTerrainSurfaceAtWorldXz(f32, f32, void *, f32 *);
 f32 sinf(f32);
 
 s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
@@ -2791,7 +2791,6 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg
     }
 }
 
-u16 findNpcInScaledBoxRegionExcludingPair(void *, u16, f32, u16, u16, s32);
 extern u16 D_main_bss_8013957C;
 
 u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {

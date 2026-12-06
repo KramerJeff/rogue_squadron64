@@ -6,4 +6,8 @@
 
 void initWaterSprayEffectAndSfx(void);
 
+struct UnkHeavyMechTemplate;
+struct UnkHeavyMechSource;
+u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *, struct UnkHeavyMechSource *, char *name);
+
 #endif

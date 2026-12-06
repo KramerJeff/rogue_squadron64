@@ -255,7 +255,6 @@ extern u8 D_main_bss_8013973A;
 extern s32 D_main_bss_80139740;
 extern f32 D_main_bss_80139B58[3];
 extern u8 D_main_bss_80138058[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void *rs_malloc(u32, u16);
 f32 cosf(f32);
 void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
@@ -1183,7 +1182,8 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     return best;
 }
 
-u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, u16 arg3, u16 arg4, void *arg5) {
+u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, s32 arg3, u16 arg4, void *arg5) {
+    u16 excl = arg3; /* callers pass the excluded index as an int */
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 box[3];
     u16 idx;
@@ -1194,7 +1194,7 @@ u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, u16 arg
     box[2] = arg0[11] * arg2;
     idx = findActiveNpcInSlotChain(arg4, &iter);
     while (idx != 0xFFFF) {
-        if (idx != arg1 && (arg3 == 0xFFFF || arg3 != idx)) {
+        if (idx != arg1 && (excl == 0xFFFF || excl != idx)) {
             obj = getNpcContextByIndex(idx)->unk0C;
             if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, arg5)) {
                 return idx;

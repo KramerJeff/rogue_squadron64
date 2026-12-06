@@ -30,4 +30,7 @@ void waitForPostSwapAck(void);
 void clearPostSwapPendingFlags(void);
 void dpInterruptHandlerThread(void);
 
+void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8, u8, u8, u8, u8, u8, u8, u8 is32bit,
+                        u32 *fbs, u8 minRetraces, u8 noThreads);
+
 #endif

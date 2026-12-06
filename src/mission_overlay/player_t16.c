@@ -218,7 +218,6 @@ extern u8 D_mission_overlay_80109A40[];
 extern T16Cell D_main_bss_80138D18[];
 extern u32 D_mission_overlay_8010CA1C;
 
-void *walkMeshdef0List(char *);
 
 void computeT16Transform(T16State *, f32);
 void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
@@ -241,7 +240,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         state = rs_malloc(8, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("t16");
+        p->object = walkMeshdef0List("t16");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;

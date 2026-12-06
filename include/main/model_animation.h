@@ -5,4 +5,8 @@
 
 s32  resetModelAnimSlotTable(void);
 
+struct UnkAnimHandleNode;
+struct UnkAnimHeader;
+u32  flattenAnimTreeAndAllocateSlot(struct UnkAnimHandleNode *, struct UnkAnimHeader *);
+
 #endif

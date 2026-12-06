@@ -4,6 +4,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
+#include "main/terrain_sampling.h"
 #include "main/npc_slots.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/mesh_objects.h"
@@ -1050,7 +1051,6 @@ void buildDebrisTransformStack(struct AttachActor *actor, f32 dt) {
 extern u8 D_main_bss_80138058[];
 void vec3Cross(f32 *, f32 *, f32 *);
 void orthonormalizeFrame(void *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1095,7 +1095,6 @@ s32 slerpFrameTowardTargetAxis(struct AttachActor *frame, f32 dt) {
     return 0;
 }
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 /* Swaps a destroyed car's mesh for its wreck. An inline defined here: its strings sit before
    tickWalkerCraftWithLimbsAndDestruction's literals in .rodata. */
@@ -1242,7 +1241,6 @@ extern f32 D_mission_overlay_8010AB00[];
 extern struct CraftPathDef D_mission_overlay_8010AB14[];
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 void zmemcpy(u8 *, u8 *, u32);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 f32 sinf(f32);
 
 /* The engine (kind 0) or the rebel engine (kind 3) checks the cars behind it, last first: the dead ones are told
@@ -1356,21 +1354,21 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         for (i = 0; i < 3; i++) {
             if (D_mission_overlay_8010AC90[ctx->unkB2].unk0[i] != NULL) {
                 ctx->unk3C[i] = (struct meshdef0_inner *)lookupHmtMaterialByName(
-                    ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk0[i],
+                    (struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk0[i],
                     (s32 *)&ctx->unk60[i]);
             } else {
                 ctx->unk3C[i] = NULL;
             }
             if (D_mission_overlay_8010AC90[ctx->unkB2].unkC[i] != NULL) {
                 ctx->unk48[i] = (struct meshdef0_inner *)lookupHmtMaterialByName(
-                    ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unkC[i],
+                    (struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unkC[i],
                     (s32 *)&ctx->unk6C[i]);
             } else {
                 ctx->unk48[i] = NULL;
             }
             if (D_mission_overlay_8010AC90[ctx->unkB2].unk18[i] != NULL) {
                 ctx->unk54[i] = (struct meshdef0_inner *)lookupHmtMaterialByName(
-                    ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk18[i],
+                    (struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AC90[ctx->unkB2].unk18[i],
                     (s32 *)&ctx->unk78[i]);
             } else {
                 ctx->unk54[i] = NULL;
@@ -1460,7 +1458,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 trainCarCheckDeadCars(ctx);
             case 1:
                 if (ctx->unkB1 == 0) {
-                    func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->u.gun.unkC8, ctx->unk34->u.gun.unkCC, dt);
+                    func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->u.gun.unkC8, ctx->unk34->u.gun.unkCC, dt);
                     tickCraftSplineOrientationDual(ctx, dt);
                     transformCraftAnchorsAndApplySubFx(ctx, dt);
                 }

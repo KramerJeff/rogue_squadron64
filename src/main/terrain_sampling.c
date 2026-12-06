@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "main/terrain_sampling.h"
 
 typedef struct {
     u16 *grid;

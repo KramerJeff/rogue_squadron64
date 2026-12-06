@@ -159,9 +159,7 @@ struct DebrisVisArg {
 };
 
 extern u8 D_main_bss_80138058[];
-void *walkMeshdef0List(char *);
 void mat34CrossRowsAndCopyPos(Mat4x3, void *, f32);
-f32 wrapAngleToCyclicRange(f32, f32, void *, struct DebrisGroundInfo *);
 void orthonormalizeFrame(void *);
 
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
@@ -219,7 +217,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->unk50 = 0.8f;
                 s->unk54 *= 0.5f;
             } else {
-                s->mesh = walkMeshdef0List("debris1");
+                s->mesh = (struct DebrisMesh *)walkMeshdef0List("debris1");
             }
             popNpcSlotFromTail(D_main_bss_80139560[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
@@ -241,7 +239,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
             }
             s->unk44 += dt;
-            if (wrapAngleToCyclicRange(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, &ground) < s->pos.v[1]) {
+            if (wrapAngleToCyclicRange(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
                 if (isTerrainCellBlockedAtWorldXz(s->pos.v[0], s->pos.v[2], 0) == 1) {
                     triggerObjectDestructionEffects(s, &s->fwd, 0xFFFF, 0);
                     s->unk54 = 0.0f;
@@ -530,7 +528,6 @@ struct MeDrawMsg {
 extern struct MeCamera *D_main_bss_80138D1C;
 extern s32 D_main_bss_8013A894;
 
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -662,7 +659,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                     }
                     if (data->attachId >= 0) {
                         computeNamedAttachPointTransform(meAttachOwner(data), 0, data->attachIdx, &data->attachId,
-                                                         mtx.m, 0, 0);
+                                                         (f32 *)mtx.m, 0, 0);
                         vec3Cross(side, mtx.m[1], mtx.m[2]);
                         pos = mtx.row[0];
                     } else {
@@ -994,7 +991,6 @@ struct UnkDatAttachOwner {
 
 extern void *D_main_bss_8013A8A0;
 extern f32 D_main_800A0BD0[];
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner *arg1, struct UnkDatCamera *arg2) {
     Mat4x3 local;
@@ -1018,10 +1014,10 @@ void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner 
     } else if ((arg1->unk08 & 0x20) && D_main_bss_8013A898 != 0) {
         node->unk06 = D_main_bss_8013A89C[--D_main_bss_8013A898];
         mtx = (f32 *)((u8 *)D_main_bss_8013A8A0 + node->unk06 * 0x30);
-        computeNamedAttachPointTransform(arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     } else {
         mtx = local[0];
-        computeNamedAttachPointTransform(arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     }
     diff[0] = mtx[0] - arg2->pos[0];
     diff[1] = mtx[1] - arg2->pos[1];
@@ -1167,7 +1163,6 @@ extern struct UnkSfxMeshFlag D_main_800A0C1C[];
 extern void *D_main_bss_8013A8A0;
 extern s32 gCurrentLevel;
 extern s32 D_main_bss_8013A894;
-void *walkMeshdef0List(char *);
 
 
 void loadSfxAsset(void) {
@@ -1231,7 +1226,7 @@ void loadSfxAsset(void) {
     D_main_bss_8013A894 = 0;
     for (i = 0; D_main_800A0C1C[i].name != NULL; i++) {
         if (isHobObjectLoaded(D_main_800A0C1C[i].name)) {
-            m = walkMeshdef0List(D_main_800A0C1C[i].name);
+            m = (struct UnkSfxMesh **)walkMeshdef0List(D_main_800A0C1C[i].name);
             (*m)->unk10->unk18 |= D_main_800A0C1C[i].flags;
             releaseMeshAsset(m);
         }
@@ -1502,7 +1497,7 @@ u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
         if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
-            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((void *)ctx->unk0C, arg3, arg4, &tmpl.unk08, mtx, 0, 0) != 0) {
+            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)ctx->unk0C, (u8 *)arg3, arg4, &tmpl.unk08, (f32 *)mtx, 0, 0) != 0) {
                 tmpl.unk04 = arg4;
                 tmpl.unk00 = arg0;
                 tmpl.unk18 = arg6;

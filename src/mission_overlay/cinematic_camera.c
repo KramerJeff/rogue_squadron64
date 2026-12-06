@@ -4,6 +4,7 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "mission_overlay/cinematic_camera.h"
 
 // Interim BSS externs
@@ -26,7 +27,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cinematic_camera", D_mission_ov
 
 extern f32 D_mission_overlay_80109670[3];
 extern u8 D_main_bss_80138058[];
-extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 typedef struct { f32 x, y, z; } CamV3;
 

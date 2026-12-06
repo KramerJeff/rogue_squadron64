@@ -40,4 +40,7 @@ void  shutdownSongAssetLoadWorker(void);
 void  initSongAssetLoadWorker(u8);
 void  tickSongAssetLoadWorker(OSId*);
 
+void runMenuShipSelectScreen(s32 unused);  /* callers pass 0 */
+void runMenuModelViewerScreen(s32 unused); /* callers pass 0 */
+
 #endif

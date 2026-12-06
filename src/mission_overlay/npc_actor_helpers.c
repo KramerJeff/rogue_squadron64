@@ -2,6 +2,7 @@
 #include "mission_stats.h"
 
 #include "main/math_vec_trig.h"
+#include "main/terrain_sampling.h"
 /* The header takes the object as s32 (its callers pass it that way); the definition below uses its real type. */
 #define func_mission_overlay_800EFDE0 func_mission_overlay_800EFDE0_hdr
 #include "mission_overlay/npc_actor_helpers.h"
@@ -947,7 +948,6 @@ struct UnkRayHit {
 
 struct UnkNpcGroupEnt { u8 grp; u8 kind; };
 extern struct UnkNpcGroupEnt D_mission_overlay_8010B340[];
-void sampleTerrainSurfaceAtWorldXz(f32, f32, void *, struct UnkRayHit *);
 f32 projectPointOntoObjectSphereHit(void *, f32 *, f32 *);
 
 f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist,
@@ -973,7 +973,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
         ray[1] = hit.pos[1] - origin[1];
         ray[2] = hit.pos[2] - origin[2];
         *outIdx = 0xFFFF;
-        sampleTerrainSurfaceAtWorldXz(hit.pos[0], hit.pos[2], D_main_bss_80138058, &hit);
+        sampleTerrainSurfaceAtWorldXz(hit.pos[0], hit.pos[2], D_main_bss_80138058, (f32 *)&hit);
         *outNormal = hit.normal;
         *outFlags |= 1;
         if (outDist != NULL) {
