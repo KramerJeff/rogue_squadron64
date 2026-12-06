@@ -145,3 +145,9 @@ tools/compilers/gcc281sn/cc1n64.exe -quiet -O2 -G0 -mips3 -mhard-float -dscl x.c
   `lookupHmtMaterialByName` is declared `(void *, char *, s32 *)` (definition: `struct UnkHmtOwner *, u8 *, s32 *`). The
   owning headers main/192E0.h and main/matrix_frame_math.h cannot be included because this file's older local prototypes of
   `transformVec3ByMat34` / `mat34CrossRowsAndCopyPos` (taking `CraftMat *` / `void *`) conflict with them.
+
+## Vec3f cleanup, 2026-12-06
+
+`SplVec3` is now `struct { Vec3f v; }`; its uses became `.v` / `.v[0..2]`, including `D_mission_overlay_8010AF6C` and
+`SPL_POS`. The `(f32 *)actor` argument of `computeAnchorRelativePositionByDistanceRatio` is now `actor->frame.m[0]`.
+Region warnings 14 -> 0. The file stays `OBJECT MATCH`.

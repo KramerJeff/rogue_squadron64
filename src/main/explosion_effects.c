@@ -1823,9 +1823,7 @@ struct UnkWakeState {
     Vec3f unk6C;
     struct D_main_bss_801394E8_type *mesh0;
     struct D_main_bss_801394E8_type *mesh1;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
+    Vec3f unk80;
     f32 unk8C;
     f32 unk90;
     f32 unk94;
@@ -1894,9 +1892,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             applyRgbaTintToMeshVertices(s->mesh0, &s->color);
             applyRgbaTintToMeshVertices(s->mesh1, &s->color);
             s->unk9C = s->mesh0->object_entry->afloat_list[2];
-            s->unk80 = 0.2f;
-            s->unk84 = 0.2f;
-            s->unk88 = args->unk14 * 0.2f;
+            s->unk80[0] = 0.2f;
+            s->unk80[1] = 0.2f;
+            s->unk80[2] = args->unk14 * 0.2f;
             s->unk8C = 0.2f;
             s->unk90 = 0.2f;
             s->unk94 = args->unk14 * 0.4f;
@@ -1915,9 +1913,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->color.a = 255.0f - s->unkA4 * 255.0f;
                 applyRgbaTintToMeshVertices(s->mesh0, &s->color);
                 applyRgbaTintToMeshVertices(s->mesh1, &s->color);
-                s->unk80 += s->unk8C * dt * s->unkA0;
-                s->unk84 += s->unk90 * dt * s->unkA0;
-                s->unk88 += s->unk94 * dt * s->unkA0;
+                s->unk80[0] += s->unk8C * dt * s->unkA0;
+                s->unk80[1] += s->unk90 * dt * s->unkA0;
+                s->unk80[2] += s->unk94 * dt * s->unkA0;
                 s->m0[0][1] += dt * 0.2f;
                 s->m1[0][1] += dt * 0.2f;
             } else {
@@ -1926,9 +1924,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             break;
         case 4:
-            mat34CrossRowsAndCopyPosPtr(s->mesh0->meshdef0[0].mtx, s->m0, &s->unk80);
+            mat34CrossRowsAndCopyPosPtr(s->mesh0->meshdef0[0].mtx, s->m0, s->unk80);
             addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0, s->unk9C);
-            mat34CrossRowsAndCopyPosPtr(s->mesh1->meshdef0[0].mtx, s->m1, &s->unk80);
+            mat34CrossRowsAndCopyPosPtr(s->mesh1->meshdef0[0].mtx, s->m1, s->unk80);
             addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1, s->unk9C);
             break;
     }

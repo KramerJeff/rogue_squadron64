@@ -59,3 +59,7 @@ offset comment disagree; the offset is right).
 
 `rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18` added; `spawnTexturedExplosionBurst` switched on and
 matches. File: 6 matched in C, 1 still asm, `OBJECT MATCH`.
+
+## Vec3f cleanup, 2026-12-06
+
+Replaced the `YwingVec` locals sp78/sp88/sp98 with `Vec3f`. OBJECT MATCH.

@@ -1452,7 +1452,7 @@ void npcTieVariantHandleDestruction(u8 *s, u16 a, u16 b, s32 c) {
 }
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } TvVec;
 
 typedef struct {
@@ -1691,9 +1691,9 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 for (i = 0; i < n3; i++) {
                     f32 a, b;
                     composeRandomRotationMatrix(&sp28, sp38, s1->radius * 0.5f, 0x5A, 0, 0);
-                    sp28.v.x += s1->x;
-                    sp28.v.y += s1->y;
-                    sp28.v.z += s1->z;
+                    sp28.v.v[0] += s1->x;
+                    sp28.v.v[1] += s1->y;
+                    sp28.v.v[2] += s1->z;
                     scaleVec3ByRandomRange(sp38, 3.0f, 4.0f);
                     a = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
                     b = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 160.0f) + 0.5f;
@@ -1762,15 +1762,15 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         if (*(u16 *)arg2 != 0xFFFF) {
             u8 *p = getNpcContextField8(*(u16 *)arg2);
             f32 len;
-            sp28.v.x = s1->x - *(f32 *)(p + 0);
-            sp28.v.y = s1->y - *(f32 *)(p + 4);
-            sp28.v.z = s1->z - *(f32 *)(p + 8);
-            len = vec3Length(&sp28.v.x);
+            sp28.v.v[0] = s1->x - *(f32 *)(p + 0);
+            sp28.v.v[1] = s1->y - *(f32 *)(p + 4);
+            sp28.v.v[2] = s1->z - *(f32 *)(p + 8);
+            len = vec3Length(sp28.v.v);
             if (len > 0.0f) {
-                sp28.v.x = sp28.v.x / len * 0.5f;
-                sp28.v.y = sp28.v.y / len * 0.5f;
-                sp28.v.z = sp28.v.z / len * 0.5f;
-                syncType1ActorFrameToAnchorIfZeroGate(s1->obj, &sp28.v.x);
+                sp28.v.v[0] = sp28.v.v[0] / len * 0.5f;
+                sp28.v.v[1] = sp28.v.v[1] / len * 0.5f;
+                sp28.v.v[2] = sp28.v.v[2] / len * 0.5f;
+                syncType1ActorFrameToAnchorIfZeroGate(s1->obj, sp28.v.v);
             }
         }
         return 1;

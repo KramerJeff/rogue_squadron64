@@ -333,7 +333,7 @@ void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
 }
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } EffectV3;
 
 typedef struct {
@@ -362,17 +362,17 @@ static inline void turnEffectTowardTarget(struct SnowSpeederState *st, f32 *pos)
     f32 quat[4];
     f32 ang;
 
-    dir.x = st->unk110[0] - pos[0];
-    dir.y = st->unk110[1] - pos[1];
-    dir.z = st->unk110[2] - pos[2];
-    normalize_vector(&dir.x);
-    ang = constMinusSinfApprox(vec3Dot(pos + 3, &dir.x)) * 57.295776f;
-    vec3Cross(&axis.x, pos + 3, &dir.x);
-    quatFromAxisAngleSafe(quat, &axis.x, ang * 0.6f);
+    dir.v[0] = st->unk110[0] - pos[0];
+    dir.v[1] = st->unk110[1] - pos[1];
+    dir.v[2] = st->unk110[2] - pos[2];
+    normalize_vector(dir.v);
+    ang = constMinusSinfApprox(vec3Dot(pos + 3, dir.v)) * 57.295776f;
+    vec3Cross(axis.v, pos + 3, dir.v);
+    quatFromAxisAngleSafe(quat, axis.v, ang * 0.6f);
     dir = *(EffectV3 *)(pos + 3);
-    rotateVec3ByQuat(quat, &dir.x, pos + 3);
+    rotateVec3ByQuat(quat, dir.v, pos + 3);
     dir = *(EffectV3 *)(pos + 6);
-    rotateVec3ByQuat(quat, &dir.x, pos + 6);
+    rotateVec3ByQuat(quat, dir.v, pos + 6);
 }
 
 void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct *arg1, f32 unused) {
@@ -383,9 +383,9 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
     f32 *pv;
 
     if (D_main_bss_80138D18[arg1->unk0B8].unk4->unk4 == 3) {
-        lookupHmtTextureByName((void *)arg1->object, "ab", 0, &sp28.r0.x, (void *)&sp58, 0);
+        lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
         accumulateVectorInObjectFrame(&sp28, D_mission_overlay_80109654, arg1);
-        pv = &sp28.r0.x;
+        pv = sp28.r0.v;
         if (arg0->unk10C != 0xFFFF) {
             turnEffectTowardTarget(arg0, pv);
         }
@@ -398,15 +398,15 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
         }
         dispatchCueByCategory(0, arg1->unk0B6, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     } else {
-        lookupHmtTextureByName((void *)arg1->object, "ab", 0, &sp28.r0.x, (void *)&sp58, 0);
-        dispatchCueByCategory(0, arg1->unk0B6, &sp28.r0.x, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
+        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
         sp88 = sp28.r0;
-        lookupHmtTextureByName((void *)arg1->object, "ab", 1, &sp28.r0.x, (void *)&sp58, 1);
-        dispatchCueByCategory(0, arg1->unk0B6, &sp28.r0.x, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        lookupHmtTextureByName((void *)arg1->object, "ab", 1, sp28.r0.v, (void *)&sp58, 1);
+        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     }
-    sp88.x = (sp28.r0.x + sp88.x) * 0.5f;
-    sp88.y = (sp28.r0.y + sp88.y) * 0.5f;
-    sp88.z = (sp28.r0.z + sp88.z) * 0.5f;
+    sp88.v[0] = (sp28.r0.v[0] + sp88.v[0]) * 0.5f;
+    sp88.v[1] = (sp28.r0.v[1] + sp88.v[1]) * 0.5f;
+    sp88.v[2] = (sp28.r0.v[2] + sp88.v[2]) * 0.5f;
     play3DSoundEvent(0, (void *)&sp88, (void *)arg1->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
 }
 

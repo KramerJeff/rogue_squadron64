@@ -87,7 +87,7 @@ struct SkyWalker {
     struct vertex hverts[30][4];      /* 0xB14 */
     u8 *bodyMesh[2];                  /* 0xED4 */
     s32 bodyCount;                    /* 0xEDC */
-    struct Struct3f bodyOffset[2];    /* 0xEE0 */
+    Vec3f bodyOffset[2]; /* 0xEE0 */
     f32 bodyScale[2];                 /* 0xEF8 */
     u8 *particles;                    /* 0xF00 */
     struct Struct3f lightDir;         /* 0xF04 */
@@ -953,7 +953,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             }
             load_hmt_and_hob(name, 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = walkMeshdef0List("jade_moon");
-            orientSkyBody(v, &walker->bodyOffset[0].x, D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
             walker->bodyScale[0] = 2.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x470000, 0);
             walker->bodyCount = 1;
@@ -962,11 +962,11 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 0x10:
             load_hmt_and_hob("gnrc_stuff/tat_sun", 0, 0, 0);
             walker->bodyMesh[0] = walkMeshdef0List("tat_sun");
-            orientSkyBody(v, &walker->bodyOffset[0].x, D_main_bss_80136DC0.light, 1.8f, 0.0f, 0.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136DC0.light, 1.8f, 0.0f, 0.0f, 0.0f);
             walker->bodyScale[0] = 1.4f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x9070000, 0);
             walker->bodyMesh[1] = walkMeshdef0List("tat_sun2");
-            orientSkyBody(v, &walker->bodyOffset[1].x, D_main_bss_80136DC0.light, 1.8f, -10.0f, 0.0f, 15.0f);
+            orientSkyBody(v, walker->bodyOffset[1], D_main_bss_80136DC0.light, 1.8f, -10.0f, 0.0f, 15.0f);
             walker->bodyScale[1] = 1.5f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[1], 0, 0x9070000, 0);
             walker->bodyCount = 2;
@@ -974,7 +974,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 1:
             load_hmt_and_hob("gnrc_stuff/bark_moon", 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = walkMeshdef0List("moon");
-            orientSkyBody(v, &walker->bodyOffset[0].x, D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
+            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
             walker->bodyScale[0] = 1.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x70000, 0);
             walker->bodyCount = 1;
@@ -1011,9 +1011,9 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             v[2] = view[2];
             for (i = 0; i < walker->bodyCount; i++) {
                 node = (struct SkyListNode *)(walker->bodyMesh[i] + 0xC);
-                frame[0] = v[0] + walker->bodyOffset[i].x;
-                frame[1] = v[1] + walker->bodyOffset[i].y;
-                frame[2] = v[2] + walker->bodyOffset[i].z;
+                frame[0] = v[0] + walker->bodyOffset[i][0];
+                frame[1] = v[1] + walker->bodyOffset[i][1];
+                frame[2] = v[2] + walker->bodyOffset[i][2];
                 frame[3] = -(frame[0] - view[0]);
                 frame[4] = -(frame[1] - view[1]);
                 frame[5] = -(frame[2] - view[2]);

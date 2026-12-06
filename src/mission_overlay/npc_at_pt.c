@@ -656,8 +656,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 2:
             /* The return inside the block frees its stack slots for message 4. */
             {
-                struct AtPtVec3 at;
-                struct AtPtVec3 dir;
+                f32 at[3];
+                f32 dir[3];
                 struct AtPtVec3 center;
                 u8 col[4] = {0x9C, 0x52, 0x10, 0xFF};
                 f32 sc;
@@ -690,14 +690,14 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.6f, sc * 1.6f, 1.4f, 1.0f);
                 n = (s16)((s16)rand() % 3) + 4;
                 for (i = 0; i < n; i++) {
-                    composeRandomRotationMatrix(&at.x, &dir.x, ctx->radius * 0.5f, 0x3C, 0, 0);
-                    at.x += center.x;
-                    at.y += center.y;
-                    at.z += center.z;
-                    scaleVec3ByRandomRange(&dir.x, 3.0f, 4.0f);
+                    composeRandomRotationMatrix(at, dir, ctx->radius * 0.5f, 0x3C, 0, 0);
+                    at[0] += center.x;
+                    at[1] += center.y;
+                    at[2] += center.z;
+                    scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.4f;
-                    spawnDebris1Npc((s32)&at, (s32)&dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    spawnDebris1Npc((s32)at, (s32)dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
                 /* 0x41666667: one ulp above 14.4f, probably a folded product in the original. */
                 spawnSplineWalkerCraft(ctx, ctx->scale * 14.400001f, ctx->scale * 20.0f, 0xC);

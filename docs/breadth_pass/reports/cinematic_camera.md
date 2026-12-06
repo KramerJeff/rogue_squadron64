@@ -73,3 +73,7 @@ file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The bu
 - Passing `&D[idx]` (and `D[idx].unk00`) straight to the `static inline` gives `addu s0,off,base`; a local
   `cur = &D[idx]` passed to it gives base first. Inline arguments are expanded with `EXPAND_SUM`. (-> MATCH)
 - The unused locals `y` and `inst` were removed afterwards; still MATCH.
+
+## Vec3f cleanup, 2026-12-06
+
+No change; the only region warning is addNpcToVisibilityBucket 48 in 12 (line 270), left for the orchestrator.

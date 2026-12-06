@@ -114,3 +114,7 @@ Not tried / not needed: inlines for the projection and the list append (written 
 - `symbol_files/mission_overlay.txt` names 0x800A9364 `mallocCraftSelectionData`; in this segment that address is the
   last float literal of this function (`1/240`). The C no longer defines that label, and nothing else references
   it (only the old `.s` used it); worth confirming with the full build. The entry looks stale and could go.
+
+## Vec3f cleanup, 2026-12-06
+
+HudVec3 became struct { f32 v[3]; }; d, p, pos, next, dir, delta, base.pos and targetPos now pass .v; 3 region warnings fixed. All functions still match.

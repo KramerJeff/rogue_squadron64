@@ -73,3 +73,7 @@ headers `main/192E0.h`, `main/matrix_frame_math.h` are not included). `D_main_bs
 `D_mission_overlay_8010A938` declared `extern` locally.
 
 Nothing needed outside the file.
+
+## Vec3f cleanup, 2026-12-06
+
+TvVec became struct { f32 v[3]; }; sp28.v uses rewritten; 2 region warnings fixed. All functions still match.

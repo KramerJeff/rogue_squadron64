@@ -362,3 +362,12 @@ standard_view argument (`- (-(i * size))`, score 18 -> 8), which led to the rest
 - `computeBootConfigScaledVec4` (barrier comment reworded), `spawnScatteredDebrisParticles` (`TODO(revisit)` on the
   three identical switch arms): comments only.
 - Final: `35 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## Vec3f cleanup, 2026-12-06
+
+Region warnings 59 -> 0. Added a file-local `struct UnkEffVec3 { Vec3f f; }` (an array member, so struct copies still
+work) and used it in place of `struct Struct3f` for `UnkEffectObject` `unk10`, `unk1C`, `unk64`, `unk84`, the `v`
+member of `UnkEffectVec3Bits`, `unk90` and the local triples (`a`, `b`, `axis`, `v`, `saved`, `pos`). Every `.x/.y/.z`
+became `.f[0..2]` and `&p.x` became `p.f`. In `applyObjectLocalToWorldTransform`, `m` is a `Mat4x3` and `mtx` a
+`f32 (*)[3]` row pointer to `obj->unk28.m`, so the whole frame is passed without casts. The cast to `struct Struct3f *`
+for `findSegmentObjectSphereHit` stays (its prototype's type). No sites kept; `check_func.py` ends in OBJECT MATCH.

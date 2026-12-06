@@ -27,7 +27,7 @@
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct NpcDebrisVec3 {
-    f32 x, y, z;
+    f32 v[3];
 };
 
 #include "npc_common.h"
@@ -202,9 +202,9 @@ void advanceNpcSpinOrientation(struct NpcDebrisContext *ctx, f32 dt) {
     quatFromCardinalAxis(q1, 0, sinf(ctx->unk58.asFloat * 3.1415927f) * ctx->unk68);
     quatFromCardinalAxis(q2, 2, sinf(ctx->unk5C.asFloat * 3.1415927f) * ctx->unk68);
     quatMultiply(q2, q1, q3);
-    rotateVec3ByQuat(q3, &ctx->unk6C.x, &out.x);
+    rotateVec3ByQuat(q3, ctx->unk6C.v, out.v);
     ctx->frame.row[1] = out;
-    rotateVec3ByQuat(q3, &ctx->unk78.x, &out.x);
+    rotateVec3ByQuat(q3, ctx->unk78.v, out.v);
     ctx->frame.row[2] = out;
 }
 

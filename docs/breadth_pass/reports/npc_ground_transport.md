@@ -114,3 +114,7 @@ What decided it (the first draft was written from the npcWaterCraftUpdate siblin
 - `npcGroundTransportUpdate` has no header prototype; main/dat_npc_setup.c declares it as `s32 npcGroundTransportUpdate();`.
   It could go into include/mission_overlay/npc_ground_transport.h as `s32 npcGroundTransportUpdate(struct D_80130BB8_type *, u16,
   void *);` (not done: header changes belong to the orchestrator).
+
+## Vec3f cleanup, 2026-12-06
+
+Retyped the file-local `NpcVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 13 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.

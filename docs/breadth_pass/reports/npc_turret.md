@@ -126,3 +126,11 @@ static inline; not pursued).
   the `.frame` line (`vars=`) and the `addu $N,$sp,K` lines.
 
 Nothing needed outside the file.
+
+## Vec3f cleanup, 2026-12-06
+
+`TurretVec3` is now `struct { Vec3f v; }` (still copyable as a whole); every `&x.x` / `.x/.y/.z` use became `x.v` / `x.v[0..2]`,
+including the `D_mission_overlay_8010A5A0` extern and the `TURRET_AIM_HAS_LOS` macro. Region warnings 21 -> 1. Kept: line 471,
+`mat34CrossRowsAndCopyPos(m2, ctx->frame.m, 1.0f)` (48 bytes in a region of 12): the same class as the `addNpcToVisibilityBucket`
+call, the prototype is the orchestrator's; adding an `f32 f[12]` member to `union TurretFrame` did not change it. The file stays
+`OBJECT MATCH`.

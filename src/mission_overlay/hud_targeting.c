@@ -179,7 +179,7 @@ void resetHudInstancesAndUnbindNpcs(void) {
 }
 
 struct HudVec3 {
-    f32 x, y, z;
+    f32 v[3];
 };
 
 /*
@@ -253,19 +253,19 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
                     continue;
                 }
                 if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, &p.x);
+                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, p.v);
                 } else {
                     p = *(struct HudVec3 *)ctx->unk08;
                 }
-                d.x = p.x - pos[0];
-                d.y = p.y - pos[1];
-                d.z = p.z - pos[2];
-                len = vec3Length(&d.x);
+                d.v[0] = p.v[0] - pos[0];
+                d.v[1] = p.v[1] - pos[1];
+                d.v[2] = p.v[2] - pos[2];
+                len = vec3Length(d.v);
                 if (0.0f < len && len < 20.0f) {
-                    d.x /= len;
-                    d.y /= len;
-                    d.z /= len;
-                    if (vec3Dot(&d.x, pos + 3) > 0.985f) {
+                    d.v[0] /= len;
+                    d.v[1] /= len;
+                    d.v[2] /= len;
+                    if (vec3Dot(d.v, pos + 3) > 0.985f) {
                         if (n == current) {
                             found = 1;
                             curPos = p;
@@ -324,21 +324,21 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_mai
     struct HudModelPoint base;
     f32 t;
 
-    lookupHmtTextureByName(model, "a", 0, &base.pos.x, rot, 0);
+    lookupHmtTextureByName(model, "a", 0, base.pos.v, rot, 0);
     pos = base.pos;
-    dir.x = mtx[3] * 4.0f + mtx[9];
-    dir.y = mtx[4] * 4.0f + mtx[10] + 2.0f;
+    dir.v[0] = mtx[3] * 4.0f + mtx[9];
+    dir.v[1] = mtx[4] * 4.0f + mtx[10] + 2.0f;
     t = 0.0f;
-    dir.z = mtx[5] * 4.0f + mtx[11];
+    dir.v[2] = mtx[5] * 4.0f + mtx[11];
     do {
-        next.x = pos.x + dir.x * 0.1f;
-        next.y = pos.y + dir.y * 0.1f;
-        next.z = pos.z + dir.z * 0.1f;
-        dir.y += 1.2f;
-        delta.x = next.x - pos.x;
-        delta.y = next.y - pos.y;
-        delta.z = next.z - pos.z;
-        if (!sampleTerrainAtNpcPosition(&pos.x, &delta.x, D_main_bss_80138058, &hit)) {
+        next.v[0] = pos.v[0] + dir.v[0] * 0.1f;
+        next.v[1] = pos.v[1] + dir.v[1] * 0.1f;
+        next.v[2] = pos.v[2] + dir.v[2] * 0.1f;
+        dir.v[1] += 1.2f;
+        delta.v[0] = next.v[0] - pos.v[0];
+        delta.v[1] = next.v[1] - pos.v[1];
+        delta.v[2] = next.v[2] - pos.v[2];
+        if (!sampleTerrainAtNpcPosition(pos.v, delta.v, D_main_bss_80138058, &hit)) {
             t += 0.1f;
             pos = next;
         } else {
@@ -478,7 +478,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
                         if (ctx) {
                             if (ctx->unk0C != 0) {
                                 transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C,
-                                                           &h->targetPos.x);
+                                                           h->targetPos.v);
                             } else {
                                 h->targetPos = *(struct HudVec3 *)ctx->unk08;
                             }
@@ -1033,7 +1033,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         }
         f = (*cam)->fov * 0.008726646f;
         f = cosf(f) / sinf(f);
-        transformVec3ByMat34((*cam)->mtx, &h->targetPos.x, pts[0]);
+        transformVec3ByMat34((*cam)->mtx, h->targetPos.v, pts[0]);
         if ((*cam)->nearZ < pts[0][2] && pts[0][2] < (*cam)->farZ) {
             pts[0][0] = pts[0][0] * f / pts[0][2] * 0.75f;
             pts[0][1] = pts[0][1] * f / pts[0][2];

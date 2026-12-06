@@ -167,3 +167,7 @@ What the dumps showed (`cc1n64 -dS`, gcc 2.8.1 `sched.c` source in `~/rs64_work/
   `s32`/`u32` caller id (combine still moves the zero-extend to the compare, 4).
 
 Nothing outside the file needs to change.
+
+## Vec3f cleanup, 2026-12-06
+
+BurstNpc f144/f148/f14C became f32 f144[3] (zero-init chain reordered before f150 to keep the original store order); NpcCtxInit f2C/w30/w34 became f32 f2C[3] (w30/w34 stores are now f2C[1]/f2C[2] = 0.0f); 3 region warnings fixed. All functions still match.

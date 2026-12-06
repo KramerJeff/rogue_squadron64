@@ -198,3 +198,7 @@ and the second load is the unnamed field read that cse could not merge.
 
 `initObjectAnimAndDetail` enabled by hand: the ROM hash matched, and after the re-snapshot `build/ref` no longer has the
 `func_mission_overlay_800E9B10` alabel split, so the file prints `OBJECT MATCH` with it in C. File all C.
+
+## Vec3f cleanup, 2026-12-06
+
+at and dir locals in the destruction burst became f32[3]; 2 of 3 warnings fixed. Kept: mat34CrossRowsAndCopyPos(mtx, npc->frame.m) 48 in 12 (line 254); the Mat4x3 parameter decays to f32 (*)[3], so this is the prototype in include/main/matrix_frame_math.h (orchestrator). All functions still match.

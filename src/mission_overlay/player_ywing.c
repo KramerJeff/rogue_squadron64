@@ -158,10 +158,6 @@ void tickCraftAbilityCooldown(YwingState *arg0, f32 dt) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", D_mission_overlay_800A5B9C);
 
-typedef struct {
-    f32 x, y, z;
-} YwingVec;
-
 extern f32 D_mission_overlay_80109908[3];
 extern f32 D_mission_overlay_801098FC[3];
 void accumulateVectorInObjectFrame(void *, void *, void *);
@@ -194,16 +190,16 @@ static inline void poseYwingNode(u8 *obj, struct meshdef0 *node, f32 angle0, f32
 void orientEffectToVelocity(struct inner_player_struct *p, YwingState *st, f32 dt) {
     f32 sp18[4][3];
     f32 sp48[4][3];
-    YwingVec sp78;
-    YwingVec sp88;
-    YwingVec sp98;
+    Vec3f sp78;
+    Vec3f sp88;
+    Vec3f sp98;
     f32 spA8[4][3];
     u16 lock;
     f32 y;
     f32 len;
     f32 roll;
 
-    lock = findLockOnTarget(&p->frame, &sp88, st->lockTarget, 11.0f, 0.965f, 10.0f);
+    lock = findLockOnTarget(&p->frame, sp88, st->lockTarget, 11.0f, 0.965f, 10.0f);
     if (lock != 0xFFFF) {
         st->lockTarget = lock;
         mat34CrossRowsAndCopyPos(sp18, p->frame.m, 1.0f);
@@ -212,16 +208,16 @@ void orientEffectToVelocity(struct inner_player_struct *p, YwingState *st, f32 d
         if (D_main_bss_80138D18[st->playerIdx].unk4->unk4 == 3) {
             accumulateVectorInObjectFrame(spA8, D_mission_overlay_80109908, p);
         }
-        transformVec3ByMat34(sp48, &sp88.x, &sp78.x);
-        transformVec3ByMat34(sp48, spA8[0], &sp98.x);
-        sp78.x -= sp98.x;
-        sp78.y -= sp98.y;
-        sp78.z -= sp98.z;
-        normalize_vector(&sp78.x);
-        y = sp78.y;
-        sp78.y = 0.0f;
-        len = normalize_vector(&sp78.x);
-        st->targetAngle = sinfApprox(vec3Dot(&sp78.x, D_mission_overlay_801098FC)) * 57.29577637f;
+        transformVec3ByMat34(sp48, sp88, sp78);
+        transformVec3ByMat34(sp48, spA8[0], sp98);
+        sp78[0] -= sp98[0];
+        sp78[1] -= sp98[1];
+        sp78[2] -= sp98[2];
+        normalize_vector(sp78);
+        y = sp78[1];
+        sp78[1] = 0.0f;
+        len = normalize_vector(sp78);
+        st->targetAngle = sinfApprox(vec3Dot(sp78, D_mission_overlay_801098FC)) * 57.29577637f;
         if (y < 0.0f) {
             roll = constMinusSinfApprox(len) * 57.29577637f;
             if (22.5f < roll) {

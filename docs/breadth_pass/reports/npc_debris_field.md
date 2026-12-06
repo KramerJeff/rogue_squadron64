@@ -73,3 +73,7 @@ Advice for the next giant (timings for this one, wall clock):
   a handler this size fell into place once the structure was right, so no permuter run was needed.
 - `check_func.py <file> <func>` output for a giant is long; filter out the `... matching ...` lines and the
   `warning:` lines and look only at `!`/`<`/`>` rows.
+
+## Vec3f cleanup, 2026-12-06
+
+NpcDebrisVec3 became struct { f32 v[3]; }; rotateVec3ByQuat now takes unk6C.v / unk78.v / out.v; 2 region warnings fixed. All functions still match.

@@ -407,3 +407,7 @@ only the `fake_func_80079278` padding stays asm. No permuter run.
   a matched sibling's order) as a fresh start before analysing further.
 
 Nothing needed outside the file.
+
+## Vec3f cleanup, 2026-12-06
+
+In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2548/2549 `mat34CrossRowsAndCopyPosPtr` / `addNpcToVisibilityBucket` warnings on `ctx->beamMtx` (48 bytes in a region of size 12; the 2549 one is the orchestrator's, and the cause looks shared). OBJECT MATCH.

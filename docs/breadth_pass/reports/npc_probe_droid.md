@@ -38,3 +38,7 @@ Types and prototypes are all local to the `.c` file. No header changes are neede
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## Vec3f cleanup, 2026-12-06
+
+ProbeVec3 became struct { f32 v[3]; } (all pos/vel/home/fwd/up/sp28 uses rewritten as .v[i]); 3 region warnings fixed. All functions still match.

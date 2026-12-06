@@ -27,7 +27,7 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } AttVec3;
 
 /* obj->unk1A8: the object state createAndInitObject allocates (0xE0 bytes). */
@@ -407,9 +407,9 @@ s32 playDualTextureAttachmentCue(struct D_80130BB8_type *arg0, s32 arg1, s32 mod
              tickProgressChannel(actor->unk38, buf1, 0, &progress1) == 1;
     } else {
         saved = actor->unkC;
-        actor->unkC.x = -actor->unkC.x;
-        actor->unkC.y = -actor->unkC.y;
-        actor->unkC.z = -actor->unkC.z;
+        actor->unkC.v[0] = -actor->unkC.v[0];
+        actor->unkC.v[1] = -actor->unkC.v[1];
+        actor->unkC.v[2] = -actor->unkC.v[2];
         ok = tickProgressChannel(actor->unk38, buf0, (void *)1, &progress0) == 1 &&
              tickProgressChannel(actor->unk38, buf1, (void *)1, &progress1) == 1;
         actor->unkC = saved;
@@ -435,9 +435,9 @@ s32 playAttachmentMaterialSoundSimple(struct D_80130BB8_type *arg0) {
     u8 hit;
 
     saved = actor->unkC;
-    actor->unkC.x = -actor->unkC.x;
-    actor->unkC.y = -actor->unkC.y;
-    actor->unkC.z = -actor->unkC.z;
+    actor->unkC.v[0] = -actor->unkC.v[0];
+    actor->unkC.v[1] = -actor->unkC.v[1];
+    actor->unkC.v[2] = -actor->unkC.v[2];
     lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7FC0, actor->unkB6, buf, 0, 0);
     weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
@@ -492,8 +492,8 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             saved = *(AttMat *)actor;
             buildRotationMatrixSlot0(mtx.m, actor->unk98[i]);
             composeRotationMatrixSlot1(mtx.m, actor->unk8C[i]);
-            transformVec3ByMat34(mtx.m, saved.m[1], &actor->unkC.x);
-            transformVec3ByMat34(mtx.m, saved.m[2], &actor->unk18.x);
+            transformVec3ByMat34(mtx.m, saved.m[1], actor->unkC.v);
+            transformVec3ByMat34(mtx.m, saved.m[2], actor->unk18.v);
             switch (actor->unkB2) {
             case 0:
                 if (i == 0) {
@@ -509,9 +509,9 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
                     vis = validateActorTargetLOS((struct UnkLosActor *)actor->unk38);
                 } else {
                     savedFwd = actor->unkC;
-                    actor->unkC.x = -actor->unkC.x;
-                    actor->unkC.y = -actor->unkC.y;
-                    actor->unkC.z = -actor->unkC.z;
+                    actor->unkC.v[0] = -actor->unkC.v[0];
+                    actor->unkC.v[1] = -actor->unkC.v[1];
+                    actor->unkC.v[2] = -actor->unkC.v[2];
                     vis = evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
                                                            (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[4],
                                                            (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[3]);
@@ -590,15 +590,15 @@ static inline f32 craftSignedYaw(AttVec3 *v) {
     AttVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010AB08.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AB08.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010AB08.v) * vec3Length(v->v))) *
             57.29578f;
     ref = D_mission_overlay_8010AB08;
-    ref.y = 0.0f;
+    ref.v[1] = 0.0f;
     cur = *v;
-    cur.y = 0.0f;
-    vec3Cross(&cross.x, &ref.x, &cur.x);
-    if (0.0f <= cross.y) {
+    cur.v[1] = 0.0f;
+    vec3Cross(cross.v, ref.v, cur.v);
+    if (0.0f <= cross.v[1]) {
         return angle;
     }
     return -angle;
@@ -607,10 +607,10 @@ static inline f32 craftSignedYaw(AttVec3 *v) {
 static inline f32 craftSignedPitch(AttVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010AB08.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AB08.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010AB08.v) * vec3Length(v->v))) *
             57.29578f;
-    if (v->y <= 0.0f) {
+    if (v->v[1] <= 0.0f) {
         return angle;
     }
     return -angle;
@@ -641,15 +641,15 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
         mat3x3InverseInto(inv.m, m.m);
         hit = isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38);
         if (hit == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)actor->unk38) == 1) {
-            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->unk38, meshBuf), &local.x);
-            local.x = 0.0f;
-            local.y += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].y * actor->unk88;
-            local.z += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].z * actor->unk88;
-            vec3NormalizeInto(&dir.x, &local.x);
+            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->unk38, meshBuf), local.v);
+            local.v[0] = 0.0f;
+            local.v[1] += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].v[1] * actor->unk88;
+            local.v[2] += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].v[2] * actor->unk88;
+            vec3NormalizeInto(dir.v, local.v);
             buildRotationMatrixSlot0(m.m, actor->unk98[i]);
             composeRotationMatrixSlot1(m.m, actor->unk8C[i]);
-            transformVec3ByMat34(m.m, &D_mission_overlay_8010AB08.x, &local.x);
-            angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
+            transformVec3ByMat34(m.m, D_mission_overlay_8010AB08.v, local.v);
+            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             if (angle > 0.001f) {
                 big = 0;
                 if (angle > 10.0f) {
@@ -659,10 +659,10 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&axis.x, &local.x, &dir.x);
-                normalize_vector(&axis.x);
-                quatFromAxisAngle(quat, &axis.x, angle);
-                rotateVec3ByQuat(quat, &local.x, &dir.x);
+                vec3Cross(axis.v, local.v, dir.v);
+                normalize_vector(axis.v);
+                quatFromAxisAngle(quat, axis.v, angle);
+                rotateVec3ByQuat(quat, local.v, dir.v);
                 actor->unk8C[i] = 0.0f;
                 result = craftSignedPitch(&dir);
                 actor->unk98[i] = result;
@@ -690,8 +690,8 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
         } else {
             buildRotationMatrixSlot0(m2.m, actor->unk98[i]);
             composeRotationMatrixSlot1(m2.m, actor->unk8C[i]);
-            transformVec3ByMat34(m2.m, &D_mission_overlay_8010AB08.x, quat);
-            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, quat)) * 57.29578f;
+            transformVec3ByMat34(m2.m, D_mission_overlay_8010AB08.v, quat);
+            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AB08.v, quat)) * 57.29578f;
             if (angle > 0.001f) {
                 if (angle > 10.0f) {
                     struct AttachState *st = actor->unk38->unk1A8;
@@ -704,17 +704,17 @@ void tickCraftSplineOrientation(struct AttachActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&flat.x, quat, &D_mission_overlay_8010AB08.x);
-                normalize_vector(&flat.x);
-                quatFromAxisAngle(quat2, &flat.x, angle);
-                rotateVec3ByQuat(quat2, quat, &axis.x);
-                flat.y = 0.0f;
-                flat.x = axis.x;
-                flat.z = axis.z;
+                vec3Cross(flat.v, quat, D_mission_overlay_8010AB08.v);
+                normalize_vector(flat.v);
+                quatFromAxisAngle(quat2, flat.v, angle);
+                rotateVec3ByQuat(quat2, quat, axis.v);
+                flat.v[1] = 0.0f;
+                flat.v[0] = axis.v[0];
+                flat.v[2] = axis.v[2];
                 angle = craftSignedYaw(&flat);
                 buildRotationMatrixSlot1(m2.m, -angle);
-                transformVec3ByMat34(m2.m, &axis.x, &flat.x);
-                flat.x = 0.0f;
+                transformVec3ByMat34(m2.m, axis.v, flat.v);
+                flat.v[0] = 0.0f;
                 actor->unk8C[i] = angle;
                 actor->unk98[i] = craftSignedPitch(&flat);
             } else {
@@ -768,9 +768,9 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
         case 2:
             ok = 0;
             dir = actor->unkC;
-            actor->unkC.x = -actor->unkC.x;
-            actor->unkC.y = -actor->unkC.y;
-            actor->unkC.z = -actor->unkC.z;
+            actor->unkC.v[0] = -actor->unkC.v[0];
+            actor->unkC.v[1] = -actor->unkC.v[1];
+            actor->unkC.v[2] = -actor->unkC.v[2];
             if (isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38) == 1) {
                 ok = (u8)evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
                                                           (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[2],
@@ -785,15 +785,15 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
             AttVec3 axis;
             f32 quat[4];
 
-            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->unk38, meshBuf), &local.x);
-            local.x += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].x * actor->unk88;
-            local.y += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].y * actor->unk88;
-            local.z += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].z * actor->unk88;
-            vec3NormalizeInto(&dir.x, &local.x);
+            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->unk38, meshBuf), local.v);
+            local.v[0] += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].v[0] * actor->unk88;
+            local.v[1] += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].v[1] * actor->unk88;
+            local.v[2] += D_mission_overlay_8010AC90[actor->unkB2].unk24[i].v[2] * actor->unk88;
+            vec3NormalizeInto(dir.v, local.v);
             buildRotationMatrixSlot0(m.m, actor->unk98[i] + D_mission_overlay_8010AC90[actor->unkB2].unk48[i]);
             composeRotationMatrixSlot1(m.m, actor->unk8C[i]);
-            transformVec3ByMat34(m.m, &D_mission_overlay_8010AB08.x, &local.x);
-            angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
+            transformVec3ByMat34(m.m, D_mission_overlay_8010AB08.v, local.v);
+            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             if (angle > 0.001f) {
                 big = 0;
                 if (angle > 10.0f) {
@@ -803,17 +803,17 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&axis.x, &local.x, &dir.x);
-                normalize_vector(&axis.x);
-                quatFromAxisAngle(quat, &axis.x, angle);
-                rotateVec3ByQuat(quat, &local.x, &dir.x);
-                axis.y = 0.0f;
-                axis.x = dir.x;
-                axis.z = dir.z;
+                vec3Cross(axis.v, local.v, dir.v);
+                normalize_vector(axis.v);
+                quatFromAxisAngle(quat, axis.v, angle);
+                rotateVec3ByQuat(quat, local.v, dir.v);
+                axis.v[1] = 0.0f;
+                axis.v[0] = dir.v[0];
+                axis.v[2] = dir.v[2];
                 angle = craftSignedYaw(&axis);
                 buildRotationMatrixSlot1(m.m, -angle + D_mission_overlay_8010AC90[actor->unkB2].unk48[i]);
-                transformVec3ByMat34(m.m, &dir.x, &axis.x);
-                axis.x = 0.0f;
+                transformVec3ByMat34(m.m, dir.v, axis.v);
+                axis.v[0] = 0.0f;
                 actor->unk8C[i] = angle + D_mission_overlay_8010AC90[actor->unkB2].unk48[i];
                 result = craftSignedPitch(&axis);
                 actor->unk98[i] = result + D_mission_overlay_8010AC90[actor->unkB2].unk48[i];
@@ -875,8 +875,8 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
 
             buildRotationMatrixSlot0(m2.m, actor->unk98[i]);
             composeRotationMatrixSlot1(m2.m, actor->unk8C[i]);
-            transformVec3ByMat34(m2.m, &D_mission_overlay_8010AB08.x, &tvec.x);
-            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AB08.x, &tvec.x)) * 57.29578f;
+            transformVec3ByMat34(m2.m, D_mission_overlay_8010AB08.v, tvec.v);
+            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AB08.v, tvec.v)) * 57.29578f;
             if (angle > 0.001f) {
                 if (angle > 10.0f) {
                     struct AttachState *st = actor->unk38->unk1A8;
@@ -889,17 +889,17 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&flat.x, &tvec.x, &D_mission_overlay_8010AB08.x);
-                normalize_vector(&flat.x);
-                quatFromAxisAngle(quat2, &flat.x, angle);
-                rotateVec3ByQuat(quat2, &tvec.x, &rotated.x);
-                flat.y = 0.0f;
-                flat.x = rotated.x;
-                flat.z = rotated.z;
+                vec3Cross(flat.v, tvec.v, D_mission_overlay_8010AB08.v);
+                normalize_vector(flat.v);
+                quatFromAxisAngle(quat2, flat.v, angle);
+                rotateVec3ByQuat(quat2, tvec.v, rotated.v);
+                flat.v[1] = 0.0f;
+                flat.v[0] = rotated.v[0];
+                flat.v[2] = rotated.v[2];
                 angle = craftSignedYaw(&flat);
                 buildRotationMatrixSlot1(m2.m, -angle);
-                transformVec3ByMat34(m2.m, &rotated.x, &flat.x);
-                flat.x = 0.0f;
+                transformVec3ByMat34(m2.m, rotated.v, flat.v);
+                flat.v[0] = 0.0f;
                 actor->unk8C[i] = angle;
                 actor->unk98[i] = craftSignedPitch(&flat);
             } else {
@@ -1055,29 +1055,29 @@ f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 slerpFrameTowardTargetAxis(struct AttachActor *frame, f32 dt) {
-    AttVec3 target = { 0.0f, 1.0f, 0.0f };
+    AttVec3 target = { { 0.0f, 1.0f, 0.0f } };
     f32 axisQuat[4];
     AttVec3 axis;
     f32 cardQuat[4];
     f32 rot[4];
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&target.x, &frame->unkC.x));
+    angle = constMinusSinfApprox(vec3Dot(target.v, frame->unkC.v));
     angle *= 57.29578f;
     if (fabsfAsm(angle) > 1.0f) {
-        vec3Cross(&axis.x, &frame->unkC.x, &target.x);
-        if (vec3Length(&axis.x) > 0.00001f) {
+        vec3Cross(axis.v, frame->unkC.v, target.v);
+        if (vec3Length(axis.v) > 0.00001f) {
             if (angle < 0.0f) {
-                quatFromAxisAngle(axisQuat, &axis.x, (angle < -5.0f) ? -5.0f : angle);
+                quatFromAxisAngle(axisQuat, axis.v, (angle < -5.0f) ? -5.0f : angle);
             } else if (angle > 0.0f) {
-                quatFromAxisAngle(axisQuat, &axis.x, (angle > 5.0f) ? 5.0f : angle);
+                quatFromAxisAngle(axisQuat, axis.v, (angle > 5.0f) ? 5.0f : angle);
             }
             quatFromCardinalAxis(cardQuat, frame->unkC4, frame->unkBC);
             frame->unkBC += dt * 10.0f;
             quatMultiply(cardQuat, axisQuat, rot);
-            rotateVec3ByQuat(rot, &frame->unkC.x, &axis.x);
+            rotateVec3ByQuat(rot, frame->unkC.v, axis.v);
             frame->unkC = axis;
-            rotateVec3ByQuat(rot, &frame->unk18.x, &axis.x);
+            rotateVec3ByQuat(rot, frame->unk18.v, axis.v);
             frame->unk18 = axis;
             orthonormalizeFrame(frame);
         }

@@ -36,9 +36,7 @@ typedef struct {
 
 typedef struct {
     DatSpawnItem *item;
-    f32 f4;
-    f32 f8;
-    f32 fC;
+    f32 f4[3];
     f32 f10;
     f32 f14;
     f32 f18;
@@ -72,12 +70,12 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
     switch (action) {
     case 1:
         c->item = arg;
-        c->f4 = ((DatSpawnItem *)arg)->x;
-        c->f8 = ((DatSpawnItem *)arg)->y;
-        c->fC = ((DatSpawnItem *)arg)->z;
+        c->f4[0] = ((DatSpawnItem *)arg)->x;
+        c->f4[1] = ((DatSpawnItem *)arg)->y;
+        c->f4[2] = ((DatSpawnItem *)arg)->z;
         c->f10 = c->f14 = c->f18 = 0.0f;
         c->f28 = c->f2C = c->f30 = 0.0f;
-        npc->unk08 = (void *)&c->f4;
+        npc->unk08 = (void *)c->f4;
         popNpcSlotFromTail(D_main_bss_80139560[10], npc);
         c->outOfRange = 0;
         c->timer = 0.0f;
@@ -142,7 +140,7 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
                 c->timer = c->timer - dt;
             }
         }
-        if (isNpcWithinActiveReferenceRange(&c->f4)) {
+        if (isNpcWithinActiveReferenceRange(c->f4)) {
             c->outOfRange = 0;
             break;
         }

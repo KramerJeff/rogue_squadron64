@@ -62,7 +62,7 @@ typedef struct {
 } NpcMat;
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } NpcVec3;
 
 /* Rows: position, forward, up, velocity. */
@@ -352,15 +352,15 @@ static inline f32 npcSignedYaw(NpcVec3 *v) {
     NpcVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A964.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010A964.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010A964.v) * vec3Length(v->v))) *
             57.29578f;
     ref = D_mission_overlay_8010A964;
-    ref.y = 0.0f;
+    ref.v[1] = 0.0f;
     cur = *v;
-    cur.y = 0.0f;
-    vec3Cross(&cross.x, &ref.x, &cur.x);
-    if (0.0f <= cross.y) {
+    cur.v[1] = 0.0f;
+    vec3Cross(cross.v, ref.v, cur.v);
+    if (0.0f <= cross.v[1]) {
         return angle;
     }
     return -angle;
@@ -369,10 +369,10 @@ static inline f32 npcSignedYaw(NpcVec3 *v) {
 static inline f32 npcSignedPitch(NpcVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A964.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010A964.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010A964.v) * vec3Length(v->v))) *
             57.29578f;
-    if (v->y <= 0.0f) {
+    if (v->v[1] <= 0.0f) {
         return angle;
     }
     return -angle;
@@ -401,15 +401,15 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
             mesh = getObjectMeshTransformOrLocal(actor->unk38, meshBuf);
             mat34CrossRowsAndCopyPos(&m, actor, 1.0f);
             mat3x3InverseInto(inv.m, m.m);
-            transformVec3ByMat34(&inv, mesh, &local.x);
-            local.x += BOB_DEF.unk10[i].x * actor->unk60;
-            local.y += BOB_DEF.unk10[i].y * actor->unk60;
-            local.z += BOB_DEF.unk10[i].z * actor->unk60;
-            vec3NormalizeInto(&dir.x, &local.x);
+            transformVec3ByMat34(&inv, mesh, local.v);
+            local.v[0] += BOB_DEF.unk10[i].v[0] * actor->unk60;
+            local.v[1] += BOB_DEF.unk10[i].v[1] * actor->unk60;
+            local.v[2] += BOB_DEF.unk10[i].v[2] * actor->unk60;
+            vec3NormalizeInto(dir.v, local.v);
             buildRotationMatrixSlot0(m.m, actor->unk6C[i]);
             composeRotationMatrixSlot1(m.m, actor->unk64[i]);
-            transformVec3ByMat34(&m, &D_mission_overlay_8010A964.x, &local.x);
-            angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
+            transformVec3ByMat34(&m, D_mission_overlay_8010A964.v, local.v);
+            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             /* if/else with the stop-sound code in each branch (cross-jumping merges them): a goto to a shared
                label keeps this block's locals from being freed, and the frame grows by 0x20. */
             if (angle > 0.001f) {
@@ -421,17 +421,17 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&axis.x, &local.x, &dir.x);
-                normalize_vector(&axis.x);
-                quatFromAxisAngle(quat, &axis.x, angle);
-                rotateVec3ByQuat(quat, &local.x, &dir.x);
-                axis.y = 0.0f;
-                axis.x = dir.x;
-                axis.z = dir.z;
+                vec3Cross(axis.v, local.v, dir.v);
+                normalize_vector(axis.v);
+                quatFromAxisAngle(quat, axis.v, angle);
+                rotateVec3ByQuat(quat, local.v, dir.v);
+                axis.v[1] = 0.0f;
+                axis.v[0] = dir.v[0];
+                axis.v[2] = dir.v[2];
                 angle = npcSignedYaw(&axis);
                 buildRotationMatrixSlot1(m.m, -angle);
-                transformVec3ByMat34(&m, &dir.x, &axis.x);
-                axis.x = 0.0f;
+                transformVec3ByMat34(&m, dir.v, axis.v);
+                axis.v[0] = 0.0f;
                 actor->unk64[i] = angle;
                 actor->unk6C[i] = npcSignedPitch(&axis);
                 if (BOB_DEF.unk28[i] < actor->unk64[i]) {
@@ -485,8 +485,8 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
 
             buildRotationMatrixSlot0(m2.m, actor->unk6C[i]);
             composeRotationMatrixSlot1(m2.m, actor->unk64[i]);
-            transformVec3ByMat34(&m2, &D_mission_overlay_8010A964.x, &tvec.x);
-            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A964.x, &tvec.x)) * 57.29578f;
+            transformVec3ByMat34(&m2, D_mission_overlay_8010A964.v, tvec.v);
+            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, tvec.v)) * 57.29578f;
             if (angle > 0.001f) {
                 if (angle > 10.0f) {
                     st = ((struct NpcObj *)actor->unk38)->unk1A8;
@@ -513,17 +513,17 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&flat.x, &tvec.x, &D_mission_overlay_8010A964.x);
-                normalize_vector(&flat.x);
-                quatFromAxisAngle(quat2, &flat.x, angle);
-                rotateVec3ByQuat(quat2, &tvec.x, &rotated.x);
-                flat.y = 0.0f;
-                flat.x = rotated.x;
-                flat.z = rotated.z;
+                vec3Cross(flat.v, tvec.v, D_mission_overlay_8010A964.v);
+                normalize_vector(flat.v);
+                quatFromAxisAngle(quat2, flat.v, angle);
+                rotateVec3ByQuat(quat2, tvec.v, rotated.v);
+                flat.v[1] = 0.0f;
+                flat.v[0] = rotated.v[0];
+                flat.v[2] = rotated.v[2];
                 angle = npcSignedYaw(&flat);
                 buildRotationMatrixSlot1(m2.m, -angle);
-                transformVec3ByMat34(&m2, &rotated.x, &flat.x);
-                flat.x = 0.0f;
+                transformVec3ByMat34(&m2, rotated.v, flat.v);
+                flat.v[0] = 0.0f;
                 actor->unk64[i] = angle;
                 actor->unk6C[i] = npcSignedPitch(&flat);
             } else {

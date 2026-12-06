@@ -178,3 +178,7 @@ speederBootVec(st, i, 0.046875f, scale, dt);   /* &D_main_bss_8013800C[idx], a0 
 Both sets live in v0 in the target, so global allocation gives the shared pseudo v0. A second set made inside the
 same expression (`off = st->playerIndex; off *= 0x2A0;`) does not work: combine folds the second move away and the
 pseudo is back to one set.
+
+## Vec3f cleanup, 2026-12-06
+
+Retyped `EffectV3` as `{ f32 v[3]; }`; `turnEffectTowardTarget` and `tickEffectObjectMotionAndOrientation` use `.v`. OBJECT MATCH.

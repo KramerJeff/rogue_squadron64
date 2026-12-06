@@ -473,3 +473,7 @@ Nothing needed outside the file.
   The owner-approved dead `if (sx < 0.0f) k = sx;` alone keeps the (dead) sx load: flow keeps the load while the
   branch exists, and jump2 deletes the branch later.
 - Final: `13 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## Vec3f cleanup, 2026-12-06
+
+local axis in the aim-cue function became f32 axis[3] (AtStVec3 is struct Struct3f from a shared header, so only the local was retyped); 1 region warning fixed. All functions still match.

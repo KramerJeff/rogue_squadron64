@@ -1123,7 +1123,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
     struct UnkAimCone cone;
     u8 flags[2];
     AtStMtx mtx;
-    AtStVec3 axis;
+    f32 axis[3];
     f32 quat[4];
     struct D_80130BB8_type *ctx;
     f32 ang;
@@ -1159,16 +1159,16 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *arg0, s32 arg1) {
             mtx = *(AtStMtx *)ctx->unk08;
             transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&mtx);
         }
-        computeAnchorRelativePositionByDistanceRatio(buf, mtx.m, 10.0f, &axis.x);
-        *(AtStVec3 *)&mtx.m[0] = axis;
-        ang = computeTurnVectorTowardTarget((f32 (*)[3])buf, mtx.m[0], &axis);
+        computeAnchorRelativePositionByDistanceRatio(buf, mtx.m, 10.0f, axis);
+        *(AtStVec3 *)&mtx.m[0] = *(AtStVec3 *)axis;
+        ang = computeTurnVectorTowardTarget((f32 (*)[3])buf, mtx.m[0], axis);
         if (fabsfAsm(ang) > 0.01f) {
             if (ang > lim) {
                 ang = lim;
             } else if (ang < -lim) {
                 ang = -lim;
             }
-            quatFromAxisAngleSafe(quat, &axis, ang);
+            quatFromAxisAngleSafe(quat, axis, ang);
             rotateVec3ByQuat(quat, &buf[3], &buf[3]);
             rotateVec3ByQuat(quat, &buf[6], &buf[6]);
         }

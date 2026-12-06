@@ -242,3 +242,7 @@ Left as-is:
   `(s32)pos` arguments, `(void *)applyCraftAnimAndDetailParams` for createAndInitObject.
 - `name = (char *)(tmpl->nameOffset + (s32)tmpl)` (self-relative name; integer add is load-bearing, commented).
 - `struct AttachObj` (ctx->unk38) stays the file's only view of that object.
+
+## Vec3f cleanup, 2026-12-06
+
+Retyped the file-local `AttVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 28 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.

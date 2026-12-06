@@ -176,3 +176,7 @@ in parallel with the sched1 dump analysis).
 - `walkDatTreeAndVisitChildren`: the `do {} while (0)` around the list push was not needed; removed.
 - Kept, comments present: the `volatile` pair in `npcDebris1Update` and the trailing `.word` padding block.
   `meAttachOwner`'s comment needs no `TODO(revisit)`: its two arms differ (an if/return inline, not dead code).
+
+## Vec3f cleanup, 2026-12-06
+
+Retyped `struct DebrisVec3` and `struct MeVec3` as `{ f32 v[3]; }` (struct copies kept) and rewrote every `.x/.y/.z` use as `.v[0..2]`; vector arguments now pass `.v`. Fixes the 7 region warnings (npcDebris1Update, multiEventTemplateNpcHandler). OBJECT MATCH.

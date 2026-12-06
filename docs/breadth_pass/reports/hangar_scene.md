@@ -398,3 +398,7 @@ Lessons:
 - sched1 detail: the cur2 x79 chain (single-set pseudos) is boosted and goes ahead of the BLK copy. The copy has a
   priority of 3 and no birthing boost. The P2 load does not depend on the mem/s BLK store (varying struct versus
   fixed scalar).
+
+## Vec3f cleanup, 2026-12-06
+
+Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&D_menu_overlay_800CD714)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `D_menu_overlay_800CD720[craft - 1].v` gives OBJECT DIFFERS), and line 382 `clearVec4QuadStruct(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `D_menu_overlay_800CD670` and spans several globals, so it needs a data layout change. OBJECT MATCH.

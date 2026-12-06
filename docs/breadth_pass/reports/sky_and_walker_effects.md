@@ -187,3 +187,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
 
 Orchestrator (wave 17): with `loadSkyHorizonHob` in C, the `"sky"` string is a literal at both uses; the
 `INCLUDE_RODATA` line and the `D_main_8003AE10` extern are gone. File all C apart from the `fake_func` padding.
+
+## Vec3f cleanup, 2026-12-06
+
+SkyWalker bodyOffset[2] became Vec3f bodyOffset[2] (was Struct3f); 1 region warning fixed. All functions still match.
