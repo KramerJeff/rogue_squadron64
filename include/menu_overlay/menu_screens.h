@@ -42,5 +42,9 @@ void  tickSongAssetLoadWorker(OSId*);
 
 void runMenuShipSelectScreen(s32 unused);  /* callers pass 0 */
 void runMenuModelViewerScreen(s32 unused); /* callers pass 0 */
+struct mission_stats;
+void menuControllerInput(u8 arg0, u8 flags);
+void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u8 arg3);
+void menuSubtype02Handler(u8 port);
 
 #endif

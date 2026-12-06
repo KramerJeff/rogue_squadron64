@@ -608,7 +608,6 @@ struct NabooT16Ctx *allocT16EffectContext(void);
 struct UnkCraftPreviewEffect *allocCraftPreviewEffectObject(void);
 void setVoiceLineLoopFlag(void *);
 void applySaveSlotToMissionState(u8);
-void createAccountProfile(u8 *, u8);
 void initIdleDemoTimersAndSave(void);
 struct UnkVoiceLine *mallocVoiceLineStruct(u16 *, f32, u8);
 u8 tickMultiPartVoiceLine(struct UnkVoiceLine *, f32);
@@ -980,7 +979,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     case 11:
                         bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
                         loadSlot = 0;
-                        createAccountProfile((u8 *)view->text[0], D_menu_overlay_800CF162);
+                        createAccountProfile((u8 *)view->text[0], (u8)D_menu_overlay_800CF162);
                         goto startGame;
                     case 12:
                         bsearchFactor5TableByU16Key(0x19, 0x64, 0x40);

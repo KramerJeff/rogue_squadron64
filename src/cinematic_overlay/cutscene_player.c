@@ -20,16 +20,7 @@
 #include "main/video_scheduler.h"
 #include "main/lookup_tables_asset_load.h"
 #include "game_config.h"
-// spawnCutsceneDebrisField sees these two returning a full int: its target masks the index at every use and not
-// after the call. The definitions in main/npc_slots.c return u16, so the header declarations are renamed here and
-// redeclared below. destroyAllNpcsInSlotChain compiles the same with either.
-#define findActiveNpcInSlotChain findActiveNpcInSlotChain_hdr
-#define revalidateNpcSlotIterator revalidateNpcSlotIterator_hdr
 #include "main/npc_slots.h"
-#undef findActiveNpcInSlotChain
-#undef revalidateNpcSlotIterator
-s32 findActiveNpcInSlotChain(u16, struct findActiveNpcInSlotChain_arg1 *);
-s32 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);
 #include "main/npc_spawn_groups.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_cell_cache.h"
@@ -950,8 +941,6 @@ struct CutsceneCraftCtx {
 
 extern struct CutsceneSlotOffset D_800B04AC[];
 extern void *D_cinematic_overlay_800B0B40[32];
-s32 markModelAnimChannelEntryActive(s32, s32);
-void setModelAnimSlotCycleDuration(s32, f32);
 void releaseSceneObjectMeshTree(void *);
 void spawnNamedTexturedEmitterNpc(void *, void *);
 void model_animation_offset_convert(void *);
@@ -1096,8 +1085,6 @@ struct CutsceneSceneNode {
 };
 
 extern void *D_cinematic_overlay_800B09C4;
-void seekAllModelAnimChannelsInSlotToTime(u32, f32);
-void parseModelAnimType2Entry(u32);
 
 #define ENTRY_NODE(i) ((struct CutsceneSceneNode *)&gCutsceneEntries[i].unk004)
 #define HOB_NODE(i) ((struct CutsceneSceneNode *)((u8 *)gCutsceneEntries[i].unk050 + 0xC))
@@ -2138,21 +2125,23 @@ struct CutsceneDebrisModel {
     char *name; /* 0x00 */
 };
 
-// arg1 is passed unextended (li a1,0xFFFF): this caller saw a wider type than the s16 in main/explosion_effects.c.
-u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
-                                     f32 arg7, f32 arg8, f32 arg9);
 extern u16 D_main_bss_8013957C;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+
+/* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
+   saw them returning s32 rather than the u16 that npc_slots.h declares. */
+#define findActiveNpcInSlotChainS32 ((s32 (*)(u16, struct findActiveNpcInSlotChain_arg1 *))findActiveNpcInSlotChain)
+#define revalidateNpcSlotIteratorS32 ((s32 (*)(struct findActiveNpcInSlotChain_arg1 *))revalidateNpcSlotIterator)
 
 static inline struct D_80130BB8_type *findCutsceneNpcByName(char *name, struct findActiveNpcInSlotChain_arg1 *iter,
                                                             u16 *out) {
     s32 idx;
     struct D_80130BB8_type *ctx;
 
-    for (idx = findActiveNpcInSlotChain(D_main_bss_8013957C, iter); (idx & 0xFFFF) != 0xFFFF;
-         idx = revalidateNpcSlotIterator(iter)) {
+    for (idx = findActiveNpcInSlotChainS32(D_main_bss_8013957C, iter); (idx & 0xFFFF) != 0xFFFF;
+         idx = revalidateNpcSlotIteratorS32(iter)) {
         ctx = getNpcContextByIndex(idx);
         if (ctx != NULL && ctx->unk0C != 0 &&
             rs_strcmp((u8 *)name, (u8 *)((struct CutsceneDebrisModel *)ctx->unk0C)->name) == 0) {

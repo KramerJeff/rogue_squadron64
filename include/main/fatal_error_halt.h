@@ -4,4 +4,6 @@
 #include "PR/ultratypes.h"
 #include "PR/os.h"
 
+s32 getUsableRdramSize(void);
+
 #endif

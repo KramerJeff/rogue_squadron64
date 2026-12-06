@@ -1276,7 +1276,7 @@ void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s3
 }
 
 
-u8 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
+s32 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
     f32 local[2];
 
     return transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, local);

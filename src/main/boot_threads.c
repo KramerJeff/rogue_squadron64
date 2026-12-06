@@ -6,6 +6,7 @@
 #include "main/bss_801128E0.h"
 #include "game_config.h"
 #include "main/boot_threads.h"
+#include "main/display_list_builder.h"
 #include "main/main_heap.h"
 #include "main/service_workers.h"
 #include "main/controller_si_polling.h"
@@ -44,9 +45,6 @@ extern struct game_config *D_main_bss_8010FCB0;
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);
-/* AUDIT: kept, header declares narrower s16/u16/u8 args: removing it gives DIFF 22 in thread3_video_handle */
-extern s32 initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
-extern u8 advanceVideoFrame(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
 extern s32 reapplyDisplayMode(s32, u8, u8, u8, u16, s32);
 extern void musyxNoopStub(void);
 extern struct FramebufferPartition D_main_bss_8010D208;

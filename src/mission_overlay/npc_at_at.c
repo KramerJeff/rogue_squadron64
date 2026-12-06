@@ -13,9 +13,6 @@
 #include "main/mesh_objects.h"
 #include "main/heavy_mech_effects.h"
 #include "main/model_animation.h"
-// Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
-// int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
-s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
 #include "main/random_effect_npcs.h"
@@ -505,10 +502,6 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
 }
 
 extern f32 D_mission_overlay_8010A630[];
-void clearModelAnimChannelEntry(s32);
-void releaseModelAnimSlot(s32);
-s32 markModelAnimChannelEntryActive(s32, s32);
-void setModelAnimSlotCycleDuration(s32, f32);
 
 void tickAtAtAudioAndWeaponState(struct UnkAtAtActor *actor) {
     f32 u;
@@ -869,8 +862,6 @@ extern f32 D_mission_overlay_8010A610;
 extern f32 D_mission_overlay_8010A614;
 extern u8 D_mission_overlay_8010A654[];
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-void seekAllModelAnimChannelsInSlotToTime(s32, f32);
-void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);

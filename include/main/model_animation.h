@@ -8,5 +8,11 @@ s32  resetModelAnimSlotTable(void);
 struct UnkAnimHandleNode;
 struct UnkAnimHeader;
 u32  flattenAnimTreeAndAllocateSlot(struct UnkAnimHandleNode *, struct UnkAnimHeader *);
+void releaseModelAnimSlot(u32);
+u32  markModelAnimChannelEntryActive(u32, u32);
+void clearModelAnimChannelEntry(u32);
+void seekAllModelAnimChannelsInSlotToTime(u32, f32);
+void setModelAnimSlotCycleDuration(u32, f32);
+void parseModelAnimType2Entry(u32);
 
 #endif

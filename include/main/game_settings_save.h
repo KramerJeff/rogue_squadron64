@@ -9,6 +9,7 @@ struct account_data;
 void runIdleFramesAndLoadSaveData(void);
 void loadDefaultHighScores(void);
 void highScoreBubbleSort(u8);
+void createAccountProfile(u8 *, s32);
 void applyAccountUnlocksToSettings(void);
 void serializeSettingsToSaveAndPersist(void);
 void setUnlockBitAndPersist(u8);

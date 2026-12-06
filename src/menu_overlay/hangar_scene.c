@@ -18,10 +18,7 @@
 #include "main/craft_npc_spawning.h"
 #include "main/musyx_synth.h"
 #include "main/audio_listener_snd_load.h"
-// The header declares hangarInitialize(s32, u8, s32, u8); the definition takes a u8 first parameter
-#define hangarInitialize hangarInitialize_hdr
 #include "menu_overlay/hangar_scene.h"
-#undef hangarInitialize
 #include "menu_overlay/format_text_elements.h"
 #include "menu_overlay/menu_init_and_unlocks.h"
 #include "menu_overlay/menu_voice_lines.h"

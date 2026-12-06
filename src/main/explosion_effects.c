@@ -1934,7 +1934,7 @@ s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
 extern struct UnkColor4 D_main_8003D224;
 extern struct UnkColor4 D_main_8003D2D4;
 
-void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                   f32 arg6, s32 arg7, f32 arg8) {
     struct UnkTrailTemplate tmpl;
     struct UnkExplosionTemplate etmpl;
@@ -2076,7 +2076,7 @@ u16 spawnEffectNpcWithRampedScale(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 ar
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
 }
 
-u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
+u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
                                      f32 arg7, f32 arg8, f32 arg9) {
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
 }
@@ -2144,7 +2144,7 @@ void spawnWaterSprayDebrisAndBurst(f32 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 
 }
 
 
-void spawnSpeedGatedTrailEffect(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+void spawnSpeedGatedTrailEffect(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                 f32 arg6, s32 arg7, f32 arg8) {
     if (D_main_bss_8013A944 != 0 && arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
         struct UnkTrailTemplate tmpl;

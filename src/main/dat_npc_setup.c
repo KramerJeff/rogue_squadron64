@@ -16,10 +16,11 @@
 
 #include "main/npc_slots.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_wingman.h"
+#include "mission_overlay/npc_mounted_animation.h"
 
 
 s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcTieVariantUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcProbeDriod(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
@@ -29,10 +30,8 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTankDroidUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcWingmanUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 craftMountedAnimationNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 datItemActorNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
@@ -456,7 +455,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
         break;
     case 12: case 18: case 19: case 41: case 67:
-        slot = spawnNpcOfType(npcTieVariantUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
         break;
     case 13: case 30: case 40: case 65: case 66:
         slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
@@ -486,7 +485,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcGroundTroopUpdate, item, 2, 0x55);
         break;
     case 39:
-        slot = spawnNpcOfType(npcWingmanUpdate, item, 2, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcWingmanUpdate, item, 2, 0x5A);
         break;
     case 42:
         slot = spawnNpcOfType(npcRadarDishUpdate, item, 2, 0x5A);
@@ -553,7 +552,7 @@ u16 spawnDatStructureNpcByType(u8 *item) {
         case 0x13:
         case 0x29:
         case 0x43:
-            slot = spawnNpcWithSubtype(npcTieVariantUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcTieVariantUpdate, item, 0x22, 0x55);
             break;
         case 0x24:
         case 0x2C:

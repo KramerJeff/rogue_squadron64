@@ -21,6 +21,7 @@
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/slot_action_dispatch.h"
+#include "main/random_numbers.h"
 
 typedef struct {
     f32 v[3];
@@ -161,7 +162,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 extern u8 D_main_bss_801399FB;
 void spawnByteAnimDebrisDefault(void *);
-s32 rand(void);
 struct UnkMinimalNpcOwner;
 void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *);
 

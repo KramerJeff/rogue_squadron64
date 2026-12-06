@@ -56,6 +56,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Declaration wave: high-class functions](#declaration-wave-high-class-functions-2026-12-06) (2026-12-06)
 - [Declaration wave: high-class globals](#declaration-wave-high-class-globals-2026-12-06) (2026-12-06)
 - [Shared structs for two globals](#shared-structs-for-two-globals-2026-12-06) (2026-12-06)
+- [Declaration wave: medium class](#declaration-wave-medium-class-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 
 ## Port pass from the build-check fork (2026-11-28)
@@ -1092,6 +1093,15 @@ files matched at once. `D_main_bss_80138D18` (one Opus worker, about 11 minutes)
 `initPlayerVehicleStateTables`, which keeps a pointer to slot+8, so the camera is a sub-struct. About 40
 `(struct UnkEffectObject *)` casts in `effect_objects.c` went with the move of that struct into the header. 59 includers
 checked, gate passed. High-class globals 3 to 1.
+
+## Declaration wave: medium class (2026-12-06)
+
+Integer width and signedness mismatches, 27 functions. Three Sonnet workers, each owning a family of symbols with both
+their definitions and callers (about four minutes each). 26 fixed; six definitions retyped to what the callers'
+code shows, including `initVideoBootWrapper`, which the high-class wave had left as a kept copy: narrowing every
+parameter into a local of the old type, with the parameters typed as the caller passes them, matched both sides.
+One worker stopped with background work still running and was stopped before the gate. Medium class 27 to 1
+(`load_hmt_and_hob`). Details in ISSUES section 6.
 
 ## File renames (2026-12-06)
 

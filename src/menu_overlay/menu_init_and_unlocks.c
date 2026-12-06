@@ -43,9 +43,6 @@ extern s32 D_main_bss_80137CFC;
 int sprintf(char *, const char *, ...);
 void registerSaveService(u8);
 void stopSaveServiceWorker(void);
-void menuControllerInput(s32, u8);
-void runMenuRandomBackdropScreen(s32, void *, u8, u8);
-void menuSubtype02Handler(s32);
 
 struct BootConfigView {
     u8  pad00[0x18];

@@ -418,7 +418,6 @@ extern f32 D_mission_overlay_8010B7A4;
 extern f32 D_mission_overlay_8010BC6C;
 extern f32 D_mission_overlay_8010BC70;
 /* the callers saw a u16 first parameter (lhu); defined with s16 in main/explosion_effects.c */
-void spawnGatedDistanceEffectPair(u16, void *, f32, f32, f32, f32, f32, s32, f32);
 f32 sinf(f32);
 f32 cosf(f32);
 

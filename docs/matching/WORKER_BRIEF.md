@@ -1008,8 +1008,10 @@ Loop shapes:
   stays `li`, but `0x8000` becomes `li -0x8000`, and a `u16` local gets an `andi`). When the target caller passes a
   value unextended, the prototype it saw had an `int` there. If the definition only uses the value narrowed, make
   its parameter `s32` and narrow into a local (`u16 excl = arg3;`): that kept
-  `findNpcInScaledBoxRegionExcludingPair` matching. It did not work for `initVideoBootWrapper` (DIFF 22), whose
-  stack arguments are read directly.
+  `findNpcInScaledBoxRegionExcludingPair` matching. For `initVideoBootWrapper` and `advanceVideoFrame` it took every
+  narrow parameter at once (typed as the caller passes it, narrowed into a local of the old type); changing only
+  the signature gave DIFF 22. A `u16` message parameter that the target never masks was an `s32`
+  (`npcWingmanUpdate`).
 - A `u8` local assigned once gets an in-place `andi 0xFF`; reusing one `u8` variable for several reads makes it a
   longer-lived pseudo and changes registers.
 - **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field

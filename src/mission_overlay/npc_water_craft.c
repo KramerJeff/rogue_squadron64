@@ -731,7 +731,6 @@ extern f32 D_mission_overlay_8010AF60[3];
 extern struct CraftPathDef D_mission_overlay_8010AF78[];
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
-void spawnSpeedGatedTrailEffect(u16, void *, f32, f32, f32, f32, f32, s32, f32);
 
 /* Bobs the craft up and down on the water. An inline: its locals form one stack chunk that the wake
    matrices reuse afterwards. */

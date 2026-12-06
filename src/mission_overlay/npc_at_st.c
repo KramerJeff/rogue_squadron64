@@ -14,9 +14,6 @@
 #include "main/terrain_sampling.h"
 #include "main/heavy_mech_effects.h"
 #include "main/model_animation.h"
-// Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
-// int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
-s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -469,8 +466,6 @@ struct AtStObj198 {
     u16 unk198;
 };
 
-void clearModelAnimChannelEntry(s32);
-void releaseModelAnimSlot(s32);
 void spawnByteAnimDebrisDefault(struct AtStActor *);
 void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
@@ -549,8 +544,6 @@ spawn:
     }
 }
 
-s32 markModelAnimChannelEntryActive(s32, s32);
-void setModelAnimSlotCycleDuration(s32, f32);
 
 /* A plain-block macro, needed to match. As a static inline, the parameter k is set up first, the unk54 load
  * gets a shorter life and takes $f4 from the l98 * l9C product. Wrapped in do-while(0), the three per-case
@@ -624,9 +617,7 @@ extern f32 D_mission_overlay_8010A680[];
 extern struct AtStModel *D_main_bss_80138D1C;
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
-void parseModelAnimType2Entry(s32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
-void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 void npcInitFromTemplate(struct AtStOwner *arg0);

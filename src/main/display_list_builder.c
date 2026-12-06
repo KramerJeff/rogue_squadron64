@@ -4090,9 +4090,16 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
     } while (i != D_main_bss_80128E98.count);
 }
 
-s32 advanceVideoFrame(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6, s32 arg7, s32 arg8,
-                      s32 arg9, s32 arg10, s32 arg11, s32 arg12, s32 arg13, u32 arg14, u8 arg15, u16 arg16,
-                      u16 arg17) {
+u8 advanceVideoFrame(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 arg6, s32 arg7, s32 arg8, s32 arg9, s32 arg10,
+    s32 arg11, s32 arg12, s32 arg13, u32 arg14, u8 p15, u16 p16, u16 p17) {
+    s16 arg0 = p0;
+    s16 arg1 = p1;
+    s16 arg2 = p2;
+    s16 arg3 = p3;
+    s16 arg4 = p4;
+    u8 arg15 = p15;
+    u16 arg16 = p16;
+    u16 arg17 = p17;
     bufferArbiterProducerScanWaitInline();
     swapBufferWithViMode();
     waitOnVideoQueue();
@@ -4111,9 +4118,16 @@ s32 advanceVideoFrame(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5
     return 0;
 }
 
-s32 initVideoBootWrapper(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s32 arg5, s32 arg6, s32 arg7, s32 arg8,
-                         s32 arg9, s32 arg10, s32 arg11, s32 arg12, s32 arg13, u32 arg14, u8 arg15, u16 arg16,
-                         u16 arg17) {
+s32 initVideoBootWrapper(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 arg6, s32 arg7, s32 arg8, s32 arg9, s32 arg10,
+    s32 arg11, s32 arg12, s32 arg13, u32 arg14, s32 p15, s32 p16, s32 p17) {
+    s16 arg0 = p0;
+    s16 arg1 = p1;
+    s16 arg2 = p2;
+    s16 arg3 = p3;
+    s16 arg4 = p4;
+    u8 arg15 = p15;
+    u16 arg16 = p16;
+    u16 arg17 = p17;
     clearPendingViChanges();
     clearPostSwapPendingFlags();
     initVideoSubsystem(arg0, arg1, arg2, arg3, arg4, (arg14 >> 2) & 1, (arg14 >> 3) & 1, (arg14 >> 4) & 1,

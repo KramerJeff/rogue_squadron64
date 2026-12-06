@@ -218,6 +218,29 @@ low class: `D_main_bss_80138D1C`, `80138D20` and `80138D24` are separately decla
 (`camera`, `cam`, `cam.lights`), `80138D1C` with its own view in 16 files. Possible bug to check:
 `requestCinematicNodeEvent` tests `camera->unk08 == 3` where every other site tests the view mode at `unk04`.
 
+**Status 2026-12-06 (medium class):** 26 of the 27 fixed; the regenerated list has 0 high, 1 medium, 85 low function
+symbols and 1 high, 27 low globals. The one left is `load_hmt_and_hob` (the hangar copy above). Each symbol has one
+prototype in its owning header (new: `mission_overlay/npc_wingman.h`). Where the caller's narrower or wider view was
+the original, the definition moved instead:
+
+- `initVideoBootWrapper` and `advanceVideoFrame` take the caller's `u16`/`s32` parameters and narrow them into
+  locals; the `boot_threads.c` copy (and its AUDIT comment) is gone.
+- `checkAndReturnByteFlagAsU8` returns `s32` (its four callers use the result unmasked).
+- `spawnEffectNpcWithRampedScaleExt`, `spawnGatedDistanceEffectPair`, `spawnSpeedGatedTrailEffect` take a `u16`
+  first parameter.
+- `craftMountedAnimationNpcHandler` has the `npc_update` signature and narrows the message into an `s32` local.
+
+Casts that remain, each needed for the match:
+
+- `npcWingmanUpdate` and `npcTieVariantUpdate` take the message as `s32` (a `u16` parameter is zero-extended on entry:
+  DIFF 86 and 99), so `dat_npc_setup.c` casts them to `npc_update` in the spawn calls. A function called through a
+  pointer of a different type: harmless here (same registers), listed for section 7.
+- `cutscene_player.c` calls `findActiveNpcInSlotChain` and `revalidateNpcSlotIterator` through `s32`-returning
+  function-pointer casts (`findActiveNpcInSlotChainS32`, the form `npc_actor_helpers.c` already uses): the target
+  uses the `u16` result unmasked (DIFF 40 with the header).
+- `game_settings_save.c` compares `(u32)getUsableRdramSize()`; `menu_screens.c` passes `(u8)` to
+  `createAccountProfile`.
+
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
 - **Low class:** pointer type, pointer against 32-bit integer, signedness, narrow width, or an empty `()` list. Also

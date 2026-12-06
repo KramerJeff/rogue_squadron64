@@ -28,9 +28,6 @@
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/mesh_objects.h"
 #include "main/model_animation.h"
-// Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
-// int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
-s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -351,10 +348,6 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
     }
 }
 
-extern void clearModelAnimChannelEntry(s32);
-extern void releaseModelAnimSlot(s32);
-extern s32 markModelAnimChannelEntryActive(s32, s32);
-extern void setModelAnimSlotCycleDuration(s32, f32);
 
 void func_mission_overlay_800EA470(AtPt *arg0) {
     clearModelAnimChannelEntry(arg0->chan);
@@ -440,11 +433,9 @@ extern f32 D_mission_overlay_8010B160[3];
 extern struct AtPtCamera *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-void seekAllModelAnimChannelsInSlotToTime(s32, f32);
 void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *, f32 *);
 void spawnByteAnimDebrisDefault(f32 *);
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
-void parseModelAnimType2Entry(s32);
 
 /* Turns the frame by the aim angles for the line-of-sight test, then restores it. */
 static inline s32 atPtAimHasLos(AtPt *ctx) {

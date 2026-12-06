@@ -38,11 +38,11 @@ In rough order of value.
    - Section 5: five questions that need an emulator measurement (whether the 192-context NPC pool ever fills,
      World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object
      pool). Each row says what to measure.
-   - Section 6: the declaration mismatches. The high class is done (2026-12-06) except one kept copy. Left: 27
-     medium and 85 low function symbols and 27 low globals, in
+   - Section 6: the declaration mismatches. The high and medium classes are done (2026-12-06) except two kept
+     copies. Left: 85 low function symbols and 27 low globals, in
      [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md). The fix is one prototype per
      symbol in its owning header, local copies deleted; the method is "A declaration wave" in
-     [`matching/HANDOFF.md`](matching/HANDOFF.md). Next: the medium class, then the low class (start with
+     [`matching/HANDOFF.md`](matching/HANDOFF.md). Next: the low class (start with
      `D_main_bss_80138D1C`, a pointer inside the scene slot declared in 16 files).
    - C15 and C20 (prototypes that differ from the callee), the B11 leftovers, and section 7 (portability to current
      compilers).
