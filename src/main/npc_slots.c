@@ -301,6 +301,8 @@ void reinsertNpcIntoSortedFreeList(struct D_80130BB8_type *arg0) {
         }
     }
     arg0->unk04 = NULL;
+    // original game bug, kept to match: only bits 0-1 are cleared; bit 8 (deferred destroy) survives the free, so a
+    // stale send to this context would run destroyNpcSlotByIndex on it again (ISSUES.md P10, not reached)
     arg0->unk14 &= 0xFFFC;
 }
 

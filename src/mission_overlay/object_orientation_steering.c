@@ -77,6 +77,8 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *p, f32 *d, struct SegmentSphereHit *hit) {
     struct findActiveNpcInSlotChain_arg1 it;
+    // original game bug, kept to match: a type-20 building answers this 4-byte query with an s32 health at +4,
+    // past q, into a stack word nothing reads
     struct ProbeQueryMsg q;
     struct D_80130BB8_type *ctx;
     u16 idx;

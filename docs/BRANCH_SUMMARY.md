@@ -945,3 +945,22 @@ Opus workers. Every changed function differed from the old refs only by relocati
 owner's go-ahead, `FrameRenderState` moved into `include/main/bss_801128E0.h` and its separate field symbols
 (`8011A890`, `898`, `899`, `89A`, `8A4`, `8B4`) went from the header and four other files; one
 `buildAndRegisterDefaultMaterial` read uses the file's `frameStateU16` accessor to keep its own `lui/lhu`.
+
+### ISSUES section 5 settled (2026-12-06, same branch)
+
+Six read-only Opus investigators, one per group of section 5 items, each checking the C, the target assembly and the
+shipped data extracted from the ROM (cutscene, HOB and DAT files). Reports: `docs/code_audit/phase4/section5_*.md`.
+
+- **Not a problem** (section 8): P3b, P6b, P9, P11, P12, P13, P14, P15, the `shutdownFormatMessageWorker` half of
+  P2a, P8-D2-5; also `spawnInheritedNpcVariantC` (section 4) is not reached and the power generator coil index is
+  always in range.
+- **Original game bugs, commented in the C** (section 4): `tickSpeechSubsystem` drops a clip and reads index -1
+  (reached in normal play, was P5c); `teardownGridLayerWorker` (was P2a, not reached by timing);
+  `allocObjectPoolNode` never uses slot 3 (reached, harmless) and does not check its block `rs_malloc`;
+  `findProbeNpcHit` gets an 8-byte reply to a 4-byte query (reached, harmless, was P8-D2-3);
+  `reinsertNpcIntoSortedFreeList` keeps the deferred-destroy bit (needs eviction).
+- **Left in section 5**, all needing an emulator measurement: whether the 192-context NPC pool ever fills (P10, A3),
+  World Devastator children outliving it (A4), the menu format worker's reply race (AF2), heap exhaustion in the
+  object pool (A1-pool).
+
+Comment-only source changes; ROM hash unchanged, the five files `OBJECT MATCH`.

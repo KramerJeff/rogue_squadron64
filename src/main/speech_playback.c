@@ -340,6 +340,9 @@ void tickSpeechSubsystem(f32 dt) {
             if (D_main_bss_80139C8D == 0 ||
                 (D_main_bss_80139C7C <= 0.0f && (subtitleSlots[subtitleSlotHead].flags & 0x80))) {
                 if (D_main_bss_80139C78 <= 0.0f) {
+                    // original game bug, kept to match: if enqueueSpeechClip fails (the one stream slot is still
+                    // stopping after a stop in the same tick), the clip is dropped, not retried, and D_main_80139C73
+                    // is 0, so the subtitle below is timed against D_main_80139B80[-1]
                     D_main_80139C73 = enqueueSpeechClip(subtitleSlots[subtitleSlotHead].clip,
                                                         subtitleSlots[subtitleSlotHead].arg1);
                     slot = &subtitleSlots[subtitleSlotHead];

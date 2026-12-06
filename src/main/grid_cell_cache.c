@@ -755,6 +755,8 @@ extern void *D_main_bss_80137A48;
 
 void teardownGridLayerWorker(void) {
     rs_free(D_main_bss_80137614);
+    // original game bug, kept to match: unregisters the HUD texture worker without waiting for an in-flight
+    // setupAssetDma reply; safe only because its queue drains during the last frame's wait (ISSUES.md P2a)
     unregisterServiceWorker(D_main_bss_80137A40);
     teardownAssetDma(D_main_bss_80138920, D_main_bss_80137A48);
 }

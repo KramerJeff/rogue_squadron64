@@ -62,6 +62,8 @@ struct PoolSlot *allocObjectPoolNode(u32 size) {
         if (blk->free < n) {
             last = blk;
         } else {
+            // original game bug, kept to match: i < 4 - n skips the last start slot, so slot 3 is never used and a
+            // block never fills (D_mission_overlay_8010C0D4 stays empty)
             for (i = 0; i < 4 - n; i++) {
                 if (blk->slotFree[i] != 0) {
 
@@ -79,6 +81,7 @@ struct PoolSlot *allocObjectPoolNode(u32 size) {
         }
         blk = blk->next;
     }
+    // original game bug, kept to match: this rs_malloc is not checked, so a full heap writes through NULL
     blk = rs_malloc(0x6C0, 1);
     blk->free = 4;
     one = 1; /* matching trick: a named constant makes the 1 load come before the loop counter setup */
