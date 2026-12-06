@@ -903,7 +903,7 @@ sanitizer agent. Findings are in `docs/code_audit/ISSUES.md`, the working report
 | 4. P8 | Every `spawnNpcOfType` and `slotDispatcherIter` site checked against the receiving handler. New items P10-P15 and the bug comments in `npc_probe_droid.c`, `npc_cues_emitters.c`, `npc_turret.c`, `craft_npc_spawning.c` (ISSUES sections 4, 5, 8) |
 | 5. Trick inventory | 486 rows. All 26 `__asm__` aliases and every symbol-defining asm block removed, most deep nests and volatile devices replaced; five tricks kept for an owner decision (ISSUES section 11) |
 | 6. Drafts | The 3 drafts compile; scores 8, 12, 58 as written |
-| 7. Emulator | **Not done**: computer-use access to the emulator was declined in this session |
+| 7. Emulator | Booted by the owner in an emulator: ran without problems |
 | 8. Fixes | C16-C18, B10, M-2, the analyzer blockers, missing prototypes in zlib and 6 other files, the `f32 dt` objective-check signature across the 16 level files, `dataBlockHeaderSize` moved to `provisional.ld` |
 
 Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0

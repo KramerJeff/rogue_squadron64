@@ -278,7 +278,7 @@ math helpers, the image downscaler on 319 ROM textures; findings in section 4).
 - The analyzer still stops on `asset_dma_manifest.c` and `textured_effect_npcs.c` (section 7).
 - The host run cannot see reads of unset memory (MemorySanitizer has no 32-bit runtime), threads or timing, and did
   not fuzz the JFIF decoder or the manifest parser.
-- No run in an emulator.
+- The owner's emulator run (2026-12-06, ran without problems) was a smoke test, not a check of these items.
 
 **To rerun** (in WSL; outputs go to `~/rs64_audit/`, never the repo):
 

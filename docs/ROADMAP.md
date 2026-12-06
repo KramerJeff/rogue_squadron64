@@ -189,7 +189,7 @@ two approved helpers. Either approve a third form or record that these stay in a
 
 ## Phase 4: second code audit
 
-**Status 2026-12-06: done except the emulator smoke test (step 7).** The scripts are in `tools/audit/`, the findings
+**Status 2026-12-06: done.** The owner booted `build/tyler.z64` in an emulator (step 7) and it ran without problems. The scripts are in `tools/audit/`, the findings
 in `docs/code_audit/ISSUES.md` (P8 and the trick inventory in sections 5, 8 and 11) and the working reports in
 `docs/code_audit/phase4/`. Open owner decisions: the five tricks with no legitimate form yet (ISSUES section 11) and
 U8.
