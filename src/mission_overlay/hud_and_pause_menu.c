@@ -6,6 +6,7 @@
 #include "levels.h"
 #include "mission_state.h"
 #include "player.h"
+#include "main/scene_slots.h"
 #include "secondary_weapons.h"
 
 #include "main/bss_80130B10.h"
@@ -1269,20 +1270,11 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
     }
 }
 
-struct PauseCamera {
-    /* 0x00 */ u8 pad00[0x28];
-    /* 0x28 */ Mat4x3 mtx;
-};
-
 struct PauseLight {
     /* 0x00 */ u8 pad00[0x70];
     /* 0x70 */ Vec3f dir;
 };
 
-extern struct {
-    void *unk0;
-    struct PauseCamera *cam;
-} D_main_bss_80138D18;
 extern struct PauseLight D_mission_overlay_80109F24;
 extern u16 D_main_bss_80139014;
 extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
@@ -1632,12 +1624,12 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         f32 (*m)[3];
         struct meshdef0_inner *mesh;
 
-        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18.cam->mtx);
+        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18[0].camera->unk28.m);
         frame[0][0] += frame[1][0];
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
         mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18.cam->mtx, 0x30);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18[0].camera->unk28.m, 0x30);
         addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;

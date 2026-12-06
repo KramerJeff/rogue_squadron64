@@ -120,13 +120,6 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
     e->b18 = 0;
 }
 
-typedef struct {
-    u8 pad0[4];
-    u8 *u4;
-    u8 pad8[0x144 - 8];
-} XwCell;
-
-extern XwCell D_main_bss_80138D18[];
 
 extern struct {
     u8 pad[0x2A0];
@@ -216,7 +209,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         if (e->w8 == 0) {
             if (e->f4 == 0.0f) {
                 if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) {
-                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x4D, 0x78, 0x40);
                     } else {
                         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
@@ -237,7 +230,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         } else {
             if (e->f4 == 1.0f) {
                 if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) || (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1)) {
-                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
                     } else {
                         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
@@ -292,7 +285,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
 
     p = &gPlayers[e->idx].inner;
     lookupHmtTextureByName((void *)p->object, (side & 2) ? (u8 *)"b" : (u8 *)"a", side & 1, m[0], NULL, 0);
-    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801097C4[side * 3], p);
     }
     if (e->h1A != 0xFFFF) {
@@ -304,7 +297,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch; the != 3 arm first gives the rodata order 0.8, 0.4 */
-        if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) != 3) {
+        if (D_main_bss_80138D18[e->idx].camera->unk04 != 3) {
             quatFromAxisAngleSafe(quat, axis, angle * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, angle * 0.8f);
@@ -395,7 +388,7 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         s32 prevTarget = e->h1A;
         u16 found;
         s32 target;
-        if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+        if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
             range = 16.0f;
         }
         found = findLockOnTarget(m, lockState, prevTarget, range, 0.992f, 12.5f);
@@ -489,7 +482,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->idx].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);

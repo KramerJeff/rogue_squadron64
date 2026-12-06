@@ -4,6 +4,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "hob.h"
+#include "main/scene_slots.h" /* D_main_bss_80138D18, the scene view slots */
 
 struct D_main_bss_801394E8_type {
     struct object_entry *object_entry; /* 0x00 */

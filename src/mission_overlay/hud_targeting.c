@@ -751,22 +751,6 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
     return ret;
 }
 
-/* The per-player vehicle slots (stride 0x144, see initPlayerVehicleStateTables). */
-struct HudVehicleSlotState {
-    /* 0x00 */ u8 pad00[4];
-    /* 0x04 */ u16 mode;
-    /* 0x06 */ u8 pad06[0x22];
-    /* 0x28 */ Mat4x3 mtx;
-};
-
-struct HudVehicleSlot {
-    /* 0x000 */ u8 active;
-    /* 0x001 */ u8 pad001[3];
-    /* 0x004 */ struct HudVehicleSlotState *state;
-    /* 0x008 */ u8 pad008[0x13C];
-};
-
-extern struct HudVehicleSlot D_main_bss_80138D18[];
 
 /* The view a HUD frame is drawn into: screen size, field of view, view matrix and the ui_element draw list. */
 struct HudCam {
@@ -859,7 +843,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         } else {
             v[0] = v[1] = v[2] = 0.0f;
         }
-        if (D_main_bss_80138D18[0].state->mode != 3) {
+        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
             pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
             pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
@@ -871,7 +855,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -932,7 +916,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (h->secondaryWeaponState == 0) {
             break;
         }
-        if (D_main_bss_80138D18[0].state->mode != 3) {
+        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + aim[3] * 2.0f;
             pts[0][1] = aim[1] + aim[4] * 2.0f;
             pts[0][2] = aim[2] + aim[5] * 2.0f;
@@ -944,7 +928,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -1201,7 +1185,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
         break;
     case SECONDARY_WEAPON_ION_CANNON:
         lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
-        if (D_main_bss_80138D18[gPlayers[0].inner.unk0B8].state->mode == 3 && gPlayers[0].inner.unk0B4 == 1) {
+        if (D_main_bss_80138D18[gPlayers[0].inner.unk0B8].camera->unk04 == 3 && gPlayers[0].inner.unk0B4 == 1) {
             accumulateVectorInObjectFrame(xf[0], D_mission_overlay_8010B4CC, (f32 *)&gPlayers[0].inner);
         }
         one = 1.0f;

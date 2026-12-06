@@ -208,14 +208,7 @@ void playerT16MainUpdate(s32 *arg0, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-typedef struct {
-    u8 pad0[4];
-    u8 *u4;
-    u8 pad8[0x144 - 8];
-} T16Cell;
-
 extern u8 D_mission_overlay_80109A40[];
-extern T16Cell D_main_bss_80138D18[];
 
 
 void computeT16Transform(T16State *, f32);
@@ -294,7 +287,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state[0]].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);

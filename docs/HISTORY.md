@@ -55,6 +55,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Documentation consolidated](#documentation-consolidated-2026-12-06) (2026-12-06)
 - [Declaration wave: high-class functions](#declaration-wave-high-class-functions-2026-12-06) (2026-12-06)
 - [Declaration wave: high-class globals](#declaration-wave-high-class-globals-2026-12-06) (2026-12-06)
+- [Shared structs for two globals](#shared-structs-for-two-globals-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 
 ## Port pass from the build-check fork (2026-11-28)
@@ -1081,6 +1082,16 @@ the local externs from 51 files (about six minutes). `boot_threads.c` and `fatal
 refs only by the relocation name (`osMemSize` against `D_80000318`); the full build matched and the refs were
 re-snapshotted. One kept copy (`D_main_bss_80130B58[]` in `attached_sound_emitter.c`, DIFF 9 as a scalar). High-class
 globals 20 to 3; the two struct-view globals are left for a pass of their own. Details in ISSUES section 6.
+
+## Shared structs for two globals (2026-12-06)
+
+The two high-class globals read through per-file struct views. `D_main_bss_80136DC0` (the orchestrator): every view
+was a renaming of `struct hmp_context` offsets, so the 84 uses were rewritten to its fields by script and all ten
+files matched at once. `D_main_bss_80138D18` (one Opus worker, about 11 minutes): 18 views merged into
+`struct SceneViewSlot` in `include/main/scene_slots.h`; flat camera fields gave DIFF 51 in
+`initPlayerVehicleStateTables`, which keeps a pointer to slot+8, so the camera is a sub-struct. About 40
+`(struct UnkEffectObject *)` casts in `effect_objects.c` went with the move of that struct into the header. 59 includers
+checked, gate passed. High-class globals 3 to 1.
 
 ## File renames (2026-12-06)
 

@@ -53,14 +53,14 @@ struct hmp_header {
 }; // size = 0x28
 
 struct hmp_context {
-    u16  *tile_indices;             /* 0x00 */
+    u16  *tile_indices;             /* 0x00: one per grid cell, low 13 bits index tiles */
     struct hmp_tile *tiles;         /* 0x04 */
     u16  *unk08;                    /* 0x08 */
-    UNIDENTIFIED_TYPE *tex_pointer; /* 0x0C */
-    f32   unk10;                    /* 0x10 */
-    Vec3f unk14;                    /* 0x14 */
-    Vec3f unk20;                    /* 0x20 */
-    Vec3f unk2C;                    /* 0x2C */
+    UNIDENTIFIED_TYPE *tex_pointer; /* 0x0C: per-cell entries (u16 pairs in grid_layer.c) */
+    f32   unk10;                    /* 0x10: height scale */
+    Vec3f unk14;                    /* 0x14: [1] is the base height */
+    Vec3f unk20;                    /* 0x20: [0], [1] are the minimum and maximum x */
+    Vec3f unk2C;                    /* 0x2C: [0], [1] are the minimum and maximum z */
     u16   width;                    /* 0x38 */
     u16   height;                   /* 0x3A */
     Vec3f rgb;                      /* 0x3C */

@@ -206,8 +206,17 @@ is a `struct rgba`, and `terrain_grid_raster.c` uses `gGameSettings.unlockAndSet
 
 - `D_main_bss_80130B58`: `attached_sound_emitter.c` keeps `extern s32 D_main_bss_80130B58[];` (AUDIT): as a scalar
   the load is scheduled above a store, DIFF 9.
-- `D_main_bss_80136DC0` (`struct hmp_context`, four per-file views) and `D_main_bss_80138D18` (an array of scene or
-  camera slots, 18 per-file views): each needs one shared struct written from all the views, a pass of its own.
+- ~~`D_main_bss_80136DC0` and `D_main_bss_80138D18`~~: done the same day, see below.
+
+**Status 2026-12-06 (struct-view globals):** high-class globals 3 to 1 (only the `D_main_bss_80130B58[]` copy above).
+`D_main_bss_80136DC0` is the level's `struct hmp_context`, declared once in `bss_80130BD0.h`; its four views
+(`TerrainGridInfo`, `GridHdr`, `SkyCameraSet`, a `mission_flow.c` view) are gone and their field names are comments in
+`hmp.h`. `D_main_bss_80138D18` is `struct SceneViewSlot[]` (0x144 bytes; the game has one slot) in the new
+`include/main/scene_slots.h`, with the camera block as a sub-struct (`initPlayerVehicleStateTables` keeps a pointer
+to it) and `struct UnkEffectObject` moved there from `effect_objects.c`; the 18 per-file views are gone. Left for the
+low class: `D_main_bss_80138D1C`, `80138D20` and `80138D24` are separately declared symbols inside that slot
+(`camera`, `cam`, `cam.lights`), `80138D1C` with its own view in 16 files. Possible bug to check:
+`requestCinematicNodeEvent` tests `camera->unk08 == 3` where every other site tests the view mode at `unk04`.
 
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).

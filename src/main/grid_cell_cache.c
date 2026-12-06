@@ -264,7 +264,6 @@ void buildGridCellAdjacencyTable(void) {
     tail[4].next = 0xFFFF;
 }
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern u16 D_main_bss_80136DFA;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern u16 D_main_bss_80136FC0;

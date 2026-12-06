@@ -7,6 +7,7 @@
 #include "main/terrain_sampling.h"
 #include "mission_overlay/cinematic_camera.h"
 #include "main/bss_80130B10.h"
+#include "main/scene_slots.h"
 
 // Interim BSS externs
 extern struct D_mission_overlay_8010B6E0_type *D_mission_overlay_8010B6E0;
@@ -230,8 +231,6 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
     }
 }
 
-extern struct { u8 pad[4]; u8 *cam; } D_main_bss_80138D18;
-
 void submitCameraTrackedObjectToRender(s32 *arg0) {
     Mat4x3 m;
     Vec3f d;
@@ -250,12 +249,12 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
                 idx += 60;
             }
             if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
-                u8 *cam;
+                struct UnkEffectObject *cam;
                 inst = &D_mission_overlay_8010B6E0[idx];
-                cam = D_main_bss_80138D18.cam;
-                d[0] = inst->unk00[0] - *(f32 *)(cam + 0x10);
-                d[1] = inst->unk00[1] - *(f32 *)(cam + 0x14);
-                d[2] = inst->unk00[2] - *(f32 *)(cam + 0x18);
+                cam = D_main_bss_80138D18[0].camera;
+                d[0] = inst->unk00[0] - cam->unk10.f[0];
+                d[1] = inst->unk00[1] - cam->unk10.f[1];
+                d[2] = inst->unk00[2] - cam->unk10.f[2];
                 f = (vec3Length(d) - 1.2f) * 6.2f;
                 if (f < 1.0f) {
                     f = 1.0f;

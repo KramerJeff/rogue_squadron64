@@ -6,6 +6,7 @@
 #include "main/terrain_grid_raster.h"
 #include "main/grid_layer.h"
 #include "main/bss_80136FD0.h"
+#include "main/bss_80130BD0.h"
 
 typedef struct GridCell {
     /* 0x00 */ u16 unk0;
@@ -33,7 +34,6 @@ extern u16 *D_main_bss_80137A4C;
 extern u16 D_main_bss_80137A58;
 extern Vec3f *D_main_bss_80137A54;
 extern GridCell *D_main_bss_80137A5C;
-extern struct hmp_context D_main_bss_80136DC0;
 
 void emitGridCellTileStrip(GridCell *, struct hmp_context *);
 void emitGridCellTileStripAdjacent(GridCell *, struct hmp_context *);

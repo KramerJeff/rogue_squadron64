@@ -17,6 +17,7 @@
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
 #include "npc_common.h"
+#include "main/bss_80130BD0.h"
 
 /* Type 0 dat item (spawn and placement records): the fields this file touches. */
 struct DatType0Item {
@@ -110,7 +111,6 @@ void parseDatItemCommon(void *item, f32 *pos) {
     }
 }
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern Vec3f D_main_bss_80136FB0;
 extern u8 D_main_bss_80130B3A;
 extern u8 D_main_bss_80130BA0;

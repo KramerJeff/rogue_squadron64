@@ -15,6 +15,7 @@
 #include "main/bss_80130B10.h"
 #include "main/bss_80130BD0.h"
 #include "main/bss_80136FD0.h"
+#include "main/scene_slots.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -23,7 +24,6 @@ extern s16 D_main_bss_80130C70[0x50];
 extern s16 D_main_bss_80130D10[0x50];
 extern s8  D_main_bss_80130DB0[0x40][0x40];
 extern s8  D_main_bss_80131DB0[0x40][0x40];
-extern struct hmp_context D_main_bss_80136DC0;
 extern u16 D_main_bss_80136FC0;
 extern struct hmp_header *hmpFile;
 extern u16 D_main_bss_80136FC8;
@@ -1046,11 +1046,6 @@ struct CutsceneActorArg {
     struct CutsceneActor **unk8;
 };
 
-struct CameraHolder {
-    void *unk0;
-    u8 *cam;
-};
-
 s32 getLevelCutsceneActorCallbackPrimary(void);
 s32 getLevelCutsceneActorCallbackSecondary(void);
 u8 isCameraTransitionIdle(void);
@@ -1059,7 +1054,6 @@ s32 beginSceneRenderFrame(s32);
 s32 cinematicSplineWalkerNpcHandler(void *, u16, void *);
 extern s32 D_8010CA1C;
 extern u8 D_main_bss_80138838;
-extern struct CameraHolder D_main_bss_80138D18;
 extern u8 D_main_bss_80130B39;
 extern f32 D_main_bss_80136FBC;
 extern s32 D_main_bss_80138898;
@@ -1158,9 +1152,9 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
                     D_main_bss_80138928 &= ~0x11;
                 }
             }
-            s->unk10C[0] = *(f32 *) (D_main_bss_80138D18.cam + 0x30);
-            s->unk10C[1] = *(f32 *) (D_main_bss_80138D18.cam + 0x3C);
-            s->unk10C[2] = *(f32 *) (D_main_bss_80138D18.cam + 0x48);
+            s->unk10C[0] = D_main_bss_80138D18[0].camera->unk28.m[0][2];
+            s->unk10C[1] = D_main_bss_80138D18[0].camera->unk28.m[1][2];
+            s->unk10C[2] = D_main_bss_80138D18[0].camera->unk28.m[2][2];
             normalize_vector(s->unk10C);
             if (cell != NULL) {
                 *(void **) ((u8 *) s + 0x6C) = cell; // needed to match: a non-struct store keeps it ahead of the D_main_bss_80136DD0 load

@@ -103,16 +103,6 @@ struct VwingState {
     VwingVec target;
 };
 
-typedef struct {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-} VwingNodeMeta;
-
-extern VwingNodeMeta D_main_bss_80138D18[];
 extern VwingVec D_mission_overlay_80109974[];
 extern f32 D_mission_overlay_80109920[3];
 void accumulateVectorInObjectFrame(void *, void *, void *);
@@ -303,7 +293,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
     sp90 = arg3;
     s4 = &gPlayers[arg0->slot].inner;
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)s4->object, (u8 *)name, s0, &sp20m.v[0].x, 0, 0);
-    if (D_main_bss_80138D18[arg0->slot].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->slot].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(&sp20m.v[0], &D_mission_overlay_80109974[s0], s4);
     }
     if (gPlayers[arg0->slot].inner.fire_mode == 1) {
@@ -312,7 +302,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         sp20m.v[0].x += sp50.x * 0.015f;
         sp20m.v[0].y += sp50.y * 0.015f;
         sp20m.v[0].z += sp50.z * 0.015f;
-        if (D_main_bss_80138D18[arg0->slot].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
             goto done;
         }
     }
@@ -325,7 +315,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         ang = constMinusSinfApprox(vec3Dot(&sp20m.v[1], &sp70.v)) * 57.295776f;
         axis = &sp80.v;
         vec3Cross(axis, &sp20m.v[1], &sp70.v);
-        if (D_main_bss_80138D18[arg0->slot].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
             ang *= 0.4f;
         } else {
             scale = 0.6f;
@@ -541,7 +531,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);

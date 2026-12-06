@@ -34,16 +34,6 @@ typedef struct {
     u8 *obj;                 /* 0x14 */
 } YwingState;
 
-typedef struct {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-} EffectCueMeta;
-
-extern EffectCueMeta D_main_bss_80138D18[];
 
 
 void playerYwingInit(YwingState *arg0, s32 arg1, s32 arg2) {
@@ -204,7 +194,7 @@ void orientEffectToVelocity(struct inner_player_struct *p, YwingState *st, f32 d
         mat34CrossRowsAndCopyPos(sp18, p->frame.m, 1.0f);
         mat3x3InverseInto(sp48, sp18);
         lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, (u8 *)"scnd", 0, spA8[0], 0, 0);
-        if (D_main_bss_80138D18[st->playerIdx].unk4->unk4 == 3) {
+        if (D_main_bss_80138D18[st->playerIdx].camera->unk04 == 3) {
             accumulateVectorInObjectFrame(spA8, D_mission_overlay_80109908, p);
         }
         transformVec3ByMat34(sp48, sp88, sp78);
@@ -268,7 +258,7 @@ static inline void emitTexturedEffectCueBody(s32 *arg0, s32 arg1, EffectCueVec *
     s2 = arg1 & 1;
     s1 = &gPlayers[*arg0].inner;
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)s1->object, (u8 *)name, s2, &sp20->v.x, 0, 0);
-    if (D_main_bss_80138D18[*arg0].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[*arg0].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(&sp20->v, &D_mission_overlay_801098E4[s2], s1);
     }
     dispatchCueByCategory(0, s1->unk0B6, (f32 *)&sp20->v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
@@ -305,7 +295,7 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
         }
         if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->playerIdx].asStruct.fire_secondary, &out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out.half[0]);
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 == 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 == 3) {
                 ctx[5] = 2.0f;
             }
         }
@@ -400,7 +390,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[state->playerIdx].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
@@ -424,7 +414,7 @@ void emitTexturedEffectCue(s32 *arg0, s32 arg1, EffectCueVec *arg2) {
     s2 = arg1 & 1;
     s1 = &gPlayers[*arg0].inner;
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)s1->object, (u8 *)name, s2, &sp20.v.x, 0, 0);
-    if (D_main_bss_80138D18[*arg0].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[*arg0].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(&sp20.v, &D_mission_overlay_801098E4[s2], s1);
     }
     dispatchCueByCategory(0, s1->unk0B6, (f32 *)&sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);

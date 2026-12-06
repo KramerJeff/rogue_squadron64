@@ -29,6 +29,7 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
+#include "main/bss_80130BD0.h"
 
 // Interim BSS externs
 extern u32 D_mission_overlay_8010B740[];
@@ -766,7 +767,6 @@ struct LevelStartItem {
     f32 margin;           /* 0x8C */
 };
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern f32 D_mission_overlay_8010B7A4;
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
 void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
@@ -834,26 +834,7 @@ struct UnkPlayerVec2A0 {
     u8 pad0C[0x294];
 };
 
-struct UnkSceneSlotTarget {
-    u16 unk0;
-    u16 unk2;
-    u16 unk4;
-    u8 pad06[0xA];
-    f32 pos[3];     /* 0x10 */
-    u8 pad1C[0xA4];
-    void *unkC0;    /* 0xC0 */
-    u8 padC4[0x14];
-    f32 unkD8;      /* 0xD8 */
-};
-
-struct UnkSceneSlot144 {
-    u8 pad00[4];
-    struct UnkSceneSlotTarget *unk4;
-    u8 pad08[0x13C];
-};
-
 extern struct UnkPlayerVec2A0 D_main_bss_8013803C[];
-extern struct UnkSceneSlot144 D_main_bss_80138D18[];
 extern u8 D_mission_overlay_8010CA18;
 void orthonormalizeFrame(Mat4x3);
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
@@ -907,7 +888,7 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     f32 rot[4];
     u8 color[4] = { 0x9C, 0x52, 0x10, 0xFF };
     f32 ground[10];
-    struct UnkSceneSlotTarget *tgt;
+    struct UnkEffectObject *tgt;
     void *self;
     u16 flags;
     u16 f2;
@@ -939,25 +920,25 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     arg0->unk184 = 0.5f;
     setObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
     arg0->unk0CC[29] = 0.0f;
-    tgt = D_main_bss_80138D18[arg0->unk0B8].unk4;
-    d[0] = arg0->frame.v.pos[0] - tgt->pos[0];
-    d[1] = arg0->frame.v.pos[1] - tgt->pos[1];
-    d[2] = arg0->frame.v.pos[2] - tgt->pos[2];
+    tgt = D_main_bss_80138D18[arg0->unk0B8].camera;
+    d[0] = arg0->frame.v.pos[0] - tgt->unk10.f[0];
+    d[1] = arg0->frame.v.pos[1] - tgt->unk10.f[1];
+    d[2] = arg0->frame.v.pos[2] - tgt->unk10.f[2];
     len = vec3Length(d);
-    if (D_main_bss_80138D18[arg0->unk0B8].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3) {
         goto burst;
     }
-    if (!(tgt->unk0 & 0x10) && tgt->unk4 == 2 && len < 0.75f) {
+    if (!(tgt->unk00 & 0x10) && tgt->unk04 == 2 && len < 0.75f) {
         goto burst;
     }
     self = &D_main_bss_80138A28[arg0->unk0B8];
     if (tgt == self) {
         goto skip;
     }
-    if (!(tgt->unk0 & 0x10)) {
+    if (!(tgt->unk00 & 0x10)) {
         goto burst;
     }
-    if (tgt->unk2 != 4) {
+    if (tgt->unk02 != 4) {
         goto burst;
     }
     if (tgt->unkC0 == self) {
@@ -1155,7 +1136,7 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
 
 void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1) {
     struct UnkPlayerMtx *mtx;
-    struct UnkSceneSlotTarget *tgt;
+    struct UnkEffectObject *tgt;
     u16 flags;
     Vec4f q;
     f32 ground[10];
@@ -1204,17 +1185,17 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
     orthonormalizeFrame(arg0->frame.m);
     mat34CrossRowsAndCopyPos((void *)mtx, arg0->frame.m, 1.0f);
     updateCraftScaledMatrix(arg0);
-    tgt = D_main_bss_80138D18[arg0->unk0B8].unk4;
-    if (tgt->unk4 == 4) {
+    tgt = D_main_bss_80138D18[arg0->unk0B8].camera;
+    if (tgt->unk04 == 4) {
         if (tgt->unkD8 < 0.0f) {
             tgt->unkD8 += 0.5f;
             if (tgt->unkD8 > 0.0f) {
-                D_main_bss_80138D18[arg0->unk0B8].unk4->unkD8 = 0.0f;
+                D_main_bss_80138D18[arg0->unk0B8].camera->unkD8 = 0.0f;
             }
         } else {
             tgt->unkD8 -= 0.5f;
             if (tgt->unkD8 < 0.0f) {
-                D_main_bss_80138D18[arg0->unk0B8].unk4->unkD8 = 0.0f;
+                D_main_bss_80138D18[arg0->unk0B8].camera->unkD8 = 0.0f;
             }
         }
     }
@@ -1420,7 +1401,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     } else {
         sy = 0.0f;
     }
-    if (D_main_bss_80138D18[arg0->unk0B8].unk4->unk4 == 2 || D_main_bss_80138D18[arg0->unk0B8].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 2 || D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3) {
         sx *= 0.85f;
         sy *= 0.85f;
     }
@@ -1439,7 +1420,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     if (D_mission_overlay_801096B0 > 0.0f) {
         D_mission_overlay_801096B0 -= dt;
     }
-    if (D_main_bss_80138838 != 0 && (D_main_bss_80138D18[arg0->unk0B8].unk4->unk0 & 0x80)) {
+    if (D_main_bss_80138838 != 0 && (D_main_bss_80138D18[arg0->unk0B8].camera->unk00 & 0x80)) {
         return;
     }
     flags = *(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0);

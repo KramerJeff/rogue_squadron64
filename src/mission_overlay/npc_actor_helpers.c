@@ -1270,18 +1270,11 @@ f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3
     return temp_fs0;
 }
 
-struct UnkTriggerVolume {
-    u8 active;
-    u8 pad01[7];
-    u8 unk08[0x13C];
-};
-
-extern struct UnkTriggerVolume D_main_bss_80138D18[];
 
 u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     f32 local[2];
     s32 i;
-    struct UnkTriggerVolume *vol;
+    struct SceneViewSlot *vol;
     f32 *out;
 
     i = 0;
@@ -1289,7 +1282,7 @@ u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     vol = D_main_bss_80138D18;
     for (; i < 1; i++) {
         if (vol->active != 0) {
-            if (transformVec3ToNpcLocalWithScale(vol->unk08, 0, arg0, arg1, out) != 0) {
+            if (transformVec3ToNpcLocalWithScale(&vol->cam, 0, arg0, arg1, out) != 0) {
                 return 1;
             }
         }

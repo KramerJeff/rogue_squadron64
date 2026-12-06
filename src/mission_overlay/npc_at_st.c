@@ -1450,18 +1450,8 @@ struct AtStUpdateArgs {
     f32 *unk08;
 };
 
-struct AtStViewEntry {
-    u8 pad000[0x04];
-    struct {
-        u8 pad00[0x04];
-        u16 unk04;
-    } *unk004;
-    u8 pad008[0x144 - 0x008];
-};
-
 extern u8 D_main_8009E5F8[];
 extern u8 D_mission_overlay_8010A6DC[];
-extern struct AtStViewEntry D_main_bss_80138D18[];
 void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
 void resetTransientPlayerStateFlags(void);
@@ -1671,7 +1661,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         mat34CrossRowsAndCopyPos(D_main_bss_8013800C, pos, 1.0f);
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[ps->unk0B8].unk004->unk04 != 3) {
+            if (D_main_bss_80138D18[ps->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(*(s32 *)args, ps->object, pos[0], 1.0f);
                 if (pl->unkAC != 0xFFFF) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);

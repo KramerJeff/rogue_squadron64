@@ -407,13 +407,6 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-typedef struct {
-    u8 pad0[4];
-    u8 *p4;
-    u8 pad8[0x144 - 8];
-} FalconUpdCam;
-
-extern FalconUpdCam D_main_bss_80138D18[];
 extern u8 D_mission_overlay_80109990[];
 
 void playerFalconInit(FalconState *, s32, s32);
@@ -492,7 +485,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((s32)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].p4 + 4) != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(arg2[0], (s32)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(arg2[2], arg2[0], (struct BankingBasis *)&p->frame, p->unk0BC);

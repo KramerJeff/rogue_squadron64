@@ -339,17 +339,6 @@ typedef struct {
     EffectV3 r0, r1, r2, r3;
 } EffectM43;
 
-struct EffectSceneSlot {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-};
-
-
-extern struct EffectSceneSlot D_main_bss_80138D18[];
 extern f32 D_mission_overlay_80109640[];
 extern f32 D_mission_overlay_80109654[];
 void accumulateVectorInObjectFrame(void *, void *, void *);
@@ -381,7 +370,7 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
     EffectV3 sp88;
     f32 *pv;
 
-    if (D_main_bss_80138D18[arg1->unk0B8].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg1->unk0B8].camera->unk04 == 3) {
         lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
         accumulateVectorInObjectFrame(&sp28, D_mission_overlay_80109654, arg1);
         pv = sp28.r0.v;
@@ -683,7 +672,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         a4 = arg2;
         enqueueMeshTypeForCleanup((void *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);

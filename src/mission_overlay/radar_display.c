@@ -14,6 +14,7 @@
 #include "main/dat_file_loading.h"
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
+#include "main/bss_80130BD0.h"
 
 // Interim BSS externs
 extern struct Radar *gRadar;
@@ -97,7 +98,6 @@ u32 data_junk_0C4DB0 D_mission_overlay_8010A088[] = {
 };
 */
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern u16 D_main_bss_80136DF8;
 extern struct hmp_tile *D_main_bss_80136DC4;
 

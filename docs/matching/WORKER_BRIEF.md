@@ -996,6 +996,10 @@ Loop shapes:
 
 ## Types, addressing and expressions
 
+- **Shared structs over per-file views.** When several files view one global through their own structs, the views
+  are usually renamings of the same offsets: map each view field onto one struct and the code is unchanged. Keep a
+  block as a sub-struct when any code takes its address (a pointer to slot+8 needed `struct SceneViewCamera cam`;
+  flat fields gave DIFF 51).
 - **A global's declared type steers its uses.** Signedness decides `cvt.s.w` alone against the unsigned fix-up
   sequence when converting to float (write `(f32)(u32)x` for an `s32` global the target converts unsigned), and an
   array declaration (`extern s32 x[];`) is scheduled differently from a scalar of the same address (DIFF 9 in

@@ -3,6 +3,7 @@
 #include "PR/ultratypes.h"
 
 #include "player.h"
+#include "main/scene_slots.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
@@ -218,16 +219,6 @@ extern f32 D_mission_overlay_8010A200;
 extern f32 D_mission_overlay_8010A1F8;
 extern f32 D_mission_overlay_8010A1FC;
 
-struct HangarCamSlot {
-    u8 pad00[4];
-    struct HangarCamInfo *info;
-    u8 pad08[0x144 - 8];
-};
-struct HangarCamInfo {
-    u8 pad00[4];
-    u16 type;
-};
-extern struct HangarCamSlot D_main_bss_80138D18[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -356,7 +347,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         break;
     case 4:
         msg4 = arg2;
-        if (D_main_bss_80138D18[npc->player].info->type == 3 &&
+        if (D_main_bss_80138D18[npc->player].camera->unk04 == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {

@@ -100,13 +100,7 @@ struct SkyNpc {
     struct SkyWalker *walker;
 };
 
-struct SkyCameraSet {
-    u8 pad00[0x48];
-    struct SkyLightDir *light;
-};
-
 extern u8 D_main_bss_80130B38;
-extern struct SkyCameraSet D_main_bss_80136DC0;
 extern struct SkyLightDir *D_main_bss_80136E08;
 extern u8 *D_main_bss_80138D1C;
 
@@ -961,11 +955,11 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 0x10:
             load_hmt_and_hob("gnrc_stuff/tat_sun", 0, 0, 0);
             walker->bodyMesh[0] = (u8 *)walkMeshdef0List("tat_sun");
-            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136DC0.light, 1.8f, 0.0f, 0.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], ((struct SkyLightDir *)D_main_bss_80136DC0.lights[0]), 1.8f, 0.0f, 0.0f, 0.0f);
             walker->bodyScale[0] = 1.4f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x9070000, 0);
             walker->bodyMesh[1] = (u8 *)walkMeshdef0List("tat_sun2");
-            orientSkyBody(v, walker->bodyOffset[1], D_main_bss_80136DC0.light, 1.8f, -10.0f, 0.0f, 15.0f);
+            orientSkyBody(v, walker->bodyOffset[1], ((struct SkyLightDir *)D_main_bss_80136DC0.lights[0]), 1.8f, -10.0f, 0.0f, 15.0f);
             walker->bodyScale[1] = 1.5f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[1], 0, 0x9070000, 0);
             walker->bodyCount = 2;

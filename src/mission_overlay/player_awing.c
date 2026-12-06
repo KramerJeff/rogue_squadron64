@@ -350,15 +350,10 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
 
 
 typedef struct {
-    u8 pad0[4];
-    struct { u8 pad[4]; u16 unk4; } *unk4;
-} ImpactAux;
-typedef struct {
     f32 x;
     f32 y;
     f32 z;
 } ImpV3;
-extern u8 D_main_bss_80138D18[];
 extern f32 D_mission_overlay_80109880[][3];
 extern f32 D_mission_overlay_80109800[3];
 void accumulateVectorInObjectFrame(f32 *, f32 *, void *);
@@ -378,7 +373,7 @@ void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
     } else {
         lookupHmtTextureByName((s32)o->object, "a", 0, m[0], 0, 0);
     }
-    if (((ImpactAux *)(D_main_bss_80138D18 + *(s32 *)arg0 * 0x144))->unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[*(s32 *)arg0].camera->unk04 == 3) {
         bit = arg1 & 1;
         accumulateVectorInObjectFrame(m[0], D_mission_overlay_80109880[bit], o);
         if (bit != 0) {
@@ -453,7 +448,7 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
     {
         arg0->lockTarget = lock;
         mat34CrossRowsAndCopyPos(sp28.m, p->frame.m, 1.0f);
-        if (((ImpactAux *)(D_main_bss_80138D18 + arg0->playerIndex * 0x144))->unk4->unk4 == 3) {
+        if (D_main_bss_80138D18[arg0->playerIndex].camera->unk04 == 3) {
             // needed to match: with one plain block, cse skips around it and then reuses &sp98 from the
             // acquireLockOnTarget call (a saved register up to transformVec3ByMat34). Two identical arms give the
             // block a label, which stops the skip; the jump pass merges the arms again, so no code is added.
@@ -583,7 +578,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (((ImpactAux *)(D_main_bss_80138D18 + p->unk0B8 * 0x144))->unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);

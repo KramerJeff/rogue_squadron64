@@ -173,15 +173,6 @@ void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
 }
 
 typedef struct {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-} NabooCamSlot;
-
-typedef struct {
     f32 x, y, z;
 } NabooVec;
 
@@ -193,7 +184,6 @@ typedef struct {
     NabooVec lockPos;    /* 0x08 */
 } NabooState;
 
-extern NabooCamSlot D_main_bss_80138D18[];
 extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
@@ -210,7 +200,7 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     f32 ang;
 
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, name, idx, m[0], 0, 0);
-    if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->playerIdx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_80109AB4[idx], p);
     }
     if (arg0->lockTarget != 0xFFFF) {
@@ -222,7 +212,7 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch, while the axis address computed before it is reused */
-        if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->playerIdx].camera->unk04 != 3) {
             quatFromAxisAngleSafe(quat, axis, ang * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, ang * 0.8f);
@@ -360,7 +350,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
