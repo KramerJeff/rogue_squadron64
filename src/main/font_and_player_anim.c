@@ -9,9 +9,7 @@
 #include "main/192E0.h"
 #include "main/texture_loader.h"
 #include "main/bss_80130BD0.h"
-#define resolvePlayerAnimChannelKeyValue resolvePlayerAnimChannelKeyValue_hdr
 #include "main/font_and_player_anim.h"
-#undef resolvePlayerAnimChannelKeyValue
 #include "main/lookup_tables_asset_load.h"
 
 s8  D_main_bss_80139960;
@@ -231,7 +229,6 @@ void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
 
 extern char *D_main_8009ED70[];
 extern char D_main_8003B6E0[]; /* "___" */
-extern char D_main_8003B730[]; /* "fonts/%s" */
 
 void loadFontAsset(u8 arg0) {
     char sp10[0x40];
@@ -245,7 +242,7 @@ void loadFontAsset(u8 arg0) {
     sp78.texture_name_offset = D_main_8003B6E0;
     sp78.one = 1;
     for (var_s2 = 0; var_s2 < 6; var_s2++) {
-        sprintf(sp10, D_main_8003B730, D_main_8009ED70[var_s2]);
+        sprintf(sp10, "fonts/%s", D_main_8009ED70[var_s2]);
         temp_v0 = load_asset(sp10);
         sp78.transparency_color.r = temp_v0->transparency_color.r;
         sp78.transparency_color.g = temp_v0->transparency_color.g;
@@ -335,17 +332,6 @@ void activateAnimationKeyframe(u16 arg0, u16 arg1, u8 arg2) {
         }
     }
 }
-
-// TODO: D_main_8003B730 ("fonts/%s") is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003B730\n"
-        "D_main_8003B730:\n"
-        ".word 0x666F6E74\n"
-        ".word 0x732F2573\n"
-        ".word 0x00000000\n"
-        ".section .text\n");
 
 f32 samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
     s16 temp_a0;
@@ -749,8 +735,7 @@ u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1
         i = 0;
         while (src->xy_offset_pointer[i].y == y0) {
             if (src->texture_count == i) {
-                do { } while (0); /* needed to match (found by the permuter): loop 2 register choice */
-                goto end;
+                return ret;
             }
             i++;
         }
@@ -1150,7 +1135,6 @@ s16 invokeMenuOverlayHeaderCallback(s16 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/font_and_player_anim", fake_func_80064294);
 
-/* alignment padding after the last literal (D_main_8003B828) */
-__asm__(".section .rodata\n"
-        ".word 0x19C00016\n"
-        ".section .text\n");
+/* Alignment padding the original linker left after this file's last rodata object (D_main_8003B828);
+ * emitted so the next file starts at the same offset. Not referenced. */
+const u32 rodata_padding_font_and_player_anim[] = { 0x19C00016 };

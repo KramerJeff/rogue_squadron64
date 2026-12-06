@@ -744,7 +744,7 @@ struct D_80130BB8_type;
 extern u16 D_main_bss_80139584;
 extern u8 gObjectiveBooleans[];
 extern s32 gObjectiveCounts[];
-extern u8 attached3DSoundEmitterNpcHandler[];
+s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
     WmObj *s0 = *(WmObj **)(arg0 + 4);
@@ -841,7 +841,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             }
             sp.slot = *(u16 *)(arg0 + 0x16);
             sp.kind = s0->type + 9;
-            s0->slot50 = spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))attached3DSoundEmitterNpcHandler, &sp, 1, 100);
+            s0->slot50 = spawnNpcOfType(attached3DSoundEmitterNpcHandler, &sp, 1, 100);
         } else {
             popNpcSlotFromTail(D_main_bss_80139584, arg0);
             s0->slot50 = 0xFFFF;

@@ -273,13 +273,10 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
 }
 
 void populateCutsceneSubtitleTextIds(void) {
-    s32 var_v1;
-    s32 why;
-    u32 temp;
+    s32 i;
 
-    for (var_v1 = 0xD; var_v1 >= 0; var_v1--) {
-        do {why = var_v1;} while(0); // Permuter magic
-        D_mission_overlay_8010B780[why] = 0;
+    for (i = 0; i < 14; i++) {
+        D_mission_overlay_8010B780[i] = 0;
     }
     D_mission_overlay_8010B740[0]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C;
     D_mission_overlay_8010B740[1]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C;
@@ -790,7 +787,6 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     struct UnkVec3f rot;
     struct SceneObjectEntry *obj;
     struct LevelStartItem *item;
-    f32 margin;
 
     if (arg1 == NULL || (obj = findNearestSceneObjectToPoint(arg1)) == NULL) {
         item = getLevelDatItemByName("player_StartPosition");
@@ -799,12 +795,10 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
             arg0->posY = item->pos.y;
             arg0->posZ = item->pos.z;
             rot = item->rot;
-            /* needed to match: the volatile read keeps CSE from merging the two margin loads */
-            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + *(volatile f32 *)&item->margin;
-            margin = item->margin;
-            D_mission_overlay_8010B794 = D_main_bss_80136DC0.unk20[1] - margin;
-            D_mission_overlay_8010B798 = D_main_bss_80136DC0.unk2C[0] + margin;
-            D_mission_overlay_8010B79C = D_main_bss_80136DC0.unk2C[1] - margin;
+            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + item->margin;
+            D_mission_overlay_8010B794 = D_main_bss_80136DC0.unk20[1] - item->margin;
+            D_mission_overlay_8010B798 = D_main_bss_80136DC0.unk2C[0] + item->margin;
+            D_mission_overlay_8010B79C = D_main_bss_80136DC0.unk2C[1] - item->margin;
             if (item->rangeMin < item->rangeMax) {
                 D_mission_overlay_8010B7A0 = item->rangeMin;
                 D_mission_overlay_8010B7A4 = item->rangeMax;

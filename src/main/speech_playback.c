@@ -194,27 +194,24 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
     return ret;
 }
 
-extern union {
-    s16 count;
-    u8 b[2];
-} D_main_bss_80139BA8_u __asm__("D_main_bss_80139BA8");
 extern u8 D_main_80139BA0[];
 
 u8 enqueueSpeechClip(u32 clip, u8 vol) {
     s32 handle;
 
     if (clip < 0x2F4) {
-        D_main_bss_80139BA8_u.count = (D_main_bss_80139BA8_u.count + 1) % 8;
-        stopSpeechHandleInline(D_main_bss_80139BA8_u.b[1]);
+        D_main_bss_80139BA8 = (D_main_bss_80139BA8 + 1) % 8;
+        /* the target reads the ring index's low byte (big-endian, +1) with lbu where it passes or returns a u8 */
+        stopSpeechHandleInline(((u8 *)&D_main_bss_80139BA8)[1]);
         handle = allocAndConfigureNewVoice((s16)voiceIdtoTextIdMap[clip], 0, 0xFF,
                                            (u8)(D_main_bss_80139C84 * vol), 0x40, 0, 0);
         if (handle != -1) {
             s32 *base = D_main_80139B80;
-            s16 idx = D_main_bss_80139BA8_u.count;
+            s16 idx = D_main_bss_80139BA8;
 
             base[idx] = handle;
             D_main_80139BA0[idx] = vol;
-            return D_main_bss_80139BA8_u.b[1] + 1;
+            return ((u8 *)&D_main_bss_80139BA8)[1] + 1;
         }
     }
     return 0;

@@ -749,3 +749,50 @@ the barrier list from wave 17 stands: none of the approved tricks makes such an 
 
 **Recommendation:** close tickAudioChannel as "won't match without a barrier" (score 58), as the MusyX plan's stop
 rule says.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+Worker D. Every `__asm__` alias and both deep `do { } while (0)` nests are gone; the two permuter fakes stay, with
+comments. The file is `OBJECT MATCH` when relocations are compared by address. The strict `check_func.py` shows three
+functions that differ only in relocation names, because they now use one symbol plus an offset; see below.
+
+| Item | Outcome |
+|---|---|
+| `D_main_bss_8013ACF4_nv` alias (non-volatile view) | Replaced. One `extern volatile u8 D_main_bss_8013ACF4` (MusyX `synthIdleWaitActive`). The menus poll `anyAudioSlotActive` (sndIsIdle) from the game thread while the audio side allocates voices. A plain declaration breaks `initMusyXEngine` (the store goes into a delay slot); the volatile read in allocateSynthVoice still matches. |
+| `D_main_bss_8013D939_b` alias | Replaced. One `extern struct UnkPoolByte D_main_bss_8013D939[]`; `struct UnkVoiceSlotRecord` (the same layout) is deleted. Strict match. |
+| Volatile `D8D4_v`/`D8D5_v`/`D890_v`/`D894_v` aliases (findActiveVoiceByKeyPair, applyNoteEventToGroup) | Replaced with the one pool symbol: `D_main_8013D880[i].unk54` (new `u16` field at +0x54), `[..].unk10`, `[..].unk14`. The +0x55 byte load is the `u16` key passed to the `u8` parameter of musyxComputeNotePlaybackRate (gcc narrows the MEM to the low byte). Same base symbol means gcc sees the real overlap, so no volatile is needed. |
+| 6-deep nest in findActiveVoiceByKeyPair | Removed. Not needed with the struct form: the plain read matches. |
+| `D_main_bss_8013ACA0_u` scalar alias (soundMacroOpPlaySampleKeymap) | Replaced. The seven `UnkWordBox`/`UnkByteBox` externs at 0x8013ACA0..B8 are now one `struct UnkSampleInfo D_main_bss_8013ACA0` (MusyX `SAMPLE_INFO newsmp`, the layout of the stack record in streamed_voices_3d_audio.c). The call takes `&D_main_bss_8013ACA0` in place of `(u8 *)&ACA8 - 8`. The rate computation is a small inline, `setVoicePlaybackRateInline` (MusyX DoSetPitch). |
+| 4-deep nest in `pushEffectEventInline` | Removed with the copy. `soundMacroPushEffectEvent` is written in MusyX's inpAddCtrl shape (`n = dest->count++; dest->events[n].type = ...` three times, no `ev` pointer). It matches out of line and inlined, so seqCmdHandler40-46 call it directly. |
+| Permuter fakes (musyxQuerySequenceLocked, spreadVoiceParamLockedVariant) | Kept, with `// Matching trick, no legitimate form found yet` comments. |
+| `justify`: `void *volatile D_main_bss_8013AF14` | Comment added. A removal test shows the target loads it twice (score 7 without volatile). No writer was found. Marked `TODO(revisit)`. |
+| `justify`: two-call third argument | Marked `TODO(revisit)`. The MusyX one-call form `(flags & 0x200) == 0` and a flag local both score 20. |
+
+**Relocation names.** findActiveVoiceByKeyPair, applyNoteEventToGroup and soundMacroOpPlaySampleKeymap now relocate
+against `D_main_8013D880+0xNN` and `D_main_bss_8013ACA0+0xNN`, where the reference object has splat's per-address
+names (`D_main_bss_8013D8D4`, `D_main_bss_8013ACA8`, ...). The addresses are the same: both name sets are defined at
+those addresses in `build/tyler.elf.map`, so the ROM bytes do not change. The strict check passes after the next
+full build, hash check and `--snapshot`. These are C functions, so `reloc_addrs.txt` needs no change. Verified with
+a copy of `check_func.py` that maps `D_[main_][bss_]XXXXXXXX` names to their address before comparing.
+
+**Why the permuter fakes stay.** In the `-dL` dump, loop.c reports 123 real insns for the loop with the fake. The
+always-true `if (D_main_bss_8013D8E4)` and its duplicate arm survive until after loop.c, so the move of the
+loop-test `-1` (life 1, savings 1) is "not desirable". Without the fake the loop has 87 insns, and the `-1` is
+hoisted into t3 (score 6). These shapes give score 6 or worse:
+- MusyX synthFXSetCtrl (`if (vid == id) {...} else return/break`);
+- a `for` loop;
+- the loop in an inline helper called between the mutex calls (score 25-28).
+
+A legitimate form needs about 26 more pre-loop insns that later passes delete.
+
+**Reusable:**
+- Per-field symbols (`D_main_bss_8013D8xx`) for one struct array make gcc 2.7.2 treat neighbouring fields as
+  independent. Indexing the real base symbol (`D_main_8013D880[i].field`) restores the alias relation that the
+  volatile views were faking. That can also remove loop-weight nests. The strict check then differs only in
+  relocation names, so compare by address.
+- gcc 2.7.2 forces the constant address of a global *struct member* into a pseudo (`memory_address` through
+  `change_address`). A scalar global's DECL_RTL is used directly. When one field is read twice in an extended block
+  around a call, CSE shares that pseudo, and the address lands in an s-register. A statement inside a small inline
+  ends the block at the inline's return label, so each read gets its own `lui`.
+- Writing `dest->events[n].f` three times, rather than through an `ev = &dest->events[n]` pointer, changes the global
+  allocator's order as much as a 4-deep nest did.

@@ -37,7 +37,7 @@ extern u16 D_main_bss_8013A528[14];
 #include "npc_common.h"
 
 struct SplineWalkerState {
-    volatile f32 pos[3];      /* 0x00 */
+    f32 pos[3];      /* 0x00 */
     struct CraftNpcCtx *ctx;  /* 0x0C */
 };
 
@@ -51,13 +51,13 @@ struct SplineWalkerArgs {
 };
 
 extern f32 D_main_8003C9A0;
-extern volatile u16 D_main_bss_80139594;
+extern u16 D_main_bss_80139594;
 
 struct CraftNode;
 struct BankingBasis;
 
 struct StubMarkerState {
-    volatile f32 pos[3];      /* 0x00 */
+    f32 pos[3];      /* 0x00 */
     struct CraftNpcCtx *ctx;  /* 0x0C */
     f32 timer;                /* 0x10 */
 };
@@ -198,7 +198,6 @@ extern u16 D_main_bss_8013A520;
 extern u32 D_main_bss_8013889C;
 s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
-extern char D_main_8003C960[];
 
 void loadCraftShadowTextures(s32 idx) {
     struct material_entry mat;
@@ -208,7 +207,7 @@ void loadCraftShadowTextures(s32 idx) {
     s32 i;
 
     if (D_main_bss_8013A528[idx] == 0xFFFF) {
-        asset = load_asset(D_main_8003C960);
+        asset = load_asset("pl_crafts/shadows_TM");
         while (1) {
             hdr = (struct full_image_header *)asset;
             for (i = 0; i < idx; i++) {
@@ -236,19 +235,6 @@ void loadCraftShadowTextures(s32 idx) {
     }
 }
 
-// TODO: D_main_8003C960 ("pl_crafts/shadows_TM") is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003C960\n"
-        "D_main_8003C960:\n"
-        ".word 0x706C5F63\n"
-        ".word 0x72616674\n"
-        ".word 0x732F7368\n"
-        ".word 0x61646F77\n"
-        ".word 0x735F544D\n"
-        ".word 0x00000000\n"
-        ".section .text\n");
 
 void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasis *basis, f32 arg3, f32 arg4) {
     f32 side[3];
@@ -463,7 +449,10 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            popNpcSlotFromTail(D_main_bss_80139594, self);
+            /* D_main_bss_80139594 is element [26] of the slot pool D_main_bss_80139560 (`D_main_bss_80139560[26]`
+               gives the same code; only the relocation name differs). Read as an aggregate member, as in the
+               original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
+            popNpcSlotFromTail(((struct { u16 v; } *)&D_main_bss_80139594)->v, self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -581,7 +570,6 @@ u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, f32 arg2, f32 arg3, s16 arg4) {
     return spawnNpcOfType(stubNpcHandler, &tmpl, 1, 10);
 }
 
-extern char D_main_8003C9B0[];
 
 u32 load_naboo_starfighter(u32 key) {
     u32 size;
@@ -593,9 +581,9 @@ u32 load_naboo_starfighter(u32 key) {
     u16 i;
     struct texture_entry *tex;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, D_main_8003C9B0);
+    size = get_asset_size_extra(D_main_bss_80137CFC, "pl_crafts/koelsch_HMT");
     buf = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, D_main_8003C9B0, 0);
+    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "pl_crafts/koelsch_HMT", 0);
     setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, buf);
     teardownAssetDma(D_main_bss_80138920, (void *)handle);
     decrypt_ns_hmt(buf, size, key);
@@ -645,21 +633,11 @@ u16 getPlayerField2(s32 arg0) {
     return gPlayers[arg0].unk002;
 }
 
-// TODO: D_main_8003C9B0 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003C9B0\n"
-        "D_main_8003C9B0:\n"
-        ".word 0x706C5F63\n"
-        ".word 0x72616674\n"
-        ".word 0x732F6B6F\n"
-        ".word 0x656C7363\n"
-        ".word 0x685F484D\n"
-        ".word 0x54008005\n"
-        ".word 0x45010004\n"
-        ".word 0x00000000\n"
-        ".section .text\n");
+/* The ten bytes that follow the "pl_crafts/koelsch_HMT" literal (0x16 bytes) in the target's .rodata, up to the
+   next string. They are not zero, so they are not alignment padding; they are kept as data (a halfword at the
+   string's end, then two words) so the strings after them stay at their offsets. */
+const u16 rodata_junk_koelsch_HMT_0 = 0x8005;
+const u32 rodata_junk_koelsch_HMT_1[] = { 0x45010004, 0x00000000 };
 
 u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
     f32 scale;
@@ -1010,6 +988,8 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Debr
                 self->unk14 |= (3 - set->level) << 6;
             }
         }
+        // original game bug, kept to match: no break, so every message 9 also runs the type query below and
+        // overwrites bytes 2-7 of the sender's message (within its object; no sender reads them back).
     case 11:
         arg->info.type = 0x14;
         arg->info.health = *(D_main_bss_80137CE4 + ctx->params->u6C.health);

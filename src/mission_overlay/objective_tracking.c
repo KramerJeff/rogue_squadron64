@@ -135,7 +135,8 @@ void calculateFriendliesSaved(void) {
 }
 
 void checkComplexObjectives(f32 dt) {
-    D_mission_overlay_8010A450[gCurrentLevel].checkComplexObjectives();
+    // dt is still in $f12 at the indirect call; levels 8, b, c, f and g read it.
+    D_mission_overlay_8010A450[gCurrentLevel].checkComplexObjectives(dt);
 }
 
 struct DatItemDamage {

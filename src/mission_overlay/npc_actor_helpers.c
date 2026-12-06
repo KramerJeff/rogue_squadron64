@@ -143,6 +143,8 @@ retry:
     skipPick = 0;
     picked = 0;
     switch (mode) {
+        /* Modes 7-10 set the flags and fall through into modes 0-3, so cases 8, 9 and 10 begin alike but are not
+           duplicates (the target has a separate jump-table entry and fall-through for each). */
         case 7:
             picked = 1;
         case 0:
@@ -579,8 +581,8 @@ void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
     computeAnchorRelativePositionByDistanceRatio(arg1[0], getObjectMeshTransformOrLocalInline(arg0, (u8 *)m), arg2, (f32 *)&v);
     *(struct Struct3f *)m[0] = v;
     angle = computeTurnVectorTowardTargetInline(arg1, m[0], &v);
-    do {} while (0); // needed to match: keeps the 0.1f literal load below the axis struct copy
-    if (fabsf(angle) > 0.1f) {
+    // fabsfAsm, not fabsf: the target loads the 0.1f literal after the abs.s, not up beside the axis struct copy.
+    if (fabsfAsm(angle) > 0.1f) {
         Vec4f q;
 
         if (angle > arg3) {

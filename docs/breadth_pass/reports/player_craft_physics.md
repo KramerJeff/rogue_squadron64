@@ -274,3 +274,12 @@ The score-4 draft matched with one change: `a = 0.4f; b = 0.7f;` go **after** th
 - No permuter run.
 
 Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing needed outside this file.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `populateCutsceneSubtitleTextIds`: the `do {why = var_v1;} while(0); // Permuter magic` is **gone**. The loop is
+  a plain `for (i = 0; i < 14; i++) D_mission_overlay_8010B780[i] = 0;`: gcc 2.8.1's loop reversal turns it into
+  the target's count-down `bgez` loop with a decrementing address giv. The count-down source forms all score 4.
+- `loadPlayerStartPosition`: the `*(volatile f32 *)&item->margin` read is **gone**. Reading `item->margin` at each
+  of its four uses (no `margin` local) gives the two loads of the target.
+- Final: `28 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

@@ -1325,7 +1325,8 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
         t1[0] = 0.0f;
         t1[1] = 0.0f;
         t1[2] = obj->unk64.z;
-        // needed to match: the block keeps the t1[0] reload below these two stores (permuter find).
+        // needed to match: the do/while(0) is a sched1/sched2 block boundary that keeps the t1[0] reload below
+        // these two stores, as in the target (a permuter find; no plain-statement order gives that schedule).
         do {
             t2[0] = 0.0f;
             t2[1] = 0.0f;
@@ -2027,6 +2028,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
         obj->unk28 = cur->unk28;
         break;
     }
+    // TODO(revisit): identical-arms trick, needed to match.
     // Three identical arms: after reload jump2 cross-jumps them and deletes both branches, but the load of the
     // node's type stays (the target has it, unused, before the unk10 copy).
     switch (((struct UnkEffectObject *)D_main_bss_80138D18[arg0->unk0B8].unk04)->unk04) {
@@ -2424,13 +2426,14 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
             case 2:
                 p->posX = item2->pos.x;
                 p->posY = item2->pos.y;
-                // needed to match: the if below has identical arms, which jump2 cross-jumps away (no code).
-                // The block split makes the case-2 %hi(D_8010C9E0) span blocks, so global-alloc (not
-                // local-alloc) assigns it a0 after item2 takes v1. The do { } while (0) gives item2's uses
-                // one loop-depth weight, so item2 outranks the switch index and gets v1 first.
+                // TODO(revisit): identical-arms trick, needed to match. The NULL check below has identical arms,
+                // which jump2 cross-jumps away (no code). The block split makes the case-2 %hi(D_8010C9E0) span
+                // blocks, so global-alloc (not local-alloc) assigns it a0 after item2 takes v1. The
+                // do { } while (0) gives item2's uses one loop-depth weight, so item2 outranks the switch index
+                // and gets v1 first. Without the do/while, or with plain statements, item2 and the index swap.
                 flags = D_8010C9E0;
                 do {
-                    if ((s32)item2 > 0) {
+                    if (item2 != NULL) {
                         z = item2->pos.z;
                         D_8010C9E0 = flags | 0x80;
                     } else {

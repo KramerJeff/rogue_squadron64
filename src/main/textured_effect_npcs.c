@@ -2499,24 +2499,19 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                 break;
             case 1:
                 n = (s16)((s16)rand() % 3) + 7;
-                for (i = 0; i < n;) {
+                for (i = 0; i < n; i++) {
                     composeRandomRotationMatrix(pos, vel, s->unk38 / 3.0f, 0x3C, 0, 0);
                     pos[0] += s->tex.pos[0];
                     pos[1] += s->tex.pos[1];
                     pos[2] += s->tex.pos[2];
                     scaleVec3ByRandomRange(vel, 1.5f, 3.0f);
                     t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-                    do {
-                        a = fabsfAsm(t) + 12.0f;
-                        t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
-                        b = fabsfAsm(t) + 1.5f;
-                        t = ((rand() & 0x7F) - 64.0f) / 320.0f;
-                        do {
-                            c = fabsfAsm(t) + 0.2f;
-                            spawnDebris1Npc(pos, vel, a, b, c);
-                            i++;
-                        } while (0);
-                    } while (0);
+                    a = fabsfAsm(t) + 12.0f;
+                    t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
+                    b = fabsfAsm(t) + 1.5f;
+                    t = ((rand() & 0x7F) - 64.0f) / 320.0f;
+                    c = fabsfAsm(t) + 0.2f;
+                    spawnDebris1Npc(pos, vel, a, b, c);
                     distanceAndDopplerNpcHelper(pos, 0.1f, 2.0f);
                 }
                 spawnOrientedNpc(2, (f32 *)s, 0, 0, s->unk3C * 25.0f, s->unk3C * 30.0f, 1.0f, 1.0f);
@@ -2775,7 +2770,8 @@ void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
 
     obj = ctx->unk38;
     p = ctx->unk34;
-    // needed to match: both branches below have identical arms, which jump2 cross-jumps away (no code).
+    // TODO(revisit): identical-arms trick, needed to match. Both ifs below have identical arms, which jump2
+    // cross-jumps away (no code).
     // This one is a cse block boundary between the data = p copy and the call, so the load stays in a2
     // and data gets its own saved register (move s1,a2 in the delay slot).
     if (obj) {
@@ -2803,8 +2799,10 @@ void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
     ctx->unk6C = 0;
     ctx->unk2B8 = 0;
     c = cosf(0.017453292f * (D_main_bss_80137CE4 + (f32 *)data)[0xDC / 4]);
-    // needed to match: makes the %hi(D_main_bss_80137CE4) pseudo span blocks (global), so it gets s2 after ctx/data
-    if ((s32)ctx > 0) {
+    // TODO(revisit): identical-arms trick (see above). The block split makes the %hi(D_main_bss_80137CE4) pseudo
+    // span blocks (global), so it gets s2 after ctx/data. Straight-line code scores 35; the stores alone in a
+    // do/while(0), 36; the stores alone under the NULL check (a real branch), 4.
+    if (ctx != NULL) {
         ctx->unkDC = c;
         ctx->unkE0 = (D_main_bss_80137CE4 + (f32 *)data)[0xD8 / 4];
         ctx->unkE4 = (D_main_bss_80137CE4 + (f32 *)data)[0xE0 / 4];

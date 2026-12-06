@@ -72,7 +72,7 @@ s32 lvh_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lvh_checkComplexObjectives(void) {
+s32 lvh_checkComplexObjectives(f32 dt) {
     if (((f64) getScaledPlayerCraftSpeed() < -0.3) && (getObjectiveBoolean(0x64) == 0)) {
         setObjectiveBoolean(0x64, 1U);
         increaseObjectiveCount(0x65, 1);

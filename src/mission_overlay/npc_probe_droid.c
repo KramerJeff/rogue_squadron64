@@ -555,6 +555,8 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 slotDispatcherIter(*(u16 *)m6, 5, &sp28);
             }
         }
+        // original game bug, kept to match: several message 6 senders pass only a 2-byte slot id, so this byte
+        // lands past their object (stack padding in every sender checked; audit P8-D1-1).
         m6[2] = 1;
         break;
     case 5:

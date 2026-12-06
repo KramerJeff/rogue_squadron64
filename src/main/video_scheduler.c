@@ -46,7 +46,7 @@ typedef union {
 extern RsOSTask *D_main_bss_80128CE4;
 extern RsOSTask gspTask;
 extern u8 rspbootTextStart[];
-extern u8 findModelAnimKeyframeByPhase[];
+extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 void clearFrameReadyFlag(void);
 u32 getTimeSinceLastFrame(void);
 void emitCombinerStateAndPatch(u32 arg0, u8 arg1);
@@ -809,7 +809,7 @@ void postSwapRdpReset(void) {
             gspTask.t.data_ptr = D_main_bss_8011A4C0 - 1;
             gspTask.t.data_size = 0;
             gspTask.t.ucode_boot = (u64 *)rspbootTextStart;
-            gspTask.t.ucode_boot_size = findModelAnimKeyframeByPhase - rspbootTextStart;
+            gspTask.t.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
             gspTask.t.ucode = (u64 *)D_main_800377C0;
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);

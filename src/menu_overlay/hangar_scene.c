@@ -16,6 +16,7 @@
 #include "main/speech_playback.h"
 #include "main/craft_npc_spawning.h"
 #include "main/musyx_synth.h"
+#include "main/audio_listener_snd_load.h"
 // The header declares hangarInitialize(s32, u8, s32, u8); the definition takes a u8 first parameter
 #define hangarInitialize hangarInitialize_hdr
 #include "menu_overlay/hangar_scene.h"
@@ -861,7 +862,6 @@ s32 beginSceneRenderFrame(s32);
 s32 requestViFeatureChange(s32);
 void rs_memset(u8 *, u8, u32);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-s32 findAudioChannelById(s32);
 void craftSelectionVoiceLineHelper(void);
 s32 tickEasedCameraKeyframeBlend(Vec3f, Vec3f, f32);
 struct UnkCraftVec3Words;

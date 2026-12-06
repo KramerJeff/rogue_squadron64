@@ -465,3 +465,11 @@ symbols. Still `OBJECT MATCH`.
   `double` compare takes two FPR pairs, which moves the kept value up to `$f4`.
 
 Nothing needed outside the file.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `updatePlayerAtStBehavior`: the `volatile f32 *row` and the volatile sx read are **gone**; plain
+  `stick = D_mission_overlay_8010BDD8[pad][1]; sx = D_mission_overlay_8010BDD8[pad][0];` matches (either order).
+  The owner-approved dead `if (sx < 0.0f) k = sx;` alone keeps the (dead) sx load: flow keeps the load while the
+  branch exists, and jump2 deletes the branch later.
+- Final: `13 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

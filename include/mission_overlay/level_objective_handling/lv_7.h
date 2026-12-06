@@ -6,6 +6,6 @@
 s32 lv7_initializeObjectTracking(void);
 s32 lv7_80104A58(void);
 s32 lv7_calculateFriendliesSaved(void);
-s32 lv7_checkComplexObjectives(void);
+s32 lv7_checkComplexObjectives(f32 dt);
 
 #endif

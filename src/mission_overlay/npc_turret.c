@@ -972,6 +972,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 setObjectDetailLevel(ctx->obj, set->level);
             }
         }
+        // original game bug, kept to match: no break, so message 9 falls into case 7 and hands its payload to
+        // dispatchSlotAction5IfActive, which reads it as a 12-byte hit message (+4, +8..11 are not set by any
+        // message 9 sender). No current sender delivers message 9 to a turret (audit P8-D2-1).
     case 7:
         dispatchSlotAction5IfActive((s32)self, arg2);
         return 1;

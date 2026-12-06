@@ -112,3 +112,21 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
 - Housekeeping slip: early in the session I wrote `chk.sh`, `func.c`, `splice.sh` and `new.c` into the session
   scratchpad shared with the orchestrator; `chk.sh` already existed there and was overwritten (`new.c` may have
   existed too). My other files were moved to `~/rs64_work/giant_debris2/`; the old `chk.sh` could not be restored.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+`check_func.py`: 17 matched in C, 1 still asm, 0 not matching, OBJECT MATCH.
+
+- Both `__asm__` rodata blocks that defined globals are gone. `D_main_8003C960` is now the literal
+  `"pl_crafts/shadows_TM"` in `loadCraftShadowTextures`. `D_main_8003C9B0` is the literal `"pl_crafts/koelsch_HMT"`
+  in `load_naboo_starfighter`; the ten non-zero bytes after it (`80 05 45 01 00 04`, then a zero word) are C data
+  after `getPlayerField2`: `const u16 rodata_junk_koelsch_HMT_0 = 0x8005;` then `const u32 rodata_junk_koelsch_HMT_1[]
+  = { 0x45010004, 0 };`. A single `const u8[10]` does not work: MIPS gcc word-aligns char arrays, so it lands at 0x68
+  instead of 0x66 (.rodata 0x10 too big).
+- `volatile` removed from `SplineWalkerState.pos`, `StubMarkerState.pos` and `D_main_bss_80139594`. The volatile
+  chain only kept the `D_main_bss_80139594` load below the `state->pos` stores. Reading the slot index as an aggregate
+  member does the same: `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `D_main_bss_80139594` is element [26] of
+  the slot pool `D_main_bss_80139560`, and `D_main_bss_80139560[26]` gives identical code with only the relocation name
+  different (`D_main_bss_80139560+0x34`), like the `[10]` uses in this file.
+- Kept, comments present: the trailing `.word` padding block (the allowed form) and the depth-1 `do {} while (0)` in
+  `updateDestructionDebrisNpc` (re-tested: still needed, OBJECT DIFFERS without it).

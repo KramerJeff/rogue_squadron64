@@ -242,3 +242,15 @@ Lesson for the depth brief (orchestrator): when a high-priority pseudo takes s0 
 lower-priority one, look for a value that can be made block-local across a call: local-alloc places it in a
 call-saved register before global alloc runs, and that is a hard conflict for everything live across the same call.
 Copying a parameter into a working local after the first call is the natural C shape for it.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `D_main_8003B730` ("fonts/%s"), defined in an `__asm__` `.rodata` block and read through an `extern`, is now the
+  literal `"fonts/%s"` in `loadFontAsset`'s `sprintf`. The string is emitted while that function is compiled, which
+  is exactly its old slot (0x320 in the file's `.rodata`). OBJECT MATCH.
+- `startPlayerSlotAnimationChannelLooping`: the permuter's `do { } while (0);` before `goto end` in the second
+  line-count loop is gone. `return ret;` in its place (the `end:` label only does `return ret;`) gives the same
+  register choice and matches. Without either, the loop-invariant copy of y0 is lost (score 22). Also tried, no
+  match: a `for` loop, swapped compare, `while (1)` with `break`, a goto loop, a do-while with a guard (score 11).
+- The trailing padding word 0x19C00016 is now a C array, `const u32 rodata_padding_font_and_player_anim[]`, in
+  place of the `__asm__` block (unique name: `rodata_junk` already exists as a global in vec3_matrix_utils.c).

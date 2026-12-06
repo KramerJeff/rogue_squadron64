@@ -164,3 +164,15 @@ in parallel with the sched1 dump analysis).
 ### For the orchestrator
 - Nothing required. Note: `findFreeNpcSlotByKey`, `getNextSlotNpcTypeId` return u16 as declared; the local
   prototype of `computeNamedAttachPointTransform` stays `(void *, s32, s32, s32 *, void *, s32, s32)`.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+`check_func.py`: 21 matched in C, 1 still asm, 0 not matching, OBJECT MATCH.
+
+- The `u16[]` alias of `D_main_bss_80139870` in `orientedNpcHandler` is gone: the file now declares it once as
+  `extern u16 D_main_bss_80139870[]` (explosion texture ids). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does
+  not match (+6 insns): the two `setMaterialFlagByIdInMeshTree` arms are no longer cross-jumped, so the element type
+  has to be in the declaration.
+- `walkDatTreeAndVisitChildren`: the `do {} while (0)` around the list push was not needed; removed.
+- Kept, comments present: the `volatile` pair in `npcDebris1Update` and the trailing `.word` padding block.
+  `meAttachOwner`'s comment needs no `TODO(revisit)`: its two arms differ (an if/return inline, not dead code).

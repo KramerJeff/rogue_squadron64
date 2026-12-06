@@ -5,6 +5,8 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 
+double fabs(double); /* gcc builtin, expanded inline (no fabs is linked) */
+
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 // The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
 static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }

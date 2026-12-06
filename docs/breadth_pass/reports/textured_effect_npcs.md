@@ -368,3 +368,12 @@ cross-jumping (jump2, after reload) deletes.
   substitute the constant in one arm, the arms differ, and the branch stays.
 - `fabsfAsm` (volatile asm) is a full scheduling barrier for registers too, not only for memory. An insn the target
   shows above it must come before it in the source.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `npcShieldGeneratorUpdate`: the 2-deep `do { } while (0)` nest in the case-1 debris loop is **gone**; a plain
+  `for (i = 0; i < n; i++)` matches. The nest dated from before the `fabsfAsm` fix and was no longer needed.
+- `npcSpawnInitTimedEffect`: `if ((s32)ctx > 0)` with identical arms is now `if (ctx != NULL)` (same code: jump2
+  deletes the branch and its compare). Both identical-arm ifs carry `TODO(revisit)`. Without the split it scores
+  35, with the stores in a do/while(0) 36, with only the stores under the NULL check (a real branch) 4.
+- Final: `23 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

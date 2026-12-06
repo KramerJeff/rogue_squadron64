@@ -44,3 +44,14 @@ precedes them in the file; no code change from that.
 - `sqrtf_recomp` is a real call here (not `sqrt.s`), so no helper was needed.
 
 File: 25 functions in C, only `fake_func_80099C4C` left as asm. OBJECT MATCH.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- The seven `__asm__` `.rodata` blocks (`D_main_8003DEC0`, `DEC4`, `DECC`, `DED0` = 127.0f; `DED4` = 0.08f,
+  `DED8` = 0.15f, `DEDC` = 0.3f) and their externs are gone; each use is the literal in its own function. gcc 2.7.2
+  emits each function's constants at its end, so the order is unchanged. OBJECT MATCH.
+- `update3DAudioFrame`: `*(volatile s32 *)&node->unk34 != -1` is now a plain `node->unk34 != -1`. Without the
+  volatile, `node->unk34 = call(); if (node->unk34 == -1)` let gcc thread the "known != -1" edge past the later
+  re-test (two branch targets off, score 2). Storing the call result in a local first
+  (`s32 handle = ...; node->unk34 = handle; if (handle == -1)`, in both arms) keeps the target's re-test and matches.
+- `D_main_8003DEE0` (1.0f plus padding) stays an `INCLUDE_RODATA` read through an extern; it was not in this pass.

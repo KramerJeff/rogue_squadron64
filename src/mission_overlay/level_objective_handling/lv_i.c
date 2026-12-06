@@ -9,7 +9,7 @@ s32 D_mission_overlay_8010D1E4;
 s32 D_mission_overlay_8010D1E8;
 s32 D_mission_overlay_8010D1EC;
 
-s32 lvi_checkComplexObjectives(void) {
+s32 lvi_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
 
     if ((getDatItemHealth("reb_generator") < 0x41) && (D_mission_overlay_8010D1E4 == 0)) {

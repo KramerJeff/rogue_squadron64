@@ -275,6 +275,9 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(arg3, &iter);
+    // original game bug, kept to match: every candidate writes its hit into the caller's buffer arg4, so a later,
+    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
+    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
@@ -778,10 +781,15 @@ struct SprayProbe {
     struct Vec3s dir;
 };
 
-extern u16 D_80139568_arr[] __asm__("D_main_bss_80139568");
-extern u16 D_80139738_arr[] __asm__("D_main_bss_80139738");
 extern u8 D_main_bss_80130B39;
 
+/*
+ * Case 1 reads D_main_bss_80139738 and D_main_bss_80139568 through a one-member struct cast. The target orders
+ * these loads as if they could alias the stores to the new state block (gcc's MEM_IN_STRUCT rule): they are
+ * aggregate members in the original. D_main_bss_80139568 is element [4] of the NPC slot pool D_main_bss_80139560
+ * (`D_main_bss_80139560[4]` gives the same code, only the relocation name differs); D_main_bss_80139738 sits in
+ * this file's cue state block at 0x80139730..0x80139743.
+ */
 s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *arg2) {
     struct SprayHit hit;
     f32 v[3];
@@ -804,7 +812,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         s->seg0.a = 0xFF;
         s->seg0.off[0] = s->seg0.off[1] = s->seg0.off[2] = 0;
         s->seg0.unk28 = s->seg0.unk2A = 0;
-        s->seg0.unk12 = D_80139738_arr[0];
+        s->seg0.unk12 = ((struct { u16 v; } *)&D_main_bss_80139738)->v;
         s->seg0.unk20 = s->seg0.unk24 = msg->size;
         s->vel = msg->src->vel;
         s->unkC0[0] = msg->size;
@@ -829,7 +837,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         s->kind = msg->kind;
         s->radius = 2.5f;
         s->done = 0;
-        popNpcSlotFromTail(D_80139568_arr[0], self);
+        popNpcSlotFromTail(((struct { u16 v; } *)&D_main_bss_80139568)->v, self);
         return 1;
     }
     case 2:
@@ -990,6 +998,8 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
     tmpl.type = arg0;
     tmpl.owner = arg1;
     tmpl.unk1A = arg4;
+    /* The `if (D_main_bss_80130B39 == 0) func_mission_overlay_800EFD6C(0xFA)` in cases 9, 6, 11 and 2-5 is
+       repeated in the source: the target has four separate calls, each falling into its own case's setup. */
     switch (arg0) {
     case 9:
         if (D_main_bss_80130B39 == 0) {
@@ -1155,6 +1165,9 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(arg3, &iter);
+    // original game bug, kept to match: every candidate writes its hit into the caller's buffer arg4, so a later,
+    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
+    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;

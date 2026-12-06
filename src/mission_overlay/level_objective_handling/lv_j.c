@@ -16,6 +16,6 @@ s32 lvj_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lvj_checkComplexObjectives(void) {
+s32 lvj_checkComplexObjectives(f32 dt) {
     return 0;
 }

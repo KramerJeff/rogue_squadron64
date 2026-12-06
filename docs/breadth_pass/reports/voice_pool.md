@@ -88,3 +88,21 @@ consumeVoiceSamples now matches (`19 matched in C, 1 still asm` / `OBJECT MATCH`
 The current form reads no unset locals. A permuter run seeded from the old score-3 draft (about 50,000 iterations)
 found it. It copies `avail` into a second variable, `queued`, compares and returns through `queued`, and still
 clamps and adds through `avail`. Without the final `queued = avail; return queued;` it scores 3 again.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+`check_func.py`: 19 matched in C, 1 still asm, 0 not matching, OBJECT MATCH. All 8 `__asm__` aliases are gone.
+
+- `speechSampleOffsets`, `numSpeechSamples`, `speechFile`: one declaration each (`void *`, `s32`, `void *`) at the top
+  and casts at the use (`(u32)numSpeechSamples`, `((u32 *)speechSampleOffsets)[sample]`, `(u32)speechFile`).
+- `D_main_80153420` (declared four ways: alloc / pool / full views and `data[0x1228]`): one `struct
+  UnkSpeechVoiceStream` covering 0x11DD..0x1228, which is the type the header already forward-declares. The bytes from
+  0x1200 are the same as `D_main_bss_80154620..80154644` (and `D_main_bss_801545C0` = +0x11A0); splat named them
+  separately and the code uses whichever name the target's relocations use.
+- `D_speechSlotsVol` / `D_speechSlot18Vol` (volatile aliases of `D_main_bss_80154620` / `D_main_bss_80154638`):
+  `struct UnkSpeechVoiceSlot.unk0` (the slot state) is now declared `volatile` in the one declaration, and
+  `D_main_bss_80154638` (the stop countdown) is declared `volatile`. Both are really shared with
+  `serviceVoicePoolFrame`, which runs from the SI callback, and `findFreeSpeechVoiceSlot` busy-waits on the state. The
+  functions that used the non-volatile view (`findVoiceSlotByAge`, `findFreeSpeechVoiceSlot`...) still match with a
+  volatile field (gcc 2.7.2).
+- `isVoiceHandleActive`'s identical-arm `if` now carries `TODO(revisit)`.

@@ -11,10 +11,17 @@ OSContPad    gControllerPads[4];
 OSMesg       gSIEventMesgBuf;
 OSMesgQueue  D_main_8010FF50;
 OSMesg       D_main_8010FF68;
+/* Not referenced: the 4 bytes at 0x8010FF6C between D_main_8010FF68 and the thread, declared so the objects
+   after it keep their original addresses. */
 u32          bss_padding;
 OSThread     D_main_8010FF70;
 u8           D_main_8010FF70_stack[0x400];
 struct D_main_80110520 D_main_80110520[4];
+/* Serial-bus state flags, volatile because the SI thread (siServiceThread) and its callers run concurrently:
+   80110741 SI poll in progress (set and cleared by siServiceThread, busy-waited on by waitForSerialIdle),
+   80110742 serial bus held by another user (set by waitForSerialIdle, cleared by releaseSerialLock, read by
+   wakeSerialThreadOnSi), 80110740 rumble enabled (initRumblePakSlots/setRumbleSuspended/initSiQueue write it,
+   the rumble start/stop calls test it; no cross-thread access to it is proven, it is declared like its neighbours). */
 volatile u8  D_main_bss_80110740;
 volatile u8  D_main_bss_80110741;
 volatile u8  D_main_bss_80110742;
@@ -180,6 +187,11 @@ void initRumblePakSlots(void) {
     }
 }
 
+/* Probably a statement macro in the original. The do/while(0) wrapper is needed to match: its loop notes keep loop.c
+   from hoisting the constant 4 and the &gSIEventMesgQueue address out of the controller loop (hoisted, they take
+   two more saved registers, as in initRumblePakSlots). An empty do/while(0) after the call does the same. */
+#define STOP_RUMBLE_MOTOR(pfs) do { osMotorStop(pfs); } while (0)
+
 void serviceRumblePakMotors(void) {
     s32 var_s1;
 
@@ -192,8 +204,7 @@ void serviceRumblePakMotors(void) {
             (D_main_80110520[var_s1].unk68 == 0)) continue;
 
         if (osMotorInit(&gSIEventMesgQueue, &D_main_80110520[var_s1].pfs, var_s1) == 0) {
-            osMotorStop(&D_main_80110520[var_s1].pfs);
-            do { } while (0);
+            STOP_RUMBLE_MOTOR(&D_main_80110520[var_s1].pfs);
             D_main_80110520[var_s1].unk6A = 0;
         } else {
             D_main_80110520[var_s1].unk68 = 0;

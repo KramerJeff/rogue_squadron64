@@ -4,6 +4,10 @@
 #include "zlib/infblock.h"
 #include "zlib/infutil.h"
 #include "zlib/zutil.h"
+#include "zlib/infcodes.h"
+#include "zlib/inftrees.h"
+
+s32 inflate_flush(inflate_blocks_statef *, z_stream *, s32);
 
 /* Table for deflate from PKZIP's appnote.txt. */
 u32 border[] = { /* Order of the bit length code lengths */

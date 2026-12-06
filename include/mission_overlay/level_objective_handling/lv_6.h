@@ -3,7 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-s32  lv6_checkComplexObjectives(void);
+s32  lv6_checkComplexObjectives(f32 dt);
 s32  lv6_initializeObjectTracking(void);
 s32  lv6_8010443C(void);
 s32  lv6_calculateFriendliesSaved(void);

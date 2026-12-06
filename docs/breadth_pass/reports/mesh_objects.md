@@ -217,3 +217,14 @@ Still a score-2 draft. The `name == NULL` path leaves `$s2` (`i`) as the caller'
 ## Original-bug reproduction (2026-12-01)
 
 `computeNamedAttachPointTransform`: **MATCH**. The `i = 0` before `goto found` is gone: on the `name == NULL` path the original never sets `i` (only its parity is read).
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `rebuildMeshInstanceNodesInline`: the four `do { } while (0)` nests (10 levels) are **kept**, now marked
+  "Matching trick, no legitimate form found yet". Tried without nests (scores in setMesh / addNpc / selectMesh):
+  a plain nested `for` + inner `do/while` 21/21/21 (loop.c reduces `&m->unk08` in the inner loop, so its init
+  sits inside the outer loop, and count loses v1 to t3); the `goto` inner loop with a `for` outer loop
+  23/23/23, with `do/while` 23/34/23 or 27, with `while` 32; `m = (struct meshdef1 *)(n + count)` 32. The goto
+  inner loop is needed in any form (the target's `&m->unk08` giv belongs to the outer loop).
+- `applyFlagsToMeshdef1List`: the frustration comment is now a neutral note.
+- Final: `36 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

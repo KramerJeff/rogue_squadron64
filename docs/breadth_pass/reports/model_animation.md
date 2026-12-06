@@ -83,3 +83,12 @@ only the `fake_func_80083C28` pad is left in assembly.
   scores 2.
 - Needed and commented: the fork's per-row output blocks (`a0, e0, a1, e1, a2` temporaries); the chained
   `out[n] = a = ...` form does not match. Not needed and removed: the fork's `do { } while (0)` around `py`.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- The three `__asm__` `.rodata` blocks (`D_main_8003DB18` = 1.0f, `D_main_8003DB1C` = 1.0f, `D_main_8003DB20` =
+  1/256) and their externs are gone. `allocateModelAnimSlot` writes `1.0f`, `getModelAnimChannelEntryDuration`
+  returns `1.0f` and `sampleModelAnimKeyframeVec3` multiplies by `(1.0f / 256.0f)`. Each function emits its own
+  pool word at its end, giving the original order DB18, DB1C, DB20. OBJECT MATCH.
+- `findModelAnimKeyframeByPhase`'s `do { } while (0)` (the `zero:` goto target) stays; its comment now records that
+  without it gcc 2.7.2 swaps t2/t3/t4 (score 15, rechecked today).

@@ -160,3 +160,10 @@ complete.
 - For the orchestrator: `include/mission_overlay/npc_actor_helpers.h` still says `/* still asm */` for
   func_mission_overlay_800EFDE0 and declares the first parameter `s32`. Every caller passes an object pointer cast
   to s32, so changing it means touching about 15 callers; the local rename works as it is.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `resolveNpcAttachmentPos`: the empty `do {} while (0);` is **gone**; `fabsfAsm(angle)` (the file's approved
+  helper) in place of `fabsf(angle)` keeps the 0.1f literal load after the abs.s, as in the target.
+- `func_mission_overlay_800EFDE0`: comment on cases 7-10 (they set flags and fall through into 0-3; not duplicates).
+- Final: `49 matched in C, 0 still asm, 0 not matching` / `OBJECT MATCH`.

@@ -150,6 +150,8 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                         }
                         c++;
                     } while (c < 4);
+                    // original game bug, kept to match: if all four frames are 1000 or more away, best was never
+                    // set in this call and the stale (or, on the first pass, unset) vector is applied.
                     if (0.17f < bestLen) {
                         f32 k = scaled / bestLen;
                         D_mission_overlay_8010B6E0[idx].unk00[0] += best[0] * k;

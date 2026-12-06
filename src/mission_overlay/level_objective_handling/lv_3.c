@@ -35,7 +35,7 @@ s32 lv3_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv3_checkComplexObjectives(void) {
+s32 lv3_checkComplexObjectives(f32 dt) {
     if ((getObjectiveBoolean(4) > 0) && (D_mission_overlay_8010D050 == 0)) {
         D_mission_overlay_8010D050 = 1;
         setHudEnableBit4();

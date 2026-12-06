@@ -6,7 +6,7 @@
 s32  lvd_initializeObjectTracking(void);
 s32  lvd_80107290(void);
 s32  lvd_calculateFriendliesSaved(void);
-s32  lvd_checkComplexObjectives(void);
+s32  lvd_checkComplexObjectives(f32 dt);
 void func_mission_overlay_80107338(void);
 void func_mission_overlay_80107354(void);
 

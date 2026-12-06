@@ -47,8 +47,6 @@ struct UnkAnimSlot {
 };
 
 extern struct UnkAnimSlot D_main_bss_8013A998[];
-extern f32 D_main_8003DB1C;
-extern const f32 D_main_8003DB20;
 
 static inline s16 isAnimSlotActiveInline(u32 slot) {
     s32 result = 0;
@@ -81,7 +79,6 @@ struct UnkAnimSlotViewA994 {
 };
 
 extern struct UnkAnimSlotViewA994 D_main_bss_8013A994[];
-extern const f32 D_main_8003DB18;
 extern struct UnkAnimSlotViewA99C D_main_bss_8013A99C[];
 extern struct UnkAnimSlotViewA9A0 D_main_bss_8013A9A0[];
 extern struct UnkAnimSlotViewA9A1 D_main_bss_8013A9A1[];
@@ -138,7 +135,8 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 idx, f32 phase) {
             D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk4 =
                 (f32)(frame - key->times[mid]) / (f32)(key->times[mid + 1] - key->times[mid]);
         } else {
-            // the do-while (0) changes only register allocation; the goto above jumps into it
+            // The do-while (0) (found by the permuter, 2026-12-01) changes only register allocation: without it
+            // gcc 2.7.2 swaps t2/t3/t4. The goto above jumps into it; no plain-C form found yet.
             do {
                 D_main_bss_8013A99C[slot - 1].entries[idx].unkC[j].unk0 = 0;
             zero:
@@ -191,7 +189,7 @@ u32 allocateModelAnimSlot(u8 **buf, struct UnkAnimHeader *hdr, u32 count) {
         D_main_bss_8013A9A1[slot - 1].unk0 = 0;
         for (i = 0; i < D_main_bss_8013A998[slot - 1].unk0->count; i++) {
             D_main_bss_8013A99C[slot - 1].entries[i].unk0 = 0.0f;
-            D_main_bss_8013A99C[slot - 1].entries[i].unk4 = D_main_8003DB18;
+            D_main_bss_8013A99C[slot - 1].entries[i].unk4 = 1.0f;
             D_main_bss_8013A99C[slot - 1].entries[i].unk8 = 0;
             D_main_bss_8013A99C[slot - 1].entries[i].unkC = rs_malloc(count * sizeof(struct UnkAnimKeyState), 0);
             D_main_bss_8013A99C[slot - 1].entries[i].unkC->unk0 = 0;
@@ -385,7 +383,7 @@ f32 getModelAnimChannelEntryDuration(u32 handle) {
     if (isAnimSlotActive(slot)) {
         ret = D_main_bss_8013A99C[slot - 1].entries[idx].unk4;
     } else {
-        ret = D_main_8003DB1C;
+        ret = 1.0f;
     }
     return ret;
 }
@@ -405,9 +403,9 @@ s32 sampleModelAnimKeyframeVec3(u32 handle, f32 *out) {
 
     if (isAnimSlotActive(slot)) {
         if (D_main_bss_8013A998[slot - 1].unk0->tracks[idx].flags & 1) {
-            out[0] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[0] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * D_main_8003DB20;
-            out[1] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[1] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * D_main_8003DB20;
-            out[2] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[2] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * D_main_8003DB20;
+            out[0] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[0] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * (1.0f / 256.0f);
+            out[1] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[1] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * (1.0f / 256.0f);
+            out[2] = D_main_bss_8013A998[slot - 1].unk0->tracks[idx].vec[2] * D_main_bss_8013A99C[slot - 1].entries[idx].unk0 * (1.0f / 256.0f);
             return 1;
         }
         return 0;
@@ -426,33 +424,6 @@ struct UnkAnimKeyFull {
     s16 (*rot)[4];
     s16 (*piv)[3];
 };
-
-// TODO: D_main_8003DB18 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DB18\n"
-        "D_main_8003DB18:\n"
-        ".word 0x3F800000\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DB1C is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DB1C\n"
-        "D_main_8003DB1C:\n"
-        ".word 0x3F800000\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DB20 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DB20\n"
-        "D_main_8003DB20:\n"
-        ".word 0x3B800000\n"
-        ".section .text\n");
 
 void parseModelAnimType2Entry(u32 slot) {
     u32 i;

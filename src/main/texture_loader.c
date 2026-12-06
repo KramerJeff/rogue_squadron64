@@ -7,6 +7,7 @@
 #include "main/main_heap.h"
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
+#include "main/string_utils.h"
 
 struct TexBytes4 {
     u8 b[4];

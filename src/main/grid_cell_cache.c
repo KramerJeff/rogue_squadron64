@@ -786,10 +786,6 @@ void hudDisplayUpdateWorker(OSId *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/grid_cell_cache", fake_func_800496F4);
 
-/* three padding words that follow 0.5f (D_main_8003A810, which the C now emits) in the original */
-__asm__(".section .rodata
-.word 0xAFB005A8
-.word 0xAFA70564
-.word 0xAFA00010
-.section .text
-");
+/* Rodata padding: three words that follow 0.5f (D_main_8003A810, which the C now emits) in the original, emitted
+ * so the next file's rodata starts at the same offset. Not referenced. */
+const u32 rodata_padding_grid_cell_cache[] = { 0xAFB005A8, 0xAFA70564, 0xAFA00010 };

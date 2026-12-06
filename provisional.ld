@@ -1,3 +1,7 @@
+/* Absolute symbols the game's code takes the address of. dataBlockHeaderSize: the size of the data block header
+ * table, whose address initDmaSlots (main/asset_dma_manifest.c) uses as a number. */
+dataBlockHeaderSize = 0x40;
+
 SECTIONS
 {
     HIDDEN(__romPos = 0);

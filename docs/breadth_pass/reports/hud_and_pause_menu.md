@@ -162,3 +162,9 @@ NEEDS ORCHESTRATOR: `include/mission_overlay/hud_and_pause_menu.h` declares `han
 u16 message (npc_update), worked around with `switch ((u16)msg)`. Nothing else outside the file.
 
 **Orchestrator (2026-11-30):** `handleHUD` now takes `u16 msg` in its definition and in `hud_and_pause_menu.h`; the `(u16)` cast in its switch is gone and its three including files still match.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `updateHudHealthIndicator`: the locals `permuter` / `magic` are renamed `flashPhase` / `flashPulse`.
+- `evalPauseMenuInputMode`: the "!! NOTE !!" comment now says what the modern-asn64 fix was (commit 05c9860).
+- Final: `13 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

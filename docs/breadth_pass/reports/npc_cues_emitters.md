@@ -118,3 +118,16 @@ the distance-block register tie: 15 min (RTL dump, then the test file). About 1 
 - include/main/npc_cues_emitters.h declares `dispatchCueByCategory(s32, u16, f32 *, f32 *, ...)`; the third parameter is the
   cue's frame (pos/fwd/up/vel rows, 0x30 bytes), so a `Mat4x3`-style type would remove the cast in this file.
   Not required for the match.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+`check_func.py`: 13 matched in C, 1 still asm, 0 not matching, OBJECT MATCH.
+
+- The two `u16[]` aliases in `sprayEffectEmitterNpcHandler` are gone. Plain scalar reads of `D_main_bss_80139738` /
+  `D_main_bss_80139568` score 15: the target keeps both loads below the stores to the new state block, which gcc 2.8.1
+  only does when the load is an aggregate member (MEM_IN_STRUCT). They are now read as
+  `((struct { u16 v; } *)&sym)->v`. `D_main_bss_80139568` is element [4] of the slot pool `D_main_bss_80139560`;
+  `D_main_bss_80139560[4]` gives the same code, only the relocation name differs. A `((u16 *)&sym)[0]` cast does not
+  help (gcc folds `*(T *)&x` back to `x`).
+- `dispatchCueByCategory`: the repeated `if (D_main_bss_80130B39 == 0) func_mission_overlay_800EFD6C(0xFA)` in cases
+  9, 6, 11 and 2-5 is real (four separate calls in the target); comment added.

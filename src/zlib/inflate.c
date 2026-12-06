@@ -5,6 +5,7 @@
 #include "zlib/forward_declares.h"
 #include "zlib/zutil.h"
 #include "zlib/adler32.h"
+#include "zlib/infblock.h"
 
 struct internal_state {
 

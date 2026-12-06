@@ -67,7 +67,7 @@ struct UnkBurstVariantTemplate {
 };
 
 extern s32 D_main_bss_80130C04;
-extern u8 D_main_bss_80139870[];
+extern u16 D_main_bss_80139870[]; /* explosion texture ids, filled by loadAssetAndIterateSubchunks in random_effect_npcs */
 
 u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkBurstVariantTemplate tmpl;
@@ -337,7 +337,6 @@ struct UnkVisBucketArg {
 };
 
 extern char *D_main_800A0A90[];
-extern u16 D_main_bss_80139870_u16[] __asm__("D_main_bss_80139870");
 
 void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
@@ -395,7 +394,7 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
-                                              D_main_bss_80139870_u16[(s32)((1.0f - s->unk44) * 20.0f)]);
+                                              D_main_bss_80139870[(s32)((1.0f - s->unk44) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
                                               D_main_bss_80139900[(s32)((1.0f - s->unk44) * 6.0f)]);
@@ -1062,15 +1061,13 @@ void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner 
     node->unk10 = (diff[0] - n[0] * k) * 256.0f;
     node->unk12 = (diff[1] - n[1] * k) * 256.0f;
     node->unk14 = (diff[2] - n[2] * k) * 256.0f;
-    do {
-        head = arg2->unk48->unk20;
-        ((struct DatLink *)&node->unk08)->next = head;
-        if (head != NULL) {
-            head->prev = (struct DatLink *)&node->unk08;
-        }
-        ((struct DatLink *)&node->unk08)->prev = NULL;
-        arg2->unk48->unk20 = (struct DatLink *)&node->unk08;
-    } while (0);
+    head = arg2->unk48->unk20;
+    ((struct DatLink *)&node->unk08)->next = head;
+    if (head != NULL) {
+        head->prev = (struct DatLink *)&node->unk08;
+    }
+    ((struct DatLink *)&node->unk08)->prev = NULL;
+    arg2->unk48->unk20 = (struct DatLink *)&node->unk08;
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa4Hi);

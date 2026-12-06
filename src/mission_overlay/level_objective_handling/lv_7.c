@@ -10,7 +10,7 @@ s32 D_mission_overlay_8010D098;
 s32 D_mission_overlay_8010D09C;
 s32 D_mission_overlay_8010D0A0;
 
-s32 lv7_checkComplexObjectives(void) {
+s32 lv7_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
     s32 temp_v0_2;
     s32 temp_v0_3;

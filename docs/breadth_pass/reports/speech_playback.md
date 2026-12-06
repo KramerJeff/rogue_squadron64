@@ -61,3 +61,11 @@ function to a draft is not possible from a worker: the file is fully in C, so th
 ## Original-bug reproduction (2026-12-01)
 
 `getSpeechPlaybackElapsedTime`: **MATCH**. `total` is no longer initialised to 0.0f; the original leaves it unset if the voice slot is freed between the two calls.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+`check_func.py`: 20 matched in C, 0 still asm, 0 not matching, OBJECT MATCH.
+
+- The union alias of `D_main_bss_80139BA8` in `enqueueSpeechClip` is gone: the count is the existing `s16`
+  declaration, and the byte reads are `((u8 *)&D_main_bss_80139BA8)[1]` (the low byte, `lbu sym+1`). Matched on the
+  first try.

@@ -38,6 +38,10 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/objective_tracking.h"
 #include "main/grid_layer.h"
+#include "main/text_files.h"
+#include "main/voice_subtitles.h"
+#include "main/npc_cues_emitters.h"
+#include "main/dat_npc_setup.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -622,7 +626,7 @@ extern s32 D_main_8009EBC0;
 extern s32 D_main_8009EC10;
 extern struct Vec3Copy D_main_bss_801375F8;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
-extern s32 D_mission_overlay_8010BFDC;
+extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
 extern u8 D_main_bss_80130B41;
 void initEffectObjectFromLevelData(s32, s32);
@@ -655,7 +659,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     h = getBootConfigField12();
     setScreenColorOverlay(0, 0, (u16)half, h, getBootConfigField14() - (half + 1), 0, 0, 0);
     setSubtitleOverlayScreenPos(0, -4);
-    D_mission_overlay_8010BFDC = 0;
+    D_mission_overlay_8010BFDC = 0.0f;
     D_mission_overlay_8010CA20 = 7;
     D_mission_overlay_8010C9F0 = 0;
     D_mission_overlay_8010C9EC = 0.0f;

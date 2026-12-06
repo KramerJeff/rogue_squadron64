@@ -9,7 +9,7 @@
 void initializeObjectiveTracking(void);
 void func_mission_overlay_800C72E8(void);
 void calculateFriendliesSaved(void);
-void checkComplexObjectives(f32); /* argument unused */
+void checkComplexObjectives(f32); /* passes dt on to the level's handler */
 s32  dealDamagetoDatItem(u8*, s32);
 enum Level getCurrentLevel(void);
 enum PlayerCraft getLocalPlayerVehicleId(void);

@@ -1232,15 +1232,11 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
     f32 sx;
     f32 k;
     s32 pad;
-    volatile f32 *row;
 
     pad = 0;
     if (!(D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.brakes1)) {
-        // Both stick reads are volatile: the sx read then depends on the stick read in the scheduler,
-        // which gives the target's load order (unk64, 0.0f, stick, sx).
-        row = D_mission_overlay_8010BDD8[pad];
-        stick = row[1];
-        sx = *(volatile f32 *)&D_mission_overlay_8010BDD8[pad][0];
+        stick = D_mission_overlay_8010BDD8[pad][1];
+        sx = D_mission_overlay_8010BDD8[pad][0];
         if (arg0->unk64 == 0.0f) {
             if (fabsf(stick) < 0.1f) {
                 stick = 0.0f;
@@ -1249,7 +1245,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
         } else {
             // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
             // Dead (k is reassigned before use): keeps sx live out of the first block for sched1, and
-            // jump2 deletes the empty branch, leaving only the volatile sx load.
+            // jump2 deletes the empty branch after flow, leaving only the sx load (dead in the target too).
             if (sx < 0.0f) {
                 k = sx;
             }

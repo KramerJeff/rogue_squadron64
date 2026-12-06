@@ -81,8 +81,8 @@ void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
     f32 temp_fv0;
     f32 temp_fv1;
     f32 var_fs0;
-    f32 permuter;
-    f32 magic;
+    f32 flashPhase;
+    f32 flashPulse;
     s32 temp_ft2;
     struct healthIndicatorColors *var_a1;
 
@@ -126,9 +126,9 @@ void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
         arg0->upperHealthIndicatorColor.r += (0xFF - arg0->upperHealthIndicatorColor.r) * var_fs0;
         arg0->upperHealthIndicatorColor.g += (0xFF - arg0->upperHealthIndicatorColor.g) * var_fs0;
         arg0->upperHealthIndicatorColor.b += (0xFF - arg0->upperHealthIndicatorColor.b) * var_fs0;
-        permuter = (2.0f * arg0->unk23C);
-        magic = (cosf(2.0f * (permuter * 3.1415927f)) + 1.0f);
-        arg0->upperHealthIndicatorColor.a *= (magic * 0.5f);
+        flashPhase = (2.0f * arg0->unk23C);
+        flashPulse = (cosf(2.0f * (flashPhase * 3.1415927f)) + 1.0f);
+        arg0->upperHealthIndicatorColor.a *= (flashPulse * 0.5f);
         arg0->unk23C -= arg1;
         if (arg0->unk23C < 0.0f) {
             arg0->unk23C = 0.0f;
@@ -806,7 +806,8 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
     return 1;
 }
 
-// !! NOTE !! This function required making changes to modern-asn64 to match properly
+// Matching this function needed a fix in tools/modern-asn64.py: a cop1 compare followed by a branch label and then a
+// bc1t/bc1f needs the asn64 hazard nop, which gcc does not emit there (commit 05c9860). The C itself is plain.
 s32 evalPauseMenuInputMode(s32 arg0, s32 arg1) {
     s32 var_a2;
 

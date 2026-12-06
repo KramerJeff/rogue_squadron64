@@ -37,7 +37,7 @@
 // Interim BSS externs
 extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
 extern struct ui_element bridgeShipBlueprints[9];
-extern u16 bridgeShipBlueprintTextureIds[8]; // This would make it undersized by 1, what gives?
+extern u16 bridgeShipBlueprintTextureIds[9]; // the loop in bridgeLoadShipBlueprints fills 9 entries (symbol is 0x20 bytes)
 extern struct xy_offset D_menu_overlay_800CDF80[9];
 extern struct some_ui_list_root *D_menu_overlay_800CDCDC;
 extern struct bridge_mini_hob bridgeBlueLightHobs[7];

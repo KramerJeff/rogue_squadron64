@@ -1091,7 +1091,9 @@ struct UnkVoicePoolEntry {
     u8 sweepNum[2];
     u8 pad4E[2];
     u8 unk50;
-    u8 pad51[0x13];
+    u8 pad51[3];
+    u16 unk54;
+    u8 pad56[0xE];
     s32 unk64;
     u8 pad68[0x1C];
     s32 sweepAdd[2];
@@ -1259,7 +1261,10 @@ s32 resolveVoiceSlotByHandle(s32 arg0) {
     return -1;
 }
 
-extern u8 D_main_bss_8013ACF4_nv __asm__("D_main_bss_8013ACF4");
+/* MusyX synthIdleWaitActive: set around the voice scan in anyAudioSlotActive (sndIsIdle), which the menus poll
+   from the game thread, and read by the voice allocator on the audio side; volatile for that sharing (the target
+   keeps the stores in initMusyXEngine out of delay slots, as a volatile access must be). */
+extern volatile u8 D_main_bss_8013ACF4;
 extern u8 D_main_bss_80141AD0;
 extern u8 D_main_bss_80141AD1;
 extern u8 D_main_bss_8013B038;
@@ -1267,7 +1272,7 @@ extern struct UnkPoolWord D_main_bss_8013D8A8[]; /* +0x28 */
 extern struct UnkPoolByte D_main_bss_8013D8AE[]; /* +0x2E */
 extern struct UnkPoolByte D_main_bss_8013D8D0[]; /* +0x50 */
 extern struct UnkPoolHalf D_main_bss_8013D936[]; /* +0xB6 */
-extern struct UnkPoolByte D_main_bss_8013D939_b[] __asm__("D_main_bss_8013D939"); /* +0xB9 */
+extern struct UnkPoolByte D_main_bss_8013D939[]; /* +0xB9 */
 
 /* MusyX voiceAllocate: the best-candidate updates are written as nested ifs with one `best = i` per arm, as in the
    MusyX source; jump2 cross-jumps the arms afterwards, but the extra stores give i the weight that puts it in t0. */
@@ -1279,7 +1284,7 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 groupBest;
     s32 i;
 
-    if (D_main_bss_8013ACF4_nv == 0) {
+    if (D_main_bss_8013ACF4 == 0) {
         if (arg3) {
             limit = D_main_bss_8013B038;
         } else {
@@ -1295,7 +1300,7 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
             keyBest = -1;
             groupBest = -1;
             for (i = 0; i < D_main_bss_80141AD0; i++) {
-                if (D_main_bss_8013D939_b[i].unk00 != 0) {
+                if (D_main_bss_8013D939[i].unk00 != 0) {
                     continue;
                 }
                 if (D_main_8013D880[i].unk00 == 0) {
@@ -1352,7 +1357,7 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
             if (D_main_bss_8013D8A4[i].unk00 & 1) {
                 continue;
             }
-            if (D_main_bss_8013D939_b[i].unk00 != 0) {
+            if (D_main_bss_8013D939[i].unk00 != 0) {
                 continue;
             }
             if (keyBest != -1) {
@@ -1393,19 +1398,12 @@ s32 stopVoiceByKey(u8 arg0) {
     return slot;
 }
 
-struct UnkVoiceSlotRecord {
-    u8 unk000;
-    u8 pad001[0x17B];
-};
-
-extern struct UnkVoiceSlotRecord D_main_bss_8013D939[];
-
 void silenceVoiceSlot(s32 arg0) {
     if (arg0 != -1) {
         if (isAudioSlotActive(arg0)) {
             stopVoiceMarkRetrigger(arg0);
         }
-        D_main_bss_8013D939[arg0].unk000 = 0;
+        D_main_bss_8013D939[arg0].unk00 = 0;
     }
 }
 
@@ -1459,7 +1457,6 @@ u16 queryVoicePlayPositionByHandle(s32 arg0) {
 
 extern struct UnkPoolByte D_main_bss_8013D8CE[]; /* +0x4E */
 extern struct UnkPoolHalf D_main_bss_8013D8D4[]; /* +0x54 */
-extern struct UnkPoolByte D_main_bss_8013D8D5[]; /* +0x55 */
 extern struct UnkPoolWord D_main_bss_8013D8E0[]; /* +0x60 */
 extern struct UnkPoolWord D_main_bss_8013D8F0[]; /* +0x70 */
 extern struct UnkPoolWord D_main_bss_8013D894[]; /* +0x14 */
@@ -1510,12 +1507,10 @@ static inline u32 allocVoiceHandleNodeInline(struct UnkVoicePoolEntry *arg0) {
     return handle;
 }
 
-/* Volatile aliases: needed to match, they keep the target order of accesses to neighbouring pool fields */
-extern volatile struct UnkPoolByte D_main_bss_8013D8D5_v[] __asm__("D_main_bss_8013D8D5");
-extern volatile struct UnkPoolHalf D_main_bss_8013D8D4_v[] __asm__("D_main_bss_8013D8D4");
-extern volatile struct UnkPoolWord D_main_bss_8013D890_v[] __asm__("D_main_bss_8013D890");
-extern volatile struct UnkPoolWord D_main_bss_8013D894_v[] __asm__("D_main_bss_8013D894");
-
+/* The key (+0x54) and the chain links (+0x10, +0x14) are accessed through the one pool symbol D_main_8013D880, as
+   in the original: gcc then sees the halfword store and the following byte load of +0x55 (the low byte, from the
+   u16 passed as a u8) as overlapping, and keeps the two link stores in source order. Its relocations name
+   D_main_8013D880+off where splat's names are D_main_bss_8013D8xx: same addresses, same ROM bytes. */
 s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
     s32 handle = -1;
     u32 i;
@@ -1546,24 +1541,20 @@ s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
             continue;
         }
         pitch = computeVoiceGlidePitchInline((struct UnkGlideVoice *)voice);
-        /* Needed to match: the loop depth weights the old key's references so local-alloc ranks it
-           above the masked new key (old key v0, new key v1) */
-        do { do { do { do { do { do {
-            oldKey = D_main_bss_8013D8D4_v[i].unk00;
-        } while (0); } while (0); } while (0); } while (0); } while (0); } while (0);
-        D_main_bss_8013D8D4_v[i].unk00 = arg0;
+        oldKey = D_main_8013D880[i].unk54;
+        D_main_8013D880[i].unk54 = arg0;
         D_main_bss_8013D91C[i].unk00 = pitch;
         D_main_bss_8013D914[i].unk00 = 0;
         D_main_bss_8013D93D[i].unk00 = oldKey;
-        D_main_bss_8013D8F0[i].unk00 = musyxComputeNotePlaybackRate(D_main_bss_8013D8D5_v[i].unk00, D_main_bss_8013D8E0[i].unk00) << 16;
+        D_main_bss_8013D8F0[i].unk00 = musyxComputeNotePlaybackRate(D_main_8013D880[i].unk54, D_main_bss_8013D8E0[i].unk00) << 16;
         freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&D_main_8013D880[i]);
         if (handle == -1) {
             D_main_bss_8013D890[i].unk00 = -1;
             D_main_bss_8013D894[i].unk00 = -1;
             handle = allocVoiceHandleNodeInline(&D_main_8013D880[i]);
         } else {
-            D_main_bss_8013D890_v[prev & 0xFF].unk00 = D_main_bss_8013D8E4[i].unk00;
-            D_main_bss_8013D894_v[i].unk00 = prev;
+            D_main_8013D880[prev & 0xFF].unk10 = D_main_bss_8013D8E4[i].unk00;
+            D_main_8013D880[i].unk14 = prev;
         }
         prev = D_main_bss_8013D8E4[i].unk00;
     }
@@ -1733,9 +1724,8 @@ s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5
                     } else {
                         next = startNoteOnVoice(key, arg1, note | (arg2 & 0x80), vol, pan, arg5, arg6, arg7, arg8, 0, arg9);
                         if (next != -1) {
-                            /* volatile aliases keep these two stores in source order */
-                            D_main_bss_8013D890_v[prev & 0xFF].unk00 = next;
-                            D_main_bss_8013D894_v[next & 0xFF].unk00 = prev;
+                            D_main_8013D880[prev & 0xFF].unk10 = next;
+                            D_main_8013D880[next & 0xFF].unk14 = prev;
                             prev = next;
                         }
                     }
@@ -1894,7 +1884,11 @@ s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                // Permuter fake match: the duplicated branch stops the loop-exit -1 being hoisted.
+                // Matching trick, no legitimate form found yet: the always-true test of the array address and its
+                // duplicate arm (merged again after loop.c) pad the loop to ~123 real insns, above loop.c's
+                // move threshold, so the loop-test -1 is not hoisted (without them: 87 insns, -1 hoisted into t3,
+                // score 6). Tried: the MusyX synthFXSetCtrl shape (else return / else break), a for loop, and the
+                // loop in an inline helper called between the mutex calls (score 25-28).
                 if (D_main_bss_8013D8E4) {
                     setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
                 } else {
@@ -2120,7 +2114,10 @@ s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                // Permuter fake match: the duplicated branch stops the loop-exit -1 being hoisted.
+                // Matching trick, no legitimate form found yet: the always-true test of the array address and its
+                // duplicate arm (merged again after loop.c) pad the loop to ~123 real insns, above loop.c's
+                // move threshold, so the loop-test -1 is not hoisted (without them -1 is hoisted into t3, score 6).
+                // The tries are listed at musyxQuerySequenceLocked.
                 if (D_main_bss_8013D8A4) {
                     setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
                 } else {
@@ -2638,22 +2635,19 @@ s32 soundMacroOpStartNoteTransposedSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
     return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
 }
 
-/* Fields of one static sample record; boxed in structs so accesses behave like the original struct members. */
-struct UnkWordBox {
-    u32 v;
+/* The static sample record the keymap lookup fills and musyxInitVoiceFromSample reads (MusyX SAMPLE_INFO, the
+   static `newsmp` of mcmdStartSample); the same layout as the stack record in streamed_voices_3d_audio.c. */
+struct UnkSampleInfo {
+    u32 unk00; /* info */
+    u32 unk04; /* addr */
+    u32 unk08; /* offset */
+    u32 unk0C; /* length */
+    u32 unk10; /* loop */
+    u32 unk14; /* loopLength */
+    u8 unk18;  /* compType */
 };
 
-struct UnkByteBox {
-    u8 v;
-};
-
-extern struct UnkWordBox D_main_bss_8013ACA0;
-extern struct UnkWordBox D_main_bss_8013ACA4;
-extern struct UnkWordBox D_main_bss_8013ACA8;
-extern struct UnkWordBox D_main_bss_8013ACAC;
-extern struct UnkWordBox D_main_bss_8013ACB0;
-extern struct UnkWordBox D_main_bss_8013ACB4;
-extern struct UnkByteBox D_main_bss_8013ACB8;
+extern struct UnkSampleInfo D_main_bss_8013ACA0;
 
 struct UnkSampleVoice {
     u8 pad00[0x24];
@@ -2682,22 +2676,26 @@ static inline s32 lookupSampleRecordInline(u16 arg0) {
         goto fail;
     } else {
         src = entry->unk0;
-        D_main_bss_8013ACA0.v = src->unk0;
-        D_main_bss_8013ACA4.v = entry->unk4;
-        D_main_bss_8013ACA8.v = 0;
-        D_main_bss_8013ACB0.v = src->unk8;
-        D_main_bss_8013ACAC.v = src->unk4 & 0xFFFFFF;
+        D_main_bss_8013ACA0.unk00 = src->unk0;
+        D_main_bss_8013ACA0.unk04 = entry->unk4;
+        D_main_bss_8013ACA0.unk08 = 0;
+        D_main_bss_8013ACA0.unk10 = src->unk8;
+        D_main_bss_8013ACA0.unk0C = src->unk4 & 0xFFFFFF;
         D_main_bss_8013AC50 = src;
-        D_main_bss_8013ACB4.v = src->unkC;
-        D_main_bss_8013ACB8.v = ((u8 *)src)[4];
+        D_main_bss_8013ACA0.unk14 = src->unkC;
+        D_main_bss_8013ACA0.unk18 = ((u8 *)src)[4];
     }
     return 0;
 fail:
     return -1;
 }
 
-/* Scalar view of D_main_bss_8013ACA0: needed to match, the call argument must not alias the voice stores (and must not be CSEd into s0). */
-extern u32 D_main_bss_8013ACA0_u __asm__("D_main_bss_8013ACA0");
+/* The voice's playback rate for its note and sample (MusyX DoSetPitch), inlined into the sample op below. As a
+   separate inline it also ends the block: the sample info read after it gets its own address (lui) instead of
+   sharing one register with the read for the call. */
+static inline void setVoicePlaybackRateInline(struct UnkSampleVoice *v, u32 info) {
+    v->unk9C = musyxComputeNotePlaybackRate(v->unkBD, info) << 16;
+}
 
 s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
     s32 flag;
@@ -2705,23 +2703,25 @@ s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
 
     if (lookupSampleRecordInline(*(u32 *)arg1 >> 8) == 0) {
         if (arg1[0] == 0) {
-            D_main_bss_8013ACA8.v = *(u32 *)(arg1 + 4);
+            D_main_bss_8013ACA0.unk08 = *(u32 *)(arg1 + 4);
         } else {
-            D_main_bss_8013ACA8.v = ((0x7F - arg0->unk30) * *(u32 *)(arg1 + 4)) / 127;
+            D_main_bss_8013ACA0.unk08 = ((0x7F - arg0->unk30) * *(u32 *)(arg1 + 4)) / 127;
         }
-        if (D_main_bss_8013ACA8.v >= D_main_bss_8013ACAC.v) {
-            D_main_bss_8013ACA8.v = D_main_bss_8013ACAC.v - 1;
+        if (D_main_bss_8013ACA0.unk08 >= D_main_bss_8013ACA0.unk0C) {
+            D_main_bss_8013ACA0.unk08 = D_main_bss_8013ACA0.unk0C - 1;
         }
         slot = arg0->unk67;
-        // needed to match: two calls (merged by cross-jumping) give the target's branchy third argument
+        // TODO(revisit): two calls (merged by cross-jumping) give the target's branchy third argument. The MusyX
+        // form, one call with `(flags & 0x200) == 0`, and a flag set in an if/else both give sltiu/xori code and
+        // keep the record address in s0 (score 20).
         if (!(arg0->unk24 & 0x200)) {
-            musyxInitVoiceFromSample(slot, (u8 *)&D_main_bss_8013ACA8 - 8, 1);
+            musyxInitVoiceFromSample(slot, &D_main_bss_8013ACA0, 1);
         } else {
-            musyxInitVoiceFromSample(slot, (u8 *)&D_main_bss_8013ACA8 - 8, 0);
+            musyxInitVoiceFromSample(slot, &D_main_bss_8013ACA0, 0);
         }
-        arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, D_main_bss_8013ACA0_u) << 16;
-        arg0->unk60 = D_main_bss_8013ACA0.v;
-        arg0->unk5C = D_main_bss_8013ACA4.v;
+        setVoicePlaybackRateInline(arg0, D_main_bss_8013ACA0.unk00);
+        arg0->unk60 = D_main_bss_8013ACA0.unk00;
+        arg0->unk5C = D_main_bss_8013ACA0.unk04;
         arg0->unk24 |= 0x20;
         flag = arg0->unk24 & 0x100;
         if (!flag) {
@@ -3085,13 +3085,14 @@ struct UnkEffectVoice {
     struct UnkEffectQueue queues[9];
 };
 
+/* MusyX inpAddCtrl: count the new source in, translate its controller number (inpTranslateExCtrl) and store
+   it. The seqCmdHandler4x callers (MusyX SelectSource) inline it. */
 inline void soundMacroPushEffectEvent(struct UnkEffectQueue *arg0, u8 *arg1) {
-    u8 count = arg0->count;
+    u8 n;
     u32 type;
-    struct UnkEffectEvent *ev;
 
-    if (count < 4) {
-        arg0->count = count + 1;
+    if (arg0->count < 4) {
+        n = arg0->count++;
         type = *(u32 *)arg1 >> 8;
         switch (type & 0xFF) {
             case 0x80:
@@ -3113,60 +3114,9 @@ inline void soundMacroPushEffectEvent(struct UnkEffectQueue *arg0, u8 *arg1) {
                 type = 0x84;
                 break;
         }
-        ev = &arg0->events[count];
-        ev->type = type;
-        ev->value = *(u32 *)(arg1 + 4);
-        ev->amount = (*(s16 *)arg1 << 8) / 100;
-    }
-}
-
-/*
- * The seqCmdHandler4x copy of soundMacroPushEffectEvent. The out-of-line function above does not match with
- * this body and these handlers do not match with that one: the only difference is the nested do/while (0)
- * around the stores. Loop nesting raises the reference counts of the count and queue registers, which changes
- * the order in which gcc 2.7.2's global allocator assigns them (needed to match: count must be allocated
- * before the voice pointer, so that it takes a0 and the voice is moved to a2).
- */
-static inline void pushEffectEventInline(struct UnkEffectQueue *arg0, u8 *arg1) {
-    u8 count = arg0->count;
-    u32 type;
-    struct UnkEffectEvent *ev;
-
-    if (count < 4) {
-        arg0->count = count + 1;
-        type = *(u32 *)arg1 >> 8;
-        switch (type & 0xFF) {
-            case 0x80:
-                type = 0x80;
-                break;
-            case 0x81:
-                type = 0x82;
-                break;
-            case 0x82:
-                type = 0xA0;
-                break;
-            case 0x83:
-                type = 0xA1;
-                break;
-            case 0x84:
-                type = 0x83;
-                break;
-            case 0x85:
-                type = 0x84;
-                break;
-        }
-        do {
-            do {
-                do {
-                    do {
-                        ev = &arg0->events[count];
-                        ev->type = type;
-                        ev->value = *(u32 *)(arg1 + 4);
-                        ev->amount = (*(s16 *)arg1 << 8) / 100;
-                    } while (0);
-                } while (0);
-            } while (0);
-        } while (0);
+        arg0->events[n].type = type;
+        arg0->events[n].value = *(u32 *)(arg1 + 4);
+        arg0->events[n].amount = (*(s16 *)arg1 << 8) / 100;
     }
 }
 
@@ -3175,7 +3125,7 @@ s32 seqCmdHandler40(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x100000;
         arg0->queues[0].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[0], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[0], arg1);
     return 0;
 }
 
@@ -3184,7 +3134,7 @@ s32 seqCmdHandler41(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x200000;
         arg0->queues[1].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[1], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[1], arg1);
     return 0;
 }
 
@@ -3193,7 +3143,7 @@ s32 seqCmdHandler42(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x400000;
         arg0->queues[3].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[3], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[3], arg1);
     return 0;
 }
 
@@ -3202,7 +3152,7 @@ s32 seqCmdHandler43(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x800000;
         arg0->queues[5].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[5], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[5], arg1);
     return 0;
 }
 
@@ -3211,7 +3161,7 @@ s32 seqCmdHandler44(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x2000000;
         arg0->queues[6].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[6], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[6], arg1);
     return 0;
 }
 
@@ -3220,7 +3170,7 @@ s32 seqCmdHandler45(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x2000000;
         arg0->queues[7].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[7], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[7], arg1);
     return 0;
 }
 
@@ -3229,7 +3179,7 @@ s32 seqCmdHandler46(struct UnkEffectVoice *arg0, u8 *arg1) {
         arg0->unk24 |= 0x1000000;
         arg0->queues[8].count = 0;
     }
-    pushEffectEventInline(&arg0->queues[8], arg1);
+    soundMacroPushEffectEvent(&arg0->queues[8], arg1);
     return 0;
 }
 
@@ -3818,7 +3768,7 @@ void tickAllAudioChannels(void) {
         if (D_main_8013D880[i].unk00 != 0) {
             tickAudioChannel(sv);
         }
-        if (D_main_bss_8013D939_b[i].unk00 != 0) {
+        if (D_main_bss_8013D939[i].unk00 != 0) {
             continue;
         }
         for (j = 0; j < 2; j++) {
@@ -4327,7 +4277,6 @@ void setAudioFaderState(u8 arg0, u8 arg1) {
     }
 }
 
-extern volatile u8 D_main_bss_8013ACF4;
 
 u8 anyAudioSlotActive(void) {
     u8 active = 0;
@@ -4404,7 +4353,7 @@ void resetMusyXEngineState(s32 arg0) {
         D_main_bss_8013D8C8[i].unk00 = 0;
         D_main_bss_8013D8CC[i].unk00 = 0;
         D_main_bss_8013D8CD[i].unk00 = 0;
-        D_main_bss_8013D939[i].unk000 = 0;
+        D_main_bss_8013D939[i].unk00 = 0;
         D_main_bss_8013D93A[i].unk00 = 0x17;
         D_main_bss_8013D9E8[i].e[0].unk0 = 0;
         D_main_bss_8013D9EC[i].e[0].unk0 = 0;
@@ -4540,6 +4489,9 @@ s32 reapplyDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) 
     return result;
 }
 
+/* volatile: the target loads the pointer twice, for the NULL test and again for the rs_free argument; a plain
+   pointer gives one load (score 7). No C or assembly writes this symbol directly, so the writer (perhaps the
+   audio side, through a struct base) is not known. TODO(revisit): confirm what shares it. */
 extern void *volatile D_main_bss_8013AF14;
 void shutdownAudioEngine(void);
 void rs_free(void *);

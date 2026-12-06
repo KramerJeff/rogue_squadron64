@@ -352,3 +352,13 @@ What the old draft had wrong, and what fixed each part (all read from `-dL` / `-
 
 Permuter: one run (6 min, on the score-18 version, killed when the hand work overtook it) found the CSE-defeating
 standard_view argument (`- (-(i * size))`, score 18 -> 8), which led to the rest.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `destroyEffectObjectAndAssets`: `if ((s32)item2 > 0)` with identical arms is now `if (item2 != NULL)` (same code),
+  marked `TODO(revisit)`. The depth-1 `do { } while (0)` around it is still needed (without it, or with the
+  case written as plain statements, item2 and the switch index swap v1/a0: score 12). Also tried a `type` local,
+  `item` reused for both lookups, the flags load in different places: all 12.
+- `computeBootConfigScaledVec4` (barrier comment reworded), `spawnScatteredDebrisParticles` (`TODO(revisit)` on the
+  three identical switch arms): comments only.
+- Final: `35 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

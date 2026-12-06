@@ -867,6 +867,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             pts[1][1] = aim[1] + v[1] + aim[4] * 6.0f;
             pts[1][2] = aim[2] + v[2] + aim[5] * 6.0f;
         } else {
+            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
                     m = D_main_bss_80138D18[i].state->mtx[0];
@@ -938,6 +940,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             pts[1][1] = aim[1] + aim[4] * 6.0f;
             pts[1][2] = aim[2] + aim[5] * 6.0f;
         } else {
+            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
                     m = D_main_bss_80138D18[i].state->mtx[0];

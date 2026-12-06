@@ -12,3 +12,12 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
   re-split, enable the draft, and add `const u32 D_main_80000464[3] = { 0x80003318, 0, 0 };` at the end of the file.
 - Local type RumblePattern (u16 len, u16 n, u16 *on, u16 *off) for D_main_80110520[].unk70. The draft keeps their
   `goto loop` loop and `goto on` / `goto fail`.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- `serviceRumblePakMotors`: the empty `do { } while (0);` after `osMotorStop` is now a statement macro around the
+  call, `STOP_RUMBLE_MOTOR(pfs)` = `do { osMotorStop(pfs); } while (0)`. It is still the loop notes that match:
+  without any do/while, loop.c hoists the 4 and `&gSIEventMesgQueue` out of the controller loop (as it does in
+  `initRumblePakSlots`), which costs two more saved registers (size 0xBE0 against 0xBC0).
+- Comments added to `bss_padding` and the three volatile flags (which thread writes and reads each).
+- Final: `16 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

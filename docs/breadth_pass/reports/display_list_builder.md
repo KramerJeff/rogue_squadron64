@@ -883,3 +883,41 @@ File: `76 matched in C, 2 still asm, 0 not matching`, `OBJECT MATCH`.
 **buildOrientedFaceGeometry: MATCH (754)** with the approved non-volatile `sqrtfAsmMovable` in place of the
 volatile `sqrtfAsm` (was score 13). The later prototype used by renderLitMeshFaceGroup now names
 `struct OrientedFace *` instead of `void *`, because the definition is now compiled.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+All seven `__asm__` symbol aliases are gone; the only `__asm__` left is the approved `sqrtfAsmMovable`.
+
+- `D_main_bss_801163BC` (deferred-draw count) is now one plain `u8`. recordDeferredDrawRefC/D use it directly (the
+  target's `lui`/`%lo` at each access); A and B bump it through a local `u8 *count = &D_main_bss_801163BC;`, which
+  keeps its address in a register for the load and the store as the target does. The old `u8[]` declaration was the
+  view A/B needed; the scalar alias was the one C/D needed.
+- heapWalker: the six frame-list pointer assignments are now a `static inline selectFrameDLLists()`, also used by the
+  three emitters that ended with the same six lines (all still match). Its frame-index read and heapWalker's five
+  reads after the list stores are struct-view casts at the use (`((struct { u8 v; } *)&D_main_bss_8011A899)->v`);
+  the inline gives the last read its own address, which the second alias used to do.
+- osClockRate: the real `u64` from `PR/os_system.h`, low word read as `((u32 *)&osClockRate)[1]`
+  (`OS_CLOCK_RATE_LO`). `(u32)osClockRate` loads both words (score 33). The second alias became
+  `static inline f32 cyclesToSec(u32 c)`, used for the three tick conversions; the swapA/swapB conversions must stay
+  inline expressions (score 19 through the helper, they share one address register in the target).
+- The volatile `D_main_bss_8011A8F4_v` alias was not needed at all: a plain read matches. The in-struct cast store
+  next to it is still needed (score 22 without). A struct `{ f32 count; f32 a; f32 b; }` at `8011A8F4` replacing
+  `FrameTimeAccum` at `8011A8F8` gives identical instructions with only the relocation names changed
+  (`D_main_bss_8011A8F4+0x4` for `D_main_bss_8011A8F8`, check_func score 2); left as a proposal.
+- processSceneNode: the `8011A894` struct alias is a cast at the use, like the two in the frame-counter update.
+- The empty `do { } while (0);` in submitSceneNodeRender stays, marked "Matching trick, no legitimate form found
+  yet". Tried: the j line inside the clamp's do/while (7, also as `256.0f * z`), the z load inside it as well (40),
+  z loaded before `if (arg4)` (14), the clamp as a static inline taking `world[3][2]` (102) or `j` (60). The
+  permuter cannot run on it (no target `.s` for a matched function; base score about 52000 in an older run).
+- Comments added to the justify rows (the volatile arbiter cast, the volatile flag locals, the two in-struct casts).
+
+### Reusable finding
+- gcc 2.7.2 address forms: a plain scalar global keeps its `DECL_RTL` `(mem (symbol_ref))`, so each access is
+  `lui`/`%lo`. An array element, a struct field or a dereferenced pointer goes through `memory_address`, which puts
+  the constant address in a pseudo that CSE shares (`lui; addiu; lbu 0(r); sb 0(r)`). So when one function wants the
+  register form of a scalar's read-modify-write, a local `T *p = &g; (*p)++` gives it with no type pun. A local
+  pointer does not help when the point is MEM_IN_STRUCT (CSE folds it back to the symbol); use the struct-view cast.
+- A repeated block of statements that matches only with a "separate symbol" alias can often be a `static inline`
+  helper: in an inlined body the symbol address is not CSE'd with the caller's.
+
+File: `77 matched in C, 1 still asm, 0 not matching`, `OBJECT MATCH`.

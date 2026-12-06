@@ -3,7 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-s32  lvk_checkComplexObjectives(void);
+s32  lvk_checkComplexObjectives(f32 dt);
 void func_mission_overlay_80109558(void);
 void func_mission_overlay_80109574(void);
 s32  lvk_initializeObjectTracking(void);

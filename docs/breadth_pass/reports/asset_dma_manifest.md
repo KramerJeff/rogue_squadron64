@@ -67,3 +67,13 @@ ternaries in both orders, an inline min helper (param reassign and local result)
 ## Legitimacy fixes
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## Phase 4 trick cleanup, 2026-12-06
+
+- The `__asm__` block that defined `D_main_80000470` ("/") in `.rodata` and the `extern char D_main_80000470[]` are
+  gone. `find_manifest_entry` now passes the literal `"/"` to both `rs_strcat` calls: gcc 2.8 pools the two equal
+  strings into one word-aligned constant, emitted before `zlib_version`, so `.rodata` is unchanged (OBJECT MATCH).
+  No relocation override was needed: the reference compare accepts the `.rodata`-relative reloc.
+- `dmaSlotMutex` keeps `volatile` (it is polled through `getDmaSlotMutex` by the PI DMA request code in
+  `pi_dma_worker.c`); a comment now says so.
+- `asm(".set dataBlockHeaderSize, 0x40")` was left for the orchestrator (linker-script symbol).

@@ -86,7 +86,7 @@ s32 lv1_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lv1_checkComplexObjectives(void) {
+s32 lv1_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
 
     if (D_mission_overlay_8010D040 == 0) {

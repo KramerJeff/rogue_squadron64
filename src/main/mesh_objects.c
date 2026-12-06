@@ -695,10 +695,13 @@ struct UnkRenderCtx {
 
 extern u32 D_main_bss_8013889C;
 
-// The do { } while (0) nests below only weight register-allocation priorities: flow counts each reference
-// with its loop depth, and global alloc ranks pseudos by floor_log2(refs) * refs / live length. The target
-// order is tmp > count > m > offs > prev > giv(&m->unk08) > n > i (> the caller's lod). Each nest is sized
-// so that all three users (setMesh..., addNpc..., selectMesh...) get that order; see the 56F50 report.
+// Matching trick, no legitimate form found yet: the four do { } while (0) nests below (10 levels) only weight
+// register-allocation priorities: flow counts each reference with its loop depth, and global alloc ranks pseudos
+// by floor_log2(refs) * refs / live length. The target order is tmp > count > m > offs > prev > giv(&m->unk08) >
+// n > i (> the caller's lod). Each nest is sized so that all three users (setMesh..., addNpc..., selectMesh...)
+// get that order; see the mesh_objects report. Tried 2026-12-06 without the nests: a plain nested for/do-while
+// (score 21 in each caller: loop.c reduces &m->unk08 in the inner loop, and count loses v1), the goto inner
+// loop with a for, a do/while or a while outer loop (23, 27, 32), m taken as n + count (32).
 static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
     void *tmp;
     u32 *offs;
@@ -1587,7 +1590,7 @@ void applyFlagsToMeshdef1List(struct meshdef0 *arg0, u32 arg1, u32 arg2) {
 
     doublewhy = arg0;
     while (doublewhy != NULL) {
-        // It feels like this is meant to be an inlined version of `walkListAndUpdateFlagsAt0xC`, but I can't get that to match
+        // Possibly an inlined copy of `walkListAndUpdateFlagsAt0xC`; calling it as a static inline did not match.
         why = doublewhy->inner.meshdef1_pointer;
         if (why != NULL) {
             var_v1 = why;
