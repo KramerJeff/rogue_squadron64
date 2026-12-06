@@ -807,7 +807,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Debr
         }
         return 1;
     case 4:
-        ctx->visible = addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->frame, ctx->radius);
+        ctx->visible = addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->frame[0], ctx->radius);
         if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)arg);
         }

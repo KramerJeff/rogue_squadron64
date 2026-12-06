@@ -910,7 +910,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
             safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(ctx->audio), ctx->soundId);
         }
-        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius);
+        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
     case 5:
         {

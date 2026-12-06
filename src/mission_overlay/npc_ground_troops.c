@@ -563,7 +563,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             struct GtDrawMsg *draw = arg2;
 
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius);
+            addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
             if (ctx->path != NULL) {
                 advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
             }

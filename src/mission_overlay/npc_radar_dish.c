@@ -352,7 +352,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         radarDishPoseTop(npc, npc->topMat, npc->topNode);
         radarDishPoseDish(npc, npc->dishMat, npc->dishNode);
         mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-        if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame, npc->radius) != 0 &&
+        if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius) != 0 &&
             npc->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&npc->dat, (void *)npc->mesh, arg2);
         }

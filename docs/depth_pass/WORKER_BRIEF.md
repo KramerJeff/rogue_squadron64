@@ -857,6 +857,13 @@ What replaced them is what a new match should reach for first:
 - **Identical-arms `if` used as a barrier:** if one arm can be made a real NULL check (`if (p != NULL)`), it is
   legitimate C with the same code. `(s32)p > 0` on a pointer is the same code as `p != NULL` here.
 - **A barrier around `fabsf`:** use `fabsfAsm`.
+- **Retyping members is cheap.** Turning `f32 x, y, z;` into `f32 v[3];`, or several scalars into a union of
+  `Vec3f` rows and a `Mat4x3` (`union PlayerFrame`, `include/player.h`), left the code unchanged in 42 files
+  (ISSUES B9/B11, 2026-12-06). Two things moved: a chained zero-init (`a = b = c = 0.0f`) split in two must keep its
+  original store order, and byte arithmetic on `gPlayers[0]` (`(u8 *)&gPlayers[0].inner.frame + idx * size`) does
+  not become `&gPlayers[idx]`. Drive a header retype from the compiler: change the type, compile every file with
+  `check_func.py`, and fix the lines it names. `check_func.py` only prints compiler warnings when a file fails;
+  `tools/audit/audit.py gcc <files>` shows them.
 
 ## The permuter
 

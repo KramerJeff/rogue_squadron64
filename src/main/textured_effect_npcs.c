@@ -1335,7 +1335,7 @@ s32 twoPointPositionedNpcHandler(struct TwoPtOwner_7CEA0 *arg0, u16 arg1, struct
             v = ctx->unk34 + ctx->unk38 * t;
             if (v != 0.0f) {
                 mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, v);
-                addNpcToVisibilityBucket(*arg2->unk0C, ctx->unk30, ctx, 1.0f);
+                addNpcToVisibilityBucket(*arg2->unk0C, ctx->unk30, ctx->unk00[0], 1.0f);
             }
             break;
     }
@@ -1829,7 +1829,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             f32 node[4][3];
             f32 v[3];
 
-            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame.m, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, arg2);
             }

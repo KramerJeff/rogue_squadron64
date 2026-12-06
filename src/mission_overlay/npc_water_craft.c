@@ -993,7 +993,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
             }
             mesh = ctx->unk30; /* see message 1 */
-            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, mesh, ctx->frame.m, ctx->unk6C) != 0 &&
+            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, mesh, ctx->frame.m[0], ctx->unk6C) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->unk30, arg2);
             }

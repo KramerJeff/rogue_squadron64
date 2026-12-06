@@ -1293,7 +1293,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
             }
             mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, ctx->unk54);
-            addNpcToVisibilityBucket(draw->render, (void *)ctx->unk30, ctx->frame.m, ctx->unk50);
+            addNpcToVisibilityBucket(draw->render, (void *)ctx->unk30, ctx->frame.m[0], ctx->unk50);
         } else {
             enqueueMeshTypeForCleanup((void *)ctx->unk30);
             mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, ctx->unk54);

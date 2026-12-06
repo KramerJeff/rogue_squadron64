@@ -344,7 +344,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         return 1;
     case 4:
         mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->tmpl->scale);
-        if (addNpcToVisibilityBucket(*(void **)arg2, ctx->mesh, ctx->frame.m, ctx->unk3C) != 0 && ctx->dat.unk00 != 0xFF) {
+        if (addNpcToVisibilityBucket(*(void **)arg2, ctx->mesh, ctx->frame.m[0], ctx->unk3C) != 0 && ctx->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, arg2);
         }
         if (ctx->unkC8 == 1) {

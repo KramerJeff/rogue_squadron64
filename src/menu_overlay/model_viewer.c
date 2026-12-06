@@ -337,7 +337,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 addVec3At0x24(mtx, D_menu_overlay_800D0120[i].unk50.x, D_menu_overlay_800D0120[i].unk50.y,
                               D_menu_overlay_800D0120[i].unk50.z);
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, D_menu_overlay_800D0120[i].unk00,
-                                         (f32(*)[3])&D_menu_overlay_800D0120[i].unk50,
+                                         (f32 *)&D_menu_overlay_800D0120[i].unk50,
                                          D_menu_overlay_800D0120[i].unk00->object_entry->afloat_list[2] * 0.0125f);
                 vec[0] = 0.0f;
                 vec[1] = spin;

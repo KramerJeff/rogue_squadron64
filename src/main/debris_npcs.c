@@ -413,7 +413,7 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             r = rot;
             buildRotationMatrixSlot1(r, s->unk50);
             mat3x4Multiply(s->mesh->mtx, r, s->mesh->mtx);
-            addNpcToVisibilityBucket(vis->unk00, s->mesh, s->frame.m, scale + scale);
+            addNpcToVisibilityBucket(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
             break;
     }
     return 1;

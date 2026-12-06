@@ -283,3 +283,11 @@ Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing nee
 - `loadPlayerStartPosition`: the `*(volatile f32 *)&item->margin` read is **gone**. Reading `item->margin` at each
   of its four uses (no `margin` local) gives the two loads of the target.
 - Final: `28 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## Vec3f cleanup, 2026-12-06
+
+`include/player.h` now declares 0x004-0x033 of `struct inner_player_struct` as `union PlayerFrame frame` (rows
+`v.pos`, `v.fwd`, `v.up`, `v.vel`; `m` as a `Mat4x3`; `f` as 12 floats), replacing `posX/posY/posZ` and
+`unk010`-`unk030` (ISSUES B9). The local `PlayerPosView` and `CraftFrame` views are gone:
+`computeCraftSelectTurnFromInput` reads `arg0->frame.v.pos` and the cutscene update uses `&arg0->frame.v`. The frame
+functions take `arg0->frame.m`. Same code; the file is still `OBJECT MATCH`.

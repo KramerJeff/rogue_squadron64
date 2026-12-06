@@ -930,7 +930,7 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
             if (ctx->unkCE != 0) {
                 updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
             }
-            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, ctx->unk30, ctx->frame.m, ctx->unk5C) != 0 &&
+            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, ctx->unk30, ctx->frame.m[0], ctx->unk5C) != 0 &&
                 st->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&st->dat, (void *)ctx->unk30, arg2);
             }

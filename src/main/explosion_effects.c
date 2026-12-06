@@ -392,14 +392,14 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     v[2] = s->unk34[2];
                     if (s->unk58 > 0.0f) {
                         mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->m, v);
-                        addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m, s->unk44);
+                        addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
                     }
                     break;
                 case 1:
                 case 2:
                 case 3:
                     mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->m, s->unk34);
-                    addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m, s->unk44);
+                    addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
                     break;
             }
             break;
@@ -1925,9 +1925,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             break;
         case 4:
             mat34CrossRowsAndCopyPosPtr(s->mesh0->meshdef0[0].mtx, s->m0, s->unk80);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0, s->unk9C);
+            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0[0], s->unk9C);
             mat34CrossRowsAndCopyPosPtr(s->mesh1->meshdef0[0].mtx, s->m1, s->unk80);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1, s->unk9C);
+            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1[0], s->unk9C);
             break;
     }
     return 1;
@@ -2533,7 +2533,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
             }
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame, ctx->scale);
-            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
@@ -2546,7 +2546,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             scale[2] = ctx->beamScale[2] * (1.0f - ctx->ease);
             if (scale[1] > 0.0f) {
                 mat34CrossRowsAndCopyPosPtr(ctx->beam->meshdef0[0].mtx, ctx->beamMtx, scale);
-                addNpcToVisibilityBucket(draw->renderCtx, ctx->beam, ctx->beamMtx, ctx->radius);
+                addNpcToVisibilityBucket(draw->renderCtx, ctx->beam, ctx->beamMtx[0], ctx->radius);
             }
             for (i = 0; i < 2; i++) {
                 if (ctx->fx[i] != 0xFFFF) {

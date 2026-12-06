@@ -584,7 +584,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
     }
     case 4:
         mat34CrossRowsAndCopyPosPtr(s->mesh.meshdef0[0].mtx, s->frame.m, s->scale);
-        addNpcToVisibilityBucket(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m, 1.0f);
+        addNpcToVisibilityBucket(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m[0], 1.0f);
         return 1;
     case 10: {
         struct CueSetMsg *msg = arg2;

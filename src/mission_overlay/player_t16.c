@@ -297,7 +297,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.m, 1.0f);
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }

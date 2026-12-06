@@ -687,7 +687,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         enqueueMeshTypeForCleanup((void *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.m, 1.0f);
+                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }

@@ -801,7 +801,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 shuttleBoneEnd(m, bone);
             }
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            if (addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }

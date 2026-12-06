@@ -766,7 +766,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
 
 extern u8 D_main_bss_80130B39;
 
-s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3) {
+s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Vec3f arg2, f32 arg3) {
     struct object_entry *e;
     struct meshdef0_inner *head;
     f32 dist;

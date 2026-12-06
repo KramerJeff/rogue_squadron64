@@ -676,7 +676,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     }
     case 4:
         mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
-        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m, 1.0f);
+        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
             updateActive3DAudioSource((struct Unk3DAudioSource *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
                                       (struct Unk3DVec *)s->frame.m[3], 0x28);

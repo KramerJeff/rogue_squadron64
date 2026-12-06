@@ -942,7 +942,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, ctx->unk54);
             mesh = ctx->unk30; /* see message 1 */
-            addNpcToVisibilityBucket(draw->render, (void *)mesh, ctx->frame.m, ctx->unk50);
+            addNpcToVisibilityBucket(draw->render, (void *)mesh, ctx->frame.m[0], ctx->unk50);
         } else {
             if (ctx->unkF8 != 0) {
                 updateActive3DAudioSource((void *)ctx->unkB4, (void *)ctx, (void *)ctx->frame.m[3], 100);
@@ -1675,7 +1675,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[ps->unk0B8].unk004->unk04 != 3) {
-                addNpcToVisibilityBucket(*(s32 *)args, ps->object, pos, 1.0f);
+                addNpcToVisibilityBucket(*(s32 *)args, ps->object, pos[0], 1.0f);
                 if (pl->unkAC != 0xFFFF) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);
                 }

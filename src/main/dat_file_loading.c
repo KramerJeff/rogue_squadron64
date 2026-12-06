@@ -745,7 +745,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             }
             return 1;
         case 4:
-            if (addNpcToVisibilityBucket(arg->render, ctx->mesh, (void *)ctx->pos, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->pos, ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (struct UnkDatAttachOwner *)ctx->mesh,
                                             (struct UnkDatCamera *)arg);
