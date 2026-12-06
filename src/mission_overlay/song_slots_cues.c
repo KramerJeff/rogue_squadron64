@@ -9,22 +9,31 @@
 #include "main/string_utils.h"
 #include "main/audio_listener_snd_load.h"
 
-/* 0x24-byte song/cue descriptor (8010C0E0, 8010C140, 8010C170, 8010C1A0, 8010C200, 8010C400) */
+/* 0x24-byte song/cue descriptor (8010C0E0, 8010C110, 8010C140, 8010C170, 8010C1A0, 8010C1D0, 8010C200, 8010C400) */
 struct SongDesc {
-    s32 unk0;
-    u16 unk4;
-    u16 unk6;
-    u8 unk8;
-    u8 pad9;
-    u16 unkA;
-    u8 unkC;
-    u8 unkD;
-    u8 unkE;
-    u8 unkF;
-    s16 unk10;
-    s16 unk12;
-    u8 pad14[0x10];
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ u16 unk4;
+    /* 0x06 */ u16 unk6;
+    /* 0x08 */ u8 unk8;
+    /* 0x09 */ u8 pad9;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ u8 unkC;
+    /* 0x0D */ u8 unkD;
+    /* 0x0E */ u8 unkE;
+    /* 0x0F */ u8 unkF;
+    /* 0x10 */ s16 unk10;
+    /* 0x12 */ s16 unk12;
+    /* 0x14 */ u8 pad14[0x10];
 };
+
+/* The same descriptor with unk4/unk6 read as one word: the song key ((unk4 << 16) | unk6) that the code
+   compares with lw. */
+struct SongDescKey {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ s32 key;
+    /* 0x08 */ u8 pad8[0x1C];
+};
+#define SONG_DESC_KEY(d) (((struct SongDescKey *)&(d))->key)
 
 /* 8010C270: 8 active song slots */
 struct SongSlot {
@@ -35,12 +44,34 @@ struct SongSlot {
     u8 padD[3];
 };
 
+/* 8010C230: the music bank state, 0x30 bytes (filled from a SongRequest by tickObjectSoundCueState) */
+struct MusicBankFull {
+    /* 0x00 */ f32 unk0;
+    /* 0x04 */ f32 unk4;
+    /* 0x08 */ u8 pad8[0x10];
+    /* 0x18 */ s32 unk18;
+    /* 0x1C */ s32 unk1C;
+    /* 0x20 */ u16 unk20;
+    /* 0x22 */ u16 unk22;
+    /* 0x24 */ u16 unk24;
+    /* 0x26 */ u8 unk26;
+    /* 0x27 */ u8 unk27;
+    /* 0x28 */ u8 unk28;
+    /* 0x29 */ u8 unk29;
+    /* 0x2A */ u8 unk2A;
+    /* 0x2B */ u8 unk2B;
+    /* 0x2C */ s32 unk2C;
+};
+
+extern struct MusicBankFull D_mission_overlay_8010C230;
+#define gMusicBank D_mission_overlay_8010C230
+
 extern struct SongDesc D_mission_overlay_8010C0E0;
 extern struct SongSlot D_mission_overlay_8010C270[8];
 extern struct SongDesc D_mission_overlay_8010C170;
 extern struct SongDesc D_mission_overlay_8010C400;
 extern struct SongDesc D_mission_overlay_8010C1A0;
-extern s32 D_mission_overlay_8010C140;
+extern struct SongDesc D_mission_overlay_8010C140;
 
 void claimSongSlotForCurrentHandle(s32 arg0) {
     s32 i;
@@ -92,29 +123,9 @@ struct SongPlayArgs {
     u8 pad27;
 };
 
-/* view of SongDesc with unkA signed (read with lh) */
-struct SongDescS {
-    s32 unk0;
-    u16 unk4;
-    u16 unk6;
-    u8 unk8;
-    u8 pad9;
-    s16 unkA;
-    u8 unkC;
-    u8 unkD;
-    u8 unkE;
-    u8 unkF;
-    s16 unk10;
-    s16 unk12;
-    u8 pad14[0x10];
-};
-
-#define gSongReq (*(struct SongDesc *)&D_mission_overlay_8010C140)
-#define gSongReqS (*(struct SongDescS *)&D_mission_overlay_8010C140)
+#define gSongReq D_mission_overlay_8010C140
 #define gActiveSongSlotCount (*(s8 *)&D_mission_overlay_8010C2F0)
 
-extern u8 D_mission_overlay_8010C14C;
-extern u8 D_mission_overlay_8010C14D;
 extern u8 D_mission_overlay_8010C260;
 extern u8 D_mission_overlay_8010C261;
 extern u8 D_mission_overlay_8010C263;
@@ -188,7 +199,7 @@ void tickActiveSongSlots(void) {
         }
     }
     if (D_mission_overlay_8010C263 == 0) {
-        if (gSongReqS.unkA == 0) {
+        if (gSongReq.unkA == 0) {
             D_mission_overlay_8010C0E0 = gSongReq;
             D_mission_overlay_8010C0E0.unk0 = -1;
             return;
@@ -201,17 +212,17 @@ void tickActiveSongSlots(void) {
         } else {
             freeSongSlotIfAny(s);
             evictOldestSongSlotIfFull();
-            D_mission_overlay_8010C140 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
+            gSongReq.unk0 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
             playSimpleAudioCmd(gSongReq.unk8, 0, 0xFD);
         }
         D_mission_overlay_8010C0E0 = gSongReq;
         D_mission_overlay_8010C263 = 1;
         return;
     }
-    if (gSongReqS.unkA == 0) {
+    if (gSongReq.unkA == 0) {
         D_mission_overlay_8010C260 = 1;
         D_mission_overlay_8010C261 = 1;
-        D_mission_overlay_8010C140 = -1;
+        gSongReq.unk0 = -1;
         queueAudioVoiceCmd(0, gSongReq.unk10, D_mission_overlay_8010C0E0.unk0, 1);
         return;
     }
@@ -260,9 +271,9 @@ void tickActiveSongSlots(void) {
             args.unk16 = gSongReq.unk6;
             evictOldestSongSlotIfFull();
         }
-        if (D_mission_overlay_8010C14C == 0) {
+        if (gSongReq.unkC == 0) {
             evictOldestSongSlotIfFull();
-            claimSongSlotForCurrentHandle(D_mission_overlay_8010C14D);
+            claimSongSlotForCurrentHandle(gSongReq.unkD);
         }
         D_mission_overlay_8010C260 = 1;
         args.unk26 = flags;
@@ -300,7 +311,7 @@ void tickActiveSongSlots(void) {
         }
         evictOldestSongSlotIfFull();
     }
-    D_mission_overlay_8010C140 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
+    gSongReq.unk0 = playSongById(gSongReq.unk4, gSongReq.unk6, findAudioChannelById(gSongReq.unk6), 0);
     playSimpleAudioCmd(gSongReq.unk8, 0, 0xFD);
 copy:
     D_mission_overlay_8010C0E0 = gSongReq;
@@ -352,7 +363,6 @@ struct UnkSongTableEntry {
     u8 unk5;
 };
 
-extern u16 D_mission_overlay_8010C252;
 extern u16 D_mission_overlay_8010C452;
 extern u8 D_mission_overlay_8010C2F2;
 extern u8 D_mission_overlay_8010C2F3;
@@ -364,7 +374,7 @@ u8 selectAndStageNextSong(void) {
 
     r = shouldSwitchToPendingSong();
     if (r == 1) {
-        v = D_mission_overlay_8010C252;
+        v = gMusicBank.unk22;
         D_mission_overlay_8010C2F2 = r;
         D_mission_overlay_8010C2F3 = r;
         if (v < 2) {
@@ -398,7 +408,7 @@ struct UnkSoundDescriptorEntry {
 
 extern struct UnkSoundDescriptorEntry D_mission_overlay_8010C320[];
 extern struct SongDesc D_mission_overlay_8010C1D0;
-extern s32 D_mission_overlay_8010C110;
+extern struct SongDesc D_mission_overlay_8010C110;
 extern u8 D_mission_overlay_8010C269;
 extern u8 D_mission_overlay_8010C262;
 
@@ -423,38 +433,15 @@ void stopSongAndRebuildActiveCueList(s32 arg0) {
         }
     }
     D_mission_overlay_8010C269 = 0;
-    *(struct SongDesc *)&D_mission_overlay_8010C110 = D_mission_overlay_8010C1D0;
+    D_mission_overlay_8010C110 = D_mission_overlay_8010C1D0;
     D_mission_overlay_8010C400 = D_mission_overlay_8010C1D0;
     D_mission_overlay_8010C1A0 = D_mission_overlay_8010C1D0;
     D_mission_overlay_8010C262 = arg0;
 }
 
-struct UnkMusicBankState;
-extern struct UnkMusicBankState D_mission_overlay_8010C230;
-struct MusicBankFull {
-    f32 unk0;
-    f32 unk4;
-    u8 pad8[0x10];
-    s32 unk18;
-    s32 unk1C;
-    u16 unk20;
-    u16 unk22;
-    u16 unk24;
-    u8 unk26;
-    u8 unk27;
-    u8 unk28;
-    u8 unk29;
-    u8 unk2A;
-    u8 unk2B;
-    s32 unk2C;
-};
+#define gCueDesc D_mission_overlay_8010C110
 
-#define gMusicBank (*(struct MusicBankFull *)&D_mission_overlay_8010C230)
-
-
-#define gCueDesc (*(struct SongDesc *)&D_mission_overlay_8010C110)
-
-extern s32 D_mission_overlay_8010C110;
+extern struct SongDesc D_mission_overlay_8010C110;
 extern struct SongDesc D_mission_overlay_8010C200;
 extern u8 D_mission_overlay_8010C268;
 extern u8 D_mission_overlay_8010C264;
@@ -469,9 +456,6 @@ extern f32 D_mission_overlay_8010C300;
 extern f32 D_mission_overlay_8010C304;
 extern s32 D_mission_overlay_8010C308;
 extern s32 D_mission_overlay_8010C30C;
-extern u16 D_mission_overlay_8010C250;
-extern s32 D_mission_overlay_8010C114;
-extern s32 D_mission_overlay_8010C1A4;
 
 void processPendingSoundCueRequest(void) {
     struct SongDesc tmp;
@@ -591,7 +575,7 @@ void processPendingSoundCueRequest(void) {
                     gCueDesc = D_mission_overlay_8010C170;
                 }
             } else if (D_mission_overlay_8010C30C != -1) {
-                v = D_mission_overlay_8010C250;
+                v = gMusicBank.unk20;
                 D_mission_overlay_8010C30C = -1;
                 if (v >= 2) {
                     tmp = D_mission_overlay_8010C0E0;
@@ -614,7 +598,7 @@ void processPendingSoundCueRequest(void) {
         }
     }
 tail:
-    if (D_mission_overlay_8010C269 == 1 && D_mission_overlay_8010C114 == D_mission_overlay_8010C1A4) {
+    if (D_mission_overlay_8010C269 == 1 && SONG_DESC_KEY(gCueDesc) == SONG_DESC_KEY(D_mission_overlay_8010C1A0)) {
         stopSongAndRebuildActiveCueList(0);
     }
 }
@@ -629,8 +613,6 @@ extern u8 D_mission_overlay_8010C264;
 extern u8 D_mission_overlay_8010C266;
 extern u8 D_mission_overlay_8010C260;
 extern u32 D_mission_overlay_8010C9E0;
-extern s32 D_mission_overlay_8010C0E4;
-extern s32 D_mission_overlay_8010C1A4;
 extern u8 D_mission_overlay_8010C2F4;
 
 void tickSongFadeTimer(f32 dt) {
@@ -677,15 +659,15 @@ void tickSongFadeTimer(f32 dt) {
         processPendingSoundCueRequest();
         if (D_mission_overlay_8010C260 == 0) {
             D_mission_overlay_8010C262 = 0;
-            cur = D_mission_overlay_8010C0E4;
-            p = (struct SongDesc *)&D_mission_overlay_8010C110;
-            if (cur != *(s32 *)&p->unk4) {
-                *(struct SongDesc *)&D_mission_overlay_8010C140 = *p;
+            cur = SONG_DESC_KEY(D_mission_overlay_8010C0E0);
+            p = &gCueDesc;
+            if (cur != SONG_DESC_KEY(*p)) {
+                D_mission_overlay_8010C140 = *p;
                 tickActiveSongSlots();
             }
         }
     } else if (D_mission_overlay_8010C269 == 1) {
-        if (D_mission_overlay_8010C0E4 == D_mission_overlay_8010C1A4) {
+        if (SONG_DESC_KEY(D_mission_overlay_8010C0E0) == SONG_DESC_KEY(D_mission_overlay_8010C1A0)) {
             stopSongAndRebuildActiveCueList(1);
         }
     }
@@ -917,7 +899,7 @@ void stageSongFromRequestDescriptor(struct SongRequest *req) {
     D_mission_overlay_8010C430.unk24 = req->unk26;
     D_mission_overlay_8010C430.unk26 = req->unk30;
     D_mission_overlay_8010C430.unk27 = req->unk31;
-    *(struct SongDesc *)&D_mission_overlay_8010C140 = D_mission_overlay_8010C1A0;
+    D_mission_overlay_8010C140 = D_mission_overlay_8010C1A0;
     tickActiveSongSlots();
     D_mission_overlay_8010C1A0.unk0 = D_mission_overlay_8010C0E0.unk0;
     D_mission_overlay_8010C400 = D_mission_overlay_8010C1A0;
@@ -927,7 +909,7 @@ extern u8 D_mission_overlay_8010C461;
 extern u8 D_mission_overlay_8010C460;
 extern u8 D_mission_overlay_8010C462;
 extern f32 D_mission_overlay_80109FE0;
-extern s32 D_mission_overlay_8010C110;
+extern struct SongDesc D_mission_overlay_8010C110;
 extern u8 D_mission_overlay_8010C260;
 extern u8 D_mission_overlay_8010C264;
 extern u8 D_mission_overlay_8010C263;
@@ -955,7 +937,7 @@ void resetMusicSubsystemState(u8 arg0) {
     D_mission_overlay_8010C462 = 0;
     D_mission_overlay_80109FE0 = 0.7225f;
     if (arg0) {
-        D_mission_overlay_8010C110 = -1;
+        D_mission_overlay_8010C110.unk0 = -1;
         D_mission_overlay_8010C0E0.unk0 = -1;
         D_mission_overlay_8010C260 = 0;
     }
@@ -984,17 +966,6 @@ void resetMusicSubsystemState(u8 arg0) {
     D_mission_overlay_8010C30C = -1;
 }
 
-struct UnkMusicBankState {
-    s32 unk0;
-    s32 unk4;
-    u8 pad8[0x10];
-    s32 unk18;
-    s32 unk1C;
-    u8 pad20[6];
-    u8 unk26;
-    u8 unk27;
-};
-
 extern s32 D_main_bss_80139B4C;
 extern s32 D_main_bss_80139B50;
 extern s32 D_main_bss_80139B54;
@@ -1002,17 +973,16 @@ extern void *D_main_8009FCD0;
 extern s32 D_main_bss_80138920;
 extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010C424;
-extern struct UnkMusicBankState D_mission_overlay_8010C230;
 
 s32 initLevelMusicBank(void) {
     resetMusicSubsystemState(1);
     D_mission_overlay_8010C424 = 0;
-    D_mission_overlay_8010C230.unk0 = 0;
-    D_mission_overlay_8010C230.unk1C = 0;
-    D_mission_overlay_8010C230.unk18 = 0;
-    D_mission_overlay_8010C230.unk27 = 0;
-    D_mission_overlay_8010C230.unk26 = 0;
-    D_mission_overlay_8010C230.unk4 = 0;
+    gMusicBank.unk0 = 0.0f;
+    gMusicBank.unk1C = 0;
+    gMusicBank.unk18 = 0;
+    gMusicBank.unk27 = 0;
+    gMusicBank.unk26 = 0;
+    gMusicBank.unk4 = 0.0f;
     parseSndFiles(D_main_bss_80139B54, 0x1D, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
     loadSongAssetByName(D_main_bss_80138920, 0x35);
     loadSongAssetByName(D_main_bss_80138920, 0x36);
@@ -1038,7 +1008,7 @@ s32 initLevelMusicBank(void) {
     return 1;
 }
 
-extern s32 D_mission_overlay_8010C140;
+extern struct SongDesc D_mission_overlay_8010C140;
 
 void stopAllMusicWithFade(f32 arg0) {
     s32 i;
@@ -1051,7 +1021,7 @@ void stopAllMusicWithFade(f32 arg0) {
     }
     if (D_mission_overlay_8010C260 != 0) {
         tickSongSequenceLocked(D_mission_overlay_8010C0E0.unk0);
-        queueAudioVoiceCmd(0, (u32)(arg0 * 1000.0f), D_mission_overlay_8010C140, 1);
+        queueAudioVoiceCmd(0, (u32)(arg0 * 1000.0f), D_mission_overlay_8010C140.unk0, 1);
     } else {
         queueAudioVoiceCmd(0, (u32)(arg0 * 1000.0f), D_mission_overlay_8010C0E0.unk0, 1);
     }
@@ -1092,14 +1062,14 @@ void startLevelBackgroundMusic(f32 arg0) {
             if (!isSongHandleActive(D_mission_overlay_8010C0E0.unk0)) {
                 D_mission_overlay_8010C261 = 0;
                 D_mission_overlay_8010C260 = 0;
-                D_mission_overlay_8010C0E0 = *(struct SongDesc *)&D_mission_overlay_8010C140;
+                D_mission_overlay_8010C0E0 = D_mission_overlay_8010C140;
                 D_mission_overlay_8010C263 = 0;
                 D_mission_overlay_8010C300 = 0;
             }
-        } else if (isSongHandleFree(&D_mission_overlay_8010C140)) {
+        } else if (isSongHandleFree(&D_mission_overlay_8010C140.unk0)) {
             D_mission_overlay_8010C261 = 0;
             D_mission_overlay_8010C260 = 0;
-            D_mission_overlay_8010C0E0 = *(struct SongDesc *)&D_mission_overlay_8010C140;
+            D_mission_overlay_8010C0E0 = D_mission_overlay_8010C140;
             D_mission_overlay_8010C300 = 0;
             if (D_mission_overlay_8010C265 != 0) {
                 D_mission_overlay_8010C265 = 0;
@@ -1112,7 +1082,6 @@ void startLevelBackgroundMusic(f32 arg0) {
     }
 }
 
-extern s16 D_mission_overlay_8010C17A;
 extern u32 D_mission_overlay_8010CA20;
 extern u8 D_mission_overlay_8010C267;
 
@@ -1143,7 +1112,7 @@ s32 tickObjectSoundCueState(struct SongRequest *obj) {
             D_mission_overlay_8010C170.unk6 = 0xFFFF;
             D_mission_overlay_8010C170.unk4 = 0xFFFF;
         } else if (n == 1) {
-            D_mission_overlay_8010C17A = n;
+            D_mission_overlay_8010C170.unkA = n;
         } else {
         table:
             D_mission_overlay_8010C170.unk4 = D_mission_overlay_8010B1C0[obj->unk20 - 2].unk0;
@@ -1154,7 +1123,7 @@ s32 tickObjectSoundCueState(struct SongRequest *obj) {
     }
     D_mission_overlay_8010C170.unkC = obj->unk2F;
     D_mission_overlay_8010C170.unkD = 0;
-    D_mission_overlay_8010C170.unkE = *(s16 *)&D_mission_overlay_8010C170.unkA == 1;
+    D_mission_overlay_8010C170.unkE = D_mission_overlay_8010C170.unkA == 1;
     D_mission_overlay_8010C170.unkF = obj->unk32;
     D_mission_overlay_8010C170.unk10 = obj->unk2A;
     D_mission_overlay_8010C170.unk12 = obj->unk28;
@@ -1303,12 +1272,12 @@ void triggerStageAmbientForNamedDatItem(u8 *name, s32 which) {
 }
 
 extern u8 D_mission_overlay_8010C260;
-extern s32 D_mission_overlay_8010C140;
+extern struct SongDesc D_mission_overlay_8010C140;
 
 
 s32 stopMusicAndResetAudio(void) {
     if (D_mission_overlay_8010C260 != 0) {
-        tickSongSequenceLocked(D_mission_overlay_8010C140);
+        tickSongSequenceLocked(D_mission_overlay_8010C140.unk0);
     }
     tickSongSequenceLocked(D_mission_overlay_8010C0E0.unk0);
     freeAudioCacheEntry(-1);
@@ -1332,7 +1301,7 @@ s32 commitStagedSongAndPlay(void) {
     if (D_mission_overlay_8010C424 == 0) {
         return 0;
     }
-    *(struct SongDesc *)&D_mission_overlay_8010C140 = D_mission_overlay_8010C1A0;
+    D_mission_overlay_8010C140 = D_mission_overlay_8010C1A0;
     D_mission_overlay_8010C400 = D_mission_overlay_8010C1A0;
     tickActiveSongSlots();
     D_mission_overlay_8010C1A0.unk0 = D_mission_overlay_8010C0E0.unk0;
@@ -1403,10 +1372,9 @@ void initSoundCueRequest(u32 arg0) {
     }
 }
 
-extern u8 D_mission_overlay_8010C0E8;
 
 u8 getSoundCueSubsystemFlag(void) {
-    return D_mission_overlay_8010C0E8;
+    return D_mission_overlay_8010C0E0.unk8;
 }
 
 void func_mission_overlay_800EFD64(s32 arg0, s32 arg1) {

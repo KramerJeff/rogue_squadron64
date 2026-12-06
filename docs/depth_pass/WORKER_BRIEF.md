@@ -878,6 +878,12 @@ What replaced them is what a new match should reach for first:
   dependency gets priority 1, so it always fills a reload's latency slot. Statement order, temporaries and named
   constants cannot change that. Only a note or label between the two instructions does
   (`display_list_builder.c` submitSceneNodeRender keeps its `do {} while (0)`).
+- **One declaration per original object (B12-B15, 2026-12-06).** When splat cut a struct into per-address symbols,
+  declare the struct over the first address and use members. `check_func.py` then shows `DIFF` against `build/ref`
+  only because relocations now read `base+0x45` instead of the old interior symbol: compare each changed line's
+  final address, then let the orchestrator confirm with a build, the ROM hash and `--snapshot`. A new name for an
+  address that no code references gets no label from splat (bss labels exist only where code points); define it in
+  `provisional.ld`, as `preNmiThreadStack` is.
 - **Permuting a matched -O3 function:** the permuter's C printer turns the file's other functions into prototypes,
   which stops inlining and gives a huge base score. Have `compile.sh` splice the candidate function back into the
   full file, and build `target.o` from the current matching C the same way (`docs/breadth_pass/reports/

@@ -139,3 +139,30 @@ File ends at `OBJECT MATCH` (26 matched in C; only fake_func padding left in ass
   - Owner check: this uses the identical-arms trick (approved, npcSpawnInitTimedEffect) with a second condition
     to add references. It is not the nested `do { } while (0)` loop-depth weighting that is not approved, but it
     is also a lever on global-alloc priority, so flag it if that matters.
+
+## Object declarations (B12/B13), 2026-12-06
+
+Every music object is now declared once with its real type and every part of it is reached through that declaration
+(ISSUES.md B12, triage_bounds.md P6). GCC `-Warray-bounds` / "region of size" for this file: 85 -> 0.
+
+- `struct SongDesc` (0x24): `D_mission_overlay_8010C110` (the cue descriptor, `gCueDesc`) and `8010C140` (the song
+  request, `gSongReq`) are now `extern struct SongDesc` instead of `s32` viewed through casts. `gSongReq` and
+  `gCueDesc` stay as plain `#define` aliases of the symbols. `unkA` is now `s16` (the code reads it with `lh`); the
+  `SongDescS` view and the `*(s16 *)&...unkA` pun in tickObjectSoundCueState are gone. The `s32` uses of 8010C140 are
+  `.unk0` (`isSongHandleFree(&D_mission_overlay_8010C140.unk0)`).
+- `struct SongDescKey` (0x24, `s32 unk0; s32 key; pad`): the same descriptor with unk4/unk6 read as one word (the song
+  key the code compares with `lw`), used through `SONG_DESC_KEY(d)`, an in-object view cast (depth brief's struct view
+  form). It replaces `*(s32 *)&p->unk4` in tickSongFadeTimer and the interior symbols `8010C0E4`, `8010C114`,
+  `8010C1A4`.
+- `struct MusicBankFull` (0x30, `8010C230..8010C260`) is the declared type of `D_mission_overlay_8010C230`
+  (`gMusicBank`); the 0x28 `UnkMusicBankState` is deleted. initLevelMusicBank writes `unk0`/`unk4` as `0.0f` (still
+  `sw zero`).
+- Interior splat symbols no longer referenced from C: `8010C0E4` (C0E0+4 key), `8010C0E8` (C0E0.unk8,
+  getSoundCueSubsystemFlag), `8010C114` (C110+4 key), `8010C14C`/`8010C14D` (C140.unkC/unkD), `8010C17A`
+  (C170.unkA), `8010C1A4` (C1A0+4 key), `8010C250`/`8010C252` (gMusicBank.unk20/unk22). They are still labels in
+  `asm/data/mission_overlay/song_slots_cues.bss.s`; no other file or asm uses them, so no `reloc_addrs.txt` lines.
+- Sites kept: none. Every function is instruction- and register-identical; tickActiveSongSlots,
+  selectAndStageNextSong, processPendingSoundCueRequest, tickSongFadeTimer, tickObjectSoundCueState and
+  getSoundCueSubsystemFlag differ from `build/ref` only in relocation names (`D_mission_overlay_8010C14C` ->
+  `D_mission_overlay_8010C140+0xC`, same address). Needs a full build + hash and a re-snapshot.
+- Left alone (same-size pun, not B12): `gActiveSongSlotCount` = `*(s8 *)&D_mission_overlay_8010C2F0` (declared `u8`).

@@ -934,3 +934,13 @@ investigator agents, one per file, each with the permuter on a hand-built target
 Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
 failing; the 3 drafts compile. The owner accepted the two remaining tricks with `TODO(revisit)` (marked in the C).
 Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks").
+
+### B12-B15: one declaration per object (2026-12-06, same branch)
+
+B15 (`resource_tracking.c` field pairs as arrays) and B14 (thread stacks `preNmiThreadStack`/`viRetraceThreadStack`
+in `provisional.ld`) by the orchestrator; B12 (`song_slots_cues.c`, `craft_select_menus.c`: 88 bounds warnings to 0)
+and B13 (`display_list_builder.c`: `struct FrameRenderState` over `8011A870`, the light array, 6 warnings to 0) by two
+Opus workers. Every changed function differed from the old refs only by relocation name. Gate: build, ROM hash
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0 failing. Left for later:
+moving `FrameRenderState` into `include/main/bss_801128E0.h` so `main_heap.c`, `video_scheduler.c`,
+`texture_loader.c` and `render_mode_profiler.c` use it too (ISSUES B13).

@@ -110,10 +110,8 @@ struct AnimTexState {
     struct OverlayMeshModel **unk08;
     struct OverlayMeshModel **unk0C;
     struct OverlayMeshModel **unk10;
-    struct OverlayMeshModel **unk14;
-    struct OverlayMeshModel **unk18;
-    struct ListSpacingEntry *unk1C;
-    struct ListSpacingEntry *unk20;
+    struct OverlayMeshModel **unk14[2]; /* 0x14: the "eng_a" and "eng_b" nodes */
+    struct ListSpacingEntry *unk1C[2];  /* 0x1C: a copy of each engine node's positions */
     s16 unk24[2];
     u8 pad28[4];
     f32 unk2C;
@@ -189,15 +187,15 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
     self->unk0C = NULL;
     self->unk10 = NULL;
     for (i = 0; i < 2; i++) {
-        (&self->unk1C)[i] = rs_malloc(0x80, 0);
+        self->unk1C[i] = rs_malloc(0x80, 0);
         sprintf(buf, "eng_%c", i + 'a');
         n = findModelChildNodeByName((void *)model, buf);
-        (&self->unk14)[i] = n;
+        self->unk14[i] = n;
         /* the flag is cleared in each arm; one store after the if gives the loop counter and the
            unk24 walker swapped saved registers (score 7) */
         if (n != NULL) {
             (*n)->flags &= ~8;
-            zmemcpy((u8 *)(&self->unk1C)[i], (u8 *)(*(&self->unk14)[i])->positions, 0x80);
+            zmemcpy((u8 *)self->unk1C[i], (u8 *)(*self->unk14[i])->positions, 0x80);
             self->unk24[i] = 0;
         } else {
             self->unk24[i] = 0;
@@ -287,12 +285,12 @@ void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 spe
         }
     }
     if (D_main_bss_8013889C & 1) {
-        if (self->unk14 != NULL) {
-            src = self->unk1C;
+        if (self->unk14[0] != NULL) {
+            src = self->unk1C[0];
             modulus = frames;
             p = src;
             value = src->unk04;
-            dst = (struct ListSpacingEntry *)(*self->unk14)->positions;
+            dst = (struct ListSpacingEntry *)(*self->unk14[0])->positions;
             do {
                 p++;
                 dst->unk04 = value - (s16)rand() % modulus;
@@ -301,12 +299,12 @@ void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 spe
             } while (p->unk04 - src->unk04 < 0x10);
         }
     } else {
-        if (self->unk18 != NULL) {
-            src = self->unk20;
+        if (self->unk14[1] != NULL) {
+            src = self->unk1C[1];
             modulus = frames;
             p = src;
             value = src->unk04;
-            dst = (struct ListSpacingEntry *)(*self->unk18)->positions;
+            dst = (struct ListSpacingEntry *)(*self->unk14[1])->positions;
             do {
                 p++;
                 dst->unk04 = value - (s16)rand() % modulus;

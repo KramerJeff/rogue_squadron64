@@ -232,12 +232,9 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     return 0;
 }
 
-// D_main_bss_8010D59C (a u16 counter, main/display_list_builder) is followed by the pre-NMI thread stack: 0x800 bytes at +0x4, ending
-// at 0x8010DDA0 where the thread struct D_main_8010DDA0 starts.
-extern u16 D_main_bss_8010D59C;
-// integer address arithmetic: the stack has no symbol of its own (splat gives a bss address reached only through an
-// addend no label)
-#define PRE_NMI_STACK_TOP ((u8 *)&D_main_bss_8010D59C + 0x4 + 0x800)
+/* The pre-NMI thread stack: 0x800 bytes before the thread struct D_main_8010DDA0 (symbol in provisional.ld). */
+extern u8 preNmiThreadStack[0x800];
+#define PRE_NMI_STACK_TOP (preNmiThreadStack + sizeof(preNmiThreadStack))
 
 // End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so D_main_bss_8010D200
 // is loaded again here as in the target.

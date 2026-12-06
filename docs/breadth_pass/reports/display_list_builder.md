@@ -954,3 +954,53 @@ Outcome: **kept**; the file is unchanged apart from one comment line.
 - To permute a matched function in a file where earlier functions get inlined (-O3), splice the candidate's target
   function into the full file in compile.sh. Otherwise the permuter's printer turns those functions into prototypes
   and the base score is meaningless.
+
+## Object declarations (B12/B13), 2026-12-06
+
+ISSUES.md B13 / triage_bounds.md P7. gcc `-Warray-bounds` / "region of size": 6 before, 0 after.
+
+### Declared
+- `D_main_bss_80114300` is used as `u32[0x20]` in `transformSceneLights` too (the zero loop wrote
+  `(&D_main_bss_8011437C)[d - 0x1F]`); the declaration moved above that function and `D_main_bss_8011437C` is gone.
+- `struct FrameRenderState D_main_bss_8011A870` (0x4C bytes, 0x8011A870..0x8011A8BB), declared at the top of the
+  file with `struct FogRgb {u8 r, g, b;}`: `unk00..unk02` (870..872; 871/872 are emitFrameRdpInitDl's clearDepth /
+  clearColor, `unk00` is also read as a word with them), `fog` (873, FogRgb), `fogNear`/`fogFar` (878/87C), the
+  colour overlay `overlayX0/Y0/X1/Y1` (880..886), `overlayR/G/B` (888..88A), `overlayOn/Mode/Frames` (88C..88E),
+  `frameCounter` (890), `renderFrame` (894), `unk28` (898), `frameIndex` (899), `sched` (89A, SpSchedState),
+  `siCallbacks[4]` (8A4), `nMats` (8B4), `bucketCount` (8B8). Pads at 876, 88B, 88F, 8A1, 8B6.
+- Every use of 870..88E, 890, 894, 898, 899 and 8B8 in this file goes through the struct; the separate externs,
+  the struct views on them (`((struct { s32 v; } *)&D_main_bss_8011A894)->v` etc.), `FOG_RGB`, `FOG_VIA_8B8` and
+  the `extern struct { u32 v; } D_main_bss_8011A890` are gone. The fog colour in renderLitMeshFaceGroup is now
+  `&D_main_bss_8011A870.fog`; cse derives it from the `&bucketCount` register of the loop test (use_related_value),
+  which is what the target's `8B8 - 0x45` was.
+- `D_main_bss_8011A8BC` (buckets cleared per frame) is outside the object range and stays its own `u32` extern.
+  As a member at 0x4C it does not match: the loop test's constant-offset address goes into a pseudo that loop.c
+  hoists and from which cse derives &bucketCount.
+
+### What it took to keep the match
+- All 27 changed functions differ from build/ref only by relocations (`D_main_bss_8011A8B8` ->
+  `D_main_bss_8011A870+0x48` etc.); no instruction or register changed.
+- A constant-offset field read inside a loop gets its address in a register that loop.c hoists (and cse shares
+  with neighbouring fields), where the target re-materialises `lui/lw` each time. Two inline helpers, in the
+  style of the existing `frameState*` views (an inline's constant argument is substituted straight into the mem):
+  - `isBucketCount(n, &D_main_bss_8011A870.bucketCount)` for the bucket wrap test in transformSceneLights,
+    resetVertexCacheSlot and drawSubtitleText. `frameStateU32` there matched except that the pre-expanded inline
+    loaded the count before the bucket index (v0/v1 swapped); passing the index as the first argument keeps the
+    target order.
+  - `frameStatePlainU32` (non-in_struct read) for the two `bucketCount` reads after the stores in
+    buildAndRegisterDefaultMaterial; written as fields, cse reused the `pc` register and s0/s1 swapped.
+  - `frameStateU32/U16/F32` moved up next to `frameStateU8` (they are now used before setupCameraMatrices).
+
+### Left as they were
+- `D_main_bss_8011A89A` (sched), `D_main_bss_8011A8A4` (siCallbacks) and `D_main_bss_8011A8B4` (nMats) are declared
+  in `include/main/bss_801128E0.h`, so this file keeps using those names (the struct lists them as members for
+  the layout). Converting them here matched everywhere except buildAndRegisterDefaultMaterial, where `nMats` as a
+  field put its address in s1 (and 89A's stores moved); not pursued, since the header names stay anyway.
+
+### Outside this file
+- `include/main/bss_801128E0.h`: `D_main_bss_8011A89A`, `D_main_bss_8011A8A4`, `D_main_bss_8011A8B4` are fields of
+  this object. One declaration would mean moving `struct FrameRenderState` into that header and changing
+  `main_heap.c` (89A), `video_scheduler.c` (89A, 8A4, 890) and `texture_loader.c` (8B4, 899) to use it.
+- Local externs in other files: `video_scheduler.c:15` (`u32 D_main_bss_8011A890`), `render_mode_profiler.c:169`
+  (`u8 D_main_bss_8011A898`), `texture_loader.c:1229` (`u8 D_main_bss_8011A899`). The labels still exist in the
+  bss asm, so they link; they are the same object's fields.

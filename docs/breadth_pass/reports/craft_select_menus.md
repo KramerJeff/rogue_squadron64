@@ -147,3 +147,12 @@ conversion is implementation-defined and assumes 32-bit pointers (commented in t
   ```
 - To enable: delete the INCLUDE_ASM line and the `#if 0` / comment / `#endif` wrapper. No INCLUDE_RODATA lines to touch
   (the function's floats are in its own `.s` and the compiler emits them in the same order).
+
+## Object declarations (B12/B13), 2026-12-06
+
+`D_menu_overlay_800CDCF0` is now `extern struct BridgeSceneEntry D_menu_overlay_800CDCF0[4]` (4 x 0x20, the whole
+0x80 object; symbol file size 0x80), with `#define gBridgeScenes D_menu_overlay_800CDCF0`. The old 0x68
+`struct UnkBridgeScene` was the same object (its `unk4/unk24/unk44/unk64` are the four entries' `mesh`), so it is
+deleted and those uses are `gBridgeScenes[0..3].mesh` (bridge render-list setup, the two mesh releases). GCC
+`-Warray-bounds` for this file: 3 -> 0. Every function still MATCHes with unchanged relocations; `OBJECT MATCH`.
+Nothing outside the file needed.

@@ -114,17 +114,6 @@ struct MeshListObj {
     struct MeshListNode node;
 };
 
-struct UnkBridgeScene {
-    u8 pad00[0x4];
-    struct MeshListObj *unk4;
-    u8 pad08[0x1C];
-    struct MeshListObj *unk24;
-    u8 pad28[0x1C];
-    struct MeshListObj *unk44;
-    u8 pad48[0x1C];
-    struct MeshListObj *unk64;
-};
-
 struct BridgeRenderCtx {
     struct MeshListNode *head;
     s32 unk4;
@@ -133,7 +122,6 @@ struct BridgeRenderCtx {
 
 #define gBridgeRenderCtx (*(struct BridgeRenderCtx *) D_menu_overlay_800CDC80)
 
-extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
 extern f32 D_menu_overlay_800CDAFC;
 extern f32 D_menu_overlay_800CDB14;
 extern void *D_menu_overlay_800CDFA4;
@@ -216,7 +204,8 @@ char *extractTextBeforeFmtChar(char *);
 struct MeshListObj *walkMeshdef0List(char *);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
-#define gBridgeScenes ((struct BridgeSceneEntry *) &D_menu_overlay_800CDCF0)
+extern struct BridgeSceneEntry D_menu_overlay_800CDCF0[4];
+#define gBridgeScenes D_menu_overlay_800CDCF0
 
 void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     char buf[0x28];
@@ -416,10 +405,10 @@ s32 tickCraftSelectScreen(void) {
     runScriptedCraftCinematicEvent(bridgeRotationVelocityMultiplier);
     gBridgeRenderCtx.head = NULL;
     spawnOrientedEffectWithEasedSpin();
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk64);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk24);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk44);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk4);
+    BRIDGE_LIST_PUSH(gBridgeScenes[3].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[1].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[2].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[0].mesh);
     frameStartReset();
     gBridgeRenderCtx.unk8 = rebuildActiveDisplayObjectList(D_menu_overlay_800CDCDC);
     setupCameraMatrices(&gBridgeRenderCtx);
@@ -526,10 +515,10 @@ void handleCraftSelectInput(void) {
             if (D_menu_overlay_800CDB00 == 1.0f) {
                 if (D_menu_overlay_800CDAB8 == 1) {
                     D_menu_overlay_800CDB20[2].next = NULL;
-                    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk44, NULL, 0x20000000, 0);
-                    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk64, NULL, 0x20000000, 0);
-                    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk44);
-                    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk64);
+                    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
+                    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
+                    releaseSceneObjectMeshTree(gBridgeScenes[2].mesh);
+                    releaseSceneObjectMeshTree(gBridgeScenes[3].mesh);
                     requestViFeatureChange(1);
                     D_menu_overlay_800CDAB8 = 0;
                 }
@@ -1297,7 +1286,6 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
-extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
 void setVoiceLineLoopFlag(void *);
 void releaseSceneObjectMeshTree(void *);
 s32 beginSceneRenderFrame(s32);
@@ -1308,10 +1296,10 @@ void playExitSoundAndToggleScreenMeshes(void) {
     if (D_menu_overlay_800CDFB0 != NULL) {
         setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
     }
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk44, NULL, 0x10000000, 0);
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk64, NULL, 0x10000000, 0);
-    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk44);
-    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk64);
+    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
+    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
+    releaseSceneObjectMeshTree(gBridgeScenes[2].mesh);
+    releaseSceneObjectMeshTree(gBridgeScenes[3].mesh);
     beginSceneRenderFrame(1);
     updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
 }

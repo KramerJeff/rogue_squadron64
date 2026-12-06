@@ -296,8 +296,8 @@ extern u8 D_main_80037830[];
 extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
 extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
 extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
-/* D_main_bss_8011A920 (u32, bss_801128E0.h) is followed by the VI retrace thread stack: 0x2000 bytes at +0x8. */
-#define VI_RETRACE_STACK_TOP ((u8 *)&D_main_bss_8011A920 + 0x8 + 0x2000) /* integer address arithmetic: the stack has no symbol of its own */
+extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
+#define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
 extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
 extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
 extern OSMesg D_main_bss_80128D28;
