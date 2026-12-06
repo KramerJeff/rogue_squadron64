@@ -51,13 +51,99 @@ In rough order of value.
 2. **The three drafts.** Each has been through a dedicated pass and the permuter; only a new idea is worth a
    session. Notes in the reports and the last-four pass in `HISTORY.md`.
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
-   - Names: nearly every function has one, but most globals are still `D_*`.
+   - Names and documentation: see [the plan below](#naming-and-documentation-plan).
    - Data and bss in C instead of splat's assembly.
    - libultra: link the 115 identified files from `ultralib` sources instead of split assembly; settle the version.
    - The four hand-written assembly blocks in `main` stay assembly; document them.
    - Asset extraction for the data blob, using the format notes in `docs/` (the section 5 investigators' parsers
      for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in WSL, are a start).
    - The zlib version question in the README.
+
+## Naming and documentation plan
+
+Written 2026-12-06. The code matches; the goal now is code a person can read. This is phase 6's first item and can
+run beside the ISSUES work, but not at the same time as anything else that edits `src/`.
+
+### Where it stands
+
+Measured on 2026-12-06 from `build/tyler.elf` and `src/`:
+
+| What | Count |
+|---|---:|
+| Data and bss symbols in the ROM | 3,053 |
+| ... still named `D_*` | 2,737 |
+| ... of those referenced from C | 1,797 |
+| Functions still named `func_*` (referenced from C) | 233 |
+| `unkXX` struct fields (headers / `.c` files) | 562 / 18,375 |
+| `argN` parameters in `.c` files | 12,034 |
+
+The most-referenced globals are `D_main_bss_80136DC0` (the level's HMP terrain header, 309 uses),
+`D_main_bss_80139560` (236), `D_main_bss_8011DC58` (212), `D_main_bss_8011A870` (the frame render state, 183) and
+`D_main_bss_80137CE4` (180). A few dozen globals cover most of the uses.
+
+### Conventions
+
+- **Globals:** `gCamelCase` (as `gGameSettings`, `gMusyXActiveFlag`). Tables may drop the `g` when the existing
+  names already do (`playerCraftHobObjectNames`).
+- **Functions:** `lowerCamelCase`, starting with a verb (the existing style). **Struct tags:** `PascalCase`.
+  **Fields, parameters, locals:** `lowerCamelCase`. **Enum values and macros:** `UPPER_SNAKE_CASE`.
+- **SDK names win.** Where a symbol is a known libultra, zlib or MusyX one, use that name (`osMemSize`, the
+  GameCube MusyX field names in [`HISTORY.md`](HISTORY.md#musyx-wave-2026-12-04)).
+- **Name what the code shows.** A name must follow from what the code does with the value (who writes it, who
+  reads it, its units). When only part is known, name that part (`sceneViewSlots`, not `cameraManager`). When
+  nothing is known, keep `D_*` / `unkXX`. A wrong name costs more than an unnamed one.
+- **No mapping table.** An old name is derivable: `D_<segment>_<address>` is the address in the symbol file. Commit
+  messages list each batch's renames.
+- Names are unique across the game (no static duplicates), never a C keyword or libc name, and never equal to a
+  header file name (see CLAUDE.md on file names).
+
+### How a rename is applied
+
+Only the orchestrating session applies renames, one batch at a time, with no worker editing:
+
+1. **Symbol file:** add or change the entry `newName = 0xADDRESS; // was D_...` in `symbol_files/<segment>.txt`.
+2. **Source:** replace the old name with the new one, whole words only, in `src/`, `include/`,
+   `provisional.ld`, `reloc_addrs.txt` and `docs/` (except `HISTORY.md`, which keeps the names of its time).
+   A small script (`tools/rename_symbols.py old=new ...`, to write in wave 0) does this and refuses a name that
+   already exists.
+3. **Re-split** (`splat split roguesquadron.yaml`; restore `roguesquadron.ld` and `undefined_syms_auto.txt`), then
+   delete `build/src` and `build/asm` so no stale objects survive.
+4. **Gate:** `make`, sha1 (a pure rename never changes a byte), `check_func.py --snapshot`, `check_all.sh` with 0
+   failing, `check_drafts.py`. Relocation names change, so the snapshot must follow the hash check.
+
+Struct fields, parameters and locals need no symbol file: they are plain C edits, checked with `check_func.py` per
+file (`OBJECT MATCH`; names never change code).
+
+### Who does what
+
+- **Workers propose, the orchestrator applies.** A worker gets one subsystem (a list of files) and works read-only:
+  for each `D_*` global and `func_*` function the subsystem owns, it reads every use and returns a table
+  `old | new | one line of evidence`, plus names for the struct fields of that subsystem's types. The orchestrator
+  reviews the tables (collisions, conventions, weak evidence), applies the globals in one batch per wave, then lets
+  the workers rename fields, parameters and locals in their own files.
+- **Documentation goes with the names.** In the same wave, each worker writes a top-of-file comment for each of its
+  files (what the file does, its main structs and entry points, two to six lines), and corrects the subsystem's note
+  in `docs/` (`npc_stuff`, `hud_stuff`, `menus`...) where the names make it clearer. The README's "Code architecture"
+  section is updated at the end.
+
+### Waves
+
+Each wave is one subsystem (or a group of small ones), sized for five to eight workers.
+
+| Wave | Scope |
+|---|---|
+| 0 | Conventions agreed; `tools/rename_symbols.py`; this plan's numbers re-measured; the 30 most-referenced globals named by the orchestrator (they cross every subsystem) |
+| 1 | Rendering: display lists, frame state, materials, textures, mesh objects, camera and scene slots |
+| 2 | Terrain and level data: HMP grid, DAT files, level config, sky |
+| 3 | NPC system: slots, contexts, update handlers, spawning, cues |
+| 4 | Player crafts and physics, HUD, targeting |
+| 5 | Audio: MusyX synth, song sequencer, voices, speech |
+| 6 | Menus, hangar, save data, controller |
+| 7 | Cinematics, mission flow and objectives |
+| 8 | Leftovers: whatever `D_*`, `func_*` and `unkXX` remain; field names in headers last used as `unkXX` |
+
+A wave is done when its subsystem has no `D_*` or `func_*` name left that the code makes clear, every file has its
+top comment, and the gate passes. Progress is measured with the counts above (a short script in wave 0).
 
 ## The gate
 
