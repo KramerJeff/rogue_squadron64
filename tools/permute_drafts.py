@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run decomp-permuter over the NON_MATCHING drafts left in source files.
 
-    python3 tools/permute_drafts.py src/main/84830.c src/main/1EE30.c
+    python3 tools/permute_drafts.py src/main/musyx_synth.c src/main/texture_loader.c
     python3 tools/permute_drafts.py --time 600 --parallel 6 -j 2      # every file in src/
-    python3 tools/permute_drafts.py --only funcA,funcB src/main/84830.c
+    python3 tools/permute_drafts.py --only funcA,funcB src/main/musyx_synth.c
     python3 tools/permute_drafts.py --seed --time 2400               # continue from the best candidates
 
 A draft is the block the matching workers leave behind:

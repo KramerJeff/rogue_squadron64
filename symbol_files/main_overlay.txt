@@ -356,7 +356,7 @@ timeSnapshotFiller = 0x8000BC00;
 // f0 = f12 - trunc(f12/f14)*f14, then *f14
 floatModulo        = 0x8001E20C;
 
-// Factor 5 recursive mutex primitives (832A0.s) - STUBBED in recomp
+// Factor 5 recursive mutex primitives (model_animation.s) - STUBBED in recomp
 // creates queue D_80149990 + posts initial token
 initFactor5Mutex          = 0x80091FC4;
 // recursive: if D_800A1780 > 0 increment; else osRecvMesg
@@ -3545,7 +3545,7 @@ hmpFile                    = 0x80136FC4; // type:u32
 // - ptr to stride-12 doubly-linked node pool (entry: {h:prev, h:next, w:val0 at +8}) allocated by allocAndInitDoublyLinkedNodePool12 (0x80041EF0); 4 readers in funcs_10 DAT cluster.
 gDoublyLinkedNodePool12    = 0x80136FCC; // type:u32 size:0x4
 D_main_bss_80137450        = 0x80137450; // size:0x58
-// - level dat state read by loadDatFile/updateActiveGridCellState (main/47220); grid width/depth at +0x14/+0x18
+// - level dat state read by loadDatFile/updateActiveGridCellState (main/dat_file_loading); grid width/depth at +0x14/+0x18
 D_main_bss_801375D8        = 0x801375D8; // size:0x20
 gPlayers                   = 0x80137DB8; // size:0x2A0
 

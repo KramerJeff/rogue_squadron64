@@ -387,12 +387,12 @@ with open(input_filename, mode="r") as input_file:
             elif identifier in ["mul.s", "mul.d"]:
                 # SN64 reorders delay slot mul.s/mul.d instructions in noreorder
                 # When it moves in front of the branch right after another cop1 multiply, the mulmul nop goes between
-                # them (the linked ROM has no adjacent mul.s pairs; transformVec3ToNpcLocalWithScale in main/1D000)
+                # them (the linked ROM has no adjacent mul.s pairs; transformVec3ToNpcLocalWithScale in main/math_vec_trig)
                 if delay_slot and not is_reorder and mfhilo_delay_count <= 0:
                     preprocessed.insert(len(preprocessed) - 1, ("\tnop\n" if branch_prev_fmul else "") + line)
                     line = "\tnop\n"
                 # The mulmul nop goes only between two cop1 multiplies: mult followed directly by mul.s gets
-                # none (getGridCellFromWorldPos in main/4A300)
+                # none (getGridCellFromWorldPos in main/grid_cell_mesh)
                 if prev_fmul:
                     line = "\tnop\n" + line
                 new_prev_mul = True

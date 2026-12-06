@@ -7,11 +7,11 @@ whose ROM matched (build/ref/). Comparison is per function and symbolic: words a
 compared with relocation fields masked, and each relocation's target is compared
 by name (or by section + offset for local data, function + offset for code).
 
-    python3 tools/check_func.py src/main/08120.c              # status table
-    python3 tools/check_func.py src/main/08120.c rs_strcpy    # table + diff of one function
-    python3 tools/check_func.py src/main/08120.c -d           # diff every mismatching function
-    python3 tools/check_func.py src/main/08120.c f --try-compilers   # compiler/flag matrix for f
-    python3 tools/check_func.py src/main/08120.c --cc 272 --opt O3   # override the Makefile's settings
+    python3 tools/check_func.py src/main/string_utils.c              # status table
+    python3 tools/check_func.py src/main/string_utils.c rs_strcpy    # table + diff of one function
+    python3 tools/check_func.py src/main/string_utils.c -d           # diff every mismatching function
+    python3 tools/check_func.py src/main/string_utils.c f --try-compilers   # compiler/flag matrix for f
+    python3 tools/check_func.py src/main/string_utils.c --cc 272 --opt O3   # override the Makefile's settings
     python3 tools/check_func.py --snapshot                  # (re)create build/ref from build/
 
 Exit status is 0 only when the whole object matches the reference ("OBJECT MATCH"),
@@ -456,7 +456,7 @@ def snapshot():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("src", nargs="?", help="C file, e.g. src/main/08120.c")
+    ap.add_argument("src", nargs="?", help="C file, e.g. src/main/string_utils.c")
     ap.add_argument("funcs", nargs="*", help="functions to show a diff for")
     ap.add_argument("-d", "--diff-all", action="store_true", help="show a diff for every mismatching function")
     ap.add_argument("--cc", choices=sorted(COMPILERS), help="override compiler (default: from Makefile)")

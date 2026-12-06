@@ -1,6 +1,6 @@
 #include "common.h"
 
-#include "main/04080.h"
+#include "main/asset_dma_manifest.h"
 #include "zlib/zutil.h"
 
 // DO NOT DELTE ME I AM REQUIRED FOR MATCHING

@@ -5,10 +5,10 @@
 - The `LOOP_WEIGHT` nest is **not accepted for now**: if phase 1 does not reach 0 without it, allocateSynthVoice
   stays in assembly.
 - The identical-arms default in phase 2 (item 3) is not approved yet, so workers skip it.
-- Phases 1 and 2 run one after the other. Both functions are in `main/84830.c`, and the hand-off forbids parallel
+- Phases 1 and 2 run one after the other. Both functions are in `main/musyx_synth.c`, and the hand-off forbids parallel
   workers on one file.
 
-Both functions in `main/84830.c` are MusyX code. Factor 5's sound library is the audio engine of this game. This plan
+Both functions in `main/musyx_synth.c` are MusyX code. Factor 5's sound library is the audio engine of this game. This plan
 uses a decompiled MusyX to find the shapes the original source most likely had, before falling back to tricks.
 
 ## Results (2026-12-04)
@@ -57,7 +57,7 @@ a different shape, not the same source.
 
 1. Clone AxioDL/musyx into WSL at `~/rs64_work/musyx_ref/`. It is outside the repo and never built or run; it is
    only read. Done 2026-12-04 (shallow clone of `main`).
-2. Put the field map above into `docs/breadth_pass/reports/84830.md`, and point the depth brief at the reference.
+2. Put the field map above into `docs/breadth_pass/reports/musyx_synth.md`, and point the depth brief at the reference.
 3. **Rule for workers:** read MusyX for structure, types and control flow. Write our own C against our structs. Do
    not paste its functions, and do not rename anything in a matching change. Renames are phase 4.
 
@@ -95,7 +95,7 @@ Five waves have narrowed it to one missing invisible insn before the loop-test l
    switch" still assigned `done` in every case.
 2. **The `> 32` step guard.** Check the target for a compare against 32 after the counter increment. If it is
    there, a `break` out of the loop changes the labels around the loop test, which is where the cross-jump happens.
-3. **An identical-arms branch** (approved for 3F160): `done = 0; if (c) X; else X;` in the default, where X makes a
+3. **An identical-arms branch** (approved for npc_slots): `done = 0; if (c) X; else X;` in the default, where X makes a
    combine `USE`. Wave 17 named this as the one untested legal route. **It needs your OK**, because here it would sit
    in a switch default, not on a data field.
 
@@ -105,7 +105,7 @@ Five waves have narrowed it to one missing invisible insn before the loop-test l
 ## Phase 3: the other MusyX giants (optional, one or two Opus workers)
 
 The same source covers the audio giants still in assembly: `tickAllAudioChannels` (1005 instructions, MusyX
-`macHandle` / `synthHandle`) and `decodeAndFillVoiceBlock` (946) in `main/84830.c` and nearby. A draft built from the
+`macHandle` / `synthHandle`) and `decodeAndFillVoiceBlock` (946) in `main/musyx_synth.c` and nearby. A draft built from the
 MusyX shape should start far closer than an m2c one. Run this after phases 1 and 2, with the same reference rules.
 
 ## Phase 4: names (separate, needs your decision)

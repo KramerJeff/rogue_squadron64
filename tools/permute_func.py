@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Set up (and optionally run) decomp-permuter for one function.
 
-    python3 tools/permute_func.py src/main/08120.c rs_strcmp              # set up only
-    python3 tools/permute_func.py src/main/08120.c rs_strcmp --run 600 -j 4
-    python3 tools/permute_func.py src/main/08120.c rs_strcmp -D TRY_DRAFT # extra cpp define
+    python3 tools/permute_func.py src/main/string_utils.c rs_strcmp              # set up only
+    python3 tools/permute_func.py src/main/string_utils.c rs_strcmp --run 600 -j 4
+    python3 tools/permute_func.py src/main/string_utils.c rs_strcmp -D TRY_DRAFT # extra cpp define
 
 The function must currently be compiled as C in the file (swap the draft in for
 its INCLUDE_ASM line, or guard the draft with a macro and pass -D). The work

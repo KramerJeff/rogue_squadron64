@@ -2,7 +2,7 @@
 """List the C files that still have INCLUDE_ASM functions, one batch per file.
 
     python3 tools/match_queue.py            # table, most small functions first
-    python3 tools/match_queue.py src/main/84830.c   # the functions left in one file
+    python3 tools/match_queue.py src/main/musyx_synth.c   # the functions left in one file
 
 Columns: real functions left (fake_func padding excluded), how many fall in each
 size bucket (instructions), share of float instructions, functions already in C,

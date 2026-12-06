@@ -1,0 +1,208 @@
+#include "common.h"
+
+#include "compiler/gcc/string.h"
+#include "main/string_utils.h"
+
+// Same operation as asciiToLower below, but rs_strcasecmp only matches with this u8-argument form.
+static __inline__ u8 lowerChar(u8 c) {
+    if ((u8)(c - 'A') < 26) {
+        c += 0x20;
+    }
+    return c;
+}
+
+s32 rs_strcasecmp(u8 *left, u8 *right) {
+    s32 leftLen;
+    s32 rightLen;
+    s32 checkLen;
+    u8 *tempLeft;
+    u8 *tempRight;
+
+    leftLen = strlen(left);
+    rightLen = strlen(right);
+    if (rightLen < leftLen) {
+        rightLen = leftLen;
+    }
+    tempLeft = left;
+    checkLen = rightLen;
+    tempRight = right;
+    while (checkLen > 0) {
+        if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
+        if (lowerChar(*tempLeft) > lowerChar(*tempRight)) return 1;
+        if (lowerChar(*tempLeft) < lowerChar(*tempRight)) return -1;
+        tempLeft++;
+        tempRight++;
+        checkLen--;
+    }
+    return 0;
+}
+
+u8 *rs_strcpy(u8 *dest, u8 *src) {
+    u8 temp_char;
+    u8 *temp_src = src;
+    u8 *temp_dest = dest;
+
+    do {
+        temp_char = *temp_src++;
+        *temp_dest++ = temp_char;
+    } while (temp_char);
+    return dest;
+}
+
+u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
+    u8 temp_char;
+    u8 *temp_src = src;
+    u8 *temp_dest = dest;
+    u8 *why;
+
+    while (size > 0) {
+        why = temp_dest++;
+        if (*temp_src != 0) {
+            temp_char = *temp_src++;
+        } else {
+            temp_char = 0;
+        }
+        *why = temp_char;
+        size--;
+    }
+    return dest;
+}
+
+u8 *rs_strcat(u8 *dest, u8 *src) {
+    u8 temp_char;
+    u8 *temp_src = src;
+    u8 *temp_dest = dest;
+
+    while (*temp_dest != 0) {
+        temp_dest++;
+    }
+    do {
+        temp_char = *temp_src++;
+        *temp_dest++ = temp_char;
+    } while (temp_char);
+    return dest;
+}
+
+// This function is broken, it doesn't actually count the number of bytes that have been copied
+u8 *rs_strncat(u8 *dest, u8 *src, s32 size) {
+    u8 *temp_dest = dest;
+
+    while (*temp_dest != 0) {
+        temp_dest++;
+    }
+
+    do {
+        *temp_dest++ = *src;
+    } while ((size > 0) && *src++);
+    return dest;
+}
+
+s32 rs_strcmp(u8 *left, u8 *right) {
+    s32 leftLen;
+    s32 rightLen;
+    s32 checkLen;
+    u8 *tempLeft;
+    u8 *tempRight;
+    u32 leftChar;
+    u32 rightChar;
+
+    leftLen  = strlen(left);
+    rightLen = strlen(right);
+    if (rightLen < leftLen) { 
+        rightLen = leftLen;
+    }
+
+    tempLeft = left;
+    checkLen = rightLen;
+    tempRight = right;
+    while (checkLen > 0) {
+        if ((*tempLeft == 0) && (*tempRight == 0)) break;
+        leftChar = *tempLeft;
+        rightChar = *tempRight;
+        if (rightChar < leftChar) return 1;
+        if (leftChar < rightChar) return -1;
+        tempLeft++;
+        tempRight++;
+        checkLen--;
+    }
+    return 0;
+}
+
+s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
+    u32 var_a2;
+    u8 *tempLeft;
+    u8 *tempRight;
+    u32 leftChar;
+    u32 rightChar;
+    u8 temp_a3;
+    u8 temp_v1;
+
+    tempLeft = left;
+    tempRight = right;
+    while (count > 0) {
+        if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
+        leftChar = *tempLeft;
+        rightChar = *tempRight;
+        if (rightChar < leftChar) return 1;
+        if (leftChar < rightChar) return -1;
+        tempLeft++;
+        tempRight++;
+        count--;
+    }
+    return 0;
+}
+
+static inline u8 asciiToLower(u32 c) {
+    u32 r;
+
+    if (c - 'A' < 26) {
+        r = c + 0x20;
+    } else {
+        r = c;
+    }
+    return r;
+}
+
+s32 rs_strncasecmp(u8 *arg0, u8 *arg1, s32 arg2) {
+    u32 left;
+    u16 left2;
+
+    for (; arg2 > 0; arg2--) {
+        if (*arg0 == 0 && *arg1 == 0) {
+            return 0;
+        }
+        left = asciiToLower(*arg0);
+        if (left > asciiToLower(*arg1)) {
+            return 1;
+        }
+        left2 = asciiToLower(*arg0);
+        if (left2 < asciiToLower(*arg1)) {
+            return -1;
+        }
+        arg0++;
+        arg1++;
+    }
+    return 0;
+}
+
+u8 rs_tolower(u8 arg0) {
+    u8 diff;
+
+    diff = arg0 - 0x41;
+    if (diff < 0x1A) {
+        arg0 = arg0 + 0x20;
+    } else {
+        arg0 = arg0;
+    }
+    return arg0;
+}
+
+void rs_memset(u8 *dest, u8 value, u32 size) {
+    u32 var_v1;
+
+    for (var_v1 = 0; var_v1 < size; var_v1++) {
+        dest[var_v1] = value;
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/main/string_utils", fake_func_80007908);

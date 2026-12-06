@@ -138,7 +138,7 @@ Tricks that produced matches earlier in this project:
     file: `__asm__(".section .rodata\n" ".word 0x2E020010\n" ".section .text\n");`
   - a symbol used by another function that is still assembly must keep its `INCLUDE_RODATA` line and symbol name;
     then use `extern` in your C, or leave your function as a draft and say why.
-  Exception: `src/main/033C0.c` and `src/main/4D900.c` still have part of their rodata in separate assembly
+  Exception: `src/main/controller_si_polling.c` and `src/main/effect_objects.c` still have part of their rodata in separate assembly
   segments; there, identical instructions with only literal relocations differing means stop and leave a draft
   marked `rodata-blocked`.
 - `sqrtf` only becomes `sqrt.s` without a NaN check in files built with `-ffast-math`. In other files a bare
@@ -147,14 +147,14 @@ Tricks that produced matches earlier in this project:
   Use exactly this name and form. When the target schedules other instructions across the `sqrt.s` (a volatile
   asm is a barrier), use the non-volatile form, approved by the owner on 2026-12-04, under exactly this name:
   `static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-  It matched `normalize_vector`, `quatFromAxisAngleSafe`, `convertMat3x4ToQuat` (main/1D000) and
-  `buildOrientedFaceGeometry` (main/08510). Statement order can change once the barrier is gone: `normalize_vector`
+  It matched `normalize_vector`, `quatFromAxisAngleSafe`, `convertMat3x4ToQuat` (main/math_vec_trig) and
+  `buildOrientedFaceGeometry` (main/display_list_builder). Statement order can change once the barrier is gone: `normalize_vector`
   needed its divides back in v[0], v[1], v[2] order.
 - `fabsf` the same way: when the target's `abs.s` stays where the source puts it (not moved into a branch delay
   slot, no other instruction such as a loop's `i++` scheduled across it), the original was probably an inline-asm
   abs. Use exactly
   `static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-  It matched `computeCraftSelectTurnFromInput` in mission_overlay/0AEFF0. `sqrtfAsm`, `sqrtfAsmMovable` and `fabsfAsm` are the
+  It matched `computeCraftSelectTurnFromInput` in mission_overlay/player_craft_physics. `sqrtfAsm`, `sqrtfAsmMovable` and `fabsfAsm` are the
   only inline assembly allowed for code: never write other instructions in `__asm__` to force a match.
 - gcc 2.7.2 files: whether a global is reloaded after a store depends on its MEM_IN_STRUCT flag. If the target
   reloads where yours does not (or the reverse), access the same symbol through a struct-typed alias

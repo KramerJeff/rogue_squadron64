@@ -30,7 +30,7 @@ python3 tools/depth_queue.py --drafts     # drafts only, lowest score first, wit
 
 **Do not start depth work on a file the breadth pass has not visited.** Its small functions are cheaper and teach
 the struct layouts the big ones need. The files visited so far are the ones with a report in
-`docs/breadth_pass/reports/` plus the six pilot files (84830, 1EE30, 738F0, 1381D0, jfif_handling, 0CC9A0). Never
+`docs/breadth_pass/reports/` plus the six pilot files (musyx_synth, texture_loader, explosion_effects, cutscene_player, jfif_handling, npc_at_at). Never
 put a depth worker and a breadth worker on the same file at the same time.
 
 ## Order of work
@@ -45,7 +45,7 @@ instructions and to need only a symbol fix:
 
 | Draft | File | What it waits for |
 |---|---|---|
-| func_mission_overlay_800FA250 (score 2) | src/mission_overlay/0FAE50.c | `D_8009EC44` is ignored in `symbol_files/ignored_symbols.txt` |
+| func_mission_overlay_800FA250 (score 2) | src/mission_overlay/mission_flow.c | `D_8009EC44` is ignored in `symbol_files/ignored_symbols.txt` |
 
 Run `try_enable_drafts.py` again after every header or symbol fix; it only keeps a draft when the whole file still
 gives `OBJECT MATCH`.
@@ -97,8 +97,8 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   `parseDatEventTriggers` short of 0 (best 115 to 395 on the permuter's scale). Skip them in the permuter and give
   them to a worker.
 - `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
-  `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in 56F50.c
-  and `computeGridTileEdgeAdjacencyMasks` in 42AF0.c, are not picked up.
+  `#if 0`, LF line endings). Older hand-made drafts in other shapes, such as `applyMeshdef1AnimColors` in mesh_objects.c
+  and `computeGridTileEdgeAdjacencyMasks` in terrain_grid_raster.c, are not picked up.
 
 ### Stage 2: depth workers, one per file
 
@@ -127,7 +127,7 @@ Finish with the final message in the exact format the depth brief gives.
 ```
 
 Keep the list to what one worker can do: about six drafts, or three or four undrafted mid-sized functions, or a mix.
-For a file with more than that (08510, 738F0, 84830), run successive workers on the same file, never parallel ones.
+For a file with more than that (display_list_builder, explosion_effects, musyx_synth), run successive workers on the same file, never parallel ones.
 
 Depth workers may run the permuter themselves (one run, two threads each). On this machine (12 cores, 7 GB in WSL)
 that means at most four depth workers at a time.
@@ -136,8 +136,8 @@ The list of files, with each file's drafts and undrafted functions, comes from
 `python3 tools/depth_queue.py --by-file`. The table that was here dated from 2026-11-28 and is out of date; the
 current order of files is in [the roadmap](../ROADMAP.md), phase 3. Two notes from the old table still apply:
 
-- `src/main/08510.c` is built at `-O3`, so earlier functions are inlined into later ones.
-- In `src/main/1A410.c` the drafts probably want the arbiter globals merged into one struct symbol each (see its
+- `src/main/display_list_builder.c` is built at `-O3`, so earlier functions are inlined into later ones.
+- In `src/main/video_scheduler.c` the drafts probably want the arbiter globals merged into one struct symbol each (see its
   report).
 
 ### Stage 3: second permuter pass
@@ -159,7 +159,7 @@ learned is in the worker brief's "Giants" section; **add each wave's new lessons
    `docs/port_pass/HANDOFF.md` if it is gone. A scratch script that finds each name's definition there and counts the
    `__asm__` lines in its body sorts the leads quickly. A search by name misses renamed functions
    (`spawnCutsceneDebrisField` is `dfImpl` there), so never tell a worker the fork has no C; say "not found by name".
-3. NPC handlers (`npc*Update`, `*NpcHandler`, the handlers registered in `main/65540.c`). Matched siblings make
+3. NPC handlers (`npc*Update`, `*NpcHandler`, the handlers registered in `main/dat_npc_setup.c`). Matched siblings make
    them the cheapest.
 
 Never two workers in one file. Leave drafts that the report says were exhausted out of the assignment.
@@ -177,8 +177,8 @@ Never two workers in one file. Leave drafts that the report says were exhausted 
   block are acceptable.
 - The owner-approved trick classes are a no-op branch, integer address arithmetic and a dead store, each with a
   comment; dead code that reads like leftover code (unused counters, dead clamps) marked `// TODO(revisit):`
-  (2026-12-03); an always-false NULL check guarding a dead store (2026-12-03, 7A8E0); an identical-arms branch on a real field
-  (`type == 2` in 3F160, 2026-12-04), marked `// TODO(revisit):`. Rejected: other meaningless
+  (2026-12-03); an always-false NULL check guarding a dead store (2026-12-03, controller_input); an identical-arms branch on a real field
+  (`type == 2` in npc_slots, 2026-12-04), marked `// TODO(revisit):`. Rejected: other meaningless
   tests (`(s32)self == 2`) and unread accumulators. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is accepted only when the target assembly shows the original does the same, with a `// original game bug, kept to match` comment (owner decision 2026-12-01).
 - A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
   kill leftovers.
@@ -243,7 +243,7 @@ commit only that file and its report, and run the full build, the ROM hash compa
   rename by a clean build and a ROM byte compare (`cmp -l build/tyler.z64 rogue_squadron.z64`, then `nm -n` on
   the elf to find the function): check_func reports every renamed relocation as a diff until the refs are
   re-snapshotted, so it cannot tell a pure rename from a real change. Example: SpSchedFlags at 0x8011A89A, not
-  0x8011A898 (08510 report, "Orchestrator follow-up").
+  0x8011A898 (display_list_builder report, "Orchestrator follow-up").
 
 ## What is known not to work
 
