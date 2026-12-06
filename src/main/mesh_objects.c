@@ -695,6 +695,7 @@ struct UnkRenderCtx {
 
 extern u32 D_main_bss_8013889C;
 
+// TODO(revisit): matching trick accepted by the owner 2026-12-06 (ISSUES.md section 11).
 // Matching trick, no legitimate form found yet: the four do { } while (0) nests below (10 levels) only weight
 // register-allocation priorities: flow counts each reference with its loop depth, and global alloc ranks pseudos
 // by floor_log2(refs) * refs / live length. The target order is tmp > count > m > offs > prev > giv(&m->unk08) >

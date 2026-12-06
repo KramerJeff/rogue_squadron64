@@ -932,5 +932,5 @@ investigator agents, one per file, each with the permuter on a hand-built target
 | C19 library prototypes | **Fixed**: `-fno-builtin` for `asset_dma_manifest.c` and `save_eeprom_pak.c`; the six files include `compiler/gcc/string.h` or `PR/os_libc.h` |
 
 Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
-failing; the 3 drafts compile. **decide:** the two remaining tricks (accept with `TODO(revisit)`, or back to
-`INCLUDE_ASM`). Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks").
+failing; the 3 drafts compile. The owner accepted the two remaining tricks with `TODO(revisit)` (marked in the C).
+Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks").

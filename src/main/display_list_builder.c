@@ -2287,6 +2287,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             // the 256.0f load after the world[3][2] load, as in the target. Without it sched2 fills the reload's
             // latency slot with the constant (score 2); putting z's use inside a loop instead doubles the constant's
             // refs and swaps f0/f2 (score 7).
+            // TODO(revisit): matching trick accepted by the owner 2026-12-06 (ISSUES.md section 11).
             // Matching trick, no legitimate form found yet: tried (2026-12-06) the j line inside the clamp's
             // do/while (7, also with 256.0f * z), the z load inside it too (40), z loaded before `if (arg4)` (14),
             // the clamp as a static inline taking world[3][2] (102, two shapes) or j (60); the permuter cannot run

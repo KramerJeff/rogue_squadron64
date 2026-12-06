@@ -316,8 +316,8 @@ trick cleanup" sections of the per-file reports).
   same code); the "Permuter magic" barriers in `player_craft_physics.c`, `font_and_player_anim.c` and
   `npc_actor_helpers.c`; the local named `permuter`.
 
-**Kept, no legitimate form found yet** (each marked `// Matching trick, no legitimate form found yet:` with what
-was tried; **owner decision**: accept with `TODO(revisit)`, or return the function to `INCLUDE_ASM` with a draft).
+**Kept, accepted by the owner 2026-12-06 with `TODO(revisit)`** (each marked `// TODO(revisit)` above its
+`// Matching trick, no legitimate form found yet:` comment, which says what was tried).
 A second investigation on 2026-12-06 (one agent per trick, permuter included; the "Trick investigation, 2026-12-06"
 sections of the per-file reports) removed three of the five and confirmed why the other two are needed:
 
