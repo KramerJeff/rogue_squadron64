@@ -9,7 +9,7 @@ The procedures already exist and are not repeated here: [breadth hand-off](bread
 **Status 2026-12-01** (branch `claude/depth-giants`; the tables below are the 2026-11-29 snapshot): 111 functions
 left in asm (about 48,000 instructions), 95.0% of functions and 82.9% of code bytes in C (counted as in the README).
 Phase 5 is well under way: 36 of the 51 giants match. Of the 15 left, 6 are drafts (scores 2 to 88; two are
-code-identical and wait only on `reloc_addrs.txt` lines). The other 9: five `08510` renderer functions,
+code-identical and wait only on `reloc_addrs.txt` lines). The other 9: five `display_list_builder` renderer functions,
 `loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` and `menuControllerInput`. There are 70 drafts in all.
 The live work lists are `tools/match_queue.py` and `tools/depth_queue.py`; each wave is logged in
 [`BRANCH_SUMMARY.md`](BRANCH_SUMMARY.md).
@@ -43,8 +43,8 @@ Three things the function count hides:
 - **Half of the remaining work is in 51 functions.** The function percentage will pass 95% while the byte percentage
   is still near 75%.
 - **Some matched C does not meet the project's own rules.** Besides the items in `ISSUES.md`, `src/` holds 48
-  `__asm__("symbol")` alias declarations (8 files, mostly `08510.c`, `1A410.c`, `84830.c`, `9BB60.c`), 18 file-level
-  `__asm__(".section .rodata ...")` blocks (8 files) and one `asm(".set ...")` in `04080.c`. `CLAUDE.md` forbids
+  `__asm__("symbol")` alias declarations (8 files, mostly `display_list_builder.c`, `video_scheduler.c`, `musyx_synth.c`, `voice_pool.c`), 18 file-level
+  `__asm__(".section .rodata ...")` blocks (8 files) and one `asm(".set ...")` in `asset_dma_manifest.c`. `CLAUDE.md` forbids
   defining symbols or data this way. Only B6 of these is in `ISSUES.md`.
 
 ## Order of phases
@@ -96,7 +96,7 @@ Work in this order. Each step is one or two commits and ends with the gate.
 | 1c | Section 6 high class, 113 symbols | Follow the suggested order in `ISSUES.md`. Move each prototype into its owning header and delete the local copies in the same commit. Start with the four globals named there (`D_main_bss_80137F3C` first: the `u16` view reads the upper half) |
 | 1d | U1 to U7 | U1 and U2 are reachable in normal play; trace what reads the unset field before choosing a value. U3 to U7 are local |
 | 1e | B1 to B4, B7, B9 | Real array sizes and vector types. B9's pattern (`&obj->posX` indexed as an array) probably repeats; grep for it once and fix all sites |
-| 1f | B6, B8 | Both need one struct covering several bss symbols, so they also remove alias declarations in `08510.c` and `1A410.c`. Pair with the 1A410 depth drafts, which want the same struct |
+| 1f | B6, B8 | Both need one struct covering several bss symbols, so they also remove alias declarations in `display_list_builder.c` and `video_scheduler.c`. Pair with the video_scheduler depth drafts, which want the same struct |
 | 1g | C4, C5, C7, C9, C10 | Unordered expressions and deliberate NULL dereferences used as matching tricks. The most likely to fall back to `INCLUDE_ASM` |
 | 1h | P1 to P7 | Investigations. Each ends as a fix, a new numbered item, or a line in section 8 |
 
@@ -114,20 +114,20 @@ Goal: no undrafted function of 200 instructions or less. 82 remain.
 
 | Worker | Files (functions left) | Notes |
 |---|---|---|
-| 1 | `main/94A80.c` (9) | compiler unknown; neighbours 84830 and 94F50 are gcc 2.7.2, so try `--cc 272` first |
-| 2 | `main/06560.c` (8) | |
-| 3 | `main/01850.c` (5), `main/24570.c` (3) | both pinned to 2.7.2 |
-| 4 | `main/6B8B0.c` (4), `main/080E0.c` (2, unknown), `main/7A8E0.c` (1), `mission_overlay/0C7EB0.c` (1) | |
-| 5 | `mission_overlay/0BE650.c` (5, unknown) | |
-| 6 | `mission_overlay/0B9600.c` (5, unknown) | |
-| 7 | `mission_overlay/0AB6E0.c` (5) | four of 201-400, one giant; breadth brief allows up to 600 |
-| 8 | `menu_overlay/12CA40.c` (2), `mission_overlay/0DCF00.c` (2), `main/3EBA0.c` (1, unknown) | all mid-sized |
+| 1 | `main/94A80.c` (9) | compiler unknown; neighbours musyx_synth and song_sequencer are gcc 2.7.2, so try `--cc 272` first |
+| 2 | `main/save_eeprom_pak.c` (8) | |
+| 3 | `main/boot_threads.c` (5), `main/render_mode_profiler.c` (3) | both pinned to 2.7.2 |
+| 4 | `main/level_config.c` (4), `main/080E0.c` (2, unknown), `main/controller_input.c` (1), `mission_overlay/objective_tracking.c` (1) | |
+| 5 | `mission_overlay/player_naboo_starfighter.c` (5, unknown) | |
+| 6 | `mission_overlay/player_vwing.c` (5, unknown) | |
+| 7 | `mission_overlay/player_snow_speeder.c` (5) | four of 201-400, one giant; breadth brief allows up to 600 |
+| 8 | `menu_overlay/menu_init_and_unlocks.c` (2), `mission_overlay/npc_radar_dish.c` (2), `main/main_game_loop.c` (1, unknown) | all mid-sized |
 
-`0EC590.c` and `0FFB10.c` hold one large function each and no C; leave them for phases 3 and 5, but have a worker
+`npc_power_up.c` and `object_orientation_steering.c` hold one large function each and no C; leave them for phases 3 and 5, but have a worker
 establish their compiler now (`--try-compilers`).
 
-**Wave 2: second visits for small functions in visited files.** `menu_overlay/11B970.c` (9 small, 25 left in
-total), `main/4D900.c` (7 small, 16 left), `main/3F160.c` (4), `main/48A50.c` (3), `mission_overlay/0BAFF0.c` (3),
+**Wave 2: second visits for small functions in visited files.** `menu_overlay/menu_screens.c` (9 small, 25 left in
+total), `main/effect_objects.c` (7 small, 16 left), `main/npc_slots.c` (4), `main/grid_cell_cache.c` (3), `mission_overlay/player_falcon.c` (3),
 then the files with one or two (list from `match_queue.py`). Name the functions in the prompt and tell the worker to
 read the report first.
 
@@ -165,17 +165,17 @@ functions, smallest first. Files with the most to gain (`depth_queue.py --by-fil
 
 | File | Drafts | Undrafted 201-800 | Notes |
 |---|---:|---:|---|
-| `menu_overlay/11B970.c` | 0 | 12 | after its breadth second visit; successive workers |
-| `main/08510.c` (2.7.2 `-O3`) | 4 | 5 | successive workers; do after step 1f |
-| `main/4D900.c` | 0 | 9 | after its breadth second visit |
-| `main/84830.c` (2.7.2) | 6 | 2 | all six drafts are register allocation |
-| `cinematic_overlay/1381D0.c` | 5 | 2 | |
-| `main/738F0.c` | 1 | 4 | |
-| `mission_overlay/0CFB20.c` | 4 | 1 | |
-| `main/7CEA0.c` | 4 | 0 | |
-| `main/1D000.c` (2.7.2, `-ffast-math`) | 3 | 1 | two drafts match with a non-volatile `sqrt.s`; decide the helper question once (below) |
-| `main/5AD20.c`, `mission_overlay/0AB6E0.c`, `0B64C0.c`, `0B9600.c` | 0 | 4 each | |
-| `main/48A50.c`, `main/68990.c`, `mission_overlay/0B81D0.c`, `0BE650.c`, `0D8450.c`, `intro_crawl_handling.c` | 0-1 | 3 each | |
+| `menu_overlay/menu_screens.c` | 0 | 12 | after its breadth second visit; successive workers |
+| `main/display_list_builder.c` (2.7.2 `-O3`) | 4 | 5 | successive workers; do after step 1f |
+| `main/effect_objects.c` | 0 | 9 | after its breadth second visit |
+| `main/musyx_synth.c` (2.7.2) | 6 | 2 | all six drafts are register allocation |
+| `cinematic_overlay/cutscene_player.c` | 5 | 2 | |
+| `main/explosion_effects.c` | 1 | 4 | |
+| `mission_overlay/npc_at_st.c` | 4 | 1 | |
+| `main/textured_effect_npcs.c` | 4 | 0 | |
+| `main/math_vec_trig.c` (2.7.2, `-ffast-math`) | 3 | 1 | two drafts match with a non-volatile `sqrt.s`; decide the helper question once (below) |
+| `main/sky_and_walker_effects.c`, `mission_overlay/player_snow_speeder.c`, `player_awing.c`, `player_vwing.c` | 0 | 4 each | |
+| `main/grid_cell_cache.c`, `main/terrain_sampling.c`, `mission_overlay/player_ywing.c`, `player_naboo_starfighter.c`, `npc_wingman.c`, `model_viewer.c` | 0-1 | 3 each | |
 
 The other 40 files have one or two targets each; group three or four per worker.
 
@@ -195,8 +195,8 @@ The first audit says what it did not cover; this one closes those gaps and revie
 1. **Put the audit scripts in `tools/`** (the first audit's are not in the repo): the Clang warning pass, the
    analyzer pass and the declaration comparison, each writing outside the repo. Section 10 of `ISSUES.md` has the
    exact flags.
-2. **Rerun all three on every active C file**, including the three the analyzer skipped (`04080.c`, `6E500.c`,
-   `0FAE50.c`). Regenerate `declaration_mismatches.md` with the low class and the globals for the whole tree, not
+2. **Rerun all three on every active C file**, including the three the analyzer skipped (`asset_dma_manifest.c`, `game_settings_save.c`,
+   `mission_flow.c`). Regenerate `declaration_mismatches.md` with the low class and the globals for the whole tree, not
    only the files the port touched.
 3. **Add what the first audit lacked:** GCC `-Wmaybe-uninitialized` at `-O2`, and a host-compiled sanitizer run for
    the code that can run on a PC without the hardware (zlib inflate, the JFIF decoder, string and math helpers).
@@ -228,7 +228,7 @@ Suggested order:
    `npcWordDevastatorUpdate` (1,129), `npcAtStUpdate` (1,192), `npcTurretUpdate` (1,200), `npcAtPtUpdate` (1,257),
    `npcGroundTransportUpdate` (1,297), `npcShuttleUpdate` (1,491), `npcAtAtUpdate` (1,592), `npcTrainCarUpdate`
    (1,625). Write up the shared structure after the first two.
-3. **Renderer** in `08510.c` (2.7.2 `-O3`, so earlier functions inline into later ones): `beginFrameDLChunk` (877),
+3. **Renderer** in `display_list_builder.c` (2.7.2 `-O3`, so earlier functions inline into later ones): `beginFrameDLChunk` (877),
    `emitFrameRdpInitDl` (906), `setupCameraMatrices` (947), `submitSceneNodeRender` (1,056), `drawSubtitleText`
    (1,208), `renderLitMeshFaceGroup` (1,930). In file order.
 4. **Audio**: `decodeAndFillVoiceBlock` (946), `tickAudioChannel` (953), `tickAllAudioChannels` (1,005). These are

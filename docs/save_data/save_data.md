@@ -201,7 +201,7 @@ struct D_800CF180_type D_800CF180[3];
 
 ## Mission Stats
 
-`1331E0.s` appears to be the segment of code responsible for deducing what medal you get for beating a level.
+`medals_and_rank.s` appears to be the segment of code responsible for deducing what medal you get for beating a level.
 Medal level is determined by comparing 5 stats from the mission to the stats found in the `medal_info` asset.
 You can use the [medal_info_parse](medal_info_parse.c) utility to print out the info in a human readable format.
 

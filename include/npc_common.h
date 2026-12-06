@@ -62,7 +62,7 @@ struct CraftShadowQuad {
     u8 alpha; /* 0x27 */
 }; // size 0x28
 
-/* The craft context main/6C310 allocates for a flying or ground craft NPC. */
+/* The craft context main/craft_npc_spawning allocates for a flying or ground craft NPC. */
 struct CraftNpcCtx {
     f32 unk0;          /* 0x000 */
     f32 unk4;          /* 0x004 */

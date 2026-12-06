@@ -47,16 +47,16 @@ still in asm. "Code bytes" is the `.text` of the C files, minus the size of the 
 | **Total** | **157** | **154** | **2,216** | **4** | **99.8%** | **99.5%** |
 
 `main` has two fewer C files than before: `main/080E0` and `main/94A80` turned out to be hand-written assembly and are
-now built as splat `hasm` segments, together with the first three functions of `main/6B8B0` (14 functions in all).
+now built as splat `hasm` segments, together with the first three functions of `main/level_config` (14 functions in all).
 
 The four functions left in assembly are 1,309 instructions:
 
 | Function | File | Instructions | Why it is still in assembly |
 |---|---|---:|---|
-| `tickAudioChannel` | `main/84830` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. The one legal route left, an identical-arms branch in the switch default, waits on an owner decision. |
-| `load_cutscene` | `cinematic_overlay/1381D0` | 185 | The `.text` of the old draft matches; it shares rodata strings with a function that was in assembly when it was written. |
-| `mat3x3InverseInto` | `main/1D000` | 133 | The old draft needs register pins and a barrier; no plain-C version yet. |
-| `despawnCutsceneNpcSlot` | `cinematic_overlay/1381D0` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, worked out as a dead end in wave 20. |
+| `tickAudioChannel` | `main/musyx_synth` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. The one legal route left, an identical-arms branch in the switch default, waits on an owner decision. |
+| `load_cutscene` | `cinematic_overlay/cutscene_player` | 185 | The `.text` of the old draft matches; it shares rodata strings with a function that was in assembly when it was written. |
+| `mat3x3InverseInto` | `main/math_vec_trig` | 133 | The old draft needs register pins and a barrier; no plain-C version yet. |
+| `despawnCutsceneNpcSlot` | `cinematic_overlay/cutscene_player` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, worked out as a dead end in wave 20. |
 
 Not counted above, because they are not game C:
 
@@ -65,7 +65,7 @@ Not counted above, because they are not game C:
 - **Hand-written assembly** in `main`: matrix and vector math (`main/192E0`), a block with 64-bit `sd` instructions
   (`main/25480`), part of the MusyX audio engine (`main/8F970`, and its note-rate and volume/pan math in
   `main/94A80`), a block that uses branches to load the program counter (`main/9E3D0`), `__udivdi3` and `floatToInt`
-  (`main/080E0`), and three collision and decryption helpers at the start of `main/6B8B0` (`main/6B8B0_hasm`).
+  (`main/080E0`), and three collision and decryption helpers at the start of `main/level_config` (`main/6B8B0_hasm`).
 - **Assets**: the data blob from ROM `0x144340` to the end of the 16 MB ROM, included as a binary.
 
 For live numbers, run `python3 tools/match_queue.py` (functions left per file) and `python3 tools/depth_queue.py`
@@ -187,7 +187,7 @@ assets/**/*.bin ──ld -r -b binary──▶ .o ──────────
 - **SN GCC 2.8.1** (`cc1n64.exe` from [sn64](https://github.com/marijnvdwerf/sn64)) at `-O2` is the default.
 - **SN GCC 2.7.2** (`GCC272SN0001`, from [decompme/compilers](https://github.com/decompme/compilers)) for the files
   pinned to it in the `Makefile`: most of the audio engine, the threading and frame-sync code, the renderer
-  (`main/08510`, also `-O3`), the math library (`main/1D000`, also `-ffast-math`) and all of zlib (`-O3`).
+  (`main/display_list_builder`, also `-O3`), the math library (`main/math_vec_trig`, also `-ffast-math`) and all of zlib (`-O3`).
 
 Every function in a file is built with the same compiler and flags. A function that does not match is never fixed by
 changing its file's compiler.
@@ -204,11 +204,11 @@ then the full build and hash check.
 original function order:
 
 ```c
-INCLUDE_ASM("asm/nonmatchings/main/84830", allocateSynthVoice);
+INCLUDE_ASM("asm/nonmatchings/main/musyx_synth", allocateSynthVoice);
 ```
 
 The macro (in [`include/include_asm.h`](include/include_asm.h)) is an `__asm__` block that `.include`s
-`asm/nonmatchings/main/84830/allocateSynthVoice.s`, the function's original instructions as split by splat.
+`asm/nonmatchings/main/musyx_synth/allocateSynthVoice.s`, the function's original instructions as split by splat.
 `INCLUDE_RODATA` does the same for read-only data that no C function owns yet. Moving a function to C means
 replacing its `INCLUDE_ASM` line with C in the same place.
 
@@ -222,7 +222,7 @@ that the overlay loader needs.
 
 | Path | What it holds |
 |---|---|
-| `src/<segment>/<ROM offset>.c` | Game source, one file per original translation unit, named by its ROM offset. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. A few files have descriptive names: `jfif_handling.c`, `intro_crawl_handling.c`, `level_objective_handling/lv_*.c`. |
+| `src/<segment>/<name>.c` | Game source, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. Until 2026-12-06 most files were named by ROM offset; [`docs/RENAME_PLAN.md`](docs/RENAME_PLAN.md) maps every new name to its offset. |
 | `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
 | `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). `common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`, so include `PR/ultratypes.h` and others yourself. |
 | `roguesquadron.yaml` | The splat config: every segment and subsegment boundary in the ROM. |
@@ -255,7 +255,7 @@ that the overlay loader needs.
 | | main bss | `0x8010D200`, size `0x47490` | Main segment's zero-initialised data |
 
 The three overlays share one region of RAM directly after `main` (splat's `exclusive_ram_id: 800A5130_overlay`).
-Only one is loaded at a time. `loadOverlay` in `main/01720` DMAs the requested overlay (0 = mission, 1 = menu,
+Only one is loaded at a time. `loadOverlay` in `main/overlay_loading` DMAs the requested overlay (0 = mission, 1 = menu,
 2 = cinematic) from ROM and clears its bss, using the `*_BASEROM_START` / `*_ROM_SIZE` / `*_BSS_*` symbols from
 `provisional.ld`. Overlay code calls into `main` freely. `main` calls overlay code through function pointers, for
 example the NPC update functions that `setupNpcUpdateFunctions` (`0x800653B4`) installs, and the per-level objective
@@ -263,43 +263,43 @@ tables.
 
 ### Systems in `main`
 
-`main` is laid out roughly by subsystem. Files are named by ROM offset, so the table groups them by what they do.
+`main` is laid out roughly by subsystem. Many files mix several jobs, so the table groups them by what they do.
 Function names come from earlier reverse engineering and the matching passes; they describe behaviour, not the
 original source names.
 
 | Area | Files (examples) | What is there |
 |---|---|---|
-| Boot, threads, video | `01720`, `01850`, `03290`, `1A410`, `3EBA0` | Overlay loading, idle and video threads, VI mode, the retrace and SP task scheduler threads, frame sync, `mainGameLoop` |
-| Memory and DMA | `02420`, `04080`, `06170`, `07800`, `08510` (part) | The game's heap allocator, the eight DMA "slots" that stream data from ROM in chunks, the PI DMA worker, a registry of service threads |
-| Assets | `04080`, `47220`, `55AF0`, `562A0`, `56F50`, `544B0`, `1EE30` | Finding entries in the data blob manifest, loading and relocating assets, DAT level files, HMT textures and HOB models, text files, images, the texture lookup tables |
-| Rendering | `08510` (gcc 2.7.2 `-O3`), `192E0` (asm), `1D000`, `5A750`, `9A850` | Scene graph nodes, mesh and material display lists, scene lights, the vertex cache, matrix and vector math, fast sin/atan approximations |
-| Terrain and grid | `42AF0`, `463D0`, `48A50`, `4A300` | The HMP height-map tile grid: streaming grid cells by distance, LOD, triangle scan conversion |
-| NPCs and objects | `3F160`, `40F10`, `5AD20`, `64EA0`, `6C310`, `7CEA0`, `79E80`, `700B0` | NPC slot allocation and dispatch, particle pools, lookup tables of display objects, craft records, specific NPC behaviours (vortex, shield generator, water spray) |
-| Players and crafts | `4D900`, `561F0`, `61FC0`, `6B8B0`, `6C310` | Player and vehicle state, character and craft animation channels, fonts and texture sets |
-| Animation | `55250`, `832A0`, `66660` | Animation phase pools, texture animation, model animation slots, easing helpers |
-| Input | `033C0`, `7A8E0`, `82E70` | Controller polling, the Rumble Pak, button state, cheat code entry (CRC32 based) |
-| Save data | `06560`, `6E500` | Controller Pak, settings, high scores, account unlocks |
-| Audio (MusyX) | `66FB0`, `67690`, `84830`, `8F970` (asm), `94F50`, `97D20`, `98960`, `9BB60` | Factor 5's MusyX engine: synth voices, the sound macro interpreter, the song sequencer, 3D voices and the listener, speech and voice subtitles (`56630`) |
-| Debug | `24570`, `24D30` | A profiler bar overlay and a debug text renderer |
-| Libraries | `08120`, `080E0`, `src/zlib/` | `rs_str*` string helpers, integer and float helpers, zlib inflate |
+| Boot, threads, video | `overlay_loading`, `boot_threads`, `vi_mode_timing`, `video_scheduler`, `main_game_loop` | Overlay loading, idle and video threads, VI mode, the retrace and SP task scheduler threads, frame sync, `mainGameLoop` |
+| Memory and DMA | `main_heap`, `asset_dma_manifest`, `pi_dma_worker`, `service_workers`, `display_list_builder` (part) | The game's heap allocator, the eight DMA "slots" that stream data from ROM in chunks, the PI DMA worker, a registry of service threads |
+| Assets | `asset_dma_manifest`, `dat_file_loading`, `asset_subchunk_loading`, `text_files`, `mesh_objects`, `resource_tracking`, `texture_loader` | Finding entries in the data blob manifest, loading and relocating assets, DAT level files, HMT textures and HOB models, text files, images, the texture lookup tables |
+| Rendering | `display_list_builder` (gcc 2.7.2 `-O3`), `192E0` (asm), `math_vec_trig`, `matrix_frame_math`, `vec3_matrix_utils` | Scene graph nodes, mesh and material display lists, scene lights, the vertex cache, matrix and vector math, fast sin/atan approximations |
+| Terrain and grid | `terrain_grid_raster`, `grid_layer`, `grid_cell_cache`, `grid_cell_mesh` | The HMP height-map tile grid: streaming grid cells by distance, LOD, triangle scan conversion |
+| NPCs and objects | `npc_slots`, `npc_spawn_groups`, `sky_and_walker_effects`, `lookup_tables_asset_load`, `craft_npc_spawning`, `textured_effect_npcs`, `heavy_mech_effects`, `debris_npcs` | NPC slot allocation and dispatch, particle pools, lookup tables of display objects, craft records, specific NPC behaviours (vortex, shield generator, water spray) |
+| Players and crafts | `effect_objects`, `player_struct_init`, `font_and_player_anim`, `level_config`, `craft_npc_spawning` | Player and vehicle state, character and craft animation channels, fonts and texture sets |
+| Animation | `animation_phase_pools`, `model_animation`, `model_projection_helpers` | Animation phase pools, texture animation, model animation slots, easing helpers |
+| Input | `controller_si_polling`, `controller_input`, `cheat_codes_crc` | Controller polling, the Rumble Pak, button state, cheat code entry (CRC32 based) |
+| Save data | `save_eeprom_pak`, `game_settings_save` | Controller Pak, settings, high scores, account unlocks |
+| Audio (MusyX) | `audio_listener_snd_load`, `speech_playback`, `musyx_synth`, `8F970` (asm), `song_sequencer`, `snd_file_parsing`, `streamed_voices_3d_audio`, `voice_pool` | Factor 5's MusyX engine: synth voices, the sound macro interpreter, the song sequencer, 3D voices and the listener, speech and voice subtitles (`voice_subtitles`) |
+| Debug | `render_mode_profiler`, `debug_text` | A profiler bar overlay and a debug text renderer |
+| Libraries | `string_utils`, `080E0`, `src/zlib/` | `rs_str*` string helpers, integer and float helpers, zlib inflate |
 
 ### `mission_overlay`: in-level gameplay
 
-Flight physics (`0BAFF0`, `0AEFF0`), weapons and secondary weapons, targeting and turning (`0F09E0`), the HUD and
-radar (`0BF800`, `0C0390`, `0C4DB0`, `0FCA20`), cameras and effects (`0ADF80`), in-level music cues (`0EDD50`),
-mission flow and cleanup (`0FAE50`), and mission objectives. Each level has its own objective-checking functions in
+Flight physics (`player_craft_physics` and one file per player craft, `player_xwing` to `player_naboo_starfighter`), weapons and secondary weapons, targeting and turning (`npc_actor_helpers`), the HUD and
+radar (`player_hud_tracking`, `hud_and_pause_menu`, `radar_display`, `hud_targeting`), cameras and effects (`cinematic_camera`), in-level music cues (`song_slots_cues`),
+mission flow and cleanup (`mission_flow`), and mission objectives. Each level has its own objective-checking functions in
 `level_objective_handling/lv_*.c`, reached through a per-level table of function pointers (see
 [`docs/mission_objectives`](docs/mission_objectives/mission_objectives.md)).
 
 ### `menu_overlay`: the front end
 
-The hangar (`110410`), craft and level select (`115E00`, `1197D0`), the menu screens
-(`11B970`, which also has the menu banners and craft models), unlocks and the radar icon (`12CA40`), medals and rank (`1331E0`), the JFIF image decoder used for menu
-pictures (`jfif_handling`), and the opening crawl (`intro_crawl_handling`).
+The hangar (`hangar_scene`), craft and level select (`craft_select_menus`, `format_text_elements`), the menu screens
+(`menu_screens`, which also has the menu banners and craft models), unlocks and the radar icon (`menu_init_and_unlocks`), medals and rank (`medals_and_rank`), the JFIF image decoder used for menu
+pictures (`jfif_handling`), and the model viewer (`model_viewer`, called `intro_crawl_handling` before the rename).
 
 ### `cinematic_overlay`: cutscenes
 
-One file, `1381D0`: loading a cutscene file, spawning its objects, the per-frame loop, and the cutscene audio
+One file, `cutscene_player`: loading a cutscene file, spawning its objects, the per-frame loop, and the cutscene audio
 channels. Cutscene files are described in [`docs/cutscenses`](docs/cutscenses/cutscenes.md).
 
 ### Assets
@@ -380,7 +380,7 @@ Work on a branch. Commit one file's matching work at a time, with its report if 
 gives `OBJECT MATCH`:
 
 ```
-Match 9 NPC query and cue dispatch functions in main/5D220
+Match 9 NPC query and cue dispatch functions in main/npc_cues_emitters
 ```
 
 ---

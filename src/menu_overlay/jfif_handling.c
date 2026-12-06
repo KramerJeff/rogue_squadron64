@@ -1,8 +1,8 @@
 #include "common.h"
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
-#include "main/02420.h"
-#include "main/08120.h"
+#include "main/main_heap.h"
+#include "main/string_utils.h"
 
 
 typedef struct JfifHuffTable {

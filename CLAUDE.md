@@ -68,9 +68,12 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
 
 ## Layout
 
-- `src/<segment>/<ROM offset>.c`: segments are `main`, `zlib`, `menu_overlay`, `mission_overlay` and
-  `cinematic_overlay`. The three overlays share one vram region (`800A5130_overlay`). A few files have descriptive
-  names (`jfif_handling.c`, `intro_crawl_handling.c`, `level_objective_handling/`).
+- `src/<segment>/<name>.c`: segments are `main`, `zlib`, `menu_overlay`, `mission_overlay` and
+  `cinematic_overlay`. The three overlays share one vram region (`800A5130_overlay`). Files are named for what they
+  mostly contain (`musyx_synth.c`, `npc_at_at.c`); `docs/RENAME_PLAN.md` maps each name back to the ROM offset it was
+  named by until 2026-12-06. Hand-written assembly segments keep their offsets (`main/192E0`, `main/8F970`).
+  A new name is `snake_case`, unique in its segment, and must not match a game-wide header in `include/*.h`:
+  `include/<segment>/radar.h` would shadow `include/radar.h` for every nested `#include "radar.h"`.
 - `include/<segment>/<file>.h`: per-file prototypes. Game-wide types and globals are in `include/*.h`.
   `include/common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`; add `#include "PR/ultratypes.h"` etc. yourself.
 - `asm/nonmatchings/<segment>/<file>/<func>.s`: the target assembly of every function not yet in C. It is named by
@@ -164,4 +167,4 @@ prompt. Those two files are what the next session reads.
 - Commit one file's matching work at a time, together with its report:
   `git add src/main/XXXXX.c docs/breadth_pass/reports/XXXXX.md`.
 - Message style (see `git log`): `Match N <what they do> functions in <segment>/<file>`, e.g.
-  `Match 9 NPC query and cue dispatch functions in main/5D220`.
+  `Match 9 NPC query and cue dispatch functions in main/npc_cues_emitters`.

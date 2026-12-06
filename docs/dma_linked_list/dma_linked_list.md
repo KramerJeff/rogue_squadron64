@@ -2,7 +2,7 @@
 
 `D_801128D0` acts as the head of a linked list of DMA related structs.
 I don't get why this exists alongside [DMA slots](../dma_slots/dma_slots.md), I suspect the difference has to do with their intended purpose.
-Based on the usage of the linked list (see `07800.s` in general), it seems like this is used to DMA specific assets?
+Based on the usage of the linked list (see `service_workers.s` in general), it seems like this is used to DMA specific assets?
 
 ```cpp
 struct D_801128D0_type {

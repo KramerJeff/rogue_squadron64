@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Enable every `#if 0 // NON_MATCHING` draft that matches as written.
 
-    python3 tools/try_enable_drafts.py src/main/61FC0.c [more files ...]
+    python3 tools/try_enable_drafts.py src/main/font_and_player_anim.c [more files ...]
     python3 tools/try_enable_drafts.py --all
 
 For each draft (an INCLUDE_ASM line followed by `#if 0`, comment lines, the function and `#endif`) the draft is

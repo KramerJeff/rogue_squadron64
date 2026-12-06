@@ -1,7 +1,7 @@
 #include "common.h"
 
-#include "mission_overlay/0C7EB0.h"
-#include "mission_overlay/0C84A0.h"
+#include "mission_overlay/objective_tracking.h"
+#include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_6.h"
 
 // I can't help but wonder if the weird goto in here is a leftover of some function inlining

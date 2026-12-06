@@ -117,83 +117,83 @@ asm that a function might depend on.
 
 | # | File | A | Insns | B | Drafts | Notes |
 |---|---|---|---|---|---|---|
-| 1 | `menu_overlay/11B970.c` | 37 | 4409 | 17 | 1 |  |
-| 2 | `mission_overlay/0D8450.c` | 11 | 3258 | 4 |  |  |
-| 3 | `main/4D900.c` | 10 | 1576 | 7 |  |  |
-| 4 | `main/6E500.c` | 8 | 797 | 0 | 1 |  |
-| 5 | `main/3F160.c` | 7 | 644 | 0 |  |  |
-| 6 | `mission_overlay/0CAE70.c` | 5 | 1740 | 0 |  |  |
-| 7 | `mission_overlay/0D38A0.c` | 5 | 765 | 0 |  | their file has file-level asm |
-| 8 | `main/02420.c` | 5 | 661 | 0 | 1 |  |
-| 9 | `mission_overlay/0C89C0.c` | 5 | 643 | 3 |  | their file has file-level asm |
-| 10 | `main/1D000.c` | 5 | 481 | 1 | 4 | their file has file-level asm |
-| 11 | `main/55250.c` | 5 | 435 | 0 |  | their file has file-level asm |
-| 12 | `menu_overlay/intro_crawl_handling.c` | 4 | 679 | 1 |  | their file has file-level asm |
-| 13 | `mission_overlay/0EA6E0.c` | 4 | 635 | 1 |  |  |
-| 14 | `mission_overlay/100A00.c` | 4 | 619 | 2 |  | their file has file-level asm |
-| 15 | `main/7B470.c` | 4 | 616 | 0 |  |  |
-| 16 | `mission_overlay/0AA780.c` | 4 | 586 | 0 |  | their file has file-level asm |
-| 17 | `main/97D20.c` | 4 | 526 | 0 |  |  |
-| 18 | `main/544B0.c` | 4 | 418 | 2 |  |  |
-| 19 | `main/463D0.c` | 4 | 379 | 2 |  | their file has file-level asm |
-| 20 | `main/65540.c` | 4 | 359 | 1 |  |  |
-| 21 | `main/08510.c` | 3 | 1650 | 5 |  | compiler differs (yours gcc 2.7.2 -O3, theirs gcc 2.7.2 -O2); read reports/08510.md |
-| 22 | `mission_overlay/0F3E90.c` | 3 | 1586 | 1 | 2 | read reports/0F3E90.md |
-| 23 | `mission_overlay/0D6BE0.c` | 3 | 1465 | 1 |  |  |
-| 24 | `main/40F10.c` | 3 | 497 | 1 |  | their file has file-level asm |
-| 25 | `mission_overlay/0BAFF0.c` | 3 | 496 | 3 |  |  |
-| 26 | `mission_overlay/0BD840.c` | 3 | 469 | 1 |  |  |
-| 27 | `mission_overlay/0E7DD0.c` | 3 | 439 | 2 |  |  |
-| 28 | `main/98960.c` | 3 | 407 | 1 |  | their file has file-level asm |
-| 29 | `main/9CED0.c` | 3 | 397 | 0 |  | compiler differs (yours gcc 2.8.1 -O2, theirs gcc 2.7.2 -O2) |
-| 30 | `mission_overlay/0ADF80.c` | 3 | 300 | 0 |  |  |
-| 31 | `main/47220.c` | 3 | 205 | 2 |  |  |
-| 32 | `mission_overlay/0C70B0.c` | 3 | 204 | 2 |  |  |
-| 33 | `mission_overlay/0E9640.c` | 2 | 1041 | 0 |  | their file has file-level asm |
-| 34 | `main/5AD20.c` | 2 | 672 | 3 |  |  |
-| 35 | `mission_overlay/0B4EC0.c` | 2 | 578 | 2 |  |  |
-| 36 | `main/79E80.c` | 2 | 541 | 0 |  |  |
-| 37 | `cinematic_overlay/1381D0.c` | 2 | 488 | 8 | 2 | their file has file-level asm; read reports/1381D0.md |
-| 38 | `main/7ACF0.c` | 2 | 479 | 0 |  |  |
-| 39 | `main/61290.c` | 2 | 410 | 2 |  |  |
-| 40 | `mission_overlay/0BC930.c` | 2 | 409 | 2 |  |  |
-| 41 | `main/56630.c` | 2 | 392 | 0 | 1 |  |
-| 42 | `main/55AF0.c` | 2 | 358 | 0 |  |  |
-| 43 | `main/5FA70.c` | 2 | 329 | 1 |  |  |
-| 44 | `mission_overlay/0FCA20.c` | 2 | 297 | 2 | 1 |  |
-| 45 | `main/48A50.c` | 2 | 212 | 5 |  |  |
-| 46 | `main/6A6F0.c` | 2 | 206 | 0 |  |  |
-| 47 | `mission_overlay/0D5AD0.c` | 2 | 206 | 0 |  |  |
-| 48 | `main/06170.c` | 2 | 184 | 0 |  |  |
-| 49 | `main/07800.c` | 2 | 162 | 0 |  | their file has file-level asm |
-| 50 | `main/66FB0.c` | 2 | 154 | 0 |  |  |
-| 51 | `main/7CEA0.c` | 1 | 1188 | 2 |  | read reports/7CEA0.md |
+| 1 | `menu_overlay/menu_screens.c` | 37 | 4409 | 17 | 1 |  |
+| 2 | `mission_overlay/npc_wingman.c` | 11 | 3258 | 4 |  |  |
+| 3 | `main/effect_objects.c` | 10 | 1576 | 7 |  |  |
+| 4 | `main/game_settings_save.c` | 8 | 797 | 0 | 1 |  |
+| 5 | `main/npc_slots.c` | 7 | 644 | 0 |  |  |
+| 6 | `mission_overlay/npc_probe_droid.c` | 5 | 1740 | 0 |  |  |
+| 7 | `mission_overlay/npc_shuttle.c` | 5 | 765 | 0 |  | their file has file-level asm |
+| 8 | `main/main_heap.c` | 5 | 661 | 0 | 1 |  |
+| 9 | `mission_overlay/npc_turret.c` | 5 | 643 | 3 |  | their file has file-level asm |
+| 10 | `main/math_vec_trig.c` | 5 | 481 | 1 | 4 | their file has file-level asm |
+| 11 | `main/animation_phase_pools.c` | 5 | 435 | 0 |  | their file has file-level asm |
+| 12 | `menu_overlay/model_viewer.c` | 4 | 679 | 1 |  | their file has file-level asm |
+| 13 | `mission_overlay/npc_at_pt.c` | 4 | 635 | 1 |  |  |
+| 14 | `mission_overlay/craft_animation_slots.c` | 4 | 619 | 2 |  | their file has file-level asm |
+| 15 | `main/shield_ripple_npcs.c` | 4 | 616 | 0 |  |  |
+| 16 | `mission_overlay/vector_angle_helpers.c` | 4 | 586 | 0 |  | their file has file-level asm |
+| 17 | `main/snd_file_parsing.c` | 4 | 526 | 0 |  |  |
+| 18 | `main/resource_tracking.c` | 4 | 418 | 2 |  |  |
+| 19 | `main/grid_layer.c` | 4 | 379 | 2 |  | their file has file-level asm |
+| 20 | `main/dat_npc_setup.c` | 4 | 359 | 1 |  |  |
+| 21 | `main/display_list_builder.c` | 3 | 1650 | 5 |  | compiler differs (yours gcc 2.7.2 -O3, theirs gcc 2.7.2 -O2); read reports/display_list_builder.md |
+| 22 | `mission_overlay/scripted_actor_effects.c` | 3 | 1586 | 1 | 2 | read reports/scripted_actor_effects.md |
+| 23 | `mission_overlay/npc_tank_droid.c` | 3 | 1465 | 1 |  |  |
+| 24 | `main/npc_spawn_groups.c` | 3 | 497 | 1 |  | their file has file-level asm |
+| 25 | `mission_overlay/player_falcon.c` | 3 | 496 | 3 |  |  |
+| 26 | `mission_overlay/player_t16.c` | 3 | 469 | 1 |  |  |
+| 27 | `mission_overlay/npc_ground_troops.c` | 3 | 439 | 2 |  |  |
+| 28 | `main/streamed_voices_3d_audio.c` | 3 | 407 | 1 |  | their file has file-level asm |
+| 29 | `main/voice_decode.c` | 3 | 397 | 0 |  | compiler differs (yours gcc 2.8.1 -O2, theirs gcc 2.7.2 -O2) |
+| 30 | `mission_overlay/cinematic_camera.c` | 3 | 300 | 0 |  |  |
+| 31 | `main/dat_file_loading.c` | 3 | 205 | 2 |  |  |
+| 32 | `mission_overlay/hangar_display_npc.c` | 3 | 204 | 2 |  |  |
+| 33 | `mission_overlay/npc_phased_destruction.c` | 2 | 1041 | 0 |  | their file has file-level asm |
+| 34 | `main/sky_and_walker_effects.c` | 2 | 672 | 3 |  |  |
+| 35 | `mission_overlay/player_xwing.c` | 2 | 578 | 2 |  |  |
+| 36 | `main/heavy_mech_effects.c` | 2 | 541 | 0 |  |  |
+| 37 | `cinematic_overlay/cutscene_player.c` | 2 | 488 | 8 | 2 | their file has file-level asm; read reports/cutscene_player.md |
+| 38 | `main/image_downscale.c` | 2 | 479 | 0 |  |  |
+| 39 | `main/random_effect_npcs.c` | 2 | 410 | 2 |  |  |
+| 40 | `mission_overlay/player_tie_interceptor.c` | 2 | 409 | 2 |  |  |
+| 41 | `main/voice_subtitles.c` | 2 | 392 | 0 | 1 |  |
+| 42 | `main/asset_subchunk_loading.c` | 2 | 358 | 0 |  |  |
+| 43 | `main/guided_effect_npcs.c` | 2 | 329 | 1 |  |  |
+| 44 | `mission_overlay/hud_targeting.c` | 2 | 297 | 2 | 1 |  |
+| 45 | `main/grid_cell_cache.c` | 2 | 212 | 5 |  |  |
+| 46 | `main/object_collision.c` | 2 | 206 | 0 |  |  |
+| 47 | `mission_overlay/npc_debris_field.c` | 2 | 206 | 0 |  |  |
+| 48 | `main/pi_dma_worker.c` | 2 | 184 | 0 |  |  |
+| 49 | `main/service_workers.c` | 2 | 162 | 0 |  | their file has file-level asm |
+| 50 | `main/audio_listener_snd_load.c` | 2 | 154 | 0 |  |  |
+| 51 | `main/textured_effect_npcs.c` | 1 | 1188 | 2 |  | read reports/textured_effect_npcs.md |
 | 52 | `mission_overlay/level_objective_handling/lv_0.c` | 1 | 468 | 0 |  |  |
-| 53 | `mission_overlay/0AEFF0.c` | 1 | 411 | 0 | 1 | their file has file-level asm; read reports/0AEFF0.md |
-| 54 | `menu_overlay/115E00.c` | 1 | 372 | 1 | 1 | their file has file-level asm; read reports/115E00.md |
-| 55 | `mission_overlay/0E4C70.c` | 1 | 259 | 0 |  |  |
-| 56 | `main/66660.c` | 1 | 233 | 1 |  |  |
-| 57 | `mission_overlay/0EDA10.c` | 1 | 206 | 0 |  |  |
-| 58 | `main/033C0.c` | 1 | 199 | 0 |  | their file has file-level asm |
-| 59 | `mission_overlay/0C00A0.c` | 1 | 185 | 0 |  |  |
-| 60 | `mission_overlay/0BF800.c` | 1 | 170 | 0 | 1 |  |
-| 61 | `main/68990.c` | 1 | 126 | 0 |  | their file has file-level asm |
-| 62 | `main/6C310.c` | 1 | 124 | 0 | 1 | their file has file-level asm; read reports/6C310.md |
-| 63 | `mission_overlay/0B64C0.c` | 1 | 124 | 5 |  |  |
-| 64 | `mission_overlay/0C0390.c` | 1 | 121 | 1 |  |  |
-| 65 | `main/562A0.c` | 1 | 120 | 0 | 1 |  |
-| 66 | `main/738F0.c` | 1 | 117 | 6 | 1 | their file has file-level asm; read reports/738F0.md |
-| 67 | `mission_overlay/0ED2F0.c` | 1 | 109 | 1 |  |  |
-| 68 | `main/84830.c` | 1 | 107 | 7 | 1 | compiler differs (yours gcc 2.7.2 -O2, theirs gcc 2.8.1 -O2); their file has file-level asm; read reports/84830.md |
-| 69 | `main/1EE30.c` | 1 | 106 | 0 | 1 |  |
-| 70 | `mission_overlay/0AB2D0.c` | 1 | 104 | 0 |  | their file has file-level asm |
-| 71 | `menu_overlay/132FA0.c` | 1 | 88 | 0 |  | their file has file-level asm |
-| 72 | `mission_overlay/0B81D0.c` | 1 | 75 | 5 |  |  |
-| 73 | `main/07F80.c` | 1 | 64 | 0 |  |  |
-| 74 | `main/5A750.c` | 1 | 64 | 0 | 1 | their file has file-level asm |
-| 75 | `main/08120.c` | 1 | 63 | 0 | 1 |  |
-| 76 | `mission_overlay/0ECD10.c` | 1 | 63 | 2 |  |  |
-| 77 | `mission_overlay/0C84A0.c` | 1 | 43 | 0 |  | their file has file-level asm |
+| 53 | `mission_overlay/player_craft_physics.c` | 1 | 411 | 0 | 1 | their file has file-level asm; read reports/player_craft_physics.md |
+| 54 | `menu_overlay/craft_select_menus.c` | 1 | 372 | 1 | 1 | their file has file-level asm; read reports/craft_select_menus.md |
+| 55 | `mission_overlay/unidentified_0E4C70.c` | 1 | 259 | 0 |  |  |
+| 56 | `main/model_projection_helpers.c` | 1 | 233 | 1 |  |  |
+| 57 | `mission_overlay/npc_dat_item_actor.c` | 1 | 206 | 0 |  |  |
+| 58 | `main/controller_si_polling.c` | 1 | 199 | 0 |  | their file has file-level asm |
+| 59 | `mission_overlay/attached_sound_emitter.c` | 1 | 185 | 0 |  |  |
+| 60 | `mission_overlay/player_hud_tracking.c` | 1 | 170 | 0 | 1 |  |
+| 61 | `main/terrain_sampling.c` | 1 | 126 | 0 |  | their file has file-level asm |
+| 62 | `main/craft_npc_spawning.c` | 1 | 124 | 0 | 1 | their file has file-level asm; read reports/craft_npc_spawning.md |
+| 63 | `mission_overlay/player_awing.c` | 1 | 124 | 5 |  |  |
+| 64 | `mission_overlay/hud_and_pause_menu.c` | 1 | 121 | 1 |  |  |
+| 65 | `main/text_files.c` | 1 | 120 | 0 | 1 |  |
+| 66 | `main/explosion_effects.c` | 1 | 117 | 6 | 1 | their file has file-level asm; read reports/explosion_effects.md |
+| 67 | `mission_overlay/npc_mounted_animation.c` | 1 | 109 | 1 |  |  |
+| 68 | `main/musyx_synth.c` | 1 | 107 | 7 | 1 | compiler differs (yours gcc 2.7.2 -O2, theirs gcc 2.8.1 -O2); their file has file-level asm; read reports/musyx_synth.md |
+| 69 | `main/texture_loader.c` | 1 | 106 | 0 | 1 |  |
+| 70 | `mission_overlay/dat_event_triggers.c` | 1 | 104 | 0 |  | their file has file-level asm |
+| 71 | `menu_overlay/menu_voice_lines.c` | 1 | 88 | 0 |  | their file has file-level asm |
+| 72 | `mission_overlay/player_ywing.c` | 1 | 75 | 5 |  |  |
+| 73 | `main/periodic_callback.c` | 1 | 64 | 0 |  |  |
+| 74 | `main/matrix_frame_math.c` | 1 | 64 | 0 | 1 | their file has file-level asm |
+| 75 | `main/string_utils.c` | 1 | 63 | 0 | 1 |  |
+| 76 | `mission_overlay/object_context_pool.c` | 1 | 63 | 2 |  |  |
+| 77 | `mission_overlay/dat_item_helpers.c` | 1 | 43 | 0 |  | their file has file-level asm |
 
 Suggested first wave: the files at the top of the table that have no "compiler differs" note.
 
@@ -202,240 +202,240 @@ Suggested first wave: the files at the top of the table that have no "compiler d
 Smallest first. The number is the target size in instructions. `(h)` needs a sqrt/abs helper. `(d)` we have a draft.
 Their file path is the same as ours unless shown after an arrow.
 
-### `src/menu_overlay/11B970.c`
+### `src/menu_overlay/menu_screens.c`
 `initMenuElementScrollAnimParams` 7, `loadControllerModel` 26, `cueMenuScreenAudioC` 40, `cueMenuScreenAudioA` 41, `cueMenuScreenAudioB` 41, `createMenuTextElement` 53, `initMenuBackdropAndPickRandom` 58, `initMenuScreenCameraViewport` 61, `loadMenuSceneModelAndMaterials` 71, `createUiSpriteAt` 73, `animateCraftSelectFlags` 75, `updateMenuElementTimedPosition` 75 (d), `updateUiSpriteScrollAndAlpha` 75, `setMenuObjectColorPreset` 80, `spawnTieInterceptorParticles` 81, `cycleAccountLabelText` 82, `playMenuElementTransitionAnim` 83, `handleGameSettingsMenu` 88, `applyTieInterceptorSlotAnim` 95, `initInteractiveSceneContext` 105, `updateTieInterceptorAnimFlag` 105, `applyTieInterceptorAnimState` 108, `copyTieInterceptorAnimBuffer` 115, `updateMenuItemAnimationState` 115, `easeAnimationKeyframe` 128, `computeNabooBankingOrientation` 131, `easeT16AnimationKeyframe` 136, `updateShipPartAnimation` 137, `animateBannerOscillation` 146, `animateVwingThrusterMaterial` 148, `playerVwingMainUpdate` 150 (h), `integrateTieInterceptorPhysics` 161, `controllerSettingsScreen` 230, `setMaterialTextureByName` 243, `initControllerSettingsStructs` 274, `playerTieInterceptorMainUpdate` 382, `handleNabooActionButtons` 390
 
-### `src/mission_overlay/0D8450.c`
+### `src/mission_overlay/npc_wingman.c`
 `npcRadarDishInit` 54, `func_mission_overlay_800D7974` 62, `npcWingmanResetState` 73, `npcWingmanUpdateEngineAudio` 99, `npcWingmanState0` 114, `npcTieVariantSteerToward` 118, `npcTieVariantTickAttachmentEffect` 122, `npcWingmanSpawnBurstEffects` 204, `npcWingmanBehaviorByMode` 565 (h), `npcWingmanUpdate` 756, `npcTieVariantUpdate` 1091
 
-### `src/main/4D900.c`
+### `src/main/effect_objects.c`
 `deactivateEffectObject` 53, `setupSceneNodeTransitionBetweenNodes` 110, `submitActiveEffectObjectRender` 115, `releaseEffectObjectNpcSlots` 136, `releaseEffectObjectNpcSlotsVariant` 136, `refreshEffectObjectCamerasAndState` 138, `rotateObjectMatrixAboutStoredAxis` 142, `spawnRandomizedEffectBurst` 220 (h), `applyPlayerVehicleStateUpdate` 222, `initEffectObjectDefaults` 304
 
-### `src/main/6E500.c`
+### `src/main/game_settings_save.c`
 `persistSaveDataBody` 51, `setUnlockBitAndPersist` 66, `createAccountProfile` 70, `applySaveSlotToMissionState` 104, `applyAccountUnlocksToSettings` 105 (d), `serializeSettingsToSaveAndPersist` 105, `runIdleFramesAndLoadSaveData` 139, `generateUnlockString` 157
 
-### `src/main/3F160.c`
+### `src/main/npc_slots.c`
 `revalidateNpcSlotIterator` 58, `relinkNpcSlotToNewParentGroup` 59, `reinsertNpcIntoSortedFreeList` 89, `spawnInheritedNpcVariantB` 101, `spawnInheritedNpcVariantA` 103, `slotDispatcherInner` 113, `spawnInheritedNpcVariantC` 121
 
-### `src/mission_overlay/0CAE70.c`
+### `src/mission_overlay/npc_probe_droid.c`
 `initNpcActorVariant` 77 (h), `spawnProbeDroidGroundImpactEffect` 111, `initProbeDroidScatterLaunch` 112 (h), `updateProbeDroidHopState` 301, `npcProbeDriod` 1139
 
-### `src/mission_overlay/0D38A0.c`
+### `src/mission_overlay/npc_shuttle.c`
 `npcTickEffectChannelWithSlotDispatch` 99, `npcTickEffectChannelA` 103, `npcTickEffectChannelB` 113, `npcInitWithMotionParams` 144, `npcShuttleHandleDestruction` 306
 
-### `src/main/02420.c`
+### `src/main/main_heap.c`
 `ensureHeapInitialized` 79, `initMainHeap` 106 (d), `buildHeapFreeList` 113, `coalesceFreeHeapBlocks` 174, `rs_free` 189
 
-### `src/mission_overlay/0C89C0.c`
+### `src/mission_overlay/npc_turret.c`
 `playNpcAmbientEffect` 56, `setupNpcModelForState` 64, `playNpcStateChangeEffect` 96, `initNpcActorFromSpawnMessage` 142, `spawnNpcImpactEffectVariant` 285
 
-### `src/main/1D000.c`
+### `src/main/math_vec_trig.c`
 `normalize_vector` 18 (h) (d), `quatFromAxisAngleSafe` 63 (h) (d), `sinfApprox` 115 (h), `convertMat3x4ToQuat` 118 (h) (d), `slerpQuaternions` 167 (h) (d)
 
-### `src/main/55250.c`
+### `src/main/animation_phase_pools.c`
 `setPoolEntryPhaseAndMarkActive` 37, `tickTextureAnimSlots` 73, `registerTextureAnimSlot` 83, `tickWrappingTimerAccumulatorList` 92, `loadAssetIntoNewSlot` 150
 
-### `src/menu_overlay/intro_crawl_handling.c`
+### `src/menu_overlay/model_viewer.c`
 `initModelViewer` 55, `selectPostCrawlCraft` 93, `updateModelViewerAudioSource` 190, `runModelViewerSoundDemo` 341
 
-### `src/mission_overlay/0EA6E0.c`
+### `src/mission_overlay/npc_at_pt.c`
 `spawnObjectImpactEffectWithSound` 84, `func_mission_overlay_800EA470` 92, `playStateGatedDestroySound` 96, `computeNpcOrientationFromAimVectors` 363
 
-### `src/mission_overlay/100A00.c`
+### `src/mission_overlay/craft_animation_slots.c`
 `despawnCraftAnimationSlotNpcs` 69, `despawnCraftAnimationSlotNpcsAndMarkStopping` 70, `allocateCraftAnimationStateForSlot` 100, `tickCraftAnimationSlot` 380
 
-### `src/main/7B470.c`
+### `src/main/shield_ripple_npcs.c`
 `loadShieldPalette` 12, `allocateNpcMeshVertexBuffer` 86, `npcDeformingMeshUpdate` 114 (h), `heavyAttachedAudioEmitterNpcHandler` 404
 
-### `src/mission_overlay/0AA780.c`
+### `src/mission_overlay/vector_angle_helpers.c`
 `buildTransformMatrixFromEulerAngles` 86, `buildOrientationFromPosAndAngles` 87, `computeAngleToTargetFromTransform` 188, `stepAngleTowardTarget` 225
 
-### `src/main/97D20.c`
+### `src/main/snd_file_parsing.c`
 `playSongById` 75, `playSongByIdLockCtl` 87, `unloadLastSndFileGroup` 119, `parseSndFiles` 245
 
-### `src/main/544B0.c`
+### `src/main/resource_tracking.c`
 `randomizeListEntrySpacing` 44, `load_full_header_image` 67, `attachedMeshOverlayNpcHandler` 94 (h), `trackResourceListWithMappingTables` 213
 
-### `src/main/463D0.c`
+### `src/main/grid_layer.c`
 `buildGridCellLabel` 63, `populateCraftSelectGrid` 93, `loadGridCellTilesByDistance` 102, `selectGridCellTileVariant` 121
 
-### `src/main/65540.c`
+### `src/main/dat_npc_setup.c`
 `applyDatObjectiveTriggerEffect` 55, `spawnDatStructureNpcByType` 55, `isDatItemConditionMet` 57, `setupNpcUpdateFunctions` 192
 
-### `src/main/08510.c`
+### `src/main/display_list_builder.c`
 `emitMaterialTexturedDL` 447, `emitMaterialTexturedDLAlt` 449, `buildOrientedFaceGeometry` 754
 
-### `src/mission_overlay/0F3E90.c`
+### `src/mission_overlay/scripted_actor_effects.c`
 `checkObjectiveHandles` 89 (d), `renderNpcAnchoredProceduralEffect` 721 (d), `buildSineWaveEffectGeometryA` 776
 
-### `src/mission_overlay/0D6BE0.c`
+### `src/mission_overlay/npc_tank_droid.c`
 `npcTickEffectChannelShared` 134, `npcTankDroidComputeAimMotion` 403, `npcTankDroidUpdate` 928
 
-### `src/main/40F10.c`
+### `src/main/npc_spawn_groups.c`
 `allocAndInitParticlePool` 55, `initNpcContextFromTransform` 76, `randomBurstNpcHandlerVariant` 366
 
-### `src/mission_overlay/0BAFF0.c`
+### `src/mission_overlay/player_falcon.c`
 `triggerFalconEngineEffect` 92, `spawnFalconEngineParticles` 138, `playerFalconUpdate` 266
 
-### `src/mission_overlay/0BD840.c`
+### `src/mission_overlay/player_t16.c`
 `triggerT16Effect` 62, `playerT16Init` 141, `playerT16Update` 266
 
-### `src/mission_overlay/0E7DD0.c`
+### `src/mission_overlay/npc_ground_troops.c`
 `applyCraftAnimDetailParamsB` 59, `playAttachmentCueNoTexture` 72, `tickFighterSquadronWithSplinePaths` 308
 
-### `src/main/98960.c`
+### `src/main/streamed_voices_3d_audio.c`
 `startStreamedSampleVoice` 127, `play3DSoundEventVariant` 129, `applyVoice3DMixParams` 151
 
-### `src/main/9CED0.c`
+### `src/main/voice_decode.c`
 `updateVoiceChannelParams` 53, `computeVoicePanCoefficients` 134, `updateVoiceChannelParamsLarge` 210
 
-### `src/mission_overlay/0ADF80.c`
+### `src/mission_overlay/cinematic_camera.c`
 `loadEffectModelInstancePool` 53, `submitCameraTrackedObjectToRender` 116, `emitEffectParticlesAlongPath` 131
 
-### `src/main/47220.c`
+### `src/main/dat_file_loading.c`
 `getDatItemByName` 50, `findDatItemInTableByName` 66, `parseDatItemCommon` 89
 
-### `src/mission_overlay/0C70B0.c`
+### `src/mission_overlay/hangar_display_npc.c`
 `accumulateVectorInObjectFrame` 60, `initHangarDisplayItemTimers` 71, `applyNpcPositionDrift` 73
 
-### `src/mission_overlay/0E9640.c`
+### `src/mission_overlay/npc_phased_destruction.c`
 `runDestructionPhaseSequence` 295 (h), `tickCraftWithPhasedDestruction` 746
 
-### `src/main/5AD20.c`
+### `src/main/sky_and_walker_effects.c`
 `linkDirectionalTrailSegments` 93 (h), `cinematicSplineWalkerNpcHandler` 579
 
-### `src/mission_overlay/0B4EC0.c`
+### `src/mission_overlay/player_xwing.c`
 `playerXwingUpdate` 266, `playXwingEngineSound` 312
 
-### `src/main/79E80.c`
+### `src/main/heavy_mech_effects.c`
 `spawnNpcWithRandomRotation` 77, `heavyMechSubEffectNpcHandler` 464
 
-### `src/cinematic_overlay/1381D0.c`
+### `src/cinematic_overlay/cutscene_player.c`
 `initCutsceneScene` 132 (d), `cutsceneDispatchSlotsByFlag` 356 (d)
 
-### `src/main/7ACF0.c`
+### `src/main/image_downscale.c`
 `sampleRgbBoxFilter2x2AtSubpixel` 92, `downscaleImageHalfResBoxFilter` 387
 
-### `src/main/61290.c`
+### `src/main/random_effect_npcs.c`
 `loadExplosionTextures` 119, `randomlyScaledColoredEffectNpcHandler` 291
 
-### `src/mission_overlay/0BC930.c`
+### `src/mission_overlay/player_tie_interceptor.c`
 `playerTieInterceptorInit` 143, `playerTieInterceptorUpdate` 266
 
-### `src/main/56630.c`
+### `src/main/voice_subtitles.c`
 `linkHudNodeAndComputeScreenPos` 73, `tickVoiceSubtitleDisplay` 319 (d)
 
-### `src/main/55AF0.c`
+### `src/main/asset_subchunk_loading.c`
 `loadSpriteSheetTextureFrames` 172, `loadAssetAndIterateSubchunks` 186
 
-### `src/main/5FA70.c`
+### `src/main/guided_effect_npcs.c`
 `levelOrientationToReferenceAxis` 138, `emitTrailPuffAndCue` 191
 
-### `src/mission_overlay/0FCA20.c`
+### `src/mission_overlay/hud_targeting.c`
 `projectForwardTerrainImpactPoint` 111, `configurePlayerSecondaryWeaponHud` 186 (d)
 
-### `src/main/48A50.c`
+### `src/main/grid_cell_cache.c`
 `hudDisplayUpdateWorker` 62, `recycleGridCellToFreeList` 150
 
-### `src/main/6A6F0.c`
+### `src/main/object_collision.c`
 `projectPointOntoObjectSphereHit` 65, `findSegmentObjectSphereHit` 141
 
-### `src/mission_overlay/0D5AD0.c`
+### `src/mission_overlay/npc_debris_field.c`
 `advanceNpcSpinOrientation` 100, `npcInitChildLinkedToParent` 106 (h)
 
-### `src/main/06170.c`
+### `src/main/pi_dma_worker.c`
 `piDmaWorker` 75, `submitDmaRequestBatch` 109
 
-### `src/main/07800.c`
+### `src/main/service_workers.c`
 `sendServiceMessageAwaitReply` 69, `registerServiceWorker` 93
 
-### `src/main/66FB0.c`
+### `src/main/audio_listener_snd_load.c`
 `loadSndFiles` 66, `loadSongAssetByName` 88
 
-### `src/main/7CEA0.c`
+### `src/main/textured_effect_npcs.c`
 `attachedAudioVisualEmitterNpcHandler` 1188
 
 ### `src/mission_overlay/level_objective_handling/lv_0.c`
 `lv0_checkComplexObjectives` 468
 
-### `src/mission_overlay/0AEFF0.c`
+### `src/mission_overlay/player_craft_physics.c`
 `spawnSceneDebrisAndEffectCluster` 411 (d)
 
-### `src/menu_overlay/115E00.c`
+### `src/menu_overlay/craft_select_menus.c`
 `applyPlayerSlotAnimChannelKeyframe` 372 (d)
 
-### `src/mission_overlay/0E4C70.c`
+### `src/mission_overlay/unidentified_0E4C70.c`
 `func_mission_overlay_800E4070` 259
 
-### `src/main/66660.c`
+### `src/main/model_projection_helpers.c`
 `projectModelBoundsToScreen` 233
 
-### `src/mission_overlay/0EDA10.c`
+### `src/mission_overlay/npc_dat_item_actor.c`
 `datItemActorNpcHandler` 206
 
-### `src/main/033C0.c`
+### `src/main/controller_si_polling.c`
 `processPolledControllerData` 199
 
-### `src/mission_overlay/0C00A0.c`
+### `src/mission_overlay/attached_sound_emitter.c`
 `attached3DSoundEmitterNpcHandler` 185 (h)
 
-### `src/mission_overlay/0BF800.c`
+### `src/mission_overlay/player_hud_tracking.c`
 `tickPlayerHudIndicators` 170 (d)
 
-### `src/main/68990.c`
+### `src/main/terrain_sampling.c`
 `isTerrainCellBlockedAtWorldXz` 126
 
-### `src/main/6C310.c`
+### `src/main/craft_npc_spawning.c`
 `attachDebrisModelVariant` 124 (d)
 
-### `src/mission_overlay/0B64C0.c`
+### `src/mission_overlay/player_awing.c`
 `emitTexturedImpactEffect` 124
 
-### `src/mission_overlay/0C0390.c`
+### `src/mission_overlay/hud_and_pause_menu.c`
 `findHudElementExtremes` 121
 
-### `src/main/562A0.c`
+### `src/main/text_files.c`
 `loadTxtFile` 120 (d)
 
-### `src/main/738F0.c`
+### `src/main/explosion_effects.c`
 `initWaterSprayParticles` 117 (d)
 
-### `src/mission_overlay/0ED2F0.c`
+### `src/mission_overlay/npc_mounted_animation.c`
 `craftMountedAnimationNpcHandler` 109
 
-### `src/main/84830.c` -> `src/main/832A0.c`
+### `src/main/musyx_synth.c` -> `src/main/model_animation.c`
 `soundMacroPlayRandomKeyNote` 107 (d)
 
-### `src/main/1EE30.c`
+### `src/main/texture_loader.c`
 `freeTextureDataSlot` 106 (d)
 
-### `src/mission_overlay/0AB2D0.c`
+### `src/mission_overlay/dat_event_triggers.c`
 `func_mission_overlay_800AA6D0` 104
 
-### `src/menu_overlay/132FA0.c` -> `src/menu_overlay/intro_crawl_handling.c`
+### `src/menu_overlay/menu_voice_lines.c` -> `src/menu_overlay/model_viewer.c`
 `tickMultiPartVoiceLine` 88
 
-### `src/mission_overlay/0B81D0.c`
+### `src/mission_overlay/player_ywing.c`
 `emitTexturedEffectCue` 75
 
-### `src/main/07F80.c`
+### `src/main/periodic_callback.c`
 `installPeriodicCallback` 64
 
-### `src/main/5A750.c`
+### `src/main/matrix_frame_math.c`
 `orthonormalizeFrameAndSnapToZero` 64 (d)
 
-### `src/main/08120.c`
+### `src/main/string_utils.c`
 `rs_strcasecmp` 63 (d)
 
-### `src/mission_overlay/0ECD10.c`
+### `src/mission_overlay/object_context_pool.c`
 `createAndInitObject` 63
 
-### `src/mission_overlay/0C84A0.c`
+### `src/mission_overlay/dat_item_helpers.c`
 `calculateDatItemDistanceToPlayer` 43 (h)
 
 ## Files with tier B but no tier A
 
-`main/06560.c` 8, `main/01850.c` 4, `mission_overlay/0AB6E0.c` 4, `mission_overlay/0B9600.c` 4, `mission_overlay/0BE650.c` 4, `mission_overlay/0CFB20.c` 4, `main/24570.c` 3, `main/94F50.c` 2, `mission_overlay/0CC9A0.c` 2, `mission_overlay/0DCF00.c` 2, `mission_overlay/0DDED0.c` 2, `mission_overlay/0F09E0.c` 2, `main/1A410.c` 1, `main/3EBA0.c` 1, `main/4A300.c` 1, `main/6B8B0.c` 1, `main/832A0.c` 1, `menu_overlay/12CA40.c` 1, `menu_overlay/jfif_handling.c` 1, `mission_overlay/0C4DB0.c` 1, `mission_overlay/0E0790.c` 1, `mission_overlay/0EC590.c` 1, `mission_overlay/0FAE50.c` 1
+`main/save_eeprom_pak.c` 8, `main/boot_threads.c` 4, `mission_overlay/player_snow_speeder.c` 4, `mission_overlay/player_vwing.c` 4, `mission_overlay/player_naboo_starfighter.c` 4, `mission_overlay/npc_at_st.c` 4, `main/render_mode_profiler.c` 3, `main/song_sequencer.c` 2, `mission_overlay/npc_at_at.c` 2, `mission_overlay/npc_radar_dish.c` 2, `mission_overlay/npc_ground_transport.c` 2, `mission_overlay/npc_actor_helpers.c` 2, `main/video_scheduler.c` 1, `main/main_game_loop.c` 1, `main/grid_cell_mesh.c` 1, `main/level_config.c` 1, `main/model_animation.c` 1, `menu_overlay/menu_init_and_unlocks.c` 1, `menu_overlay/jfif_handling.c` 1, `mission_overlay/radar_display.c` 1, `mission_overlay/npc_train_car.c` 1, `mission_overlay/npc_power_up.c` 1, `mission_overlay/mission_flow.c` 1
 
 ## Full data
 

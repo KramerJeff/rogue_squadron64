@@ -1,7 +1,7 @@
 #include "common.h"
 
-#include "mission_overlay/0C7EB0.h"
-#include "mission_overlay/0C84A0.h"
+#include "mission_overlay/objective_tracking.h"
+#include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_3.h"
 
 s32 D_mission_overlay_8010D050;

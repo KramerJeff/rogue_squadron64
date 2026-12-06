@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """First-draft C for one unmatched function, via m2c.
 
-    python3 tools/m2c_func.py src/main/08120.c rs_strcasecmp
-    python3 tools/m2c_func.py src/main/08120.c rs_strcasecmp -- --stack-structs
+    python3 tools/m2c_func.py src/main/string_utils.c rs_strcasecmp
+    python3 tools/m2c_func.py src/main/string_utils.c rs_strcasecmp -- --stack-structs
 
 The context is the C file itself, preprocessed with M2CTX defined (which turns
 INCLUDE_ASM into nothing), so every type and prototype the file already sees is

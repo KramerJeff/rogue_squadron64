@@ -13,7 +13,7 @@ The JPEG output stage: decode more MCU rows when the tile runs past the decoded 
 `adjust[]` offsets), then convert one `widthAlign x heightAlign` tile into `dst`: mode 4 packs 4-bit grey, mode 5
 8-bit grey, mode 2 RGBA5551 (flag 8 = point-sampled chroma, flag 0x10 = 10/3/3 averaged chroma, flag 0x80 =
 scaled by `height/scaleDivH`, `width/scaleDivW`), everything else 3-byte RGB with the 8/0x10 choice made per pixel.
-No fork lead (INCLUDE_ASM there too). Arguments are `(JfifState *s, u8 *dst)`; callers in `1197D0` pass `void *`.
+No fork lead (INCLUDE_ASM there too). Arguments are `(JfifState *s, u8 *dst)`; callers in `format_text_elements` pass `void *`.
 
 Draft state: same instruction count (923), same frame (0x48, `dst` lives in its home slot 0x4C, spill reg s6 with
 slots 0x10/0x18 like the target), every block in the right order. What is left is register allocation:

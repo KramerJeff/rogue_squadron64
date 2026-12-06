@@ -36,49 +36,49 @@ generated lines for one symbol is at
 ## The list
 A. Symbol merges via reloc lines (generate lines for every hi/lo site in asm/):
   1. `D_main_bss_80139574` is `D_main_bss_80139560 + 0x14` (element [10] of a u16[0x20]). After the re-split, fix
-     the AUDIT sites that kept old declarations: 6C310.c (local `extern volatile u16`), 61290.c and 0EDA10.c
-     (local `u16[]`), 738F0.c (`D_main_bss_80139574_s` `__asm__` alias, used by explosionEffectNpcHandler,
+     the AUDIT sites that kept old declarations: craft_npc_spawning.c (local `extern volatile u16`), random_effect_npcs.c and npc_dat_item_actor.c
+     (local `u16[]`), explosion_effects.c (`D_main_bss_80139574_s` `__asm__` alias, used by explosionEffectNpcHandler,
      npcWakeUpdate and the randomParticleWithParentNpcHandler draft). Goal: no `__asm__` alias left; real
      `D_main_bss_80139560[10]` accesses. `grep -rn 80139574 src include` should end empty or only in comments.
-  2. `D_main_bss_801163DC/E0/E4/E8/EC/F0/F4/F8` are `D_main_bss_801163D8 + n` (one array). Then try the 01850.c
+  2. `D_main_bss_801163DC/E0/E4/E8/EC/F0/F4/F8` are `D_main_bss_801163D8 + n` (one array). Then try the boot_threads.c
      drafts partitionFramebufferMemory, thread3_video_handle, runVideoFrameTick (`python3 tools/try_enable_drafts.py
-     src/main/01850.c`). Check 01850.c and 02420.c, which use those names in C.
+     src/main/boot_threads.c`). Check boot_threads.c and main_heap.c, which use those names in C.
   3. Optional, only if 1-2 went smoothly: `D_main_bss_80140A17/1A/50/51/6B/90/91/93/94/95` are `D_main_bss_80140A10 + n`;
-     then 84830.c resetChannelStateRecord can drop its ten field views (keep it matching).
+     then musyx_synth.c resetChannelStateRecord can drop its ten field views (keep it matching).
 B. Reloc lines for drafts (read the .s first; if a site is a bare offset with no %lo, the HI may need a line too):
-  - menuOverlayInit (12CA40): MIPS_LO16 symbol D_menu_overlay_800CFF50 at rom 12CC88 12CC94 12CCC0 12CCDC 12CCFC
+  - menuOverlayInit (menu_init_and_unlocks): MIPS_LO16 symbol D_menu_overlay_800CFF50 at rom 12CC88 12CC94 12CCC0 12CCDC 12CCFC
     12CD48 12CD8C 12CDA8 12CDB8 12CE00 12CE1C 12CE34 12CE44 12CE74 12CE88.
-  - mainGameLoop (3EBA0): MIPS_LO16, gGameSettings at 0x3EE18 0x3EFF0 0x3F008 0x3F03C 0x3F08C 0x3F0B8 0x3F0E4
+  - mainGameLoop (main_game_loop): MIPS_LO16, gGameSettings at 0x3EE18 0x3EFF0 0x3F008 0x3F03C 0x3F08C 0x3F0B8 0x3F0E4
     0x3F128; gMissionState at 0x3F0BC 0x3F0CC 0x3F0FC 0x3F104.
-  - runModelViewerLoop (intro_crawl_handling): `rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370`.
+  - runModelViewerLoop (model_viewer): `rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370`.
   Then `try_enable_drafts.py` on those three files.
 C. Header fixes (put one prototype in the owning header, delete local copies and `#define X X_hdr` workarounds):
-  - 12CA40: `menuOverlayInit(struct GameSettings *, u8, s32)`; remove `#define menuOverlayInit menuOverlayInit_hdr`
-    at 12CA40.c top; `drawRadarIcon` returns u8; add `s32 runResultsTextScreenLoop(u8, char *)`;
+  - menu_init_and_unlocks: `menuOverlayInit(struct GameSettings *, u8, s32)`; remove `#define menuOverlayInit menuOverlayInit_hdr`
+    at menu_init_and_unlocks.c top; `drawRadarIcon` returns u8; add `s32 runResultsTextScreenLoop(u8, char *)`;
     `runModelViewerLoop(u8, u8)`.
-  - 01850: `setVideoReadyFlag` returns u8; `initDmaSlots(s32, s32 (*)(void))` returns u8; `getGameConfig` takes one arg.
-  - 0C7EB0: `dealDamagetoDatItem` damage arg is s32 (callers lv_0.c, lv_3.c).
-  - 544B0: add `trackResourceListWithMappingTables` prototype.
-  - 4D900.h: `void destroyEffectObjectTypeNpcSlots(f32 dt);` 3F160.h: `u16 revalidateNpcSlotIterator(struct
-    findActiveNpcInSlotChain_arg1 *);` (local copies in 5D220.c, 4D900.c).
-  - 1381D0.h: `noopHandler_800AEB30(struct cuts_file_constant *)`, `tickCutsceneNpcSlots(struct cuts_file_constant *,
+  - boot_threads: `setVideoReadyFlag` returns u8; `initDmaSlots(s32, s32 (*)(void))` returns u8; `getGameConfig` takes one arg.
+  - objective_tracking: `dealDamagetoDatItem` damage arg is s32 (callers lv_0.c, lv_3.c).
+  - resource_tracking: add `trackResourceListWithMappingTables` prototype.
+  - effect_objects.h: `void destroyEffectObjectTypeNpcSlots(f32 dt);` npc_slots.h: `u16 revalidateNpcSlotIterator(struct
+    findActiveNpcInSlotChain_arg1 *);` (local copies in npc_cues_emitters.c, effect_objects.c).
+  - cutscene_player.h: `noopHandler_800AEB30(struct cuts_file_constant *)`, `tickCutsceneNpcSlots(struct cuts_file_constant *,
     f32)`, `cinematicDeactivator(struct some_ui_list_root *, void *)`; drop the `#define ..._hdr` block around the
-    include in 1381D0.c; add prototypes for setupCutsceneLevel(u32, u8), cinematicSlotBatchDispatch(.., u8),
+    include in cutscene_player.c; add prototypes for setupCutsceneLevel(u32, u8), cinematicSlotBatchDispatch(.., u8),
     tickCutsceneCameraFromTimeline(u32, f32).
-  - 84830.h: `s32 dispatchSequencerNoteEvent(u32, u8, u8, u8, u8, u8, u16, u16, u8, s16);` and delete 94F50.c's local
+  - musyx_synth.h: `s32 dispatchSequencerNoteEvent(u32, u8, u8, u8, u8, u8, u16, u16, u8, s16);` and delete song_sequencer.c's local
     prototype.
-  - 6B8B0.h: getLevelConfigWordA, getLevelConfigWordB, copyLevelConfigPackedWord(struct rgba *), s16
-    getLevelConfigHalfword (local copies in 5AD20.c); `extern u8 D_main_bss_80130B63;` in the right bss header.
-  - intro_crawl_handling.h: `runMusyXTaskWrapper(u8)`.
-  - 1197D0.h: `decrementTextTextureRefcount` takes the text element; `buildScaledFormatTextElement` arg0 is `char *`;
+  - level_config.h: getLevelConfigWordA, getLevelConfigWordB, copyLevelConfigPackedWord(struct rgba *), s16
+    getLevelConfigHalfword (local copies in sky_and_walker_effects.c); `extern u8 D_main_bss_80130B63;` in the right bss header.
+  - model_viewer.h: `runMusyXTaskWrapper(u8)`.
+  - format_text_elements.h: `decrementTextTextureRefcount` takes the text element; `buildScaledFormatTextElement` arg0 is `char *`;
     `accumulateShipThrottleCharge` and `isPlayerShipActive` return u8.
-  - 61FC0.h `initPlayerSlotAnimationChannelFull`: read the definition in 61FC0.c and the asm of both callers
-    (11B970 initVwingHudAndSlotState, 115E00 initCraftSelectScreen); decide the real types. If the definition's
+  - font_and_player_anim.h `initPlayerSlotAnimationChannelFull`: read the definition in font_and_player_anim.c and the asm of both callers
+    (menu_screens initVwingHudAndSlotState, craft_select_menus initCraftSelectScreen); decide the real types. If the definition's
     types can change and it still matches, do so and drop both callers' casts; otherwise leave it and say why.
-  - 0BE650 `tickHudInstanceTargetingAndSpawns` and 0B9600 `allocateCraftAnimationStateForSlot`: delete their local
+  - player_naboo_starfighter `tickHudInstanceTargetingAndSpawns` and player_vwing `allocateCraftAnimationStateForSlot`: delete their local
     prototypes in favour of the headers if the files still match.
-  - 738F0.c: delete the unused `maxfInline` helper.
-  - `rand` (04030.h, `u16`): check the definition; callers use `(s16)rand()`. Leave it if u16 is right.
+  - explosion_effects.c: delete the unused `maxfInline` helper.
+  - `rand` (random_numbers.h, `u16`): check the definition; callers use `(s16)rand()`. Leave it if u16 is right.
 
 ## Final report (all the orchestrator sees)
 Per item: DONE / SKIPPED (why) / FAILED (what broke). The final hash line, the last line of `check_all.sh`, and

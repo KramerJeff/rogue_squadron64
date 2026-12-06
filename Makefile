@@ -67,31 +67,31 @@ $(WIBO):
 	wget --no-use-server-timestamps "https://github.com/decompals/wibo/releases/download/$(WIBO_VERSION)/wibo-x86_64" -O "$@"
 	chmod +x "$@" 2>/dev/null || test -x "$@"
 
-build/src/main/01850.s: N64CC = $(GCC272SN0001)
-build/src/main/02420.s: N64CC = $(GCC272SN0001)
-build/src/main/031B0.s: N64CC = $(GCC272SN0001)
-build/src/main/031B0.s: OPTFLAGS = -O3
-build/src/main/03290.s: N64CC = $(GCC272SN0001)
-build/src/main/04030.s: N64CC = $(GCC272SN0001)
-build/src/main/04030.s: CFLAGS += -fno-delayed-branch
-build/src/main/07F80.s: N64CC = $(GCC272SN0001)
-build/src/main/08510.s: N64CC = $(GCC272SN0001)
-build/src/main/08510.s: OPTFLAGS = -O3
-build/src/main/1A410.s: N64CC = $(GCC272SN0001)
-build/src/main/1D000.s: N64CC = $(GCC272SN0001)
-build/src/main/1D000.s: CFLAGS += -ffast-math
-build/src/main/1EE30.s: N64CC = $(GCC272SN0001)
-build/src/main/24570.s: N64CC = $(GCC272SN0001)
-build/src/main/24D30.s: N64CC = $(GCC272SN0001)
-build/src/main/24D30.s: OPTFLAGS = -O3
-build/src/main/84830.s: N64CC = $(GCC272SN0001)
-build/src/main/94F50.s: N64CC = $(GCC272SN0001)
-build/src/main/832A0.s: N64CC = $(GCC272SN0001)
-build/src/main/97D20.s: N64CC = $(GCC272SN0001)
-build/src/main/98960.s: N64CC = $(GCC272SN0001)
-build/src/main/9BB60.s: N64CC = $(GCC272SN0001)
-build/src/main/9CED0.s: N64CC = $(GCC272SN0001)
-build/src/main/9A850.s: N64CC = $(GCC272SN0001)
+build/src/main/boot_threads.s: N64CC = $(GCC272SN0001)
+build/src/main/main_heap.s: N64CC = $(GCC272SN0001)
+build/src/main/fatal_error_halt.s: N64CC = $(GCC272SN0001)
+build/src/main/fatal_error_halt.s: OPTFLAGS = -O3
+build/src/main/vi_mode_timing.s: N64CC = $(GCC272SN0001)
+build/src/main/random_numbers.s: N64CC = $(GCC272SN0001)
+build/src/main/random_numbers.s: CFLAGS += -fno-delayed-branch
+build/src/main/periodic_callback.s: N64CC = $(GCC272SN0001)
+build/src/main/display_list_builder.s: N64CC = $(GCC272SN0001)
+build/src/main/display_list_builder.s: OPTFLAGS = -O3
+build/src/main/video_scheduler.s: N64CC = $(GCC272SN0001)
+build/src/main/math_vec_trig.s: N64CC = $(GCC272SN0001)
+build/src/main/math_vec_trig.s: CFLAGS += -ffast-math
+build/src/main/texture_loader.s: N64CC = $(GCC272SN0001)
+build/src/main/render_mode_profiler.s: N64CC = $(GCC272SN0001)
+build/src/main/debug_text.s: N64CC = $(GCC272SN0001)
+build/src/main/debug_text.s: OPTFLAGS = -O3
+build/src/main/musyx_synth.s: N64CC = $(GCC272SN0001)
+build/src/main/song_sequencer.s: N64CC = $(GCC272SN0001)
+build/src/main/model_animation.s: N64CC = $(GCC272SN0001)
+build/src/main/snd_file_parsing.s: N64CC = $(GCC272SN0001)
+build/src/main/streamed_voices_3d_audio.s: N64CC = $(GCC272SN0001)
+build/src/main/voice_pool.s: N64CC = $(GCC272SN0001)
+build/src/main/voice_decode.s: N64CC = $(GCC272SN0001)
+build/src/main/vec3_matrix_utils.s: N64CC = $(GCC272SN0001)
 build/src/zlib/%.s: N64CC = $(GCC272SN0001)
 build/src/zlib/%.s: OPTFLAGS = -O3
 
