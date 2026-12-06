@@ -1,4 +1,8 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "mission_overlay/player_awing.h"
@@ -187,9 +191,6 @@ static inline void poseAwingTrailNode(u8 *obj, struct meshdef0 *node, f32 angle)
     }
 }
 
-extern struct {
-    f32 v[0x2A0 / 4];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -252,10 +253,10 @@ void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
     }
 }
 
-typedef struct {
+typedef struct LockV3 {
     f32 x, y, z;
 } LockV3;
-typedef struct {
+typedef struct LockFrame {
     LockV3 pos; /* 0x00 */
     LockV3 dir; /* 0x0C */
     LockV3 up;  /* 0x18 */
@@ -356,7 +357,6 @@ typedef struct {
 } ImpV3;
 extern f32 D_mission_overlay_80109880[][3];
 extern f32 D_mission_overlay_80109800[3];
-void accumulateVectorInObjectFrame(f32 *, f32 *, void *);
 
 void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
     f32 m[4][3];
@@ -503,9 +503,6 @@ smooth:
 extern u8 D_mission_overlay_8010986C[];
 
 void playerAwingInit(s32 *, s32, s32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;

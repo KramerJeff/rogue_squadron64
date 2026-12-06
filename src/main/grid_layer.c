@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/grid_layer.h"
+#include "main/grid_cell_mesh.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
 #include "main/dat_file_loading.h"
@@ -122,11 +123,6 @@ extern u8 D_main_bss_8013750C[];
 
 s32 isCraftAvailableByIdx(s32);
 f32 sinf(f32);
-/* defined in main/grid_cell_mesh.c with its own GridCell type (same layout) */
-void emitGridCellTileStrip(GridVariantSrc *, struct hmp_context *);
-void emitGridCellTileStripAdjacent(GridVariantSrc *, struct hmp_context *);
-void emitGridCellTileStripDiagonal(GridVariantSrc *, struct hmp_context *);
-void mapCellGeometryToGridSpace(GridVariantSrc *);
 
 void initGridLayerFromLevelData(struct hmp_context *arg0, s32 arg1) {
     GridStartPosItem *dat;
@@ -291,10 +287,10 @@ void updateGridLayerScroll(f32 dt) {
     D_main_bss_80137450.tiles = (struct hmp_tile *)&D_main_bss_801374D0[D_main_bss_80137151];
     for (j = 0; j < 4; j++) {
         D_main_bss_80137170[j].heights = D_main_bss_801374D0[D_main_bss_80137151].e[j].bytes;
-        emitGridCellTileStrip(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripAdjacent(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripDiagonal(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        mapCellGeometryToGridSpace(&D_main_bss_80137170[j]);
+        emitGridCellTileStrip((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripAdjacent((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripDiagonal((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        mapCellGeometryToGridSpace((struct GridCell *)&D_main_bss_80137170[j]);
         D_main_bss_80137170[j].unk57 = 1;
     }
 }

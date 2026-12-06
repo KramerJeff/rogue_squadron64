@@ -334,12 +334,7 @@ struct HudState {
     /* 0xF7F */ u8 unkF7F;
 }; // size = 0xF80
 
-struct HudCamState {
-    /* 0x0 */ u8 pad0[4];
-    /* 0x4 */ u16 mode;
-};
 
-extern struct HudCamState *D_main_bss_80138D1C;
 extern s16 D_main_bss_80137D00;
 // D_main_bss_80139560[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
@@ -350,7 +345,6 @@ extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
 void *findNamedEntryInCurrentObject(char *);
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
-void *findModelChildNodeByName(void *, char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
@@ -552,7 +546,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         if (D_main_bss_80130B50 & 1) {
             applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
         }
-        hud->medalModel = findModelChildNodeByName(hud->medal, "wnd_a");
+        hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
         hud->barTexIds[0] = loadAndRelocateAsset("ov/ov_wb", NULL, 0);
         hud->barTexIds[1] = loadAndRelocateAsset("ov/ov_wp", NULL, 0);
@@ -644,7 +638,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (D_main_bss_80138D1C->mode == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
+            if (D_main_bss_80138D1C->unk04 == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -655,7 +649,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 *ctx->meshList = m;
             }
             if (!(D_mission_overlay_8010CA1C & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
-                D_main_bss_80138D1C->mode == 3) {
+                D_main_bss_80138D1C->unk04 == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
 
@@ -722,7 +716,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[idx].prev = NULL;
                         ctx->ui->uiHead = &hud->elems[idx];
                     }
-                    if (hud->hasCockpit && D_main_bss_80138D1C->mode == 3) {
+                    if (hud->hasCockpit && D_main_bss_80138D1C->unk04 == 3) {
                         switch (i) {
                         case 5:
                             if (getPlayerVehicleId(0) != 4 && gMissionState.secondaryWeapon != 0xFF) {

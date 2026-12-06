@@ -1,4 +1,8 @@
 #include "common.h"
+#include "levels.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/bss_80130B10.h"
 #include "game_settings.h"
@@ -17,6 +21,7 @@
 #include "main/debris_npcs.h"
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
+#include "main/scene_slots.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
@@ -25,6 +30,7 @@
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "main/string_utils.h"
+#include "mission_overlay/npc_at_at.h"
 
 struct UnkHmtTex30 {
     f32 pos[3];
@@ -349,9 +355,6 @@ typedef struct {
 #define AAV(v) ((f32 *)&(v))
 
 extern struct AtAtVec3 D_mission_overlay_8010A618;
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void transformVec3ByMat34(f32 *, f32 *, f32 *);
-void vec3Cross(f32 *, f32 *, f32 *);
 void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
     f32 mtx[12];
     f32 inv[12];
@@ -592,8 +595,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 extern AtAtColor D_mission_overlay_800A6DE0;
 extern char D_mission_overlay_800A6DD0[];
 extern char D_mission_overlay_800A6DCC[];
-extern s32 gCurrentLevel;
-void spawnByteAnimDebrisDefault(struct UnkAtAtActor *);
 void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
     struct AtAtVec3 at;
     struct AtAtVec3 dir;
@@ -622,7 +623,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
             spawnOrientedNpc(0x8003, &pos, NULL, NULL, s + s, s * 3.3f, 1.0f, 0.9f);
             spawnOrientedNpc(1, &pos, NULL, &color, s, s * 4.9f, 1.5f, 2.0f);
         } else {
-            switch (gCurrentLevel) {
+            switch ((s32)gCurrentLevel) {
             case 3:
             case 6:
             case 9:
@@ -721,8 +722,6 @@ struct UnkBurstParams {
 };
 
 extern u8 D_main_bss_80138058[];
-extern u8 D_main_bss_801398C0[];
-extern u8 D_main_bss_80139920[];
 
 void spawnAtAtFootstepDustBurst(f32 *pos) {
     struct UnkBurstParams params;
@@ -754,7 +753,7 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.unk5C = 0;
     params.unk64 = (s32)D_main_bss_80130C08 + 0x1C;
     params.unk6C = 1;
-    params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? D_main_bss_80139920 : D_main_bss_801398C0;
+    params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)D_main_bss_80139920 : (u8 *)D_main_bss_801398C0;
     params.unk6D = 0x10;
     params.unk70 = (u32)(sx * 256.0f);
     params.unk72 = (u32)(sy * 256.0f);
@@ -857,7 +856,6 @@ struct AtAtHeavyMechTmpl {
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", D_mission_overlay_800A6ECC);
 
 extern char D_mission_overlay_800A6ECC[];
-extern struct UnkAtAtModel *D_main_bss_80138D1C;
 extern f32 D_mission_overlay_8010A610;
 extern f32 D_mission_overlay_8010A614;
 extern u8 D_mission_overlay_8010A654[];
@@ -865,7 +863,6 @@ void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 void spawnNpcWithRandomRotation(f32 *);
 
 /* Footstep sounds of the walk cycle (the same code as advanceAtStEffectPhaseSound in npc_at_st.c). */
@@ -1240,7 +1237,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->unk54 * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = D_main_bss_80138D1C->unk28; /* same variable as the part matrices below */
+                m = ((struct UnkAtAtModel *)D_main_bss_80138D1C)->unk28; /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];

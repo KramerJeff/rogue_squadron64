@@ -8,6 +8,7 @@
 #include "main/dat_file_loading.h"
 #include "main/snd_file_parsing.h"
 #include "main/musyx_synth.h"
+#include "levels.h"
 #include "main/string_utils.h"
 #include "main/audio_listener_snd_load.h"
 
@@ -737,7 +738,6 @@ struct SongNode {
 };
 
 extern s32 D_main_bss_80138920;
-extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010B2EC[];
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -971,7 +971,6 @@ extern s32 D_main_bss_80139B50;
 extern s32 D_main_bss_80139B54;
 extern void *D_main_8009FCD0;
 extern s32 D_main_bss_80138920;
-extern s32 gCurrentLevel;
 extern u8 D_mission_overlay_8010C424;
 
 s32 initLevelMusicBank(void) {
@@ -988,7 +987,7 @@ s32 initLevelMusicBank(void) {
     loadSongAssetByName(D_main_bss_80138920, 0x36);
     loadSongAssetByName(D_main_bss_80138920, 0x37);
     loadSongAssetByName(D_main_bss_80138920, 0x3C);
-    switch (gCurrentLevel) {
+    switch ((s32)gCurrentLevel) {
         case 3:
             loadSongAssetByName(D_main_bss_80138920, 0x3A);
             break;

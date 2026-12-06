@@ -170,6 +170,6 @@ const u32 rodata_junk_infcodes[] = {
 };
 
 // Most of this is junk, this is really the string "f5" with a bunch of leftover linker junk following it.
-const u8 another_zlib_version[] = {
+const u8 another_zlib_version[8] = {
     0x66, 0x35, 0x00, 0x65, 0x61, 0x64, 0x20, 0x72
 };

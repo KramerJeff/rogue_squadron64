@@ -104,6 +104,24 @@ struct SceneViewSlot {
 }; // size = 0x144
 
 extern struct SceneViewSlot D_main_bss_80138D18[];
+
+/* One entry of D_main_bss_8013800C: the player matrix at its head (gPlayers[i].inner.unk250, 0x254 bytes into gPlayers[i]); the
+ * entries are 0x2A0 bytes apart. */
+struct ScenePlayerMtxSlot {
+    struct PlayerMtx mtx;
+    u8 pad30[0x2A0 - 0x30];
+};
+
+/* One entry of D_main_bss_80138A28 and D_main_bss_80138C18: an effect object at the head of a 0x3E0 byte record. */
+struct SceneEffectSlot {
+    struct UnkEffectObject obj;
+    u8 padF8[0x3E0 - 0xF8];
+};
+
+extern struct ScenePlayerMtxSlot D_main_bss_8013800C[];
+extern struct UnkEffectObject D_main_bss_80138268[][6];
+extern struct SceneEffectSlot D_main_bss_80138A28[];
+extern struct UnkEffectObject *D_main_bss_80138D1C; /* the camera of scene view slot 0 (D_main_bss_80138D18[0].camera) */
 extern struct SceneViewSlot *D_main_bss_80138894; /* the active slot */
 
 #endif

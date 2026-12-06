@@ -7,6 +7,8 @@
 #include "main/pi_dma_worker.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
+#include "main/bss_8010D200.h"
+#include "main/rs_heap_blocks.h"
 #include "compiler/gcc/string.h"
 
 OSMesg      D_main_801107A0[8];
@@ -591,13 +593,11 @@ void mainEventQueueWorker(OSId *arg0) {
     }
 }
 
-extern u8 *D_main_bss_8010FCB0;
 // Size of the data block header table (0x40). In the original this is an absolute linker symbol (the target
 // loads it with lui 0 / addiu 0x40), so it is defined in provisional.ld and only its address is used here.
 extern u8 dataBlockHeaderSize;
 extern u8 D_B0144340[];
 extern u8 D_B0144380[];
-s32 initRsMallocHeap(void *, s32);
 void mainEventQueueWorker(OSId *);
 
 u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
@@ -616,7 +616,7 @@ u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
     for (i = 0xF; i >= 0; i--) {
         D_main_80110BC0[i].unk00 = 0;
     }
-    if (D_main_bss_8010FCB0[0x31] != 0) {
+    if (((u8 *)D_main_bss_8010FCB0)[0x31] != 0) {
         D_main_bss_80110D4C = arg0;
         D_main_bss_80110D48 = arg0;
         if (arg0 != 0) {
@@ -627,7 +627,7 @@ u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
         D_main_bss_80110D48 = 0;
         D_main_bss_80110D50 = NULL;
     }
-    initRsMallocHeap(D_main_bss_80110D50, D_main_bss_80110D48);
+    initRsMallocHeap((struct RsHeapBlock *)D_main_bss_80110D50, D_main_bss_80110D48);
     i = (s32)&dataBlockHeaderSize;
     nextOpenDmaSlot = 0;
     dmaSlotsAvailable = 8;

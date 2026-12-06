@@ -199,13 +199,6 @@ struct HangarPlayerView {
     u8 pad70[0x5D0 - 0x70];
 };
 
-struct HangarPlayerMtx {
-    Mat4x3 m;
-    u8 pad30[0x2A0 - 0x30];
-};
-
-extern struct HangarPlayerMtx D_main_bss_8013800C[];
-extern struct HangarPlayerView D_main_bss_80138268[];
 extern OSContPad D_main_bss_80130B88[];
 extern u16 D_main_bss_80139560[];
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
@@ -261,7 +254,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         D_mission_overlay_8010A200 = npc->timer;
         fs = D_mission_overlay_8010A120[getPlayerVehicleId(npc->player)];
         scaleVec3ByScalar(v10, fs, D_mission_overlay_8010A090[getPlayerVehicleId(npc->player)]);
-        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].m;
+        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].mtx.m;
         id = getPlayerVehicleId(npc->player);
         if (id != 1) {
             if (id == 5) {
@@ -327,7 +320,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
             D_mission_overlay_8010A200 = npc->timer;
         }
         {
-            struct HangarPlayerView *pv = &D_main_bss_80138268[npc->player];
+            struct HangarPlayerView *pv = (struct HangarPlayerView *)&D_main_bss_80138268[npc->player];
 
             pv->unk58 = v10[0];
             pv->unk5C = pv->unk68 - v10[1];
@@ -404,10 +397,9 @@ f32 getConfigFloatValue(void) {
     return D_mission_overlay_8010A200;
 }
 
-void *findModelChildNodeByName(void *, char *);
 
 void *findNamedEntryInCurrentObject(char *arg0) {
-    return findModelChildNodeByName(*D_mission_overlay_8010C090, arg0);
+    return findModelChildNodeByName((struct UnkModelChildOwner *)*D_mission_overlay_8010C090, (u8 *)arg0);
 }
 
 void copyCurrentObjectMatrix(struct UnkMat4x3Copy *arg0) {

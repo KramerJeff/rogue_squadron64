@@ -1,4 +1,8 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
@@ -86,9 +90,6 @@ typedef struct {
     f32 f4;
 } TieState;
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -168,7 +169,6 @@ typedef struct {
 extern f32 D_mission_overlay_801099C4[];
 extern f32 D_mission_overlay_801099B0[];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 void triggerTieInterceptorEffect(TieFire *, u32);
 
 void triggerTieInterceptorEffect(TieFire *e, u32 side) {
@@ -271,9 +271,6 @@ void computeTieInterceptorTransform(TieState *, f32);
 
 
 
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     s32 *state = (s32 *)self->unk04;

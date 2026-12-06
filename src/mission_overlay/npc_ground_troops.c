@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80139990.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -167,7 +168,6 @@ struct GtAnimPair {
     u16 shoot;
 };
 
-extern struct GtAnimPair D_main_bss_801399E8[4];
 extern u16 D_main_bss_801399EA;
 extern u16 D_main_bss_801399EC;
 extern u16 D_main_bss_801399F0;
@@ -373,8 +373,8 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0x3B:
             ctx->anim = 0;
             meshName = "gt_strun";
-            setPoolEntryPhase(D_main_bss_801399E8[0].run, speed * tmpl->unk90);
-            setPoolEntryPhase(D_main_bss_801399E8[0].shoot, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].run, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].shoot, speed * tmpl->unk90);
             break;
         case 0x3C:
             ctx->anim = 1;
@@ -499,7 +499,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0:
             ctx->state = 1;
         case 1:
-            ctx->frameIdx = getPoolEntryFrameIndex(D_main_bss_801399E8[ctx->anim].run);
+            ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[ctx->anim].run);
             func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
             dispatchEffectByActorType(ctx->obj, dt);
             if (ctx->anim == 0) {
@@ -525,7 +525,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         case 3:
-            if ((ctx->frameIdx = getPoolEntryFrameIndex(D_main_bss_801399E8[0].run)) == 0) {
+            if ((ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[0].run)) == 0) {
                 gtSwapMesh(ctx, 1);
                 ctx->state = 4;
                 ctx->unk66 = 0;

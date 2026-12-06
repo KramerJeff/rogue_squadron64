@@ -26,6 +26,7 @@
 #include "main/random_numbers.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
+#include "menu_overlay/menu_voice_lines.h"
 #include "main/display_list_builder.h"
 #include "main/speech_playback.h"
 #include "main/npc_spawn_groups.h"
@@ -606,7 +607,6 @@ void applyTieInterceptorSlotAnim(struct UnkMenuView *);
 void animateVwingThrusterMaterial(void **, f32, f32, f32);
 struct NabooT16Ctx *allocT16EffectContext(void);
 struct UnkCraftPreviewEffect *allocCraftPreviewEffectObject(void);
-void setVoiceLineLoopFlag(void *);
 void applySaveSlotToMissionState(u8);
 void initIdleDemoTimersAndSave(void);
 struct UnkVoiceLine *mallocVoiceLineStruct(u16 *, f32, u8);
@@ -2381,7 +2381,6 @@ struct UnkVwingWndNode {
 };
 
 struct UnkModelChildOwner;
-struct UnkVwingWndNode *findModelChildNodeByName(struct UnkModelChildOwner *, u8 *);
 extern struct UnkVwingWndNode *D_menu_overlay_800CFE10;
 extern u16 D_menu_overlay_800CFA6C;
 
@@ -2398,7 +2397,7 @@ void loadVwingMeshAssets(u8 arg0, u8 arg1) {
         }
     }
     if (arg1) {
-        node = findModelChildNodeByName((void *)D_menu_overlay_800CF0F0[0], "wnd_a");
+        node = (struct UnkVwingWndNode *)findModelChildNodeByName((void *)D_menu_overlay_800CF0F0[0], (u8 *)"wnd_a");
         node->mesh->unk0C &= ~8;
         node->mesh->unk0C |= 0x1000000;
         D_menu_overlay_800CFE10 = node;
@@ -4710,7 +4709,6 @@ extern void *D_menu_overlay_800CF0FC;
 extern s32 D_menu_overlay_800CF070;
 extern struct ui_element *D_menu_overlay_800CFE34;
 u8 tickMultiPartVoiceLine(struct UnkVoiceLine *, f32);
-void setVoiceLineLoopFlag(void *);
 void postLevelSaveInit(u8);
 u8 postLevelStatScreen(struct mission_stats *, u8, u8);
 void loadMenuSceneModelAndMaterials(void **);

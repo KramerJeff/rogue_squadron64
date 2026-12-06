@@ -53,4 +53,11 @@ struct UnkHmtOwner;
 void *lookupHmtMaterialByName(struct UnkHmtOwner *, u8 *name, s32 *);
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);
 
+void releaseFlaggedMeshInstanceMeshes(struct D_main_bss_801394E8_type *);
+struct UnkModelChildNode;
+struct UnkModelChildOwner;
+struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *, u8 *);
+struct UnkSceneObjectMeshOwner;
+void releaseSceneObjectMeshTree(struct UnkSceneObjectMeshOwner **);
+
 #endif

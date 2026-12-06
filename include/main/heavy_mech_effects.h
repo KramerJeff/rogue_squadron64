@@ -6,6 +6,9 @@
 
 void initWaterSprayEffectAndSfx(void);
 
+struct UnkChainNode;
+void concatChildTransformAlongChain(struct UnkChainNode *, f32 *);
+
 struct UnkHeavyMechTemplate;
 struct UnkHeavyMechSource;
 u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *, struct UnkHeavyMechSource *, char *name);

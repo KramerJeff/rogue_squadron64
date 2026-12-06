@@ -1,4 +1,9 @@
 #include "common.h"
+#include "mission_overlay/npc_at_at.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 #include "main/craft_npc_spawning.h"
@@ -148,10 +153,6 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     st->unk10C = 0xFFFF;
 }
 
-/* gPlayers[i].inner.unk250 (the craft's orientation matrix); the target names it as its own symbol */
-extern struct {
-    f32 m[0x2A0 / 4];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 f32 cosf(f32);
@@ -341,7 +342,6 @@ typedef struct {
 
 extern f32 D_mission_overlay_80109640[];
 extern f32 D_mission_overlay_80109654[];
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 /* Turns the effect's forward and up vectors toward the tracked target; inlined twice in the target. */
 static inline void turnEffectTowardTarget(struct SnowSpeederState *st, f32 *pos) {
@@ -411,10 +411,7 @@ struct EffectSlotEvent {
 
 extern f32 D_mission_overlay_801096B0;
 extern char D_mission_overlay_800A536C[];
-u16 findNearestNpcWithinRange(f32, f32 *, void *, s32 *);
-void beginCameraViewTransition(void *, void *, u8 *);
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
-void updateCinematicCameraStateMachine(void *, void *, f32);
 s32 emitEffectParticlesAlongPath(f32 *, u8 *, f32 *, f32, u8 *);
 s32 getEffectModelPoolHandle(void);
 
@@ -555,9 +552,6 @@ L_CFC:
 struct UnkVehicleSlotState;
 extern struct UnkVehicleSlotState *D_mission_overlay_8010B6D0;
 extern u8 D_mission_overlay_8010964C[];
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 void advanceCameraTransitionOnCue(s32);
 void composeEffectObjectTransformMatrix(void *, f32);
 

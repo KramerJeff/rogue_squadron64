@@ -11,6 +11,7 @@
 #include "main/game_settings_save.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/snd_file_parsing.h"
+#include "main/scene_slots.h"
 
 struct D_main_8009FCD4_type {
     u32 songId;
@@ -171,14 +172,13 @@ struct UnkListenerSource {
     f32 unk54;
 };
 
-extern struct UnkListenerSource *D_main_bss_80138D1C;
 extern Vec3f D_main_bss_80139B10;
 extern Vec3f D_main_bss_80139B58;
 extern Vec3f D_main_bss_80139B30;
 extern Vec3f D_main_bss_80139B40;
 
 void initAudioListenerFromCamera(void) {
-    struct UnkListenerSource *src = D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
 
     D_main_bss_80139B58[0] = src->unk4C;
     D_main_bss_80139B58[1] = src->unk50;
@@ -239,7 +239,7 @@ struct UnkListenerVec {
 extern Vec3f D_main_bss_80139B20;
 
 void updateAudioListenerVelocity(f32 arg0) {
-    struct UnkListenerSource *src = D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
     f32 len;
     f32 scale;
 
@@ -326,7 +326,7 @@ s32 findAudioChannelById(s32 arg0) {
 
 
 void updateAudioListenerPosFromPlayer(void) {
-    struct UnkListenerSource *src = D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
 
     D_main_bss_80139B58[0] = D_main_bss_80139B10[0] = src->unk4C;
     D_main_bss_80139B58[1] = D_main_bss_80139B10[1] = src->unk50;

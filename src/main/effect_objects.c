@@ -38,7 +38,6 @@ extern s32 D_main_8009DEE0[][4];
 extern u32 D_8010C9E0;
 
 extern s32 D_main_bss_80138260;
-extern struct UnkEffectObject D_main_bss_80138268[][6];
 extern struct UnkEffectObject D_main_bss_80138930[][4];
 extern void *D_main_8009EB98[];
 extern u8 D_main_8009EBBC;
@@ -50,27 +49,15 @@ void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *, s32, void *, 
 void getConfigFloatPair(f32 *, f32 *);
 f32 sinf(f32);
 f32 cosf(f32);
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 extern u8 D_main_bss_80138058[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern struct {
-    struct UnkEffectObject obj;
-    u8 padF8[0x3E0 - 0xF8];
-} D_main_bss_80138C18[];
+extern struct SceneEffectSlot D_main_bss_80138C18[];
 extern struct {
     u8 pad00[0x24];
     struct UnkEffVec3 pos;
 } D_main_bss_80137A80;
-extern struct {
-    struct PlayerMtx mtx;
-    u8 pad30[0x2A0 - 0x30];
-} D_main_bss_8013800C[];
-extern struct {
-    struct UnkEffectObject obj;
-    u8 padF8[0x3E0 - 0xF8];
-} D_main_bss_80138A28[];
 extern u8 D_main_8009EC14[];
 extern u16 D_main_8009EBC4;
 
@@ -2492,18 +2479,18 @@ struct UnkTransformNode {
 
 static inline void registerSceneNodeInline(u8 *arg0, struct UnkSceneRegistrant *arg1) {
     if (D_main_bss_80138260 == 1) {
-        D_main_bss_80138894->camera = arg1;
+        D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = arg1;
+        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
     }
     mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
 }
 
 void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1) {
     if (D_main_bss_80138260 == 1) {
-        D_main_bss_80138894->camera = arg1;
+        D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = arg1;
+        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
     }
     mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
 }

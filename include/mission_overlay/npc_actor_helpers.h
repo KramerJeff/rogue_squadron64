@@ -61,6 +61,8 @@ void initAnimSubstructFromParams(struct UnkAnimSubFull *, f32, f32, f32, f32, vo
 struct UnkEffectIntensity;
 s32  setEffectIntensity(struct UnkEffectIntensity *, f32);
 f32  getEffectIntensity(struct UnkEffectIntensity *);
+struct UnkARVec3;
+f32  raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist, struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags);
 
 struct UnkAnimTickOwner;
 struct UnkAnimTick;

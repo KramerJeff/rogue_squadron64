@@ -16,6 +16,10 @@
 #include "main/bss_80130BD0.h"
 #include "main/bss_80136FD0.h"
 #include "main/scene_slots.h"
+#include "main/grid_cell_mesh.h"
+#include "main/grid_cell_cache.h"
+#include "main/asset_dma_manifest.h"
+#include "main/sky_and_walker_effects.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -294,12 +298,9 @@ struct GridNode {
 extern struct GridNode *D_main_bss_80132DC0[][0x40];
 extern f32 D_main_8009DE94[];
 extern f32 D_main_8009DEB4;
-void buildGridCellMesh(struct GridMesh *);
 
 extern void *D_main_bss_80136E1C;
 extern u16 D_main_bss_80130C4C;
-struct GridMesh *getGridCellValueAt(s32, s32, s32);
-void processGridCellByDistance(struct GridMesh *, f32);
 
 struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     u16 *base;
@@ -379,11 +380,11 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
             if (count >= D_main_bss_80130C4C) {
                 break;
             }
-            if ((node->mesh = getGridCellValueAt(x + D_main_bss_80132DB0, row + D_main_bss_80132DB8, 1)) != NULL) {
+            if ((node->mesh = (struct GridMesh *) getGridCellValueAt(x + D_main_bss_80132DB0, row + D_main_bss_80132DB8, 1)) != NULL) {
                 node->col = x;
                 node->row = row;
                 node->dist = (dx * dx) + (dz * dz);
-                processGridCellByDistance(node->mesh, 1.0f);
+                processGridCellByDistance((struct GridCellNode *) node->mesh, 1.0f);
             }
             if (node->mesh == NULL) {
                 count--;
@@ -577,9 +578,9 @@ s32 buildGridCellMeshForFace(struct GridNode *arg0, struct GridFace **arg1) {
             face->blend[0] = face->blend[1] = face->blend[2] = face->blend[3] = face->blend[4] = (u32) (t * 65535.0f);
         }
         if (node->mesh->flags & 0xC0) {
-            selectGridCellTileVariant(node->mesh, face, level, flags);
+            selectGridCellTileVariant((struct SelCell *) node->mesh, face, level, flags);
         }
-        buildGridCellMesh(node->mesh);
+        buildGridCellMesh((struct GridCell *) node->mesh);
         if (node->prev == NULL) {
             node->mesh->face.prev = NULL;
             break;
@@ -650,10 +651,8 @@ struct Mat4x3Box {
 f32 sinf(f32);
 f32 cosf(f32);
 void recycleGridCellToFreeList(void);
-extern u8 *D_main_bss_80138D1C;
 extern Vec3f D_main_bss_80130C10[5];
 extern s32 D_main_bss_80137A60;
-extern s32 D_main_bss_80137A68[2];
 extern s32 D_main_bss_80137A74;
 extern f32 D_main_8009DEAC;
 extern f32 D_main_8009DEB0;
@@ -669,10 +668,10 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     void *cell;
     s32 idx;
 
-    cam = D_main_bss_80138D1C;
+    cam = (u8 *) D_main_bss_80138D1C;
     recycleGridCellToFreeList();
     p = (struct Mat4x3Box *) (cam + 0x28);
-    idx = D_main_bss_80137A68[D_main_bss_8013889C & 1];
+    idx = (s32) D_main_bss_80137A68[D_main_bss_8013889C & 1];
     D_main_bss_80130C10[0][0] = (p->m[3][0] - D_main_bss_80136DC0.unk14[0]) * 0.5f;
     D_main_bss_80130C10[0][1] = (p->m[3][1] - D_main_bss_80136DC0.unk14[1]) * 0.5f;
     x = D_main_bss_80130C50 * -4.0f;
@@ -778,10 +777,7 @@ void markHighLodCellsInGrid(f32 arg0, f32 arg1, f32 arg2, f32 arg3) {
 
 int sprintf(char *, const char *, ...);
 s32 get_asset_size_extra(s32, char *);
-s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
-u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 s32 teardownAssetDma(OSId, void *);
-s32 scaleObjectPosToGridUnits(void *, s32);
 s32 getLevelTimeLimit(void);
 extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
@@ -958,9 +954,9 @@ s32 load_level_hmp(const s32 arg0, char *arg1) {
                     LIGHTS[i].rgb_intensity[2] = -LIGHTS[i].rgb_intensity[2];
                 }
                 if (pass == 0) {
-                    count += scaleObjectPosToGridUnits(&LIGHTS[i], 0);
+                    count += scaleObjectPosToGridUnits((struct DebrisData *)&LIGHTS[i], 0);
                 } else {
-                    scaleObjectPosToGridUnits(&LIGHTS[i], 1);
+                    scaleObjectPosToGridUnits((struct DebrisData *)&LIGHTS[i], 1);
                 }
             }
         }
@@ -1051,7 +1047,6 @@ s32 getLevelCutsceneActorCallbackSecondary(void);
 u8 isCameraTransitionIdle(void);
 s32 requestViFeatureChange(s32);
 s32 beginSceneRenderFrame(s32);
-s32 cinematicSplineWalkerNpcHandler(void *, u16, void *);
 extern s32 D_8010CA1C;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80130B39;
@@ -1132,9 +1127,9 @@ s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
                 }
             }
             if (cond == 1) {
-                dir[0] = *(f32 *) (D_main_bss_80138D1C + 0x30);
-                dir[1] = *(f32 *) (D_main_bss_80138D1C + 0x3C);
-                dir[2] = *(f32 *) (D_main_bss_80138D1C + 0x48);
+                dir[0] = *(f32 *) ((u8 *) D_main_bss_80138D1C + 0x30);
+                dir[1] = *(f32 *) ((u8 *) D_main_bss_80138D1C + 0x3C);
+                dir[2] = *(f32 *) ((u8 *) D_main_bss_80138D1C + 0x48);
                 normalize_vector(dir);
                 if (vec3Dot(dir, s->unk10C) >= 0.9999f) {
                     D_main_bss_80138898 |= 0x11;
@@ -1392,13 +1387,12 @@ extern f32 D_main_8009DEB4;
 extern f32 D_main_bss_80130C5C;
 extern f32 D_main_bss_80130C60;
 extern f32 D_main_bss_80136FBC;
-extern u8 *D_main_bss_80138D1C;
 
 void computeGridLayerScrollOffset(u8 *arg0) {
     f32 t;
     f32 temp_fv1;
 
-    temp_fv1 = *(f32 *) (D_main_bss_80138D1C + 0x50);
+    temp_fv1 = *(f32 *) ((u8 *) D_main_bss_80138D1C + 0x50);
     if ((D_main_bss_80130C5C < temp_fv1) || (D_main_bss_80130C5C <= D_main_bss_80130C60)) {
         D_main_8009DEAC = D_main_bss_80130C54;
     } else if (temp_fv1 < D_main_bss_80130C60) {

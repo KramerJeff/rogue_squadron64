@@ -17,6 +17,8 @@
 #include "main/192E0.h"
 #include "main/random_numbers.h"
 #include "main/bss_80130BD0.h"
+#include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
 
 struct vertex D_main_8009ECC0[] = {
     {0xFF80, 0x0000, 0xFF80, 0x0000},
@@ -101,8 +103,6 @@ struct SkyNpc {
 };
 
 extern u8 D_main_bss_80130B38;
-extern struct SkyLightDir *D_main_bss_80136E08;
-extern u8 *D_main_bss_80138D1C;
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -112,9 +112,6 @@ void loadTopCloudsAsset(struct SkyWalker *);
 f32 getLevelConfigFloatA(void);
 f32 getLevelConfigFloatB(void);
 
-void extractOrthonormalFrameFromStruct(f32 *, void *);
-void orthonormalizeFrame(f32 *);
-void mat34CrossRowsAndCopyPos(void *, f32 *, f32);
 void updateWalkerParticlePositions(void *, void *, struct SkyWalker *, f32 *, f32 *);
 struct SkyDrawCtx;
 void setupWalkerSpriteTileQuad(struct SkyDrawCtx *, struct SkyWalker *, f32 *);
@@ -946,7 +943,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             }
             load_hmt_and_hob(name, 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("jade_moon");
-            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
             walker->bodyScale[0] = 2.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x470000, 0);
             walker->bodyCount = 1;
@@ -967,13 +964,13 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 1:
             load_hmt_and_hob("gnrc_stuff/bark_moon", 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("moon");
-            orientSkyBody(v, walker->bodyOffset[0], D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
+            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
             walker->bodyScale[0] = 1.0f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x70000, 0);
             walker->bodyCount = 1;
             break;
         }
-        walker->lightDir = D_main_bss_80136E08->dir;
+        walker->lightDir = ((struct SkyLightDir *)D_main_bss_80136E08)->dir;
         walker->unkF10 = 0;
         break;
     case 2:
@@ -993,7 +990,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         f32 frame[12];
         u8 **ctx = arg2;
 
-        extractOrthonormalFrameFromStruct(view, D_main_bss_80138D1C + 0x28);
+        extractOrthonormalFrameFromStruct((f32 (*)[3])view, (f32 (*)[3])((u8 *)D_main_bss_80138D1C + 0x28));
         if (walker->mesh != NULL) {
             walker->scale = 18.0f;
             for (i = 0; i < 16; i++) {
@@ -1019,8 +1016,8 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
                     frame[8] = 0.0f;
                     frame[7] = 1.0f;
                 }
-                orthonormalizeFrame(frame);
-                mat34CrossRowsAndCopyPos((u8 *)node + 0x1C, frame, walker->bodyScale[i]);
+                orthonormalizeFrame((f32 (*)[3])frame);
+                mat34CrossRowsAndCopyPos((f32 (*)[3])((u8 *)node + 0x1C), (f32 (*)[3])frame, walker->bodyScale[i]);
                 head = ((struct SkyObjectList *)ctx[1])->head;
                 node->next = head;
                 if (head != NULL) {

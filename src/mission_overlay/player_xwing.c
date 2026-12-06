@@ -1,4 +1,8 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
@@ -121,9 +125,6 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
 }
 
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -268,7 +269,6 @@ void playWeaponFireSound(XwState *e, f32 dt) {
 extern f32 D_mission_overlay_801097C4[];
 extern f32 D_mission_overlay_80109730[];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 typedef struct {
     f32 x, y, z;
@@ -407,9 +407,6 @@ void playXwingEngineSound(XwState *e, f32 dt) {
 extern u8 D_mission_overlay_801097BC[];
 
 void playWeaponFireSound(XwState *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     XwState *state = (XwState *)self->unk04;

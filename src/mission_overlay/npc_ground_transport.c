@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "PR/ultratypes.h"
 
 #include "mission_overlay/npc_ground_transport.h"
@@ -285,7 +287,6 @@ s32 playAttachmentMaterialFadeSound(struct NpcOwner *arg0, s32 arg1) {
     return 0;
 }
 
-void transformVec3ByMat34(NpcMat *, f32 *, f32 *);
 
 void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
     s32 i;
@@ -341,8 +342,6 @@ struct NpcObj {
 
 extern struct NpcBobDef D_mission_overlay_8010AA04[];
 extern NpcVec3 D_mission_overlay_8010A964;
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void vec3Cross(f32 *, f32 *, f32 *);
 
 /* The yaw/pitch helpers of tickCraftSplineOrientation (0E0790) and its 0E5080 variant. The yaw inline's locals are
    one stack chunk, so the second branch's locals reuse the first branch's slots. */

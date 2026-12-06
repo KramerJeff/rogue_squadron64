@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/math_vec_trig.h"
@@ -161,7 +162,6 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern u8 D_main_bss_801399FB;
-void spawnByteAnimDebrisDefault(void *);
 struct UnkMinimalNpcOwner;
 void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *);
 

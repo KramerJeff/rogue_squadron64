@@ -192,11 +192,8 @@ struct CurvedPathRefB {
     f32 pos[3]; /* 0x4C */
 };
 
-extern struct CurvedPathRefA *D_main_bss_80136E08;
-extern struct CurvedPathRefB *D_main_bss_80138D1C;
 extern u32 D_main_bss_8013A524;
 extern u16 D_main_bss_8013A520;
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
 
 void loadCraftShadowTextures(s32 idx) {
@@ -342,8 +339,8 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
         pos[2] = path->pos[2] + path->fwd[2] * ctx->unk4 + (path->up[0] * path->fwd[1] - path->up[1] * path->fwd[0]) * ctx->unk0;
         pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, NULL);
         t = (pos[1] - path->pos[1]) * ctx->unk10;
-        pos[0] += D_main_bss_80136E08->unk10 * t;
-        pos[2] += D_main_bss_80136E08->unk18 * t;
+        pos[0] += ((struct CurvedPathRefA *)D_main_bss_80136E08)->unk10 * t;
+        pos[2] += ((struct CurvedPathRefA *)D_main_bss_80136E08)->unk18 * t;
         pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
         pos[0] = ctx->unk60;
@@ -359,9 +356,9 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
             D_main_bss_8013A520 = 0;
         }
         if (D_main_bss_8013A520 < 3) {
-            delta[0] = D_main_bss_80138D1C->pos[0] - pos[0];
-            delta[1] = D_main_bss_80138D1C->pos[1] - pos[1];
-            delta[2] = D_main_bss_80138D1C->pos[2] - pos[2];
+            delta[0] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[0] - pos[0];
+            delta[1] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[1] - pos[1];
+            delta[2] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[2] - pos[2];
             D_main_bss_8013A520++;
             if (sampleTerrainAtNpcPosition(pos, delta, D_main_bss_80138058, NULL)) {
                 ctx->unk1E = -ABS(ctx->unk1E);
@@ -704,7 +701,7 @@ extern s32 D_8010CA20;
 s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
 
 /* The message argument of updateDestructionDebrisNpc. */
-union DebrisMsg {
+union DestructionDebrisMsg {
     struct DebrisParams tmpl;  /* 1: spawn */
     f32 dt;                    /* 3: tick */
     void *render;              /* 4: draw */
@@ -713,7 +710,7 @@ union DebrisMsg {
     struct DebrisInfoMsg info; /* 11: report type and health */
 };
 
-s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union DebrisMsg *arg) {
+s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union DestructionDebrisMsg *arg) {
     struct DebrisState *ctx;
     struct DebrisVec3 hitpos;
     struct DebrisVec3 at;

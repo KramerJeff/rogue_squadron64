@@ -11,6 +11,7 @@
 #include "textures.h"
 #include "main/texture_loader.h"
 #include "main/bss_80136FD0.h"
+#include "main/asset_dma_manifest.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -96,9 +97,6 @@ struct HobFile {
 int sprintf(char *, const char *, ...);
 s32 get_manifest_entry_type(u32, u8 *);
 s32 get_asset_size_extra(s32, char *);
-s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
-u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
-s32 teardownAssetDma(OSId, void *);
 void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
 extern s32 D_main_bss_80137CFC;
@@ -971,16 +969,16 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
                             i++;
                             mtx = (f32 *)buf[i & 1];
                         }
-                        mat3x4Multiply(m0->mtx, in, mtx);
+                        mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
                         m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
                     } while (m0 != NULL);
                 }
             }
-            transformVec3ByMat34(mtx, src, out);
-            rotateVec3ByMat3x3(mtx, src + 3, out + 3);
+            transformVec3ByMat34((f32 (*)[3])mtx, src, out);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 3, out + 3);
             normalize_vector(out + 3);
-            rotateVec3ByMat3x3(mtx, src + 6, out + 6);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 6, out + 6);
             normalize_vector(out + 6);
             return 1;
         }
@@ -1043,16 +1041,16 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
                             i++;
                             mtx = (f32 *)buf[i & 1];
                         }
-                        mat3x4Multiply(m0->mtx, in, mtx);
+                        mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
                         m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
                     } while (m0 != NULL);
                 }
             }
-            transformVec3ByMat34(mtx, src, out);
-            rotateVec3ByMat3x3(mtx, src + 3, out + 3);
+            transformVec3ByMat34((f32 (*)[3])mtx, src, out);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 3, out + 3);
             normalize_vector(out + 3);
-            rotateVec3ByMat3x3(mtx, src + 6, out + 6);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 6, out + 6);
             normalize_vector(out + 6);
             if (name != NULL) {
                 *arg3 = count;

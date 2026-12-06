@@ -183,6 +183,14 @@ How the high-class mismatches of ISSUES section 6 were fixed (2026-12-06), for t
 3. Review the kept copies: some are better fixed in the definition (narrow into a local). Then the gate, and
    regenerate `docs/code_audit/declaration_mismatches.md` with `audit.py decls --markdown`.
 
+For a wave with many symbols (the low class: 112), step 1 goes to workers too: **phase A**, three workers on
+disjoint sets of defining files and their headers, writing each declaration from the definition (local structs
+forward-declared, or moved when users need the fields) and listing the user files that now break; **phase B**,
+the step 2 workers. Give all `include/main/bss_*.h` and shared headers to one phase A worker. Review phase A's
+global types against the table's "Reference" column before phase B ends: a worker that picks a weaker type (`u8 *`
+for a struct pointer, `u8[]` for a 2-D array) makes every user cast. After the gate, regenerate the list: files no
+worker owned (users the old list did not name) show up there.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.

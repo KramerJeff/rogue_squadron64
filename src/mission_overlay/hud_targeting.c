@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/terrain_sampling.h"
+#include "main/192E0.h"
 
 #include "crafts.h"
 #include "game_settings.h"
@@ -312,7 +314,6 @@ struct HudModelPoint {
 
 struct D_main_bss_801394E8_type;
 extern u8 D_main_bss_80138058[];
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
 s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_main_bss_801394E8_type *model) {
     struct HudTerrainHit hit;
@@ -777,7 +778,6 @@ struct HudFloat2 {
 extern struct HudByte2 D_mission_overlay_8010B3F0[];
 extern struct HudFloat2 D_mission_overlay_8010B3FC[];
 u8 isCameraTransitionIdle(void);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 f32 cosf(f32);
 f32 sinf(f32);
 

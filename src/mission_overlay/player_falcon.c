@@ -1,4 +1,10 @@
 #include "common.h"
+#include "mission_overlay/player_awing.h"
+#include "main/192E0.h"
+#include "main/math_vec_trig.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
@@ -45,8 +51,6 @@ typedef struct {
     Vec3f v;
 } FalconVec;
 
-void clearVec4QuadStruct(Mat4x3);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
 
 
@@ -106,9 +110,6 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     bindFalconSubmodelMaterials(p, state);
 }
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -261,16 +262,9 @@ void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) 
     s->aimPitch[0] = zero;
 }
 
-u16 acquireLockOnTarget(void *, f32 *, u16, f32, f32, f32, u8);
 void mat3x3InverseInto(Mat4x3, Mat4x3);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-f32 normalize_vector(Vec3f);
 f32 constMinusSinfApprox(f32);
-void addVec3At0x24(Mat4x3, f32, f32, f32);
-void applyScaleToMat3x4(Mat4x3, f32, f32, f32);
-void composeRotationMatrixSlot0(Mat4x3, f32);
 void composeRotationMatrixSlot1(Mat4x3, f32);
-void composeQuatToMat3x4(Mat4x3, Vec4f);
 
 /* inlined copy of integrateFalconFlightPhysics (defined at the end of the file). The step goes through `s`
    with one shared `arg0 += s` after the arms: the arms then end in different multiplies, jump2 cannot cross-jump
@@ -410,9 +404,6 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
 extern u8 D_mission_overlay_80109990[];
 
 void playerFalconInit(FalconState *, s32, s32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;

@@ -1,4 +1,8 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
+#include "level_objectives.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/bss_80130B10.h"
 #include "PR/ultratypes.h"
@@ -21,6 +25,7 @@
 #include "main/speech_playback.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_wingman.h"
+#include "mission_overlay/attached_sound_emitter.h"
 #include "main/string_utils.h"
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/song_slots_cues.h"
@@ -64,11 +69,6 @@ void npcWingmanResetState(void *arg0) {
     }
 }
 
-s32 npcWingmanState2();
-s32 npcWingmanState3();
-s32 npcWingmanState4();
-s32 npcWingmanState5();
-s32 npcWingmanState6();
 
 void func_mission_overlay_800D7974(u8 *arg0) {
     u8 *def = *(u8 **)(arg0 + 0x34);
@@ -560,9 +560,6 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     assignNpcTargetAndPosition(id, *((u16 *) ((*((u8 **) (arg0 + 0x38))) + 0x198)), v, zero);
 }
 
-void vec3Cross(Vec3f, Vec3f, Vec3f);
-void orthonormalizeFrame(Mat4x3);
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 extern u8 D_main_bss_80138058[];
 
 #define WF(o) (*(f32 *)(s + (o)))
@@ -739,9 +736,6 @@ typedef struct {
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 struct D_80130BB8_type;
 extern u16 D_main_bss_80139584;
-extern u8 gObjectiveBooleans[];
-extern s32 gObjectiveCounts[];
-s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
     WmObj *s0 = *(WmObj **)(((u8 *)arg0) + 4);
@@ -1367,7 +1361,6 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
     }
 }
 
-s32 mostlyMusyxFlagGatedHelper(void *);
 
 #define TF(o) (*(f32 *)(s + (o)))
 
@@ -1444,7 +1437,7 @@ void npcTieVariantHandleDestruction(u8 *s, u16 a, u16 b, s32 c) {
     TF(0xA4) = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 8.0f;
     if (*(s16 *)(s + 0x8A) != 4 && s[0x86] != 0) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)(s + 0x24), 24.0f, 0.8f, 0, 1, 0x7F, 0x50);
-        spreadVoiceByteParamLocked(mostlyMusyxFlagGatedHelper(s + 0x40), 0x7F);
+        spreadVoiceByteParamLocked(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)(s + 0x40)), 0x7F);
     }
 }
 
@@ -1492,8 +1485,6 @@ typedef struct {
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A930[];
 void npcRadarDishInit(void *);
-void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
-void spawnByteAnimDebrisDefault(void *);
 
 s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
     s32 act = action;
@@ -1742,7 +1733,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 u8 *au = s1->audio;
 
                 updateActive3DAudioSource(au, s1, s1->vel, 0x7F);
-                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(au), s1->snd);
+                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)au), s1->snd);
             }
         } else if (s1->state != 3) {
             mat34CrossRowsAndCopyPos(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));

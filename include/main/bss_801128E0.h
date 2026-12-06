@@ -5,6 +5,7 @@
 #include "PR/mbi.h"
 #include "PR/sptask.h"
 #include "PR/ultratypes.h"
+#include "main/display_list_builder.h" /* struct D_main_bss_8011D498_type */
 
 // Commented out variables are fake
 
@@ -145,5 +146,9 @@ extern u32         D_main_bss_80128EE0;
 
 extern s32 D_main_bss_8011A844;
 extern OSTask gspTask; /* the graphics task handed to the scheduler */
+
+extern void *D_main_bss_801143AC;
+extern void *D_main_bss_801163B4;
+extern struct D_main_bss_8011D498_type D_main_bss_8011D498[4]; /* top of it is the SP task scheduler thread stack */
 
 #endif

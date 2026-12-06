@@ -14,5 +14,7 @@ void clearModelAnimChannelEntry(u32);
 void seekAllModelAnimChannelsInSlotToTime(u32, f32);
 void setModelAnimSlotCycleDuration(u32, f32);
 void parseModelAnimType2Entry(u32);
+struct UnkAnimFile;
+void model_animation_offset_convert(struct UnkAnimFile *);
 
 #endif

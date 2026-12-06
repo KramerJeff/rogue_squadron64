@@ -10,6 +10,7 @@
 #include "main/render_mode_profiler.h"
 #include "main/debug_text.h"
 #include "main/math_vec_trig.h"
+#include "main/192E0.h"
 #include "main/string_utils.h"
 
 extern u32 D_main_bss_8011A8BC; // buckets cleared per frame
@@ -43,7 +44,6 @@ extern struct DisplayListBuffer **D_main_bss_8011A4C4;
 extern struct DisplayListBuffer **D_main_bss_8011A7DC;
 extern u32 **D_main_bss_8011D090;
 extern u8 D_main_bss_8011D094[]; // I really do not like this being an array, but code usage and BSS variable suggest that that is the case
-extern struct D_main_bss_8011D498_type D_main_bss_8011D498[4];
 extern s32 D_main_bss_80128C6C;
 
 s32 registerSiCallback(void (*arg0)()) {
@@ -1243,7 +1243,6 @@ struct MaterialParams {
     u8 alwaysa;
     u8 pad[3];
 }; // size 0x10
-extern void *D_main_bss_801163B4;
 extern struct MaterialParams D_main_80037640;
 void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct MaterialParams *, s32,
                                   struct FaceMeshCtx *);
@@ -1498,8 +1497,6 @@ struct SceneLight {
     f32 coneCos;      /* 0x54 */
 };
 
-void transformVec3ByMat34(f32 (*)[3], f32 *, f32 *);
-void rotateVec3ByMat3x3(f32 (*)[3], f32 *, f32 *);
 f32 cosf(f32);
 
 void transformLightByType(struct SceneLight *arg0, f32 (*arg1)[3]) {
@@ -3877,8 +3874,6 @@ void setRenderViewScaleFloat(f32 arg0) {
 }
 
 void *rs_malloc(u32, u16);
-extern void *D_main_bss_801163B4;
-extern void *D_main_bss_801143AC;
 extern s32 D_main_bss_8011A84C;
 extern u8 D_main_bss_8011A862;
 extern u8 D_main_bss_8011A863;
@@ -4143,8 +4138,6 @@ s32 initVideoBootWrapper(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 a
     return 0;
 }
 
-extern void *D_main_bss_801163B4;
-extern void *D_main_bss_801143AC;
 void rs_free(void *);
 void selectAndApplyViMode(void);
 

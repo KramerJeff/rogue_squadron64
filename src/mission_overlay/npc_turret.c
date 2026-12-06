@@ -1,5 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
+#include "mission_overlay/npc_turret.h"
 #include "PR/ultratypes.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
@@ -124,10 +126,6 @@ extern s32 D_main_bss_80137CE4;
 extern u8 D_mission_overlay_8010A5AC[];
 extern char D_mission_overlay_800A69A0[];
 
-s32 spawnNpcDestructionEffect();
-s32 playNpcAmbientEffect();
-s32 spawnNpcImpactEffectVariant();
-s32 playNpcStateChangeEffect();
 
 void initNpcActorFromSpawnMessage(NiActor *arg0) {
     struct NiObj *o = arg0->obj;
@@ -597,8 +595,6 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
         los_;                                                 \
     })
 
-void spawnByteAnimDebrisDefault(f32 *);
-s32 mostlyMusyxFlagGatedHelper(void *);
 
 static inline void turretBoneBegin(Mat4x3 m, struct meshdef0 *bone) {
     clearVec4QuadStruct(m);
@@ -906,7 +902,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (ctx->audioActive != 0) {
             updateActive3DAudioSource((struct Unk3DAudioSource *)ctx->audio, (struct Unk3DVec *)ctx,
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
-            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(ctx->audio), ctx->soundId);
+            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)ctx->audio), ctx->soundId);
         }
         addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;

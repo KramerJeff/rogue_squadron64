@@ -3,7 +3,9 @@
 #include "player.h"
 
 #include "main/craft_npc_spawning.h"
+#include "levels.h"
 #include "mission_overlay/radar_display.h"
+#include "mission_overlay/hangar_display_npc.h"
 #include "hmp.h"
 #include "game_settings.h"
 #include "main/npc_slots.h"
@@ -183,7 +185,6 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
     }
 }
 
-extern s32 gCurrentLevel;
 void *rs_malloc(u32, u16);
 u16 loadAndRelocateAsset(char *, char *, u32);
 void *findNamedEntryInCurrentObject(char *);
@@ -716,16 +717,9 @@ struct RadarMat43 {
     f32 m[4][3];
 };
 
-struct RadarCamRef {
-    u8 pad00[4];
-    u16 unk04;
-};
-
-extern struct RadarCamRef *D_main_bss_80138D1C;
 extern f32 D_mission_overlay_8010BFDC;
 f32 getConfigFloatValue(void);
 u8 getHudSecondaryWeponCount(void);
-void copyCurrentObjectMatrix(struct RadarMat43 *);
 void updateCraftSelectAnimState(struct Radar *, f32 *, f32, f32, f32);
 void findClosestRadarContactAndSetSweep(struct Radar *, f32 *, f32 *, f32);
 void renderRadarSweep(struct Radar *, f32 *, f32, f32);
@@ -774,7 +768,7 @@ void renderRadarMinimap(struct Radar *radar) {
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = D_mission_overlay_8010BFDC;
     } else {
-        copyCurrentObjectMatrix((struct RadarMat43 *)radar->radarmeshdef0.mtx);
+        copyCurrentObjectMatrix((struct UnkMat4x3Copy *)radar->radarmeshdef0.mtx);
         radar->radarmeshdef1.vertex_pointers[0] = radar->cockpitOctagonCorners;
         if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(D_main_bss_80137F3C.flags & 0x100) &&
             getConfigFloatValue() == 0.0f && (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount())) {

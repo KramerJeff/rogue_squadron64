@@ -5,6 +5,7 @@
 #include "main/display_list_builder.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/voice_decode.h"
+#include "main/asset_dma_manifest.h"
 
 /*
  * The per-voice control block at offset 0x1200 of the voice stream (see struct UnkSpeechVoiceStream). unk0 is the
@@ -367,8 +368,6 @@ f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     return 0.0f;
 }
 
-struct D_80111100_type;
-u8 setupAssetDma(OSId, struct D_80111100_type *, void *, u32, u32, void *);
 u8 *getAssetRamAddress(s32);
 
 s32 loadSpeechFile(s32 file, OSId id) {

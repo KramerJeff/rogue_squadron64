@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
+#include "level_objectives.h"
 #include "main/bss_80136FD0.h"
 
 #include "PR/ultratypes.h"
@@ -460,9 +463,6 @@ typedef struct {
     f32 m[4][3];
 } AttMat;
 
-extern s32 gObjectiveCounts[0x80];
-extern u8 gObjectiveBooleans[0x80];
-void transformVec3ByMat34(Mat4x3, f32 *, f32 *);
 
 void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
     struct AttachState *state;
@@ -583,8 +583,6 @@ struct DebrisDef {
 
 extern struct DebrisDef D_mission_overlay_8010AC90[];
 extern AttVec3 D_mission_overlay_8010AB08;
-void mat34CrossRowsAndCopyPos(void *, struct AttachActor *, f32);
-void vec3Cross(f32 *, f32 *, f32 *);
 
 static inline f32 craftSignedYaw(AttVec3 *v) {
     AttVec3 cross;
@@ -1051,8 +1049,6 @@ void buildDebrisTransformStack(struct AttachActor *actor, f32 dt) {
 
 
 extern u8 D_main_bss_80138058[];
-void vec3Cross(f32 *, f32 *, f32 *);
-void orthonormalizeFrame(void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

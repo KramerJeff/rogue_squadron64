@@ -3,6 +3,7 @@
 #include "main/guided_effect_npcs.h"
 #include "main/npc_slots.h"
 #include "main/192E0.h"
+#include "main/matrix_frame_math.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/npc_cues_emitters.h"
 #include "main/math_vec_trig.h"
@@ -19,8 +20,6 @@
 #include "common_variables.h"
 #include "main/bss_80130B10.h"
 
-void vec3Cross(f32 *, f32 *, f32 *);
-void orthonormalizeFrame(f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -152,7 +151,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
             s->frame.r.dir = n;
             rotateVec3ByQuat(q, s->frame.m[2], n.v);
             s->frame.r.up = n;
-            orthonormalizeFrame(s->frame.m[0]);
+            orthonormalizeFrame(s->frame.m);
         }
         if (s->avoidTerrain == 1) {
             pr[0] = s->frame.r.pos.v[0] + ((s->frame.r.vel.v[0] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[0] * 4.0f) * (dt * 30.0f);
@@ -176,7 +175,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
                         s->frame.r.dir = n;
                         rotateVec3ByQuat(q2, s->frame.m[2], n.v);
                         s->frame.r.up = n;
-                        orthonormalizeFrame(s->frame.m[0]);
+                        orthonormalizeFrame(s->frame.m);
                     } else if (lim > 0.0f) {
                         ang = 15.0f;
                         quatFromAxisAngleSafe(q2, c2, (lim > ang) ? ang : lim);
@@ -184,7 +183,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
                         s->frame.r.dir = n;
                         rotateVec3ByQuat(q2, s->frame.m[2], n.v);
                         s->frame.r.up = n;
-                        orthonormalizeFrame(s->frame.m[0]);
+                        orthonormalizeFrame(s->frame.m);
                     }
                 }
             }
@@ -225,7 +224,7 @@ void levelOrientationToReferenceAxis(GuidedEffect *s, f32 dt) {
             s->frame.r.dir = cr;
             rotateVec3ByQuat(q, s->frame.m[2], cr.v);
             s->frame.r.up = cr;
-            orthonormalizeFrame(s->frame.m[0]);
+            orthonormalizeFrame(s->frame.m);
         }
     }
     x = s->frame.r.dir.v[0] * s->speed;
@@ -431,8 +430,6 @@ extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern u16 D_main_bss_8013957C;
 extern f32 D_main_bss_80139B58[3];
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
-void spawnByteAnimDebrisDefault(f32 *);
 
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     GuidedTrailTmpl tmpl;

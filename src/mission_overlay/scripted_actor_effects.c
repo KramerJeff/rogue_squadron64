@@ -9,6 +9,7 @@
 #include "main/terrain_sampling.h"
 #include "main/random_numbers.h"
 #include "mission_overlay/npc_actor_helpers.h"
+#include "main/model_animation.h"
 #include "main/dat_file_loading.h"
 #include "main/string_utils.h"
 #include "main/model_projection_helpers.h"
@@ -1717,7 +1718,6 @@ struct UnkProcEffectActor {
     u16 unk198;
 };
 
-f32 raycastTerrainAndNpcs(f32 *, f32 *, u16, u16 *, f32, f32, f32 *, f32 *, u8, u8 *);
 void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 
@@ -1758,17 +1758,17 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
     if (!(arg0->unk110 & 0x40)) {
         mode = 1;
         g->cells[3][1] = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, arg0->unk198, &idx, g->scale, 0.0f, &dist[0],
-                                               normals[0], mode, &flags[0]) *
+                                               (struct UnkARVec3 *)normals[0], mode, &flags[0]) *
                          (255.0f / g->scale);
         quatFromAxisAngle(q1, fr->up.v, g->unk00 * -0.6666667f);
         rotateVec3ByQuat(q1, fr->fwd.v, dir);
         g->cells[1][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[1],
-                                               normals[1], mode, &flags[1]) *
+                                               (struct UnkARVec3 *)normals[1], mode, &flags[1]) *
                          (255.0f / g->scale);
         quatFromAxisAngle(q2, fr->up.v, g->unk00 * 0.6666667f);
         rotateVec3ByQuat(q2, fr->fwd.v, dir);
         g->cells[5][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[2],
-                                               normals[2], mode, &flags[2]) *
+                                               (struct UnkARVec3 *)normals[2], mode, &flags[2]) *
                          (255.0f / g->scale);
         for (i = 0; i < 3; i++) {
             if (flags[i] & 1) {
@@ -1784,7 +1784,7 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         }
                         rotateVec3ByQuat(qA, fr->fwd.v, dir);
                         g->cells[3][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
-                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                                               &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
@@ -1800,7 +1800,7 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         quatMultiply(q1, qA, q3);
                         rotateVec3ByQuat(q3, fr->fwd.v, dir);
                         g->cells[1][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
-                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                                               &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
@@ -1816,7 +1816,7 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
                         quatMultiply(q2, qA, q3);
                         rotateVec3ByQuat(q3, fr->fwd.v, dir);
                         g->cells[5][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
-                                                               &dist[i], normals[i], mode, &flags[i]) *
+                                                               &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
@@ -2067,12 +2067,7 @@ struct UnkType4Event {
     u8 kind;
 };
 
-struct UnkType4Cam {
-    u16 unk00;
-    u8 pad02[6];
-    s32 unk08;
-};
-extern struct UnkType4Cam *D_main_bss_80138D1C;
+#include "main/scene_slots.h"
 
 struct UnkType4Npc {
     u8 pad00[0x48];
@@ -2826,7 +2821,6 @@ struct UnkModelAnimation {
 extern struct UnkModelAnimation D_mission_overlay_8010C4A0[];
 
 void *load_asset(char *);
-void model_animation_offset_convert(void *);
 
 extern u8 D_mission_overlay_8010C4A4[];
 

@@ -77,8 +77,6 @@ s32 inflate_flush(inflate_blocks_statef *s, z_stream *z, s32 r) {
     return r;
 }
 
-extern u8 another_zlib_version[];
-
 u8 *func_main_80029CC0(void) {
-    return &another_zlib_version;
+    return (u8 *)another_zlib_version;
 }

@@ -7,6 +7,8 @@
 #include "mission_overlay/player_xwing.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
+#include "main/mesh_objects.h"
+#include "levels.h"
 
 /* One attachment point of a craft model (list pointed to by the slot). */
 typedef struct {
@@ -72,7 +74,6 @@ typedef struct {
 } CraftAnimCamera;
 extern CraftAnimCamera D_mission_overlay_8010CF38;
 
-void *findModelChildNodeByName(void *, char *);
 
 void resolveCraftAnimationNodeHandles(u8 *);
 void applyCraftAnimationKeyframePose(u8 *, f32);
@@ -86,15 +87,15 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
 
     switch (*(u16 *)(craft + 0xB4)) {
     case 0:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, "glw_a");
-        D_mission_overlay_8010CF38.nodes[1] = findModelChildNodeByName(*(void **)craft, "glw_b");
+        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        D_mission_overlay_8010CF38.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
         D_mission_overlay_8010CF38.nodeCount = 2;
         break;
     case 1:
     case 2:
     case 3:
     case 7:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, "glw_a");
+        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
         D_mission_overlay_8010CF38.nodeCount = 1;
         break;
     default:
@@ -288,7 +289,6 @@ void allocateCraftAnimationStateForSlot(u8 *arg0, u8 slot, CraftAnimList *list) 
     resolveCraftAnimationNodeHandles(arg0);
 }
 
-extern s32 gCurrentLevel;
 extern s32 D_mission_overlay_8010B510[];
 extern s32 D_mission_overlay_8010B514[];
 extern s32 D_mission_overlay_8010B524[];

@@ -8,6 +8,8 @@
 #include "main/debris_npcs.h"
 #include "main/bss_80130B10.h"
 #include "main/bss_80139020.h"
+#include "main/scene_slots.h"
+#include "levels.h"
 #include "main/random_effect_npcs.h"
 #include "main/mesh_objects.h"
 #include "main/craft_npc_spawning.h"
@@ -15,6 +17,7 @@
 #include "main/explosion_effects.h"
 #include "main/terrain_sampling.h"
 #include "main/192E0.h"
+#include "main/matrix_frame_math.h"
 #include "player.h"
 
 void rs_free(void *);
@@ -67,7 +70,6 @@ struct UnkBurstVariantTemplate {
     u16 unk7C;
 };
 
-extern u16 D_main_bss_80139870[]; /* explosion texture ids, filled by loadAssetAndIterateSubchunks in random_effect_npcs */
 
 u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkBurstVariantTemplate tmpl;
@@ -159,8 +161,6 @@ struct DebrisVisArg {
 };
 
 extern u8 D_main_bss_80138058[];
-void mat34CrossRowsAndCopyPos(Mat4x3, void *, f32);
-void orthonormalizeFrame(void *);
 
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct Debris1State *s;
@@ -279,11 +279,11 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             rotateVec3ByQuat(q, n.v, s->fwd.v);
             n = s->up;
             rotateVec3ByQuat(q, n.v, s->up.v);
-            orthonormalizeFrame(s);
+            orthonormalizeFrame((f32 (*)[3])s);
             return 1;
         case 4:
             if (s->mesh != NULL) {
-                mat34CrossRowsAndCopyPos(s->mesh->mtx, s, s->unk58);
+                mat34CrossRowsAndCopyPos(s->mesh->mtx, (f32 (*)[3])s, s->unk58);
                 addNpcToVisibilityBucket(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
             }
             break;
@@ -336,8 +336,6 @@ struct UnkVisBucketArg {
 
 extern char *D_main_800A0A90[];
 
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 f32 sinf(f32);
 
 #define ONH_ARG ((struct UnkOrientedNpcArgs *)arg)
@@ -391,8 +389,9 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->color.a = s->unk44 * 255.0f;
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
+                u16 *tex = (u16 *)D_main_bss_80139870;
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
-                                              D_main_bss_80139870[(s32)((1.0f - s->unk44) * 20.0f)]);
+                                              tex[(s32)((1.0f - s->unk44) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
                                               D_main_bss_80139900[(s32)((1.0f - s->unk44) * 6.0f)]);
@@ -525,7 +524,7 @@ struct MeDrawMsg {
     struct MeDrawList *list;
 };
 
-extern struct MeCamera *D_main_bss_80138D1C;
+#define ME_CAMERA ((struct MeCamera *)D_main_bss_80138D1C)
 extern s32 D_main_bss_8013A894;
 
 
@@ -665,9 +664,9 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                     } else {
                         mat34CrossRowsAndCopyPos(mat, frame->m, 1.0f);
                         transformVec3ByMat34(mat, data->offset.v, pos.v);
-                        side[0] = pos.v[0] - D_main_bss_80138D1C->pos[0];
-                        side[1] = pos.v[1] - D_main_bss_80138D1C->pos[1];
-                        side[2] = pos.v[2] - D_main_bss_80138D1C->pos[2];
+                        side[0] = pos.v[0] - ME_CAMERA->pos[0];
+                        side[1] = pos.v[1] - ME_CAMERA->pos[1];
+                        side[2] = pos.v[2] - ME_CAMERA->pos[2];
                         vec3Cross(side, frame->m[1], side);
                         normalize_vector(side);
                         if (side[0] > 0.0f) {
@@ -800,7 +799,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                         q++;
                     }
                     if (ME_TARGET(data) == getPlayerField2(0) &&
-                        ((D_main_bss_80137F3C.flags & 0x100) || D_main_bss_80138D1C->unk04 == 3)) {
+                        ((D_main_bss_80137F3C.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
                         break;
                     }
                     head = vis->list->head;
@@ -1159,7 +1158,6 @@ struct UnkSfxMesh {
 
 extern struct UnkSfxMeshFlag D_main_800A0C1C[];
 extern void *D_main_bss_8013A8A0;
-extern s32 gCurrentLevel;
 extern s32 D_main_bss_8013A894;
 
 
@@ -1232,7 +1230,7 @@ void loadSfxAsset(void) {
     if (gGameSettings.unk23 != 0) {
         D_main_bss_8013A898 = 0xFF;
     } else {
-        switch (gCurrentLevel) {
+        switch ((s32)gCurrentLevel) {
             case 0:
             case 4:
             case 9:
@@ -1344,7 +1342,6 @@ struct UnkOrientFrame {
     struct UnkVec3 scale;
 };
 
-void orthonormalizeFrame(void *);
 
 void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4) {
     struct UnkOrientFrame frame;
@@ -1366,7 +1363,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     frame.scale.z = 1.0f;
     frame.scale.y = 1.0f;
     frame.scale.x = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = k;
@@ -1398,7 +1395,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     frame.scale.z = 1.0f;
     frame.scale.y = 1.0f;
     frame.scale.x = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
@@ -1430,7 +1427,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     frame.side.z = 1.0f - frame.up.z;
     frame.scale.x = 1.0f;
     frame.scale.z = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = arg4;

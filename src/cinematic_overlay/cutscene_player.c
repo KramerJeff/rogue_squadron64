@@ -668,7 +668,6 @@ extern struct some_ui_list_root *D_cinematic_overlay_800B0B00;
 extern u8 D_cinematic_overlay_800B0B14;
 extern u8 D_cinematic_overlay_800B0B1D;
 extern u8 *D_cinematic_overlay_800B0B18;
-void linkHudNodeAndComputeScreenPos(struct CinematicRenderCtx *);
 
 void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     void **p;
@@ -683,7 +682,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         arg0->unk00 = NULL;
         arg0->unk08 = NULL;
         arg0->unk0C = NULL;
-        linkHudNodeAndComputeScreenPos(arg0);
+        linkHudNodeAndComputeScreenPos((struct subtitle_owner *)arg0);
         setupCameraMatrices((struct CameraSetup *)arg0);
         D_cinematic_overlay_800B09B0--;
         return;
@@ -716,7 +715,7 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     initRenderStateArrays();
     arg0->unk00 = saved;
     arg0->unk08 = rebuildActiveDisplayObjectList(D_cinematic_overlay_800B0AFC);
-    linkHudNodeAndComputeScreenPos(arg0);
+    linkHudNodeAndComputeScreenPos((struct subtitle_owner *)arg0);
     setupCameraMatrices((struct CameraSetup *)arg0);
     if (D_cinematic_overlay_800B0B18 != NULL && D_cinematic_overlay_800B0B14 != 0) {
         initRenderStateArrays();
@@ -768,7 +767,6 @@ extern struct CinematicVec3 D_cinematic_overlay_800B0940;
 extern u16 D_cinematic_overlay_800B09B4;
 extern u16 D_cinematic_overlay_800B09B6;
 extern struct CinematicListener D_cinematic_overlay_800B1910;
-extern void *D_main_bss_80138D1C;
 void cinematicSlotUpdate(struct CinematicTrackKey *, f32 *, f32, f32, u8);
 void buildBobbingObjectMatrix(Vec3f, Vec4f);
 
@@ -795,7 +793,7 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
     quatFromAxisAngleSafe(quat, axis, angle);
     composeQuatToMat3x4(arg3, quat);
     addVec3At0x24(arg3, D_cinematic_overlay_800B0940.x, D_cinematic_overlay_800B0940.y, D_cinematic_overlay_800B0940.z);
-    D_main_bss_80138D1C = &D_cinematic_overlay_800B1910;
+    D_main_bss_80138D1C = (struct UnkEffectObject *)&D_cinematic_overlay_800B1910;
     D_cinematic_overlay_800B1910.pos = D_cinematic_overlay_800B0940;
     mat3x3InverseInto((f32 (*)[3])(arg0 + 0x2C), arg3);
     buildBobbingObjectMatrix((f32 *)&D_cinematic_overlay_800B0940, quat);
@@ -941,9 +939,6 @@ struct CutsceneCraftCtx {
 
 extern struct CutsceneSlotOffset D_800B04AC[];
 extern void *D_cinematic_overlay_800B0B40[32];
-void releaseSceneObjectMeshTree(void *);
-void spawnNamedTexturedEmitterNpc(void *, void *);
-void model_animation_offset_convert(void *);
 
 #define ENTRY_U32(i, off) (*(u32 *)((u8 *)&gCutsceneEntries[i] + (off)))
 
@@ -1069,7 +1064,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
         }
         if ((gCutsceneEntries[i].unk003 & 8) && !(D_main_bss_80130B50 & 1)) {
             applyFlagsToMeshTreeOrList(gCutsceneEntries[i].unk050, NULL, 0x20000000, 0);
-            releaseSceneObjectMeshTree(gCutsceneEntries[i].unk050);
+            releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gCutsceneEntries[i].unk050);
         }
         if (gCutsceneEntries[i].unk002 == 0xE) {
             spawnNamedTexturedEmitterNpc(NULL, gCutsceneEntries[i].unk050);
@@ -2645,7 +2640,6 @@ struct CutsceneBurstChild {
     u8 unk20;  /* 0x20 */
 };
 
-extern u8 D_main_bss_80139870[];
 extern struct CutsceneBurstChild D_cinematic_overlay_800B1AF0;
 void despawnCutsceneNpcSlot(u8);
 

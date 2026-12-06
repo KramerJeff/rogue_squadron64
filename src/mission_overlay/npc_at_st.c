@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "mission_overlay/mission_flow.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
@@ -12,6 +14,7 @@
 #include "main/npc_cues_emitters.h"
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
+#include "main/scene_slots.h"
 #include "main/heavy_mech_effects.h"
 #include "main/model_animation.h"
 #include "main/math_vec_trig.h"
@@ -159,7 +162,6 @@ struct AtStOwner {
 };
 
 extern s32 D_main_bss_80137CE4;
-extern u8 D_main_bss_8013800C[];
 struct UnkActorMotion;
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1);
@@ -303,9 +305,6 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1) {
 }
 
 extern AtStVec3 D_mission_overlay_8010A68C;
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void transformVec3ByMat34(f32 *, f32 *, f32 *);
-void vec3Cross(f32 *, f32 *, f32 *);
 
 static inline f32 fabsfAsm(f32 x) {
     f32 r;
@@ -466,8 +465,6 @@ struct AtStObj198 {
     u16 unk198;
 };
 
-void spawnByteAnimDebrisDefault(struct AtStActor *);
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 void npcAtStHandleDestruction(struct AtStActor *arg0) {
     AtStVec3 at;
@@ -614,12 +611,10 @@ struct AtStSetMsg {
 };
 
 extern f32 D_mission_overlay_8010A680[];
-extern struct AtStModel *D_main_bss_80138D1C;
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 void npcInitFromTemplate(struct AtStOwner *arg0);
 
 /* Turns the frame by the head angles for the line-of-sight test, then restores it. An inline: its locals are
@@ -892,7 +887,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos[0] = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->unk54 * 0.3f;
                 pos[1] = ctx->frame.m[0][1] - ctx->unk54 * 2.6f;
                 pos[2] = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->unk54 * 0.3f;
-                m = D_main_bss_80138D1C->unk28; /* same variable as the part matrices below (keeps it in s3) */
+                m = ((struct AtStModel *)D_main_bss_80138D1C)->unk28; /* same variable as the part matrices below (keeps it in s3) */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1449,7 +1444,7 @@ void resetTransientPlayerStateFlags(void);
 void teardownHudInstancesAndUnbindNpcs(void);
 void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
 
-static inline void bootScaleV(f32 dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, D_main_bss_8013800C, 1.0f, dt); }
+static inline void bootScaleV(f32 dt) { computeBootConfigScaledVec4(0, 0.046875f, 0.046875f, (f32 *)D_main_bss_8013800C, 1.0f, dt); }
 
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->unk04;
@@ -1649,7 +1644,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         pos = ps->frame.m;
         mat34CrossRowsAndCopyPos(ps->object->meshdef0[0].mtx, pos, 0.2f);
-        mat34CrossRowsAndCopyPos(D_main_bss_8013800C, pos, 1.0f);
+        mat34CrossRowsAndCopyPos((f32 (*)[3])D_main_bss_8013800C, pos, 1.0f);
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[ps->unk0B8].camera->unk04 != 3) {

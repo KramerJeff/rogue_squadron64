@@ -4,6 +4,7 @@
 #include "PR/sptask.h"
 
 #include "main/bss_801128E0.h"
+#include "main/bss_8010D200.h"
 #include "game_config.h"
 #include "main/boot_threads.h"
 #include "main/display_list_builder.h"
@@ -23,13 +24,7 @@ struct PiDmaBatchRequest {
     void *vAddr;
 }; // same layout as the one in pi_dma_worker.c
 
-struct FramebufferPartition {
-    s32 base;
-    s32 size;
-};
 
-// The heap region pair at the start of the main BSS (D_main_bss_8010D208 is the second one).
-extern struct FramebufferPartition D_main_bss_8010D200[];
 // Linker symbol: its address is the size of the main BSS (0x47490).
 extern u8 main_bss_BSS_SIZE[];
 
@@ -41,7 +36,6 @@ extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];
-extern struct game_config *D_main_bss_8010FCB0;
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);

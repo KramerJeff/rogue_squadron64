@@ -34,7 +34,7 @@ u8   isMusyXActive(void);
 
 extern u8  gMusyXActiveFlag;
 extern u32 D_main_800A0F54;
-extern u16 D_main_800A0F58[];
+extern u16 D_main_800A0F58[1024];
 
 /* Definitions in main/musyx_synth.c. */
 struct UnkModVoice;

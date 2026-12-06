@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/main_heap.h"
+#include "common_variables.h"
 #include "compiler/gcc/string.h"
 
 #include "PR/ultratypes.h"
@@ -60,7 +61,6 @@ extern u8 hangarCameraState;
 extern u8 hangarDesiredBay;
 extern f32 D_menu_overlay_800CD6DC;
 u32 getControllerNewButtonsPressed(u8);
-void setVoiceLineLoopFlag(void *);
 
 struct HangarModelLink {
     struct HangarModelLink *next;
@@ -257,7 +257,6 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
 void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
 void updateHangarBayScene(u8);
 extern Vec3f D_menu_overlay_800CC52C[8];
-extern enum PlayerCraft dDefaultCraftForLevel[];
 extern OSId D_main_bss_80138920;
 // load_hmt_and_hob is defined with an s16 third parameter, but this caller passes 0x8000 unextended
 void load_hmt_and_hob(char *, void *, u32, u32);
@@ -855,8 +854,6 @@ struct HangarMaterial {
     u8 pad00[0x10];
     struct HangarMaterialLink *unk10;
 };
-void evalCubicSplineAtTime(struct HangarCamRoute *, f32, f32 *);
-void releaseSceneObjectMeshTree(void *);
 void queueAudioVoiceCmd(u8, u16, s32, u8);
 s32 beginSceneRenderFrame(s32);
 s32 requestViFeatureChange(s32);
@@ -1414,14 +1411,14 @@ void updateHangarBayScene(u8 level) {
         if (D_menu_overlay_800CD600 != gHangarCurrentBayCraft) {
             if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] != 0) {
                 applyFlagsToMeshTreeOrList((struct UnkMeshTree *)HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
-                releaseSceneObjectMeshTree(HBAY(gHangarCurrentBayCraft).model);
+                releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarCurrentBayCraft).model);
                 D_menu_overlay_800CD600 = gHangarCurrentBayCraft;
             } else {
                 applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a")->unk10->unk8,
                                            0x20000000, 0x10000000);
                 applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b")->unk10->unk8,
                                            0x20000000, 0x10000000);
-                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
+                releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)HBAY(D_menu_overlay_800CDA58).model);
             }
         }
     } else {
@@ -1429,14 +1426,14 @@ void updateHangarBayScene(u8 level) {
         if (D_menu_overlay_800CD600 != 0) {
             if (hangarMap1ToCraftIdMap[D_menu_overlay_800CD600] != 0) {
                 applyFlagsToMeshTreeOrList((struct UnkMeshTree *)HBAY(D_menu_overlay_800CD600).model, NULL, 0x10000000, 0x20000000);
-                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CD600).model);
+                releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)HBAY(D_menu_overlay_800CD600).model);
                 D_menu_overlay_800CD600 = 0;
             } else {
                 applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_a")->unk10->unk8,
                                            0x10000000, 0x20000000);
                 applyFlagsToMeshTreeOrList(NULL, HANGAR_HMT(HBAY(D_menu_overlay_800CDA58).model, "wngrot_b")->unk10->unk8,
                                            0x10000000, 0x20000000);
-                releaseSceneObjectMeshTree(HBAY(D_menu_overlay_800CDA58).model);
+                releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)HBAY(D_menu_overlay_800CDA58).model);
                 D_menu_overlay_800CD600 = 0;
             }
         }
@@ -1446,7 +1443,6 @@ void updateHangarBayScene(u8 level) {
 }
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
-s32 mostlyMusyxFlagGatedHelper(void *);
 f32 sinf(f32);
 extern f32 D_menu_overlay_800CC3E8;
 extern f32 D_menu_overlay_800CD70C;
@@ -1532,7 +1528,7 @@ void hangarTickCameraOrbit(void) {
                                                (i == gHangarCurrentBayCraft) ? D_menu_overlay_800CD70C : 3.0f);
             }
             if (BAY(i).unk230 != 0) {
-                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(BAY(i).audio), BAY(i).soundId);
+                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)BAY(i).audio), BAY(i).soundId);
                 hangarUpdateBayAudio(&BAY(i));
             }
         }

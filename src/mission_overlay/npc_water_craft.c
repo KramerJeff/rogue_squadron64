@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -287,7 +290,6 @@ struct CraftAnchorDef {
 
 extern struct CraftAnchorDef D_mission_overlay_8010AFF0[];
 
-void transformVec3ByMat34(CraftMat *, f32 *, f32 *);
 
 void transformCraftAnchorsApplySubFx2(struct CraftActor *actor, f32 dt) {
     s32 i;
@@ -332,8 +334,6 @@ typedef struct {
 } SplVec3;
 
 extern SplVec3 D_mission_overlay_8010AF6C;
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void vec3Cross(f32 *, f32 *, f32 *);
 
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
 #define SPL_DEF (D_mission_overlay_8010AFF0[actor->unk99])
@@ -513,7 +513,6 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
 #undef SPL_POS
 #undef SPL_DEF
 
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 static inline void craftBoneBegin(CraftMat *m, struct CraftBone *bone) {
     clearVec4QuadStruct(m);
@@ -587,7 +586,6 @@ typedef struct {
 } CraftColor;
 
 extern CraftColor D_mission_overlay_800A8304;
-void spawnByteAnimDebrisDefault(struct CraftActor *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

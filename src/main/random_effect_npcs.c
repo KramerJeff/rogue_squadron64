@@ -80,7 +80,6 @@ typedef struct {
     u8 *color;
 } MinimalEffectParams;
 
-extern u8 D_main_bss_80139870[];
 extern u16 D_main_bss_80139898[];
 
 // Matching trick: reading the byte through a struct member makes gcc 2.8 treat the load as in-struct (MEM_IN_STRUCT),
@@ -317,8 +316,6 @@ s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     return 1;
 }
 
-extern u8 D_main_bss_801398C0[16][4];
-extern u8 D_main_bss_80139920[16][4];
 extern s32 isCraftAvailableByIdx(s32);
 
 void loadExplosionTextures(void) {

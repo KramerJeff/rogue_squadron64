@@ -1,4 +1,8 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 #include "PR/ultratypes.h"
 #include "controller_settings.h"
@@ -84,9 +88,6 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 6);
 }
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 extern f32 D_mission_overlay_8010BDD8[4][2];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -187,7 +188,6 @@ typedef struct {
 extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
@@ -275,9 +275,6 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
 extern u8 D_mission_overlay_80109AAC[];
 
 
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;

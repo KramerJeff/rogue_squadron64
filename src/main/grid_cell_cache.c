@@ -79,7 +79,6 @@ struct LevelTexCache {
     u8 palette[0x314];         /* 0x1058 */
 }; // size = 0x136C
 
-extern struct GridCellNode *D_main_bss_80137A5C;
 extern struct GridLayerNode *D_main_bss_80137614;
 extern s32 D_main_bss_80137A44;
 extern u16 D_main_bss_80137A46;
@@ -89,8 +88,6 @@ extern s32 D_main_bss_80137A60;
 extern s32 D_main_bss_80137A70;
 extern u16 D_main_bss_80137A72;
 extern u16 *D_main_bss_80137A4C;
-extern void *D_main_bss_80137A54;
-extern void *D_main_bss_80137A68[2];
 
 void allocAndInitGridCellArray(s32 count) {
     s32 i;
@@ -267,9 +264,7 @@ void buildGridCellAdjacencyTable(void) {
 extern u16 D_main_bss_80136DFA;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern u16 D_main_bss_80136FC0;
-struct GridCellNode *getGridCellValueAt(s32, s32, s32);
 struct GridCellNode *clampGridCellLookup(s32, s32);
-void processGridCellByDistance(struct GridCellNode *, f32);
 
 /* Returns a cell for an in-range (col, row); out of range goes to clampGridCellLookup. With mode set, the
    cell already registered for that map entry is returned. Otherwise a cell is taken from the list headed by

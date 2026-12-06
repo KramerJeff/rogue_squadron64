@@ -20,9 +20,13 @@
 #include "levels.h"
 #include "main/object_collision.h"
 #include "main/bss_80136FD0.h"
+#include "mission_stats.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
+#include "main/asset_dma_manifest.h"
 
 
-u8 D_main_8009ECF0[] = {
+u8 D_main_8009ECF0[16] = {
     0x20,
     0x20,
     0x10,
@@ -41,7 +45,7 @@ u8 D_main_8009ECF0[] = {
     0x00,
 };
 
-char *D_main_8009ED00[] = {
+char *D_main_8009ED00[15] = {
     "red_laser",
     "red_laser",
     "green_laser",
@@ -117,8 +121,6 @@ struct CueTracker {
     u8 active;                            /* 0x11C */
 }; // size 0x120
 
-void vec3Cross(f32 *, f32 *, f32 *);
-void orthonormalizeFrame(void *);
 
 void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
     struct Blk30 blk;
@@ -238,12 +240,6 @@ struct CueAudioNode {
     u32 unk40;                     /* 0x40 */
 };
 
-struct MissionStatsLocal {
-    u32 completion_time;
-    u32 shots_fired;
-    u32 shots_landed;
-};
-extern struct MissionStatsLocal missionStats;
 
 extern u16 D_main_bss_8013957C;
 extern u16 D_main_bss_80139566;
@@ -257,7 +253,6 @@ extern f32 D_main_bss_80139B58[3];
 extern u8 D_main_bss_80138058[];
 void *rs_malloc(u32, u16);
 f32 cosf(f32);
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
 void spawnByteAnimDebrisWithParam(f32 *arg0, u8 arg1);
 
 static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4) {
@@ -1111,9 +1106,6 @@ extern u8 D_main_bss_80139730;
 extern u8 D_main_bss_8013973A;
 extern f32 D_main_bss_8013973C;
 void *rs_malloc(u32, u16);
-s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
-s32 teardownAssetDma(OSId, void *);
-u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 void initWeaponSlotIndexTable(void);
 void *load_asset(char *);
 

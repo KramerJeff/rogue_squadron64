@@ -384,8 +384,8 @@ s32 getEffectModelPoolHandle(void) {
     return D_mission_overlay_8010B738;
 }
 
-typedef struct { s32 m[12]; } CameraXform12;
-typedef struct { f32 x, y, z; } CameraVec3;
+typedef struct CameraXform12 { s32 m[12]; } CameraXform12;
+typedef struct CameraVec3 { f32 x, y, z; } CameraVec3;
 void beginCameraViewTransition(CameraXform12 *xf, CameraVec3 *target, u8 *flags) {
     u8 *s = (u8 *)&D_mission_overlay_8010B6E8;
 

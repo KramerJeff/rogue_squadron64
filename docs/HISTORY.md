@@ -57,6 +57,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Declaration wave: high-class globals](#declaration-wave-high-class-globals-2026-12-06) (2026-12-06)
 - [Shared structs for two globals](#shared-structs-for-two-globals-2026-12-06) (2026-12-06)
 - [Declaration wave: medium class](#declaration-wave-medium-class-2026-12-06) (2026-12-06)
+- [Declaration wave: low class](#declaration-wave-low-class-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 
 ## Port pass from the build-check fork (2026-11-28)
@@ -1102,6 +1103,17 @@ code shows, including `initVideoBootWrapper`, which the high-class wave had left
 parameter into a local of the old type, with the parameters typed as the caller passes them, matched both sides.
 One worker stopped with background work still running and was stopped before the gate. Medium class 27 to 1
 (`load_hmt_and_hob`). Details in ISSUES section 6.
+
+## Declaration wave: low class (2026-12-06)
+
+Pointer-type, qualifier, array-bound and `()`-list mismatches: 85 functions and 27 globals across about 75 files.
+Too many symbols for the orchestrator to write every prototype, so the wave ran in two phases. Phase A: three Sonnet
+workers owned the defining files and headers and wrote one declaration per symbol from the definition (about four to
+25 minutes). Phase B: five Sonnet workers on disjoint sets of user files deleted the local copies, included the
+headers and cast at the calls (about four to seven minutes). The orchestrator's review corrected two phase A types
+that did not follow the reference (`D_main_bss_8010FCB0` had become `u8 *`, `801398C0`/`80139920` `u8[]`, which
+had forced odd code in a user), then fixed six files no worker owned. Low class 85 + 27 to 0. Details in ISSUES
+section 6.
 
 ## File renames (2026-12-06)
 

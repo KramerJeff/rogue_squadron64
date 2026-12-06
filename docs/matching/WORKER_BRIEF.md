@@ -1012,6 +1012,10 @@ Loop shapes:
   narrow parameter at once (typed as the caller passes it, narrowed into a local of the old type); changing only
   the signature gave DIFF 22. A `u16` message parameter that the target never masks was an `s32`
   (`npcWingmanUpdate`).
+- **An enum global in a `switch`** compiles as an unsigned range check (`sltiu`); when the target has `slti`, write
+  `switch ((s32)gCurrentLevel)`.
+- **Declare an array global with the shape the code indexes.** `u8 D[16][4]` gave natural `D[i][k]` code; the same
+  global declared `u8[]` needed pointer-to-row locals to match (DIFF 29 to 78 for the plain casts).
 - A `u8` local assigned once gets an in-place `andi 0xFF`; reusing one `u8` variable for several reads makes it a
   longer-lived pseudo and changes registers.
 - **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field

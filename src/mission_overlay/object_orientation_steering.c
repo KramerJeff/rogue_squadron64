@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/scene_slots.h"
+#include "main/terrain_sampling.h"
 
 #include "PR/ultratypes.h"
 #include "common_types.h"
@@ -59,20 +61,10 @@ struct ProbeDamageMsg {
     void *hit;
 };
 
-extern struct {
-    u8 pad0[4];
-    u16 unk4;
-} *D_main_bss_80138D1C;
-extern struct {
-    Mat4x3 m;
-    u8 pad30[0x2A0 - 0x30];
-} D_main_bss_8013800C[];
 extern u8 D_main_bss_80138058[];
 extern u16 D_mission_overlay_8010B4EC[];
 extern u8 *D_mission_overlay_8010B4F0[];
 
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *p, f32 *d, struct SegmentSphereHit *hit) {
@@ -141,7 +133,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             for (i = 1; i < 6; i++) {
                 lookupHmtTextureByName(self->object, D_mission_overlay_8010B4F0[i - 1], 0, probes[i].pos, NULL, 0);
             }
-            if (D_main_bss_80138D1C->unk4 == 3) {
+            if (D_main_bss_80138D1C->unk04 == 3) {
                 switch (self->unk0B4) {
                     case 0:
                         off[0] = off[2] = 0.0f;
@@ -352,7 +344,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 }
             }
         }
-        mat34CrossRowsAndCopyPos(D_main_bss_8013800C[self->unk0B8].m, self->frame.m, 1.0f);
+        mat34CrossRowsAndCopyPos(D_main_bss_8013800C[self->unk0B8].mtx.m, self->frame.m, 1.0f);
     }
     return ret;
 }

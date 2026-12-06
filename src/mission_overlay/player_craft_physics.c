@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/192E0.h"
+#include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
 #include "main/bss_80136FD0.h"
 #include "main/bss_80130B10.h"
 #include "mission_overlay/mission_flow.h"
@@ -200,7 +203,6 @@ struct UnkPlayerMtx {
     f32 m[0xA8];
 };
 
-extern struct UnkPlayerMtx D_main_bss_8013800C[];
 extern Vec3f D_main_bss_80137CE8;
 extern f32 D_mission_overlay_8010B790;
 extern f32 D_mission_overlay_8010B794;
@@ -234,7 +236,7 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     if (D_mission_overlay_8010B79C < pos[2]) {
         dist = pos[2] - D_mission_overlay_8010B79C;
     }
-    mtx = &D_main_bss_8013800C[arg0->unk0B8];
+    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
     a[0] = mtx->m[0];
     a[1] = mtx->m[3];
     a[2] = mtx->m[6];
@@ -407,13 +409,13 @@ struct PlayerNormalView {
     struct Struct3f n[2];
 };
 
+/* view of the camera effect object D_main_bss_80138D1C points to: only the mode word at 0x4 is read */
 struct CutsceneCamSlot {
     u16 unk0;
     u16 unk2;
     u16 unk4;
 };
 
-extern struct CutsceneCamSlot *D_main_bss_80138D1C;
 extern f32 D_mission_overlay_8010B7A4;
 extern f32 D_mission_overlay_8010BC6C;
 extern f32 D_mission_overlay_8010BC70;
@@ -470,7 +472,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             a = -0.2f;
             b = 0.2f;
             if (h < thresh) {
-                if (D_main_bss_80138D1C->unk4 != 3) {
+                if (((struct CutsceneCamSlot *)D_main_bss_80138D1C)->unk4 != 3) {
                     spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
                 }
                 playCutsceneObjectImpactSound(arg0);
@@ -499,7 +501,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             break;
     }
     if (h < thresh) {
-        if (D_main_bss_80138D1C->unk4 != 3) {
+        if (((struct CutsceneCamSlot *)D_main_bss_80138D1C)->unk4 != 3) {
             spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
         }
         playCutsceneObjectImpactSound(arg0);
@@ -768,7 +770,6 @@ struct LevelStartItem {
 
 extern f32 D_mission_overlay_8010B7A4;
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
-void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
 void computeAngleToTargetFromTransform(Mat4x3, Vec3f, Vec3f);
 
 void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
@@ -818,9 +819,9 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     composeRotationMatrixSlot0((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.x);
     composeRotationMatrixSlot1((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.y);
     composeRotationMatrixSlot2((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.z);
-    D_main_bss_8013800C[arg0->unk0B8].m[9] = arg0->frame.v.pos[0];
-    D_main_bss_8013800C[arg0->unk0B8].m[10] = arg0->frame.v.pos[1];
-    D_main_bss_8013800C[arg0->unk0B8].m[11] = arg0->frame.v.pos[2];
+    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][0] = arg0->frame.v.pos[0];
+    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][1] = arg0->frame.v.pos[1];
+    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][2] = arg0->frame.v.pos[2];
     extractOrthonormalFrameFromStruct(arg0->frame.m, (void *)&D_main_bss_8013800C[arg0->unk0B8]);
     computeAngleToTargetFromTransform((void *)&D_main_bss_8013800C[arg0->unk0B8], (f32 *)&rot, arg0->unk0CC);
     clearObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
@@ -835,16 +836,13 @@ struct UnkPlayerVec2A0 {
 
 extern struct UnkPlayerVec2A0 D_main_bss_8013803C[];
 extern u8 D_mission_overlay_8010CA18;
-void orthonormalizeFrame(Mat4x3);
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 
 static inline void updateCraftScaledMatrix(struct inner_player_struct *arg0) {
     struct UnkPlayerMtx *m;
     Mat4x3 scaleMtx;
 
-    m = &D_main_bss_8013800C[arg0->unk0B8];
+    m = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
     m->m[9] = arg0->frame.v.pos[0];
     m->m[10] = arg0->frame.v.pos[1];
     m->m[11] = arg0->frame.v.pos[2];
@@ -873,11 +871,6 @@ static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *a
     }
 }
 
-struct UnkSlot3E0 {
-    u8 pad[0x3E0];
-};
-
-extern struct UnkSlot3E0 D_main_bss_80138A28[];
 void resetHudInstancesAndUnbindNpcs(void);
 void triggerPlayerVehicleSpecialSlotEffect(void);
 
@@ -1042,7 +1035,7 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
     u8 hit;
     u8 r;
 
-    mtx = &D_main_bss_8013800C[arg0->unk0B8];
+    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
     if (arg0->frame.v.fwd[1] < 0.0f) {
         arg0->frame.v.fwd[1] += arg1 * 0.5f;
     } else {
@@ -1141,7 +1134,7 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
     f32 ground[10];
 
     arg0->unk184 -= arg1;
-    mtx = &D_main_bss_8013800C[arg0->unk0B8];
+    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
     if (arg0->unk184 <= 0.0f) {
         flags = arg0->unk180.flags | 0x100;
         arg0->unk180.flags = flags;
@@ -1415,7 +1408,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
                 break;
         }
     }
-    mtx = &D_main_bss_8013800C[arg0->unk0B8];
+    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
     if (D_mission_overlay_801096B0 > 0.0f) {
         D_mission_overlay_801096B0 -= dt;
     }

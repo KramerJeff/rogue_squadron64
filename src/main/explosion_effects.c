@@ -26,6 +26,9 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "dat.h"
 #include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
+#include "levels.h"
+#include "main/192E0.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
@@ -66,7 +69,7 @@ struct UnkCameraObject {
     struct UnkCameraView view;
 };
 
-extern struct UnkCameraObject *D_main_bss_80138D1C;
+#define CAM_OBJ ((struct UnkCameraObject *)D_main_bss_80138D1C)
 extern u8 D_main_bss_80138058[];
 
 
@@ -449,7 +452,6 @@ struct UnkBurstVariantTemplate {
     s16 unk7C;
 };
 
-extern s32 gCurrentLevel;
 
 
 u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
@@ -551,7 +553,6 @@ u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
     return idx;
 }
 
-extern u8 D_main_bss_80139870[];
 
 u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkBurstVariantTemplate tmpl;
@@ -611,7 +612,7 @@ u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg
 static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     Vec3f delta;
     Vec3f fwd;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = pos[0] - view->unk24;
     delta[1] = pos[1] - view->unk28;
@@ -745,8 +746,6 @@ struct UnkWaterSprayTemplate3 {
 
 extern u8 D_main_bss_8013A944;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
-void orthonormalizeFrame(Mat4x3);
-void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
                                                 void *color) {
@@ -812,7 +811,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             s->m[3][1] += dt * 5.0f;
             vec3NormalizeInto(s->m[1], s->m[3]);
             angle = constMinusSinfApprox(vec3Dot(v, s->m[1])) * 57.29578f;
-            view = &D_main_bss_80138D1C->view;
+            view = &CAM_OBJ->view;
             v[0] = s->m[0][0] - view->unk24;
             v[1] = s->m[0][1] - view->unk28;
             v[2] = s->m[0][2] - view->unk2C;
@@ -872,7 +871,7 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
     Vec3f pos;
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
     f32 dist;
     s32 count;
     s32 i;
@@ -910,8 +909,6 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
 
 extern f32 D_main_bss_80130BA4;
 extern f32 D_main_bss_80136FA8;
-extern u8 D_main_bss_801398C0[];
-extern u8 D_main_bss_80139920[];
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
 static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate) {
@@ -937,7 +934,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
     s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
 
     if (v == 0) {
-        spawnMinimalRandomNpc(arg0, 0.5f, D_main_bss_80139920);
+        spawnMinimalRandomNpc(arg0, 0.5f, (u8 *)D_main_bss_80139920);
         if (arg2 == getPlayerField2(0)) {
             if (D_main_bss_8013A8B0 + 0.1f < D_main_bss_80130BA4) {
                 D_main_bss_8013A8B0 = D_main_bss_80130BA4;
@@ -965,7 +962,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
         pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
         if (gCurrentLevel != 13) {
             spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
-            spawnMinimalRandomNpc(pos, 0.5f, D_main_bss_801398C0);
+            spawnMinimalRandomNpc(pos, 0.5f, (u8 *)D_main_bss_801398C0);
             spawnWaterSprayInline(pos, 1, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
         } else if (arg2 == getPlayerField2(0)) {
             triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
@@ -987,8 +984,6 @@ struct UnkLimbObject {
     Mat4x3 unk28;
 };
 
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1190,8 +1185,6 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
     return 1;
 }
 
-void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
-void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3, s32 arg4, u8 arg5) {
     Mat4x3 frame;
@@ -1201,7 +1194,7 @@ void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3
     Vec3f side;
     f32 len;
 
-    extractOrthonormalFrameFromStruct(frame, (f32 (*)[3])&D_main_bss_80138D1C->view);
+    extractOrthonormalFrameFromStruct(frame, (f32 (*)[3])&CAM_OBJ->view);
     if (arg5 == 0) {
         if (arg3 == 0) {
             quatFromAxisAngle(q0, frame[2], arg4);
@@ -1403,7 +1396,7 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
                     s->color.a = (1.0f - s->unk60) * (1.0f / s->unk64) * 255.0f;
                 }
                 if (s->unk50 > 0.0f) {
-                    view = &D_main_bss_80138D1C->view;
+                    view = &CAM_OBJ->view;
                     d[0] = view->unk24 - s->pos[0];
                     d[1] = view->unk28 - s->pos[1];
                     d[2] = view->unk2C - s->pos[2];
@@ -1507,8 +1500,6 @@ void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 a
     transformVec3ByMat34(mtx, c, arg1);
 }
 
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 
 void computeWalkerLimbStrideTargets(u16 arg0, Vec3f arg1, Vec3f arg2, Vec3f arg3, f32 arg4) {
     Vec3f stride;
@@ -1601,7 +1592,7 @@ extern struct UnkColor4 D_main_8003D224;
 
 static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = arg0[0] - view->unk24;
     delta[1] = arg0[1] - view->unk28;
@@ -1633,7 +1624,7 @@ void npcPowerGeneratorHandleDestruction(void) {
     u8 more;
 
     if (gCurrentLevel == 13 && D_main_bss_80130BA4 > D_main_bss_8013A8B4) {
-        view = &D_main_bss_80138D1C->view;
+        view = &CAM_OBJ->view;
         cam[0] = view->unk24;
         cam[1] = view->unk28;
         cam[2] = view->unk2C;
@@ -1704,7 +1695,7 @@ void npcPowerGeneratorHandleDestruction(void) {
             spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, (s32)&color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
             distanceAndDopplerNpcHelper(ep, 0.2f, 0.4f);
-            spawnMinimalRandomNpc(ep, 2.5f, D_main_bss_801398C0);
+            spawnMinimalRandomNpc(ep, 2.5f, (u8 *)D_main_bss_801398C0);
             if (rand() & 3) {
                 composeRandomRotationMatrix(fwd, dir, 0.6f, 40, 0, 0);
                 ep[0] += fwd[0];
@@ -1952,7 +1943,7 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
         D_main_bss_8013A8B8 = D_main_bss_80130BA4 + 0.13333334f;
         if (arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
             if (isTerrainCellBlockedAtWorldXz(((f32 *)arg1)[0], ((f32 *)arg1)[2], D_main_bss_80138058) == 0) {
-                tmpl.unk08 = tmpl.unk0C = D_main_bss_80139920;
+                tmpl.unk08 = tmpl.unk0C = (u8 *)D_main_bss_80139920;
             } else {
                 tmpl.unk08 = D_main_800A0D70;
                 tmpl.unk0C = NULL;
@@ -1971,7 +1962,7 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
         }
         if (gCurrentLevel == 13) {
             color0 = D_main_8003D2D4;
-            view = &D_main_bss_80138D1C->view;
+            view = &CAM_OBJ->view;
             color1 = D_main_8003D224;
             delta[0] = ((f32 *)arg1)[0] - view->unk24;
             delta[1] = ((f32 *)arg1)[1] - view->unk28;
@@ -2030,7 +2021,7 @@ void spawnRandomParticleWithParent(s32 arg0, u16 arg1, f32 arg2, u8 arg3) {
 
 f32 distanceFromCameraToPoint(Vec3f arg0) {
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = arg0[0] - view->unk24;
     delta[1] = arg0[1] - view->unk28;

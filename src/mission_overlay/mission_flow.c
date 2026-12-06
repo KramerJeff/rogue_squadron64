@@ -25,6 +25,7 @@
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
+#include "main/matrix_frame_math.h"
 #include "main/display_list_builder.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -52,6 +53,7 @@ struct D_main_bss_80138268_view {
     void *unk74;
     u8 pad78[0x5D0 - 0x78];
 };
+#define VIEW_80138268 ((struct D_main_bss_80138268_view *)D_main_bss_80138268)
 
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
@@ -65,8 +67,6 @@ extern u8 D_main_bss_80138924;
 extern u8 D_main_bss_80138925;
 extern u8 D_main_bss_80138927;
 extern s32 D_main_bss_80138D10;
-extern u8 D_main_bss_8013800C[][0x2A0];
-extern struct D_main_bss_80138268_view D_main_bss_80138268[];
 extern f32 D_mission_overlay_8010C9E4;
 extern s32 D_mission_overlay_8010C9E8;
 extern s32 gObjectiveCounts[0x80];
@@ -164,10 +164,10 @@ void func_mission_overlay_800FA250(void) {
     for (i = 0; i < 1; i++) {
         struct SceneViewSlot *c = &D_main_bss_80138D18[i];
         if (c->active != 0) {
-            D_main_bss_80138268[i].unk0 &= ~1;
-            D_main_bss_80138268[i].unk74 = D_main_bss_8013800C[i];
-            initTransformNodeFromVectors(&D_main_bss_80138268[i], D_8009EC44, D_8009EC44);
-            D_main_bss_80138268[i].unk2 = 2;
+            VIEW_80138268[i].unk0 &= ~1;
+            VIEW_80138268[i].unk74 = &D_main_bss_8013800C[i];
+            initTransformNodeFromVectors(&VIEW_80138268[i], D_8009EC44, D_8009EC44);
+            VIEW_80138268[i].unk2 = 2;
         }
     }
     loadWeaponsHobObjects();
@@ -195,7 +195,7 @@ void func_mission_overlay_800FA250(void) {
     missionStats.friendlies_saved = 0;
     missionStats.bonus_collected = 0;
     broadcastSceneShutdownAndCleanup();
-    getLevelDatItemByName((s32) "player_StartPosition");
+    getLevelDatItemByName("player_StartPosition");
     initializeObjectiveTracking();
     initWaterSprayEffectAndSfx();
     if (gCurrentLevel != 10) {
@@ -222,8 +222,6 @@ struct MissionTickEntry {
 extern s32 D_main_bss_80138260;
 extern struct MissionTickEntry D_mission_overlay_8010B350[];
 struct meshdef1;
-void extractOrthonormalFrameFromStruct(void *, void *);
-void linkHudNodeAndComputeScreenPos(void *);
 s32 pollControllerInputs(void);
 void tickVoiceSubtitleDisplay(f32);
 void updateMultiNodeAudioListeners(void);
@@ -389,7 +387,7 @@ void func_mission_overlay_800FA6A4(void) {
                 if (D_main_bss_80138260 == 1 && D_main_bss_80130BA2 != 0xFFFF) {
                     slotDispatcherIter(D_main_bss_80130BA2, 4, &args);
                 }
-                linkHudNodeAndComputeScreenPos(&cam->cam);
+                linkHudNodeAndComputeScreenPos((struct subtitle_owner *)&cam->cam);
                 node = cam->cam.scene;
                 cam->mesh.next_meshdef0_pointer = node;
                 if (node != NULL) {
@@ -589,7 +587,6 @@ u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void buildGridCellAdjacencyTable(void);
-void releaseFlaggedMeshInstanceMeshes(void *);
 void resetTransientPlayerStateFlags(void);
 
 s32 setupMissionTransitionScreenOverlay(void) {
@@ -621,7 +618,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     D_mission_overlay_8010CA1C |= 0x104;
     D_mission_overlay_8010C9E8 = 3;
     buildGridCellAdjacencyTable();
-    releaseFlaggedMeshInstanceMeshes(0);
+    releaseFlaggedMeshInstanceMeshes(NULL);
     despawnCraftAnimationSlotNpcs(0);
     return 1;
 }
@@ -669,7 +666,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~4;
     D_mission_overlay_8010CA1C &= ~0x100;
     buildGridCellAdjacencyTable();
-    releaseFlaggedMeshInstanceMeshes(0);
+    releaseFlaggedMeshInstanceMeshes(NULL);
     if (gPlayers[0].inner.unk180.word & 0x780000) {
         resetSecondaryWeaponCount();
         D_mission_overlay_8010CA20 = 1;

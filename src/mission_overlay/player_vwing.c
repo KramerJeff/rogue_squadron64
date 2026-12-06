@@ -1,4 +1,10 @@
 #include "common.h"
+#include "main/192E0.h"
+#include "main/math_vec_trig.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
@@ -105,27 +111,11 @@ struct VwingState {
 
 extern VwingVec D_mission_overlay_80109974[];
 extern f32 D_mission_overlay_80109920[3];
-void accumulateVectorInObjectFrame(void *, void *, void *);
-void quatFromAxisAngle(void *, void *, f32);
-void quatFromAxisAngleSafe(void *, void *, f32);
-void rotateVec3ByQuat(void *, void *, void *);
-void vec3Cross(void *, void *, void *);
-f32 vec3Dot(void *, void *);
-f32 normalize_vector(void *);
 f32 constMinusSinfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
-extern struct {
-    f32 v[0x2A0 / 4];
-} D_main_bss_8013800C[];
 extern f32 D_mission_overlay_8010BDD8[4][2];
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-void clearVec4QuadStruct(void *);
-void addVec3At0x24(void *, f32, f32, f32);
-void applyScaleToMat3x4(void *, f32, f32, f32);
-void composeQuatToMat3x4(void *, void *);
-void composeRotationMatrixSlot0(void *, f32);
-void transformVec3ByMat34(void *, void *, void *);
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -230,7 +220,7 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             }
         } else if (VW_BUTTON(st) & VW_CTRL(st).special) {
             VW_BOOST(p) = 12.0f;
-            m = D_main_bss_8013800C[st->slot].v; // loaded before the sp38 stores (load order)
+            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m; // loaded before the sp38 stores (load order)
             sp38.x = 0.0f;
             sp38.y = 0.0f;
             sp38.z = -1.0f;
@@ -239,7 +229,7 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             sp38.y = m[5];
             sp38.z = m[8];
             play3DSoundEvent(0, (struct Unk3DVecCopy *)&sp28, (struct Unk3DVecCopy *)&sp38, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
-            m = D_main_bss_8013800C[st->slot].v;
+            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m;
             sp38.x = 0.0f;
             sp38.y = 0.0f;
             sp38.z = -1.0f;
@@ -446,13 +436,8 @@ lock:
 extern u8 D_mission_overlay_8010996C[];
 
 void playerVwingInit(s32 *, s32, s32);
-void initVec4TripletFromArgs(void *, f32, f32, f32);
-void mat3x4Multiply(void *, void *, void *);
 void updateVwingEngineEffect(struct VwingState *, f32);
 void tickVwingEngineAudio(struct VwingState *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;

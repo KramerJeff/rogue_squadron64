@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/dat_file_loading.h"
@@ -14,6 +17,7 @@
 #include "main/debris_npcs.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_probe_droid.h"
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -86,7 +90,6 @@ void initNpcActorVariant(void *arg0) {
     setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
-extern void vec3Cross(f32 *, f32 *, f32 *);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
 
@@ -153,7 +156,6 @@ void initProbeDroidScatterLaunch(Probe *arg0) {
     arg0->speedScale = r;
 }
 
-extern void orthonormalizeFrame(void *);
 extern void rs_free(void *);
 extern u8 D_main_bss_80138058[];
 
@@ -270,8 +272,6 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 extern void *rs_malloc(u32, u16);
 
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
-extern void spawnByteAnimDebrisDefault(void *);
 struct UnkRenderCtx;
 struct D_main_bss_801394E8_type;
 extern u16 D_main_bss_80139562;

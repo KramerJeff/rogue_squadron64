@@ -11,6 +11,9 @@
 #include "main/random_numbers.h"
 #include "main/texture_loader.h"
 #include "main/bss_80136FD0.h"
+#include "main/192E0.h"
+#include "main/mesh_objects.h"
+#include "main/scene_slots.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -32,8 +35,6 @@ extern u16 D_main_bss_80137AD0[16];
 extern struct Struct3f D_main_bss_80137AF0[16];
 extern struct Struct3f D_main_bss_80137BB0[16];
 
-void rotateVec3ByMat3x3(f32 *, void *, void *);
-void transformVec3ByMat34(f32 *, void *, void *);
 
 void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx, f32 *eye) {
     struct Struct3f v;
@@ -73,7 +74,7 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
                 v.x = src[0];
                 v.y = src[1];
                 v.z = src[2];
-                rotateVec3ByMat3x3(mtx, &v, out);
+                rotateVec3ByMat3x3((f32 (*)[3])mtx, (f32 *)&v, (f32 *)out);
                 normalize_vector((f32 *)out);
             }
             idx = *positionIdx++;
@@ -84,7 +85,7 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
                 v.x = src[0] * 0.00390625f;
                 v.y = src[1] * 0.00390625f;
                 v.z = src[2] * 0.00390625f;
-                transformVec3ByMat34(mtx, &v, out);
+                transformVec3ByMat34((f32 (*)[3])mtx, (f32 *)&v, (f32 *)out);
                 out->x -= eye[0];
                 out->y -= eye[1];
                 out->z -= eye[2];
@@ -124,8 +125,6 @@ extern u8 D_main_bss_80130B3A;
 void dispatchOverlaySetupByParentAssetName(s32, struct AnimTexState *, u16);
 void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
 
-void *findModelChildNodeByName(void *, char *);
-void setMaterialFlagByIdInMeshTree(void *, u16, u16);
 extern u16 D_main_bss_80137C70;
 
 void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self, u16 unused) {
@@ -178,18 +177,18 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
         return;
     }
     self->unk04 = (f32 *)model;
-    n = findModelChildNodeByName((void *)model, "wnd_a");
+    n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"wnd_a");
     self->unk08 = n;
     if (n != NULL) {
         (*n)->flags &= ~8;
-        setMaterialFlagByIdInMeshTree(*self->unk08, 0xFFFF, D_main_bss_80137C70);
+        setMaterialFlagByIdInMeshTree((void *)*self->unk08, 0xFFFF, D_main_bss_80137C70);
     }
     self->unk0C = NULL;
     self->unk10 = NULL;
     for (i = 0; i < 2; i++) {
         self->unk1C[i] = rs_malloc(0x80, 0);
         sprintf(buf, "eng_%c", i + 'a');
-        n = findModelChildNodeByName((void *)model, buf);
+        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)buf);
         self->unk14[i] = n;
         /* the flag is cleared in each arm; one store after the if gives the loop counter and the
            unk24 walker swapped saved registers (score 7) */
@@ -231,12 +230,12 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
         self->unk30 = 4.5f;
         break;
     case 8:
-        n = findModelChildNodeByName((void *)model, "crm_a");
+        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_a");
         self->unk0C = n;
         if (n != NULL) {
             (*n)->flags &= ~8;
         }
-        n = findModelChildNodeByName((void *)model, "crm_b");
+        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_b");
         self->unk10 = n;
         if (n != NULL) {
             (*n)->flags &= ~8;
@@ -316,7 +315,6 @@ void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 spe
 }
 
 extern char D_main_8009EBD0[];
-extern u8 *D_main_bss_80138D1C;
 extern u16 D_main_bss_80139594;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -353,9 +351,9 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
             vel = getNpcContextField8(*data);
             len = sqrtfAsm(*(f32 *)(vel + 0x24) * *(f32 *)(vel + 0x24) + *(f32 *)(vel + 0x28) * *(f32 *)(vel + 0x28) +
                            *(f32 *)(vel + 0x2C) * *(f32 *)(vel + 0x2C));
-            eye[0] = *(f32 *)(D_main_bss_80138D1C + 0x4C);
-            eye[1] = *(f32 *)(D_main_bss_80138D1C + 0x50);
-            eye[2] = *(f32 *)(D_main_bss_80138D1C + 0x54);
+            eye[0] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x4C);
+            eye[1] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x50);
+            eye[2] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x54);
             updateAnimatedTextureStreaming((struct AnimTexState *)data, eye, len);
         }
         return 1;

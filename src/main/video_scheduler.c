@@ -275,7 +275,6 @@ extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
 extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
 #define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
 extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
-extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
 extern OSMesg D_main_bss_80128D28;
 u8 getViModeType(void);
 void rs_memset(u8 *, u8, u32);
@@ -319,7 +318,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
         osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
                        VI_RETRACE_STACK_TOP, 0x75);
         osStartThread(&D_main_bss_8011CD28);
-        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, D_main_bss_8011D498,
+        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, (u8 *)D_main_bss_8011D498,
                        0x7A);
         osStartThread(&D_main_bss_8011DA98);
         osCreateThread(&D_main_bss_8011CED8, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,

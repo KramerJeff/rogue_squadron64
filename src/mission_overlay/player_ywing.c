@@ -1,4 +1,8 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 #include "PR/ultratypes.h"
 #include "controller_settings.h"
@@ -92,9 +96,6 @@ void playerYwingInit(YwingState *arg0, s32 arg1, s32 arg2) {
     arg0->obj = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "tpgn_trn", (s32 *)&arg0->node);
 }
 
-extern struct {
-    f32 v[0x2A0 / 4];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -149,7 +150,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", D_mission_overla
 
 extern f32 D_mission_overlay_80109908[3];
 extern f32 D_mission_overlay_801098FC[3];
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 static inline void poseYwingNode(u8 *obj, struct meshdef0 *node, f32 angle0, f32 angle1) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
@@ -314,9 +314,6 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
 extern u8 D_mission_overlay_801098DC[];
 
 void spawnTexturedExplosionBurst(YwingState *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     YwingState *state = (YwingState *)self->unk04;

@@ -2,6 +2,8 @@
 #include "PR/ultratypes.h"
 #include "main/dat_npc_setup.h"
 #include "main/bss_80136FD0.h"
+#include "main/dat_file_loading.h"
+#include "mission_overlay/radar_display.h"
 
 typedef struct {
     u16 unk0;
@@ -101,9 +103,7 @@ typedef struct DatItem {
     u32 flags;
 } DatItem;
 
-extern DatItem *getLevelDatItemByName(u8 *);
 extern u16 *getPlayerRecordTargetBuffer(s32);
-extern void registerObjectAndResolveDatItem(u8 *);
 extern void resetCraftSelectionCounter(void);
 extern s32 D_main_bss_80137CE4;
 

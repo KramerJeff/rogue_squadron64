@@ -104,7 +104,6 @@ extern u8 bridgeMenuDesiredLevel;
 extern u8 D_menu_overlay_800CDABF;
 extern f32 D_menu_overlay_800CDB0C;
 extern void *D_menu_overlay_800CDFB0;
-void setVoiceLineLoopFlag(void *);
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -441,7 +440,6 @@ extern f32 D_menu_overlay_800CDB00;
 extern f32 D_menu_overlay_800CDB08;
 extern f32 bridgeDisplayFlickerTimer;
 extern f32 bridgeRotationAngle;
-void releaseSceneObjectMeshTree(void *);
 f32 sinf(f32);
 
 void handleCraftSelectInput(void) {
@@ -515,8 +513,8 @@ void handleCraftSelectInput(void) {
                     D_menu_overlay_800CDB20[2].next = NULL;
                     applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
                     applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
-                    releaseSceneObjectMeshTree(gBridgeScenes[2].mesh);
-                    releaseSceneObjectMeshTree(gBridgeScenes[3].mesh);
+                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
                     requestViFeatureChange(1);
                     D_menu_overlay_800CDAB8 = 0;
                 }
@@ -1284,8 +1282,6 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
-void setVoiceLineLoopFlag(void *);
-void releaseSceneObjectMeshTree(void *);
 s32 beginSceneRenderFrame(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
@@ -1296,8 +1292,8 @@ void playExitSoundAndToggleScreenMeshes(void) {
     }
     applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
     applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
-    releaseSceneObjectMeshTree(gBridgeScenes[2].mesh);
-    releaseSceneObjectMeshTree(gBridgeScenes[3].mesh);
+    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
     beginSceneRenderFrame(1);
     updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
 }

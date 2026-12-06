@@ -1,4 +1,7 @@
 #include "common.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
@@ -86,9 +89,6 @@ typedef struct {
     f32 f4;
 } T16State;
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -212,9 +212,6 @@ extern u8 D_mission_overlay_80109A40[];
 
 
 void computeT16Transform(T16State *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     s32 *state = (s32 *)self->unk04;

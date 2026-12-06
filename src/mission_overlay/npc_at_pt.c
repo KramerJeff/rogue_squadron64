@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/object_collision.h"
+#include "main/npc_cues_emitters.h"
 #include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "PR/ultratypes.h"
@@ -13,6 +15,8 @@
 #include "main/192E0.h"
 #include "main/dat_file_loading.h"
 #include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
+#include "main/terrain_sampling.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/speech_playback.h"
@@ -430,12 +434,8 @@ struct AtPtCamera {
 
 extern f32 D_mission_overlay_8010C0C0;
 extern f32 D_mission_overlay_8010B160[3];
-extern struct AtPtCamera *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *, f32 *);
-void spawnByteAnimDebrisDefault(f32 *);
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
 
 /* Turns the frame by the aim angles for the line-of-sight test, then restores it. */
 static inline s32 atPtAimHasLos(AtPt *ctx) {
@@ -720,7 +720,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
                     below.z = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
                     /* One matrix pointer for the camera view and the part matrices (s2 in the target). */
-                    m = D_main_bss_80138D1C->view;
+                    m = ((struct AtPtCamera *)D_main_bss_80138D1C)->view;
                     cam.x = m[3][0];
                     cam.y = m[3][1];
                     cam.z = m[3][2];

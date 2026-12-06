@@ -241,6 +241,31 @@ Casts that remain, each needed for the match:
 - `game_settings_save.c` compares `(u32)getUsableRdramSize()`; `menu_screens.c` passes `(u8)` to
   `createAccountProfile`.
 
+**Status 2026-12-06 (low class):** all 85 low function symbols and 27 low globals fixed; the regenerated list has
+0 high, 1 medium, 0 low function symbols and 1 high, 0 low globals. What is left in section 6 is the two kept copies:
+`load_hmt_and_hob` in `hangar_scene.c` and `D_main_bss_80130B58[]` in `attached_sound_emitter.c` (DIFF 9 as a
+scalar). Each symbol has one declaration, in the header of the file that defines it or, for bss, the
+`include/main/bss_<start>.h` covering its address. New headers: `main/rs_heap_blocks.h`, `main/bss_8010D200.h`,
+`mission_overlay/npc_turret.h`, `attached_sound_emitter.h`, `npc_at_at.h`, `npc_probe_droid.h`, `npc_tank_droid.h`,
+`npc_phased_destruction.h`, `unidentified_0E4C70.h`.
+
+- Most prototypes name a struct that stays local to the defining file through a forward declaration
+  (`struct GridCell;`); callers with their own view cast at the call. Types whose fields users need moved into the
+  header (`Emitter3DSpawn`, `FramebufferPartition`).
+- The scene-slot globals are in `main/scene_slots.h`: `D_main_bss_80138D1C` is `struct UnkEffectObject *` (the 16
+  per-file views are gone or reached through one cast), `D_main_bss_8013800C` is `struct ScenePlayerMtxSlot[]`,
+  `D_main_bss_80138A28` is `struct SceneEffectSlot[]`.
+- `D_main_bss_8010FCB0` is `struct game_config *` (fields at `0x44` are `unk2C.unk18`); `D_main_bss_801398C0` and
+  `80139920` are `u8[16][4]`, which keeps `loadExplosionTextures` in its natural form.
+- `gCurrentLevel` is `enum Level` everywhere. A `switch` on it compiles as an unsigned range check (`sltiu`), where
+  the original used `slti`: three switches read `switch ((s32)gCurrentLevel)`.
+- The four NPC update handlers in `dat_npc_setup.c` (`npcProbeDriod`, `npcTankDroidUpdate`,
+  `tickCraftWithPhasedDestruction`, `updateDestructionDebrisNpc`) keep their own parameter types (the `npc_update`
+  signature moves code: DIFF 80, 3, 32) and are cast to `npc_update` at the spawn call, like the wingman handlers.
+- One union tag renamed to avoid a clash: `union DebrisMsg` in `craft_npc_spawning.c` is `union DestructionDebrisMsg`.
+- Call sites that pass a differently typed pointer without a cast still warn (`-W`); they compile the same and are
+  section 7 material.
+
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
 - **Low class:** pointer type, pointer against 32-bit integer, signedness, narrow width, or an empty `()` list. Also
