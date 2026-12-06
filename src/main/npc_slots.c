@@ -689,7 +689,7 @@ u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
 /* Original bug: the target ignores the result of computeNamedAttachPointTransform ($v0 is overwritten at 0x8003FA78).
  * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
  * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). This version
- * keeps that behaviour. See docs/breadth_pass/reports/3F160.md. */
+ * keeps that behaviour. See docs/matching/reports/3F160.md. */
 u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     struct InheritedSpawnMsg msg;
     f32 mtx[12];

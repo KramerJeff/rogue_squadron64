@@ -10,7 +10,7 @@ I don't know why, I'm sure there's some technical reason but its completely lost
 
 ## Specification
 
-Please referece the [Naboo Starfigher HMT file](/docs/hmt_files/naboo_starfighter.hmt) while reading this specification.
+Please referece the [Naboo Starfigher HMT file](/docs/hmt_files/naboo_startfighter.hmt) while reading this specification.
 Its an HMT file that I have partially annotated to (hopefully) make clear how its put together.
 
 ### Header

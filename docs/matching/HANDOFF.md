@@ -1,0 +1,328 @@
+# Orchestrator hand-off: running matching workers
+
+This is for the orchestrating session that hands source files to worker agents, checks what comes back, commits it,
+and does the work outside `src/` that workers may not do. Workers read only [WORKER_BRIEF.md](WORKER_BRIEF.md).
+It merges the breadth and depth pass hand-offs (2026-11-28 to 2026-12-06) and the drain-pass brief. What each pass
+and wave did is in [`docs/HISTORY.md`](../HISTORY.md); what is left to do is in [the roadmap](../ROADMAP.md).
+
+Live numbers come from the tools, never from a document:
+
+```
+python3 tools/match_queue.py                  # every file with functions left, by size bucket and compiler
+python3 tools/match_queue.py src/main/X.c     # one file's functions, smallest first
+python3 tools/depth_queue.py                  # summary, drafts by score, undrafted 201-800 by size
+python3 tools/depth_queue.py --by-file        # per file: its drafts and its undrafted functions
+python3 tools/depth_queue.py --drafts         # drafts only, lowest score first, with each draft's note
+```
+
+In `match_queue.py`, "unknown" in the compiler column means no function in the file is in C yet, so the worker has
+to establish the compiler first; "pinned" means the `Makefile` sets gcc 2.7.2 (and sometimes `-O3` or
+`-ffast-math`) for the file.
+
+## Safety rules
+
+- One writer per file, always. Never put two workers on one file, not even one breadth-style and one on its big
+  functions. For a file with more work than one worker can do, run successive workers, never parallel ones.
+- Never run `make`, `splat`, `check_func.py --snapshot`, `try_enable_drafts.py` or the permuter batch while a worker
+  is editing. A half-edited file would be built into the ROM, or worse, snapshotted as the reference that every
+  later check compares against.
+- Workers edit only their own `.c` file and their report. Headers, `Makefile`, `roguesquadron.yaml`,
+  `provisional.ld`, symbol files, `reloc_addrs.txt` and tools are the orchestrator's, changed only when no worker is
+  running ("drained").
+- Environment, setup and the build commands are in `CLAUDE.md`. Re-splitting rewrites `roguesquadron.ld` and
+  `undefined_syms_auto.txt`; restore them straight after with `git checkout -- roguesquadron.ld
+  undefined_syms_auto.txt`. `asm/` is generated: anyone pulling a yaml, symbol or reloc change must re-split before
+  building.
+- Push only when the owner asks; ask before each push unless they have said otherwise in the current session.
+
+## Order of work
+
+Ordered by cost per match, cheapest first. Stages 1 and 2 cost no agent tokens and always come first.
+
+1. **Free wins.** Do any pending orchestrator fixes (below), then `python3 tools/try_enable_drafts.py --all`. It
+   only keeps a draft when the whole file still gives `OBJECT MATCH`. Run it again after every header or symbol fix.
+2. **Permuter batch over the drafts** (see "The permuter batch"). The machine must be idle.
+3. **Workers, one per file** (see "Running workers"). Assign per file: its remaining drafts (lowest score first)
+   plus its undrafted functions (smallest first); `depth_queue.py --by-file` prints exactly that list. Do not start
+   work on large functions in a file whose small functions are still undone: the small ones are cheaper and teach
+   the struct layouts the big ones need.
+4. **Second, seeded permuter pass** over whatever drafts remain. Workers reshape drafts and lower scores, and a
+   draft that is one register pair away is where the permuter does best.
+5. **Giants** (over 800 instructions), one worker per function (see "Giants").
+
+Then the gate (below), after every wave.
+
+## Running workers
+
+Start each worker with the prompt template below. Keep the list to what one worker can do: about six drafts, or
+three or four undrafted mid-sized functions, or a mix; for a file of only small functions, the whole file. Small
+files can go a few to one worker.
+
+```
+You are a worker on a matching decompilation of Star Wars: Rogue Squadron (N64, USA 1.0): turning
+INCLUDE_ASM(...) functions into C that compiles to byte-identical machine code.
+
+FIRST read docs/matching/WORKER_BRIEF.md in the repo at C:\Users\jeffk\projects\rogue_squadron64 and follow it
+exactly.
+
+YOUR FILE (edit nothing else): src/<segment>/<file>.c
+Compiler: <"the Makefile default (gcc 2.8.1 -O2)" | "pinned in the Makefile to gcc 2.7.2 -O2/-O3" |
+  "COMPILER UNKNOWN: no function is in C yet; see 'Choosing the compiler' in the brief">
+YOUR FUNCTIONS, in this order (or: "every function in the file, smallest first"):
+1. <name> - draft, score N - <the draft's note>
+2. <name> - no draft, 312 instructions
+Already through two permuter passes (do not permute again unless you restructure them): <names or "none">
+Permuter: <allowed within the brief's limits | not allowed this wave>
+Earlier report to read first: docs/matching/reports/<file>.md
+Scratch directory: ~/rs64_work/<unique dir>/
+You have a full budget. If you are interrupted and resumed, carry on; do not treat it as running out of time.
+
+Finish with the final message in the exact format the brief gives.
+```
+
+- Give every worker a unique scratch directory: workers sharing one folder have overwritten each other's scripts.
+- Depth workers may run the permuter themselves (one run, two threads each). On this machine (12 cores, 7 GB in WSL)
+  that means at most four such workers at a time.
+- Notes that still apply to particular files: `src/main/display_list_builder.c` is built at `-O3`, so earlier
+  functions are inlined into later ones; in `src/main/video_scheduler.c` drafts may want the arbiter globals merged
+  into one struct symbol each (see its report).
+
+### Giants
+
+Waves of four Opus workers, one function each, were the best-yielding work of the project (50 of 51 giants matched,
+2026-11-30 to 2026-12-06). What workers learned is in the brief's "Giants" section and the topic sections after it;
+**add each wave's new lessons there** (worker-side) or here (orchestrator-side), not only in the per-file reports or
+`HISTORY.md`.
+
+**Picking targets.** List what is left with a scratch script over `src/**/*.c` that sizes each `INCLUDE_ASM` from
+its `.s`. Prefer, in order:
+
+1. Giants whose file is otherwise all C or nearly so. The file's structs and helpers make the giant readable.
+2. Giants with C in the `build-check` fork (clone and port rules in the brief, "Leads from the build-check fork";
+   the original port pass is logged in `HISTORY.md`, "Port pass from the build-check fork (2026-11-28)"). A scratch
+   script that finds each name's definition there and counts the `__asm__` lines in its body sorts the leads
+   quickly. A search by name misses renamed functions (`spawnCutsceneDebrisField` is `dfImpl` there), so never tell
+   a worker the fork has no C; say "not found by name".
+3. NPC handlers (`npc*Update`, `*NpcHandler`, the handlers registered in `main/dat_npc_setup.c`). Matched siblings
+   make them the cheapest.
+
+Never two workers in one file. Leave drafts that the report says were exhausted out of the assignment.
+
+**Prompt additions** to the template:
+- Name the giant first and the file's smaller functions after it, "only if time allows".
+- Point the worker at the brief's "Giants" section and the reports of two matched siblings.
+- Give the fork path and the port quality bar. Call out any barrier or register-asm variable seen in the fork's body.
+- Give a unique scratch dir under `~/rs64_work/giant_<name>/`.
+- Remind the worker: Python only in WSL; kill its background loops when it finishes.
+
+**Pacing.** Workers take 4 to 75 minutes. When the owner says to keep going while one worker of the last wave is
+still running, count it as a slot and launch the rest. Hold the next full wave until all of them are back, so the
+re-split and gate get a quiet tree.
+
+## Verifying and committing
+
+A worker's message is a claim, not proof. For each file that comes back:
+
+```
+python3 tools/check_func.py src/main/XXXXX.c | tail -2     # must end with OBJECT MATCH
+git add src/main/XXXXX.c docs/matching/reports/XXXXX.md
+git commit -m "Match N <what they do> functions in main/XXXXX"
+```
+
+- Grep the check output for `^OBJECT`: a file that fails to compile prints no `OBJECT` line, and its last line may
+  be a warning.
+- `grep -n __asm__` the file. Only the `sqrtfAsm` / `sqrtfAsmMovable` / `fabsfAsm` helpers and a trailing rodata
+  padding `.word` block are acceptable. Reject a "match" that works by defining symbols or data in an `__asm__` block
+  to dodge a relocation or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
+- Read the diff of anything that matched after a long struggle. The owner-approved trick classes are in the brief
+  ("Dead code and no-op branches"): a no-op branch, integer address arithmetic and a dead store, each with a comment;
+  dead code that reads like leftover code marked `// TODO(revisit):`; an always-false NULL check guarding a dead
+  store; an identical-arms branch on a real field. Rejected: meaningless tests (`(s32)self == 2`) and unread
+  accumulators. Anything else goes to the owner. An uninitialised read, a missing check or an out-of-table read is
+  accepted only when the target assembly shows the original does the same, with a
+  `// original game bug, kept to match` comment; add it to `docs/code_audit/ISSUES.md` section 4.
+- A draft that got worse (higher score than before, or no longer compiles when switched on) is reverted to the
+  committed version. `git diff` on the file shows it; workers are told never to leave one worse.
+- A worker's background work can outlive its report. Before the gate, check `pgrep -af 'permuter|until'` in WSL and
+  kill leftovers (by PID).
+- The same report may arrive twice (once at hand-back, again when the worker's background job ends). Check
+  `git status` before acting on the second copy.
+- When a worker proposes a struct redeclaration (a global becoming a field of a struct that starts earlier), choose
+  the start that changes the fewest other accesses. In gcc 2.7.2 a field at a nonzero offset is not codegen-neutral:
+  a read-modify-write of it (`s.x ^= 1`) keeps the address in a register, and in_struct changes reloads. Test the
+  rename by a clean build and a ROM byte compare (`cmp -l build/tyler.z64 rogue_squadron.z64`, then `nm -n` on the
+  elf to find the function): check_func reports every renamed relocation as a diff until the refs are re-snapshotted,
+  so it cannot tell a pure rename from a real change. Example: SpSchedFlags at 0x8011A89A, not 0x8011A898
+  (display_list_builder report, "Orchestrator follow-up").
+
+## The gate (drained only)
+
+After every wave, with no worker running:
+
+```
+make -j10 && sha1sum build/tyler.z64        # ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
+python3 tools/check_func.py --snapshot      # only after the hash matched
+bash tools/check_all.sh                     # expect "0 failing"
+python3 tools/audit/audit.py decls --touching <files of the wave> --fail-on-high
+```
+
+Then log the wave in `docs/HISTORY.md` and move its reusable lessons into the brief or this file.
+
+## Orchestrator fixes after a wave
+
+Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
+
+- **Relocation-only drafts.** **Re-split while the draft is still `INCLUDE_ASM`**: splat only writes `.s` files for
+  functions that still have an `INCLUDE_ASM` line, so switching the draft on first leaves the old `.s` (and the old
+  `build/ref`) in place. Append the worker's lines to `reloc_addrs.txt`, re-split with
+  `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then
+  `git checkout -- roguesquadron.ld undefined_syms_auto.txt`. Delete `build/src` and `build/asm` (see the next
+  point), run `make`, check the hash, run `check_func.py --snapshot`, then switch the draft on (delete its
+  `INCLUDE_RODATA` if the worker says so) and check.
+- **Stale objects after a re-split.** splat never deletes stale `asm/nonmatchings/*.s` files for functions already
+  in C, and changing an `INCLUDE_ASM` `.s` does not rebuild the object that includes it. After a reloc re-split,
+  delete `build/src` and `build/asm` before building and snapshotting.
+- **Line format.** `rom:0xB9620 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4` (copy existing lines). The `rom:` value
+  is the ROM offset printed first in each asm line comment `/* ROM VRAM INSN */`. If a site is a bare offset with no
+  `%lo`, the HI may need a line too. For a symbol merge, generate lines for every hi/lo site in `asm/` with a small
+  scratch script.
+- **A target label at `sym+N`** (`D_main_bss_801375EC`) is folded by `addend:+0xN` reloc lines, not by a symbol size.
+- **A stray `D_*` label inside a function**, made by words elsewhere that read as a `lui`/`addiu` pair, goes away with
+  `D_<seg>_<addr> = 0x<addr>; // ignore:true segment:<seg>` in `symbol_files/ignored_symbols.txt`. Scope it to the
+  segment, because the three overlays share vram. Check the `.s` afterwards: only the address comment should be
+  left.
+- **A new symbol inside a bss block.** splat only emits a `dlabel` for a bss address that something references
+  directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
+  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
+  addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C, or define the name
+  in `provisional.ld` (as `preNmiThreadStack` is). Giving the enclosing symbol a smaller size in the symbol file does
+  not make splat split there either (tried for `thread3_video_handle`, wave 16).
+- **A function split by an `alabel`.** When the target `.s` has an `alabel func_...` inside a function (spimdisasm
+  guessed a second entry), `build/ref` keeps that split and `check_func.py` reports `MISSING` for a correct draft.
+  Enable it by hand, build, check the hash, then re-snapshot; the file then prints `OBJECT MATCH`
+  (`initObjectAnimAndDetail`, wave 16).
+- **Switching drafts on.** Switching a standard draft on means deleting its `INCLUDE_ASM` line, the blank line,
+  `#if 0`, the comment and the matching `#endif`. A ten-line Python script that does this (and asserts the shape)
+  avoids hand edits on files of several thousand lines. `try_enable_drafts.py <file.c>` does it for every draft that
+  now matches.
+- **Prototype requests.** Try them, then check every file that includes the header (`bash tools/check_all.sh`).
+  When the definition and a caller need different parameter types (`checkAndReturnByteFlagAsU8`,
+  `findNpcInScaledBoxRegionExcludingPair`), leave no header prototype and keep commented local declarations. When
+  moving a prototype into a header, find **every** local declaration form
+  (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter lists) and add the
+  header's `#include` where a caller lacks it. A caller left with no declaration still compiles and matches through
+  an implicit declaration, so `check_func.py` will not catch it. Fixing a header means removing the workarounds
+  (casts, `#define name name_hdr`) in the same commit.
+- **Makefile pin.** For an "unknown" file whose worker reports `needs override`, add
+  `build/src/<seg>/<file>.s: N64CC = $(GCC272SN0001)` (and `OPTFLAGS = -O3` or `CFLAGS += -ffast-math` if reported)
+  next to the existing pins, then a full build. So far every unknown file has turned out to be the default.
+- **Rodata of functions already in C.** splat writes a standalone rodata file only for symbols named in an
+  `INCLUDE_RODATA` line, never for a symbol whose single user is a function that is already C. When rodata was still
+  standalone assembly (until commit `f7f84f2`, fourteen ranges in main), a function using a float literal, a string
+  or a `switch` could not match from C, because the compiler's own copy of the constant landed in a different place
+  from the named `D_main_...` symbol. The fix is to give the range to its C file in the yaml. One range is left:
+  `main/3B4C0` (`strCableCam`, probably the start of effect_objects's rodata).
+- **A header retype.** Change the type, compile every file with `check_func.py`, and fix the lines it names (brief,
+  "Types, addressing and expressions", "Retyping members is cheap").
+
+### A drain pass (template)
+
+When fixes pile up (relocations, symbol merges, header prototypes), one sole-writer agent can apply them while no
+worker runs. Done twice on 2026-11-29 (logged in `HISTORY.md`). The brief for it:
+
+- **Permissions, wider than a worker's:** `include/`, any `src/` file, `reloc_addrs.txt`, `symbol_files/*.txt`.
+  It may run splat, make and `check_func.py --snapshot`, in this order only: splat split, then at once
+  `git checkout -- roguesquadron.ld undefined_syms_auto.txt` (Windows side; the only state-changing git command it
+  may run), delete `build/src` and `build/asm`, then `make -j10 && sha1sum build/tyler.z64`, and snapshot ONLY after
+  the hash printed `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`. Never commit; never edit the Makefile, yaml, linker
+  scripts, `tools/` or `ISSUES.md`. `< /dev/null` on every wsl call; scripts under `~/rs64_work/drain/`.
+- **Method:** batch the work. After each batch `bash tools/check_all.sh` must say `0 failing`. For reloc and symbol
+  batches: re-split, restore the two files, make, hash, snapshot if the hash matches, then `check_all.sh`. If a
+  change breaks a file and cannot be fixed legitimately, revert that change by hand.
+- **The list,** one item per fix, each with exact data: symbol merges (`X is Y + 0x14`, plus the C sites that still
+  use the old names and the goal, e.g. "no `__asm__` alias left; `grep -rn 80139574 src include` ends empty or only
+  in comments"); reloc lines for named drafts with their ROM offsets, then `try_enable_drafts.py` on those files;
+  header fixes (one prototype in the owning header, local copies and `#define X X_hdr` workarounds deleted); items to
+  check and leave if right (`rand` stayed `u16`: it returns `(seed >> 6) & 0x7FFF`).
+- **Final report:** per item DONE / SKIPPED (why) / FAILED (what broke); the final hash line; the last line of
+  `check_all.sh`; every file changed; every draft that `try_enable_drafts` switched on.
+
+## Header declarations that are wrong
+
+Checked against the tree on 2026-12-06. The full, generated list of declarations that disagree with their
+definitions is `docs/code_audit/declaration_mismatches.md` (regenerate with `python3 tools/audit/audit.py decls
+--markdown docs/code_audit/declaration_mismatches.md`); `docs/code_audit/ISSUES.md` section 6 and item C20 track
+them. These are worked around in the C with `#define name name_hdr` around the `#include`, or with casts:
+
+| Declaration | Where worked around | What differs |
+|---|---|---|
+| `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (`include/main/npc_slots.h`, return `u16`) | `cinematic_overlay/cutscene_player.c` | `spawnCutsceneDebrisField`'s target masks the index at every use, not after the call: it saw an `s32` return |
+| `findCharEntryAltValueByKey(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
+| `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
+| `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
+| `func_mission_overlay_800EFDE0(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
+| `printLevelSelectWeaponText(u8)`, `setupPlayerCraftDisplayAnim(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
+| `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
+
+The other entries of the 2026-11-28 list (`findMatchingTextureRecursive`, the `MAIN_1D000_H` guard,
+`normalize_vector`, `resolvePlayerAnimChannelKeyValue`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
+`dispatchAudioCommand`, `initActorMotionParams`, `mat34CrossRowsAndCopyPos`, `initPlayerSlotAnimationChannelFull`,
+`extractTextBeforeFmtChar`) are fixed in the headers.
+
+## The permuter batch
+
+The machine must be idle: no workers, because a batch uses all twelve cores.
+
+```
+python3 tools/permute_drafts.py --list                              # what it will run
+python3 tools/permute_drafts.py --time 600 --parallel 6 -j 2        # about 3 hours for 100 drafts
+python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <names that improved>
+```
+
+- It writes nothing into the repo. The last lines of its output list `ZERO` / `better` / `same` per function with
+  base and best score; candidates are in `~/permuter_runs/<func>/`. Use `--skip` for drafts already through two
+  passes unless the draft has changed since (`despawnCutsceneNpcSlot` has; it never moved).
+- For each `ZERO`: `python3 tools/permuter_best.py <func>`, carry the change into the draft by hand, switch the draft
+  on, `check_func.py`, commit. Minimise the change first: in `initCutsceneAudioChannels` the permuter's second-pass
+  edit only matched after an edit from its first pass was taken out again. With `--seed`, the candidate's `diff.txt`
+  is relative to the earlier candidate, not to the draft in the repo.
+- After a `--seed` pass, compare the final candidate's function with the repo draft, not only `diff.txt`: the match
+  can need an edit from each pass (`hangarVehicleDisplayNpcHandler`: 2 and 14 with one edit, 0 with both). The same
+  comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
+- A score-0 candidate that `check_func.py` still scores above 0 may only be missing rodata. Read the `PROBLEM:`
+  lines: an `extern` constant whose word belongs to the function's own rodata has to become a literal
+  (`findModelAnimKeyframeByPhase`: permuter 0, check 2, match with `4096.0f`).
+- A result that stops at one register pair (permuter score 5 or 10) is worth ten minutes by hand: try the candidate's
+  edits one at a time against the repo draft.
+- Leave drafts whose permuter score improved but did not reach zero as they are in the repo. The candidates stay in
+  `~/permuter_runs/` for a later seeded pass.
+- What to expect: on the pilot's drafts the first pass matched 9; a second, seeded 40-minute pass over the 20 that
+  were left gave 3 more at score 0, 1 finished by hand from a permuter result, and 1 by hand analysis. Later batches
+  (600 s, then seeded 2400 s and 5400 s) left many drafts unmoved; a draft three seeded passes leave short of 0
+  (best 115 to 395 on the permuter's scale) goes to a worker instead.
+- `permute_drafts.py` only recognises the standard draft shape (the `// NON_MATCHING` comment directly after
+  `#if 0`, LF line endings). Hand-made drafts in other shapes are not picked up.
+
+## What is known not to work
+
+The worker-side list is in the brief ("Known dead ends"). For the orchestrator:
+
+- Changing a file's compiler or flags to fix one function. Every file is built with one setting; `--try-compilers`
+  on a single function is only useful for files with no C in them yet.
+- Longer permuter runs on a draft that did not move at all in 40 minutes, or on one with a missing or extra
+  instruction.
+- A symbol size in `symbol_files` to fold a `sym+N` label or to split a bss block: use `addend:` reloc lines.
+
+## Cost and usage limits
+
+- A breadth-style worker (a file of small functions) took 10 to 30 minutes and 200k to 460k tokens as the harness
+  reported it, for about 8 matches and 3 to 4 drafts; files with many functions under 200 instructions did best.
+  Workers on drafts and large functions produce far fewer matches each, with most of the output being lower scores
+  and better notes; giants were the exception (one match per worker in most waves).
+- Twelve workers in parallel used up the 5-hour usage limit in about an hour. When that happens every running worker
+  dies mid-edit, leaving its file in whatever state the last edit left it. A smaller pool (four to six) loses less
+  work to each interruption and costs the same in total.
+- A worker caught by a usage limit shows as running and resumes when usage resets. Leave it, and check `git status`
+  on its file before assuming anything. To resume one, send it a message (do not start a new agent on the same file)
+  and tell it explicitly that it has a full budget: two resumed workers assumed they were out of time and stopped
+  early.

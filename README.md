@@ -31,32 +31,32 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-12-04, after depth waves 16 to 20 and the MusyX wave. Functions in asm are the `INCLUDE_ASM` lines
-in `src/`, without the padding `fake_func_*` stubs. Functions in C are the functions in each file's object, minus those
-still in asm. "Code bytes" is the `.text` of the C files, minus the size of the functions that are still `INCLUDE_ASM`
-(padding excluded from both). To compare with earlier dates, use the asm column: 293 on 2026-11-28, 111 on
-2026-12-01, 47 on 2026-12-03, 4 now.
+Counts as of 2026-12-06, from the built objects. Functions are the `FUNC` symbols in each C file's object, without
+the padding `fake_func_*` stubs; "in asm" are those still `INCLUDE_ASM`. "Code bytes" is the `.text` of the C files
+minus the size of the functions still in assembly. To compare with earlier dates, use the asm column: 293 on
+2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 70 | 68 | 1,139 | 2 | 99.8% | 99.1% |
+| `main` | 70 | 68 | 1,137 | 2 | 99.8% | 99.1% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
 | `mission_overlay` | 69 | 69 | 782 | 0 | **100%** | **100%** |
 | `menu_overlay` | 9 | 9 | 210 | 0 | **100%** | **100%** |
-| `cinematic_overlay` | 1 | 0 | 58 | 2 | 96.7% | 97.7% |
-| **Total** | **157** | **154** | **2,216** | **4** | **99.8%** | **99.5%** |
+| `cinematic_overlay` | 1 | 0 | 57 | 1 | 98.3% | 99.6% |
+| **Total** | **157** | **154** | **2,213** | **3** | **99.9%** | **99.6%** |
 
-`main` has two fewer C files than before: `main/080E0` and `main/94A80` turned out to be hand-written assembly and are
-now built as splat `hasm` segments, together with the first three functions of `main/level_config` (14 functions in all).
+`main` has two fewer C files than before 2026-12-04: `main/080E0` and `main/94A80` turned out to be hand-written
+assembly and are now built as splat `hasm` segments, together with the first three functions of `main/level_config`
+(14 functions in all).
 
-The four functions left in assembly are 1,309 instructions:
+The three functions left in assembly are 1,124 instructions. Each has a draft below its `INCLUDE_ASM` line and has
+been through a dedicated pass and the permuter:
 
 | Function | File | Instructions | Why it is still in assembly |
 |---|---|---:|---|
-| `tickAudioChannel` | `main/musyx_synth` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. The one legal route left, an identical-arms branch in the switch default, waits on an owner decision. |
-| `load_cutscene` | `cinematic_overlay/cutscene_player` | 185 | The `.text` of the old draft matches; it shares rodata strings with a function that was in assembly when it was written. |
-| `mat3x3InverseInto` | `main/math_vec_trig` | 133 | The old draft needs register pins and a barrier; no plain-C version yet. |
-| `despawnCutsceneNpcSlot` | `cinematic_overlay/cutscene_player` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, worked out as a dead end in wave 20. |
+| `tickAudioChannel` | `main/musyx_synth` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. |
+| `mat3x3InverseInto` | `main/math_vec_trig` | 133 | Draft at score 12; no plain-C version without register pins or a barrier. |
+| `despawnCutsceneNpcSlot` | `cinematic_overlay/cutscene_player` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, a dead end since wave 20. |
 
 Not counted above, because they are not game C:
 
@@ -78,18 +78,16 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
 - **Oct - Nov 2026**: the build was made to link and match, the SN compiler toolchain and the `modern-asn64.py`
   assembler shim were set up, and matching began file by file.
 - **26-28 Nov 2026**: a multi-agent **breadth pass** (one worker per file, sweeping the small functions) and the
-  start of a **depth pass** (near-miss drafts, the permuter, mid-sized functions). The procedures and their
-  hand-offs are in [`docs/breadth_pass/`](docs/breadth_pass/HANDOFF.md) and
-  [`docs/depth_pass/`](docs/depth_pass/HANDOFF.md).
+  start of a **depth pass** (near-miss drafts, the permuter, mid-sized functions). Both are run from
+  [`docs/matching/`](docs/matching/HANDOFF.md).
 - **28 Nov 2026**: a **port pass** brought C over from the `build-check` branch of
   [MikeSemicolonD's fork](https://github.com/MikeSemicolonD/rogue_squadron64), keeping only what matches in this build
-  ([`docs/port_pass/`](docs/port_pass/HANDOFF.md)).
+  (logged in [`docs/HISTORY.md`](docs/HISTORY.md)).
 - **29 Nov - 1 Dec 2026**: the roadmap's cleanup phases, then **giants**. Waves of four agent workers, one function
   over 800 instructions each, matched 36 giants, most in 10 to 75 minutes and mostly without the permuter. About half
   started from the fork's C, with its symbol aliases, barriers and register pins replaced by plain C. What decided
-  each match is collected in the "Giants" sections of [the depth worker brief](docs/depth_pass/WORKER_BRIEF.md) and
-  [the depth hand-off](docs/depth_pass/HANDOFF.md); each wave is logged in
-  [`docs/BRANCH_SUMMARY.md`](docs/BRANCH_SUMMARY.md).
+  each match is collected in the "Giants" sections of [the worker brief](docs/matching/WORKER_BRIEF.md) and
+  [the hand-off](docs/matching/HANDOFF.md); each wave is logged in [`docs/HISTORY.md`](docs/HISTORY.md).
 - **1-3 Dec 2026**: a **relocation drain** (`reloc_addrs.txt` lines for drafts whose code was already identical),
   permuter batches over every draft, and depth waves 13 to 15. Together they matched 64 functions, 8 of them giants,
   taking the asm count from 111 to 47 and the giants from 15 to 7. Two lessons carried the waves: read the
@@ -102,7 +100,14 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   (`sqrtfAsmMovable`), an identical-arms branch on a real field, an always-false NULL check, and renaming
   `u64DivU64` to libgcc's `__udivdi3`. The audio code is Factor 5's MusyX, and the decompiled GameCube MusyX
   ([AxioDL/musyx](https://github.com/AxioDL/musyx)) gave `allocateSynthVoice` its original shape without any trick
-  ([`docs/depth_pass/MUSYX_PLAN.md`](docs/depth_pass/MUSYX_PLAN.md)).
+  (its plan and results are in [`docs/HISTORY.md`](docs/HISTORY.md)).
+- **6 Dec 2026**: the **last-four pass** matched `load_cutscene` and left three drafts; the C files that were named
+  by ROM offset got descriptive names (the mapping is in [`docs/HISTORY.md`](docs/HISTORY.md)); and the **second
+  code audit** ran: audit scripts in `tools/audit/`, a host sanitizer run on the ROM's own data, the message-struct
+  sweep, an inventory of every matching trick (all `__asm__` aliases removed; two tricks kept with the owner's
+  `TODO(revisit)`), one declaration per original object for the split structs, and every open "needs investigation"
+  item settled against the shipped data. The findings are in
+  [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md). The owner booted the ROM in an emulator.
 
 ---
 
@@ -222,7 +227,7 @@ that the overlay loader needs.
 
 | Path | What it holds |
 |---|---|
-| `src/<segment>/<name>.c` | Game source, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. Until 2026-12-06 most files were named by ROM offset; [`docs/RENAME_PLAN.md`](docs/RENAME_PLAN.md) maps every new name to its offset. |
+| `src/<segment>/<name>.c` | Game source, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. Until 2026-12-06 most files were named by ROM offset; the "File renames" section of [`docs/HISTORY.md`](docs/HISTORY.md) maps every new name to its offset. |
 | `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
 | `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). `common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`, so include `PR/ultratypes.h` and others yourself. |
 | `roguesquadron.yaml` | The splat config: every segment and subsegment boundary in the ROM. |
@@ -331,7 +336,7 @@ The tools run in Linux or WSL, and each takes the C file path first:
 
 The loop:
 
-1. Pick a file (`match_queue.py`). Read `docs/breadth_pass/reports/<file>.md` if there is one: it lists what was
+1. Pick a file (`match_queue.py`). Read `docs/matching/reports/<file>.md` if there is one: it lists what was
    tried, the local structs, and what is blocked outside the file.
 2. Replace a function's `INCLUDE_ASM` line with C in the same place. `m2c_func.py` gives a starting point.
 3. Run `check_func.py <file.c> <func>` and iterate until it prints `MATCH`.
@@ -359,8 +364,8 @@ Rules:
 - **Wrong symbols or relocations** (an unpaired `%lo`, a symbol that should be `gPlayers + 4`) are fixed in
   `symbol_files/` or `reloc_addrs.txt` followed by a fresh split. Never edit `asm/` by hand.
 - **Wrong shared header declarations**: fix the header and re-check every file that includes it with
-  `check_all.sh`. Known ones are listed in `docs/breadth_pass/HANDOFF.md` under "Header declarations that are
-  wrong".
+  `check_all.sh`. Known ones are listed in [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md) section 6 and in
+  [`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md).
 - **Original-game bugs are reproduced, with a comment** (owner decision, 2026-12-01). When the target assembly shows
   that the original reads an unset value, skips a check or reads past a table, write C that does the same and say so:
   `// original game bug, kept to match: <what>`. This covers only behaviour you can point to in the target assembly.
@@ -372,9 +377,9 @@ Rules:
   check.
 
 Matching tips for these compilers (register allocation, scheduling, inlining, `do { } while (0)`, gcc 2.7.2's
-aliasing rules, rodata padding) are in [`docs/breadth_pass/WORKER_BRIEF.md`](docs/breadth_pass/WORKER_BRIEF.md) and
-[`docs/depth_pass/WORKER_BRIEF.md`](docs/depth_pass/WORKER_BRIEF.md). The depth hand-off also lists what is known
-not to work, so nobody pays for it twice.
+aliasing rules, rodata padding) are in [`docs/matching/WORKER_BRIEF.md`](docs/matching/WORKER_BRIEF.md). The hand-off
+([`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md)) also lists what is known not to work, so nobody pays for
+it twice.
 
 ### Commits
 
@@ -390,8 +395,8 @@ Match 9 NPC query and cue dispatch functions in main/npc_cues_emitters
 ## Coordinating work
 
 - Large matching passes are run by an orchestrating session that hands one file to each worker agent. The procedure,
-  prompt templates, queue and costs are in [`docs/breadth_pass/HANDOFF.md`](docs/breadth_pass/HANDOFF.md) and
-  [`docs/depth_pass/HANDOFF.md`](docs/depth_pass/HANDOFF.md).
+  prompt templates and costs are in [`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md). What is left to do is in
+  [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - While anyone is editing source in the same checkout, do not run `make`, `splat`, `check_func.py --snapshot`,
   `try_enable_drafts.py` or the permuter batch. A half-edited file would be built into the ROM, or worse,
   snapshotted as the reference that every later check compares against.
@@ -439,9 +444,10 @@ functions involved.
 
 | Folder | Topic |
 |---|---|
-| [`breadth_pass`](docs/breadth_pass/HANDOFF.md) | The first multi-agent matching pass: hand-off, worker brief, and a report per file in `reports/` |
-| [`depth_pass`](docs/depth_pass/HANDOFF.md) | The second pass, for near misses and larger functions |
-| [`code_audit`](docs/code_audit/ISSUES.md) | Open code issues: C that matches the ROM but breaks C rules, and bugs from the original game |
+| [`ROADMAP.md`](docs/ROADMAP.md) | What is left to do, and the gate every wave passes |
+| [`HISTORY.md`](docs/HISTORY.md) | What was done, wave by wave, with the lessons and the file-rename mapping |
+| [`matching`](docs/matching/HANDOFF.md) | How to match a function (`WORKER_BRIEF.md`), how to run workers (`HANDOFF.md`), and a report per file in `reports/` |
+| [`code_audit`](docs/code_audit/ISSUES.md) | Open code issues (C that matches the ROM but breaks C rules, bugs from the original game), with the audit reports |
 | [`mips_to_c`](docs/mips_to_c/mips_to_c.md) | Notes on using m2c (from before `tools/m2c_func.py`) |
 
 Some of the older notes predate the matching build and use address names such as `func_800653B4`. Search

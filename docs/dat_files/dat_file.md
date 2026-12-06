@@ -9,7 +9,7 @@ One of the big things that function does is convert offsets into pointers.
 I have also made a utility called [dat_file_parse](dat_file_parse.c) that will extract the names of each of the data items from a DAT file.
 Note that some data items do not have names, in such cases the utility will mark their name as `NULL`.
 I do not attempt to extract any other data from the file, and there is A LOT of other data to be extracted.
-I have passed every level's DAT file through that utility and saved the output to [dat_file_item_names.txt](dat_file_names.txt).
+I have passed every level's DAT file through that utility and saved the output to [dat_file_item_names.txt](dat_file_item_names.txt).
 
 There are 5 types of data stored in DAT files
 

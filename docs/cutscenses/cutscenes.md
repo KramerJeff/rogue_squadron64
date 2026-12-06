@@ -4,7 +4,7 @@ There are cutscene files for each cutscene in the game.
 
 I don't know much about the internals of the cutscene files.
 I have the general "shape" of the file figured out, but most of the fine grained details are lost on me.
-I slightly annotated a [cutscene file](/docs/cutscenes/level_0_intro_cutscene) for reference.
+I slightly annotated a [cutscene file](/docs/cutscenses/level_0_intro_cutscene) for reference.
 
 There are 3 types of cutscenes:
 
@@ -43,7 +43,7 @@ This can be up to 64 characters long.
 `unk0058` is sized to fit up to 200 `struct cuts_0058_type` entries.
 
 There are always 6 `struct cuts_1318_type` entries found at offset `0x1318`.
-In the [annotated cutscene](/docs/cutscenes/level_0_intro_cutscene) there's only one entry that has any non-zero values.
+In the [annotated cutscene](/docs/cutscenses/level_0_intro_cutscene) there's only one entry that has any non-zero values.
 Based on a loop found in `func_800A5D80`, I think there can only be 1 entry with any values set, although I don't see any rhyme or reason for such a decision.
 
 Offset `0x25A8` is another count, a count of entries that will be found starting at offset `0x25AC`.
