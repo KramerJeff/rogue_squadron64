@@ -941,6 +941,7 @@ B15 (`resource_tracking.c` field pairs as arrays) and B14 (thread stacks `preNmi
 in `provisional.ld`) by the orchestrator; B12 (`song_slots_cues.c`, `craft_select_menus.c`: 88 bounds warnings to 0)
 and B13 (`display_list_builder.c`: `struct FrameRenderState` over `8011A870`, the light array, 6 warnings to 0) by two
 Opus workers. Every changed function differed from the old refs only by relocation name. Gate: build, ROM hash
-`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0 failing. Left for later:
-moving `FrameRenderState` into `include/main/bss_801128E0.h` so `main_heap.c`, `video_scheduler.c`,
-`texture_loader.c` and `render_mode_profiler.c` use it too (ISSUES B13).
+`ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0 failing. Then, on the
+owner's go-ahead, `FrameRenderState` moved into `include/main/bss_801128E0.h` and its separate field symbols
+(`8011A890`, `898`, `899`, `89A`, `8A4`, `8B4`) went from the header and four other files; one
+`buildAndRegisterDefaultMaterial` read uses the file's `frameStateU16` accessor to keep its own `lui/lhu`.

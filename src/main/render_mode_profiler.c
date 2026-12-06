@@ -3,6 +3,7 @@
 #include "main/080E0.h"
 #include "main/display_list_builder.h"
 #include "main/render_mode_profiler.h"
+#include "main/bss_801128E0.h"
 
 u32 D_main_bss_80128F10;
 
@@ -166,7 +167,6 @@ u8 data_pad_80038CEF = 0x18;
 
 extern u8 D_main_bss_801143A8;
 extern u8 D_main_bss_8011A861;
-extern u8 D_main_bss_8011A898;
 extern u8 D_main_bss_8011A908;
 extern Gfx *D_main_bss_801163D4;
 
@@ -187,7 +187,7 @@ Gfx *emitMaterialRenderModeDL(Gfx *dl, s32 flags, s32 arg2) {
     mask = ~(0x2000 & -(D_main_bss_801143A8 != 0));
     mode = 0;
     if (!(flags & 0x10000)) {
-        mode = (D_main_bss_8011A898 != 0) << 3;
+        mode = (D_main_bss_8011A870.unk28 != 0) << 3;
     }
     if ((arg2 & 0x14) == 4) {
         mode |= 4;
@@ -213,7 +213,7 @@ Gfx *emitMaterialRenderModeDL(Gfx *dl, s32 flags, s32 arg2) {
         g->words.w0 = 0xBA001402;
         g->words.w1 = 0x100000;
         m2 = (u8)mode;
-        if (!(flags & 0x10000) && D_main_bss_8011A898 != 0) {
+        if (!(flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
             mode = m2 | 0x18;
         } else {
             mode = m2 | 0x10;
@@ -239,7 +239,7 @@ Gfx *emitMaterialRenderModeDLAlt(Gfx *dl, s32 flags, s32 arg2) {
 
     mode = 0;
     if (!(flags & 0x10000)) {
-        mode = (D_main_bss_8011A898 != 0) << 3;
+        mode = (D_main_bss_8011A870.unk28 != 0) << 3;
     }
     if ((arg2 & 0x14) == 4) {
         mode |= 4;
@@ -262,7 +262,7 @@ Gfx *emitMaterialRenderModeDLAlt(Gfx *dl, s32 flags, s32 arg2) {
         g->words.w0 = 0xBA001402;
         g->words.w1 = 0x100000;
         m2 = (u8)mode;
-        if (!(flags & 0x10000) && D_main_bss_8011A898 != 0) {
+        if (!(flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
             mode = m2 | 0x18;
         } else {
             mode = m2 | 0x10;

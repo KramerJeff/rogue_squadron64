@@ -10,45 +10,6 @@
 #include "main/math_vec_trig.h"
 #include "main/string_utils.h"
 
-struct FogRgb {
-    u8 r, g, b;
-};
-// The frame render state at 0x8011A870..0x8011A8BB: one object in the original. The target reaches some fields
-// as offsets from another field's address (the fog colour as 8B8 - 0x45), which only happens within one symbol.
-// sched, siCallbacks and nMats are also declared on their own in include/main/bss_801128E0.h (D_main_bss_8011A89A,
-// 8011A8A4, 8011A8B4), and this file still uses those names; other files name 890, 898 and 899 separately too.
-struct FrameRenderState {
-    /* 0x00 */ u8 unk00;               /* setRenderStateFlagByteOne; also read as a word with 01..03 */
-    /* 0x01 */ u8 unk01;               /* setRenderStateFlagByteTwo: emitFrameRdpInitDl clearDepth */
-    /* 0x02 */ u8 unk02;               /* setRenderStateFlagByteThree: emitFrameRdpInitDl clearColor */
-    /* 0x03 */ struct FogRgb fog;      /* fog colour */
-    /* 0x06 */ u8 pad06[2];
-    /* 0x08 */ f32 fogNear;            /* fog start distance */
-    /* 0x0C */ f32 fogFar;             /* fog end distance */
-    /* 0x10 */ u16 overlayX0;          /* setScreenColorOverlay window */
-    /* 0x12 */ u16 overlayY0;
-    /* 0x14 */ u16 overlayX1;
-    /* 0x16 */ u16 overlayY1;
-    /* 0x18 */ u8 overlayR;            /* overlay colour */
-    /* 0x19 */ u8 overlayG;
-    /* 0x1A */ u8 overlayB;
-    /* 0x1B */ u8 pad1B;
-    /* 0x1C */ u8 overlayOn;
-    /* 0x1D */ u8 overlayMode;
-    /* 0x1E */ u8 overlayFrames;
-    /* 0x1F */ u8 pad1F;
-    /* 0x20 */ u32 frameCounter;       /* 8011A890: frames submitted */
-    /* 0x24 */ s32 renderFrame;        /* 8011A894: stamp of the frame being built, never 0 */
-    /* 0x28 */ u8 unk28;               /* 8011A898: setMissionLevelInitByte */
-    /* 0x29 */ u8 frameIndex;          /* 8011A899: which of the two display list sets is built */
-    /* 0x2A */ SpSchedState sched;     /* 8011A89A */
-    /* 0x31 */ u8 pad31[3];
-    /* 0x34 */ void (*siCallbacks[4])(void); /* 8011A8A4: registerSiCallback table */
-    /* 0x44 */ u16 nMats;              /* 8011A8B4: material table size */
-    /* 0x46 */ u8 pad46[2];
-    /* 0x48 */ u32 bucketCount;        /* 8011A8B8: face depth buckets, (nMats + 1) * 2 */
-}; // size 0x4C
-extern struct FrameRenderState D_main_bss_8011A870;
 extern u32 D_main_bss_8011A8BC; // buckets cleared per frame
 
 // Interim BSS externs
@@ -87,8 +48,8 @@ s32 registerSiCallback(void (*arg0)()) {
     s32 var_a1;
 
     for (var_a1 = 0; var_a1 < 4; var_a1++) {
-        if (D_main_bss_8011A8A4[var_a1] != NULL) continue;
-        D_main_bss_8011A8A4[var_a1] = arg0;
+        if (D_main_bss_8011A870.siCallbacks[var_a1] != NULL) continue;
+        D_main_bss_8011A870.siCallbacks[var_a1] = arg0;
         return 1;
     }
     return 0;
@@ -98,8 +59,8 @@ void findAndZeroTableSlotMatching(void (*arg0)(void)) {
     s32 var_a1;
 
     for (var_a1 = 0; var_a1 < 4; var_a1++) {
-        if (D_main_bss_8011A8A4[var_a1] == arg0) {
-            D_main_bss_8011A8A4[var_a1] = NULL;
+        if (D_main_bss_8011A870.siCallbacks[var_a1] == arg0) {
+            D_main_bss_8011A870.siCallbacks[var_a1] = NULL;
             break;
         }
     }
@@ -109,7 +70,7 @@ void clearFourWordTable(void) {
     s32 var_a1;
 
     for (var_a1 = 3; var_a1 >= 0; var_a1--) {
-        D_main_bss_8011A8A4[var_a1] = NULL;
+        D_main_bss_8011A870.siCallbacks[var_a1] = NULL;
     }
 }
 
@@ -787,7 +748,7 @@ void clearFrameReadyFlag(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
-    D_main_bss_8011A89A.unk0 = 1;
+    D_main_bss_8011A870.sched.unk0 = 1;
     clearFrameReadyFlag();
     return 1;
 }
@@ -1030,7 +991,7 @@ void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A870.sched.sched.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -1040,12 +1001,12 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
+    if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89A.sched.dpNotify = 0;
+        D_main_bss_8011A870.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A.unk0 = 0;
+    D_main_bss_8011A870.sched.unk0 = 0;
     bufferArbiterProducerMark();
     cnt = &D_main_bss_80128E98.count;
     do {
@@ -1127,7 +1088,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE;
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A89A.sched.gfxSent;
+    flagE = &D_main_bss_8011A870.sched.sched.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -1137,7 +1098,7 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A89A.sched.dpNotify;
+    flag = &D_main_bss_8011A870.sched.sched.dpNotify;
     pending = *flag;
     if (D_main_bss_801163C8[D_main_bss_8011A870.frameIndex] != NULL) {
         slot = bufferArbiterAllocSlot(1);
@@ -1151,8 +1112,8 @@ s32 submitGfxFrame(void) {
             gspTask.ucode = (u64 *)D_main_800377C0;
             gspTask.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A89A.sched.gfxSent = 1;
-            D_main_bss_8011A89A.sched.dpNotify = 1;
+            D_main_bss_8011A870.sched.sched.gfxSent = 1;
+            D_main_bss_8011A870.sched.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -1167,7 +1128,7 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A89A.sched.gfxSent = 0;
+        D_main_bss_8011A870.sched.sched.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
@@ -4001,21 +3962,21 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A865 = (flags >> 8) & 1;
     D_main_bss_8011A850 = arg10;
     D_main_bss_8011A854 = arg10 + arg11;
-    D_main_bss_8011A8B4 = nMats;
+    D_main_bss_8011A870.nMats = nMats;
     rm[0] = *cur = *cur;
     D_main_bss_8011A840 = 1.3333334f;
     D_main_bss_8011A444 = rs_malloc(nMats * 4, 0);
     if (!(flags & 0x1000)) {
-        D_main_bss_801163B4 = rs_malloc(D_main_bss_8011A8B4 * 0x10, 0);
+        D_main_bss_801163B4 = rs_malloc(frameStateU16(&D_main_bss_8011A870.nMats) * 0x10, 0);
     } else {
         D_main_bss_801163B4 = NULL;
     }
     if (!(flags & 0x800)) {
-        D_main_bss_801143AC = rs_malloc(D_main_bss_8011A8B4 * 0x10, 0);
+        D_main_bss_801143AC = rs_malloc(frameStateU16(&D_main_bss_8011A870.nMats) * 0x10, 0);
     } else {
         D_main_bss_801143AC = NULL;
     }
-    for (i = 0; i < ((struct { u16 v; } *)&D_main_bss_8011A8B4)->v; i++) {
+    for (i = 0; i < ((struct { u16 v; } *)&D_main_bss_8011A870.nMats)->v; i++) {
         D_main_bss_8011A444[i].material_type = 0;
     }
     mat.material_type = 2;
@@ -4024,9 +3985,9 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
         return 0;
     }
     pc = &D_main_bss_8011A870.bucketCount;
-    *pc = (D_main_bss_8011A8B4 + 1) * 2;
+    *pc = (D_main_bss_8011A870.nMats + 1) * 2;
     D_main_bss_8011A8BC = *pc / 255 + 2;
-    D_main_bss_8010E8A8.heads = rs_malloc((D_main_bss_8011A8B4 + 1) * 8, 0);
+    D_main_bss_8010E8A8.heads = rs_malloc((D_main_bss_8011A870.nMats + 1) * 8, 0);
     D_main_bss_8010E8A8.stamps = rs_malloc(*pc, 0);
     setU8S(&D_main_bss_8011A870.frameIndex, 0);
     D_main_bss_8011A8C0[0] = dlBufs[0];
@@ -4034,8 +3995,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     k71 = flags >> 9;
     k71 ^= 1;
     k71 &= 1;
-    D_main_bss_8011A89A.sched.dpNotify = 0;
-    r89 = D_main_bss_8011A89A.sched.dpNotify;
+    D_main_bss_8011A870.sched.sched.dpNotify = 0;
+    r89 = D_main_bss_8011A870.sched.sched.dpNotify;
     D_main_bss_801142C4 = NULL;
     setU8S(&D_main_bss_8011A454, 1);
     setU8S(&D_main_bss_8011A870.unk00, 1);
@@ -4045,8 +4006,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     setU8S(&D_main_bss_8011A870.fog.b, 0xFF);
     setU8S(&D_main_bss_8011A870.unk01, k71);
     setS32S(&D_main_bss_8011A858, 0x40);
-    D_main_bss_8011A89A.sched.dpDone = r89;
-    D_main_bss_8011A89A.sched.gfxSent = 0;
+    D_main_bss_8011A870.sched.sched.dpDone = r89;
+    D_main_bss_8011A870.sched.sched.gfxSent = 0;
     setU8S(&D_main_bss_8011A86C, 0);
     setU8S(&D_main_bss_8011A86D, 0);
     setU8S(&D_main_bss_8011A86E, 0);
@@ -4058,8 +4019,8 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     gspTask.output_buff = (void *)outBuf;
     gspTask.output_buff_size = outBuf + (outSize - 0x10);
     setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
-    D_main_bss_8011A89A.sched.rspBusy = D_main_bss_8011A89A.sched.gfxSent;
-    D_main_bss_8011A89A.sched.yieldState = 0;
+    D_main_bss_8011A870.sched.sched.rspBusy = D_main_bss_8011A870.sched.sched.gfxSent;
+    D_main_bss_8011A870.sched.sched.yieldState = 0;
     u = 0;
     if (frameStatePlainU32(&D_main_bss_8011A870.bucketCount) != 0) {
         do {
@@ -4102,7 +4063,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A8F0.v = -1;
     D_main_bss_8011A900 = -1;
     D_main_bss_8011A904 = 0;
-    D_main_bss_8011A89A.unk0 = 0;
+    D_main_bss_8011A870.sched.unk0 = 0;
     return 1;
 }
 
@@ -4118,7 +4079,7 @@ extern OSId D_main_bss_8010E008;
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
 // advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A89A.sched.gfxSent;
+    volatile u8 *flag = &D_main_bss_8011A870.sched.sched.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -4127,12 +4088,12 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A89A.sched.dpNotify != 0) {
+    if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A89A.sched.dpNotify = 0;
+        D_main_bss_8011A870.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A89A.unk0 = 0;
+    D_main_bss_8011A870.sched.unk0 = 0;
     bufferArbiterProducerMark();
     do {
         waitOnVideoQueue();
