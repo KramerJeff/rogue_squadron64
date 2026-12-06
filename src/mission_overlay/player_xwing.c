@@ -220,10 +220,10 @@ void playWeaponFireSound(XwState *e, f32 dt) {
                     if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
                         bsearchFactor5TableByU16Key(0x4D, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
+                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
                     }
                     e->f4 = e->f4 + dt;
-                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
+                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
                     scheduleSceneFormatMessageTimed(p, 8);
                     setCraftAnimationSlotParams(0, 2, 1.5f);
                 }
@@ -241,7 +241,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
                     if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
                         bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
+                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
                     }
                     e->f4 = e->f4 - dt;
                 }
@@ -354,19 +354,19 @@ void playXwingEngineSound(XwState *e, f32 dt) {
                     playerXwingFireBlaster(e, p->blaster_to_fire, 0);
                     playerXwingFireBlaster(e, p->blaster_to_fire + 1, 0);
                     p->blaster_to_fire ^= 2;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
                 } else if (mode == 2) {
                     p->unk160[0] = (f32)((f64)f + (f64)p->unk160[2] * 1.5);
                     playerXwingFireBlaster(e, 0, 0);
                     playerXwingFireBlaster(e, 1, 0);
                     playerXwingFireBlaster(e, 2, 0);
                     playerXwingFireBlaster(e, 3, 0);
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
                 } else {
                     p->unk160[0] = f + p->unk160[1];
                     playerXwingFireBlaster(e, p->blaster_to_fire, sp28);
                     p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 }
             } else if (e->b18 == 0) {
                 e->b18 = w;
@@ -377,8 +377,8 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         } else {
             e->b18 = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178, e->b19, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, e->b19, out[0]);
             e->b19 ^= 1;
         }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
@@ -390,7 +390,7 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         }
     }
     {
-        void *m = &p->posX;
+        void *m = &p->frame;
         f32 range = 9.0f;
         f32 *lockState = e->target;
         s32 prevTarget = e->h1A;
@@ -440,7 +440,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("xwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = (void *)(&p->posX);
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -464,7 +464,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->idx].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerXwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -493,12 +493,12 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, &p->posX, 1.0f);
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

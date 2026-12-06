@@ -1498,7 +1498,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ((struct AtStPlayerMesh *)ps->object)->unk04 = D_mission_overlay_8010A680;
         ps->unk0B6 = self->unk16;
         self->unk0C = (u32)ps->object;
-        self->unk08 = (void *)&ps->posX;
+        self->unk08 = ps->frame.f;
         gPlayers[0].unk002 = self->unk16;
         ps->unk0B8 = 0;
         loadPlayerStartPosition(ps, NULL);
@@ -1546,10 +1546,10 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         seekAllModelAnimChannelsInSlotToTime(pl->unk80, 0.0f);
         clearObjectFlagBit4(self);
         self->unk14 |= 0xC0;
-        *(AtStMtx *)pl = *(AtStMtx *)&ps->posX;
+        *(AtStMtx *)pl = *(AtStMtx *)&ps->frame;
         break;
     case 12:
-        loadPlayerStartPosition(ps, &ps->posX);
+        loadPlayerStartPosition(ps, ps->frame.v.pos);
         playerAtStInit((s32)pl, 0x40);
         resetTransientPlayerStateFlags();
         break;
@@ -1572,7 +1572,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (pl->unkB0 > 0) {
             updatePlayerAtStBehavior(pl, *dt);
         }
-        *(AtStMtx *)&ps->posX = *(AtStMtx *)pl;
+        *(AtStMtx *)&ps->frame = *(AtStMtx *)pl;
         {
             f32 d = *dt;
             // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
@@ -1634,7 +1634,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         break;
     case 4: {
         struct AtStUpdateArgs *args = arg2;
-        f32 *pos;
+        f32 (*pos)[3];
 
         if (pl->unkB0 > 0) {
             f32 rot[12];
@@ -1669,7 +1669,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 addVec3At0x24(m, mat->unk50, mat->unk54, mat->unk58);
             }
         }
-        pos = &ps->posX;
+        pos = ps->frame.m;
         mat34CrossRowsAndCopyPos(ps->object->meshdef0[0].mtx, pos, 0.2f);
         mat34CrossRowsAndCopyPos(D_main_bss_8013800C, pos, 1.0f);
         enqueueMeshTypeForCleanup(ps->object);
@@ -1680,10 +1680,10 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);
                 }
                 if (!(ps->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(args->unk08, *(void **)args, pos, ps->unk0BC);
+                    advanceNpcOnCurvedPath(args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, args, &ps->posX);
+            updatePlayerHudFrame(0, args, ps->frame.f);
         }
         break;
     }

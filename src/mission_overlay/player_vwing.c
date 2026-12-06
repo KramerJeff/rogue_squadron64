@@ -390,7 +390,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12E : 0x212, 1);
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12F : 0x213, 1);
                         }
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {
@@ -409,7 +409,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                         p->unk160[0] = p->unk160[0] + p->unk160[1];
                         orientVwingSubmodelByQuat(st, p->blaster_to_fire, 0.0f, 1, &pos);
                         p->blaster_to_fire ^= 1;
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {
@@ -430,8 +430,8 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
             }
             st->unk1D = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[st->slot].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->slot].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[st->slot].button & D_mission_overlay_8010BE18[st->slot].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -444,7 +444,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
         }
     }
 lock:
-    found = findLockOnTarget(&p->posX, &st->target, st->unk20, 10.0f, 0.987f, 12.5f);
+    found = findLockOnTarget(&p->frame, &st->target, st->unk20, 10.0f, 0.987f, 12.5f);
     target = found;
     out[0] = found;
     if (target != 0xFFFF) {
@@ -490,7 +490,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("vwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -519,7 +519,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerVwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -553,12 +553,12 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

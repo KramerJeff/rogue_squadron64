@@ -699,7 +699,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~8;
     resetTransientPlayerStateFlags();
     despawnCraftAnimationSlotNpcs(0);
-    loadPlayerStartPosition(&gPlayers[0].inner, &gPlayers[0].inner.posX);
+    loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     deactivateEffectObject(0);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.0f);

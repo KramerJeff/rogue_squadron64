@@ -203,10 +203,10 @@ void orientEffectToVelocity(struct inner_player_struct *p, YwingState *st, f32 d
     f32 len;
     f32 roll;
 
-    lock = findLockOnTarget(&p->posX, &sp88, st->lockTarget, 11.0f, 0.965f, 10.0f);
+    lock = findLockOnTarget(&p->frame, &sp88, st->lockTarget, 11.0f, 0.965f, 10.0f);
     if (lock != 0xFFFF) {
         st->lockTarget = lock;
-        mat34CrossRowsAndCopyPos(sp18, (f32 (*)[3])&p->posX, 1.0f);
+        mat34CrossRowsAndCopyPos(sp18, p->frame.m, 1.0f);
         mat3x3InverseInto(sp48, sp18);
         lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, (u8 *)"scnd", 0, spA8[0], 0, 0);
         if (D_main_bss_80138D18[st->playerIdx].unk4->unk4 == 3) {
@@ -306,16 +306,16 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
                 emitTexturedEffectCueBody(&st->playerIdx, p->blaster_to_fire, &pos, &scratch);
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 1;
             }
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[st->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->playerIdx].asStruct.fire_secondary, &out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out.half[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->playerIdx].asStruct.fire_secondary, &out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out.half[0]);
             if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 == 3) {
                 ctx[5] = 2.0f;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(1, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[st->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->playerIdx].asStruct.special, &out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(1, p->unk0B6, &p->posX, (void *)p->object, 1, p->blaster_to_fire, out.half[0]);
+        if (tickHudInstanceTargetingAndSpawns(1, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->playerIdx].asStruct.special, &out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(1, p->unk0B6, p->frame.f, (void *)p->object, 1, p->blaster_to_fire, out.half[0]);
         }
         if (D_main_bss_80130B88[st->playerIdx].button & D_mission_overlay_8010BE18[st->playerIdx].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -354,7 +354,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("ywing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = (void *)&p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -379,7 +379,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[state->playerIdx].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerYwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -408,12 +408,12 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

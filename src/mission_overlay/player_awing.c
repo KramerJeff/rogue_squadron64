@@ -426,19 +426,19 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
             if (gPlayers[arg0->playerIndex].inner.fire_mode == 1) {
                 p->unk160[0] = p->unk160[0] + p->unk160[2];
                 emitTexturedImpactEffect((u8 *)arg0, p->blaster_to_fire, &spA8);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 emitTexturedImpactEffect((u8 *)arg0, p->blaster_to_fire + 1, &spA8);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 p->blaster_to_fire ^= 2;
             } else {
                 p->unk160[0] = p->unk160[0] + p->unk160[1];
                 emitTexturedImpactEffect((u8 *)arg0, p->blaster_to_fire, &spA8);
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 1;
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[arg0->playerIndex].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_secondary, spD8, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, arg0->missileSide, spD8[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[arg0->playerIndex].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_secondary, spD8, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->missileSide, spD8[0]);
             arg0->missileSide ^= 1;
         }
         if (D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_mode) {
@@ -446,26 +446,26 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
             p->fire_mode ^= 1;
         }
     }
-    lock = acquireLockOnTarget((LockFrame *)&p->posX, &sp98, arg0->lockTarget, 10.0f, 0.9659258f, 15.0f, 0);
+    lock = acquireLockOnTarget((LockFrame *)&p->frame, &sp98, arg0->lockTarget, 10.0f, 0.9659258f, 15.0f, 0);
     spD8[0] = lock;
     if (lock == 0xFFFF) {
         goto zero;
     }
     {
         arg0->lockTarget = lock;
-        mat34CrossRowsAndCopyPos(sp28.m, (f32 (*)[3])&p->posX, 1.0f);
+        mat34CrossRowsAndCopyPos(sp28.m, p->frame.m, 1.0f);
         if (((ImpactAux *)(D_main_bss_80138D18 + arg0->playerIndex * 0x144))->unk4->unk4 == 3) {
             // needed to match: with one plain block, cse skips around it and then reuses &sp98 from the
             // acquireLockOnTarget call (a saved register up to transformVec3ByMat34). Two identical arms give the
             // block a label, which stops the skip; the jump pass merges the arms again, so no code is added.
             if (arg0 != NULL) {
-                sp28.m[3][0] += p->unk010 * D_mission_overlay_80109888;
-                sp28.m[3][1] += p->unk014 * D_mission_overlay_80109888;
-                sp28.m[3][2] += p->unk018 * D_mission_overlay_80109888;
+                sp28.m[3][0] += p->frame.v.fwd[0] * D_mission_overlay_80109888;
+                sp28.m[3][1] += p->frame.v.fwd[1] * D_mission_overlay_80109888;
+                sp28.m[3][2] += p->frame.v.fwd[2] * D_mission_overlay_80109888;
             } else {
-                sp28.m[3][0] += p->unk010 * D_mission_overlay_80109888;
-                sp28.m[3][1] += p->unk014 * D_mission_overlay_80109888;
-                sp28.m[3][2] += p->unk018 * D_mission_overlay_80109888;
+                sp28.m[3][0] += p->frame.v.fwd[0] * D_mission_overlay_80109888;
+                sp28.m[3][1] += p->frame.v.fwd[1] * D_mission_overlay_80109888;
+                sp28.m[3][2] += p->frame.v.fwd[2] * D_mission_overlay_80109888;
             }
         }
         mat3x3InverseInto(sp58.m, sp28.m);
@@ -534,7 +534,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("awing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -558,7 +558,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerAwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -587,12 +587,12 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (((ImpactAux *)(D_main_bss_80138D18 + p->unk0B8 * 0x144))->unk4->unk4 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

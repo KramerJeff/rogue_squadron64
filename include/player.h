@@ -15,20 +15,23 @@ struct PlayerMtx {
     f32 m[4][3];
 };
 
+/* The craft's frame, 0x30 bytes: its position, forward and up axes and velocity. Functions that take a Mat4x3
+ * (orthonormalizeFrame, mat34CrossRowsAndCopyPos, addNpcToVisibilityBucket...) read it as four rows through m;
+ * the HUD aim functions and the frame pointer that weapon NPCs keep read it as 12 floats through f. */
+union PlayerFrame {
+    struct PlayerFrameRows {
+        Vec3f pos; /* 0x00 */
+        Vec3f fwd; /* 0x0C */
+        Vec3f up;  /* 0x18 */
+        Vec3f vel; /* 0x24 */
+    } v;
+    Mat4x3 m;
+    f32 f[12];
+};
+
 struct inner_player_struct {
     struct D_main_bss_801394E8_type *object; /* 0x000 the craft's mesh instance */
-    f32 posX;                         /* 0x004 */
-    f32 posY;                         /* 0x008 */
-    f32 posZ;                         /* 0x00C */
-    f32 unk010;                       /* 0x010 */
-    f32 unk014;                       /* 0x014 */
-    f32 unk018;                       /* 0x018 */
-    f32 unk01C;                       /* 0x01C */
-    f32 unk020;                       /* 0x020 */
-    f32 unk024;                       /* 0x024 */
-    f32 unk028;                       /* 0x028 */
-    f32 unk02C;                       /* 0x02C */
-    f32 unk030;                       /* 0x030 */
+    union PlayerFrame frame;          /* 0x004 */
     u16 unk034[0x40];                 /* 0x034 */
     u16 unk0B4;                       /* 0x0B4 */
     u16 unk0B6;                       /* 0x0B6 */

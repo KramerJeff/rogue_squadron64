@@ -194,11 +194,11 @@ void playerT16MainUpdate(s32 *arg0, f32 dt) {
             args.unk0 = 1;
             args.unk18 = 0.7f;
             slotDispatcherIter(cue, 10, &args);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)&q->unk028, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)q->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -244,7 +244,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("t16");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -268,7 +268,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state[0]].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerT16Init(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -297,12 +297,12 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, &p->posX, 1.0f);
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }
@@ -320,7 +320,7 @@ void triggerT16Effect(s32 *arg0, s32 arg1) {
     args.unk0 = 1;
     args.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &args);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
 }
 
 const u32 rodata_pad_0BD840 = 0x8FBE0030;

@@ -211,7 +211,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
         }
     }
     dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_801099B0, 1, 12.5f, p->blasterDamageMultiplier);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)&p->unk028, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
@@ -250,8 +250,8 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
             p->fire_mode++;
@@ -261,7 +261,7 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
             p->blaster_to_fire = 0;
         }
     }
-    found = findLockOnTarget(&p->posX, &e->target, e->h8, 8.0f, 0.992f, 12.5f);
+    found = findLockOnTarget(&p->frame, &e->target, e->h8, 8.0f, 0.992f, 12.5f);
     target = found;
     out[0] = found;
     /* Redundant branch: both arms store the same halfword, and the target keeps it. */
@@ -303,7 +303,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         p->object = (struct object_entry *)walkMeshdef0List("tie_inter");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -327,7 +327,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         p = &gPlayers[state[0]].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerTieInterceptorInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -356,12 +356,12 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, &p->posX, 1.0f);
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

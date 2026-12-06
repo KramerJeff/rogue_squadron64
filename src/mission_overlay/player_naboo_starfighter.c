@@ -253,16 +253,16 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
                 p->unk160[0] = p->unk160[0] + p->unk160[2];
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire, NULL);
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire + 1, NULL);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             } else {
                 p->unk160[0] = p->unk160[0] + p->unk160[1];
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire, (NabooVec *)sp28);
                 p->blaster_to_fire ^= 1;
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, arg0->toggle, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->toggle, out[0]);
             arg0->toggle ^= 1;
         }
         if (D_main_bss_80130B88[arg0->playerIdx].button & D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_mode) {
@@ -271,7 +271,7 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
         }
     }
     {
-        u16 t = findLockOnTarget(&p->posX, &arg0->lockPos, arg0->lockTarget, 8.0f, 0.992f, 15.0f);
+        u16 t = findLockOnTarget(&p->frame, &arg0->lockPos, arg0->lockTarget, 8.0f, 0.992f, 15.0f);
         out[0] = t;
         if (t != 0xFFFF) {
             arg0->lockTarget = t;
@@ -311,7 +311,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         p->object = (struct object_entry *)walkMeshdef0List("koelsch");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -335,7 +335,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerNabooStarfighterInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -364,12 +364,12 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

@@ -407,7 +407,7 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
     sp88.x = (sp28.r0.x + sp88.x) * 0.5f;
     sp88.y = (sp28.r0.y + sp88.y) * 0.5f;
     sp88.z = (sp28.r0.z + sp88.z) * 0.5f;
-    play3DSoundEvent(0, (void *)&sp88, (void *)&arg1->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    play3DSoundEvent(0, (void *)&sp88, (void *)arg1->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_snow_speeder", D_mission_overlay_800A536C);
@@ -474,14 +474,14 @@ void tickCinematicEffectObject(void *argv, f32 dt) {
             if (st->unk2F != 0) {
                 if ((st->unkF0 = findNearestNpcWithinRange(2.5f, &sp78, &st->unk30, &st->unkF4)) == 0xFFFF) {
                     st->unk2D = 0;
-                } else if (fabsfAsm(st->unk30[0][1] - p->posY) <= 1.5f) {
+                } else if (fabsfAsm(st->unk30[0][1] - p->frame.v.pos[1]) <= 1.5f) {
                     beginCameraViewTransition(sp28, 0, st->unk108);
                     st->unk2C = 1;
                     st->unk2D = 1;
                     st->unk2E = 0;
                     st->unkF8 = 0.0f;
                     st->unk10A = 0;
-                    *(EffectV3 *)st->unkFC = *(EffectV3 *)&p->posX;
+                    *(EffectV3 *)st->unkFC = *(EffectV3 *)p->frame.v.pos;
                     play3DSoundEvent(0, (void *)st->unk30, (void *)st->unk30[3], 20.0f, 0.2f, 0, 0x6A, 0x78, 0x3C);
                     scheduleSceneFormatMessageTimed(p, 9);
                     initEffectObjectDefaults(p->unk0B8, st->unkF0);
@@ -524,10 +524,10 @@ L_B90:
     if (st->unk2D == 0) {
         goto L_CF8;
     }
-    if (!(emitEffectParticlesAlongPath(&p->posX, st->unk108, (f32 *)st->unk30, 3.2f, &st->unk10A) & 0xFF)) {
+    if (!(emitEffectParticlesAlongPath(p->frame.v.pos, st->unk108, (f32 *)st->unk30, 3.2f, &st->unk10A) & 0xFF)) {
         goto L_B10;
     }
-    if (fabsfAsm(st->unkFC[1] - p->posY) > 2.6f) {
+    if (fabsfAsm(st->unkFC[1] - p->frame.v.pos[1]) > 2.6f) {
         goto L_B10;
     }
     if (st->unk10A >= 3) {
@@ -553,8 +553,8 @@ L_B90:
     }
 L_CF8:
 L_CFC:
-    tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, 0, &sp7C, p->unk0B6);
-    lock = findLockOnTarget(&p->posX, st->unk110, st->unk10C, 10.0f, 0.987f, 12.5f);
+    tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, 0, &sp7C, p->unk0B6);
+    lock = findLockOnTarget(&p->frame, st->unk110, st->unk10C, 10.0f, 0.987f, 12.5f);
     lo = lock;
     sp7C = lock;
     if (lo != 0xFFFF) {
@@ -625,7 +625,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p->object = (struct object_entry *)walkMeshdef0List("snowspeeder");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -650,7 +650,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->playerIndex].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerSnowSpeederInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -687,12 +687,12 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         enqueueMeshTypeForCleanup((void *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, (void *)&p->posX, 1.0f);
+                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.m, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (void *)&p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, a4, &p->posX);
+            updatePlayerHudFrame(0, a4, p->frame.f);
             submitCameraTrackedObjectToRender(a4);
         }
         return 1;

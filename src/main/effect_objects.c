@@ -2424,8 +2424,8 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
             item2 = getLevelDatItemByName(name);
             switch (item2->type) {
             case 2:
-                p->posX = item2->pos.x;
-                p->posY = item2->pos.y;
+                p->frame.v.pos[0] = item2->pos.x;
+                p->frame.v.pos[1] = item2->pos.y;
                 // TODO(revisit): identical-arms trick, needed to match. The NULL check below has identical arms,
                 // which jump2 cross-jumps away (no code). The block split makes the case-2 %hi(D_8010C9E0) span
                 // blocks, so global-alloc (not local-alloc) assigns it a0 after item2 takes v1. The
@@ -2441,7 +2441,7 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
                         D_8010C9E0 = flags | 0x80;
                     }
                 } while (0);
-                p->posZ = z;
+                p->frame.v.pos[2] = z;
                 return;
             case 1:
                 despawnCraftAnimationSlotNpcs(0);
@@ -2466,7 +2466,7 @@ void deactivateEffectObject(s32 idx) {
         destroyNpcSlotChain(obj->unkF4);
         obj->unkF4 = 0xFFFF;
     }
-    updateEffectObjectTransformPieces(D_main_8009EB98[gPlayers[idx].inner.unk0B4], idx, (u8 *)&gPlayers[0].inner.posX + idx * sizeof(struct player_struct),
+    updateEffectObjectTransformPieces(D_main_8009EB98[gPlayers[idx].inner.unk0B4], idx, (u8 *)&gPlayers[0].inner.frame + idx * sizeof(struct player_struct),
                                       0.046875f, gPlayers[idx].inner.unk1C8);
 }
 

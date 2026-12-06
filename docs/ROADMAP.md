@@ -6,13 +6,11 @@ The procedures already exist and are not repeated here: [breadth hand-off](bread
 [depth hand-off](depth_pass/HANDOFF.md), [port hand-off](port_pass/HANDOFF.md) and the
 [audit work list](code_audit/ISSUES.md). This file sets the order and the scope of each phase.
 
-**Status 2026-12-01** (branch `claude/depth-giants`; the tables below are the 2026-11-29 snapshot): 111 functions
-left in asm (about 48,000 instructions), 95.0% of functions and 82.9% of code bytes in C (counted as in the README).
-Phase 5 is well under way: 36 of the 51 giants match. Of the 15 left, 6 are drafts (scores 2 to 88; two are
-code-identical and wait only on `reloc_addrs.txt` lines). The other 9: five `display_list_builder` renderer functions,
-`loadTextureTile`, `initVideoSubsystem`, `updateHangarBayScene` and `menuControllerInput`. There are 70 drafts in all.
-The live work lists are `tools/match_queue.py` and `tools/depth_queue.py`; each wave is logged in
-[`BRANCH_SUMMARY.md`](BRANCH_SUMMARY.md).
+**Status 2026-12-06** (branch `claude/code-audit-2`; the tables below are the 2026-11-29 snapshot): phases 0 to 5
+are done. 3 of 2,220 functions are left in assembly (1,124 instructions), all near-miss drafts that dedicated passes
+could not close: `despawnCutsceneNpcSlot` (score 8), `mat3x3InverseInto` (12) and `tickAudioChannel` (58). The
+README's progress table has the per-segment numbers. What remains is phase 6 and the open items in
+[`code_audit/ISSUES.md`](code_audit/ISSUES.md). Each wave is logged in [`BRANCH_SUMMARY.md`](BRANCH_SUMMARY.md).
 
 ## Where master stands
 
@@ -222,6 +220,9 @@ the files that wave touched, and reject new high-class mismatches before committ
 
 ## Phase 5: giants
 
+**Status 2026-12-06: done.** 50 of the 51 giants match; `tickAudioChannel` stays a draft at score 58 (see the
+last-four pass in `BRANCH_SUMMARY.md`). The order and notes below are kept as the record of how it was run.
+
 51 functions over 800 instructions. One worker per function, never two in one file. A giant is only worth starting
 when the rest of its file is in C, because the file's structs and helpers are what make it readable.
 
@@ -268,6 +269,8 @@ Not needed for "every function in C", but needed for a finished project:
 | Phase 3 | depends on yield | No measured depth yield exists yet; decide after the first wave of four workers |
 | Phase 4 | unchanged | `ISSUES.md` covers the whole tree; audit scripts are in `tools/` |
 | Phase 5 | under 60 | What remains is drafts with notes |
+
+Reached on 2026-12-06: 3 functions left in assembly after phase 5, all drafts with notes.
 
 The phase 2 range assumes the breadth pass's earlier yield of about 8 matches per worker; the remaining small
 functions are the ones earlier workers skipped or failed, so treat it as an upper bound.

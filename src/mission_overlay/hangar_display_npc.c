@@ -379,12 +379,12 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
 void applyNpcPositionDrift(struct inner_player_struct *player, f32 *dir, f32 scale) {
     f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->unk04;
 
-    if (vec3Dot(dir, &player->unk010) > 0.0f) {
+    if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
         npc[2] -= 0.005f;
     } else {
         npc[2] += 0.005f;
     }
-    if ((dir[1] > 0.0f && player->unk020 > 0.0f) || (dir[1] < 0.0f && player->unk020 < 0.0f)) {
+    if ((dir[1] > 0.0f && player->frame.v.up[1] > 0.0f) || (dir[1] < 0.0f && player->frame.v.up[1] < 0.0f)) {
         npc[3] += 0.005f;
     } else {
         npc[3] -= 0.005f;

@@ -614,11 +614,11 @@ u32 load_naboo_starfighter(u32 key) {
 }
 
 f32 *getCraftRecordByIdx(s32 arg0) {
-    return &gPlayers[arg0].inner.posX;
+    return gPlayers[arg0].inner.frame.v.pos;
 }
 
 f32 *getPlayerCraftRecordByIdx(s32 arg0) {
-    return &gPlayers[arg0].inner.posX;
+    return gPlayers[arg0].inner.frame.v.pos;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {

@@ -594,7 +594,7 @@ def main():
     ap.add_argument("--markdown", help="decls: where to write the markdown list")
     ap.add_argument("--touching", nargs="*", help="decls: report only symbols declared in these files")
     ap.add_argument("--fail-on-high", action="store_true", help="decls: exit 1 if a high-class mismatch is found")
-    a = ap.parse_args()
+    a = ap.parse_intermixed_args()  # files may come after the options
     out = os.path.abspath(a.out)
     if out == REPO or out.startswith(REPO + os.sep):
         sys.exit("--out must be outside the repository")
