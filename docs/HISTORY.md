@@ -1073,6 +1073,16 @@ local), so `guided_effect_npcs.c` includes the header again; `initVideoBootWrapp
 other exceptions are in ISSUES section 6. Lessons: the brief ("Types, addressing and expressions", narrow
 parameters) and the hand-off ("A declaration wave").
 
+## Declaration wave: high-class globals (2026-12-06)
+
+Same method as the functions wave. The orchestrator declared 17 globals once each in the bss headers, moved
+`struct UnkLevelDat` into `bss_80136FD0.h` and defined `osMemSize` in `provisional.ld`; five Sonnet workers removed
+the local externs from 51 files (about six minutes). `boot_threads.c` and `fatal_error_halt.c` differed from the old
+refs only by the relocation name (`osMemSize` against `D_80000318`); the full build matched and the refs were
+re-snapshotted. One kept copy (`D_main_bss_80130B58[]` in `attached_sound_emitter.c`, DIFF 9 as a scalar). High-class
+globals 20 to 3; the two struct-view globals are left for a pass of their own. Details in ISSUES section 6.
+
+## File renames (2026-12-06)
 
 Branch `claude/rename-source-files`, merged as PR #15. The C files that were named by ROM offset now have
 descriptive names. The proposal was written on 2026-12-01 and re-checked against the code on 2026-12-06, when all but

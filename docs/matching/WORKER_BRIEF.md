@@ -996,6 +996,10 @@ Loop shapes:
 
 ## Types, addressing and expressions
 
+- **A global's declared type steers its uses.** Signedness decides `cvt.s.w` alone against the unsigned fix-up
+  sequence when converting to float (write `(f32)(u32)x` for an `s32` global the target converts unsigned), and an
+  array declaration (`extern s32 x[];`) is scheduled differently from a scalar of the same address (DIFF 9 in
+  `attached3DSoundEmitterNpcHandler`).
 - **A narrow parameter in a prototype changes the caller**: the caller sign- or zero-extends the argument (`li a3,-1`
   stays `li`, but `0x8000` becomes `li -0x8000`, and a `u16` local gets an `andi`). When the target caller passes a
   value unextended, the prototype it saw had an `int` there. If the definition only uses the value narrowed, make
