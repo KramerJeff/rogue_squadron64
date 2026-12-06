@@ -889,3 +889,30 @@ failing. `match_queue.py`: 3 functions left (1,124 instructions).
 
 Lessons added to `docs/depth_pass/WORKER_BRIEF.md` (Scheduling): the `-ffast-math` neg fold with its
 `--try-compilers` test, and re-checking stale "blocked on rodata" notes.
+
+## Second code audit, roadmap phase 4 (2026-12-06, branch `claude/code-audit-2`)
+
+Branched from `origin/master` at `c40c22d` (PR #15, the file renames). One orchestrating session with read-only
+agents for P8 and the inventory, five trick-cleanup workers on disjoint files, one triage agent and one host
+sanitizer agent. Findings are in `docs/code_audit/ISSUES.md`, the working reports in `docs/code_audit/phase4/`.
+
+| Roadmap step | Result |
+|---|---|
+| 1-2. Scripts in `tools/`, rerun | `tools/audit/audit.py` (Clang warnings, analyzer, GCC `-Wmaybe-uninitialized`, declarations) and `check_drafts.py`. All 157 files: 1,802 warnings, 153 analyzer reports (2 files still stop it), 2,767 GCC diagnostics; `declaration_mismatches.md` regenerated for the whole tree (27 high function mismatches, 21 high globals) |
+| 3. GCC pass and sanitizers | Triage of every uninitialised read and bounds report against the target assembly (`phase4/triage_*.md`); host ASan/UBSan run (`tools/audit/host/`, `phase4/host_sanitizers.md`): three original bugs the game hits (a 1-byte chroma over-read on every colour backdrop, a 1,408-byte leak per JPEG decode, the CRC table leak on the HALIFAX cheat path), commented in the C; five unreached ones listed in ISSUES section 4 |
+| 4. P8 | Every `spawnNpcOfType` and `slotDispatcherIter` site checked against the receiving handler. New items P10-P15 and the bug comments in `npc_probe_droid.c`, `npc_cues_emitters.c`, `npc_turret.c`, `craft_npc_spawning.c` (ISSUES sections 4, 5, 8) |
+| 5. Trick inventory | 486 rows. All 26 `__asm__` aliases and every symbol-defining asm block removed, most deep nests and volatile devices replaced; five tricks kept for an owner decision (ISSUES section 11) |
+| 6. Drafts | The 3 drafts compile; scores 8, 12, 58 as written |
+| 7. Emulator | **Not done**: computer-use access to the emulator was declined in this session |
+| 8. Fixes | C16-C18, B10, M-2, the analyzer blockers, missing prototypes in zlib and 6 other files, the `f32 dt` objective-check signature across the 16 level files, `dataBlockHeaderSize` moved to `provisional.ld` |
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
+failing. `match_queue.py`: 3 functions left (unchanged).
+
+**decide:** the five kept tricks in ISSUES section 11 (accept with `TODO(revisit)`, or back to `INCLUDE_ASM`) and U8.
+Optional follow-ups the workers proposed, not applied: one `u16[]` declaration for `D_main_bss_80139870` in a header
+(drops local copies in 4 files), a `FrameTimeAccum` struct in `display_list_builder.c`, a `--by-address` option for
+`check_func.py`.
+
+Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks") and the breadth brief (struct view
+cast instead of an `__asm__` alias).

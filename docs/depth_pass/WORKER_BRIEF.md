@@ -449,13 +449,15 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   uses) usually means a named local such as `f32 half = 0.5f;` or, as one worker found, a `do {} while (0)` block.
 - Target reloads a global after a store where yours keeps it in a register: the compiler thought the store might
   alias it. Make it so: access one of them through a pointer or struct of a different shape (in gcc 2.7.2 files a
-  struct-typed alias `extern struct { u8 v; } D_x_s __asm__("D_x");` changes exactly this), or declare the global
-  `volatile` through an alias if the target reloads it every time.
+  struct view cast at the use, `((struct { u8 v; } *)&D_x)->v`, sets MEM_IN_STRUCT exactly as the old
+  `__asm__("D_x")` alias did; aliases are no longer allowed). If the target reloads it every time and the data really
+  is shared with an interrupt or another thread, declare it `volatile` in its one declaration.
 - Target keeps a value in a register where yours reloads: use a local.
-- Target loads a field twice where yours reuses the first load (CSE): read one of them through a volatile cast,
-  `*(volatile f32 *)&p->field` (loadPlayerStartPosition, mission_overlay/player_craft_physics). This does not work when the value
-  was just stored, since CSE forwards a store into a following volatile load; write the store in each arm of an
-  if/else instead, which flushes CSE at the join (updateSplineCraftTransform, same file).
+- Target loads a field twice where yours reuses the first load: read the field at each use instead of caching it in
+  a local; a store to a global in between makes gcc reload it (loadPlayerStartPosition,
+  mission_overlay/player_craft_physics: no volatile needed). When the value was just stored, CSE forwards the store
+  into the next load; write the store in each arm of an if/else instead, which flushes CSE at the join
+  (updateSplineCraftTransform, same file).
 - Target has `sw zero` where yours stores 0.0f through a hoisted register: inside an inline helper, write
   `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/npc_train_car).
 - A misplaced `abs.s` (moved into a delay slot, or with a loop's `i++` scheduled across it): use the `fabsfAsm`
@@ -822,6 +824,39 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
   still named the strings through `extern`s. Switching those to plain literals let gcc merge the strings and matched
   the draft with no change to its body. `grep` the `asm/nonmatchings` tree for the rodata symbol: if no `.s` file
   still uses it, the blocker is gone.
+
+## Replacing matching tricks (phase 4 audit, 2026-12-06)
+
+The second code audit removed every `__asm__` alias and symbol-defining asm block and most deep `do {} while (0)`
+nests and volatile devices, with every file still `OBJECT MATCH` (`docs/code_audit/phase4/fix_A.md` to `fix_E.md`).
+What replaced them is what a new match should reach for first:
+
+- **Retest an old barrier before you keep it.** Several `do {} while (0)` and volatile devices did nothing any more:
+  the code around them had changed since. Delete it and run `check_func.py` before looking for a replacement.
+- **Rodata in asm blocks:** write the literal in the function (`0.5f`, `"/"`) and delete the block; the compiler emits
+  the same `.rodata` once every user is C. Padding words become a `static const u32 pad[] = {...};` or, for halfword
+  junk after a char array, a `u16` plus a `u32[]`: char arrays are word-aligned.
+- **An absolute symbol used as a number** (`.set dataBlockHeaderSize, 0x40`) belongs in `provisional.ld`, not in C.
+- **`__asm__("sym")` aliases for MEM_IN_STRUCT** (gcc 2.7.2): cast at the use, `((struct { T v; } *)&sym)->v`. A
+  cast to the same type is a no-op, so if the cast changes nothing, fix the declared type instead.
+- **Per-field splat symbols of one struct array:** declare one struct over the base symbol and index it. Field
+  symbols only exist because splat saw separate `%lo`s; one base symbol gives the same relocations.
+- **Two address forms in gcc 2.7.2:** `&global` used directly folds into `%lo(sym)(reg)`; a local `T *p = &global`
+  keeps the address in a register. Pick the form the target has instead of aliasing the symbol twice.
+- **An alias that only separated a second `SYMBOL_REF`** (so CSE would not share the address): a small `static inline`
+  that reads the global does the same.
+- **CSE reusing a value across a call:** move the read into a small inline called after the call.
+- **The low word of a `u64` global:** `((u32 *)&g)[1]`.
+- **A volatile cast to force a reload before a test:** store the call's result in a local, then test the local.
+- **A volatile alias of a shared field:** make the field itself `volatile` in the struct, when it is really shared.
+- **`do {} while (0)` before a `goto end`:** often just `return`.
+- **A deep nest used to set a store order:** write each field store through the struct directly (no intermediate
+  `ev` pointer). Use the `-dL` (loop.c) dump to see which notes the nest was moving.
+- **A count-up `for` that the target counts down:** gcc reverses some loops itself; write the plain count-up loop and
+  check before reaching for a barrier.
+- **Identical-arms `if` used as a barrier:** if one arm can be made a real NULL check (`if (p != NULL)`), it is
+  legitimate C with the same code. `(s32)p > 0` on a pointer is the same code as `p != NULL` here.
+- **A barrier around `fabsf`:** use `fabsfAsm`.
 
 ## The permuter
 

@@ -326,6 +326,8 @@ The tools run in Linux or WSL, and each takes the C file path first:
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function |
 | `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | The permuter over every `NON_MATCHING` draft. Writes nothing into the repo |
 | `python3 tools/permuter_best.py <func> [--diff]` | The best permuter candidate for a function |
+| `python3 tools/audit/audit.py all\|warnings\|analyze\|gcc\|decls [file.c ...]` | The code audit's static passes (Clang warnings, the Clang analyzer, GCC `-Wmaybe-uninitialized`, declarations compared across files). Writes to `~/rs64_audit/`; see `docs/code_audit/ISSUES.md` section 10 |
+| `python3 tools/audit/check_drafts.py` | Compiles every `NON_MATCHING` draft and checks the score in its comment |
 
 The loop:
 

@@ -99,6 +99,7 @@ Tools (run in WSL; each takes the C file path first):
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | decomp-permuter on one function (needs `~/decomp-permuter`); works in `~/permuter_runs/<func>/` |
 | `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | the permuter batch: permutes every `NON_MATCHING` draft (`--only`, `--seed`, `--list`). Changes nothing in the repo; carry a score-0 candidate back by hand and confirm with `check_func.py` |
 | `python3 tools/permuter_best.py <func> [--diff]` | best permuter candidate for a function |
+| `python3 tools/audit/audit.py decls --touching <file.c ...> --fail-on-high` | after a wave: new declaration mismatches the touched files introduced (all passes: `audit.py all`; `ISSUES.md` section 10) |
 
 The loop is: replace the function's `INCLUDE_ASM` line in place with C (keep the function order), run
 `check_func.py <file> <func>`, iterate. A file is done for the session only when `check_func.py <file>` ends in

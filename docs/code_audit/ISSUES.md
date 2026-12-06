@@ -4,12 +4,15 @@ C in this repo that compiles to the original ROM but breaks C rules: it can beha
 optimisation level or architecture, or it carries a bug from the original game. This file is a work list for
 developers and agents.
 
-**State checked:** commit `1666558` (2026-11-29). Line numbers are from that commit and will drift; search by function
-name. The matching ROM proves none of these is safe.
+**State checked:** the second audit (roadmap phase 4), 2026-12-06, branch `claude/code-audit-2`. Line numbers drift;
+search by function name. The matching ROM proves none of these is safe.
 
-**Source:** a read-only audit run during the tier A port pass, redone against the commit above. The compiler warnings,
-static analyzer and declaration comparison were rerun, and the entries in sections 1 to 3 were then checked by reading
-the code (or the assembly, where stated). Nothing here has been observed or tested in the running game.
+**Source:** the first audit (tier A port pass, rechecked at `1666558`), then the phase 4 audit: the scripts in
+[`tools/audit/`](../../tools/audit/) run over every C file, the P8 message-struct sweep, a matching-trick inventory and
+a host sanitizer run. The working reports of phase 4 (one per sweep, with instruction addresses for every Confirmed
+item) are in [`phase4/`](phase4/). Items were checked by reading the code and, where stated, the target assembly
+(`mips-linux-gnu-objdump -d --disassemble=<func> build/tyler.elf`, byte-identical to the original). Nothing here has
+been observed in the running game.
 
 ## How to work on an item
 
@@ -36,6 +39,7 @@ done.
 
 | ID | Where | Problem | Can the game reach it? |
 |---|---|---|---|
+| U8 | `createMenuTextLabels`, `src/menu_overlay/menu_screens.c` | **Confirmed, rule break.** `why2_son_of_why` is set only when `arg0 != 0` but passed as both size arguments on both paths. The original passes the constant 64 on both (`li a1,64` at `0x800C0658`); the unset variable is an m2c leftover that steers register allocation, which `CLAUDE.md` forbids. Passing `0x40U` scores 15, writing the alpha store without `why` 14. | The C reads an indeterminate value when `arg0 == 0` (the normal medal path). **Owner decision:** keep, or return the function to `INCLUDE_ASM` with the literal form as a draft. |
 
 ## 2. Reads and writes outside an object
 
@@ -43,13 +47,24 @@ done.
 |---|---|---|---|
 | B6 | `FACE_VTXBUF`, `src/main/display_list_builder.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Fixed** (phase 1f): one `struct FaceVtxLoad` at `D_main_bss_8011A44C`, reloc lines for the asm. `emitFaceDLCommands` went back to `INCLUDE_ASM` (draft, score 17: the target reads the count through two different addresses). |
 | B8 | `src/main/video_scheduler.c` | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Fixed** (phase 1f): one `FbArbiter` struct at `D_main_bss_80128E98`, `SpSchedFlags` at `8011A89B`, `PostSwapFlags` at `8011A8C8`, a `ViModeCopy` union (`OSViMode` + halfword view) at `80128C90`, `D2C` volatile in `bss_801128E0.h`; 46 reloc lines for the asm. No aliases or cross-symbol arithmetic left; every function still matches and `viRetraceHandlerThread` now matches too. Left: display_list_builder.c still declares the per-byte symbols (`8011A8C8` is `u8` there). |
-| B9 | `src/mission_overlay/player_craft_physics.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Fixed locally** with a `PlayerPosView` cast in `player_craft_physics.c` (still a struct pun). **To do (header):** declare the position in `struct inner_player_struct` (`include/player.h`) as a `Vec3f`, or 0x04-0x33 as a 3x4 frame, since many sites pass `&p->posX` as a whole frame. About 128 `posX/posY/posZ` uses in 10 files (`player_craft_physics`, `player_xwing`, `player_falcon`, `player_tie_interceptor`, `player_t16`, `npc_at_st`, `mission_flow`, `effect_objects`, `craft_npc_spawning`, ...) then change, and the `PlayerPosView` cast goes. SN gcc rejects anonymous unions, so the names cannot be kept. |
+| B9 | `src/mission_overlay/player_craft_physics.c:212-224` | `pos = &arg0->posX; pos[2]` reaches `posZ` through the `posX` field. | **Fixed locally** with a `PlayerPosView` cast in `player_craft_physics.c` (still a struct pun). **To do (header):** declare the position in `struct inner_player_struct` (`include/player.h`) as a `Vec3f`, or 0x04-0x33 as a 3x4 frame, since many sites pass `&p->posX` as a whole frame. About 128 `posX/posY/posZ` uses in 10 files (`player_craft_physics`, `player_xwing`, `player_falcon`, `player_tie_interceptor`, `player_t16`, `npc_at_st`, `mission_flow`, `effect_objects`, `craft_npc_spawning`, ...) then change, and the `PlayerPosView` cast goes. SN gcc rejects anonymous unions, so the names cannot be kept. Phase 4 count: 21 GCC `-Warray-bounds`/`-Wstringop-overflow` sites. |
+| B10 | `bridgeLoadShipBlueprints`, `src/menu_overlay/craft_select_menus.c` | `bridgeShipBlueprintTextureIds` was declared `[8]`; the loop writes 9 entries (same in the original, `sltiu 9` at `0x800B17D0`; the symbol is 0x20 bytes). | **Fixed** (phase 4): declared `[9]`. |
+| B11 | `&v.x` / `&obj->unk010` (first float of an x,y,z triple) passed or indexed as a `Vec3f` | 205 GCC sites and 5 analyzer sites, many files (pattern P1 in [`phase4/triage_bounds.md`](phase4/triage_bounds.md)). C-level out-of-object access, harmless here. | **Confirmed.** Declare a `Vec3f` member (same fix as B9). Also `addNpcToVisibilityBucket` takes `Mat4x3` but reads 12 bytes (14 sites): declare `Vec3f`. |
+| B12 | Globals declared smaller than the object they name, then cast to the real struct | 86 GCC `-Warray-bounds` + 2 writes: the song, cue and music-bank symbols in `song_slots_cues.c`, `gBridgeScenes` in `craft_select_menus.c` (pattern P6). | **Confirmed.** Declare the real struct type and drop the interior splat symbols (needs `reloc_addrs.txt` only for functions still in asm, i.e. none of these). |
+| B13 | One global's address computed from another | `display_list_builder.c` (`8011437C` from `80114300`; the fog colour at `8011A873` as `8011A8B8 - 0x45`; `8011A870`), `musyx_synth.c` (`8013ACA8 - 8`, removed in phase 4) (pattern P7). | **Confirmed.** Same class as B6/B8: one struct per original object. |
+| B14 | Thread stack tops formed from unrelated small symbols | `PRE_NMI_STACK_TOP`, `VI_RETRACE_STACK_TOP` (pattern P8). | **Confirmed.** Give each stack an array symbol and use its end. |
+| B15 | `(&self->unk1C)[i]`, `src/main/resource_tracking.c` | Neighbouring scalar fields indexed as an array (pattern P9). | **Confirmed.** Declare `unk1C[2]`. |
 
 ## 3. Calls and expressions that are undefined
 
 | ID | Where | Problem | Status |
 |---|---|---|---|
 | C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/song_slots_cues.c` | Calls `parseLoadedSndSection` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `cutscene_player.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
+| C16 | `processSceneNode` → `renderLitTexturedMeshFaces`, `src/main/display_list_builder.c` | Called with 3 arguments; the definition takes 4 and `transformAndEmitFaceVertices` dereferences the fourth (`ctx->lights`, `0x800189E0`). The original gets `ctx` by register coincidence (a3 untouched). | **Fixed** (phase 4): real prototype, `ctx` passed explicitly; same code. |
+| C17 | `checkComplexObjectives`, `src/mission_overlay/objective_tracking.c` | The level handlers were called through `s32 (*)(void)`; `lv8`, `lvb`, `lvc`, `lvf`, `lvg` take `f32 dt` and read it from `$f12`. | **Fixed** (phase 4): the table type is `s32 (*)(f32 dt)` (`include/level_objectives.h`), every `lv_*` handler takes `dt`, the call passes it. |
+| C18 | `D_mission_overlay_8010BFDC`, `src/mission_overlay/mission_flow.c` | An `f32` declared `s32` and set to integer 0 (correct only because 0 and 0.0f share their bits). | **Fixed** (phase 4): `f32`, `0.0f`. |
+| C19 | Library prototypes that differ from the C library on purpose | `memcpy(..., u32)` in `asset_dma_manifest.c`: the conflicting prototype stops SN gcc treating `memcpy` as a builtin; without it the 1-byte copy is inlined. Likely the same for the other 4 `-Wincompatible-library-redeclaration` sites (`memcpy`, `bzero`, `strlen` ×3; the `hangar_scene.c` `strlen` is not needed and is harmless). | **Confirmed**, needed to match. Legitimate alternative: `-fno-builtin` for that file in the `Makefile` (verified for `asset_dma_manifest.c`; owner's call, since one flag per file is the rule). |
+| C20 | Prototypes that differ from the definition and are needed to match | `findCharEntryAltValueByKey` in `craft_select_menus.c` (the header's `u16, u8` adds masking, DIFF 2), `load_hmt_and_hob` in `hangar_scene.c` (the header's `s16` turns `0x8000` into `-32768`, DIFF 1; the callee tests bits 0-2 only). | **Confirmed.** Same behaviour; the local prototypes stay until a legitimate form is found. |
 
 ## 4. Original game bugs
 
@@ -70,7 +85,7 @@ still a draft (score 99).
 | `freeTextureDataSlot` | `src/main/texture_loader.c` | 87 | Reads the palette format one entry past a table. **Normal path.** |
 | `emitEffectParticlesAlongPath` | `src/mission_overlay/cinematic_camera.c` | 8 | Unset index. The only caller passes values that avoid it. |
 | `runModelViewerSoundDemo` | `src/menu_overlay/model_viewer.c` | 3 | NULL read if a craft count is 0. The counts are 3, 4, 4, 4. |
-| `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | 1 | Stores unset width and height if `fmt & 0x8000`. Asset data not checked. |
+| `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | 1 | Stores unset width and height if `fmt & 0x8000`. 43 ROM textures have that format, but the only caller that downscales (the sky loader) loads only 0x0303 textures (phase 4 host run), so not reached. |
 | `spawnInheritedNpcVariantA` | `src/main/npc_slots.c` | 3 | Sends unset message fields that the receiver reads. |
 | `spawnInheritedNpcVariantB` | `src/main/npc_slots.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/npc_slots.c` | 17 | Ignores a failed attach point lookup. Asset data not checked. |
@@ -80,6 +95,40 @@ still a draft (score 99).
 | `menuControllerInput` | `src/menu_overlay/menu_screens.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetMenuSelectionGlobalState` returns nothing, but its `v0` is read as the elite state (two sites). `playerVwingMainUpdate` is called with an extra argument, so its `f32` parameter is always 1.0f. |
 | `thread3_video_handle` | `src/main/boot_threads.c` | - | Matched with the bug kept (2026-12-03, wave 16 gate). When `cfg->unk00 != 0`, the framebuffer width, height, depth and the two offsets (`s1`..`s5`) are used without being set. Reach depends on the game config; the shipped default was not checked. |
 | `getSpeechPlaybackElapsedTime` | `src/main/speech_playback.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
+
+Found in phase 4 and commented in the C (`// original game bug, kept to match`); all match, the "draft score" column
+does not apply:
+
+| Function | File | Original problem and reach |
+|---|---|---|
+| `updatePlayerHudFrame` | `src/mission_overlay/hud_targeting.c` | Camera mode 3: if vehicle slot 0 is inactive, `m[9..11]` is read unset (`s5` at `0x800FD5A8`, again at `0x800FDC74`). Probably unreachable (slot 0 is the player's). |
+| `updateCinematicCameraStateMachine` | `src/mission_overlay/cinematic_camera.c` | If all four tracked frames are 1000 or more away, the unset or stale `best` vector moves the trail point (`sp+32` read at `0x800AD9C0`). Rare. Same pattern as `emitEffectParticlesAlongPath`. |
+| `writeSaveBodyToEeprom`, `writeSaveDataBodyToEeprom` | `src/main/save_eeprom_pak.c` | Controller Pak codes 6, 10, 11 leave `result` unset (owner-accepted, 2026-11-30). Unreachable: every caller passes mode 1 (EEPROM). |
+| `saveLoadDispatcher`, `loadOrSaveEepromRecord` | `src/main/save_eeprom_pak.c` | A mode other than 1 or 2 returns `result` unset (`move v0,s1` at `0x80006900`, `0x80006A74`). Unreachable: the mode is only ever 1 or 2. |
+| `npcTurretUpdate` | `src/mission_overlay/npc_turret.c` | `case 9` has no `break` and falls into `case 7`: `dispatchSlotAction5IfActive` reads the message-9 payload as a 12-byte hit message (unset `+4`, `+8..11`) and may send message 5 (`0x800CA128`). No current sender delivers message 9 to a turret (P8-D2-1). |
+| `updateDestructionDebrisNpc` | `src/main/craft_npc_spawning.c` | `case 9` falls into `case 11` and overwrites bytes 2-7 of the sender's message (inside its object). Not reached by current senders (P8-D2-2). |
+| `findNpcInScaledBoxRegion`, `findNpcInScaledBoxRegionExcludingPair` and the inline copies in the audio cue and spray handlers | `src/main/npc_cues_emitters.c` | Every candidate writes its hit into the caller's buffer, so the nearest NPC is sent a farther NPC's hit and part (P8-D1-2). Effects: the AT-AT reads the wrong part name; the coil handler (`func_main_80077AF0`) computes `name[7] - '1'` as an index with no range check; the Word Devastator looks up the wrong part's health. **Likely in normal play** whenever two NPCs on list 14 lie on the segment. |
+| `npcProbeDriod` | `src/mission_overlay/npc_probe_droid.c` | Its message-6 reply writes a byte at `+2` (`sb v0,2(s3)` at `0x800CB8D0`) of senders that pass a 2-byte slot id: stack padding in every sender checked, C-level out-of-object write (P8-D1-1). |
+
+Found by the host sanitizer run ([`phase4/host_sanitizers.md`](phase4/host_sanitizers.md): the portable C built for
+x86 under ASan/UBSan and run on the ROM's own data). All are in C and match. The first three are commented in the
+code; the rest are not reached by any caller or by the shipped data, so they are listed here only.
+
+| ID | Function | File | Original problem and reach |
+|---|---|---|---|
+| J1 | the chroma smoothing loops of the JFIF decoder | `src/menu_overlay/jfif_handling.c` | The edge test compares the absolute column with the tile width (`widthAlign - 1`), not the image width, so at the right edge the smoothing reads 1 byte past the chroma buffer. **Every colour backdrop**; on the N64 one pixel's colour is slightly off. |
+| J2 | `freeJfifDecodeState` | `src/menu_overlay/jfif_handling.c` | Never frees `range54`: 1,408 bytes leaked per backdrop decode. **Normal path.** |
+| H1 | `applyCheatCodeFromInput` | `src/main/cheat_codes_crc.c` | The HALIFAX path returns without freeing the 1 KiB CRC table. Whenever that code is entered. |
+| Z1 | `processAssetLoadStep` | `src/main/asset_dma_manifest.c` | A ranged read of a compressed asset that ends before the stream's end never finishes (inflate keeps returning `Z_OK` with no output space); for odd sizes the `chunk--` fix-up wraps `avail_in` and `srcOff`. The partial reads in the code are all of uncompressed assets. |
+| L1 | `find_manifest_entry` | `src/main/asset_dma_manifest.c` | A directory name makes `strchr` return NULL and `rs_strncpy` copy a huge count. No caller asks for one. |
+| L2 | `find_manifest_entry` and its path building | `src/main/asset_dma_manifest.c` | A path component of 24 or more characters, or a path of 255 or more, overflows the stack buffers. Manifest names are at most 16 characters. |
+| H3 | `rs_strncat` | `src/main/asset_dma_manifest.c` | Ignores its size argument. No callers. |
+| D2 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | Writes past a 1x3 or 3x1 image and divides by zero for heights 4 and 5. No ROM texture has those sizes. |
+
+Also original behaviour, judged not a problem for the shipped game: the old zlib's leaks and window overrun on
+corrupt streams (Z2, Z3; every shipped stream is valid), `slerpQuaternions(q, -q)` leaving `w` uninterpolated (H2),
+`floatModulo(x, 0)` and the unused `floatMatrixToFixed` converting out-of-range floats (M1), and a JFIF tile width that
+does not divide the image width (J3; the game always uses dividing widths).
 
 ## 5. Needs investigation
 
@@ -92,7 +141,17 @@ All **Possible**.
 | P5c | `tickSpeechSubsystem`, `src/main/speech_playback.c` | `D_main_80139B80[D_main_80139C73 - 1]` reads index -1 (0x80139B7C, an unused bss word) when `enqueueSpeechClip` failed and returned 0, e.g. while a menu voice line holds the single stream slot. In bounds, no crash; the subtitle is then timed against handle 0. Same in the original. |
 | P6b | `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/cutscene_player.c` | A child can be attached to `ENTRY_NODE(parent)` of a 0x80 (hob) entry, whose node is never cleared by the per-frame reset loop, so its child list would carry over between frames. Same as the original; needs cuts-file data to say whether any cutscene does this. |
 | P9 | `initOrUpdatePauseScreenDim`, `src/mission_overlay/hud_and_pause_menu.c` | Indexes the 84-byte table `D_mission_overlay_80109D80` (21 levels x 4) with `gCurrentLevel * 4 + idx` and no bound. Safe if `gCurrentLevel` is always below 21; not verified. |
-| P8 | Stack structs sent through `slotDispatcherIter` and `spawnNpcOfType` | **The largest gap.** Most handlers were not read to see which message fields they use. U1 and U2 are this kind of bug, so there may be more. |
+| P10 | Stale NPC slot ids | Freed slots keep `gNpcSlotList[i].unk00`, and `slotDispatcherIter` only checks for non-NULL, so a send to a slot id held across frames (`trail`, `owner`, `unkE8`, `link`, `vortex[]`, `fx[]`, `unkAC`) reaches an idle or reused context. P8-D2-3 (a 4-byte type query answered with an 8-byte reply by debris NPCs) and P8-D2-5 (the two unrelated message 0x1000 payloads crossing) need this. Whether those ids are invalidated was not traced. |
+| P11 | Spawn reads that depend on asset data | P8-S1-2 and P8-S2-6: `lookupHmtTextureByName` results are ignored for the AT-AT spline walkers (`npc_at_at.c`), "shld" and "01".."04" (`textured_effect_npcs.c`); a missing attach point sends an unset frame (same class as `spawnInheritedNpcVariantC`). HOB data not checked. |
+| P12 | `attached3DSoundEmitterNpcHandler` index, `src/mission_overlay/attached_sound_emitter.c` | `kind` (from `npcWingmanUpdate`: wingman type + 9) indexes the 18-entry `D_mission_overlay_80109B00` with no bound (`0x800BF510`). Types 0-8 are in range; level `.dat` records not checked (P8-S3-1). |
+| P13 | `func_mission_overlay_800EFDE0`, `src/mission_overlay/npc_actor_helpers.c` | A `mode` outside 0-10 leaves `ids[0]` unset, then used as a table index (`0x800F0144`). The mode comes from NPC template data, not checked. |
+| P14 | `spawnChildNpcWithTransform`, `src/main/npc_slots.c` | `PARENT_MTX` can leave `par` NULL; the AT-ST caller is safe, the `textured_effect_npcs.c:710` parent was not traced. |
+| P15 | `getDatItemHealth` (`dat_item_helpers.c`), `objective_tracking.c` type query | Reads health at `+4` of a message-11 reply that turrets and wingmen do not fill when `createAndInitObject` failed (pool exhausted) (P8-D2-4). |
+
+P8 (the message-struct sweep) was done in phase 4: 104 spawn sites and all 144 `slotDispatcherIter` sends, by message
+kind, with a contract per kind ([`phase4/p8_*.md`](phase4/)). Its Confirmed items are in section 4; the rest are P10
+to P12 and P15 above, or judged safe in the reports. Reads past a DAT record at difficulty above 0 (P8-S1-1) are
+unreachable: the difficulty index is always 0 in the shipped game.
 
 ## 6. Declarations that disagree with definitions
 
@@ -101,8 +160,16 @@ work. The comparison at this commit found the groups below. Counts and every sit
 generated list.
 
 **Status 2026-11-29:** the high class was fixed in commit `349a37a` (one prototype per symbol in its owning header,
-local copies deleted); what is left of it is C14 and C15 above. The generated list below is from before that
-commit and is stale; regenerate it in phase 4.
+local copies deleted).
+
+**Status 2026-12-06 (phase 4):** regenerated for the whole tree with `python3 tools/audit/audit.py decls --markdown
+docs/code_audit/declaration_mismatches.md`, which now also has a medium class (integer width or signedness) and the
+globals: 27 high, 29 medium and 88 low function symbols; 21 high and 27 low globals. Nearly all high-class entries are
+local prototypes in `.c` files that disagree with the definition (the triage in
+[`phase4/triage_errors.md`](phase4/triage_errors.md) part 3 checked each: none changes behaviour, because the caller
+ignores a result declared `void` elsewhere or a pointer and an integer travel in the same register). The fix is the
+one from `349a37a`: delete the local copy and include the owning header. The real cases (C16 to C18) are fixed.
+`D_main_bss_801375D8` is a struct in `dat_file_loading.c` and a pointer elsewhere; every user reads its first word.
 
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
@@ -128,6 +195,14 @@ Suggested order:
 
 These do not affect the SN compiler that builds the ROM.
 
+- Phase 4 counts (`tools/audit/audit.py warnings`, after the fixes): 1,802 distinct clang diagnostics, of which about 280
+  are errors (`-Wint-conversion` and `-Wincompatible-function-pointer-types`); the patterns and their risk are in
+  [`phase4/triage_errors.md`](phase4/triage_errors.md) part 2. The biggest: a header saying `s32` for a pointer
+  parameter (83) and NPC objects held as `*(s32 *)(npc + 0x38)` (93). The analyzer still stops on
+  `asset_dma_manifest.c` (C19) and `textured_effect_npcs.c` (local `rs_malloc` and `mat34CrossRowsAndCopyPosPtr`
+  prototypes: include `main_heap.h` and move the second prototype above its first use; verified to match).
+- `measurePlayerSlotTextLayout` (`font_and_player_anim.c`) compared a `char` with `0xFF`, which only works where
+  `char` is unsigned: **fixed** in phase 4 (`include/font.h` field is `u8 *`).
 - Clang 18 reports **errors** (mostly integer and pointer conversions without a cast) in 20 files. Most are in
   `mesh_objects.c`, `display_list_builder.c` and `objective_tracking.c`; the rest are in `boot_threads`, `main_heap`, `controller_si_polling`, `asset_dma_manifest`, `pi_dma_worker`, `debug_text`, `npc_spawn_groups`,
   `asset_subchunk_loading`, `text_files`, `lookup_tables_asset_load`, `game_settings_save`, `musyx_synth`, `dat_item_helpers`, `npc_actor_helpers`, `mission_flow`, `infblock` and `inflate`.
@@ -158,7 +233,10 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `update3DAudioFrame`, `src/main/streamed_voices_3d_audio.c` (was U4) | Nodes join the list only through `play3DSoundEvent` / `play3DSoundEventVariant`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
 | `decodeRdpFormatFlags` / `decodeRdpSizeFlags`, `src/main/texture_loader.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |
 | `tryPlaySpatialSoundWithGates`, `src/mission_overlay/player_craft_physics.c` (was U5) | `unk0B4` is the craft id; every craft init stores a constant 0 to 8 and the switch covers all of them. The original has no default either. |
-| `dispatchSlotAction5IfActive`, `src/mission_overlay/slot_action_dispatch.c` (was P1) | Unreachable: it is called only from `case 7` handlers and no code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
+| `dispatchSlotAction5IfActive`, `src/mission_overlay/slot_action_dispatch.c` (was P1) | No code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). **Corrected in phase 4:** `npcTurretUpdate` also reaches it by falling through from `case 9` (section 4), so "unreachable" holds only while no sender delivers message 9 to a turret. The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
+| `tickMenuSelectionEnterState`, `src/menu_overlay/menu_screens.c` | Writes `buf[-1]` if a page begins with plain text; every page start in the shipped `creditsString` begins with a `#` directive, so it is never reached. |
+| `color` in `src/mission_overlay/hangar_display_npc.c` | Every hangar item name is `ckpg?r/g/w`, so a colour letter is always found (checked in phase 4; the C comment still says "not yet checked"). |
+| The P8 contracts | Kind 2 (destroy, NULL), 3 (`f32 *dt`), 8 (`DatSpawnParams`), 10 (per-handler parameter block), 12 (NULL), 0xE, 0xF: every sender and receiver that can meet agree. Details in [`phase4/`](phase4/). |
 | Thread lookups in `src/main/service_workers.c` (was P2) | The original has no NULL checks either. Ids are `++gServiceWorkerNextId`, never reused; the main, event-queue and PI DMA workers are never unregistered, the save and song workers are guarded by `-1`, and the HUD texture worker is created, used and torn down under the same `gCurrentLevel != 10` test. See P2a for one race. |
 | `commitMeshDrawBatchRefs`, `src/main/display_list_builder.c` (was P3) | Each tag-k ref is recorded immediately before exactly one push onto list k (`emitAllocatedDLCommand` / `reserveAndEmitDLEntry`), and all three lists are walked oldest first, so the named list is never NULL when its tag comes up. See P3b for the opposite case. |
 | `drawTextGlyphRect`, `src/main/display_list_builder.c` (was P4) | `allocateDisplayListBuffer` returns the chunk + 8 after writing through it, so it never returns NULL; exhaustion would fault inside `reclaimDisplayListChunk`, unchecked in the original too. |
@@ -177,20 +255,83 @@ the swapped arguments of `applyToObjectSubstructByFlag`; indexing before `D_main
 `TrailAimQuery.hits` sized for 32; the `normalize_vector` return type; duplicated include guards in five headers; and the
 missing declarations named in that audit (others remain, see section 7).
 
+Fixed in phase 4 (2026-12-06): C16 to C18, B10, the `char` comparison in `measurePlayerSlotTextLayout`, the analyzer
+blockers in `display_list_builder.c`, `font_and_player_anim.c`, `game_settings_save.c`, `grid_cell_cache.c` and
+`hangar_scene.c`, the `attached3DSoundEmitterNpcHandler` declared as data in `npc_wingman.c`, the end of rspboot
+read through the unrelated `findModelAnimKeyframeByPhase` (now `rspbootTextEnd`), and the missing declarations in
+`infblock.c`, `inflate.c`, `infcodes.c`, `lookup_tables_asset_load.c`, `texture_loader.c`, `mission_flow.c` and
+`math_vec_trig.c`. The matching tricks removed are in section 11.
+
 ## 10. Coverage and how to rerun
+
+**Covered in phase 4:** every active C file (157) by all four static passes; every `spawnNpcOfType` and
+`slotDispatcherIter` site (P8); every matching trick (section 11); the three `NON_MATCHING` drafts (all compile, scores
+8, 12 and 58 as written); a host ASan/UBSan run of the code that runs without the hardware (zlib inflate and the asset loader on all 665
+compressed ROM streams plus fuzzing, the manifest lookup, the JFIF decoder on the 61 ROM JPEGs, string, CRC, RNG and
+math helpers, the image downscaler on 319 ROM textures; findings in section 4).
 
 **Not covered**
 
-- The static analyzer did not run on `src/main/asset_dma_manifest.c`, `src/main/game_settings_save.c` or `src/mission_overlay/mission_flow.c`.
-- Only active C was checked. `NON_MATCHING` drafts and code still in assembly were not.
-- Most callees that receive stack structs or buffers, array bounds with run-time indices, general aliasing, and
-  NULL dereferences that cross files.
-- No GCC `-Wmaybe-uninitialized` pass, no sanitizers, no run in an emulator.
+- Code still in assembly (3 functions) and the hand-written assembly segments.
+- General aliasing, NULL dereferences that cross files, and array bounds with run-time indices beyond what the tools
+  reported and the triage read.
+- The analyzer still stops on `asset_dma_manifest.c` and `textured_effect_npcs.c` (section 7).
+- The host run cannot see reads of unset memory (MemorySanitizer has no 32-bit runtime), threads or timing, and did
+  not fuzz the JFIF decoder or the manifest parser.
+- No run in an emulator.
 
-**To rerun** (in WSL, writing outputs outside the repo): preprocess each `src/**/*.c` with `mips-linux-gnu-cpp`
-using the Makefile's include paths and `-D_LANGUAGE_C`; then run `clang --target=mips-linux-gnu -x cpp-output
--std=gnu89` with (a) `-fsyntax-only -Wall -Wextra -Wconditional-uninitialized -Warray-bounds-pointer-arithmetic`,
-and (b) `--analyze -Xclang -analyzer-checker=core,unix,alpha.core.CastSize,alpha.security.ArrayBoundV2`. For (b), add
-`-Wno-int-conversion -Wno-incompatible-function-pointer-types`, or files with those errors are skipped. The
-declaration comparison used `-Xclang -ast-dump`, comparing every `FunctionDecl` and file-scope `VarDecl` by name.
-Those scripts are not in the repo.
+**To rerun** (in WSL; outputs go to `~/rs64_audit/`, never the repo):
+
+```
+python3 tools/audit/audit.py all                    # warnings, analyzer, GCC -Wmaybe-uninitialized, declarations
+python3 tools/audit/audit.py decls --markdown docs/code_audit/declaration_mismatches.md
+python3 tools/audit/check_drafts.py                 # every NON_MATCHING draft compiles; its score is still right
+bash tools/audit/host/run_host_sanitizers.sh        # see tools/audit/host/README.md
+```
+
+**Standing gate after each wave:** `python3 tools/audit/audit.py warnings <touched files>` and `python3
+tools/audit/audit.py decls --touching <touched files> --fail-on-high`; reject new high-class mismatches before
+committing.
+
+## 11. Matching tricks (phase 4 inventory)
+
+Every construct in `src/` that exists only to steer the compiler was listed (486 rows in 8 categories; the list with
+line numbers from before the cleanup is [`phase4/tricks_inventory.md`](phase4/tricks_inventory.md)) and given a
+verdict: approved by the owner, legitimate C, justified (kept with a comment saying why) or replace. Five workers then
+went through the 71 `replace` rows, one set of files each (reports `phase4/fix_A.md` to `fix_E.md` and the "Phase 4
+trick cleanup" sections of the per-file reports).
+
+**Removed** (each file still `OBJECT MATCH`; ROM hash unchanged):
+
+- All 26 `__asm__("symbol")` alias declarations: `voice_pool.c` 8, `display_list_builder.c` 7, `musyx_synth.c` 7,
+  `npc_cues_emitters.c` 2, `speech_playback.c` 1, `debris_npcs.c` 1. They became one declaration per object (a struct
+  over the real layout, the real base symbol of a struct array, a struct view cast at the use, or a `static inline`
+  around the late read).
+- Every `__asm__` block that defined a named symbol or constant: 12 floats and strings became literals in the
+  functions that use them, the `.set dataBlockHeaderSize` became an absolute symbol in `provisional.ld`, and the
+  padding blocks in `grid_cell_cache.c`, `font_and_player_anim.c` and `craft_npc_spawning.c` became `const` arrays.
+- The deep `do {} while (0)` nests in `musyx_synth.c` (6 and 4 deep) and `textured_effect_npcs.c`; the volatile
+  matching devices in `craft_npc_spawning.c`, `display_list_builder.c`, `musyx_synth.c`, `npc_at_st.c`,
+  `player_craft_physics.c` and `streamed_voices_3d_audio.c`; the meaningless `(s32)p > 0` tests (now `p != NULL`,
+  same code); the "Permuter magic" barriers in `player_craft_physics.c`, `font_and_player_anim.c` and
+  `npc_actor_helpers.c`; the local named `permuter`.
+
+**Kept, no legitimate form found yet** (each marked `// Matching trick, no legitimate form found yet:` with what
+was tried; **owner decision**: accept with `TODO(revisit)`, or return the function to `INCLUDE_ASM` with a draft):
+
+| Where | Trick | Score without it |
+|---|---|---|
+| `rebuildMeshInstanceNodesInline`, `src/main/mesh_objects.c` | four `do {} while (0)` nests, 10 levels, used as loop weights | 21-34 (setMesh/addNpc/selectMesh) |
+| `musyxQuerySequenceLocked`, `spreadVoiceParamLockedVariant`, `src/main/musyx_synth.c` | an always-true `if (array)` with a duplicated arm, which pads the loop so the `-1` is not hoisted | 6 |
+| `submitSceneNodeRender`, `src/main/display_list_builder.c` | an empty `do {} while (0);` | 2 |
+| `serviceRumblePakMotors`, `src/main/controller_si_polling.c` | `STOP_RUMBLE_MOTOR(pfs)`, a `do { osMotorStop(pfs); } while (0)` macro whose loop notes stop loop.c hoisting constants | (needs some do/while) |
+| `createMenuTextLabels`, `src/menu_overlay/menu_screens.c` | an unset variable steering register allocation (U8) | 15 |
+
+**Justified** (kept with a comment): 227 rows, mostly single `do {} while (0)` scheduling barriers (re-tested where
+listed in the fix reports), `volatile` on data really shared with an interrupt handler or another thread (the six
+scheduler fields, `dmaSlotMutex`, the voice slot table, `D_main_bss_8013ACF4`), and rodata padding: 15 files still end
+in an unnamed `__asm__(".section .rodata\n.word ...")` block, the form the breadth brief prescribes for garbage words
+after the last literal (they define no symbol; a `const u32` array, as in `grid_cell_cache.c`, is the C alternative
+where the words must not move). The
+`void *volatile` at `D_main_bss_8013AF14` in `musyx_synth.c` (score 7 without it; no writer found) and the remaining
+identical-arms branches are marked `TODO(revisit)`.

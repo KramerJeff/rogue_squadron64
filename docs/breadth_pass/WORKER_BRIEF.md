@@ -157,8 +157,10 @@ Tricks that produced matches earlier in this project:
   It matched `computeCraftSelectTurnFromInput` in mission_overlay/player_craft_physics. `sqrtfAsm`, `sqrtfAsmMovable` and `fabsfAsm` are the
   only inline assembly allowed for code: never write other instructions in `__asm__` to force a match.
 - gcc 2.7.2 files: whether a global is reloaded after a store depends on its MEM_IN_STRUCT flag. If the target
-  reloads where yours does not (or the reverse), access the same symbol through a struct-typed alias
-  (`extern struct { u8 v; } D_x_s __asm__("D_x");`) or through a plain scalar pointer.
+  reloads where yours does not (or the reverse), access the same symbol through a struct view cast at the use
+  (`((struct { u8 v; } *)&D_x)->v`) or through a plain scalar pointer. `__asm__("D_x")` alias declarations are
+  not allowed (removed tree-wide in the 2026-12-06 audit); more replacements are in the depth brief, "Replacing
+  matching tricks".
 
 ## What to hand back
 1. Write detailed notes to a report file in the repo (this is the one file besides your `.c` that you may write):

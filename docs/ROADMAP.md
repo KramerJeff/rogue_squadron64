@@ -189,6 +189,11 @@ two approved helpers. Either approve a third form or record that these stay in a
 
 ## Phase 4: second code audit
 
+**Status 2026-12-06: done except the emulator smoke test (step 7).** The scripts are in `tools/audit/`, the findings
+in `docs/code_audit/ISSUES.md` (P8 and the trick inventory in sections 5, 8 and 11) and the working reports in
+`docs/code_audit/phase4/`. Open owner decisions: the five tricks with no legitimate form yet (ISSUES section 11) and
+U8.
+
 Run it after phase 3, when most mid-sized code is in C and before the giants add another 63,000 instructions of it.
 The first audit says what it did not cover; this one closes those gaps and reviews everything matched since.
 
@@ -247,7 +252,8 @@ The giants sections now exist (2026-11-30): `docs/depth_pass/WORKER_BRIEF.md` ("
 Not needed for "every function in C", but needed for a finished project:
 
 - Names: nearly every function has a name (4 of the 293 left are still `func_*`), but most globals are `D_*`.
-- Data and bss in C instead of splat's assembly, which is also what lets the `__asm__` aliases go away for good.
+- Data and bss in C instead of splat's assembly. (The `__asm__` aliases this was meant to retire were removed in
+  phase 4 by other means.)
 - libultra: link the 115 identified files from `ultralib` sources instead of split assembly; settle the version.
 - The four hand-written assembly blocks in `main` stay assembly; document them.
 - Asset extraction for the data blob, using the format notes in `docs/`.
