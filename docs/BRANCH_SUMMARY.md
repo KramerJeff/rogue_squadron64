@@ -916,3 +916,21 @@ Optional follow-ups the workers proposed, not applied: one `u16[]` declaration f
 
 Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks") and the breadth brief (struct view
 cast instead of an `__asm__` alias).
+
+### Owner decisions on section 1 (2026-12-06, same branch)
+
+The owner asked for the five kept tricks and U8 to be investigated, and approved `-fno-builtin` for C19. Five
+investigator agents, one per file, each with the permuter on a hand-built target from the matching C:
+
+| Item | Outcome |
+|---|---|
+| `musyx_synth.c` duplicated-arm `if (array)` (2 functions) | **Removed**: the MusyX 14-bit controller setter; its hoisted invariants lower loop.c's move threshold |
+| `controller_si_polling.c` `STOP_RUMBLE_MOTOR` | **Removed**: the store common to both arms written once after the join |
+| `menu_screens.c` U8 unset variable | **Removed**: `0x40U` literal, alpha set through an inline with an `s8` parameter |
+| `mesh_objects.c` nests in `rebuildMeshInstanceNodesInline` | Kept: global-alloc needs ~21 weighted refs on `count`; best trick-free 23 (registers only) |
+| `display_list_builder.c` empty `do {} while (0)` | Kept: a sched priority no rewording changes; best trick-free 2 |
+| C19 library prototypes | **Fixed**: `-fno-builtin` for `asset_dma_manifest.c` and `save_eeprom_pak.c`; the six files include `compiler/gcc/string.h` or `PR/os_libc.h` |
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
+failing; the 3 drafts compile. **decide:** the two remaining tricks (accept with `TODO(revisit)`, or back to
+`INCLUDE_ASM`). Lessons added to `docs/depth_pass/WORKER_BRIEF.md` ("Replacing matching tricks").

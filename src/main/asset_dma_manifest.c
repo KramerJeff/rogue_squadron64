@@ -336,7 +336,6 @@ struct asset_load {
 s32 inflateInit_(z_stream *, const char *, s32);
 s32 inflate(z_stream *, s32);
 s32 inflateEnd(z_stream *);
-void *memcpy(void *, const void *, u32);
 
 // 0x80000474: "f5" and then the bytes "to create" (no terminator) up to the end of this file's rodata.
 static const char zlib_version[12] = "f5\0to create";

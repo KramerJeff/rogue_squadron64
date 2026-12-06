@@ -228,3 +228,41 @@ Still a score-2 draft. The `name == NULL` path leaves `$s2` (`i`) as the caller'
   inner loop is needed in any form (the target's `&m->unk08` giv belongs to the outer loop).
 - `applyFlagsToMeshdef1List`: the frustration comment is now a neutral note.
 - Final: `36 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## Trick investigation, 2026-12-06
+
+Function: `rebuildMeshInstanceNodesInline` (the four `do { } while (0)` nests). Outcome: **kept**; no legitimate form
+matches. The comment above the inline has one more line on what this attempt ruled out.
+
+**Mechanism.** The trick-free code is already right instruction for instruction: with the `goto` inner loop and
+`for (i = 0; i < count; i++, n++, offs++)` every insn, branch and delay slot matches, and only registers differ.
+In that form (`-dl -dg` dumps) flow gives offs 17 weighted refs over 38 insns, m 14/29, giv `&m->unk08` 9/26, n 9/27,
+i 8/36, prev 6/17 and count 7/37. Global alloc ranks by `floor_log2(refs) * refs / live_length`, so count comes
+last; the target needs it first (v1). With the live lengths fixed by the code, the target order needs m >= 16
+refs (to pass offs), count >= 21 (to pass m), and prev >= 8 (to pass the giv), which is what the nests give
+(count's load in three levels, the loop test in three, `m =` in two, `prev = NULL` in two). Plain C gives count 7
+refs: its def, three uses in the x76 multiply, the zero test and the loop test at depth 2. Nothing in the C a
+programmer would write adds the other 14 weighted refs. A hard-register preference for v1 could stand in for
+priority, but nothing in this code copies count to or from a v1 register, and m would still have to outrank offs.
+The `goto` inner loop stays: any real inner loop (with loop notes) lets loop.c reduce `&m->unk08` in the inner loop, so
+the giv init moves inside the outer loop.
+
+Forms tried (scores setMesh / addNpc / selectMesh):
+- goto inner, `for` outer with the increments in the header, `arg0->unk0A = arg1`: 26/26/34. With
+  `count = arg1; arg0->unk0A = count;` at the end: 23/23/23 (best trick-free; regalloc only). Increments in the
+  body (`n++; offs++;` at the end): 26. `do/while (i < count)` outer with the nests removed: 23/23/34.
+- Outer loop owning the pointers (`for (i = 0, n = arg0->meshdef0; ...; i++, n++)`): 26. `while (i < count)`: 26.
+  `continue`-style else (`if (*offs == 0) { n->... = NULL; continue; }`): 33/39/46.
+- n as an index (`arg0->meshdef0[i].meshdef1_pointer`, loop.c giv): 26, and it addresses `28(t1)`, not `0(t3)`.
+- A `pre = arg0->object_entry->meshdef0_prelude_offset` local: 26 (CSE already shares it).
+- count reused for the `meshdef1_count` compare: s32 33 (count still late, plus the slt/sltu change), u32 33 (the
+  loop test turns into sltu), u16 30/36/43 and s16 32/38/45 (one insn more).
+- A separate `next` pointer instead of reusing `tmp`: 29/29/37.
+- Macro-style: the whole body in one `do { } while (0)` (returns become `break`): 31/73/59. Uniform extra depth
+  raises offs and m as much as count.
+- Real inner loops: `do/while` inner with a `for` outer 20/20/28, with a `do/while` outer 17/17/28 (structural:
+  the giv init is in the outer loop); ternary store + `while` inner 29/35/42 (+1 insn, re-tests `*offs`).
+- Permuter (hand-built dir `~/rs64_work/invMesh/perm`, target = this function compiled with the trick, base = the
+  for/goto form; 25 min, -j 4, 38k iterations): base 170, best 140. The three 140 candidates add `count++; count--;`
+  inside the inner loop, write `count = tmp == 0; if (count) return;`, or test `else if (count)`. All three only add
+  references to count, so they confirm the mechanism; none is legitimate.

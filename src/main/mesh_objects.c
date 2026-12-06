@@ -701,7 +701,9 @@ extern u32 D_main_bss_8013889C;
 // n > i (> the caller's lod). Each nest is sized so that all three users (setMesh..., addNpc..., selectMesh...)
 // get that order; see the mesh_objects report. Tried 2026-12-06 without the nests: a plain nested for/do-while
 // (score 21 in each caller: loop.c reduces &m->unk08 in the inner loop, and count loses v1), the goto inner
-// loop with a for, a do/while or a while outer loop (23, 27, 32), m taken as n + count (32).
+// loop with a for, a do/while or a while outer loop (23, 27, 32), m taken as n + count (32). Second look the same
+// day: plain C gives count 7 weighted refs where the target order needs about 21, so a macro wrapper, count reuse,
+// a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
 static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
     void *tmp;
     u32 *offs;

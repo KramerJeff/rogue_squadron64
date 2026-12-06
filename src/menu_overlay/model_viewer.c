@@ -3,6 +3,7 @@
 #include "common_variables.h"
 
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 #include "main/display_list_builder.h"
 #include "main/math_vec_trig.h"
 #include "main/font_and_player_anim.h"
@@ -446,7 +447,6 @@ extern struct UnkGlyphFace *D_menu_overlay_800D0110;
 extern u8 gIntroCrawlTextId[];
 extern u8 introCrawlYellowColor[4];
 
-u32 strlen(const char *);
 void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 

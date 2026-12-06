@@ -2291,6 +2291,8 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             // do/while (7, also with 256.0f * z), the z load inside it too (40), z loaded before `if (arg4)` (14),
             // the clamp as a static inline taking world[3][2] (102, two shapes) or j (60); the permuter cannot run
             // on this matched giant (no target .s, and its base score is about 52000 here).
+            // 2026-12-06 investigation: the constant is the first independent insn of the block after the arg4
+            // branch, so only a barrier can order it; a hand-built permuter run (base 215) found only this same line.
             do {
             } while (0);
             j = (s32)(z * 256.0f / 512.0f);

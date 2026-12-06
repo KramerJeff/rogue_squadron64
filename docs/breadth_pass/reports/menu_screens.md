@@ -602,3 +602,38 @@ gcc reuses the identical string constant that `menuControllerInput` emitted, so 
 - Lesson for the depth brief (reload rotation): use `-dp` + a greg scan of spill-register sets to count reloads
   between two points; the GR/FP counter is shared; a `goto` to a shared tail where the target inlined the tail (and
   jump2 merged it after reload) is invisible in the output except through the rotation.
+
+## Trick investigation, 2026-12-06
+
+`createMenuTextLabels` (ISSUES.md section 1, U8) matched only by passing `why2_son_of_why`, set to 0x40 in one arm
+of the alpha `if` and unset on the other path, as both sizes of the second `loadNamedTextureDescriptor` call.
+Removed; the function matches with legitimate C.
+
+**Mechanism.** With the literal `0x40` and the alpha chosen into a register (`if (!arg0) a = -56; else a = -1;`
+then one store), the if/else is simple enough that cse's `-fcse-skip-blocks` path runs across it and keeps the
+`%hi` of `D_menu_overlay_800CFE2C` live past the branch (the target rematerialises it with a new `lui` for the
+`insertLookupEntry` argument). Confirmed with flags: the literal form scores 28 at `-O2` and 6 with
+`-fno-cse-skip-blocks`. The trick's extra set in one arm stopped cse from skipping the block; the single set of a
+constant then became a `REG_EQUIV` and reload put `li a1,64` back at the call. A store in each arm, through a local
+pointer, also stops the skip; cross-jumping later merges the two `sb` into the one at the join. Separately, the
+target loads `-1` / `-56`: a direct store of `0xFF` / `0xC8` (or any constant, cast or not) is folded to the `u8`
+field type at tree level and gives `li 255` / `li 200`, so the value must reach the store through an `s8` (or
+`s32`) variable or parameter.
+
+Forms tried (diff lines in a single-function harness against `build/ref`; 0 = identical):
+
+| Form | Diff |
+|---|---|
+| literal `0x40`, alpha via `s8` var, if/else, one store (phase 4 form) | 28 |
+| same, `var = -1; if (!arg0) var = -56;` / swapped arms / `== 0` / `switch` | 28-30 |
+| ternary into `s8` / `s32` var, one store | 30 |
+| direct ternary or if/else store of constants (with or without `(s8)` casts) | 4 (only `li 255/200` vs `li -1/-56`) |
+| `size = 0x40` before the branch / in both arms of the name `if` | 28 / 41 |
+| `size = 0x40` in both arms of the alpha `if` (two sets, no REG_EQUIV: `s0` kept) | 3 |
+| store in each arm through the global, not a local pointer | 24-30 |
+| store in each arm through a local pointer, `u8` value | 4 |
+| store in each arm through a local pointer, `s8` or `s32` local | 0 |
+| **inline `setUiElementAlpha(struct ui_element *, s8)` called in each arm on a local pointer** | **0** (kept) |
+
+Permuter not needed. The kept form is the inline helper; `if (x) { alpha = -1; label->rgba.a = alpha; } else ...`
+with an `s8 alpha` local also matches. `check_func.py`: `createMenuTextLabels MATCH`, `OBJECT MATCH`.

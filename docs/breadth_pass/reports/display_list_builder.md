@@ -921,3 +921,36 @@ All seven `__asm__` symbol aliases are gone; the only `__asm__` left is the appr
   helper: in an inlined body the symbol address is not CSE'd with the caller's.
 
 File: `77 matched in C, 1 still asm, 0 not matching`, `OBJECT MATCH`.
+
+## Trick investigation, 2026-12-06
+
+Target: the empty `do { } while (0);` in submitSceneNodeRender (before `j = (s32)(z * 256.0f / 512.0f);`).
+Outcome: **kept**; the file is unchanged apart from one comment line.
+
+- **Mechanism.** In the `.sched2` dump the block starts right after the `if (arg4)` branch and holds: the `world`
+  reload `lw t1,0x24(sp)` (A), `lwc1 f0,0x2C(t1)` (B), the 256.0f `movsf` (C), `mul.s` (D). gcc 2.7's
+  `priority()` gives B `prio(A) + cost(A) - 1 = 3` (load latency) and C 1; C has no possible dependence (it is
+  a `const_double` move, and nothing before it in the block touches f2). Scheduling backward from D picks B first,
+  then fills A's latency slot with C. No statement order, temporary, named constant local or operand order can change
+  that: only a barrier between B and C (loop notes, or a label of a branch that dies after sched2; jump2 runs after
+  sched2 in this build) or moving the block boundary. The sibling renderLitMeshFaceGroup has the same one-line
+  `j = (s32)(world[3][2] * 256.0f / 512.0f)` with a `world` reload and gets exactly the trick-free order (constant in
+  the slot, and there the constant takes f0), so the target really had something there.
+- **Tried this session** (all without the empty loop): `{ f32 scale = 256.0f; z = world[3][2]; j = (s32)(z * scale
+  / 512.0f); }` (2), the sibling's one-liner without `z` (2), z set in one `if (arg4)` and the rest in a second
+  `if (arg4)` (2; jump threading merges them, no label left), a real float clamp `if (z < 0.0f) z = 0.0f;` (15, extra
+  code). Earlier attempts are listed in the phase 4 notes and the depth pass 17 section above.
+- **Permuter.** `permute_func.py` cannot run on a matched function, and decomp-permuter's C printer replaces every
+  other function body with a prototype, so -O3 stops inlining them (that is where the old ~52000 base score came
+  from). Hand-built run in `~/rs64_work/invScene/perm/`: base.c is the preprocessed trick-free file cut after
+  submitSceneNodeRender, with `PERM_RANDOMIZE` around the `dlB` allocation and the `if (arg4)` block. Its compile.sh
+  splices the candidate's text after `closeFaceColLoad` (the target function plus any helpers the permuter adds)
+  onto the full reprinted prefix, so every earlier function is still inlined; target.o is the current matching C
+  compiled the same way. Base score 215 (just the one-instruction move). The only score-0 candidate it found was
+  inserting `do { } while (0);` between `z = world[3][2];` and the `j` line, which is the trick itself.
+- Best trick-free score: 2. `check_func.py`: `OBJECT MATCH`.
+
+### Reusable finding
+- To permute a matched function in a file where earlier functions get inlined (-O3), splice the candidate's target
+  function into the full file in compile.sh. Otherwise the permuter's printer turns those functions into prototypes
+  and the base score is meaningless.

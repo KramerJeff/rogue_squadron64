@@ -8,6 +8,7 @@
 #include "main/main_heap.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/text_files.h"
@@ -2009,7 +2010,6 @@ extern struct UnkMaterialTextureEffectSlot D_menu_overlay_800CF180[];
 
 
 extern struct some_texture_context *D_menu_overlay_800CF10C;
-s32 strlen(char *);
 extern s8 D_menu_overlay_800CF161;
 extern s8 D_menu_overlay_800CF162;
 
@@ -2082,7 +2082,6 @@ void resetMaterialTextureEffectSlots(void) {
     }
 }
 
-s32 strlen(char *);
 extern char D_menu_overlay_800CF1A1[];
 extern s8 D_menu_overlay_800CF162;
 
@@ -2674,7 +2673,6 @@ extern u8 D_main_bss_80130B2F;
 extern u8 D_main_bss_80130B46;
 extern s32 D_main_bss_80130B58;
 u8 handleGameSettingsMenu(u8, struct UnkMenuView *, u8, u8, u8);
-s32 strlen(char *);
 
 struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
     u8 n;
@@ -3831,7 +3829,6 @@ extern struct UnkControllerMapEntry D_menu_overlay_800CCA30[];
 extern u16 controllerActionTextIds[];
 extern s16 D_menu_overlay_800CE930[];
 extern s16 D_menu_overlay_800CEB30[];
-s32 strlen(char *);
 
 void controllerSettingsScreen(u8 *arg0, u8 arg1) {
     s32 sp18[14];
@@ -5024,14 +5021,16 @@ void setMenuObjectColorPreset(s32 arg0, u8 arg1) {
 }
 
 extern char strMenuMedalSh[];
+
+// The alpha is passed as a signed char: the target loads -1 / -56 (li v0,-1), which a
+// direct u8 store of 0xFF / 0xC8 does not give.
+static inline void setUiElementAlpha(struct ui_element *e, s8 alpha) {
+    e->rgba.a = alpha;
+}
+
 void createMenuTextLabels(u8 arg0) {
     char *var_a0;
-    struct some_texture_context *temp_v0;
-    struct ui_element *temp_v0_2;
-    struct ui_element *temp_v0_3;
-    struct ui_element *why;
-    u8 why2_son_of_why;
-    s8 var_v0;
+    struct ui_element *label;
 
     if (arg0) {
         var_a0 = "rebel_sh";
@@ -5044,17 +5043,16 @@ void createMenuTextLabels(u8 arg0) {
     D_menu_overlay_800CFE2C->rgba.r = 0xA;
     D_menu_overlay_800CFE2C->rgba.g = 0;
     D_menu_overlay_800CFE2C->rgba.b = 0;
-    why = D_menu_overlay_800CFE2C;
+    // A store in each arm (through the local pointer) keeps cse's skip-blocks from carrying the
+    // %hi of D_menu_overlay_800CFE2C across this branch; cross-jumping merges the two stores later.
+    label = D_menu_overlay_800CFE2C;
     if (!arg0) {
-        var_v0 = -0x38U;
+        setUiElementAlpha(label, -0x38);
     } else {
-        // I don't get how this matches and I hate it
-        why2_son_of_why = 0x40;
-        var_v0 = -1U;
+        setUiElementAlpha(label, -1);
     }
-    why->rgba.a = var_v0;
     insertLookupEntry(D_menu_overlay_800CF07C, D_menu_overlay_800CFE2C, 0xFU);
-    D_menu_overlay_800CFE30 = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, why2_son_of_why, why2_son_of_why, 1U));
+    D_menu_overlay_800CFE30 = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, 0x40U, 0x40U, 1U));
     D_menu_overlay_800CFE30->flags |= 0x02400003;
     D_menu_overlay_800CFE30->rgba.r = 0;
     D_menu_overlay_800CFE30->rgba.g = 0;

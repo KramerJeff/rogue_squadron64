@@ -864,6 +864,24 @@ What replaced them is what a new match should reach for first:
   not become `&gPlayers[idx]`. Drive a header retype from the compiler: change the type, compile every file with
   `check_func.py`, and fix the lines it names. `check_func.py` only prints compiler warnings when a file fails;
   `tools/audit/audit.py gcc <files>` shows them.
+- **A padding trick that keeps loop.c from hoisting an invariant** (identical arms that make the loop longer): count
+  the invariants. `move_movables` hoists while `threshold * savings * lifetime >= insn_count`, and the threshold
+  starts at 120 and drops by 3 for each invariant already moved. Real invariant work moved ahead of the one that must
+  stay in the loop does the padding's job. In `musyx_synth.c`, the MusyX 14-bit controller setter (`value << 7`,
+  then `>> 7` and `& 0x7F`) replaced two always-true duplicate arms (2026-12-06).
+- **A macro or duplicate arm that stops cse from sharing an address across an if/else:** a store in each arm breaks
+  cse's skip-blocks path. A store common to both arms, written once after the join, makes the address be computed
+  again (`controller_si_polling.c`, 2026-12-06).
+- **A constant like -56 or -1 that has to be loaded as a sign-extended byte:** pass it to a small inline whose
+  parameter is `s8` (`setUiElementAlpha`, `menu_screens.c`), rather than relying on an unset or aliased variable.
+- **A barrier the scheduler needs cannot always be reworded.** In gcc 2.7.2 sched, a constant load with no
+  dependency gets priority 1, so it always fills a reload's latency slot. Statement order, temporaries and named
+  constants cannot change that. Only a note or label between the two instructions does
+  (`display_list_builder.c` submitSceneNodeRender keeps its `do {} while (0)`).
+- **Permuting a matched -O3 function:** the permuter's C printer turns the file's other functions into prototypes,
+  which stops inlining and gives a huge base score. Have `compile.sh` splice the candidate function back into the
+  full file, and build `target.o` from the current matching C the same way (`docs/breadth_pass/reports/
+  display_list_builder.md`).
 
 ## The permuter
 

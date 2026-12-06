@@ -187,11 +187,9 @@ void initRumblePakSlots(void) {
     }
 }
 
-/* Probably a statement macro in the original. The do/while(0) wrapper is needed to match: its loop notes keep loop.c
-   from hoisting the constant 4 and the &gSIEventMesgQueue address out of the controller loop (hoisted, they take
-   two more saved registers, as in initRumblePakSlots). An empty do/while(0) after the call does the same. */
-#define STOP_RUMBLE_MOTOR(pfs) do { osMotorStop(pfs); } while (0)
-
+/* unk6A is cleared once after the if/else. The store after the join label recomputes the element address (cse stops
+   at the label), which keeps the loop large enough that loop.c leaves the constant 4 and &gSIEventMesgQueue inside
+   it; reorg then copies the store into the delay slot of the then-arm's jump, giving the two stores of the target. */
 void serviceRumblePakMotors(void) {
     s32 var_s1;
 
@@ -204,12 +202,11 @@ void serviceRumblePakMotors(void) {
             (D_main_80110520[var_s1].unk68 == 0)) continue;
 
         if (osMotorInit(&gSIEventMesgQueue, &D_main_80110520[var_s1].pfs, var_s1) == 0) {
-            STOP_RUMBLE_MOTOR(&D_main_80110520[var_s1].pfs);
-            D_main_80110520[var_s1].unk6A = 0;
+            osMotorStop(&D_main_80110520[var_s1].pfs);
         } else {
             D_main_80110520[var_s1].unk68 = 0;
-            D_main_80110520[var_s1].unk6A = 0;
         }
+        D_main_80110520[var_s1].unk6A = 0;
     }
     osSendMesg(&D_main_bss_80110750, NULL, 0);
 }

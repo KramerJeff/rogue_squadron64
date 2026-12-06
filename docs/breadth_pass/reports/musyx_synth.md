@@ -796,3 +796,43 @@ A legitimate form needs about 26 more pre-loop insns that later passes delete.
   ends the block at the inline's return label, so each read gets its own `lui`.
 - Writing `dest->events[n].f` three times, rather than through an `ev = &dest->events[n]` pointer, changes the global
   allocator's order as much as a 4-deep nest did.
+
+## Trick investigation, 2026-12-06
+
+**Outcome: removed.** musyxQuerySequenceLocked and spreadVoiceParamLockedVariant no longer have the always-true
+`if (D_main_bss_8013D8E4)` / `if (D_main_bss_8013D8A4)` with a duplicated arm. Both now call a new static inline
+`setChannelNoteCell14Inline(ctrl, channel, set, u16 value)`, MusyX's `inpSetMidiCtrl14` (the GameCube dispatch:
+`ctrl < 0x40` gives an MSB/LSB pair at `ctrl & 0x1F` / `+0x20`, `0x80/0x81` and `0x84/0x85` a pair at `ctrl & 0xFE`
+/ `+1`, every other controller the MSB `value >> 7`), with the 7-bit value passed as `arg1 << 7`. For controllers
+0x40 (pedal) and 0x5B (reverb) the dispatch folds to one store of `arg1 & 0x7F`, the same bytes as before. Both
+functions MATCH and the file is `OBJECT MATCH`.
+
+**Mechanism (gcc 2.7.2 loop.c, `move_movables`).** A movable is moved when
+`threshold * savings * lifetime >= insn_count`, with `threshold = 2 * (1 + n_non_fixed_regs)` for a loop without
+calls, and `threshold -= 3` after every movable actually moved ("the more regs we move, the less we like moving
+them"). Here the start value is 120. The loop-test `-1` (life 1, savings 1) is considered last:
+- plain 7-bit setter: 87 insns, 4 moves before it, threshold 108 >= 87, so it is hoisted into t3 (score 6);
+- old trick: 123 insns, 4 moves, 108 < 123, not hoisted;
+- 14-bit setter: 97 insns, but the value arithmetic (`<< 7`, u16 truncation, `>> 7`, `& 0x7F`) adds hoisted
+  invariant chains, 9 moves, threshold 93 < 97, not hoisted. Match.
+- `(u16)(arg1 << 7) >> 7` passed to the 7-bit setter: 95 insns, 8 moves, threshold 96 >= 95, hoisted (score 6).
+
+The threshold was measured first by padding the loop with junk stores (moved at 107 insns, not at 109) and the `-3`
+rule then confirmed against the gcc 2.95 loop.c source, which has the same code.
+
+**Forms tried (trick-free), score of musyxQuerySequenceLocked:**
+| form | loop insns | score |
+|---|---|---|
+| plain (trick deleted) | 87 | 6 |
+| `result = 0; arg0 = next;` duplicated into both arms | 94 | 6 |
+| unlock-and-return inside the loop on the id mismatch (loop.c moves the exit block out of the loop, so no call is left in it) | 87 | 6 |
+| `while (arg0 != -1 && D8E4[arg0 & 0xFF] == arg0)` | 88 | 11 |
+| `(u16)(arg1 << 7) >> 7` with the 7-bit setter | 95 | 6 |
+| 14-bit setter with `arg1 << 7` | 97 | **0** |
+
+The permuter was not needed. A side check: spreadVoiceParamPairLocked (controllers 1 and 0x21 with `arg1` and 0) is
+not this setter with `arg1 << 7` (size 182 against 177, score 172), so it keeps its two explicit calls.
+
+**Reusable:** when a loop-invariant constant is hoisted but must not be, count the movables moved before it, not
+only the loop size: every move lowers loop.c's threshold by 3, so extra invariant work in the loop body (which the
+target's hoisted prologue absorbs) can tip a late movable to "not desirable" with fewer insns than padding needs.

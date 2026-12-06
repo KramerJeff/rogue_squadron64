@@ -39,7 +39,7 @@ done.
 
 | ID | Where | Problem | Can the game reach it? |
 |---|---|---|---|
-| U8 | `createMenuTextLabels`, `src/menu_overlay/menu_screens.c` | **Confirmed, rule break.** `why2_son_of_why` is set only when `arg0 != 0` but passed as both size arguments on both paths. The original passes the constant 64 on both (`li a1,64` at `0x800C0658`); the unset variable is an m2c leftover that steers register allocation, which `CLAUDE.md` forbids. Passing `0x40U` scores 15, writing the alpha store without `why` 14. | The C reads an indeterminate value when `arg0 == 0` (the normal medal path). **Owner decision:** keep, or return the function to `INCLUDE_ASM` with the literal form as a draft. |
+| U8 | `createMenuTextLabels`, `src/menu_overlay/menu_screens.c` | **Fixed 2026-12-06.** `why2_son_of_why` was set only when `arg0 != 0` but passed as both size arguments on both paths; the original passes the constant 64 (`li a1,64` at `0x800C0658`). The C now passes `0x40U` and sets the label's alpha through a small inline with an `s8` parameter, which gives the original's register allocation without the unset variable. | `OBJECT MATCH`; details in the file's report, "Trick investigation, 2026-12-06". |
 
 ## 2. Reads and writes outside an object
 
@@ -63,7 +63,7 @@ done.
 | C16 | `processSceneNode` → `renderLitTexturedMeshFaces`, `src/main/display_list_builder.c` | Called with 3 arguments; the definition takes 4 and `transformAndEmitFaceVertices` dereferences the fourth (`ctx->lights`, `0x800189E0`). The original gets `ctx` by register coincidence (a3 untouched). | **Fixed** (phase 4): real prototype, `ctx` passed explicitly; same code. |
 | C17 | `checkComplexObjectives`, `src/mission_overlay/objective_tracking.c` | The level handlers were called through `s32 (*)(void)`; `lv8`, `lvb`, `lvc`, `lvf`, `lvg` take `f32 dt` and read it from `$f12`. | **Fixed** (phase 4): the table type is `s32 (*)(f32 dt)` (`include/level_objectives.h`), every `lv_*` handler takes `dt`, the call passes it. |
 | C18 | `D_mission_overlay_8010BFDC`, `src/mission_overlay/mission_flow.c` | An `f32` declared `s32` and set to integer 0 (correct only because 0 and 0.0f share their bits). | **Fixed** (phase 4): `f32`, `0.0f`. |
-| C19 | Library prototypes that differ from the C library on purpose | `memcpy(..., u32)` in `asset_dma_manifest.c`: the conflicting prototype stops SN gcc treating `memcpy` as a builtin; without it the 1-byte copy is inlined. Likely the same for the other 4 `-Wincompatible-library-redeclaration` sites (`memcpy`, `bzero`, `strlen` ×3; the `hangar_scene.c` `strlen` is not needed and is harmless). | **Confirmed**, needed to match. Legitimate alternative: `-fno-builtin` for that file in the `Makefile` (verified for `asset_dma_manifest.c`; owner's call, since one flag per file is the rule). |
+| C19 | Library prototypes that differed from the C library on purpose | `memcpy(..., u32)` in `asset_dma_manifest.c` and `save_eeprom_pak.c` stopped SN gcc treating `memcpy` as a builtin (otherwise the small copies are inlined); `bzero` in `voice_decode.c` and `strlen` in `hangar_scene.c`, `menu_screens.c` (×4) and `model_viewer.c` were local copies. | **Fixed 2026-12-06 (owner decision):** the two `memcpy` files get `-fno-builtin` in the `Makefile`; every file now includes `compiler/gcc/string.h` or `PR/os_libc.h` instead of its own prototype. All six files `OBJECT MATCH`. |
 | C20 | Prototypes that differ from the definition and are needed to match | `findCharEntryAltValueByKey` in `craft_select_menus.c` (the header's `u16, u8` adds masking, DIFF 2), `load_hmt_and_hob` in `hangar_scene.c` (the header's `s16` turns `0x8000` into `-32768`, DIFF 1; the callee tests bits 0-2 only). | **Confirmed.** Same behaviour; the local prototypes stay until a legitimate form is found. |
 
 ## 4. Original game bugs
@@ -198,8 +198,8 @@ These do not affect the SN compiler that builds the ROM.
 - Phase 4 counts (`tools/audit/audit.py warnings`, after the fixes): 1,802 distinct clang diagnostics, of which about 280
   are errors (`-Wint-conversion` and `-Wincompatible-function-pointer-types`); the patterns and their risk are in
   [`phase4/triage_errors.md`](phase4/triage_errors.md) part 2. The biggest: a header saying `s32` for a pointer
-  parameter (83) and NPC objects held as `*(s32 *)(npc + 0x38)` (93). The analyzer still stops on
-  `asset_dma_manifest.c` (C19) and `textured_effect_npcs.c` (local `rs_malloc` and `mat34CrossRowsAndCopyPosPtr`
+  parameter (83) and NPC objects held as `*(s32 *)(npc + 0x38)` (93). The analyzer stopped on
+  `asset_dma_manifest.c` (C19, fixed 2026-12-06) and `textured_effect_npcs.c` (local `rs_malloc` and `mat34CrossRowsAndCopyPosPtr`
   prototypes: include `main_heap.h` and move the second prototype above its first use; verified to match).
 - `measurePlayerSlotTextLayout` (`font_and_player_anim.c`) compared a `char` with `0xFF`, which only works where
   `char` is unsigned: **fixed** in phase 4 (`include/font.h` field is `u8 *`).
@@ -317,15 +317,23 @@ trick cleanup" sections of the per-file reports).
   `npc_actor_helpers.c`; the local named `permuter`.
 
 **Kept, no legitimate form found yet** (each marked `// Matching trick, no legitimate form found yet:` with what
-was tried; **owner decision**: accept with `TODO(revisit)`, or return the function to `INCLUDE_ASM` with a draft):
+was tried; **owner decision**: accept with `TODO(revisit)`, or return the function to `INCLUDE_ASM` with a draft).
+A second investigation on 2026-12-06 (one agent per trick, permuter included; the "Trick investigation, 2026-12-06"
+sections of the per-file reports) removed three of the five and confirmed why the other two are needed:
 
-| Where | Trick | Score without it |
-|---|---|---|
-| `rebuildMeshInstanceNodesInline`, `src/main/mesh_objects.c` | four `do {} while (0)` nests, 10 levels, used as loop weights | 21-34 (setMesh/addNpc/selectMesh) |
-| `musyxQuerySequenceLocked`, `spreadVoiceParamLockedVariant`, `src/main/musyx_synth.c` | an always-true `if (array)` with a duplicated arm, which pads the loop so the `-1` is not hoisted | 6 |
-| `submitSceneNodeRender`, `src/main/display_list_builder.c` | an empty `do {} while (0);` | 2 |
-| `serviceRumblePakMotors`, `src/main/controller_si_polling.c` | `STOP_RUMBLE_MOTOR(pfs)`, a `do { osMotorStop(pfs); } while (0)` macro whose loop notes stop loop.c hoisting constants | (needs some do/while) |
-| `createMenuTextLabels`, `src/menu_overlay/menu_screens.c` | an unset variable steering register allocation (U8) | 15 |
+| Where | Trick | Score without it | Why it stays |
+|---|---|---|---|
+| `rebuildMeshInstanceNodesInline`, `src/main/mesh_objects.c` | four `do {} while (0)` nests, 10 levels, used as loop weights | 23 (setMesh/addNpc/selectMesh), registers only | global-alloc ranks pseudos by weighted refs / live length; `count` needs about 21 weighted refs to take `v1` first, and plain code gives it 7. The permuter's best (140 from 170) only added fake uses of `count`. |
+| `submitSceneNodeRender`, `src/main/display_list_builder.c` | an empty `do {} while (0);` | 2 | gcc 2.7.2 sched gives the 256.0f constant priority 1, so it always fills the reload's latency slot; only a note or label between the two changes that. The permuter's only score-0 candidate was the trick. |
+
+**Removed by the 2026-12-06 investigation:**
+
+- `musyxQuerySequenceLocked`, `spreadVoiceParamLockedVariant` (`musyx_synth.c`): the always-true `if (array)` with
+  duplicated arms. The value now goes through the MusyX 14-bit controller setter (`value << 7`, then `>> 7` /
+  `& 0x7F`); its invariants, hoisted first, lower loop.c's move threshold so the loop-test `-1` stays in the loop.
+- `serviceRumblePakMotors` (`controller_si_polling.c`): the `STOP_RUMBLE_MOTOR` do/while macro. The common
+  `unk6A = 0` store is written once after the if/else, so cse does not share the address across the arms.
+- `createMenuTextLabels` (`menu_screens.c`): the unset variable (U8, above).
 
 **Justified** (kept with a comment): 227 rows, mostly single `do {} while (0)` scheduling barriers (re-tested where
 listed in the fix reports), `volatile` on data really shared with an interrupt handler or another thread (the six

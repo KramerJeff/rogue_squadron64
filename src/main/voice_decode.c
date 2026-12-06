@@ -1,5 +1,6 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "PR/os_libc.h"
 
 typedef struct {
     s16 v0, v1, v2, v3, v4, v5, v6, v7;
@@ -91,8 +92,6 @@ typedef struct {
     u8 pad11A0[0x28];
     s32 pos; /* 0x11C8: bit position in buf */
 } VoiceDecodeState;
-
-extern void bzero(void *, int);
 
 #define GET_BITS(dst, n)                                       \
     if (bits > (n)) {                                          \

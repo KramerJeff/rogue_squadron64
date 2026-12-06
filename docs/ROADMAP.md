@@ -189,8 +189,9 @@ two approved helpers. Either approve a third form or record that these stay in a
 
 **Status 2026-12-06: done.** The owner booted `build/tyler.z64` in an emulator (step 7) and it ran without problems. The scripts are in `tools/audit/`, the findings
 in `docs/code_audit/ISSUES.md` (P8 and the trick inventory in sections 5, 8 and 11) and the working reports in
-`docs/code_audit/phase4/`. Open owner decisions: the five tricks with no legitimate form yet (ISSUES section 11) and
-U8.
+`docs/code_audit/phase4/`. A second investigation (2026-12-06) removed three of the five kept tricks and fixed U8
+and C19; the two tricks left (`mesh_objects.c`, `display_list_builder.c`, ISSUES section 11) await the owner's
+accept-or-`INCLUDE_ASM` decision.
 
 Run it after phase 3, when most mid-sized code is in C and before the giants add another 63,000 instructions of it.
 The first audit says what it did not cover; this one closes those gaps and reviews everything matched since.

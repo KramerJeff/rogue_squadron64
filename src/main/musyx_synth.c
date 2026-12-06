@@ -158,6 +158,22 @@ static inline void setChannelNoteCellInline(u8 arg0, u8 arg1, u8 arg2, u8 arg3) 
     }
 }
 
+/* MusyX inpSetMidiCtrl14: a 14-bit controller value; the hi-res controllers get an MSB/LSB pair, the others the MSB */
+static inline void setChannelNoteCell14Inline(u8 ctrl, u8 channel, u8 set, u16 value) {
+    if (ctrl < 0x40) {
+        setChannelNoteCellInline(ctrl & 0x1F, channel, set, value >> 7);
+        setChannelNoteCellInline((ctrl & 0x1F) + 0x20, channel, set, value & 0x7F);
+    } else if (ctrl == 0x80 || ctrl == 0x81) {
+        setChannelNoteCellInline(ctrl & 0xFE, channel, set, value >> 7);
+        setChannelNoteCellInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
+    } else if (ctrl == 0x84 || ctrl == 0x85) {
+        setChannelNoteCellInline(ctrl & 0xFE, channel, set, value >> 7);
+        setChannelNoteCellInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
+    } else {
+        setChannelNoteCellInline(ctrl, channel, set, value >> 7);
+    }
+}
+
 extern u8 D_main_bss_8013C460[];
 extern u8 D_main_bss_80142040[][16];
 
@@ -1884,18 +1900,12 @@ s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                // Matching trick, no legitimate form found yet: the always-true test of the array address and its
-                // duplicate arm (merged again after loop.c) pad the loop to ~123 real insns, above loop.c's
-                // move threshold, so the loop-test -1 is not hoisted (without them: 87 insns, -1 hoisted into t3,
-                // score 6). Tried: the MusyX synthFXSetCtrl shape (else return / else break), a for loop, and the
-                // loop in an inline helper called between the mutex calls (score 25-28).
-                if (D_main_bss_8013D8E4) {
-                    setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-                } else {
-                    setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-                }
+                // The 7-bit value goes through the 14-bit setter (MusyX synthFXSetCtrl14). Its value arithmetic,
+                // hoisted out of the loop, is what keeps loop.c from also hoisting the loop-test -1; the plain
+                // 7-bit setter hoists it (score 6).
+                setChannelNoteCell14Inline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1 << 7);
             } else {
-                setChannelNoteCellInline(0x40, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
+                setChannelNoteCell14Inline(0x40, idx, D_main_bss_8013D8CF[idx].unk00, arg1 << 7);
             }
             result = 0;
             arg0 = D_main_bss_8013D890[idx].unk00;
@@ -2114,17 +2124,10 @@ s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
                 break;
             }
             if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                // Matching trick, no legitimate form found yet: the always-true test of the array address and its
-                // duplicate arm (merged again after loop.c) pad the loop to ~123 real insns, above loop.c's
-                // move threshold, so the loop-test -1 is not hoisted (without them -1 is hoisted into t3, score 6).
-                // The tries are listed at musyxQuerySequenceLocked.
-                if (D_main_bss_8013D8A4) {
-                    setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-                } else {
-                    setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-                }
+                // The 14-bit setter, as in musyxQuerySequenceLocked.
+                setChannelNoteCell14Inline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1 << 7);
             } else {
-                setChannelNoteCellInline(0x5B, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
+                setChannelNoteCell14Inline(0x5B, idx, D_main_bss_8013D8CF[idx].unk00, arg1 << 7);
             }
             result = 0;
             arg0 = D_main_bss_8013D890[idx].unk00;

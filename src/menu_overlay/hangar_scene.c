@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/main_heap.h"
+#include "compiler/gcc/string.h"
 
 #include "PR/ultratypes.h"
 #include "game_settings.h"
@@ -250,7 +251,6 @@ void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
 void updateHangarBayScene(u8);
 u8 *walkMeshdef0List(char *);
 void *allocAndSetupModelInstance(void *);
-s32 strlen(const char *);
 extern Vec3f D_menu_overlay_800CC52C[8];
 extern enum PlayerCraft dDefaultCraftForLevel[];
 extern u32 D_main_bss_8013889C;
