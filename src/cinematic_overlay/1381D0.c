@@ -383,10 +383,6 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     clearDeferredClearRequest();
 }
 
-#if 0
-// Due to string re-use in the rodata section, this can't be fully matched until a couple other functions
-// are matched too
-// As written though, the .text section matches 100%
 struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
     char sp10[0x20];
     u32 var_s1;
@@ -405,22 +401,22 @@ struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
             memcpy(temp_v0->unk13D8[0x23].unk00, "pl_crafts/vwing", 0x10);
         }
     }
-    D_cinematic_overlay_800B1900 = rs_malloc(temp_v0->unk13D8_active_count * sizeof(struct D_cinematic_overlay_800B1900_type), 0x10U);
-    rs_memset(D_cinematic_overlay_800B1900, 0U, temp_v0->unk13D8_active_count * sizeof(struct D_cinematic_overlay_800B1900_type));
+    gCutsceneEntries = rs_malloc(temp_v0->unk13D8_active_count * sizeof(struct D_cinematic_overlay_800B1900_type), 0x10U);
+    rs_memset(gCutsceneEntries, 0U, temp_v0->unk13D8_active_count * sizeof(struct D_cinematic_overlay_800B1900_type));
     for (var_s4 = 0; var_s4 < temp_v0->unk13D8_active_count; var_s4++) {
-        D_cinematic_overlay_800B1900[var_s4].unk000 = 0;
-        D_cinematic_overlay_800B1900[var_s4].unk068 = 5.0f;
-        D_cinematic_overlay_800B1900[var_s4].unk0B8 = 0xFFFF;
-        clearVec4QuadStruct(D_cinematic_overlay_800B1900[var_s4].unk088);
+        gCutsceneEntries[var_s4].unk000 = 0;
+        gCutsceneEntries[var_s4].unk068 = 5.0f;
+        gCutsceneEntries[var_s4].unk0B8 = 0xFFFF;
+        clearVec4QuadStruct(gCutsceneEntries[var_s4].unk088);
         var_s1 = strlen(temp_v0->unk13D8[var_s4].unk00) - 1;
-        D_cinematic_overlay_800B1900[var_s4].unk001 = var_s1;
+        gCutsceneEntries[var_s4].unk001 = var_s1;
         if (rs_strcmp(temp_v0->unk13D8[var_s4].unk00, "pl_crafts/t16") == 0) continue;
         if (!((temp_v0->unk13D8[var_s4].unk00[var_s1] - '0') < 0xAU)) continue;
 
         while (((temp_v0->unk13D8[var_s4].unk00[var_s1] - '0') < 0xAU) || (temp_v0->unk13D8[var_s4].unk00[var_s1] == '_')) {
             var_s1--;
         }
-        D_cinematic_overlay_800B1900[var_s4].unk001 = var_s1;
+        gCutsceneEntries[var_s4].unk001 = var_s1;
     }
     cuts_0058_bubble_sort(temp_v0);
     spawnCutsceneObjectsFromList(temp_v0, level_id, 0U);
@@ -436,15 +432,6 @@ struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
     }
     return temp_v0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/1381D0", load_cutscene);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", strCinPlCraftsVwing);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A518C);
-
-INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/1381D0", D_cinematic_overlay_800A519C);
-#endif
 
 struct CinematicTrackKey {
     f32 v[3];
@@ -964,7 +951,6 @@ struct CutsceneCraftCtx {
 extern struct CutsceneSlotOffset D_800B04AC[];
 extern void *D_cinematic_overlay_800B0B40[32];
 extern s32 D_main_bss_80130B58;
-extern u32 strCinPlCraftsVwing[];
 extern s32 D_main_bss_80130B50;
 u8 *walkMeshdef0List(char *);
 void *allocAndSetupModelInstance(void *);
@@ -1037,7 +1023,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
         if ((u8)bytesDifferInline((u8 *)name, D_cinematic_overlay_800A52B4, 2)) {
             found = 0;
             path = strlen(gCutsceneAssetPaths[assetIdx].path) != 0 ? gCutsceneAssetPaths[assetIdx].path : name;
-            if (levelId == 0x13 && (D_main_bss_80130B58 & 2) && rs_strcmp((u8 *)path, (u8 *)strCinPlCraftsVwing) == 0) {
+            if (levelId == 0x13 && (D_main_bss_80130B58 & 2) && rs_strcmp((u8 *)path, (u8 *)"pl_crafts/vwing") == 0) {
                 path = "pl_crafts/rmobil";
             }
             for (n = 0; n < nLoaded; n++) {
@@ -2906,8 +2892,6 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
     }
 }
 
-extern u32 strCinPlCraftsVwing[];
-extern u32 D_cinematic_overlay_800A518C[];
 extern u16 D_cinematic_overlay_800B0B24;
 
 void processCutsceneActions(struct cuts_file_constant *arg0, u8 arg1) {
@@ -2946,7 +2930,7 @@ void processCutsceneActions(struct cuts_file_constant *arg0, u8 arg1) {
                     memcpy(arg0->unk13D8[slot].unk00, "pl_crafts/awing", 16);
                     break;
                 case 3:
-                    memcpy(arg0->unk13D8[slot].unk00, (char *)strCinPlCraftsVwing, 16);
+                    memcpy(arg0->unk13D8[slot].unk00, "pl_crafts/vwing", 16);
                     break;
                 case 4:
                     memcpy(arg0->unk13D8[slot].unk00, "pl_crafts/snowspeeder", 22);
@@ -2958,7 +2942,7 @@ void processCutsceneActions(struct cuts_file_constant *arg0, u8 arg1) {
                     memcpy(arg0->unk13D8[slot].unk00, "tie_inter", 10);
                     break;
                 case 7:
-                    memcpy(arg0->unk13D8[slot].unk00, (char *)D_cinematic_overlay_800A518C, 14);
+                    memcpy(arg0->unk13D8[slot].unk00, "pl_crafts/t16", 14);
                     break;
                 case 8:
                     memcpy(arg0->unk13D8[slot].unk00, "pl_crafts/koelsch", 18);

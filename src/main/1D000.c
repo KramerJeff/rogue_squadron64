@@ -101,7 +101,10 @@ f32 atan2Approx(f32 arg0, f32 arg1) {
     return 0.0f;
 }
 
+INCLUDE_ASM("asm/nonmatchings/main/1D000", mat3x3InverseInto);
+
 #if 0
+// NON_MATCHING: score 12 - one neg.s short: -ffast-math lets combine fold (neg (minus a b)) into (minus b a); plain gcc 2.7.2 -O2 matches exactly; see report
 void mat3x3InverseInto(Mat4x3 arg0, Mat4x3 arg1) {
     f32 temp_fa0;
     f32 temp_fa1;
@@ -122,8 +125,8 @@ void mat3x3InverseInto(Mat4x3 arg0, Mat4x3 arg1) {
     temp_ft2 = arg1[1][0];
     temp_ft3 = arg1[2][0];
     temp_fa0   =   (temp_fa1 * temp_ft1) - (temp_fv1 * temp_fv0);
-    // If you change the `-` here to a `+` you get REALLY close to match, but its obviously wrong.
-    temp_ft1_2 = -((temp_ft2 * temp_ft1) - (temp_ft3 * temp_fv0));
+    temp_ft1_2 = (temp_ft2 * temp_ft1) - (temp_ft3 * temp_fv0);
+    temp_ft1_2 = -temp_ft1_2;
     temp_ft2_2 =   (temp_ft2 * temp_fv1) - (temp_ft3 * temp_fa1);
     temp_ft3_2 = 1.0f / ((arg1[0][0] * temp_fa0) + (arg1[0][1] * temp_ft1_2) + (arg1[0][2] * temp_ft2_2));
     arg0[0][0] =  temp_ft3_2 * temp_fa0;
@@ -139,8 +142,6 @@ void mat3x3InverseInto(Mat4x3 arg0, Mat4x3 arg1) {
     arg0[3][1] = ((-arg1[3][0] * arg0[1][0]) - (arg1[3][1] * arg0[1][1])) - (arg1[3][2] * arg0[1][2]);
     arg0[3][2] = ((-arg1[3][0] * arg0[2][0]) - (arg1[3][1] * arg0[2][1])) - (arg1[3][2] * arg0[2][2]);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/main/1D000", mat3x3InverseInto);
 #endif
 
 typedef struct { s16 i[4][4]; u16 f[4][4]; } FmMtx;
