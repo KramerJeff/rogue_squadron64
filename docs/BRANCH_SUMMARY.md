@@ -869,3 +869,23 @@ failing.
 For the owner: an earlier function in main/84830 (around line 1551) still uses a 6-level `do { } while (0)` nest. It
 was committed in an earlier pass and is the same kind of trick that was just declined for allocateSynthVoice. The
 nested-if shape may replace it.
+
+## Last-four pass (2026-12-06, branch `claude/last-four-functions`)
+
+Branched from `origin/master` at `f6e424a` (PR #13 merged). One session and no worker agents, on the four functions
+still in assembly.
+
+| File | Result | Commit |
+|---|---|---|
+| `cinematic_overlay/1381D0.c` | `load_cutscene` matches. Its text had matched for months; the strings it shares were still named through `extern`s in two functions matched since, and plain literals fixed that | `e12f890` |
+| `main/1D000.c` | `mat3x3InverseInto` stays in assembly; the draft is now in the standard shape at score 12. It matches exactly without `-ffast-math`, but the file needs that flag, and under it `combine` folds the cofactor's `neg` into its `sub`. Reusing a variable keeps the `neg` but breaks sched1's birthing rule (67-70); an identical-arms boundary gives 38 | `7e72ead` |
+| `cinematic_overlay/1381D0.c` | `despawnCutsceneNpcSlot` unchanged at 8. Permuter, 15 minutes, about 20,000 iterations: nothing better than base | - |
+| `main/84830.c` | `tickAudioChannel` unchanged at 58. Tested, not committed: the identical-arms default (`if (c) done = 0; else done = 0;`, with the default moved last, as the target has it) scores 119. jump merges the arms early, and the other cases' `done = 0` tails cross-jump into it | - |
+
+Permuter on the `mat3x3InverseInto` variable-reuse version (15 minutes, about 13,000 iterations): best 180 against a base of 385 (permuter units), from a `q = new_var` copy; no match.
+
+Gate: build, ROM hash `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, refs snapshotted, `check_all.sh` 157 files, 0
+failing. `match_queue.py`: 3 functions left (1,124 instructions).
+
+Lessons added to `docs/depth_pass/WORKER_BRIEF.md` (Scheduling): the `-ffast-math` neg fold with its
+`--try-compilers` test, and re-checking stale "blocked on rodata" notes.

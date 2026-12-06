@@ -810,6 +810,18 @@ The scheduler orders instructions inside a basic block by dependency depth, and 
 - The target uses a callee's `u16`/`u8` result without masking it after the call: call through a commented cast to
   an `s32`-returning function pointer rather than changing the shared prototype (`func_mission_overlay_800EFDE0`,
   same file).
+- **A `neg.s` fed by a `sub.s` in a `-ffast-math` file** (mat3x3InverseInto, main/1D000, 2026-12-06). `-ffast-math`
+  turns `-(a - b)` into `b - a`: at tree level for one expression, and in `combine` for `t = a - b; t = -t;`. The
+  target is one `neg.s` short of yours. Run `--try-compilers` first: if the function matches only without
+  `-ffast-math`, the fold is the whole problem. `combine` keeps the `neg` only if an input of the subtraction is
+  written again between the two statements (`use_crosses_set_p`). In plain C that means a variable set twice. Its
+  first set then stops counting as a "birthing" insn for gcc 2.7.2 sched1 (`birthing_insn_p` needs
+  `reg_n_sets == 1`), so it moves to the top of the block. No legal shape has been found that avoids both.
+- **Re-check a "blocked on rodata" note before believing it** (load_cutscene, cinematic_overlay/1381D0, 2026-12-06).
+  The draft's text had matched for months. The functions that shared its strings had since been matched, but they
+  still named the strings through `extern`s. Switching those to plain literals let gcc merge the strings and matched
+  the draft with no change to its body. `grep` the `asm/nonmatchings` tree for the rodata symbol: if no `.s` file
+  still uses it, the blocker is gone.
 
 ## The permuter
 
