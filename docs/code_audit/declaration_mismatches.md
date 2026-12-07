@@ -26,7 +26,7 @@ None.
 
 | Symbol | Reference | Differing declarations: difference |
 |---|---|---|
-| `D_main_bss_80130B58` | include/main/bss_80130B10.h:12 *(no C definition)* | mission_overlay/attached_sound_emitter.c:46: long[] / long |
+| `gGameSettingsCheatCodeFlags` | include/main/bss_80130B10.h:12 *(no C definition)* | mission_overlay/attached_sound_emitter.c:46: long[] / long |
 
 ## Globals with conflicting types, low class (0)
 

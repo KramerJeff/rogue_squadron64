@@ -229,7 +229,7 @@ registerServiceWorker      = 0x80006C28;
 // looks up worker by id, osStartThread
 startServiceWorker         = 0x80006D9C;
 // SAVE/LOAD message state machine (msg=1=SAVE uses adler32+EEPROM write, msg=2=LOAD)
-saveLoadDispatcher         = 0x80006798;
+writeSaveRecord         = 0x80006798; // was saveLoadDispatcher
 // walks registry by id, osRecvMesg(BLOCK)
 recvServiceMessage         = 0x80006F24;
 // non-blocking variant of recvServiceMessage
@@ -884,7 +884,7 @@ allocNpcContextArrays            = 0x8003FD54;
 // returns D_8013A5C0_type.unk50 (active account bitmask)
 getActiveAccountsBitmask         = 0x8006E8AC;
 // returns D_8013A5C0_type.unk51
-getAccountUnk51                  = 0x8006E8BC;
+getLastSelectedAccount                  = 0x8006E8BC; // was getAccountUnk51
 // parses byte-packed account data (medals etc)
 parseAccountDataBytes            = 0x8006EB48;
 
@@ -892,11 +892,11 @@ parseAccountDataBytes            = 0x8006EB48;
 // initializes the memory pack
 initMemoryPack               = 0x80005960;
 // writes save_data_body to EEPROM
-writeSaveBodyToEeprom        = 0x80005B9C;
+writePakSaveRecord        = 0x80005B9C; // was writeSaveBodyToEeprom
 // writes gSaveDataBody (D_8013A5C0) to EEPROM
-writeSaveDataBodyToEeprom    = 0x80005F18;
+readPakSaveRecord    = 0x80005F18; // was writeSaveDataBodyToEeprom
 // copies save_data_body.unk08 (purpose unclear per docs)
-copySaveUnk08                = 0x80006198;
+readPakSaveHeaders                = 0x80006198; // was copySaveUnk08
 // returns ptr to account_data from gSaveDataBody
 getAccountDataPtr            = 0x8006EE5C;
 // setup for DMAs related to asset loading (uses gServiceRegistry list)
@@ -1279,7 +1279,7 @@ findCachedMaterialNode   = 0x80022164; // was resetMaterialExpiryById
 // done → render setup → audio submit → submitGfxFrame. Confirmed via
 // sister-repo docs/controller_stuff/func_800B47C4.c.
 // 4-iter loop over controllers, copies pad data into output buffer at MEM_W(0x80110748)+i*6
-pollControllerInputs = 0x80002FF4;
+copyPolledControllerPads = 0x80002FF4; // was pollControllerInputs
 // calls waitForPostSwapAck then func_80001880 (clears flag at 0x8010FEFC)
 waitForPrevFrameDone = 0x8000A86C;
 // resets per-frame counters at 0x8011A90A/0C/0E/10, calls heapWalker, slot dispatch
@@ -2343,7 +2343,7 @@ placeOnSplineWithOrientation     = 0x80065A60; // was buildPositionAndCallTransf
 // (f4=x,f6=y,f8=z,f10=scale) — multiplies by scale, cvt.w.s, packs into 64-bit s16-int + s16-frac halves at $t7+0x20 and $t7+0x0 (N64 Mtx row layout); advances $t7+=8
 packMtxRowFloatToFixed                  = 0x80018E60;
 // returns 1 if gSaveDataBody[+0xA2] != 0x3A (the save-pending marker set by setUnlockBitAndPersist); used by runIdleFramesAndLoadSaveData to gate idle progression
-isSaveStateNotPending                   = 0x8006F388;
+isSaveMarkerMissing                   = 0x8006F388; // was isSaveStateNotPending
 func_main_800927B0                      = 0x800927B0; // defined:true
 func_main_80092A54                      = 0x80092A54; // defined:true
 func_main_80092CF0                      = 0x80092CF0; // defined:true
@@ -2486,8 +2486,8 @@ concatChildTransformAlongChain         = 0x800799C0;
 initWaterSprayEffectAndSfx             = 0x80079A70;
 setRandomPartLaunch             = 0x80079A94; // was spawnNpcWithRandomRotation
 setRandomFacingDirection               = 0x80079C10;
-isControllerStickReady                 = 0x80079EF4;
-pollControllerUntilButtonsLatched      = 0x80079F70;
+isControllerConnected                 = 0x80079EF4; // was isControllerStickReady
+waitForButtonsReleased      = 0x80079F70; // was pollControllerUntilButtonsLatched
 getControllerStickXPercentageGated     = 0x8007A000;
 getControllerStickYPercentageGated     = 0x8007A034;
 downscaleImageHalfResBoxFilter         = 0x8007A260;
@@ -2637,7 +2637,7 @@ spawnWorldDevastatorVacuumDebris             = 0x8007E810;
 resetVacuumTextureAnimsRegistered                     = 0x800820E4; // was clearObjectPoolStateFlag
 initWorldDevastatorActor                      = 0x800820F0; // was npcSpawnInitTimedEffect
 initShieldGeneratorActor                       = 0x8008221C; // was npcSpawnInitMarkActive
-isCheatCodeIndexAllowed                      = 0x800824B8;
+isCheatCodeSaved                      = 0x800824B8; // was isCheatCodeIndexAllowed
 salFree                                 = 0x80083C50; // was audioSeqFree
 sndSin                     = 0x80083C9C; // was lookupSineFromAngleTable
 synthSetBpm                      = 0x80083D20; // was setTrackVoiceTickBudget
@@ -2661,7 +2661,7 @@ applyAccountUnlocksToSettings                = 0x8006E018;
 serializeSettingsToSaveAndPersist            = 0x8006E1BC;
 createAccountProfile                         = 0x8006E8CC;
 packAccountProgressBits                      = 0x8006EB94;
-getSaveScratchBufferPtr                      = 0x8006EC10;
+getHighscoreTable                      = 0x8006EC10; // was getSaveScratchBufferPtr
 findUnusedAccountId                          = 0x8006EC1C;
 resetSettingsClearSaveAndReload              = 0x8006EC8C;
 initIdleDemoTimersAndSave                    = 0x8006ECD4;
@@ -2669,7 +2669,7 @@ resetMixerVolumesAndFlags                    = 0x8006ED50;
 copyAccountRecordAndMarkActive               = 0x8006EE94;
 clearAccountRecordAndMarkInactive            = 0x8006EF2C;
 stopSaveServiceWorker                        = 0x8006EFDC;
-classifySaveStateFromInput                   = 0x8006F0B8;
+handleSaveError                   = 0x8006F0B8; // was classifySaveStateFromInput
 loadSaveDataIfNotLoaded                      = 0x8006F10C;
 persistSaveDataBody                          = 0x8006F1A8;
 
@@ -2867,9 +2867,9 @@ getUsableRdramSize                           = 0x80002664;
 computeElapsedMillis                         = 0x80002690;
 startRumbleEffect                            = 0x80002ADC;
 stopRumbleEffect                             = 0x80002BA8;
-initRumblePakSlots                           = 0x80002C5C;
-serviceRumblePakMotors                       = 0x80002D28;
-bindControllerStatusBuffer                   = 0x80003104;
+disableRumbleAndStopMotors                           = 0x80002C5C; // was initRumblePakSlots
+stopAllRumbleEffects                       = 0x80002D28; // was serviceRumblePakMotors
+bindControllerPadBuffer                   = 0x80003104; // was bindControllerStatusBuffer
 isRumbleSlotActive                           = 0x80003150;
 clearControllerPakPresence                   = 0x80003188;
 setRumbleSuspended                           = 0x800031D0;
@@ -3040,8 +3040,8 @@ startStageTimerAndAdvance              = 0x801092E4;
 triggerObjectiveCompleteWithVoiceLines = 0x80109324;
 triggerObjectiveVoiceLineOnce          = 0x801093DC;
 enableObjectiveBooleanRange            = 0x801095DC;
-loadOrSaveEepromRecord                 = 0x80006934;
-loadOrSaveAllEepromRecords             = 0x80006A9C;
+readSaveRecord                 = 0x80006934; // was loadOrSaveEepromRecord
+readSaveRecordHeaders             = 0x80006A9C; // was loadOrSaveAllEepromRecords
 checkServiceWorkerStackGuard           = 0x80006DEC;
 sendServiceMessageAwaitReply           = 0x80007148;
 signalServiceWorkerStop                = 0x8000703C;
@@ -3077,7 +3077,7 @@ fake_func_800027B8 = 0x800027B8; // defined:true type:u32
 // Called after osContGetReadData in func_80002E10
 // Probably something akin to `update_controller` from MK64
 // called by siServiceThread after osContGetReadData; iterates 4 slots at 0x80110520 (per-slot active flag +0x6B, u16-ptr +0x70, f32 timer +0x80, flags +0x6C) — likely rumble timing/pattern advance
-processPolledControllerData = 0x800027C0;
+updateRumbleMotors = 0x800027C0; // was processPolledControllerData
 
 fake_func_8000337C = 0x8000337C; // defined:true type:u32
 setVideoReadyFlag  = 0x80003380;
@@ -3405,7 +3405,7 @@ gTurretTypeParams = 0x800A0D9C; // type:u32 size:0x12C was D_main_800A0D9C
 
 gCheatCodeCrc32Table = 0x800A0ED0; // type:u32 size:0x74
 
-D_main_800A0F44 = 0x800A0F44; // type:u8  size:0x3
+savedCheatCodeIndices = 0x800A0F44; // type:u8  size:0x3 was D_main_800A0F44
 sndSintab = 0x800A0F58; // type:u16 size:0x800 was D_main_800A0F58
 
 D_main_800A1780 = 0x800A1780; // type:u32 size=0x4
@@ -3438,15 +3438,15 @@ gHeapLockQueue      = 0x8010FEE0; // type:OSMesgQueue  size:0x18 was D_main_8010
 rsViModeType         = 0x8010FF20; // type:u8
 gControllerPads      = 0x8010FF30; // type:OSContPad    size:0x18
 gSIEventMesgBuf      = 0x8010FF48; // type:OSMesg       size:0x4
-D_main_8010FF50      = 0x8010FF50; // type:OSMesgQueue  size:0x18
-D_main_8010FF68      = 0x8010FF68; // type:OSMesg       size:0x4
-D_main_8010FF70      = 0x8010FF70; // type:OSThread     size:0x1B0
+gSiThreadWakeQueue      = 0x8010FF50; // type:OSMesgQueue  size:0x18 was D_main_8010FF50
+gSiThreadWakeMesgBuf      = 0x8010FF68; // type:OSMesg       size:0x4 was D_main_8010FF68
+gSiThread      = 0x8010FF70; // type:OSThread     size:0x1B0 was D_main_8010FF70
 D_main_80110120      = 0x80110120; // type:u8           size:0x4
 // Based on its usage in `func_80002C5C` it has to be an OSPfs array
 // But OSPfs' only have a size of 0x68
 // Potenially this is a larger struct that contains OPfs' as its first member?
 // type_size:0x88 count:0x04
-D_main_80110520      = 0x80110520; // size:0x220
+gRumblePakSlots      = 0x80110520; // size:0x220 was D_main_80110520
 // type_size:0x18 count:0x100
 gSIEventMesgQueue    = 0x80110770; // type:OSMesgQueue  size:0x1800
 gControllerStatuses  = 0x80110788; // type:OSContStatus size:0x10
@@ -4297,3 +4297,38 @@ gSpeechServiceTime = 0x80154678; // was D_main_bss_80154678
 gSpeechServiceEndTime = 0x80154680; // was D_main_bss_80154680
 gsmSmallXmaxcExpMantTable = 0x8009D8BC; // was func_main_8009D8BC
 gsmQlbTable = 0x8009D978; // was func_main_8009D978
+gMenuOverlayActive = 0x80130B3A; // was D_main_bss_80130B3A
+gRumbleSuspended = 0x80110740; // was D_main_bss_80110740
+gSiPollInProgress = 0x80110741; // was D_main_bss_80110741
+gSerialLockHeld = 0x80110742; // was D_main_bss_80110742
+gNextRumbleEffectId = 0x80110744; // was D_main_bss_80110744
+gBoundControllerPads = 0x80110748; // was D_main_bss_80110748
+gSiMutexQueue = 0x80110750; // was D_main_bss_80110750
+gSiMutexMesgBuf = 0x80110768; // was D_main_bss_80110768
+gSaveSiMesgQueue = 0x801126E0; // was D_main_bss_801126E0
+gSaveControllerBits = 0x801126E4; // was D_main_bss_801126E4
+gSaveControllerStatuses = 0x801126E8; // was D_main_bss_801126E8
+gEepromPresent = 0x801126EC; // was D_main_bss_801126EC
+gSaveErrorCallback = 0x801126F0; // was D_main_bss_801126F0
+gEepromHeaderReadBuf = 0x80112700; // was D_main_bss_80112700
+gDefaultSaveDevice = 0x80112720; // was D_main_bss_80112720
+gControllerPakFs = 0x80112730; // was D_main_bss_80112730
+gSaveServiceWorkerId = 0x800A0A60; // was D_main_800A0A60
+gAccountDataScratch = 0x8013A550; // was D_main_bss_8013A550
+gSaveReformatRequested = 0x8013A5B0; // was D_main_bss_8013A5B0
+gMissionStateCompletedObjectiveFlags = 0x80130B15; // was D_main_bss_80130B15
+gMissionStateHiddenObjectiveFlags = 0x80130B16; // was D_main_bss_80130B16
+gMissionStateActiveUnlockFlags = 0x80130B18; // was D_main_bss_80130B18
+gMissionStateMedalPerLevel = 0x80130B1C; // was D_main_bss_80130B1C
+gMissionStateMaxUnlockedLevel = 0x80130B2F; // was D_main_bss_80130B2F
+gGameSettingsVehicleId = 0x80130B41; // was D_main_bss_80130B41
+gGameSettingsSaveSlot = 0x80130B44; // was D_main_bss_80130B44
+gGameSettingsLanguage = 0x80130B46; // was D_main_bss_80130B46
+gGameSettingsFlags0 = 0x80130B4C; // was D_main_bss_80130B4C
+gGameSettingsFlags1 = 0x80130B50; // was D_main_bss_80130B50
+gGameSettingsNoControllerAtBoot = 0x80130B56; // was D_main_bss_80130B56
+gGameSettingsCheatCodeFlags = 0x80130B58; // was D_main_bss_80130B58
+gGameSettingsMusicVolume = 0x80130B60; // was D_main_bss_80130B60
+gGameSettingsSoundFxVolume = 0x80130B61; // was D_main_bss_80130B61
+gGameSettingsSpeechVolume = 0x80130B62; // was D_main_bss_80130B62
+gGameSettingsNabooStarfighterCheatHash = 0x80130B68; // was D_main_bss_80130B68

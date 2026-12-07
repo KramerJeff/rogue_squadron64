@@ -69,7 +69,7 @@ struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root *
         elem = table->list[i].elem;
         if (((elem->flags & 1) != 0) && (elem->rgba.a == 0)) continue;
         if (elem->texture_count == 0) continue;
-        if (elem->unknown0A == 0) continue;
+        if (elem->tileRows == 0) continue;
         active[count++] = elem;
     }
 

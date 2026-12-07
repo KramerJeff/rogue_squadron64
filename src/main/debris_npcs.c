@@ -868,7 +868,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
         node->unk24 = 45.0f;
         scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
-            node->unk28 = node->unk2C = scale * ((D_main_bss_80130B50 & 1) ? 1.1f : 1.3f);
+            node->unk28 = node->unk2C = scale * ((gGameSettingsFlags1 & 1) ? 1.1f : 1.3f);
         } else {
             node->unk28 = node->unk2C = scale;
         }
@@ -1233,7 +1233,7 @@ void loadSfxAsset(void) {
             releaseMeshInstance(m);
         }
     }
-    if (gGameSettings.unk23 != 0) {
+    if (gGameSettings.expansionPakPresent != 0) {
         gGlowMatrixFreeCount = 0xFF;
     } else {
         switch ((s32)gCurrentLevel) {
@@ -1318,7 +1318,7 @@ u32 findLargestFreeHeapChunk(void);
 void spawnDebris1Npc(void *pos, void *vel, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
 
-    if (gGameSettings.unk23 != 0 || findLargestFreeHeapChunk() >= 15000) {
+    if (gGameSettings.expansionPakPresent != 0 || findLargestFreeHeapChunk() >= 15000) {
         tmpl.pos = pos;
         tmpl.vel = vel;
         tmpl.unk10 = arg3;
@@ -1371,7 +1371,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void
     frame.scale.x = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
+    if (gGameSettings.expansionPakPresent != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.startScale = k;
         tmpl.frame = fp;
         tmpl.color = color;
@@ -1403,7 +1403,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, v
     frame.scale.x = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
+    if (gGameSettings.expansionPakPresent != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.endScale = endScale;
         tmpl.frame = fp;
         tmpl.color = color;
@@ -1435,7 +1435,7 @@ void spawnOrientedNpc(s32 flags, struct UnkVec3 *pos, struct UnkVec3 *up, void *
     frame.scale.z = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
+    if (gGameSettings.expansionPakPresent != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.startScale = startScale;
         tmpl.endScale = endScale;
         tmpl.frame = fp;
@@ -1449,7 +1449,7 @@ void spawnOrientedNpc(s32 flags, struct UnkVec3 *pos, struct UnkVec3 *up, void *
 void spawnShockwaveAtFrame(s32 flags, void *frame, void *color, f32 startScale, f32 endScale, f32 duration) {
     struct UnkOrientedNpcTemplate tmpl;
 
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
+    if (gGameSettings.expansionPakPresent != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.endScale = endScale;
         tmpl.frame = frame;
         tmpl.color = color;
@@ -1471,7 +1471,7 @@ u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, 
 
     ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
-        if (gGameSettings.unk23 != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
+        if (gGameSettings.expansionPakPresent != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
             tmpl.npc = npc;
             tmpl.directTarget = directTarget;
             tmpl.colorPerSegment = colorPerSegment;
@@ -1497,7 +1497,7 @@ u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachNam
 
     ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
-        if (gGameSettings.unk23 != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
+        if (gGameSettings.expansionPakPresent != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
             if (ctx->mesh != 0 && computeNamedAttachPointTransform((struct MeshInstance *)ctx->mesh, (u8 *)attachName, attachIdx, &tmpl.attachId, (f32 *)mtx, 0, 0) != 0) {
                 tmpl.attachIdx = attachIdx;
                 tmpl.npc = npc;

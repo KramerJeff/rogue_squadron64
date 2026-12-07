@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 
 s32 initMemoryPack(s32);
-s32 saveLoadDispatcher(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size);
-s32 loadOrSaveEepromRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size);
+s32 writeSaveRecord(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size);
+s32 readSaveRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size);
 
 #endif

@@ -25,7 +25,7 @@ struct hud_sub_struct {
     /* 0x04 */ struct hud_sub_struct *prev;
     // These seem to control whether the UI element is visible or not, somehow
     /* 0x08 */ u16 texture_count;
-    /* 0x0A */ u16 unknown0A;
+    /* 0x0A */ u16 tileRows;
     /* 0x0C */ u16 *texture_id_pointer;
     /* 0x10 */ struct xy_offset *xy_offset_pointer;
     /* 0x14 */ u32 flags;

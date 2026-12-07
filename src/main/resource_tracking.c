@@ -127,7 +127,7 @@ struct AnimTexState {
     f32 flickerSpeedMax;                      /* 0x30 */
 };
 
-extern u8 D_main_bss_80130B3A;
+extern u8 gMenuOverlayActive;
 
 void setupCraftEnvMapAndEngineNodes(s32, struct AnimTexState *, u16);
 void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
@@ -275,7 +275,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
         computeEnvMapUvs(*self->canopyNode, self->model + 10, eye);
     }
     if (self->chromeNodeA != NULL) {
-        if (D_main_bss_80130B3A != 0) {
+        if (gMenuOverlayActive != 0) {
             v.x = eye[0] - self->model[19];
             v.y = eye[1] - self->model[20];
             v.z = eye[2] - self->model[21];

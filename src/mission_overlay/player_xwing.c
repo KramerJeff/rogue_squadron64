@@ -74,7 +74,7 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     p->craftType = 0;
     initPlayerCraftMovementMode(p);
     health = 150.0f;
-    if (D_main_bss_80130B58 & 0x40) {
+    if (gGameSettingsCheatCodeFlags & 0x40) {
         health = 40.0f;
     }
     p->currentHealth = health;

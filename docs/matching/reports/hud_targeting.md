@@ -7,7 +7,7 @@ Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File
 - Matched: configurePlayerSecondaryWeaponHud (186; old draft deleted), projectForwardTerrainImpactPoint (111).
 - configurePlayerSecondaryWeaponHud: the 5-element loop indexes `elements[i + 3]` through a local
   `struct HudUiElementView` starting at 0x28 (the ten contiguous ui_elements of `hud_struct`; elements[3] is
-  `hud_elements[0]`). The bomb ring stores are in the order r, g, zero, b. It reads `D_main_bss_80130B4C`
+  `hud_elements[0]`). The bomb ring stores are in the order r, g, zero, b. It reads `gGameSettingsFlags0`
   (= `gGameSettings+0xC`), as game_settings_save and mission_flow do; the `gGameSettings` spelling differs only in relocation name.
 - projectForwardTerrainImpactPoint: `HudTerrainHit` (0x28) and `HudModelPoint` (0x30) are sized from the stack
   layout; only their first three words are used.

@@ -34,8 +34,8 @@ rom:0x25140 reloc:MIPS_LO16 symbol:gDebugTextGlyphs addend:+0x4
 rom:0x6D504 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
 rom:0x6D508 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 
-rom:0xAFA34 reloc:MIPS_HI16 symbol:D_main_bss_80130B50
-rom:0xAFA38 reloc:MIPS_LO16 symbol:D_main_bss_80130B50
+rom:0xAFA34 reloc:MIPS_HI16 symbol:gGameSettingsFlags1
+rom:0xAFA38 reloc:MIPS_LO16 symbol:gGameSettingsFlags1
 
 rom:0x9C20C reloc:MIPS_HI16 symbol:gSpeechStreams addend:+0x1218
 rom:0x9C210 reloc:MIPS_LO16 symbol:gSpeechStreams addend:+0x1218
@@ -397,21 +397,21 @@ rom:0x8500C reloc:MIPS_HI16 symbol:fx_ctrl addend:+0x84
 rom:0x85014 reloc:MIPS_LO16 symbol:fx_ctrl addend:+0x84
 rom:0x85080 reloc:MIPS_HI16 symbol:fx_ctrl addend:+0x85
 rom:0x85088 reloc:MIPS_LO16 symbol:fx_ctrl addend:+0x85
-rom:0x12CC88 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CC94 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CCC0 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CCDC reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CCFC reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CD48 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CD8C reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CDA8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CDB8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE00 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE1C reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE34 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE44 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE74 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
-rom:0x12CE88 reloc:MIPS_LO16 symbol:D_menu_overlay_800CFF50
+rom:0x12CC88 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CC94 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CCC0 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CCDC reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CCFC reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CD48 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CD8C reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CDA8 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CDB8 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE00 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE1C reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE34 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE44 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE74 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
+rom:0x12CE88 reloc:MIPS_LO16 symbol:gMenuOverlayScreen
 rom:0x3EE18 reloc:MIPS_LO16 symbol:gGameSettings
 rom:0x3EFF0 reloc:MIPS_LO16 symbol:gGameSettings
 rom:0x3F008 reloc:MIPS_LO16 symbol:gGameSettings
@@ -424,7 +424,7 @@ rom:0x3F0BC reloc:MIPS_LO16 symbol:gMissionState
 rom:0x3F0CC reloc:MIPS_LO16 symbol:gMissionState
 rom:0x3F0FC reloc:MIPS_LO16 symbol:gMissionState
 rom:0x3F104 reloc:MIPS_LO16 symbol:gMissionState
-rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370
+rom:0x131498 reloc:MIPS_LO16 symbol:gIntroCrawlCameraSetup
 rom:0x50E20 reloc:MIPS_HI16 symbol:gPlayerViewCameras addend:+0x4D8
 rom:0x50E24 reloc:MIPS_LO16 symbol:gPlayerViewCameras addend:+0x4D8
 rom:0x50F7C reloc:MIPS_HI16 symbol:gPlayerViewCameras addend:+0x1F0
@@ -619,7 +619,7 @@ rom:0x18A70 reloc:MIPS_HI16 symbol:gMaterialBuckets addend:+0x4
 rom:0x18A74 reloc:MIPS_LO16 symbol:gMaterialBuckets addend:+0x4
 rom:0x18BAC reloc:MIPS_HI16 symbol:gMaterialBuckets addend:+0x4
 rom:0x18BB0 reloc:MIPS_LO16 symbol:gMaterialBuckets addend:+0x4
-rom:0x126E24 reloc:MIPS_LO16 symbol:D_menu_overlay_800CF070
+rom:0x126E24 reloc:MIPS_LO16 symbol:gMenuSongHandle
 rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff
 rom:0x655D8 reloc:MIPS_HI16 symbol:strRebStuff
 rom:0x6566C reloc:MIPS_LO16 symbol:strImpStuff
@@ -735,8 +735,8 @@ rom:0x8D2F8 reloc:MIPS_HI16 symbol:cstep addend:+0x2
 rom:0x8D2FC reloc:MIPS_LO16 symbol:cstep addend:+0x2
 rom:0x8D3C0 reloc:MIPS_HI16 symbol:cstep addend:+0x4
 rom:0x8D3C4 reloc:MIPS_LO16 symbol:cstep addend:+0x4
-rom:0xB37EC reloc:MIPS_HI16 symbol:D_main_bss_80130B50
-rom:0xB37F0 reloc:MIPS_LO16 symbol:D_main_bss_80130B50
+rom:0xB37EC reloc:MIPS_HI16 symbol:gGameSettingsFlags1
+rom:0xB37F0 reloc:MIPS_LO16 symbol:gGameSettingsFlags1
 rom:0x8D800 reloc:MIPS_HI16 symbol:synthVoice addend:+0x4C
 rom:0x8D804 reloc:MIPS_LO16 symbol:synthVoice addend:+0x4C
 rom:0x111C34 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
@@ -758,18 +758,18 @@ rom:0x100A40 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0x10
 rom:0x100A48 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0x10
 rom:0x101150 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0xF4
 rom:0x101154 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0xF4
-rom:0x113604 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
-rom:0x113608 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
-rom:0x113838 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
-rom:0x11383C reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
-rom:0x1144F4 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x1144F8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x114540 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x114548 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x114590 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x114594 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
-rom:0x118188 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08
-rom:0x118198 reloc:MIPS_LO16 symbol:D_menu_overlay_800CDB08
+rom:0x113604 reloc:MIPS_HI16 symbol:gHangarCamRoutes addend:+0x90
+rom:0x113608 reloc:MIPS_LO16 symbol:gHangarCamRoutes addend:+0x90
+rom:0x113838 reloc:MIPS_HI16 symbol:gHangarCamRoutes addend:+0x90
+rom:0x11383C reloc:MIPS_LO16 symbol:gHangarCamRoutes addend:+0x90
+rom:0x1144F4 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x1144F8 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x114540 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x114548 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x114590 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x114594 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
+rom:0x118188 reloc:MIPS_LO16 symbol:bridgeLevelImageFade
+rom:0x118198 reloc:MIPS_LO16 symbol:bridgeLevelImageFade
 rom:0x11C708 reloc:MIPS_HI16 symbol:gMenuSaveSlots addend:+0x10
 rom:0x11C710 reloc:MIPS_LO16 symbol:gMenuSaveSlots addend:+0x10
 rom:0x11E6D4 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x20

@@ -118,7 +118,7 @@ void insertDatItemIntoGrid(void *item, f32 *pos) {
 }
 
 extern Vec3f gWorldLightColor;
-extern u8 D_main_bss_80130B3A;
+extern u8 gMenuOverlayActive;
 extern u8 D_main_bss_80130BA0;
 extern s32 gMissionDifficulty;
 extern s32 gConditionalSpawnCount;
@@ -193,7 +193,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                             item->header.subtype = 0xFFFF;
                             break;
                     }
-                } else if (gCurrentLevel == LEVEL_CORELLIA && gGameSettings.unk23 == 0 &&
+                } else if (gCurrentLevel == LEVEL_CORELLIA && gGameSettings.expansionPakPresent == 0 &&
                            item->header.subtype == DAT_TYPE_0_TIE_FIGHTER) {
                     item->header.subtype = DAT_TYPE_0_TIE_BOMBER;
                 }
@@ -382,7 +382,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         }
     }
 
-    if (D_main_bss_80130B3A == 1) {
+    if (gMenuOverlayActive == 1) {
         return dat;
     }
     gLevelDat.file = dat;
@@ -505,7 +505,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     sprintf(path, "%s/opkg", levelDir);
     load_hmt_and_hob(path, gWorldLightColor, 1, 0);
-    if (gGameSettings.unk23 != 0) {
+    if (gGameSettings.expansionPakPresent != 0) {
         sprintf(path, "%s/opkg2", levelDir);
         load_hmt_and_hob(path, gWorldLightColor, 1, 0);
     }

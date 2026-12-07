@@ -921,7 +921,7 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
     for (; pass < 2; pass++) {
         for (i = 0; i < (s32) hmpFile->light_data->light_object_count; i++) {
             if (LIGHTS[i].active == 0) {
-                if (LIGHTS[i].unk0F != 0 && gGameSettings.unk23 == 0) {
+                if (LIGHTS[i].unk0F != 0 && gGameSettings.expansionPakPresent == 0) {
                     continue;
                 }
                 if (n > 0 || pass != 0) {
@@ -1130,7 +1130,7 @@ s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp) {
             setFogEnabled(1);
             checkView = 0;
             if (gCinematicActive != 1) {
-                if (++terrain->frameCount >= 5 && !(D_main_bss_80130B50 & 1) && !(D_8010CA1C & 1)) {
+                if (++terrain->frameCount >= 5 && !(gGameSettingsFlags1 & 1) && !(D_8010CA1C & 1)) {
                     checkView = D_main_bss_80138838 == 0;
                 }
             }

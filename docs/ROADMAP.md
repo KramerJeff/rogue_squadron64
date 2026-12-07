@@ -39,7 +39,7 @@ In rough order of value.
      World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object
      pool). Each row says what to measure.
    - Section 6: the declaration mismatches. All three classes are done (2026-12-06) except two kept copies
-     (`load_hmt_and_hob` in `hangar_scene.c`, `D_main_bss_80130B58[]` in `attached_sound_emitter.c`), listed in
+     (`load_hmt_and_hob` in `hangar_scene.c`, `gGameSettingsCheatCodeFlags[]` in `attached_sound_emitter.c`), listed in
      [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md). The method is "A declaration
      wave" in [`matching/HANDOFF.md`](matching/HANDOFF.md). Call sites that still pass a differently typed pointer
      without a cast warn under `-W`; that belongs with section 7.
@@ -68,14 +68,14 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
 differ from the first estimate written with this plan):
 
-| What | Before wave 0 | After wave 5 |
+| What | Before wave 0 | After wave 6 |
 |---|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 1,095 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 698 |
+| Data symbols still named `D_*` (linker map) | 2,168 | 795 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 395 |
 | Functions still named `func_*` (referenced from C) | 237 | 222 |
-| `unkXX` struct fields (headers) | 616 | 335 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 6,094 |
-| `argN` parameters in `.c` files | 12,034 | 1,923 |
+| `unkXX` struct fields (headers) | 616 | 284 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 4,890 |
+| `argN` parameters in `.c` files | 12,034 | 642 |
 
 `naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
 `func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0

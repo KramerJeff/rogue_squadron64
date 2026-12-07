@@ -942,7 +942,7 @@ s32 skyNpcHandler(struct SkyNpc *npc, u16 action, u8 **args) {
             loadTopCloudsAsset(walker);
             break;
         case 5:
-            if (gGameSettings.unk23 != 0 || gCinematicActive != 0) {
+            if (gGameSettings.expansionPakPresent != 0 || gCinematicActive != 0) {
                 name = "gnrc_stuff/1ade_moon";
             } else {
                 name = "gnrc_stuff/jade_moon";

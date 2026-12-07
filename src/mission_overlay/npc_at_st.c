@@ -498,7 +498,7 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
     spawnExplosionSprite(&pos, ctx->radius * 4.0f);
     spawnTerrainPointLight(ctx);
     sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
-    if (gGameSettings.unk23 != 0) {
+    if (gGameSettings.expansionPakPresent != 0) {
 spawn:
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
         spawnOrientedNpc(0x8001, &pos, NULL, &color, fxScale * 0.75f, fxScale * 0.9f, 1.0f, 0.4f);
@@ -687,7 +687,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ctx->mesh = (struct AtStModel *)instantiateHobObjectByName(health > 0 ? "atst" : "atstdest");
         /* Read back into a variable that message 4 uses again: CSE then keeps the store from v0 (needed to match). */
         mesh = ctx->mesh;
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             mesh->lodDistances = &gAtStLodDistances[0];
         } else {
             mesh->lodDistances = &gAtStLodDistances[2];

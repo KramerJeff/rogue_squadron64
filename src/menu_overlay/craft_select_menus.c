@@ -1,3 +1,9 @@
+// The bridge level select screen (despite the file name, it picks a level, not a craft). A 3D "frontend/bridge"
+// scene with a hologram of the level picture, the level name between arrows with its medal, the blueprints of
+// the crafts the level allows (green unlocked, red locked), a typewriter briefing with its voice line, and lights.
+// State: bridgeMenuState / bridgeTransitionState and the bridge* globals; BridgeLight / BridgeRenderCtxFull mirror
+// display_list_builder's SceneLight / CameraSetup. Entry points: initLevelSelectScreen, tickLevelSelectScreen
+// (returns 0xFFFFFF while running, the level, or 0xFFFFFE on cancel), shutdownLevelSelectScreen.
 #include "common.h"
 #include "common_types.h"
 
@@ -42,11 +48,11 @@ s32 getGlyphTextureIdA(s32, s32);
 #include "main/bss_80136FD0.h"
 
 // Interim BSS externs
-extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
+extern u8 bridgeCameraSetup[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
 extern struct ui_element bridgeShipBlueprints[9];
 extern u16 bridgeShipBlueprintTextureIds[9]; // the loop in bridgeLoadShipBlueprints fills 9 entries (symbol is 0x20 bytes)
-extern struct xy_offset D_menu_overlay_800CDF80[9];
-extern struct some_ui_list_root *D_menu_overlay_800CDCDC;
+extern struct xy_offset bridgeShipBlueprintBasePositions[9];
+extern struct some_ui_list_root *bridgeUiList;
 extern struct bridge_mini_hob bridgeBlueLightHobs[7];
 
 struct rgba bridgeYellowColor = {
@@ -62,7 +68,7 @@ struct rgba bridgeRedColor = {
     0xFF, 0x6E, 0x6E, 0x00
 };
 
-s32 D_menu_overlay_800CC700 = -1;
+s32 bridgeTypingSfxHandle = -1;
 
 f32 bridgeShipBlueprintWidthScales[9] = {
     1.0f, 1.0f, 0.9f,
@@ -92,24 +98,24 @@ u32 data_pad_115E00 = 0x27C30020;
 // Local externs / prototypes for functions decompiled below
 u32 getControllerNewButtonsPressed(u8);
 void playExitSoundAndToggleScreenMeshes(void);
-extern u8 D_menu_overlay_800CDABB;
-extern u8 D_menu_overlay_800CDABC;
+extern u8 bridgeBriefingTextShown;
+extern u8 bridgeBriefingTextClosing;
 extern u8 D_menu_overlay_800CDABE;
-extern s8 D_menu_overlay_800CDAC0;
-extern u8 D_menu_overlay_800CDAC7;
-extern u8 D_menu_overlay_800CDAC8;
-extern s32 D_menu_overlay_800CDACC;
-extern f32 D_menu_overlay_800CDB04;
-extern void *D_menu_overlay_800CDFA8;
-extern void *D_menu_overlay_800CDFAC;
-extern f32 D_menu_overlay_800CE6A8;
+extern s8 bridgeHologramFadeDir;
+extern u8 bridgeCraftViewActive;
+extern u8 bridgeControllerIndex;
+extern s32 bridgeSelectResult;
+extern f32 bridgeHologramBrightness;
+extern void *bridgePromptText;
+extern void *bridgeBriefingText;
+extern f32 bridgeLevelArrowsFadeRate;
 extern f32 bridgeRotationVelocityMultiplier;
 extern u8 bridgeMenuState;
 extern u8 bridgeTransitionState;
 extern u8 bridgeMenuDesiredLevel;
-extern u8 D_menu_overlay_800CDABF;
-extern f32 D_menu_overlay_800CDB0C;
-extern void *D_menu_overlay_800CDFB0;
+extern u8 bridgeBriefingVoiceStarted;
+extern f32 bridgeVoiceDelayTimer;
+extern void *bridgeBriefingVoiceLine;
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -122,37 +128,37 @@ struct MeshListObj {
 
 struct BridgeRenderCtx {
     struct MeshListNode *head;
-    s32 unk4;
-    void *unk8;
+    s32 lights;
+    void *late;
 };
 
-#define gBridgeRenderCtx (*(struct BridgeRenderCtx *) D_menu_overlay_800CDC80)
+#define gBridgeRenderCtx (*(struct BridgeRenderCtx *) bridgeCameraSetup)
 
-extern f32 D_menu_overlay_800CDAFC;
-extern f32 D_menu_overlay_800CDB14;
-extern void *D_menu_overlay_800CDFA4;
-extern f32 D_menu_overlay_800CE6A4;
+extern f32 bridgeTextAlpha;
+extern f32 bridgeAnimClock;
+extern void *bridgeLevelNameText;
+extern f32 bridgeLevelArrowsAlpha;
 extern u8 bridgeMenuPreviousLevel;
-void handleCraftSelectInput(void);
-void runScriptedCraftCinematicEvent(f32);
-void spawnOrientedEffectWithEasedSpin(void);
-void applyPlayerSlotAnimChannelKeyframe(u8, u8, f32);
-void tickTimedScreenFadeFloat(f32);
-void startSlotLoopAnimWithVoiceSync(f32);
-void tickMenuTransitionState(void);
-void handleLevelSelectStartConfirm(void);
+void handleLevelSelectInput(void);
+void updateBridgeHologram(f32);
+void updateBridgeBlueLightHobs(void);
+void updateLevelArrowsAndMedals(u8, u8, f32);
+void tickBriefingVoiceLine(f32);
+void updateBriefingTextAndVoice(f32);
+void tickBridgeHologramFade(void);
+void handleLevelSelectBackButton(void);
 
 struct BridgeLight {
     struct BridgeLight *next; /* 0x00 */
     struct BridgeLight *prev; /* 0x04 */
     u8 type;                  /* 0x08 */
-    Vec3f dir;                /* 0x0C */
-    f32 unk18;                /* 0x18 */
-    f32 unk1C;                /* 0x1C */
-    f32 unk20;                /* 0x20 */
+    Vec3f pos;                /* 0x0C */
+    f32 dirX;                 /* 0x18 */
+    f32 dirY;                 /* 0x1C */
+    f32 dirZ;                 /* 0x20 */
     Vec3f color;              /* 0x24 */
-    f32 unk30;                /* 0x30 */
-    f32 unk34;                /* 0x34 */
+    f32 range;                /* 0x30 */
+    f32 coneAngle;            /* 0x34 */
     u8 pad38[0x20];
 }; // size = 0x58
 
@@ -179,38 +185,38 @@ struct BridgeSceneEntry {
 struct BridgeRenderCtxFull {
     struct MeshListNode *head;  /* 0x00 */
     struct BridgeLight *lights; /* 0x04 */
-    void *unk8;                 /* 0x08 */
-    s32 unkC;                   /* 0x0C */
-    s32 unk10;                  /* 0x10 */
-    s32 unk14;                  /* 0x14 */
-    s32 unk18;                  /* 0x18 */
-    s32 unk1C;                  /* 0x1C */
-    f32 unk20;                  /* 0x20 */
-    f32 unk24;                  /* 0x24 */
-    f32 unk28;                  /* 0x28 */
-    Mat4x3 unk2C;               /* 0x2C */
+    void *late;                 /* 0x08 */
+    s32 early;                  /* 0x0C */
+    s32 width;                  /* 0x10 */
+    s32 height;                 /* 0x14 */
+    s32 centerX;                 /* 0x18 */
+    s32 centerY;                 /* 0x1C */
+    f32 fov;                    /* 0x20 */
+    f32 nearPlane;                 /* 0x24 */
+    f32 farPlane;                 /* 0x28 */
+    Mat4x3 mtx;                 /* 0x2C */
 }; // size = 0x5C
 
-extern struct BridgeLight D_menu_overlay_800CDB20[4];
-extern u8 D_main_bss_80130B62;
+extern struct BridgeLight bridgeLights[4];
+extern u8 gGameSettingsSpeechVolume;
 extern OSId gMainLoopWorkerId;
-extern s32 D_menu_overlay_800CDCE0;
+extern s32 bridgeMusicHandle;
 extern s32 D_menu_overlay_800CDCE4;
 extern void *bridgeDatFilePointer;
 extern u8 bridgeMenuDisplayLevel;
-extern struct some_texture_context *D_menu_overlay_800CDD70;
-extern struct ui_element *D_menu_overlay_800CDD74;
-extern struct ui_element *D_menu_overlay_800CDD78;
-extern struct ui_element D_menu_overlay_800CDD80;
-extern u32 D_menu_overlay_800CDAD0;
-extern f32 D_menu_overlay_800CDB18;
+extern struct some_texture_context *bridgeLevelImageText;
+extern struct ui_element *bridgeLevelImage;
+extern struct ui_element *bridgeLevelImageGhost;
+extern struct ui_element bridgeLevelImageGhostElem;
+extern u32 bridgeUnlockedLevelMask;
+extern f32 bridgeGlowClock;
 char *extractTextBeforeFmtChar(char *);
 
-#define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
-extern struct BridgeSceneEntry D_menu_overlay_800CDCF0[4];
-#define gBridgeScenes D_menu_overlay_800CDCF0
+#define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) bridgeCameraSetup)
+extern struct BridgeSceneEntry bridgeSceneObjects[4];
+#define gBridgeScenes bridgeSceneObjects
 
-void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
+void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlockedLevelMask) {
     char buf[0x28];
     struct BridgeLight *light;
     struct BridgeSceneEntry *scene;
@@ -220,100 +226,100 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     f32 one;
     u32 i;
 
-    D_menu_overlay_800CDAD0 = arg2;
-    if (!(arg1 & arg2)) {
-        arg1 = 1;
+    bridgeUnlockedLevelMask = unlockedLevelMask;
+    if (!(startLevelMask & unlockedLevelMask)) {
+        startLevelMask = 1;
     }
     bridgeMenuDesiredLevel = 0xFF;
     for (i = 0; i < 19; i++) {
-        if (arg1 & (1 << i)) {
+        if (startLevelMask & (1 << i)) {
             bridgeMenuPreviousLevel = bridgeMenuDisplayLevel = bridgeMenuDesiredLevel = i;
             break;
         }
     }
     one = 1.0f;
-    D_menu_overlay_800CDAC7 = 0;
-    D_menu_overlay_800CDACC = 0xFFFFFF;
-    D_menu_overlay_800CDABB = 0;
-    D_menu_overlay_800CDABC = 0;
-    D_menu_overlay_800CDAC0 = 0;
+    bridgeCraftViewActive = 0;
+    bridgeSelectResult = 0xFFFFFF;
+    bridgeBriefingTextShown = 0;
+    bridgeBriefingTextClosing = 0;
+    bridgeHologramFadeDir = 0;
     D_menu_overlay_800CDABE = 0;
-    D_menu_overlay_800CE6A4 = 0.0f;
-    D_menu_overlay_800CE6A8 = 0.0f;
-    D_menu_overlay_800CDB04 = one;
-    D_menu_overlay_800CDB0C = 2.0f;
-    initSpeechSubsystem(0, D_main_bss_80130B62);
-    D_menu_overlay_800CDFB0 = NULL;
-    D_menu_overlay_800CDABF = 0;
+    bridgeLevelArrowsAlpha = 0.0f;
+    bridgeLevelArrowsFadeRate = 0.0f;
+    bridgeHologramBrightness = one;
+    bridgeVoiceDelayTimer = 2.0f;
+    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    bridgeBriefingVoiceLine = NULL;
+    bridgeBriefingVoiceStarted = 0;
     pushSndGroup(3);
     loadSongFileById(gMainLoopWorkerId, 5);
     sndVolume(0x74, 0, 0xFD);
     sndVolume(0x7F, 0, 0xFE);
-    D_menu_overlay_800CDCE0 = sndSeqPlay(3, 5, findLoadedSongFile(5), 0);
+    bridgeMusicHandle = sndSeqPlay(3, 5, findLoadedSongFile(5), 0);
     D_menu_overlay_800CDCE4 = sndFXStart(0x2B, 0x3C, 0x40);
-    D_menu_overlay_800CDAC8 = arg0;
+    bridgeControllerIndex = controllerIndex;
     gFrameCounter = 0;
-    gBridgeRenderCtxFull.lights = D_menu_overlay_800CDB20;
-    gBridgeRenderCtxFull.unk10 = 0x200;
-    gBridgeRenderCtxFull.unk14 = 0x154;
-    gBridgeRenderCtxFull.unk18 = 0x100;
-    gBridgeRenderCtxFull.unk1C = 0xAA;
-    gBridgeRenderCtxFull.unk8 = NULL;
-    gBridgeRenderCtxFull.unkC = 0;
-    D_menu_overlay_800CDB14 = D_menu_overlay_800CDB18 = 0.0f;
-    gBridgeRenderCtxFull.unk20 = 45.0f;
-    gBridgeRenderCtxFull.unk24 = 0.1171875f;
-    gBridgeRenderCtxFull.unk28 = 97.65625f;
-    setMat34Identity(gBridgeRenderCtxFull.unk2C);
+    gBridgeRenderCtxFull.lights = bridgeLights;
+    gBridgeRenderCtxFull.width = 0x200;
+    gBridgeRenderCtxFull.height = 0x154;
+    gBridgeRenderCtxFull.centerX = 0x100;
+    gBridgeRenderCtxFull.centerY = 0xAA;
+    gBridgeRenderCtxFull.late = NULL;
+    gBridgeRenderCtxFull.early = 0;
+    bridgeAnimClock = bridgeGlowClock = 0.0f;
+    gBridgeRenderCtxFull.fov = 45.0f;
+    gBridgeRenderCtxFull.nearPlane = 0.1171875f;
+    gBridgeRenderCtxFull.farPlane = 97.65625f;
+    setMat34Identity(gBridgeRenderCtxFull.mtx);
     setClearEnabled(1);
     setClearDepth(1);
     setClearColorEnabled(0);
-    D_menu_overlay_800CDCDC = allocateSlotTable(0x40);
+    bridgeUiList = allocateSlotTable(0x40);
     for (i = 0; i < 4; i++) {
-        light = &D_menu_overlay_800CDB20[i];
+        light = &bridgeLights[i];
         if (i != 0) {
-            light->prev = &D_menu_overlay_800CDB20[i - 1];
+            light->prev = &bridgeLights[i - 1];
         } else {
             light->prev = NULL;
         }
         if (i < 3) {
-            light->next = &D_menu_overlay_800CDB20[i + 1];
+            light->next = &bridgeLights[i + 1];
         } else {
             light->next = NULL;
         }
         light->type = 1;
-        light->dir[0] = 0.0f;
-        light->dir[1] = 0.0f;
-        light->dir[2] = 0.0f;
-        light->unk18 = 0.0f;
-        light->unk1C = one;
-        light->unk20 = 0.0f;
+        light->pos[0] = 0.0f;
+        light->pos[1] = 0.0f;
+        light->pos[2] = 0.0f;
+        light->dirX = 0.0f;
+        light->dirY = one;
+        light->dirZ = 0.0f;
         light->color[0] = 0.3f;
         light->color[1] = 0.3f;
         light->color[2] = 0.3f;
-        light->unk30 = 0.0f;
-        light->unk34 = one;
+        light->range = 0.0f;
+        light->coneAngle = one;
     }
-    D_menu_overlay_800CDB20[1].type = 0;
-    D_menu_overlay_800CDB20[2].type = 2;
-    D_menu_overlay_800CDB20[2].dir[0] = 0.0f;
-    D_menu_overlay_800CDB20[2].dir[2] = 0.0f;
-    D_menu_overlay_800CDB20[3].type = 2;
-    D_menu_overlay_800CDB20[3].dir[0] = 0.0f;
-    D_menu_overlay_800CDB20[3].dir[1] = 0.0f;
-    D_menu_overlay_800CDB20[3].dir[2] = 0.0f;
-    D_menu_overlay_800CDB20[1].color[0] = 0.1f;
-    D_menu_overlay_800CDB20[1].color[1] = 0.1f;
-    D_menu_overlay_800CDB20[1].color[2] = 0.1f;
-    D_menu_overlay_800CDB20[2].color[0] = 1.0f;
-    D_menu_overlay_800CDB20[2].color[1] = 1.0f;
-    D_menu_overlay_800CDB20[2].color[2] = 1.8f;
-    D_menu_overlay_800CDB20[2].dir[1] = -8.0f;
-    D_menu_overlay_800CDB20[2].unk30 = 55.0f;
-    D_menu_overlay_800CDB20[3].color[0] = 0.8f;
-    D_menu_overlay_800CDB20[3].color[1] = 0.8f;
-    D_menu_overlay_800CDB20[3].color[2] = 0.8f;
-    D_menu_overlay_800CDB20[3].unk30 = 250.0f;
+    bridgeLights[1].type = 0;
+    bridgeLights[2].type = 2;
+    bridgeLights[2].pos[0] = 0.0f;
+    bridgeLights[2].pos[2] = 0.0f;
+    bridgeLights[3].type = 2;
+    bridgeLights[3].pos[0] = 0.0f;
+    bridgeLights[3].pos[1] = 0.0f;
+    bridgeLights[3].pos[2] = 0.0f;
+    bridgeLights[1].color[0] = 0.1f;
+    bridgeLights[1].color[1] = 0.1f;
+    bridgeLights[1].color[2] = 0.1f;
+    bridgeLights[2].color[0] = 1.0f;
+    bridgeLights[2].color[1] = 1.0f;
+    bridgeLights[2].color[2] = 1.8f;
+    bridgeLights[2].pos[1] = -8.0f;
+    bridgeLights[2].range = 55.0f;
+    bridgeLights[3].color[0] = 0.8f;
+    bridgeLights[3].color[1] = 0.8f;
+    bridgeLights[3].color[2] = 0.8f;
+    bridgeLights[3].range = 250.0f;
     bridgeDatFilePointer = loadDatFile("frontend/bridge");
     gBridgeScenes[0].name = "+bridge";
     gBridgeScenes[1].name = "-console";
@@ -334,9 +340,9 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     }
     setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0x40000, 0);
     loadFontIcons(0);
-    loadFont((u32) D_menu_overlay_800CDCDC, 0, 10, 0x80);
-    loadFont((u32) D_menu_overlay_800CDCDC, 2, 2, 0x80);
-    loadFont((u32) D_menu_overlay_800CDCDC, 6, 1, 0x200);
+    loadFont((u32) bridgeUiList, 0, 10, 0x80);
+    loadFont((u32) bridgeUiList, 2, 2, 0x80);
+    loadFont((u32) bridgeUiList, 6, 1, 0x200);
     setTextLayout(2, 0x200, 0);
     insertFontTextElements(0, 10);
     insertFontTextElements(2, 10);
@@ -345,30 +351,30 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     setFontTextColor(0, 1, &bridgeWhiteColor);
     setFontTextColor(0, 2, &bridgeYellowColor);
     setFontTextColor(0, 3, &bridgeYellowColor);
-    ((void (*)(u8, u8)) printLevelSelectWeaponText)(0, 0);
-    D_menu_overlay_800CDFA4 = createTextCrossFade(0, getGameOrFrontText(bridgeMenuDesiredLevel), 0x10, 0, -0x100, 0x75);
-    D_menu_overlay_800CDFA8 = createTextCrossFade(0, getGameOrFrontText(0x39), 0x10, 2, -0x100, -0xA3);
+    ((void (*)(u8, u8)) printLevelSelectUpgradeText)(0, 0);
+    bridgeLevelNameText = createTextCrossFade(0, getGameOrFrontText(bridgeMenuDesiredLevel), 0x10, 0, -0x100, 0x75);
+    bridgePromptText = createTextCrossFade(0, getGameOrFrontText(0x39), 0x10, 2, -0x100, -0xA3);
     setFontTextColor(2, 0, &bridgeWhiteColor);
     setFontText(2, getGameOrFrontText(0x36), 0, -0x100, 0x97);
     setFontTextColor(6, 0, &bridgeGreenColor);
-    D_menu_overlay_800CDFAC = createTypewriterText(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
+    bridgeBriefingText = createTypewriterText(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
-    D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, gMainLoopWorkerId);
-    elem = getStructField0xC(D_menu_overlay_800CDD70);
-    copy = &D_menu_overlay_800CDD80;
-    D_menu_overlay_800CDD74 = elem;
-    D_menu_overlay_800CDD78 = copy;
+    bridgeLevelImageText = loadBackdropTextureContext(buf, 2, 0x40, 0x14, 4, gMainLoopWorkerId);
+    elem = getTextureContextUiElement(bridgeLevelImageText);
+    copy = &bridgeLevelImageGhostElem;
+    bridgeLevelImage = elem;
+    bridgeLevelImageGhost = copy;
     elem->flags |= 0x09000003;
     *copy = *elem;
-    initMenuWidgetArray();
-    bridgeLoadShipBlueprints(D_menu_overlay_800CDCDC);
-    ((void (*)(u8)) setupPlayerCraftDisplayAnim)(bridgeMenuDesiredLevel);
-    insertLookupEntry(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD74, 10);
-    insertLookupEntry(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD78, 10);
-    setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD74, 1);
-    setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD78, 1);
-    layoutMenuTextRow(D_menu_overlay_800CDCDC, bridgeMenuDesiredLevel);
-    initFormatMessageWorker(5);
+    initBridgeBlueLightHobs();
+    bridgeLoadShipBlueprints(bridgeUiList);
+    ((void (*)(u8)) initLevelArrowsAndMedals)(bridgeMenuDesiredLevel);
+    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 10);
+    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 10);
+    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 1);
+    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 1);
+    layoutBridgeShipBlueprints(bridgeUiList, bridgeMenuDesiredLevel);
+    initBackdropDecodeWorker(5);
     bridgeTransitionState = 0;
     bridgeMenuState = 0;
 }
@@ -382,73 +388,73 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
         gBridgeRenderCtx.head = &(obj)->node;                       \
     } while (0)
 
-s32 tickCraftSelectScreen(void) {
+s32 tickLevelSelectScreen(void) {
     s32 ret;
 
-    bridgeRotationVelocityMultiplier = advanceWrappingPhaseAccumulator();
-    pollControllerInputs();
+    bridgeRotationVelocityMultiplier = advanceFrameAndGetDeltaTime();
+    copyPolledControllerPads();
     setNewAndPreviousButtonsPressed();
-    D_menu_overlay_800CDB14 += bridgeRotationVelocityMultiplier * 30.0f;
+    bridgeAnimClock += bridgeRotationVelocityMultiplier * 30.0f;
     waitForPrevFrameDone();
-    startSlotLoopAnimWithVoiceSync(bridgeRotationVelocityMultiplier);
-    handleCraftSelectInput();
-    tickMenuTransitionState();
-    tickTimedScreenFadeFloat(bridgeRotationVelocityMultiplier);
-    updateTextCrossFade(D_menu_overlay_800CDFA4, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
-    updateTextCrossFade(D_menu_overlay_800CDFA8, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
-    D_menu_overlay_800CE6A4 += D_menu_overlay_800CE6A8 * bridgeRotationVelocityMultiplier;
-    if (D_menu_overlay_800CE6A4 > 1.0f) {
-        D_menu_overlay_800CE6A4 = 1.0f;
+    updateBriefingTextAndVoice(bridgeRotationVelocityMultiplier);
+    handleLevelSelectInput();
+    tickBridgeHologramFade();
+    tickBriefingVoiceLine(bridgeRotationVelocityMultiplier);
+    updateTextCrossFade(bridgeLevelNameText, bridgeTextAlpha, bridgeRotationVelocityMultiplier);
+    updateTextCrossFade(bridgePromptText, bridgeTextAlpha, bridgeRotationVelocityMultiplier);
+    bridgeLevelArrowsAlpha += bridgeLevelArrowsFadeRate * bridgeRotationVelocityMultiplier;
+    if (bridgeLevelArrowsAlpha > 1.0f) {
+        bridgeLevelArrowsAlpha = 1.0f;
     }
-    if (D_menu_overlay_800CE6A4 < 0.0f) {
-        D_menu_overlay_800CE6A4 = 0.0f;
+    if (bridgeLevelArrowsAlpha < 0.0f) {
+        bridgeLevelArrowsAlpha = 0.0f;
     }
-    applyPlayerSlotAnimChannelKeyframe(bridgeMenuDesiredLevel, bridgeMenuPreviousLevel, D_menu_overlay_800CE6A4);
-    setFontTextAlpha(2, 0, (u32) (D_menu_overlay_800CDAFC * 255.0f));
-    runScriptedCraftCinematicEvent(bridgeRotationVelocityMultiplier);
+    updateLevelArrowsAndMedals(bridgeMenuDesiredLevel, bridgeMenuPreviousLevel, bridgeLevelArrowsAlpha);
+    setFontTextAlpha(2, 0, (u32) (bridgeTextAlpha * 255.0f));
+    updateBridgeHologram(bridgeRotationVelocityMultiplier);
     gBridgeRenderCtx.head = NULL;
-    spawnOrientedEffectWithEasedSpin();
+    updateBridgeBlueLightHobs();
     BRIDGE_LIST_PUSH(gBridgeScenes[3].mesh);
     BRIDGE_LIST_PUSH(gBridgeScenes[1].mesh);
     BRIDGE_LIST_PUSH(gBridgeScenes[2].mesh);
     BRIDGE_LIST_PUSH(gBridgeScenes[0].mesh);
     frameStartReset();
-    gBridgeRenderCtx.unk8 = rebuildActiveDisplayObjectList(D_menu_overlay_800CDCDC);
+    gBridgeRenderCtx.late = rebuildActiveDisplayObjectList(bridgeUiList);
     setupCameraMatrices((struct CameraSetup *)&gBridgeRenderCtx);
     drawFrameProfilerBars();
     submitGfxFrame();
-    handleLevelSelectStartConfirm();
-    if (accumulateShipThrottleCharge(D_menu_overlay_800CDCDC, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
+    handleLevelSelectBackButton();
+    if (stepScreenFade(bridgeUiList, (void *) &gBridgeRenderCtx, bridgeRotationVelocityMultiplier)) {
         ret = 0xFFFFFE;
-        if (D_menu_overlay_800CDACC != 0xFFFFFE) {
-            ret = D_menu_overlay_800CDACC;
+        if (bridgeSelectResult != 0xFFFFFE) {
+            ret = bridgeSelectResult;
         }
         return ret;
     }
     return 0xFFFFFF;
 }
 
-extern char D_menu_overlay_800CDA90[];
-extern u8 D_menu_overlay_800CDAB8;
-extern u8 D_menu_overlay_800CDAB9;
-extern u8 D_menu_overlay_800CDABA;
-extern u8 D_menu_overlay_800CDABD;
+extern char bridgeLevelImageName[];
+extern u8 bridgeIntroPending;
+extern u8 bridgeLevelConfirmed;
+extern u8 bridgeSkipLevelImageLoad;
+extern u8 bridgeBriefingReopenRequest;
 extern u8 D_menu_overlay_800CDAC6;
-extern f32 D_menu_overlay_800CDAD4;
-extern f32 D_menu_overlay_800CDAD8;
-extern f32 D_menu_overlay_800CDADC;
-extern f32 D_menu_overlay_800CDAE4;
-extern f32 D_menu_overlay_800CDAE8;
-extern f32 D_menu_overlay_800CDAEC;
-extern f32 D_menu_overlay_800CDAF0;
+extern f32 bridgeCameraY;
+extern f32 bridgeCameraZ;
+extern f32 bridgeCameraPitch;
+extern f32 bridgeLight3PosY;
+extern f32 bridgeStateTimer;
+extern f32 bridgeCameraBobAmount;
+extern f32 bridgeHologramVisibility;
 extern f32 D_menu_overlay_800CDAF4;
-extern f32 D_menu_overlay_800CDB00;
-extern f32 D_menu_overlay_800CDB08;
+extern f32 bridgeTransitionProgress;
+extern f32 bridgeLevelImageFade;
 extern f32 bridgeDisplayFlickerTimer;
 extern f32 bridgeRotationAngle;
 f32 sinf(f32);
 
-void handleCraftSelectInput(void) {
+void handleLevelSelectInput(void) {
     Mat4x3 mtx;
     u8 msg[8];
     f32 t;
@@ -462,134 +468,134 @@ void handleCraftSelectInput(void) {
         case 0:
             if (bridgeMenuDisplayLevel != bridgeMenuDesiredLevel) {
                 sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0);
-                D_menu_overlay_800CDB00 = 0.0f;
+                bridgeTransitionProgress = 0.0f;
                 bridgeTransitionState = 1;
             }
             break;
         case 1:
-            D_menu_overlay_800CDB00 += bridgeRotationVelocityMultiplier * 1.2717f;
-            if (D_menu_overlay_800CDB00 > 1.0f) {
-                D_menu_overlay_800CDB00 = 1.0f;
+            bridgeTransitionProgress += bridgeRotationVelocityMultiplier * 1.2717f;
+            if (bridgeTransitionProgress > 1.0f) {
+                bridgeTransitionProgress = 1.0f;
             }
-            D_menu_overlay_800CDAF0 = 1.0f - quadraticEaseInOut(D_menu_overlay_800CDB00);
-            if (D_menu_overlay_800CDB00 >= 1.0f) {
-                if (D_menu_overlay_800CDAB9 == 1) {
-                    if (!isPlayerShipActive()) {
+            bridgeHologramVisibility = 1.0f - quadraticEaseInOut(bridgeTransitionProgress);
+            if (bridgeTransitionProgress >= 1.0f) {
+                if (bridgeLevelConfirmed == 1) {
+                    if (!isScreenFadeActive()) {
                         playExitSoundAndToggleScreenMeshes();
                     }
                     bridgeMenuState = 4;
-                    D_menu_overlay_800CDACC = bridgeMenuDesiredLevel;
+                    bridgeSelectResult = bridgeMenuDesiredLevel;
                 } else {
                     D_menu_overlay_800CDAC6 = 0;
                     bridgeTransitionState = 2;
                     bridgeMenuDisplayLevel = bridgeMenuDesiredLevel;
-                    if (D_menu_overlay_800CDABA == 0) {
-                        sprintf(D_menu_overlay_800CDA90, "level%d", bridgeMenuDisplayLevel);
-                        enqueueFormatMessage(D_menu_overlay_800CDD70, D_menu_overlay_800CDA90);
+                    if (bridgeSkipLevelImageLoad == 0) {
+                        sprintf(bridgeLevelImageName, "level%d", bridgeMenuDisplayLevel);
+                        requestBackdropDecode(bridgeLevelImageText, bridgeLevelImageName);
                     }
                 }
             }
             break;
         case 2:
-            if ((u8) pollServiceMessageByte(msg) || D_menu_overlay_800CDABA != 0) {
-                if (D_menu_overlay_800CDABA == 0) {
-                    layoutMenuTextRow(D_menu_overlay_800CDCDC, bridgeMenuDisplayLevel);
+            if ((u8) pollBackdropDecodeReply(msg) || bridgeSkipLevelImageLoad != 0) {
+                if (bridgeSkipLevelImageLoad == 0) {
+                    layoutBridgeShipBlueprints(bridgeUiList, bridgeMenuDisplayLevel);
                 }
                 sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0x3000);
-                D_menu_overlay_800CDB00 = 0.0f;
-                D_menu_overlay_800CDABA = 0;
+                bridgeTransitionProgress = 0.0f;
+                bridgeSkipLevelImageLoad = 0;
                 bridgeTransitionState = 3;
             }
             break;
         case 3:
-            D_menu_overlay_800CDB00 += bridgeRotationVelocityMultiplier * 1.2717f;
-            if (D_menu_overlay_800CDB00 > 1.0f) {
-                D_menu_overlay_800CDB00 = 1.0f;
+            bridgeTransitionProgress += bridgeRotationVelocityMultiplier * 1.2717f;
+            if (bridgeTransitionProgress > 1.0f) {
+                bridgeTransitionProgress = 1.0f;
             }
-            D_menu_overlay_800CDAF0 = t = quadraticEaseInOut(D_menu_overlay_800CDB00);
-            if (D_menu_overlay_800CDAB8 == 1) {
-                D_menu_overlay_800CDAE4 = quadraticEaseInOut(D_menu_overlay_800CDB00) * -300.0f;
-                D_menu_overlay_800CDAFC = t;
-                D_menu_overlay_800CDADC = (1.0f - t) * -8.0f + t * -1.6f;
-                D_menu_overlay_800CDAD4 = (1.0f - t) * -6.1f + t * -3.6f;
-                D_menu_overlay_800CDAD8 = (1.0f - t) * -43.0f + t * -36.5f;
+            bridgeHologramVisibility = t = quadraticEaseInOut(bridgeTransitionProgress);
+            if (bridgeIntroPending == 1) {
+                bridgeLight3PosY = quadraticEaseInOut(bridgeTransitionProgress) * -300.0f;
+                bridgeTextAlpha = t;
+                bridgeCameraPitch = (1.0f - t) * -8.0f + t * -1.6f;
+                bridgeCameraY = (1.0f - t) * -6.1f + t * -3.6f;
+                bridgeCameraZ = (1.0f - t) * -43.0f + t * -36.5f;
             }
-            if (D_menu_overlay_800CDB00 == 1.0f) {
-                if (D_menu_overlay_800CDAB8 == 1) {
-                    D_menu_overlay_800CDB20[2].next = NULL;
+            if (bridgeTransitionProgress == 1.0f) {
+                if (bridgeIntroPending == 1) {
+                    bridgeLights[2].next = NULL;
                     setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
                     setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
                     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
                     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
                     requestViFlagsSet(1);
-                    D_menu_overlay_800CDAB8 = 0;
+                    bridgeIntroPending = 0;
                 }
-                D_menu_overlay_800CDB00 = 0.0f;
-                bridgeMenuState = (D_menu_overlay_800CDAC7 == 1) ? 3 : 2;
-                D_menu_overlay_800CDABF = 0;
+                bridgeTransitionProgress = 0.0f;
+                bridgeMenuState = (bridgeCraftViewActive == 1) ? 3 : 2;
+                bridgeBriefingVoiceStarted = 0;
                 bridgeTransitionState = 0;
             }
             break;
     }
-    if ((u32) (bridgeMenuState - 2) < 2U && bridgeTransitionState == 0 && D_menu_overlay_800CDAC0 == 0 &&
-        ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0xF) || D_menu_overlay_800CDABD != 0)) {
-        D_menu_overlay_800CDABD = 0;
-        if (D_menu_overlay_800CDABB == 0) {
-            if (isTypewriterIdle(D_menu_overlay_800CDFAC)) {
-                D_menu_overlay_800CDABB = 1;
+    if ((u32) (bridgeMenuState - 2) < 2U && bridgeTransitionState == 0 && bridgeHologramFadeDir == 0 &&
+        ((getControllerNewButtonsPressed(bridgeControllerIndex) & 0xF) || bridgeBriefingReopenRequest != 0)) {
+        bridgeBriefingReopenRequest = 0;
+        if (bridgeBriefingTextShown == 0) {
+            if (isTypewriterIdle(bridgeBriefingText)) {
+                bridgeBriefingTextShown = 1;
                 setTextLayout(5, 0, 0x128);
-                startTypewriterText(D_menu_overlay_800CDFAC, getGameOrFrontText(bridgeMenuDesiredLevel + 0x21), 8);
+                startTypewriterText(bridgeBriefingText, getGameOrFrontText(bridgeMenuDesiredLevel + 0x21), 8);
                 setTextLayout(2, 0x200, 0);
-                D_menu_overlay_800CDAC0 = -1;
+                bridgeHologramFadeDir = -1;
             }
         } else {
-            startTypewriterScroll(D_menu_overlay_800CDFAC);
-            if (D_menu_overlay_800CC700 != -1) {
-                sndFXKeyOff(D_menu_overlay_800CC700);
-                D_menu_overlay_800CC700 = -1;
+            startTypewriterScroll(bridgeBriefingText);
+            if (bridgeTypingSfxHandle != -1) {
+                sndFXKeyOff(bridgeTypingSfxHandle);
+                bridgeTypingSfxHandle = -1;
             }
-            D_menu_overlay_800CDABC = 1;
-            D_menu_overlay_800CDABF = 1;
-            D_menu_overlay_800CDB0C = -10.0f;
+            bridgeBriefingTextClosing = 1;
+            bridgeBriefingVoiceStarted = 1;
+            bridgeVoiceDelayTimer = -10.0f;
         }
     }
     switch (bridgeMenuState) {
         case 0:
-            D_menu_overlay_800CDAE8 = 0.0f;
-            D_menu_overlay_800CDAEC = 0.0f;
-            D_menu_overlay_800CDAE4 = 0.0f;
-            D_menu_overlay_800CDAB8 = 1;
-            D_menu_overlay_800CDAB9 = 0;
-            D_menu_overlay_800CDAF0 = 0.0f;
+            bridgeStateTimer = 0.0f;
+            bridgeCameraBobAmount = 0.0f;
+            bridgeLight3PosY = 0.0f;
+            bridgeIntroPending = 1;
+            bridgeLevelConfirmed = 0;
+            bridgeHologramVisibility = 0.0f;
             D_menu_overlay_800CDAF4 = 0.0f;
-            D_menu_overlay_800CDAFC = 0.0f;
+            bridgeTextAlpha = 0.0f;
             bridgeMenuState = 1;
-            D_menu_overlay_800CDABA = 0;
-            D_menu_overlay_800CDABD = 0;
+            bridgeSkipLevelImageLoad = 0;
+            bridgeBriefingReopenRequest = 0;
             bridgeDisplayFlickerTimer = 5.0f;
-            D_menu_overlay_800CDADC = -8.0f;
-            D_menu_overlay_800CDAD4 = -6.1f;
-            D_menu_overlay_800CDAD8 = -43.0f;
-            D_menu_overlay_800CDB08 = 0.8f;
+            bridgeCameraPitch = -8.0f;
+            bridgeCameraY = -6.1f;
+            bridgeCameraZ = -43.0f;
+            bridgeLevelImageFade = 0.8f;
             /* fallthrough */
         case 1:
-            D_menu_overlay_800CDAE8 += bridgeRotationVelocityMultiplier;
-            if (D_menu_overlay_800CDAE8 >= 0.5f) {
-                D_menu_overlay_800CDAE8 = 0.0f;
+            bridgeStateTimer += bridgeRotationVelocityMultiplier;
+            if (bridgeStateTimer >= 0.5f) {
+                bridgeStateTimer = 0.0f;
                 bridgeMenuState = 2;
-                D_menu_overlay_800CDB00 = 0.0f;
+                bridgeTransitionProgress = 0.0f;
                 bridgeTransitionState = 3;
                 sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0x3000);
-                D_menu_overlay_800CE6A8 = 1.0f;
+                bridgeLevelArrowsFadeRate = 1.0f;
             }
             break;
         case 2:
-            D_menu_overlay_800CDAE8 += bridgeRotationVelocityMultiplier;
-            D_menu_overlay_800CDAEC = D_menu_overlay_800CDAE8 / 5.0f;
-            if (D_menu_overlay_800CDAEC >= 0.3f) {
-                D_menu_overlay_800CDAEC = 0.3f;
+            bridgeStateTimer += bridgeRotationVelocityMultiplier;
+            bridgeCameraBobAmount = bridgeStateTimer / 5.0f;
+            if (bridgeCameraBobAmount >= 0.3f) {
+                bridgeCameraBobAmount = 0.3f;
             }
-            if (getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x800200) {
+            if (getControllerNewButtonsPressed(bridgeControllerIndex) & 0x800200) {
                 bridgeMenuPreviousLevel = bridgeMenuDesiredLevel;
                 if (bridgeMenuPreviousLevel) {
                     bridgeMenuDesiredLevel = bridgeMenuPreviousLevel - 1;
@@ -597,68 +603,68 @@ void handleCraftSelectInput(void) {
             levelChanged:
                 if (bridgeMenuPreviousLevel != bridgeMenuDesiredLevel) {
                     sndFXStart(0x17, 0x64, 0x40);
-                    crossFadeToText(D_menu_overlay_800CDFA4, getGameOrFrontText(bridgeMenuDesiredLevel));
-                    if (D_menu_overlay_800CDFB0 != NULL) {
-                        requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
+                    crossFadeToText(bridgeLevelNameText, getGameOrFrontText(bridgeMenuDesiredLevel));
+                    if (bridgeBriefingVoiceLine != NULL) {
+                        requestVoiceLineFadeOut(bridgeBriefingVoiceLine);
                     }
-                    D_menu_overlay_800CDB0C = 1.0f;
-                    if (D_menu_overlay_800CDABB) {
-                        startTypewriterScroll(D_menu_overlay_800CDFAC);
-                        if (D_menu_overlay_800CC700 != -1) {
-                            sndFXKeyOff(D_menu_overlay_800CC700);
-                            D_menu_overlay_800CC700 = -1;
+                    bridgeVoiceDelayTimer = 1.0f;
+                    if (bridgeBriefingTextShown) {
+                        startTypewriterScroll(bridgeBriefingText);
+                        if (bridgeTypingSfxHandle != -1) {
+                            sndFXKeyOff(bridgeTypingSfxHandle);
+                            bridgeTypingSfxHandle = -1;
                         }
-                        D_menu_overlay_800CDABC = 1;
-                        D_menu_overlay_800CDABB = 0;
-                        D_menu_overlay_800CDABD = 1;
+                        bridgeBriefingTextClosing = 1;
+                        bridgeBriefingTextShown = 0;
+                        bridgeBriefingReopenRequest = 1;
                     }
                 }
-            } else if (getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x400100) {
+            } else if (getControllerNewButtonsPressed(bridgeControllerIndex) & 0x400100) {
                 next = bridgeMenuPreviousLevel = bridgeMenuDesiredLevel;
                 next++;
-                if ((1 << next) & D_menu_overlay_800CDAD0) {
+                if ((1 << next) & bridgeUnlockedLevelMask) {
                     bridgeMenuDesiredLevel = next;
                 }
                 goto levelChanged;
             } else {
-                if ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x9000) &&
-                    !isTextCrossFadeActive(D_menu_overlay_800CDFA8) && bridgeTransitionState == 0) {
-                    if (D_menu_overlay_800CDABB) {
-                        startTypewriterScroll(D_menu_overlay_800CDFAC);
-                        if (D_menu_overlay_800CC700 != -1) {
-                            sndFXKeyOff(D_menu_overlay_800CC700);
-                            D_menu_overlay_800CC700 = -1;
+                if ((getControllerNewButtonsPressed(bridgeControllerIndex) & 0x9000) &&
+                    !isTextCrossFadeActive(bridgePromptText) && bridgeTransitionState == 0) {
+                    if (bridgeBriefingTextShown) {
+                        startTypewriterScroll(bridgeBriefingText);
+                        if (bridgeTypingSfxHandle != -1) {
+                            sndFXKeyOff(bridgeTypingSfxHandle);
+                            bridgeTypingSfxHandle = -1;
                         }
-                        D_menu_overlay_800CDABB = 0;
-                        D_menu_overlay_800CDABC = 1;
+                        bridgeBriefingTextShown = 0;
+                        bridgeBriefingTextClosing = 1;
                     }
                     sndFXStart(0x18, 0x5F, 0x40);
-                    crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x3A));
-                    ((void (*)(u8, u8)) printLevelSelectWeaponText)(bridgeMenuDesiredLevel, 0);
+                    crossFadeToText(bridgePromptText, getGameOrFrontText(0x3A));
+                    ((void (*)(u8, u8)) printLevelSelectUpgradeText)(bridgeMenuDesiredLevel, 0);
                     bridgeMenuState = 3;
-                    D_menu_overlay_800CDAC7 = 1;
-                    D_menu_overlay_800CE6A8 = -1.0f;
+                    bridgeCraftViewActive = 1;
+                    bridgeLevelArrowsFadeRate = -1.0f;
                 }
                 break;
             }
             break;
         case 3:
-            if ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x9000) &&
-                !isTextCrossFadeActive(D_menu_overlay_800CDFA8) && D_menu_overlay_800CDAB9 == 0) {
-                if (D_menu_overlay_800CDABB) {
-                    startTypewriterScroll(D_menu_overlay_800CDFAC);
-                    if (D_menu_overlay_800CC700 != -1) {
-                        sndFXKeyOff(D_menu_overlay_800CC700);
-                        D_menu_overlay_800CC700 = -1;
+            if ((getControllerNewButtonsPressed(bridgeControllerIndex) & 0x9000) &&
+                !isTextCrossFadeActive(bridgePromptText) && bridgeLevelConfirmed == 0) {
+                if (bridgeBriefingTextShown) {
+                    startTypewriterScroll(bridgeBriefingText);
+                    if (bridgeTypingSfxHandle != -1) {
+                        sndFXKeyOff(bridgeTypingSfxHandle);
+                        bridgeTypingSfxHandle = -1;
                     }
-                    D_menu_overlay_800CDABB = 0;
-                    D_menu_overlay_800CDABC = 1;
+                    bridgeBriefingTextShown = 0;
+                    bridgeBriefingTextClosing = 1;
                 }
                 sndFXStart(0x18, 0x5F, 0x40);
-                sndSeqVolume(0, 1000, D_menu_overlay_800CDCE0, 1);
+                sndSeqVolume(0, 1000, bridgeMusicHandle, 1);
                 sndVolume(0, 1000, 0xFE);
-                D_menu_overlay_800CDAB9 = 1;
-                D_menu_overlay_800CDABA = 1;
+                bridgeLevelConfirmed = 1;
+                bridgeSkipLevelImageLoad = 1;
                 bridgeMenuDisplayLevel = 0xFF;
                 bridgeMenuState = 4;
             }
@@ -667,16 +673,16 @@ void handleCraftSelectInput(void) {
             break;
     }
     setMat34Identity(mtx);
-    rotateMat34X(mtx, D_menu_overlay_800CDADC);
-    translateMat34(mtx, 0.0f, D_menu_overlay_800CDAD4,
-                  D_menu_overlay_800CDAD8 + sinf(D_menu_overlay_800CDB14 / 10.0f) * D_menu_overlay_800CDAEC * 0.1f + 0.2f);
+    rotateMat34X(mtx, bridgeCameraPitch);
+    translateMat34(mtx, 0.0f, bridgeCameraY,
+                  bridgeCameraZ + sinf(bridgeAnimClock / 10.0f) * bridgeCameraBobAmount * 0.1f + 0.2f);
     rotateMat34Y(mtx, bridgeRotationAngle);
-    mat3x3InverseInto(gBridgeRenderCtxFull.unk2C, mtx);
+    mat3x3InverseInto(gBridgeRenderCtxFull.mtx, mtx);
 }
 
 f32 sinf(f32);
-extern f32 D_menu_overlay_800CDAF0;
-extern f32 D_menu_overlay_800CDB18;
+extern f32 bridgeHologramVisibility;
+extern f32 bridgeGlowClock;
 extern f32 bridgeRotationAngle;
 
 #define HOB_LIST_PUSH(hob)                                                                    \
@@ -688,7 +694,7 @@ extern f32 bridgeRotationAngle;
         gBridgeRenderCtx.head = (struct MeshListNode *) (hob);                                \
     } while (0)
 
-void spawnOrientedEffectWithEasedSpin(void) {
+void updateBridgeBlueLightHobs(void) {
     f32 angles[3] = { -67.0f, 9.37f, 82.82f };
     Vec3f positions[3] = {
         { -11.31f, 3.39f, 4.71f },
@@ -703,18 +709,18 @@ void spawnOrientedEffectWithEasedSpin(void) {
     u32 pbase;
     f32 *src;
 
-    buildScaleMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(D_menu_overlay_800CDAF0) * 11.0f + 1.0f, 4.0f, 8.0f);
+    buildScaleMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(bridgeHologramVisibility) * 11.0f + 1.0f, 4.0f, 8.0f);
     rotateMat34Y(bridgeBlueLightHobs[0].mini_meshdef0.mtx, bridgeRotationAngle);
     translateMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
-    bridgeBlueLightHobs[0].face.vertex_colors[2].a = (u32) (sinf(D_menu_overlay_800CDB18 * 0.125f) * 100.0f + 155.0f);
+    bridgeBlueLightHobs[0].face.vertex_colors[2].a = (u32) (sinf(bridgeGlowClock * 0.125f) * 100.0f + 155.0f);
     bridgeBlueLightHobs[0].mini_meshdef1.flags |= 0x20;
     HOB_LIST_PUSH(&bridgeBlueLightHobs[0]);
 
     for (i = 1; i < 4; i++) {
         buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.2f,
-                                (1.0f - D_menu_overlay_800CDAF0) * 4.0f + 2.5f + (rand() & 0x1F) / 64.0f, 8.0f);
+                                (1.0f - bridgeHologramVisibility) * 4.0f + 2.5f + (rand() & 0x1F) / 64.0f, 8.0f);
         rotateMat34Z(bridgeBlueLightHobs[i].mini_meshdef0.mtx,
-                                   ((D_menu_overlay_800CDAF0 * 0.9f + 0.1f) * ((rand() & 0x7F) - 0x40)) / 1.3f);
+                                   ((bridgeHologramVisibility * 0.9f + 0.1f) * ((rand() & 0x7F) - 0x40)) / 1.3f);
         rotateMat34Y(bridgeBlueLightHobs[i].mini_meshdef0.mtx, bridgeRotationAngle);
         translateMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
         bridgeBlueLightHobs[i].mini_meshdef1.flags |= 0x20;
@@ -725,8 +731,8 @@ void spawnOrientedEffectWithEasedSpin(void) {
      * (positions[i - 4] does not match). It is kept as an integer address so that no pointer outside the
      * array is ever formed; the pointer made from it is always &positions[i - 4]. Assumes 32-bit pointers. */
     for (i = 4, pbase = (u32) positions - 4 * sizeof(Vec3f); i < 7; i++) {
-        buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, D_menu_overlay_800CDAF0 * 8.0f + 0.1f,
-                                D_menu_overlay_800CDAF0 * 8.0f + 0.1f, D_menu_overlay_800CDAF0 * 8.0f + 0.1f);
+        buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, bridgeHologramVisibility * 8.0f + 0.1f,
+                                bridgeHologramVisibility * 8.0f + 0.1f, bridgeHologramVisibility * 8.0f + 0.1f);
         rotateMat34Y(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
         src = (f32 *) (pbase + i * sizeof(Vec3f));
         dir[0] = -src[0];
@@ -736,74 +742,74 @@ void spawnOrientedEffectWithEasedSpin(void) {
         quatFromAxisAngleSafe(quat, axis, 40.0f);
         rotateMat34ByQuat(bridgeBlueLightHobs[i].mini_meshdef0.mtx, quat);
         translateMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, positions[i - 4][0], positions[i - 4][1], positions[i - 4][2]);
-        bridgeBlueLightHobs[i].face.vertex_colors[2].a = (u32) (sinf(D_menu_overlay_800CDB18 * 0.125f) * 40.0f + 95.0f);
+        bridgeBlueLightHobs[i].face.vertex_colors[2].a = (u32) (sinf(bridgeGlowClock * 0.125f) * 40.0f + 95.0f);
         bridgeBlueLightHobs[i].mini_meshdef1.flags |= 0x20;
         HOB_LIST_PUSH(&bridgeBlueLightHobs[i]);
     }
 }
 
-void handleLevelSelectStartConfirm(void) {
-    u8 var_s0 = 0;
+void handleLevelSelectBackButton(void) {
+    u8 backPressed = 0;
 
-    if ((u32) (bridgeMenuState - 2) < 2U && bridgeTransitionState == 0 && D_menu_overlay_800CDAC0 == 0 &&
-        (getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x4000)) {
-        var_s0 = D_menu_overlay_800CDABE == 0;
+    if ((u32) (bridgeMenuState - 2) < 2U && bridgeTransitionState == 0 && bridgeHologramFadeDir == 0 &&
+        (getControllerNewButtonsPressed(bridgeControllerIndex) & 0x4000)) {
+        backPressed = D_menu_overlay_800CDABE == 0;
     }
-    if ((var_s0 || D_menu_overlay_800CDABE) && !isTextCrossFadeActive(D_menu_overlay_800CDFA8)) {
-        if (D_menu_overlay_800CDABB) {
-            startTypewriterScroll(D_menu_overlay_800CDFAC);
-            if (D_menu_overlay_800CC700 != -1) {
-                sndFXKeyOff(D_menu_overlay_800CC700);
-                D_menu_overlay_800CC700 = -1;
+    if ((backPressed || D_menu_overlay_800CDABE) && !isTextCrossFadeActive(bridgePromptText)) {
+        if (bridgeBriefingTextShown) {
+            startTypewriterScroll(bridgeBriefingText);
+            if (bridgeTypingSfxHandle != -1) {
+                sndFXKeyOff(bridgeTypingSfxHandle);
+                bridgeTypingSfxHandle = -1;
             }
-            D_menu_overlay_800CDABB = 0;
-            D_menu_overlay_800CDABC = 1;
+            bridgeBriefingTextShown = 0;
+            bridgeBriefingTextClosing = 1;
         }
-        if (D_menu_overlay_800CDAC7 == 1) {
-            crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x39));
+        if (bridgeCraftViewActive == 1) {
+            crossFadeToText(bridgePromptText, getGameOrFrontText(0x39));
             sndFXStart(0x19, 0x5F, 0x40);
             bridgeMenuState = 2;
-            D_menu_overlay_800CDAC7 = 0;
-            D_menu_overlay_800CE6A8 = 1.0f;
-        } else if (!isPlayerShipActive()) {
+            bridgeCraftViewActive = 0;
+            bridgeLevelArrowsFadeRate = 1.0f;
+        } else if (!isScreenFadeActive()) {
             playExitSoundAndToggleScreenMeshes();
             bridgeMenuState = 4;
             bridgeTransitionState = 0;
-            D_menu_overlay_800CDACC = 0xFFFFFE;
+            bridgeSelectResult = 0xFFFFFE;
         }
     }
 }
 
-void tickMenuTransitionState(void) {
-    if (D_menu_overlay_800CDABC != 0 && isTypewriterIdle(D_menu_overlay_800CDFAC)) {
-        D_menu_overlay_800CDAC0 = 1;
-        D_menu_overlay_800CDABC = 0;
+void tickBridgeHologramFade(void) {
+    if (bridgeBriefingTextClosing != 0 && isTypewriterIdle(bridgeBriefingText)) {
+        bridgeHologramFadeDir = 1;
+        bridgeBriefingTextClosing = 0;
     }
-    if (D_menu_overlay_800CDAC0 == -1) {
-        if (D_menu_overlay_800CDB04 <= 0.3f) {
-            D_menu_overlay_800CDB04 = 0.3f;
-            D_menu_overlay_800CDAC0 = 0;
+    if (bridgeHologramFadeDir == -1) {
+        if (bridgeHologramBrightness <= 0.3f) {
+            bridgeHologramBrightness = 0.3f;
+            bridgeHologramFadeDir = 0;
         } else {
-            D_menu_overlay_800CDB04 -= bridgeRotationVelocityMultiplier;
-            if (D_menu_overlay_800CDB04 <= 0.0f) {
-                D_menu_overlay_800CDB04 = 0.0f;
+            bridgeHologramBrightness -= bridgeRotationVelocityMultiplier;
+            if (bridgeHologramBrightness <= 0.0f) {
+                bridgeHologramBrightness = 0.0f;
             }
         }
-    } else if (D_menu_overlay_800CDAC0 == 1) {
-        if (D_menu_overlay_800CDB04 >= 1.0f) {
-            D_menu_overlay_800CDB04 = 1.0f;
-            D_menu_overlay_800CDAC0 = 0;
-            D_menu_overlay_800CDABB = 0;
+    } else if (bridgeHologramFadeDir == 1) {
+        if (bridgeHologramBrightness >= 1.0f) {
+            bridgeHologramBrightness = 1.0f;
+            bridgeHologramFadeDir = 0;
+            bridgeBriefingTextShown = 0;
         } else {
-            D_menu_overlay_800CDB04 += bridgeRotationVelocityMultiplier;
-            if (D_menu_overlay_800CDB04 >= 1.0f) {
-                D_menu_overlay_800CDB04 = 1.0f;
+            bridgeHologramBrightness += bridgeRotationVelocityMultiplier;
+            if (bridgeHologramBrightness >= 1.0f) {
+                bridgeHologramBrightness = 1.0f;
             }
         }
     }
 }
 
-void runScriptedCraftCinematicEvent(f32 dt) {
+void updateBridgeHologram(f32 dt) {
     f32 glow;
     f32 base;
     f32 wave;
@@ -815,96 +821,96 @@ void runScriptedCraftCinematicEvent(f32 dt) {
     f32 b04;
     u32 i;
 
-    D_menu_overlay_800CDD74->rgba.a = 0xD2;
-    D_menu_overlay_800CDD78->rgba.a = 0x8C;
+    bridgeLevelImage->rgba.a = 0xD2;
+    bridgeLevelImageGhost->rgba.a = 0x8C;
     if (bridgeMenuState == 2 || bridgeMenuState == 3) {
         bridgeDisplayFlickerTimer = bridgeDisplayFlickerTimer - dt;
         if (bridgeDisplayFlickerTimer < 0.0f) {
             if (bridgeDisplayFlickerTimer + dt >= 0.0f) {
                 sndFXStart(0x2D, 0x50, 0x40);
             }
-            D_menu_overlay_800CDD78->rgba.a = (s16) rand() % 63 + 0x50;
+            bridgeLevelImageGhost->rgba.a = (s16) rand() % 63 + 0x50;
             if (bridgeDisplayFlickerTimer < -0.4f) {
                 bridgeDisplayFlickerTimer = (rand() & 7) + 2.0f;
             }
         }
     }
-    glow = sinf(D_menu_overlay_800CDB18 * 0.125f) * 0.3f + 0.6f;
+    glow = sinf(bridgeGlowClock * 0.125f) * 0.3f + 0.6f;
     if ((bridgeTransitionState == 1 || bridgeTransitionState == 3) && bridgeMenuState != 4) {
-        glow *= D_menu_overlay_800CDAF0;
+        glow *= bridgeHologramVisibility;
     }
-    D_menu_overlay_800CDB20[2].color[2] = glow;
-    D_menu_overlay_800CDB20[3].dir[1] = D_menu_overlay_800CDAE4;
-    D_menu_overlay_800CDB20[2].color[0] = glow * 0.25f;
-    D_menu_overlay_800CDB20[2].color[1] = glow * 0.4f;
+    bridgeLights[2].color[2] = glow;
+    bridgeLights[3].pos[1] = bridgeLight3PosY;
+    bridgeLights[2].color[0] = glow * 0.25f;
+    bridgeLights[2].color[1] = glow * 0.4f;
     if (bridgeTransitionState != 2 && bridgeMenuState != 4) {
         setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0x20, 0x100000);
         setMeshInstanceFlags(gBridgeScenes[1].mesh, NULL, 0x20, 0x100000);
         setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x20, 0x100000);
         setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x20, 0x100000);
-        D_menu_overlay_800CDB18 += dt * 30.0f;
+        bridgeGlowClock += dt * 30.0f;
     } else {
         setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0, 0x20);
         setMeshInstanceFlags(gBridgeScenes[1].mesh, NULL, 0, 0x20);
         setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0, 0x20);
         setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0, 0x20);
     }
-    wave = sinf(D_menu_overlay_800CDB14 / 3.0f);
-    base = (quadraticEaseInOut(D_menu_overlay_800CDAF0) * 0.85f + 0.15f) * 0.9f;
-    D_menu_overlay_800CDD74->rgba.r = wave * 24.0f + 200.0f;
-    D_menu_overlay_800CDD74->rgba.g = wave * 24.0f + 200.0f;
-    D_menu_overlay_800CDD74->rgba.b = wave * 25.0f + 230.0f;
-    w = sinf(D_menu_overlay_800CDB14 / 13.0f) * 0.03f + base;
-    h = sinf(D_menu_overlay_800CDB14 / 19.0f) * 0.03f + base;
-    D_menu_overlay_800CDD74->width_scale = w;
-    D_menu_overlay_800CDD74->xpos = w * -160.0f;
-    D_menu_overlay_800CDD74->height_scale = h;
-    D_menu_overlay_800CDD74->ypos = h * -105.0f - 45.0f;
+    wave = sinf(bridgeAnimClock / 3.0f);
+    base = (quadraticEaseInOut(bridgeHologramVisibility) * 0.85f + 0.15f) * 0.9f;
+    bridgeLevelImage->rgba.r = wave * 24.0f + 200.0f;
+    bridgeLevelImage->rgba.g = wave * 24.0f + 200.0f;
+    bridgeLevelImage->rgba.b = wave * 25.0f + 230.0f;
+    w = sinf(bridgeAnimClock / 13.0f) * 0.03f + base;
+    h = sinf(bridgeAnimClock / 19.0f) * 0.03f + base;
+    bridgeLevelImage->width_scale = w;
+    bridgeLevelImage->xpos = w * -160.0f;
+    bridgeLevelImage->height_scale = h;
+    bridgeLevelImage->ypos = h * -105.0f - 45.0f;
     if (bridgeDisplayFlickerTimer < 0.0f) {
         w += (rand() & 0xF) / 100.0f;
         h += (rand() & 0xF) / 100.0f;
         wave = (rand() & 0xF) / 15.0f;
     }
-    D_menu_overlay_800CDD78->rgba.r = wave * 25.0f + 230.0f;
-    D_menu_overlay_800CDD78->rgba.b = wave * 24.0f + 200.0f;
-    D_menu_overlay_800CDD78->rgba.g = wave * 24.0f + 200.0f;
-    D_menu_overlay_800CDD78->xpos = w * -160.0f + (rand() & 3);
-    D_menu_overlay_800CDD78->ypos = h * -105.0f - 45.0f + (rand() & 1);
-    D_menu_overlay_800CDD78->width_scale = w;
-    D_menu_overlay_800CDD78->height_scale = h;
-    if (D_menu_overlay_800CDAC7 == 1) {
-        if (D_menu_overlay_800CDB08 > 0.09f) {
-            D_menu_overlay_800CDB08 = D_menu_overlay_800CDB08 - dt;
-            if (D_menu_overlay_800CDB08 < 0.09f) {
-                D_menu_overlay_800CDB08 = 0.09f;
+    bridgeLevelImageGhost->rgba.r = wave * 25.0f + 230.0f;
+    bridgeLevelImageGhost->rgba.b = wave * 24.0f + 200.0f;
+    bridgeLevelImageGhost->rgba.g = wave * 24.0f + 200.0f;
+    bridgeLevelImageGhost->xpos = w * -160.0f + (rand() & 3);
+    bridgeLevelImageGhost->ypos = h * -105.0f - 45.0f + (rand() & 1);
+    bridgeLevelImageGhost->width_scale = w;
+    bridgeLevelImageGhost->height_scale = h;
+    if (bridgeCraftViewActive == 1) {
+        if (bridgeLevelImageFade > 0.09f) {
+            bridgeLevelImageFade = bridgeLevelImageFade - dt;
+            if (bridgeLevelImageFade < 0.09f) {
+                bridgeLevelImageFade = 0.09f;
             }
         }
     } else {
-        if (D_menu_overlay_800CDB08 < 0.8f) {
-            D_menu_overlay_800CDB08 = D_menu_overlay_800CDB08 + dt;
-            if (D_menu_overlay_800CDB08 > 0.8f) {
-                D_menu_overlay_800CDB08 = 0.8f;
+        if (bridgeLevelImageFade < 0.8f) {
+            bridgeLevelImageFade = bridgeLevelImageFade + dt;
+            if (bridgeLevelImageFade > 0.8f) {
+                bridgeLevelImageFade = 0.8f;
             }
         }
     }
-    t = D_menu_overlay_800CDB08;
-    D_menu_overlay_800CDD74->rgba.a = D_menu_overlay_800CDD74->rgba.a * D_menu_overlay_800CDAF0 * quadraticEaseInOut(D_menu_overlay_800CDB04) * t;
-    D_menu_overlay_800CDD78->rgba.a = D_menu_overlay_800CDD78->rgba.a * D_menu_overlay_800CDAF0 * quadraticEaseInOut(D_menu_overlay_800CDB04) * t;
-    b04 = D_menu_overlay_800CDB04;
+    t = bridgeLevelImageFade;
+    bridgeLevelImage->rgba.a = bridgeLevelImage->rgba.a * bridgeHologramVisibility * quadraticEaseInOut(bridgeHologramBrightness) * t;
+    bridgeLevelImageGhost->rgba.a = bridgeLevelImageGhost->rgba.a * bridgeHologramVisibility * quadraticEaseInOut(bridgeHologramBrightness) * t;
+    b04 = bridgeHologramBrightness;
     {
-        // unused max(D_menu_overlay_800CDB08, b04); gcc deletes it, but the block boundary is needed to match
-        f32 x = D_menu_overlay_800CDB08;
+        // unused max(bridgeLevelImageFade, b04); gcc deletes it, but the block boundary is needed to match
+        f32 x = bridgeLevelImageFade;
 
         if (x < b04) {
             x = b04;
         }
     }
-    if (D_menu_overlay_800CDAC7 != 1) {
+    if (bridgeCraftViewActive != 1) {
         wave = 0.0f;
     } else {
-        wave = D_menu_overlay_800CDAF0 * 245.0f * b04;
+        wave = bridgeHologramVisibility * 245.0f * b04;
         if (bridgeDisplayFlickerTimer < 0.0f) {
-            wave = D_menu_overlay_800CDAF0 * ((s16) rand() % 63 + 0x50);
+            wave = bridgeHologramVisibility * ((s16) rand() % 63 + 0x50);
         }
     }
     for (i = 0; i < 9; i++) {
@@ -912,12 +918,12 @@ void runScriptedCraftCinematicEvent(f32 dt) {
             bridgeShipBlueprints[i].rgba.a = wave;
             bridgeShipBlueprints[i].width_scale = w * bridgeShipBlueprintWidthScales[i];
             bridgeShipBlueprints[i].height_scale = h * bridgeShipBlueprintHeightScales[i];
-            bridgeShipBlueprints[i].xpos = D_menu_overlay_800CDF80[i].x - (bridgeShipBlueprints[i].width_scale * 64.0f - 64.0f) * 0.5f;
-            bridgeShipBlueprints[i].ypos = D_menu_overlay_800CDF80[i].y - (bridgeShipBlueprints[i].height_scale * 64.0f - 64.0f) * 0.5f;
-            setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
+            bridgeShipBlueprints[i].xpos = bridgeShipBlueprintBasePositions[i].x - (bridgeShipBlueprints[i].width_scale * 64.0f - 64.0f) * 0.5f;
+            bridgeShipBlueprints[i].ypos = bridgeShipBlueprintBasePositions[i].y - (bridgeShipBlueprints[i].height_scale * 64.0f - 64.0f) * 0.5f;
+            setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
         }
     }
-    a = 1.0f - (D_menu_overlay_800CDB08 - 0.09f) * 1.4084506f;
+    a = 1.0f - (bridgeLevelImageFade - 0.09f) * 1.4084506f;
     if (a < 0.0f) {
         a = 0.0f;
     }
@@ -925,9 +931,9 @@ void runScriptedCraftCinematicEvent(f32 dt) {
         a = 1.0f;
     }
     if (bridgeMenuState == 4) {
-        a *= D_menu_overlay_800CDAF0;
+        a *= bridgeHologramVisibility;
     }
-    b = (D_menu_overlay_800CDB04 - 0.3f) * 1.4285715f;
+    b = (bridgeHologramBrightness - 0.3f) * 1.4285715f;
     if (b < 0.0f) {
         b = 0.0f;
     }
@@ -938,101 +944,101 @@ void runScriptedCraftCinematicEvent(f32 dt) {
     setFontTextAlpha(2, 1, (u8) (a * 255.0f));
 }
 
-void initMenuWidgetArray(void) {
-    u32 var_a1;
-    u32 var_s1;
-    Vec3f *temp_v0;
-    struct bridge_mini_hob *var_s0;
+void initBridgeBlueLightHobs(void) {
+    u32 v;
+    u32 i;
+    Vec3f *verts;
+    struct bridge_mini_hob *hob;
 
-    for (var_s1 = 0; var_s1 < 7; var_s1++) {
-        var_s0 = &bridgeBlueLightHobs[var_s1];
-        var_s0->mini_meshdef1.flags = 0x09000009;
-        var_s0->mini_meshdef0.next_meshdef0_pointer = \
-        var_s0->mini_meshdef0.prev_meshdef0_pointer = \
-        var_s0->mini_meshdef0.unknown_meshdef0_pointer0 = \
-        var_s0->mini_meshdef0.unknown_meshdef0_pointer1 = NULL;
-        var_s0->mini_meshdef0.meshdef1_pointer = &var_s0->mini_meshdef1;
-        var_s0->mini_meshdef1.vertex_counts[0] = 3;
-        var_s0->mini_meshdef0.two_floats[0] = 0.0f;
-        var_s0->mini_meshdef1.prev_meshdef1_pointer = NULL;
-        var_s0->mini_meshdef1.next_meshdef1_pointer = NULL;
-        var_s0->mini_meshdef1.facegroup_pointer = &var_s0->facegroup;
-        var_s0->mini_meshdef1.sourceMesh = 0;
-        var_s0->mini_meshdef1.some_float = 0.0f;
-        var_s0->mini_meshdef1.unk10 = 0;
-        var_s0->mini_meshdef1.vertex_counts[1] = 0;
-        var_s0->mini_meshdef1.vertex_pointers[0] = var_s0->vertices;
-        var_s0->mini_meshdef1.vertex_pointers[1] = NULL;
-        resetMeshFrameStamp(&var_s0->mini_meshdef1);
-        var_s0->facegroup.face_offset = (struct face *) &var_s0->face;
-        var_s0->face.flags = 0x10;
-        var_s0->facegroup.prev_facegroup = NULL;
-        var_s0->facegroup.next_facegroup = NULL;
-        var_s0->facegroup.face_count = 1;
-        var_s0->face.stuffed_data = 0x080C5000;
-        var_s0->face.material_index = 0;
-        var_s0->face.flags |= 0x82;
-        var_s0->face.material_index = 0;
-        for (var_a1 = 0; var_a1 < 3; var_a1++) {
-            var_s0->face.vertex_indices[var_a1] = var_a1;
+    for (i = 0; i < 7; i++) {
+        hob = &bridgeBlueLightHobs[i];
+        hob->mini_meshdef1.flags = 0x09000009;
+        hob->mini_meshdef0.next_meshdef0_pointer = \
+        hob->mini_meshdef0.prev_meshdef0_pointer = \
+        hob->mini_meshdef0.unknown_meshdef0_pointer0 = \
+        hob->mini_meshdef0.unknown_meshdef0_pointer1 = NULL;
+        hob->mini_meshdef0.meshdef1_pointer = &hob->mini_meshdef1;
+        hob->mini_meshdef1.vertex_counts[0] = 3;
+        hob->mini_meshdef0.two_floats[0] = 0.0f;
+        hob->mini_meshdef1.prev_meshdef1_pointer = NULL;
+        hob->mini_meshdef1.next_meshdef1_pointer = NULL;
+        hob->mini_meshdef1.facegroup_pointer = &hob->facegroup;
+        hob->mini_meshdef1.sourceMesh = 0;
+        hob->mini_meshdef1.some_float = 0.0f;
+        hob->mini_meshdef1.unk10 = 0;
+        hob->mini_meshdef1.vertex_counts[1] = 0;
+        hob->mini_meshdef1.vertex_pointers[0] = hob->vertices;
+        hob->mini_meshdef1.vertex_pointers[1] = NULL;
+        resetMeshFrameStamp(&hob->mini_meshdef1);
+        hob->facegroup.face_offset = (struct face *) &hob->face;
+        hob->face.flags = 0x10;
+        hob->facegroup.prev_facegroup = NULL;
+        hob->facegroup.next_facegroup = NULL;
+        hob->facegroup.face_count = 1;
+        hob->face.stuffed_data = 0x080C5000;
+        hob->face.material_index = 0;
+        hob->face.flags |= 0x82;
+        hob->face.material_index = 0;
+        for (v = 0; v < 3; v++) {
+            hob->face.vertex_indices[v] = v;
         }
-        if (var_s1 == 0) {
-            var_s0->face.vertex_colors[0].r = 0xB4;
-            var_s0->face.vertex_colors[0].g = 0xB4;
-            var_s0->face.vertex_colors[0].b = 0xF5;
-            var_s0->face.vertex_colors[0].a = 0;
-            var_s0->face.vertex_colors[1].r = 0xB4;
-            var_s0->face.vertex_colors[1].g = 0xB4;
-            var_s0->face.vertex_colors[1].b = 0xF5;
-            var_s0->face.vertex_colors[1].a = 0;
-            var_s0->face.vertex_colors[2].r = 0;
-            var_s0->face.vertex_colors[2].g = 0;
-            var_s0->face.vertex_colors[2].b = 0xA0;
-            var_s0->face.vertex_colors[2].a = 0;
+        if (i == 0) {
+            hob->face.vertex_colors[0].r = 0xB4;
+            hob->face.vertex_colors[0].g = 0xB4;
+            hob->face.vertex_colors[0].b = 0xF5;
+            hob->face.vertex_colors[0].a = 0;
+            hob->face.vertex_colors[1].r = 0xB4;
+            hob->face.vertex_colors[1].g = 0xB4;
+            hob->face.vertex_colors[1].b = 0xF5;
+            hob->face.vertex_colors[1].a = 0;
+            hob->face.vertex_colors[2].r = 0;
+            hob->face.vertex_colors[2].g = 0;
+            hob->face.vertex_colors[2].b = 0xA0;
+            hob->face.vertex_colors[2].a = 0;
         } else {
-            if (var_s1 < 4U) {
-                var_s0->face.vertex_colors[0].r = 0xFF;
-                var_s0->face.vertex_colors[0].g = 0xFF;
-                var_s0->face.vertex_colors[0].b = 0xFF;
-                var_s0->face.vertex_colors[0].a = 0;
-                var_s0->face.vertex_colors[1].r = 0xFF;
-                var_s0->face.vertex_colors[1].g = 0xFF;
-                var_s0->face.vertex_colors[1].b = 0xFF;
-                var_s0->face.vertex_colors[1].a = 0;
-                var_s0->face.vertex_colors[2].r = 0x50;
-                var_s0->face.vertex_colors[2].g = 0x50;
-                var_s0->face.vertex_colors[2].b = 0xFF;
-                var_s0->face.vertex_colors[2].a = 0xC8;
+            if (i < 4U) {
+                hob->face.vertex_colors[0].r = 0xFF;
+                hob->face.vertex_colors[0].g = 0xFF;
+                hob->face.vertex_colors[0].b = 0xFF;
+                hob->face.vertex_colors[0].a = 0;
+                hob->face.vertex_colors[1].r = 0xFF;
+                hob->face.vertex_colors[1].g = 0xFF;
+                hob->face.vertex_colors[1].b = 0xFF;
+                hob->face.vertex_colors[1].a = 0;
+                hob->face.vertex_colors[2].r = 0x50;
+                hob->face.vertex_colors[2].g = 0x50;
+                hob->face.vertex_colors[2].b = 0xFF;
+                hob->face.vertex_colors[2].a = 0xC8;
             } else {
-                var_s0->face.vertex_colors[0].r = 0;
-                var_s0->face.vertex_colors[0].g = 0;
-                var_s0->face.vertex_colors[0].b = 0x37;
-                var_s0->face.vertex_colors[0].a = 0;
-                var_s0->face.vertex_colors[1].r = 0;
-                var_s0->face.vertex_colors[1].g = 0;
-                var_s0->face.vertex_colors[1].b = 0x37;
-                var_s0->face.vertex_colors[1].a = 0;
-                var_s0->face.vertex_colors[2].r = 0x1E;
-                var_s0->face.vertex_colors[2].g = 0x1E;
-                var_s0->face.vertex_colors[2].b = 0xE1;
-                var_s0->face.vertex_colors[2].a = 0x9B;
+                hob->face.vertex_colors[0].r = 0;
+                hob->face.vertex_colors[0].g = 0;
+                hob->face.vertex_colors[0].b = 0x37;
+                hob->face.vertex_colors[0].a = 0;
+                hob->face.vertex_colors[1].r = 0;
+                hob->face.vertex_colors[1].g = 0;
+                hob->face.vertex_colors[1].b = 0x37;
+                hob->face.vertex_colors[1].a = 0;
+                hob->face.vertex_colors[2].r = 0x1E;
+                hob->face.vertex_colors[2].g = 0x1E;
+                hob->face.vertex_colors[2].b = 0xE1;
+                hob->face.vertex_colors[2].a = 0x9B;
             }
         }
-        temp_v0 = var_s0->mini_meshdef1.vertex_pointers[0];
-        temp_v0[0][0] = 1.0f;
-        temp_v0[0][1] = -2.0f;
-        temp_v0[0][2] = 0;
-        temp_v0[1][0] = -1.0f;
-        temp_v0[1][1] = -2.0f;
-        temp_v0[1][2] = 0;
-        temp_v0[2][0] = 0;
-        temp_v0[2][1] = 0;
-        temp_v0[2][2] = 0;
+        verts = hob->mini_meshdef1.vertex_pointers[0];
+        verts[0][0] = 1.0f;
+        verts[0][1] = -2.0f;
+        verts[0][2] = 0;
+        verts[1][0] = -1.0f;
+        verts[1][1] = -2.0f;
+        verts[1][2] = 0;
+        verts[2][0] = 0;
+        verts[2][1] = 0;
+        verts[2][2] = 0;
     }
 }
 
-void bridgeLoadShipBlueprints(struct some_ui_list_root *arg0) {
-    char sp10[0x20];
+void bridgeLoadShipBlueprints(struct some_ui_list_root *uiList) {
+    char path[0x20];
     char *bridgeShipBlueprintNames[9] = {
         "xwing",
         "ywing",
@@ -1044,174 +1050,174 @@ void bridgeLoadShipBlueprints(struct some_ui_list_root *arg0) {
         "t16",
         "xwing",
     };
-    struct material_entry sp58;
-    u32 var_s4;
-    struct full_image_header *temp_v0;
-    struct texture_entry *temp_s0;
+    struct material_entry material;
+    u32 i;
+    struct full_image_header *image;
+    struct texture_entry *texture;
 
-    for (var_s4 = 0; var_s4 < 9; var_s4++) {
-        sprintf(sp10, "blueprints/%s", bridgeShipBlueprintNames[var_s4]);
-        temp_v0 = load_asset(sp10);
-        temp_s0 = &temp_v0->ent;
-        full_header_image_offset_convert(temp_s0, (u32)temp_s0);
-        sp58.material_type = 1;
-        rs_strcpy(sp58.material_name, (u8 *) temp_s0->texture_name_offset);
-        temp_s0->flags_type = 0x2004;
-        bridgeShipBlueprintTextureIds[var_s4] = registerHmtTextureInTable(&sp58, temp_s0, 1U);
-        rs_memset(&bridgeShipBlueprints[var_s4], 0U, 0x30U);
-        bridgeShipBlueprints[var_s4].texture_id_pointer = &bridgeShipBlueprintTextureIds[var_s4];
-        bridgeShipBlueprints[var_s4].unknown0A = 1;
-        bridgeShipBlueprints[var_s4].texture_count = 1;
-        bridgeShipBlueprints[var_s4].width_scale = bridgeShipBlueprintWidthScales[var_s4];
-        bridgeShipBlueprints[var_s4].height_scale = bridgeShipBlueprintHeightScales[var_s4];
-        bridgeShipBlueprints[var_s4].flags = 3;
-        bridgeShipBlueprints[var_s4].rgba.r = 0;
-        bridgeShipBlueprints[var_s4].rgba.g = 0;
-        bridgeShipBlueprints[var_s4].rgba.b = 0;
-        bridgeShipBlueprints[var_s4].rgba.a = 0xFF;
-        insertLookupEntry(arg0, &bridgeShipBlueprints[var_s4], 0xAU);
-        rs_free(temp_v0);
+    for (i = 0; i < 9; i++) {
+        sprintf(path, "blueprints/%s", bridgeShipBlueprintNames[i]);
+        image = load_asset(path);
+        texture = &image->ent;
+        full_header_image_offset_convert(texture, (u32)texture);
+        material.material_type = 1;
+        rs_strcpy(material.material_name, (u8 *) texture->texture_name_offset);
+        texture->flags_type = 0x2004;
+        bridgeShipBlueprintTextureIds[i] = registerHmtTextureInTable(&material, texture, 1U);
+        rs_memset(&bridgeShipBlueprints[i], 0U, 0x30U);
+        bridgeShipBlueprints[i].texture_id_pointer = &bridgeShipBlueprintTextureIds[i];
+        bridgeShipBlueprints[i].tileRows = 1;
+        bridgeShipBlueprints[i].texture_count = 1;
+        bridgeShipBlueprints[i].width_scale = bridgeShipBlueprintWidthScales[i];
+        bridgeShipBlueprints[i].height_scale = bridgeShipBlueprintHeightScales[i];
+        bridgeShipBlueprints[i].flags = 3;
+        bridgeShipBlueprints[i].rgba.r = 0;
+        bridgeShipBlueprints[i].rgba.g = 0;
+        bridgeShipBlueprints[i].rgba.b = 0;
+        bridgeShipBlueprints[i].rgba.a = 0xFF;
+        insertLookupEntry(uiList, &bridgeShipBlueprints[i], 0xAU);
+        rs_free(image);
     }
 }
 
-void layoutMenuTextRow(struct some_ui_list_root *arg0, u8 arg1) {
-    f32 temp_fv0;
-    s32 temp_s4;
-    s32 temp_s6;
-    s32 var_v1;
+void layoutBridgeShipBlueprints(struct some_ui_list_root *uiList, u8 levelId) {
+    f32 pos;
+    s32 shownCrafts;
+    s32 unlockedCrafts;
+    s32 shownCount;
     s32 k;
-    u32 var_s0;
+    u32 craftId;
 
-    temp_s6 = getAvailablePlayerCraftFlagsConsiderUnlocks(arg1);
-    temp_s4 = getAvailablePlayerCraftFlagsIgnoreUnlocks(arg1);
-    var_v1 = 0;
-    for (var_s0 = 0; var_s0 < 9; var_s0++) {
-        if (temp_s4 & (1 << var_s0)) var_v1++;
+    unlockedCrafts = getAvailablePlayerCraftFlagsConsiderUnlocks(levelId);
+    shownCrafts = getAvailablePlayerCraftFlagsIgnoreUnlocks(levelId);
+    shownCount = 0;
+    for (craftId = 0; craftId < 9; craftId++) {
+        if (shownCrafts & (1 << craftId)) shownCount++;
     }
     k = 0;
-    for (var_s0 = 0; var_s0 < 9; var_s0++) {
-        if (temp_s4 & (1 << var_s0)) {
-            temp_fv0 = (((bridgeShipBlueprintScreenPositions[var_v1 - 1][k].x / 1.5f) - 32.0f) * 512.0f) / 512.0f;
-            bridgeShipBlueprints[var_s0].xpos = temp_fv0;
-            D_menu_overlay_800CDF80[var_s0].x = temp_fv0;
-            temp_fv0 = (((bridgeShipBlueprintScreenPositions[var_v1 - 1][k].y / 1.1f) - 75.0f) * 340.0f) / 340.0f;
+    for (craftId = 0; craftId < 9; craftId++) {
+        if (shownCrafts & (1 << craftId)) {
+            pos = (((bridgeShipBlueprintScreenPositions[shownCount - 1][k].x / 1.5f) - 32.0f) * 512.0f) / 512.0f;
+            bridgeShipBlueprints[craftId].xpos = pos;
+            bridgeShipBlueprintBasePositions[craftId].x = pos;
+            pos = (((bridgeShipBlueprintScreenPositions[shownCount - 1][k].y / 1.1f) - 75.0f) * 340.0f) / 340.0f;
             k++;
-            bridgeShipBlueprints[var_s0].ypos = temp_fv0;
-            D_menu_overlay_800CDF80[var_s0].y = temp_fv0;
+            bridgeShipBlueprints[craftId].ypos = pos;
+            bridgeShipBlueprintBasePositions[craftId].y = pos;
         }
-        if (temp_s6 & (1 << var_s0)) {
-            bridgeShipBlueprints[var_s0].rgba = bridgeGreenColor;
+        if (unlockedCrafts & (1 << craftId)) {
+            bridgeShipBlueprints[craftId].rgba = bridgeGreenColor;
         } else {
-            bridgeShipBlueprints[var_s0].rgba = bridgeRedColor;
+            bridgeShipBlueprints[craftId].rgba = bridgeRedColor;
         }
-        setLookupEntryActive(arg0, &bridgeShipBlueprints[var_s0], (temp_s4 & (1 << var_s0)) != 0);
+        setLookupEntryActive(uiList, &bridgeShipBlueprints[craftId], (shownCrafts & (1 << craftId)) != 0);
     }
 }
 
-void printLevelSelectWeaponText(u8 arg0) {
-    char sp20[0x100];
-    u16 var_v1_2;
-    s32 temp_a0;
-    s32 var_s1;
-    u8 var_v1;
-    char *temp_s3;
-    char *temp_s4;
-    char *temp_s5;
-    char *var_s0;
-    char *var_s2;
+void printLevelSelectUpgradeText(u8 levelId) {
+    char text[0x100];
+    u16 textY;
+    s32 craftFlags;
+    s32 craftCount;
+    u8 craftId;
+    char *shieldLabel;
+    char *blasterTail;
+    char *blasterLabel;
+    char *shieldUpgrade;
+    char *blasterUpgrade;
 
-    var_s1 = 0;
-    temp_a0 = getAvailablePlayerCraftFlagsIgnoreUnlocks(arg0);
-    for (var_v1 = 0; var_v1 < 9; var_v1++) {
-        if (temp_a0 & (1 << var_v1)) {
-            var_s1 += 1;
+    craftCount = 0;
+    craftFlags = getAvailablePlayerCraftFlagsIgnoreUnlocks(levelId);
+    for (craftId = 0; craftId < 9; craftId++) {
+        if (craftFlags & (1 << craftId)) {
+            craftCount += 1;
         }
     }
-    temp_s5 = getGameOrFrontText(0x48);
+    blasterLabel = getGameOrFrontText(0x48);
     if (ADVANCED_BLASTERS_UNLOCKED) {
-        var_s2 = getGameOrFrontText(0x4B);
+        blasterUpgrade = getGameOrFrontText(0x4B);
     } else {
-        var_s2 = "";
+        blasterUpgrade = "";
     }
-    temp_s4 = getGameOrFrontText(0x4D);
-    temp_s3 = getGameOrFrontText(0x4A);
+    blasterTail = getGameOrFrontText(0x4D);
+    shieldLabel = getGameOrFrontText(0x4A);
     if (ADVANCED_SHIELD_UNLOCKED) {
-        var_s0 = getGameOrFrontText(0x4B);
+        shieldUpgrade = getGameOrFrontText(0x4B);
     } else {
-        var_s0 = "";
+        shieldUpgrade = "";
     }
-    sprintf(sp20, "%s%s%s\n%s%s%s", temp_s5, var_s2, temp_s4, temp_s3, var_s0, getGameOrFrontText(0x4C));
-    if (var_s1 == 1) {
-        var_v1_2 = -3;
+    sprintf(text, "%s%s%s\n%s%s%s", blasterLabel, blasterUpgrade, blasterTail, shieldLabel, shieldUpgrade, getGameOrFrontText(0x4C));
+    if (craftCount == 1) {
+        textY = -3;
     } else {
-        var_v1_2 = -0x30;
+        textY = -0x30;
     }
-    setFontText(2U, sp20, 1U, -0x100, var_v1_2);
+    setFontText(2U, text, 1U, -0x100, textY);
     setFontTextColor(2U, 1U, &bridgeWhiteColor);
 }
 
-void startSlotLoopAnimWithVoiceSync(f32 arg0) {
-    u16 sp10[2] = { 0, 0xFFFF };
-    s32 temp_s0;
+void updateBriefingTextAndVoice(f32 dt) {
+    u16 voiceIds[2] = { 0, 0xFFFF };
+    s32 typewriterEvent;
 
-    temp_s0 = updateTypewriterText(D_menu_overlay_800CDFAC, arg0) & 0xFF;
-    switch (temp_s0) {
+    typewriterEvent = updateTypewriterText(bridgeBriefingText, dt) & 0xFF;
+    switch (typewriterEvent) {
         case 1:
-            if (D_menu_overlay_800CDFB0 == NULL) {
-                sp10[0] = bridgeMenuDesiredLevel + 0x279;
-                D_menu_overlay_800CDFB0 = mallocVoiceLineStruct(sp10, 0.7f, 0x6E);
-                D_menu_overlay_800CDABF = temp_s0;
-                D_menu_overlay_800CDB0C = -10.0f;
+            if (bridgeBriefingVoiceLine == NULL) {
+                voiceIds[0] = bridgeMenuDesiredLevel + 0x279;
+                bridgeBriefingVoiceLine = mallocVoiceLineStruct(voiceIds, 0.7f, 0x6E);
+                bridgeBriefingVoiceStarted = typewriterEvent;
+                bridgeVoiceDelayTimer = -10.0f;
             }
-            D_menu_overlay_800CC700 = sndFXStart(0x43, 0x32, 0x40);
+            bridgeTypingSfxHandle = sndFXStart(0x43, 0x32, 0x40);
             break;
         case 2:
-            sndFXKeyOff(D_menu_overlay_800CC700);
-            D_menu_overlay_800CC700 = -1;
+            sndFXKeyOff(bridgeTypingSfxHandle);
+            bridgeTypingSfxHandle = -1;
             break;
         case 3:
-            if (D_menu_overlay_800CDFB0 != NULL) {
-                requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
+            if (bridgeBriefingVoiceLine != NULL) {
+                requestVoiceLineFadeOut(bridgeBriefingVoiceLine);
             }
-            sndFXKeyOff(D_menu_overlay_800CC700);
+            sndFXKeyOff(bridgeTypingSfxHandle);
             /* fallthrough */
         case 4:
             sndFXStart(0x42, 0x55, 0x40);
             break;
     }
     if (bridgeTransitionState == 0) {
-        D_menu_overlay_800CDB0C -= arg0;
-        if (D_menu_overlay_800CDB0C > -5.0f && D_menu_overlay_800CDB0C < 0.0f && D_menu_overlay_800CDABF == 0 &&
-            D_menu_overlay_800CDFB0 == NULL && bridgeMenuState != 4) {
-            sp10[0] = bridgeMenuDesiredLevel + 0x279;
-            D_menu_overlay_800CDFB0 = mallocVoiceLineStruct(sp10, 0.7f, 0x6E);
-            D_menu_overlay_800CDABF = 1;
-            D_menu_overlay_800CDB0C = -10.0f;
+        bridgeVoiceDelayTimer -= dt;
+        if (bridgeVoiceDelayTimer > -5.0f && bridgeVoiceDelayTimer < 0.0f && bridgeBriefingVoiceStarted == 0 &&
+            bridgeBriefingVoiceLine == NULL && bridgeMenuState != 4) {
+            voiceIds[0] = bridgeMenuDesiredLevel + 0x279;
+            bridgeBriefingVoiceLine = mallocVoiceLineStruct(voiceIds, 0.7f, 0x6E);
+            bridgeBriefingVoiceStarted = 1;
+            bridgeVoiceDelayTimer = -10.0f;
         }
     }
 }
 
-void setupPlayerCraftDisplayAnim(void) {
-    u8 var_s2;
+void initLevelArrowsAndMedals(void) {
+    u8 slot;
 
     setFontText(0U, "XX", 6U, -0x100, 0x72);
     setFontText(0U, "XX", 9U, -0x100, 0x72);
     scaleFontTextAboutCenter(0U, 6U, 1.0f);
     scaleFontTextAboutCenter(0U, 9U, 1.0f);
-    setLookupEntryPriority(D_menu_overlay_800CDCDC, getFontTextElement(0U, 6U), 0x19U);
-    setLookupEntryPriority(D_menu_overlay_800CDCDC, getFontTextElement(0U, 9U), 0x19U);
+    setLookupEntryPriority(bridgeUiList, getFontTextElement(0U, 6U), 0x19U);
+    setLookupEntryPriority(bridgeUiList, getFontTextElement(0U, 9U), 0x19U);
     setFontText(0U, "{", 4U, -0x100, 0x76);
     setFontText(0U, "{", 7U, -0x100, 0x76);
     setFontText(0U, "}", 5U, -0x100, 0x76);
     setFontText(0U, "}", 8U, -0x100, 0x76);
-    for (var_s2 = 4; var_s2 < 0xA; var_s2++) {
-        setFontTextAlpha(0U, var_s2, 0U);
-        setFontTextColor(0U, var_s2, &bridgeWhiteColor);
-        scaleFontTextAboutCenter(0U, var_s2, 1.0f);
+    for (slot = 4; slot < 0xA; slot++) {
+        setFontTextAlpha(0U, slot, 0U);
+        setFontTextColor(0U, slot, &bridgeWhiteColor);
+        scaleFontTextAboutCenter(0U, slot, 1.0f);
     }
 }
 
-extern u32 D_menu_overlay_800CDAD0;
+extern u32 bridgeUnlockedLevelMask;
 
 /* Expanded twice. Matching artifacts: block-scoped locals per copy, and a statement expression for the second pulse. */
 #define SLOT_CHANNEL_BLOCK(GET, K0, K1, K2, IDX)                                                         \
@@ -1223,7 +1229,7 @@ extern u32 D_menu_overlay_800CDAD0;
         u8 a;                                                                                            \
         u8 m;                                                                                            \
                                                                                                          \
-        e = GET(D_menu_overlay_800CDFA4);                                                                \
+        e = GET(bridgeLevelNameText);                                                                \
         first = (u16) e->xy_offset_pointer[0].x;                                                         \
         last = (u16) e->xy_offset_pointer[e->texture_count - 1].x;                                       \
         q = (struct ui_element_mk2 *) getFontTextElement(0, K1);                                     \
@@ -1240,68 +1246,68 @@ extern u32 D_menu_overlay_800CDAD0;
         p->xy_offset_pointer[0].x = x - 2;                                                               \
         p->xy_offset_pointer[1].x = y - 7;                                                               \
         if (e->rgba.a < 0xFF) {                                                                          \
-            a = (u32) (e->rgba.a * arg2);                                                                \
+            a = (u32) (e->rgba.a * alpha);                                                             \
         } else {                                                                                         \
-            a = (u32) (arg2 * 254.0f);                                                                   \
+            a = (u32) (alpha * 254.0f);                                                                \
         }                                                                                                \
         setFontTextAlpha(0, K0, a);                                                             \
-        setLookupEntryActive(D_menu_overlay_800CDCDC, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
+        setLookupEntryActive(bridgeUiList, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
         setFontTextAlpha(0, K1,                                                                 \
-            showLeft ? (u8) (u32) (a * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);       \
+            showLeft ? (u8) (u32) (a * (sinf(bridgeAnimClock / 9.0f) * 0.5f + 0.5f)) : 0);       \
         setFontTextAlpha(0, K2,                                                                 \
-            showRight ? ({ f32 t = sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f; (u8) (u32) (a * t); }) : 0); \
+            showRight ? ({ f32 t = sinf(bridgeAnimClock / 9.0f) * 0.5f + 0.5f; (u8) (u32) (a * t); }) : 0); \
     }
 
-void applyPlayerSlotAnimChannelKeyframe(u8 arg0, u8 arg1, f32 arg2) {
+void updateLevelArrowsAndMedals(u8 level, u8 previousLevel, f32 alpha) {
     struct ui_element_mk2 *e;
     s32 x;
     s32 y;
     u8 showLeft;
     u8 showRight;
 
-    showLeft = arg0 != 0;
-    showRight = (D_menu_overlay_800CDAD0 & (1 << (arg0 + 1))) != 0;
-    SLOT_CHANNEL_BLOCK(getCrossFadeCurrentElement, 6, 4, 5, arg0)
-    SLOT_CHANNEL_BLOCK(getCrossFadePreviousElement, 9, 7, 8, arg1)
+    showLeft = level != 0;
+    showRight = (bridgeUnlockedLevelMask & (1 << (level + 1))) != 0;
+    SLOT_CHANNEL_BLOCK(getCrossFadeCurrentElement, 6, 4, 5, level)
+    SLOT_CHANNEL_BLOCK(getCrossFadePreviousElement, 9, 7, 8, previousLevel)
 }
 
-void drainAudioAndFinalizeSpeechBuffer(void) {
+void shutdownLevelSelectScreen(void) {
     sndSilence();
     do {
 
     } while (!(sndIsIdle()));
     bufferArbiterProducerScanWait();
-    destroyPlayerShipRecord(D_menu_overlay_800CDCDC, &D_menu_overlay_800CDC80);
-    shutdownFormatMessageWorker();
+    endScreenFade(bridgeUiList, &bridgeCameraSetup);
+    shutdownBackdropDecodeWorker();
     finalizeCurrentSpeechBuffer();
 }
 
-extern void *D_menu_overlay_800CDFB0;
+extern void *bridgeBriefingVoiceLine;
 
-void tickTimedScreenFadeFloat(f32 arg0) {
-    if (D_menu_overlay_800CDFB0 != NULL) {
-        if (tickMultiPartVoiceLine(D_menu_overlay_800CDFB0, arg0) == 1) {
-            D_menu_overlay_800CDFB0 = NULL;
+void tickBriefingVoiceLine(f32 dt) {
+    if (bridgeBriefingVoiceLine != NULL) {
+        if (tickMultiPartVoiceLine(bridgeBriefingVoiceLine, dt) == 1) {
+            bridgeBriefingVoiceLine = NULL;
         }
     }
 }
 
-extern s32 D_menu_overlay_800CDCE0;
-extern void *D_menu_overlay_800CDFB0;
+extern s32 bridgeMusicHandle;
+extern void *bridgeBriefingVoiceLine;
 s32 requestViFlagsClear(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
-    sndSeqVolume(0, 400, D_menu_overlay_800CDCE0, 1);
+    sndSeqVolume(0, 400, bridgeMusicHandle, 1);
     sndVolume(0, 400, 0xFE);
-    if (D_menu_overlay_800CDFB0 != NULL) {
-        requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
+    if (bridgeBriefingVoiceLine != NULL) {
+        requestVoiceLineFadeOut(bridgeBriefingVoiceLine);
     }
     setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
     setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
     requestViFlagsClear(1);
-    updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
+    startScreenFade(bridgeUiList, bridgeCameraSetup, 24.0f);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/craft_select_menus", fake_func_800B2628);

@@ -1,3 +1,8 @@
+// Baseline JFIF (JPEG) decoder for the menu backdrops, with pieces taken from the IJG library (zigzag table,
+// Huffman tables, float AAN IDCT, range-limit and YCbCr->RGB tables; those keep their IJG names).
+// loadJfifAsset DMAs the file and parses the markers up to SOS into a JfifState; jfifReadTile then decodes
+// MCU rows on demand and colour-converts one tileWidth x tileHeight tile per call (4/8-bit grey, RGBA5551 or
+// RGB888); freeJfifDecodeState releases it. Used by format_text_elements.c.
 #include "common.h"
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
@@ -38,12 +43,12 @@ typedef struct JfifComponent {
 } JfifComponent; // size 0x2C
 
 typedef struct JfifState {
-    /* 0x000 */ u16 widthAlign;
-    /* 0x002 */ u16 heightAlign;
+    /* 0x000 */ u16 tileWidth;
+    /* 0x002 */ u16 tileHeight;
     /* 0x004 */ u16 flags;
     /* 0x006 */ u8 pad006[0x2];
     /* 0x008 */ u32 mode;
-    /* 0x00C */ u32 unkC;
+    /* 0x00C */ u32 allocFlags;
     /* 0x010 */ s16 adjust[3];
     /* 0x016 */ u8 pad016[0x2];
     /* 0x018 */ f32 coef[4];
@@ -55,8 +60,8 @@ typedef struct JfifState {
     /* 0x038 */ u8 *start;
     /* 0x03C */ u16 width;
     /* 0x03E */ u16 height;
-    /* 0x040 */ u16 outW;
-    /* 0x042 */ u16 outH;
+    /* 0x040 */ u16 srcTileWidth; // source pixels per output tile (tileWidth unless scaled, flags & 0x80)
+    /* 0x042 */ u16 srcTileHeight;
     /* 0x044 */ u16 bitBuf;
     /* 0x046 */ u16 bitsLeft;
     /* 0x048 */ u8 huffMask;
@@ -66,8 +71,8 @@ typedef struct JfifState {
     /* 0x04C */ u8 ncomps;
     /* 0x04D */ u8 eoi;
     /* 0x04E */ u8 pad04E[0x2];
-    /* 0x050 */ u8 *range50;
-    /* 0x054 */ u8 *range54;
+    /* 0x050 */ u8 *rangeLimit; // IJG sample_range_limit
+    /* 0x054 */ u8 *rangeLimit5; // rangeLimit >> 3, for 5-bit (RGBA5551) output
     /* 0x058 */ JfifHuffTable huff[4];
     /* 0x2F8 */ f32 quant[4][64];
     /* 0x6F8 */ JfifComponent comp[3];
@@ -76,45 +81,45 @@ typedef struct JfifState {
     /* 0x7CC */ u16 mcusPerRow;
     /* 0x7CE */ u16 blocksInMcu;
     /* 0x7D0 */ u16 mcuRowsScan;
-    /* 0x7D2 */ u16 unk7D2;
+    /* 0x7D2 */ u16 mcuRowsDone;
     /* 0x7D4 */ u16 mcuRows;
     /* 0x7D6 */ u8 pad7D6[0x2];
-    /* 0x7D8 */ s32 *buf7D8; // Cr->R
-    /* 0x7DC */ s32 *buf7DC; // Cb->B
-    /* 0x7E0 */ s32 *buf7E0; // Cr->G
-    /* 0x7E4 */ s32 *buf7E4; // Cb->G
-    /* 0x7E8 */ u16 unk7E8;
-    /* 0x7EA */ u16 unk7EA;
-    /* 0x7EC */ u16 unk7EC;
-    /* 0x7EE */ u16 unk7EE;
+    /* 0x7D8 */ s32 *crRTab; // Cr->R
+    /* 0x7DC */ s32 *cbBTab; // Cb->B
+    /* 0x7E0 */ s32 *crGTab; // Cr->G
+    /* 0x7E4 */ s32 *cbGTab; // Cb->G
+    /* 0x7E8 */ u16 tileX; // source position of the next tile
+    /* 0x7EA */ u16 tileY;
+    /* 0x7EC */ u16 bandRow;
+    /* 0x7EE */ u16 rowsDecoded; // image rows decoded so far; bandRow is where the next MCU row lands in the planes
 } JfifState;
 
-void cloneCellBufferWithAlloc(JfifState *s);
-void allocCellGeometryBuffer(JfifState *s);
-void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block);
-void emitDebrisCellFaces(JfifState *s, u8 ci, s16 *block, s32 x, s32 y);
-s32 computeCellGridIndices(JfifState *s);
+void prepare_range_limit_table(JfifState *s);
+void build_ycc_rgb_table(JfifState *s);
+void jfifDecodeBlock(JfifState *s, u8 ci, s16 *block);
+void jpeg_idct_float(JfifState *s, u8 ci, s16 *block, s32 x, s32 y);
+s32 per_scan_setup(JfifState *s);
 
-// JPEG zigzag order (64 entries + 16 bytes of 63 padding), shared with buildDebrisCellBitfield.
+// JPEG zigzag order (64 entries + 16 bytes of 63 padding), shared with jfifDecodeBlock.
 // Kept as INCLUDE_RODATA + extern: defining it in C here leaves gcc's section state at .rdata,
 // so the next function's string literal lands inside the following INCLUDE_ASM .text block.
-extern const u8 D_menu_overlay_800A76E0[80];
+extern const u8 jpeg_natural_order[80];
 // AAN IDCT scale factors.
-extern const f64 D_menu_overlay_800A7730[8];
+extern const f64 aanscalefactor[8];
 
-s32 decodeDeltaCellCounts(JfifState *s, u8 idx, u8 *bits);
-s32 allocDebrisCellTable(JfifState *s, u8 idx);
-u32 findFreeCellBitSlot(JfifState *s, u8 n);
-s32 allocCellBitGroup(JfifState *s, u8 idx);
-s32 buildCellSlotTableAndFindFree(JfifState *s, u8 idx);
+s32 jfifBuildHuffSizes(JfifState *s, u8 idx, u8 *bits);
+s32 jfifBuildHuffCodes(JfifState *s, u8 idx);
+u32 jfifGetBits(JfifState *s, u8 n);
+s32 jpeg_huff_decode(JfifState *s, u8 idx);
+s32 jfifBuildHuffLookup(JfifState *s, u8 idx);
 s32 resetJfifDecodeState(JfifState *s, void *params);
 s32 parseJfifSOIMarker(JfifState *s);
 s32 parseJfifSOF0Marker(JfifState *s);
 s32 parseJfifDQTMarker(JfifState *s);
 s32 parseJfifDHTMarker(JfifState *s);
-s32 paserJfifSOSMarker(JfifState *s);
+s32 parseJfifSOSMarker(JfifState *s);
 struct UnkJfifCellOwner;
-void allocZeroedCellRecord(struct UnkJfifCellOwner *arg0);
+void jfifAllocMcuBlocks(struct UnkJfifCellOwner *owner);
 
 struct ServiceMessage;
 s32 findAssetAcrossSegments(OSId, struct ServiceMessage *, s32, char *, u16);
@@ -123,19 +128,19 @@ s32 get_asset_size_extra(s32, char *);
 u8 setupAssetDma(OSId, struct ServiceMessage *, void *, u32, u32, void *);
 extern s32 gDataManifestSlot;
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A76E0);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", jpeg_natural_order);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A7730);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", aanscalefactor);
 
 JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     JfifState *s;
     s32 size;
-    void *h;
+    void *asset;
     u8 r;
     u8 done;
     u32 len;
     u32 i;
-    u8 m;
+    u8 marker;
 
     s = rs_malloc(0x7F0, 0);
     if (s == NULL) {
@@ -153,27 +158,27 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     if (size == -1) {
         goto badsize;
     }
-    s->data = rs_malloc(size, s->unkC);
+    s->data = rs_malloc(size, s->allocFlags);
     if (s->data == NULL) {
         goto nomem;
     }
-    h = (void *)findAssetAcrossSegments(dmaCtx, NULL, gDataManifestSlot, name, 0);
-    if (setupAssetDma(dmaCtx, NULL, h, 0, size, s->data) != 0) {
+    asset = (void *)findAssetAcrossSegments(dmaCtx, NULL, gDataManifestSlot, name, 0);
+    if (setupAssetDma(dmaCtx, NULL, asset, 0, size, s->data) != 0) {
         goto dmafail;
     }
-    teardownAssetDma(dmaCtx, h);
-    allocZeroedCellRecord((struct UnkJfifCellOwner *)s);
+    teardownAssetDma(dmaCtx, asset);
+    jfifAllocMcuBlocks((struct UnkJfifCellOwner *)s);
     done = 0;
     s->ptr = s->data;
     do {
-        if ((m = *s->ptr++) != 0xFF) {
+        if ((marker = *s->ptr++) != 0xFF) {
             goto badmarker;
         }
         while (*s->ptr == 0xFF) {
             s->ptr++;
         }
-        m = *s->ptr++;
-        switch (m) {
+        marker = *s->ptr++;
+        switch (marker) {
             case 0xD8:
                 r = parseJfifSOIMarker(s);
                 if (r != 0) {
@@ -214,7 +219,7 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
                 }
                 break;
             case 0xDA:
-                r = paserJfifSOSMarker(s);
+                r = parseJfifSOSMarker(s);
                 if (r != 0) {
                     goto fail;
                 }
@@ -275,40 +280,40 @@ s32 resetJfifDecodeState(JfifState *s, void *params) {
     if ((s->flags & 4) && (s->adjust[2] < -256 || s->adjust[2] > 256)) {
         return 0x12;
     }
-    if (s->unkC != 0 && s->unkC != 4) {
+    if (s->allocFlags != 0 && s->allocFlags != 4) {
         return 0x12;
     }
-    if (s->range50 != NULL) {
-        s->range50 -= 0x100;
-        rs_free(s->range50);
+    if (s->rangeLimit != NULL) {
+        s->rangeLimit -= 0x100;
+        rs_free(s->rangeLimit);
     }
-    if (s->range54 != NULL) {
-        s->range54 -= 0x100;
-        rs_free(s->range54);
+    if (s->rangeLimit5 != NULL) {
+        s->rangeLimit5 -= 0x100;
+        rs_free(s->rangeLimit5);
     }
-    cloneCellBufferWithAlloc(s);
-    if (s->buf7D8 != NULL) {
-        rs_free(s->buf7D8);
+    prepare_range_limit_table(s);
+    if (s->crRTab != NULL) {
+        rs_free(s->crRTab);
     }
-    if (s->buf7DC != NULL) {
-        rs_free(s->buf7DC);
+    if (s->cbBTab != NULL) {
+        rs_free(s->cbBTab);
     }
-    if (s->buf7E0 != NULL) {
-        rs_free(s->buf7E0);
+    if (s->crGTab != NULL) {
+        rs_free(s->crGTab);
     }
-    if (s->buf7E4 != NULL) {
-        rs_free(s->buf7E4);
+    if (s->cbGTab != NULL) {
+        rs_free(s->cbGTab);
     }
-    allocCellGeometryBuffer(s);
+    build_ycc_rgb_table(s);
     if (s->mode - 2 >= 4) {
         return 0x16;
     }
     s->bitsLeft = 0;
-    s->unk7EC = 0;
-    s->unk7EE = 0;
-    s->unk7D2 = 0;
-    s->unk7E8 = 0;
-    s->unk7EA = 0;
+    s->bandRow = 0;
+    s->rowsDecoded = 0;
+    s->mcuRowsDone = 0;
+    s->tileX = 0;
+    s->tileY = 0;
     s->eoi = 0;
     s->ptr = s->start;
     return 0;
@@ -332,22 +337,22 @@ void freeJfifDecodeState(JfifState *s) {
         if (s->blocks[0] != NULL) {
             rs_free(s->blocks[0]);
         }
-        if (s->range50 != NULL) {
-            s->range50 -= 0x100;
-            rs_free(s->range50);
+        if (s->rangeLimit != NULL) {
+            s->rangeLimit -= 0x100;
+            rs_free(s->rangeLimit);
         }
-        // original game bug, kept to match: range54 is never freed (1408 bytes leaked per decode)
-        if (s->buf7D8 != NULL) {
-            rs_free(s->buf7D8);
+        // original game bug, kept to match: rangeLimit5 is never freed (1408 bytes leaked per decode)
+        if (s->crRTab != NULL) {
+            rs_free(s->crRTab);
         }
-        if (s->buf7DC != NULL) {
-            rs_free(s->buf7DC);
+        if (s->cbBTab != NULL) {
+            rs_free(s->cbBTab);
         }
-        if (s->buf7E0 != NULL) {
-            rs_free(s->buf7E0);
+        if (s->crGTab != NULL) {
+            rs_free(s->crGTab);
         }
-        if (s->buf7E4 != NULL) {
-            rs_free(s->buf7E4);
+        if (s->cbGTab != NULL) {
+            rs_free(s->cbGTab);
         }
         if (s->data != NULL) {
             rs_free(s->data);
@@ -410,7 +415,7 @@ s32 parseJfifSOF0Marker(JfifState *s) {
     s->width = (s->ptr[0] << 8) | s->ptr[1];
     s->ptr += 2;
     if (!(s->flags & 0x40)) {
-        if (s->width % s->widthAlign != 0 || s->height % s->heightAlign != 0) {
+        if (s->width % s->tileWidth != 0 || s->height % s->tileHeight != 0) {
             return 0x15;
         }
     }
@@ -462,13 +467,13 @@ s32 parseJfifDQTMarker(JfifState *s) {
             return 9;
         }
         for (i = 0; i < 64; i++) {
-            tmp[D_menu_overlay_800A76E0[i]] = *s->ptr++;
+            tmp[jpeg_natural_order[i]] = *s->ptr++;
         }
         s->quantMask |= 1 << id;
         i = 0;
         for (j = 0; j < 8; j++) {
             for (k = 0; k < 8; k++) {
-                s->quant[id][i] = tmp[i] * D_menu_overlay_800A7730[j] * D_menu_overlay_800A7730[k];
+                s->quant[id][i] = tmp[i] * aanscalefactor[j] * aanscalefactor[k];
                 i++;
             }
         }
@@ -508,22 +513,22 @@ s32 parseJfifDHTMarker(JfifState *s) {
         for (i = 0; i < total; i++) {
             s->ptr++;
         }
-        err = decodeDeltaCellCounts(s, idx, bits);
+        err = jfifBuildHuffSizes(s, idx, bits);
         if (err) {
             return err;
         }
-        err = allocDebrisCellTable(s, idx);
+        err = jfifBuildHuffCodes(s, idx);
         if (err) {
             return err;
         }
-        buildCellSlotTableAndFindFree(s, idx);
+        jfifBuildHuffLookup(s, idx);
         len -= 17 + total;
         s->huffMask |= 1 << idx;
     } while (len != 0);
     return 0;
 }
 
-s32 paserJfifSOSMarker(JfifState *s) {
+s32 parseJfifSOSMarker(JfifState *s) {
     u8 n;
     u8 i;
     u8 c;
@@ -556,17 +561,17 @@ s32 paserJfifSOSMarker(JfifState *s) {
         if (!((s->huffMask >> (ac + 1)) & 1)) {
             return 0xF;
         }
-        s->outW = s->widthAlign;
-        s->outH = s->heightAlign;
+        s->srcTileWidth = s->tileWidth;
+        s->srcTileHeight = s->tileHeight;
         if (s->flags & 0x80) {
-            s->outW = (s->width * s->widthAlign) / s->scaleDivW;
-            s->outH = (s->height * s->heightAlign) / s->scaleDivH;
+            s->srcTileWidth = (s->width * s->tileWidth) / s->scaleDivW;
+            s->srcTileHeight = (s->height * s->tileHeight) / s->scaleDivH;
         }
-        q = (s->outH + (s->mcuRows - 1)) / s->mcuRows;
-        rows = q + (u16)(s->outH % s->mcuRows != 0);
+        q = (s->srcTileHeight + (s->mcuRows - 1)) / s->mcuRows;
+        rows = q + (u16)(s->srcTileHeight % s->mcuRows != 0);
         rows *= s->mcuRows;
         rows = rows >> (s->maxV - s->comp[i].v);
-        s->comp[i].buf = rs_malloc((u16)s->comp[i].width * rows, s->unkC);
+        s->comp[i].buf = rs_malloc((u16)s->comp[i].width * rows, s->allocFlags);
     }
     ss = *s->ptr++;
     se = *s->ptr++;
@@ -574,14 +579,14 @@ s32 paserJfifSOSMarker(JfifState *s) {
     if (ss != 0 || se != 0x3F || a != 0) {
         return 0xE;
     }
-    err = computeCellGridIndices(s);
+    err = per_scan_setup(s);
     if (err) {
         return err;
     }
     return 0;
 }
 
-s32 rebuildDebrisCellGeometry(JfifState *s) {
+s32 jfifDecodeMcuRow(JfifState *s) {
     u8 mx;
     u8 b;
     u8 blk;
@@ -594,16 +599,16 @@ s32 rebuildDebrisCellGeometry(JfifState *s) {
 
     for (mx = 0; mx < s->mcusPerRow; mx++) {
         for (b = 0; b < s->blocksInMcu; b++) {
-            buildDebrisCellBitfield(s, s->mcuMembership[b], s->blocks[b]);
+            jfifDecodeBlock(s, s->mcuMembership[b], s->blocks[b]);
         }
         blk = 0;
         for (ci = 0; ci < s->ncomps; ci++) {
             c = &s->comp[ci];
-            ypos = s->unk7EC >> (s->maxV - c->v);
+            ypos = s->bandRow >> (s->maxV - c->v);
             for (y = 0; y < c->mcuH; y++) {
                 xpos = mx * c->mcuPixW;
                 for (x = 0; x < c->mcuW; x++) {
-                    emitDebrisCellFaces(s, ci, s->blocks[blk + x], xpos, ypos);
+                    jpeg_idct_float(s, ci, s->blocks[blk + x], xpos, ypos);
                     xpos += 8;
                 }
                 blk += c->mcuW;
@@ -611,13 +616,13 @@ s32 rebuildDebrisCellGeometry(JfifState *s) {
             }
         }
     }
-    s->unk7D2++;
-    s->unk7EC += s->mcuRows;
-    return s->unk7D2 >= s->mcuRowsScan;
+    s->mcuRowsDone++;
+    s->bandRow += s->mcuRows;
+    return s->mcuRowsDone >= s->mcuRowsScan;
 }
 
 // Float AAN inverse DCT (libjpeg jidctflt.c), writing one 8x8 block into the component plane.
-void emitDebrisCellFaces(JfifState *s, u8 ci, s16 *block, s32 x, s32 y) {
+void jpeg_idct_float(JfifState *s, u8 ci, s16 *block, s32 x, s32 y) {
     f32 tmp0, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7;
     f32 tmp10, tmp11, tmp12, tmp13;
     f32 z5, z10, z11, z12, z13;
@@ -631,7 +636,7 @@ void emitDebrisCellFaces(JfifState *s, u8 ci, s16 *block, s32 x, s32 y) {
 
     inptr = block;
     quantptr = s->quant[s->comp[ci].tq];
-    range_limit = s->range50 + 0x80;
+    range_limit = s->rangeLimit + 0x80;
     wsptr = workspace;
     for (ctr = 8; ctr > 0; ctr--) {
         if (inptr[8] == 0 && inptr[16] == 0 && inptr[24] == 0 && inptr[32] == 0 && inptr[40] == 0 &&
@@ -740,7 +745,7 @@ void emitDebrisCellFaces(JfifState *s, u8 ci, s16 *block, s32 x, s32 y) {
     }
 }
 
-s32 computeCellGridIndices(JfifState *s) {
+s32 per_scan_setup(JfifState *s) {
     u32 ci;
     s32 n;
     s32 hb;
@@ -772,7 +777,7 @@ s32 computeCellGridIndices(JfifState *s) {
     return 0;
 }
 
-void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
+void jfifDecodeBlock(JfifState *s, u8 ci, s16 *block) {
     s32 t;
     s32 diff;
     s32 k;
@@ -785,23 +790,23 @@ void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
     diff = 0;
     dcTbl = s->comp[ci].dcTable * 2;
     acTbl = s->comp[ci].acTable * 2 + 1;
-    t = allocCellBitGroup(s, dcTbl);
+    t = jpeg_huff_decode(s, dcTbl);
     if (t) {
-        v = findFreeCellBitSlot(s, t);
+        v = jfifGetBits(s, t);
         v = ((s16)v < (1 << (t - 1))) ? v + (s32)((~0U << t) + 1) : v;
         diff = v;
     }
     s->comp[ci].lastDC += diff;
     block[0] = s->comp[ci].lastDC;
     for (k = 1; k < 64; k++) {
-        t = allocCellBitGroup(s, acTbl);
+        t = jpeg_huff_decode(s, acTbl);
         r = t >> 4;
         t &= 0xF;
         if (t) {
             k += r;
-            r = findFreeCellBitSlot(s, t);
+            r = jfifGetBits(s, t);
             r = (r < (1 << (t - 1))) ? r + (s32)((~0U << t) + 1) : r;
-            block[D_menu_overlay_800A76E0[k]] = r;
+            block[jpeg_natural_order[k]] = r;
         } else {
             if (r != 15) {
                 break;
@@ -811,7 +816,7 @@ void buildDebrisCellBitfield(JfifState *s, u8 ci, s16 *block) {
     }
 }
 
-s32 decodeDeltaCellCounts(JfifState *s, u8 idx, u8 *bits) {
+s32 jfifBuildHuffSizes(JfifState *s, u8 idx, u8 *bits) {
     s32 total = 0;
     s32 l;
     s32 n;
@@ -825,7 +830,7 @@ s32 decodeDeltaCellCounts(JfifState *s, u8 idx, u8 *bits) {
             total++;
         }
     }
-    s->huff[idx].huffsize = rs_malloc(total + 1, s->unkC);
+    s->huff[idx].huffsize = rs_malloc(total + 1, s->allocFlags);
     if (s->huff[idx].huffsize == NULL) {
         return 6;
     }
@@ -841,7 +846,7 @@ s32 decodeDeltaCellCounts(JfifState *s, u8 idx, u8 *bits) {
     return 0;
 }
 
-s32 allocDebrisCellTable(JfifState *s, u8 idx) {
+s32 jfifBuildHuffCodes(JfifState *s, u8 idx) {
     s32 p = 0;
     s32 code = 0;
     s32 si = s->huff[idx].huffsize[0];
@@ -857,7 +862,7 @@ s32 allocDebrisCellTable(JfifState *s, u8 idx) {
         code <<= 1;
         si++;
     }
-    s->huff[idx].huffcode = rs_malloc(p * 4, s->unkC);
+    s->huff[idx].huffcode = rs_malloc(p * 4, s->allocFlags);
     if (s->huff[idx].huffcode == NULL) {
         return 6;
     }
@@ -874,7 +879,7 @@ s32 allocDebrisCellTable(JfifState *s, u8 idx) {
     return 0;
 }
 
-s32 buildCellSlotTableAndFindFree(JfifState *s, u8 idx) {
+s32 jfifBuildHuffLookup(JfifState *s, u8 idx) {
     s32 p = 0;
     s32 l;
     JfifHuffTable *h = &s->huff[idx];
@@ -921,7 +926,7 @@ static inline void jfifFillBits(JfifState *s) {
     }
 }
 
-u32 findFreeCellBitSlot(JfifState *s, u8 n) {
+u32 jfifGetBits(JfifState *s, u8 n) {
     u32 result = 0;
     u8 i;
 
@@ -941,7 +946,7 @@ u32 findFreeCellBitSlot(JfifState *s, u8 n) {
     return result;
 }
 
-s32 allocCellBitGroup(JfifState *s, u8 idx) {
+s32 jpeg_huff_decode(JfifState *s, u8 idx) {
     s32 l = 1;
     JfifHuffTable *h = &s->huff[idx];
     s32 code;
@@ -977,7 +982,7 @@ s32 allocCellBitGroup(JfifState *s, u8 idx) {
     return h->huffval[code + h->valptr[l]];
 }
 
-void allocCellGeometryBuffer(JfifState *s) {
+void build_ycc_rgb_table(JfifState *s) {
     f32 coef[4];
     s32 i;
     s32 x;
@@ -992,22 +997,22 @@ void allocCellGeometryBuffer(JfifState *s) {
         coef[2] = 0.71414f;
         coef[3] = 0.34414f;
     }
-    s->buf7D8 = rs_malloc(0x400, s->unkC);
-    s->buf7DC = rs_malloc(0x400, s->unkC);
-    s->buf7E0 = rs_malloc(0x400, s->unkC);
-    s->buf7E4 = rs_malloc(0x400, s->unkC);
+    s->crRTab = rs_malloc(0x400, s->allocFlags);
+    s->cbBTab = rs_malloc(0x400, s->allocFlags);
+    s->crGTab = rs_malloc(0x400, s->allocFlags);
+    s->cbGTab = rs_malloc(0x400, s->allocFlags);
     for (i = 0, x = -128; i < 256; i++, x++) {
-        s->buf7D8[i] = ((s32)(coef[0] * 65536.0f + 0.5f) * x + 0x8000) >> 16;
-        s->buf7DC[i] = ((s32)(coef[1] * 65536.0f + 0.5f) * x + 0x8000) >> 16;
-        s->buf7E0[i] = -(s32)(coef[2] * 65536.0f + 0.5f) * x;
-        s->buf7E4[i] = -(s32)(coef[3] * 65536.0f + 0.5f) * x + 0x8000;
+        s->crRTab[i] = ((s32)(coef[0] * 65536.0f + 0.5f) * x + 0x8000) >> 16;
+        s->cbBTab[i] = ((s32)(coef[1] * 65536.0f + 0.5f) * x + 0x8000) >> 16;
+        s->crGTab[i] = -(s32)(coef[2] * 65536.0f + 0.5f) * x;
+        s->cbGTab[i] = -(s32)(coef[3] * 65536.0f + 0.5f) * x + 0x8000;
     }
 }
 
 // Colour-convert the decoded component planes into one output tile (4/8-bit grey, RGBA5551 or RGB888),
 // decoding more MCU rows first when the tile reaches past the decoded band.
 
-s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
+s32 jfifReadTile(JfifState *s, u8 *dst) {
     s16 n;
     s16 i;
     u8 *rl;
@@ -1033,50 +1038,50 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     u32 mode;
     u8 r, g, b;
 
-    if (*(s32 *)&s->unk7E8 == *(s32 *)&s->width) {
+    if (*(s32 *)&s->tileX == *(s32 *)&s->width) {
         return 0;
     }
-    if (s->unk7EE < s->unk7EA + s->outH) {
-        n = s->unk7EE - s->unk7EA;
+    if (s->rowsDecoded < s->tileY + s->srcTileHeight) {
+        n = s->rowsDecoded - s->tileY;
         if (n > 0) {
             for (i = 0; i < s->ncomps; i++) {
-                zmemcpy(s->comp[i].buf, (u8 *)s->comp[i].buf + s->comp[i].width * s->outH, n * s->comp[i].width);
+                zmemcpy(s->comp[i].buf, (u8 *)s->comp[i].buf + s->comp[i].width * s->srcTileHeight, n * s->comp[i].width);
             }
-            s->unk7EC = n;
+            s->bandRow = n;
         } else {
-            s->unk7EC = 0;
+            s->bandRow = 0;
         }
-        while (s->unk7EE < s->unk7EA + s->outH) {
-            rebuildDebrisCellGeometry(s);
-            s->unk7EE += s->mcuRows;
+        while (s->rowsDecoded < s->tileY + s->srcTileHeight) {
+            jfifDecodeMcuRow(s);
+            s->rowsDecoded += s->mcuRows;
         }
     }
     rl = gl = bl = NULL;
     if (s->mode == 2) {
         flags = s->flags;
-        rl = s->range54;
+        rl = s->rangeLimit5;
         if (flags & 1) {
             rl += s->adjust[0];
         }
-        gl = s->range54;
+        gl = s->rangeLimit5;
         if (flags & 2) {
             gl += s->adjust[1];
         }
-        bl = s->range54;
+        bl = s->rangeLimit5;
         if (flags & 4) {
             bl += s->adjust[2];
         }
     } else if (s->mode == 3) {
         flags = s->flags;
-        rl = s->range50;
+        rl = s->rangeLimit;
         if (flags & 1) {
             rl += s->adjust[0];
         }
-        gl = s->range50;
+        gl = s->rangeLimit;
         if (flags & 2) {
             gl += s->adjust[1];
         }
-        bl = s->range50;
+        bl = s->rangeLimit;
         if (flags & 4) {
             bl += s->adjust[2];
         }
@@ -1086,8 +1091,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
     x = 0;
     if (mode == 4 || mode == 5) {
         if (mode == 4) {
-            for (row = 0; row < s->heightAlign; row++) {
-                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+            for (row = 0; row < s->tileHeight; row++) {
+                for (col = s->tileX; col < s->tileX + s->tileWidth; col++) {
                     y = ((u8 *)s->comp[0].buf)[col + row * w0];
                     if (col & 1) {
                         dst[x++] |= y & 0xF0;
@@ -1097,8 +1102,8 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                 }
             }
         } else {
-            for (row = 0; row < s->heightAlign; row++) {
-                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+            for (row = 0; row < s->tileHeight; row++) {
+                for (col = s->tileX; col < s->tileX + s->tileWidth; col++) {
                     dst[x++] = ((u8 *)s->comp[0].buf)[col + row * w0];
                 }
             }
@@ -1109,31 +1114,31 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
         w1 = s->comp[1].width;
         if (mode == 2 && (s->flags & 8)) {
             if (s->flags & 0x80) {
-                for (row = 0; row < s->heightAlign; row++) {
-                    for (col = 0; col < s->widthAlign; col++) {
+                for (row = 0; row < s->tileHeight; row++) {
+                    for (col = 0; col < s->tileWidth; col++) {
                         sy = (row * s->height) / s->scaleDivH;
-                        sx = s->unk7E8 + (col * s->width) / s->scaleDivW;
+                        sx = s->tileX + (col * s->width) / s->scaleDivW;
                         y = ((u8 *)s->comp[0].buf)[sx + sy * w0];
                         {
                             u32 cb2 = ((u8 *)s->comp[1].buf)[(sx >> hs) + (sy >> vs) * w1];
                             u32 cr2 = ((u8 *)s->comp[2].buf)[(sx >> hs) + (sy >> vs) * w1];
-                            r = rl[y + s->buf7D8[cr2]];
-                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
-                            b = bl[y + s->buf7DC[cb2]];
+                            r = rl[y + s->crRTab[cr2]];
+                            g = gl[y + ((s->cbGTab[cb2] + s->crGTab[cr2]) >> 16)];
+                            b = bl[y + s->cbBTab[cb2]];
                         }
                         ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
                     }
                 }
             } else {
-                for (row = 0; row < s->heightAlign; row++) {
-                    for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                for (row = 0; row < s->tileHeight; row++) {
+                    for (col = s->tileX; col < s->tileX + s->tileWidth; col++) {
                         y = ((u8 *)s->comp[0].buf)[col + row * w0];
                         {
                             u32 cb2 = ((u8 *)s->comp[1].buf)[(col >> hs) + (row >> vs) * w1];
                             u32 cr2 = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
-                            r = rl[y + s->buf7D8[cr2]];
-                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
-                            b = bl[y + s->buf7DC[cb2]];
+                            r = rl[y + s->crRTab[cr2]];
+                            g = gl[y + ((s->cbGTab[cb2] + s->crGTab[cr2]) >> 16)];
+                            b = bl[y + s->cbBTab[cb2]];
                         }
                         ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
                     }
@@ -1141,19 +1146,19 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
             }
         } else if (mode == 2 && (s->flags & 0x10)) {
             if (s->flags & 0x80) {
-                for (row = 0; row < s->heightAlign; row++) {
-                    if (row != 0 && row != s->heightAlign - 1) {
+                for (row = 0; row < s->tileHeight; row++) {
+                    if (row != 0 && row != s->tileHeight - 1) {
                         dy = (row & 1) ? 1 : -1;
                     } else {
                         dy = 0;
                     }
-                    for (col = 0; col < s->widthAlign; col++) {
+                    for (col = 0; col < s->tileWidth; col++) {
                         sy = (row * s->height) / s->scaleDivH;
-                        sx = s->unk7E8 + (col * s->width) / s->scaleDivW;
+                        sx = s->tileX + (col * s->width) / s->scaleDivW;
                         p = (sx >> hs) + (sy >> vs) * w1;
                         y = ((u8 *)s->comp[0].buf)[sx + sy * w0];
                         dx = 0;
-                        if (sx != 0 && sx != s->widthAlign - 1) {
+                        if (sx != 0 && sx != s->tileWidth - 1) {
                             dx = (sx & 1) ? 1 : -1;
                         }
                         {
@@ -1182,21 +1187,21 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             }
                             cb2 >>= 4;
                             cr2 >>= 4;
-                            r = rl[y + s->buf7D8[cr2]];
-                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
-                            b = bl[y + s->buf7DC[cb2]];
+                            r = rl[y + s->crRTab[cr2]];
+                            g = gl[y + ((s->cbGTab[cb2] + s->crGTab[cr2]) >> 16)];
+                            b = bl[y + s->cbBTab[cb2]];
                         }
                         ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
                     }
                 }
             } else {
-                for (row = 0; row < s->heightAlign; row++) {
-                    if (row != 0 && row != s->heightAlign - 1) {
+                for (row = 0; row < s->tileHeight; row++) {
+                    if (row != 0 && row != s->tileHeight - 1) {
                         dy = (row & 1) ? 1 : -1;
                     } else {
                         dy = 0;
                     }
-                    for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                    for (col = s->tileX; col < s->tileX + s->tileWidth; col++) {
                         y = ((u8 *)s->comp[0].buf)[col + row * w0];
                         // a named row offset (a lower pseudo than hs) wins the exact global-alloc priority tie
                         // with hs, so the row offset is the one spilled, as in the target
@@ -1205,7 +1210,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         // original game bug, kept to match: col is the absolute column but is compared with the tile
                         // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
                         // past the buffer
-                        if (col != 0 && col != s->widthAlign - 1) {
+                        if (col != 0 && col != s->tileWidth - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
                             dx = 0;
@@ -1236,22 +1241,22 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             }
                             cb2 >>= 4;
                             cr2 >>= 4;
-                            r = rl[y + s->buf7D8[cr2]];
-                            g = gl[y + ((s->buf7E4[cb2] + s->buf7E0[cr2]) >> 16)];
-                            b = bl[y + s->buf7DC[cb2]];
+                            r = rl[y + s->crRTab[cr2]];
+                            g = gl[y + ((s->cbGTab[cb2] + s->crGTab[cr2]) >> 16)];
+                            b = bl[y + s->cbBTab[cb2]];
                         }
                         ((u16 *)dst)[x++] = b | (g << 5) | (r << 10);
                     }
                 }
             }
         } else {
-            for (row = 0; row < s->heightAlign; row++) {
-                if (row != 0 && row != s->heightAlign - 1) {
+            for (row = 0; row < s->tileHeight; row++) {
+                if (row != 0 && row != s->tileHeight - 1) {
                     dy = (row & 1) ? 1 : -1;
                 } else {
                     dy = 0;
                 }
-                for (col = s->unk7E8; col < s->unk7E8 + s->widthAlign; col++) {
+                for (col = s->tileX; col < s->tileX + s->tileWidth; col++) {
                     y = ((u8 *)s->comp[0].buf)[col + row * w0];
                     if ((s->flags & 0x18) == 8) {
                         cb = ((u8 *)s->comp[1].buf)[(col >> hs) + (row >> vs) * w1];
@@ -1261,7 +1266,7 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         // original game bug, kept to match: col is the absolute column but is compared with the tile
                         // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
                         // past the buffer
-                        if (col != 0 && col != s->widthAlign - 1) {
+                        if (col != 0 && col != s->tileWidth - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
                             dx = 0;
@@ -1297,62 +1302,62 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                             }
                         }
                     }
-                    dst[x++] = rl[y + s->buf7D8[cr]];
-                    dst[x++] = gl[y + ((s->buf7E4[cb] + s->buf7E0[cr]) >> 16)];
-                    dst[x++] = bl[y + s->buf7DC[cb]];
+                    dst[x++] = rl[y + s->crRTab[cr]];
+                    dst[x++] = gl[y + ((s->cbGTab[cb] + s->crGTab[cr]) >> 16)];
+                    dst[x++] = bl[y + s->cbBTab[cb]];
                 }
             }
         }
     }
-    s->unk7E8 += s->outW;
-    if (s->unk7E8 == s->width) {
-        s->unk7E8 = 0;
-        s->unk7EA += s->outH;
+    s->tileX += s->srcTileWidth;
+    if (s->tileX == s->width) {
+        s->tileX = 0;
+        s->tileY += s->srcTileHeight;
     }
     return 1;
 }
 
-void cloneCellBufferWithAlloc(JfifState *s) {
+void prepare_range_limit_table(JfifState *s) {
     s32 size = 0x580;
-    u8 *buf = rs_malloc(size, s->unkC);
+    u8 *buf = rs_malloc(size, s->allocFlags);
     u8 *t;
     s32 i;
 
     rs_memset(buf, 0, size);
     t = buf + 0x100;
-    s->range50 = t;
+    s->rangeLimit = t;
     for (i = 0; i < 0x100; i++) {
-        s->range50[i] = i;
+        s->rangeLimit[i] = i;
     }
     t += 0x80;
     for (i = 0x80; i < 0x200; i++) {
         t[i] = 0xFF;
     }
-    zmemcpy((u8 *)(t + 0x380), (u8 *)s->range50, 0x80);
-    s->range54 = rs_malloc(size, s->unkC);
-    zmemcpy((u8 *)s->range54, (u8 *)buf, size);
+    zmemcpy((u8 *)(t + 0x380), (u8 *)s->rangeLimit, 0x80);
+    s->rangeLimit5 = rs_malloc(size, s->allocFlags);
+    zmemcpy((u8 *)s->rangeLimit5, (u8 *)buf, size);
     for (i = 0; i < size; i++) {
-        s->range54[i] >>= 3;
+        s->rangeLimit5[i] >>= 3;
     }
-    s->range54 += 0x100;
+    s->rangeLimit5 += 0x100;
 }
 
 struct UnkJfifCellOwner {
     u8 pad000[0xE];
-    u16 unkE;
+    u16 allocFlags;
     u8 pad010[0x76C];
-    u8 *unk77C[16];
+    u8 *blocks[16];
 };
 
-void allocZeroedCellRecord(struct UnkJfifCellOwner *arg0) {
-    u8 *buf = rs_malloc(0x800, arg0->unkE);
+void jfifAllocMcuBlocks(struct UnkJfifCellOwner *owner) {
+    u8 *buf = rs_malloc(0x800, owner->allocFlags);
     u8 i;
 
     for (i = 0; i < 16; i++) {
-        arg0->unk77C[i] = buf + i * 0x80;
+        owner->blocks[i] = buf + i * 0x80;
     }
 }
 
-// D_menu_overlay_800A78A8 (0.5f) is now emitted by allocCellGeometryBuffer's literal pool; this is
+// D_menu_overlay_800A78A8 (0.5f) is now emitted by build_ycc_rgb_table's literal pool; this is
 // the word splat placed after it (offset 0x78AC), the last word of this file's .rodata.
 const u32 D_menu_overlay_800A78AC = 0x0C020B28;

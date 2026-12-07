@@ -8,7 +8,7 @@ in the repository.
 
 | Investigator | Items |
 |---|---|
-| [s5threads](#p2a-and-p5c-s5threads) | P2a (`freeTerrainTextureCache`, `shutdownFormatMessageWorker`), P5c (`tickSpeechSubsystem`) |
+| [s5threads](#p2a-and-p5c-s5threads) | P2a (`freeTerrainTextureCache`, `shutdownBackdropDecodeWorker`), P5c (`tickSpeechSubsystem`) |
 | [s5nulls](#p3b-and-p14-s5nulls) | P3b (`applyMeshDLPatches`), P14 (`spawnChildNpcWithTransform`) |
 | [s5cuts](#p6b-s5cuts) | P6b (`cutsceneDispatchSlotsByFlag`) |
 | [s5data](#p9-p12-p13-p15-s5data) | P9, P12, P13, P15 |
@@ -99,39 +99,39 @@ are single-threaded shims). An emulator trace of the last mission frame would se
 Suggested comment for `freeTerrainTextureCache`:
 `// original game bug, kept to match: unregisters the HUD texture worker without waiting for an in-flight setupAssetDma reply (safe only because the mailbox drains during the last frame's wait)`
 
-### P2a (second half): `shutdownFormatMessageWorker`, `src/menu_overlay/format_text_elements.c`
+### P2a (second half): `shutdownBackdropDecodeWorker`, `src/menu_overlay/format_text_elements.c`
 
 #### Question
 
-`shutdownFormatMessageWorker` unregisters `D_menu_overlay_800CC858` with no `-1` guard. Does every shutdown follow
+`shutdownBackdropDecodeWorker` unregisters `gBackdropWorkerId` with no `-1` guard. Does every shutdown follow
 its own init?
 
 #### Evidence
 
 Every reference is in C. `asm/` has no call to either function, and every `INCLUDE_ASM` left in
-`src/menu_overlay/` is a `fake_func_*` padding block. There are 4 calls to `initFormatMessageWorker(5)` and 5 to
-`shutdownFormatMessageWorker`. They form 5 pairs: two pairs share `initVwingHudAndSlotState`, and one shutdown goes
+`src/menu_overlay/` is a `fake_func_*` padding block. There are 4 calls to `initBackdropDecodeWorker(5)` and 5 to
+`shutdownBackdropDecodeWorker`. They form 5 pairs: two pairs share `initMainMenuGraphics`, and one shutdown goes
 through `shutdownMenuMessagingAndSpeech`.
 
 | Screen (called from the `menuOverlayInit` switch, `menu_init_and_unlocks.c`) | init | shutdown |
 |---|---|---|
-| case 1: `drawRadarIcon` (`:270-274`) | `initCraftSelectScreen` (`craft_select_menus.c:368`) | `drainAudioAndFinalizeSpeechBuffer` (`:1273`) |
-| case 2: `menuControllerInput` (`menu_screens.c:618`) | `initVwingHudAndSlotState` (`:703` -> `:2373`) | `shutdownMenuMessagingAndSpeech(1)` (`:1824` -> `:6649`) |
-| case 3: `runMenuRandomBackdropScreen` | `initVwingHudAndSlotState` (`:4744`) | `:4890` |
-| case 8: `runMenuShipSelectScreen` | `initMenuScreenRenderContext` (`:5306` -> `:5418`) | `:5391` |
-| case 10: `menuSubtype02Handler` | `initInteractiveSceneContext` (`:6140` -> `:6483`) | `:6446` |
+| case 1: `runLevelSelectScreen` (`:270-274`) | `initLevelSelectScreen` (`craft_select_menus.c:368`) | `shutdownLevelSelectScreen` (`:1273`) |
+| case 2: `runMainMenu` (`menu_screens.c:618`) | `initMainMenuGraphics` (`:703` -> `:2373`) | `shutdownMenuMessagingAndSpeech(1)` (`:1824` -> `:6649`) |
+| case 3: `runMissionResultsScreen` | `initMainMenuGraphics` (`:4744`) | `:4890` |
+| case 8: `runCreditsScreen` | `initMenuScreenRenderContext` (`:5306` -> `:5418`) | `:5391` |
+| case 10: `runConcertHallScreen` | `initConcertHallGraphics` (`:6140` -> `:6483`) | `:6446` |
 
 - Each screen calls its init before its frame loop and its shutdown after it, in straight-line code. None of the
-  five screen functions, nor the four init helpers before their `initFormatMessageWorker` call, has a `return`
-  (checked by scanning each body; the gotos in `menuControllerInput` all stay inside its frame loop).
+  five screen functions, nor the four init helpers before their `initBackdropDecodeWorker` call, has a `return`
+  (checked by scanning each body; the gotos in `runMainMenu` all stay inside its frame loop).
 - Each init helper has exactly the callers listed. No screen calls another paired screen, so the inits never nest.
   Each switch iteration runs one screen.
-- `enqueueFormatMessage` (the only sender) is used only by menu screens while their worker is registered.
+- `requestBackdropDecode` (the only sender) is used only by menu screens while their worker is registered.
 
 #### Verdict: **Not a problem**
 
 All 5 shutdowns follow their own init on every path, so the `-1` (the `.data` initial value of
-`D_menu_overlay_800CC858`) never reaches `unregisterServiceWorker`.
+`gBackdropWorkerId`) never reaches `unregisterServiceWorker`.
 
 ### P5c: `tickSpeechSubsystem`, `src/main/speech_playback.c`
 
@@ -179,7 +179,7 @@ that means the **single** stream slot `gSpeechSlots[0].unk0` is not 0: state 1 (
   - `playObjectiveVoiceLine2(..., 0.0f)`: `lv_3.c:50-51`, `lv_8.c:55, :63`, `lv_9.c:45`, `lv_a.c:142, :146`,
     `lv_c.c:31-46`, `lv_g.c:49-158`, `lv_h.c:80-81`, `lv_i.c:35`.
 
-  `0x43 & 1` is set, so unless bit 0x10 of `D_main_bss_80130B50` (the subtitles-off bit) is set, the `-1` read is
+  `0x43 & 1` is set, so unless bit 0x10 of `gGameSettingsFlags1` (the subtitles-off bit) is set, the `-1` read is
   executed. When two clips are queued at delay 0 (for example `lv_3.c:50-51`, `lv_c.c:31-32`), the second one is
   tried on the next tick, while the slot can still be in state 3. It can fail and read -1 again.
 - The other two stops do not reach the read. The 0x30 crash lines carry no subtitle bit, and while `C8C == 1` only
@@ -237,17 +237,17 @@ pause case depends on `objective_highlight_countdown`, whose value at pause entr
 Suggested comment, the same site as P5c:
 `// original game bug, kept to match: a clip whose enqueue fails (stream slot still stopping) is dropped, not retried`
 
-#### AF2: `shutdownFormatMessageWorker` has the same in-flight race as P2a
+#### AF2: `shutdownBackdropDecodeWorker` has the same in-flight race as P2a
 
-**What happens.** `tickFormatMessageWorker` (priority 5, below the main thread's 10) calls
-`buildFormatMessageGlyphBuffer(..., *arg0)`, which loads JFIF data with a synchronous
+**What happens.** `runBackdropDecodeWorker` (priority 5, below the main thread's 10) calls
+`openBackdropDecode(..., *arg0)`, which loads JFIF data with a synchronous
 `setupAssetDma(dmaCtx, NULL, ...)` (`jfif_handling.c:160`). Like the HUD worker, it can be unregistered while it
 waits for that reply. The consequence would be the same: a reply to a dead id, then a TLB miss at 0x1D0 in the
 event queue worker.
 
 **How close the shutdowns come to the risk.** Four of the five shutdowns come right after a
-`bufferArbiterProducerScanWait`: `drainAudioAndFinalizeSpeechBuffer` and the three in `menu_screens.c` at `:4890`,
-`:5391` and `:6446`. In `menuControllerInput` the order is reversed: `shutdownMenuMessagingAndSpeech(1)` (`:1824`)
+`bufferArbiterProducerScanWait`: `shutdownLevelSelectScreen` and the three in `menu_screens.c` at `:4890`,
+`:5391` and `:6446`. In `runMainMenu` the order is reversed: `shutdownMenuMessagingAndSpeech(1)` (`:1824`)
 comes *before* the wait (`:1825`). So that shutdown follows the last frame's `submitGfxFrame` directly. The worker
 there runs only while the menu thread is blocked, and a request whose PI wait spans the moment the main thread
 wakes would still be in flight when the main thread reaches `:1824`.
@@ -463,16 +463,16 @@ So the question is the value of `gGameSettings.currentLevel` when a mission star
 Writers: `cinematicLoopBody` (the cutscene level: 0x13 for the logo, 3 for the ending, 0..15 in the showcase loop,
 otherwise the current level), `applySaveSlotToMissionState` (`acct->unk05` from EEPROM), `resetGameSettingsAndMissionStats`
 (0, also the `rs_memset`), `main_game_loop.c` (0 twice, 0x14 for the AT-ST cheat, `+1` only while `< 0x10`, so at
-most 0x10), `menuOverlayInit` demo branch (`dLevelByDemoId[demoId]`) and `drawRadarIcon` (`arg0->currentLevel =`
+most 0x10), `menuOverlayInit` demo branch (`dLevelByDemoId[demoId]`) and `runLevelSelectScreen` (`arg0->currentLevel =`
 the level-select result). Nothing copies a block over `gGameSettings` (only `rs_strcpy` of the name at +7).
 
 A mission starts only after `menuOverlayInit(gs, 1 or 2, lvl)` at `menuLoop` returns, or on a retry (`case 2`,
 `continue` of the inner loop) with the level just played. Following the menu state machine
-(`D_menu_overlay_800CFF50`), the exits that lead to a mission are:
+(`gMenuOverlayScreen`), the exits that lead to a mission are:
 
-- state 1 (`drawRadarIcon`) accepted, then state 0 (hangar) / 6 (crawl) / 11. `drawRadarIcon` stores
-  `tickCraftSelectScreen()`, which returns `bridgeMenuDesiredLevel` (`craft_select_menus.c:479`). That starts at a
-  set bit below 19 of `1 << min(var_a2, currentLevel)` (`initCraftSelectScreen` loop `i < 19`, falling back to bit 0),
+- state 1 (`runLevelSelectScreen`) accepted, then state 0 (hangar) / 6 (crawl) / 11. `runLevelSelectScreen` stores
+  `tickLevelSelectScreen()`, which returns `bridgeMenuDesiredLevel` (`craft_select_menus.c:479`). That starts at a
+  set bit below 19 of `1 << min(var_a2, currentLevel)` (`initLevelSelectScreen` loop `i < 19`, falling back to bit 0),
   goes down to 0 at least, and goes up only onto a bit of the mask `(1 << (var_a2 + 1)) - 1` with `var_a2 <= 0x12`.
   So 0..18.
 - state 2 demo branch: `dLevelByDemoId[demoId]`, `demoId` only ever 0..5 (`cycleIdleDemoId`, `% 6`). The table at
@@ -785,7 +785,7 @@ return 0 and write nothing. These callers ignore the result, so a missing name w
 
 #### Which files the lookup can be made against
 
-- **AT-AT.** `setupNpcUpdateFunctions` (`dat_npc_setup.c`) loads `imp_stuff/atat` when `gGameSettings.unk23 != 0`,
+- **AT-AT.** `setupNpcUpdateFunctions` (`dat_npc_setup.c`) loads `imp_stuff/atat` when `gGameSettings.expansionPakPresent != 0`,
   else `imp_stuff/atat_lo`, for every dat item of subtype 0x0F. Dat items of subtype 0x0F exist in levels 3, 6, b
   and i (10 AT-ATs in all). Of the 172 HOB files in the ROM, only these two contain an object named "atat", so
   `instantiateHobObjectByName("atat")` can only return one of them. The cutscene table entry 11 (`imp_stuff/atat`) loads the

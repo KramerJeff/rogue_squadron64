@@ -503,7 +503,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         }
         /* The mesh store comes from v0 and the copy in a0 is used for the LOD table. */
         mesh = ctx->mesh = instantiateHobObjectByName("atpt_imp");
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             lods = gAtPtLodDistances;
         } else {
             lods = &gAtPtLodDistances[2];
@@ -665,7 +665,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 spawnTerrainPointLight(ctx->frame.m[0]);
                 sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 /* The level test sits after the spawns in the target and jumps back into them. */
-                if (gGameSettings.unk23 != 0) {
+                if (gGameSettings.expansionPakPresent != 0) {
                 spawnFire:
                     spawnOrientedNpc(0x8002, (void *)&center, NULL, 0, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
                     spawnOrientedNpc(0x8003, (void *)&center, NULL, color, fxScale * 0.6f, fxScale, 1.0f, 0.6f);

@@ -41,9 +41,9 @@ void ensureFramebufferHeap(void) {
     struct heapBlockHeader *base;
     struct HeapFixedRegion region;
 
-    if (gFramebufferHeap == NULL && gFrameRenderState.sched.unk0 == 0 && !(D_main_bss_8010FCB0->unk2C.unk18 & 0x80)) {
+    if (gFramebufferHeap == NULL && gFrameRenderState.sched.unk0 == 0 && !(D_main_bss_8010FCB0->memoryConfig.unk18 & 0x80)) {
         base = (struct heapBlockHeader *)acquireFreeBufferSlot();
-        if (D_main_bss_8010FCB0->unk2C.unk18 & 0x200) {
+        if (D_main_bss_8010FCB0->memoryConfig.unk18 & 0x200) {
             buildHeapFreeList(&gFramebufferHeap, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);
         } else {
             u32 *end; // matching artifact: reading the global directly changes the code

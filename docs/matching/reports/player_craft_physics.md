@@ -10,10 +10,10 @@ updateCrashedCraft (239).
 
 ## Drafts (#if 0, under the INCLUDE_ASM)
 - applyCraftPushVelocity, score 1. **Really a match at ROM level.** The only diff is one instruction:
-  the target `.s` has `lw $v0, 0xB50($v0)` as a literal after `lui %hi(D_main_bss_80130B50)` (spimdisasm did not pair
+  the target `.s` has `lw $v0, 0xB50($v0)` as a literal after `lui %hi(gGameSettingsFlags1)` (spimdisasm did not pair
   the %lo because the lui is in a bc1fl delay slot), while C emits a `%lo` reloc. The final bytes are identical. To fix:
   edit that line in `asm/nonmatchings/mission_overlay/player_craft_physics/applyCraftPushVelocity.s` to
-  `%lo(D_main_bss_80130B50)($v0)`, or let check_func accept the difference, then enable the draft.
+  `%lo(gGameSettingsFlags1)($v0)`, or let check_func accept the difference, then enable the draft.
 - loadPlayerStartPosition, score 3. Target loads `item->margin` (0x8C) twice; C CSEs the second load into mov.s.
   Reading the second one through `((f32 *)&item->rangeMin)[2]` got it from 23 down to 3.
 - steerCraftBackInsideFlightBounds, score 4. Scheduling only: target leaves `abs.s` before the `dist > 0` branch, C
@@ -95,7 +95,7 @@ crashPlayerCraft, damagePlayerCraft. File ends at `OBJECT MATCH`.
   better than base.
 - **crashPlayerCraft**, score 39 -> 36 (INCLUDE_RODATA D_800A55C0 must still be deleted when
   enabling). Writing the health store as `*(f32 *)((u8 *)arg0 + 0xC0) = 0.0f` (a non-struct MEM, so it now
-  conflicts with the D_main_bss_80130B50 load in the inline and stays above it) fixed that diff. Everything left
+  conflicts with the gGameSettingsFlags1 load in the inline and stays above it) fixed that diff. Everything left
   is fabsf scheduling: loop `i++` going into the rand() delay slot and abs.s sinking below the next literal
   load. Loop shape (do-while, i++ moved), args inlined into the call, split statements: no change.
 
@@ -195,8 +195,8 @@ slot, so spimdisasm left the `%lo` unpaired (the same problem applyCraftPushVelo
 enabled, `check_func.py` shows nothing else, no PROBLEM lines, and every other function still matches. To finish:
 add to `reloc_addrs.txt`
 
-    rom:0xB37EC reloc:MIPS_HI16 symbol:D_main_bss_80130B50
-    rom:0xB37F0 reloc:MIPS_LO16 symbol:D_main_bss_80130B50
+    rom:0xB37EC reloc:MIPS_HI16 symbol:gGameSettingsFlags1
+    rom:0xB37F0 reloc:MIPS_LO16 symbol:gGameSettingsFlags1
 
 re-split, then enable the draft (remove the INCLUDE_ASM line and the `#if 0` / comment / `#endif`; no INCLUDE_RODATA
 line has to go, the rodata and the 9-entry jump table are inside the `.s`).
@@ -254,7 +254,7 @@ updateCraftGroundEffectsAndAltitudeLimits left as it was (score 4); nothing here
 Final state: 26 matched in C, 3 still asm (updateCraftGroundEffectsAndAltitudeLimits draft, updatePlayerCraftPhysics score-1 draft,
 fake_func), OBJECT MATCH.
 
-**Orchestrator (2026-11-30):** the two `D_main_bss_80130B50` lines went into `reloc_addrs.txt`; after the re-split the draft matched unchanged and `updatePlayerCraftPhysics` (1733) MATCHES.
+**Orchestrator (2026-11-30):** the two `gGameSettingsFlags1` lines went into `reloc_addrs.txt`; after the re-split the draft matched unchanged and `updatePlayerCraftPhysics` (1733) MATCHES.
 
 ## Depth pass (giants wave 14): updateCraftGroundEffectsAndAltitudeLimits
 

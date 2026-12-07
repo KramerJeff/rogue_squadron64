@@ -6,24 +6,24 @@
 
 #include "textures.h"
 
-struct some_texture_context *allocFormatTextElement(struct some_texture_context*, u16, u16, s32, s16, s16);
+struct some_texture_context *cloneTextureContextLayout(struct some_texture_context*, u16, u16, s32, s16, s16);
 struct some_texture_context *loadNamedTextureDescriptor(char*, u16, u16, u8);
-struct some_texture_context *allocTextRenderTarget(s16, s16);
-void  tickFormatMessageWorker(OSId*);
-void  buildLevelSelectTextTextures(f32);
-void  decrementTextTextureRefcount(struct some_texture_context*);
-void  setChildPosFromI16Pair(struct some_texture_context*, s16, s16);
-struct ui_element *getStructField0xC(struct some_texture_context*);
-void  initFormatMessageWorker(u8);
-void  shutdownFormatMessageWorker(void);
-void  initTextTextureTarget(void);
-u8    accumulateShipThrottleCharge(struct some_ui_list_root*, UNIDENTIFIED_TYPE*, f32);
-f32   computeThrottleChargeFraction(void);
-u8    isPlayerShipActive(void);
-void  destroyPlayerShipRecord(struct some_ui_list_root*, UNIDENTIFIED_TYPE*);
-struct some_texture_context *spawnProjectileObject(u16, u16, u16, u32);
-void  copyMorphTargetVertices(struct some_texture_context*, struct some_texture_context*, u16);
-char *buildPrefixedAssetName(char*);
+struct some_texture_context *allocBlankTextureContext(s16, s16);
+void  runBackdropDecodeWorker(OSId*);
+void  buildGradientTextures(f32);
+void  releaseTextureContextIndex(struct some_texture_context*);
+void  setTextureContextPos(struct some_texture_context*, s16, s16);
+struct ui_element *getTextureContextUiElement(struct some_texture_context*);
+void  initBackdropDecodeWorker(u8);
+void  shutdownBackdropDecodeWorker(void);
+void  initScreenFadeSprite(void);
+u8    stepScreenFade(struct some_ui_list_root*, UNIDENTIFIED_TYPE*, f32);
+f32   getScreenFadeBrightness(void);
+u8    isScreenFadeActive(void);
+void  endScreenFade(struct some_ui_list_root*, UNIDENTIFIED_TYPE*);
+struct some_texture_context *allocTextureContext(u16, u16, u16, u32);
+void  copyTextureContextTiles(struct some_texture_context*, struct some_texture_context*, u16);
+char *buildAlphaAssetName(char*);
 
 /* Definitions in menu_overlay/format_text_elements.c. */
 struct some_texture_context;
@@ -32,18 +32,18 @@ struct UnkFormatMessage;
 struct some_ui_list_root;
 struct TextOverlayDims;
 struct UnkReticleMesh;
-struct HudSpritePair;
-void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3);
-struct some_texture_context * buildScaledFormatTextElement(char *arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5);
-void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32 arg2);
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1, u16 arg2);
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1);
-u8 enqueueFormatMessage(struct some_texture_context *arg0, char *arg1);
-s32 pollServiceMessageByte(u8 *arg0);
-void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOverlayDims *arg1, f32 arg2);
-void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3);
-void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3);
-void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, struct ui_element *arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6);
-void layoutHudSpriteScreenRect(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, struct HudSpritePair *arg2, f32 arg3);
+struct DropShadow;
+void openBackdropDecode(struct some_texture_context *ctx, struct UnkFormatGlyphs *dec, char *name, OSId dmaWorker);
+struct some_texture_context *loadBackdropTextureContext(char *name, s32 format, s16 tileWidth, s16 tileHeight, u32 flags, s32 dmaWorker);
+void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker);
+void decodeBackdropTiles(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec, u16 count);
+void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec);
+u8 requestBackdropDecode(struct some_texture_context *ctx, char *name);
+s32 pollBackdropDecodeReply(u8 *token);
+void startScreenFade(struct some_ui_list_root *uiTable, struct TextOverlayDims *dims, f32 rate);
+void attachDropShadow(void *uiTable, struct UnkReticleMesh *ctx, f32 size, u8 layer);
+void updateDropShadow(struct some_ui_list_root *ownerTable, struct some_ui_list_root *shadowTable, u8 *ctx, f32 offset);
+void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_element *owner, s32 ownerWidth, s32 ownerHeight, f32 size, u8 layer);
+void layoutDropShadowSprites(struct some_ui_list_root *ownerTable, struct some_ui_list_root *shadowTable, struct DropShadow *pair, f32 offset);
 
 #endif

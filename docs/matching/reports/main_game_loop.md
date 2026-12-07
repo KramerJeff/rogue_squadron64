@@ -8,7 +8,7 @@ Compiler: default (gcc 2.8.1 -O2) is right; no override needed.
 Draft is under the `INCLUDE_ASM`. Structure that reproduces the target's hoisting (this took most of the effort):
 - ONE real outer `for (;;)` loop (E048); the menu "loop" (E114) is a `goto menuLoop` label, NOT a loop; the mission
   loop (E304) is a real inner `for (;;)`; the level-list cinematic loop is a real `for (i...)` with `u8 i`.
-  gcc 2.8 only hoists `&gMissionState`, `&gGameSettings`, `&gBootConfig.unk10`, the jump table and `D_main_bss_80130B1C`
+  gcc 2.8 only hoists `&gMissionState`, `&gGameSettings`, `&gBootConfig.unk10`, the jump table and `gMissionStateMedalPerLevel`
   into s-registers when the loop nest is exactly that.
 - The two blocks the target places between the 0x400 block and the cheat-flag test (`case0Continue`: loadOverlay(1);
   menuOverlayInit(.,3,2); continue, and `idleCycle`: clear 0x800/0x20, unk21 = 0, cycleIdleDemoId, back to the menu) are
@@ -17,7 +17,7 @@ Draft is under the `INCLUDE_ASM`. Structure that reproduces the target's hoistin
 - `s32 mode` (not u8) for the `unk21 == 1 ? 1 : 2` argument, otherwise the constant 1 is hoisted into a register.
 - `D_main_bss_8013805C = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;` for the first statement:
   `& 1` is narrowed to an `lhu`, `% 2` on the u32 keeps the `lw; andi`.
-- `u8 *cine = D_main_bss_80130B1C;` assigned just before the mission loop is what makes gcc hoist the jump table and
+- `u8 *cine = gMissionStateMedalPerLevel;` assigned just before the mission loop is what makes gcc hoist the jump table and
   that address (s0 / s1).
 - `(s8)--gMissionState.numLives[0] > 0` gives the `sll 24; blez/bgtz`.
 
@@ -30,7 +30,7 @@ What still differs:
    v0/v1); in the cinematic-loop exit block the target keeps `lw flags` after the two `sb` stores, ours schedules it above.
 
 ### Local declarations added (all inside the draft or as externs near the top)
-`extern u8 D_main_bss_80137CE0; extern u8 D_main_bss_80130B1C[];`. Header warning only: `main/game_settings_save.h` uses
+`extern u8 D_main_bss_80137CE0; extern u8 gMissionStateMedalPerLevel[];`. Header warning only: `main/game_settings_save.h` uses
 `struct account_data` before declaring it (harmless, just a warning).
 
 ## Depth pass (2026-12-03)
@@ -54,7 +54,7 @@ the first compile scored 4. What the fork's shape fixed (each one confirmed by r
 - The case0Continue / idleCycle blocks after the `if (flags & 0x400)` body, reached by `goto checkCheat` around them
   (fork order), and the `if (lvl < 0x10) { if (...) {...} else lvl++; } goto nextOuter;` nesting in case 1.
 
-Last difference (score 4): the target hoists the jump table address and THEN `D_main_bss_80130B1C` into s0/s1 in the
+Last difference (score 4): the target hoists the jump table address and THEN `gMissionStateMedalPerLevel` into s0/s1 in the
 mission-loop preheader. A user init before the loop always lands before loop.c's hoisted invariants; the address
 written inside case 1 is either folded into `a0` by cse (`cine = D; f(cine)`: the copy is merged and nothing is left
 to hoist) or, as a user variable set in a conditional block, is not a movable at all (loop.c condition: a user
@@ -64,7 +64,7 @@ variable must be used only in its own basic block). The fork gets a second use i
 single `acc += cine` does not: a register's use in its own set is not counted), loop.c then sees `cine` used only in
 its block and hoists it after the jump table (it records `deadSum` as a biv it cannot eliminate), and flow deletes
 the dead cycle, so it costs no code. It is commented in the source as needed to match. No uninitialised read and no
-`__asm__`; it is in the same class as the dead block-scoped computation kept in `runScriptedCraftCinematicEvent`
+`__asm__`; it is in the same class as the dead block-scoped computation kept in `updateBridgeHologram`
 (craft_select_menus), but the orchestrator may want the owner to look at it.
 
 Tried and not needed: the fork's `{ s32 f0 = ...; }` top statement (the draft's chained `% 2` form matches too), its
@@ -80,7 +80,7 @@ The owner rejected the `deadSum` accumulator. The function is back in `INCLUDE_A
 
 ### mainGameLoop (367 insns): DRAFT, score 9 -> 2 (code identical; relocation name only)
 
-Trick-free form found. The cinematic argument is `gMissionState.medalPerLevel` (`D_main_bss_80130B1C` is
+Trick-free form found. The cinematic argument is `gMissionState.medalPerLevel` (`gMissionStateMedalPerLevel` is
 `gMissionState + 0xC`; menu_overlay/menu_screens passes the same address to `calculatePlayerRank`). The draft now writes it
 as two-step address arithmetic in a block-local:
 
@@ -98,16 +98,16 @@ hoisted after the jump table (insn order), cse2/combine fold the `+ 0xC`, and fl
 the target's `lui; addiu s1, %lo(..+0xC)` and `move a0,s1`, byte for byte. The old `deadSum` accumulator only worked
 because it was a second use of `cine`.
 
-The one difference: this tree's target `.s` names the address `D_main_bss_80130B1C`, so the relocation is
-`D_main_bss_80130B1C` vs our `gMissionState+0xC` (score 2, `OBJECT DIFFERS` only on these two relocations; the linked
-bytes are the same). Written with `D_main_bss_80130B1C - 0xC` as the base it is a full `MATCH`, which proves the rest,
+The one difference: this tree's target `.s` names the address `gMissionStateMedalPerLevel`, so the relocation is
+`gMissionStateMedalPerLevel` vs our `gMissionState+0xC` (score 2, `OBJECT DIFFERS` only on these two relocations; the linked
+bytes are the same). Written with `gMissionStateMedalPerLevel - 0xC` as the base it is a full `MATCH`, which proves the rest,
 but that form is not acceptable code. **Orchestrator:** add to `reloc_addrs.txt`
 ```
 rom:0x3EEFC reloc:MIPS_HI16 symbol:gMissionState addend:+0xC
 rom:0x3EF00 reloc:MIPS_LO16 symbol:gMissionState addend:+0xC
 ```
 re-split, rebuild, check the hash, snapshot, then switch the draft on (`try_enable_drafts.py` will do it). Also removed
-the now unused `extern u8 D_main_bss_80130B1C[];` from the file.
+the now unused `extern u8 gMissionStateMedalPerLevel[];` from the file.
 
 Forms tested (scores): `cine = D` / direct `D` / `gMissionState.medalPerLevel` / `&...medalPerLevel[0]` / set before
 `loadOverlay(2)` / `(u8 *)&gMissionState + 0xC` / `(u8 *)((u32)&gMissionState + 0xC)` / inline returning the address:

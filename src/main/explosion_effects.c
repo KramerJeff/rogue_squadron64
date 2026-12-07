@@ -226,7 +226,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             args = arg;
-            if (gGameSettings.unk23 == 0) {
+            if (gGameSettings.expansionPakPresent == 0) {
                 parent = args->parent;
                 if (parent == 0xFFFF) {
                     if (findLargestFreeHeapChunk() < 20000 || countFreeDLChunkBytes() < 30000) {

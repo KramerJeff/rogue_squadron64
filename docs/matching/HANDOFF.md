@@ -284,7 +284,7 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
 | `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
 | `updateActorTargetSelection(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
-| `printLevelSelectWeaponText(u8)`, `setupPlayerCraftDisplayAnim(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
+| `printLevelSelectUpgradeText(u8)`, `initLevelArrowsAndMedals(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
 
 The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,

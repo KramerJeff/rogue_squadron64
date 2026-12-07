@@ -1,3 +1,8 @@
+// Menu overlay entry and front-end rules. menuOverlayInit runs the front-end screen loop (gMenuOverlayScreen:
+// hangar, level select, main menu, intro crawl, results, credits, debug choosers), reconfiguring video and
+// MusyX from menuScreenBootConfigs for each screen and restoring gBootConfig on exit.
+// Also: which crafts a level allows (getAvailablePlayerCraftFlags*), level and craft unlocks from medals,
+// the secondary weapon of a craft, the level intro crawl ids, and advanceFrameAndGetDeltaTime (the menu frame dt).
 #include "common.h"
 #include "common_variables.h"
 
@@ -33,12 +38,12 @@
 #include "menu_overlay/menu_screens.h"
 
 // Interim externs (symbols without a declaring header)
-extern Mat4x3 D_menu_overlay_800CD438;
-extern f32 D_menu_overlay_800CD40C[];
+extern Mat4x3 debugChooserCameraMatrix;
+extern f32 debugChooserCameraSetup[];
 extern u8 dLevelByDemoId[];
-extern u16 D_menu_overlay_800CFF50;
-extern u8 D_menu_overlay_800CFF60[];
-extern u8 D_main_bss_80130B3A;
+extern u16 gMenuOverlayScreen;
+extern u8 gSavedBootConfig[];
+extern u8 gMenuOverlayActive;
 extern s32 gDataManifestSlot;
 int sprintf(char *, const char *, ...);
 void registerSaveService(u8);
@@ -50,119 +55,119 @@ struct BootConfigView {
     u8  pad19[0x7];
     u16 u20;
     u8  pad22[0x2];
-    u16 u24;
+    u16 mixerParam;
 };
 
 struct BootConfigBytes {
     u8  pad00[0x22];
-    u8  u22;
+    u8  maxSfxVoices;
 };
 
 struct MenuModeEntry {
-    u16 u0;
-    u16 u2;
+    u16 width;
+    u16 height;
     u16 u4;
     u16 u6;
-    u8  u8;
-    u8  u9;
-    u8  uA;
+    u8  voices;
+    u8  maxMusicVoices;
+    u8  maxSfxVoices;
     u8  padB;
-    u16 uC;
-    u16 uE;
-    u16 u10;
-    u16 u12;
-    u16 u14;
-    u16 u16;
+    u16 mixFrq;
+    u16 mixerParam;
+    u16 bufferKb0C;
+    u16 bufferKb04;
+    u16 bufferKb08;
+    u16 bufferFlags;
     u8  u18;
     u8  pad19;
 };
 
-extern struct MenuModeEntry D_menu_overlay_800CD2B0[];
+extern struct MenuModeEntry menuScreenBootConfigs[];
 
 
-void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
-    u16 e;
-    struct MenuModeEntry *t;
-    struct MenuModeEntry *base;
+void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenArg) {
+    u16 mixerParam;
+    struct MenuModeEntry *modeEntry;
+    struct MenuModeEntry *modeTable;
     u32 flags;
-    u32 x;
+    u32 bufferKb08;
 
-    D_menu_overlay_800CFF50 = arg1;
-    D_main_bss_80130B3A = 1;
-    base = D_menu_overlay_800CD2B0; // needed to match: hoisted base gives the t0 table register
-    zmemcpy(D_menu_overlay_800CFF60, (u8 *)&gBootConfig, 0x50);
+    gMenuOverlayScreen = startScreen;
+    gMenuOverlayActive = 1;
+    modeTable = menuScreenBootConfigs; // needed to match: hoisted modeTable gives the t0 table register
+    zmemcpy(gSavedBootConfig, (u8 *)&gBootConfig, 0x50);
     initNewAndPreviousButtonsPressed();
     do {
         sndSilence();
         while (!sndIsIdle()) {
         }
         // needed to match: integer add keeps the offset as the first addu operand
-        t = (struct MenuModeEntry *)(D_menu_overlay_800CFF50 * sizeof(struct MenuModeEntry) + (u32)base);
-        gBootConfig.unk10.unk2 = t->u0;
-        gBootConfig.unk10.unk4 = t->u2;
-        gBootConfig.unk10.unk6 = 0x10;
-        gBootConfig.unk2C.unk14 = t->u4;
-        gBootConfig.unk2C.unk16 = t->u6;
-        gBootConfig.unk2C.unk0C = t->u10 << 10;
-        gBootConfig.unk2C.unk04 = t->u12 << 10;
-        x = t->u14;
-        gBootConfig.unk2C.unk08 = x << 10;
-        gBootConfig.unk2C.unk18 = t->u16;
-        gBootConfig.unk1C.voices = t->u8;
-        gBootConfig.unk1C.maxMusicVoices = t->u9;
-        ((struct BootConfigBytes *)&gBootConfig)->u22 = t->uA;
-        gBootConfig.unk1C.mixFrq = t->uC;
-        ((struct BootConfigView *)&gBootConfig)->u18 = t->u18;
-        e = t->uE; // needed to match: load uE before the 0x400/0x200 stores
-        gBootConfig.unk2C.unk10 = 0x400;
-        gBootConfig.unk2C.unk12 = 0x200;
-        ((struct BootConfigView *)&gBootConfig)->u24 = e;
-        if (arg0->unk23 == 1) {
-            gBootConfig.unk2C.unk08 = x << 11;
+        modeEntry = (struct MenuModeEntry *)(gMenuOverlayScreen * sizeof(struct MenuModeEntry) + (u32)modeTable);
+        gBootConfig.videoMode.width = modeEntry->width;
+        gBootConfig.videoMode.height = modeEntry->height;
+        gBootConfig.videoMode.unk6 = 0x10;
+        gBootConfig.memoryConfig.unk14 = modeEntry->u4;
+        gBootConfig.memoryConfig.unk16 = modeEntry->u6;
+        gBootConfig.memoryConfig.bufferSize0C = modeEntry->bufferKb0C << 10;
+        gBootConfig.memoryConfig.bufferSize04 = modeEntry->bufferKb04 << 10;
+        bufferKb08 = modeEntry->bufferKb08;
+        gBootConfig.memoryConfig.bufferSize08 = bufferKb08 << 10;
+        gBootConfig.memoryConfig.unk18 = modeEntry->bufferFlags;
+        gBootConfig.soundConfig.voices = modeEntry->voices;
+        gBootConfig.soundConfig.maxMusicVoices = modeEntry->maxMusicVoices;
+        ((struct BootConfigBytes *)&gBootConfig)->maxSfxVoices = modeEntry->maxSfxVoices;
+        gBootConfig.soundConfig.mixFrq = modeEntry->mixFrq;
+        ((struct BootConfigView *)&gBootConfig)->u18 = modeEntry->u18;
+        mixerParam = modeEntry->mixerParam; // needed to match: load mixerParam before the 0x400/0x200 stores
+        gBootConfig.memoryConfig.unk10 = 0x400;
+        gBootConfig.memoryConfig.unk12 = 0x200;
+        ((struct BootConfigView *)&gBootConfig)->mixerParam = mixerParam;
+        if (settings->expansionPakPresent == 1) {
+            gBootConfig.memoryConfig.bufferSize08 = bufferKb08 << 11;
         }
-        runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
+        runVideoFrameTick(&gBootConfig.videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
         addOverlayGapToHeap(1);
         gDataManifestSlot = loadDataBlockManifest("data");
         loadSndFiles();
         loadGameOrFrontTxtFile("front_TXT");
         registerSaveService(6);
-        initTextTextureTarget();
-        switch (D_menu_overlay_800CFF50) {
+        initScreenFadeSprite();
+        switch (gMenuOverlayScreen) {
         case 0:
-            if (!(u8)runHangarMenuFromOverlay(arg0, 0, arg0->currentLevel)) {
-                D_menu_overlay_800CFF50 = 1;
+            if (!(u8)runHangarMenuFromOverlay(settings, 0, settings->currentLevel)) {
+                gMenuOverlayScreen = 1;
                 break;
             }
         crawl:
-            if ((u8)getLevelIntroCrawlId(arg0->currentLevel) != 0xFF) {
-                D_menu_overlay_800CFF50 = 6;
+            if ((u8)getLevelIntroCrawlId(settings->currentLevel) != 0xFF) {
+                gMenuOverlayScreen = 6;
             } else {
-                D_menu_overlay_800CFF50 = 11;
+                gMenuOverlayScreen = 11;
             }
             break;
         case 1:
-            if (!drawRadarIcon(arg0, 0)) {
-                D_menu_overlay_800CFF50 = 2;
-            } else if (arg0->currentLevel == 0x10) {
+            if (!runLevelSelectScreen(settings, 0)) {
+                gMenuOverlayScreen = 2;
+            } else if (settings->currentLevel == 0x10) {
                 gGameSettings.vehicleId = 7;
                 goto crawl;
             } else {
-                D_menu_overlay_800CFF50 = 0;
+                gMenuOverlayScreen = 0;
             }
             break;
         case 4:
-            arg0->unk02 = runResultsTextScreenLoop(3, "CHOOSE DIFFICULTY:");
-            D_menu_overlay_800CFF50 = 5;
+            settings->unk02 = runDebugOptionChooser(3, "CHOOSE DIFFICULTY:");
+            gMenuOverlayScreen = 5;
             break;
         case 5:
-            arg0->controllerSetting = runResultsTextScreenLoop(4, "CHOOSE CONTROLLER STYLE:");
-            D_menu_overlay_800CFF50 = 0;
+            settings->controllerSetting = runDebugOptionChooser(4, "CHOOSE CONTROLLER STYLE:");
+            gMenuOverlayScreen = 0;
             break;
         case 2:
-            menuControllerInput(0, arg2);
-            gGameSettings.unk24 = 0;
-            if (arg2 == 11) {
-                D_menu_overlay_800CFF50 = 12;
+            runMainMenu(0, screenArg);
+            gGameSettings.eliteRogueRank = 0;
+            if (screenArg == 11) {
+                gMenuOverlayScreen = 12;
             } else {
                 flags = gGameSettings.unlockAndSettingsFlags[1];
                 if (flags & 0x20) {
@@ -170,57 +175,57 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
                     gGameSettings.vehicleId = dDefaultCraftForLevel[gGameSettings.currentLevel];
                     gGameSettings.unk02 = 0;
                     gMissionState.unk20 = 0;
-                    D_menu_overlay_800CFF50 = 12;
+                    gMenuOverlayScreen = 12;
                 } else if (flags & 0x200) {
                     gGameSettings.unlockAndSettingsFlags[1] = flags & ~0x200;
                     gMissionState.unk20 = 0;
-                    D_menu_overlay_800CFF50 = 10;
+                    gMenuOverlayScreen = 10;
                 } else if (gGameSettings.cheatCodeFlags[0] & 0x200000) {
                     gMissionState.unk20 = 0;
-                    D_menu_overlay_800CFF50 = 8;
+                    gMenuOverlayScreen = 8;
                 } else if (gGameSettings.cheatCodeFlags[0] & 0x2000000) {
                     gMissionState.unk20 = 0;
-                    D_menu_overlay_800CFF50 = 12;
+                    gMenuOverlayScreen = 12;
                 } else {
                     gMissionState.unk20 = 0;
                     gMissionState.unk22 = 0;
                     gMissionState.unk23 = 0;
-                    D_menu_overlay_800CFF50 = 1;
+                    gMenuOverlayScreen = 1;
                 }
             }
-            arg2 = 0;
+            screenArg = 0;
             break;
         case 6:
-            runModelViewerLoop(0, getLevelIntroCrawlId(arg0->currentLevel));
+            runIntroCrawl(0, getLevelIntroCrawlId(settings->currentLevel));
         set11:
-            D_menu_overlay_800CFF50 = 11;
+            gMenuOverlayScreen = 11;
             break;
         case 3:
-            runMenuRandomBackdropScreen(0, &missionStats, arg0->currentLevel, arg2);
-            D_menu_overlay_800CFF50 = 12;
+            runMissionResultsScreen(0, &missionStats, settings->currentLevel, screenArg);
+            gMenuOverlayScreen = 12;
             break;
         case 8:
-            runMenuShipSelectScreen(0);
-            D_menu_overlay_800CFF50 = 12;
+            runCreditsScreen(0);
+            gMenuOverlayScreen = 12;
             if (gGameSettings.cheatCodeFlags[0] & 0x200000) {
                 gGameSettings.cheatCodeFlags[0] &= ~0x200000;
-                D_menu_overlay_800CFF50 = 2;
+                gMenuOverlayScreen = 2;
             }
             break;
         case 9:
-            runMenuModelViewerScreen(0);
-            D_menu_overlay_800CFF50 = 12;
+            runLegalScreen(0);
+            gMenuOverlayScreen = 12;
             break;
         case 7:
-            arg0->pad2D[0] = runResultsTextScreenLoop(5, "CHOOSE CUTSCENE TYPE:");
-            D_menu_overlay_800CFF50 = 11;
+            settings->pad2D[0] = runDebugOptionChooser(5, "CHOOSE CUTSCENE TYPE:");
+            gMenuOverlayScreen = 11;
             break;
         case 10:
-            menuSubtype02Handler(0);
-            D_menu_overlay_800CFF50 = 2;
+            runConcertHallScreen(0);
+            gMenuOverlayScreen = 2;
             gGameSettings.cheatCodeFlags[0] &= ~0x20;
             if (gGameSettings.unlockAndSettingsFlags[1] & 0x400) {
-                D_menu_overlay_800CFF50 = 12;
+                gMenuOverlayScreen = 12;
             }
             break;
         }
@@ -230,46 +235,46 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         freeManifestSegmentAssets(gDataManifestSlot);
         stopSaveServiceWorker();
         releaseOverlayGapHeap();
-    } while ((u32)(D_menu_overlay_800CFF50 - 11) >= 2);
-    arg0->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(arg0->currentLevel, arg0->vehicleId, 0);
-    zmemcpy((u8 *)&gBootConfig, D_menu_overlay_800CFF60, 0x50);
-    D_main_bss_80130B3A = 0;
+    } while ((u32)(gMenuOverlayScreen - 11) >= 2);
+    settings->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(settings->currentLevel, settings->vehicleId, 0);
+    zmemcpy((u8 *)&gBootConfig, gSavedBootConfig, 0x50);
+    gMenuOverlayActive = 0;
 }
 
-u8 drawRadarIcon(struct GameSettings *arg0, s32 arg1) {
-    s32 temp_v0;
-    u32 var_a2;
-    u32 var_a3;
+u8 runLevelSelectScreen(struct GameSettings *settings, s32 controllerIndex) {
+    s32 result;
+    u32 maxLevel;
+    u32 startLevel;
 
-    var_a2 = gMissionState.maxUnlockedLevel;
-    if (var_a2 >= 0x10U) {
-        var_a2 = 0xF;
+    maxLevel = gMissionState.maxUnlockedLevel;
+    if (maxLevel >= 0x10U) {
+        maxLevel = 0xF;
     }
     if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_GAMEFLO) {
-        var_a2 = 0xF;
+        maxLevel = 0xF;
     }
     if (BEGGARS_CANYON_UNLOCKED || (gGameSettings.cheatCodeFlags[0] & 0x04000000)) {
-        var_a2 = 0x10;
+        maxLevel = 0x10;
     }
     if (DEATH_STAR_UNLOCKED || (gGameSettings.cheatCodeFlags[0] & 0x08000000)) {
-        var_a2 = 0x11;
+        maxLevel = 0x11;
     }
     if (HOTH_UNLOCKED || (gGameSettings.cheatCodeFlags[0] & 0x10000000)) {
-        var_a2 = 0x12;
+        maxLevel = 0x12;
     }
-    if (var_a2 >= arg0->currentLevel) {
-        var_a3 = arg0->currentLevel;
+    if (maxLevel >= settings->currentLevel) {
+        startLevel = settings->currentLevel;
     } else {
-        var_a3 = var_a2;
+        startLevel = maxLevel;
     }
-    initCraftSelectScreen(arg1, 1 << var_a3, (1 << (var_a2 + 1)) - 1);
+    initLevelSelectScreen(controllerIndex, 1 << startLevel, (1 << (maxLevel + 1)) - 1);
     do {
-        temp_v0 = tickCraftSelectScreen();
-    } while (temp_v0 == 0xFFFFFF);
-    drainAudioAndFinalizeSpeechBuffer();
-    if (temp_v0 != 0xFFFFFE) {
-        arg0->currentLevel = temp_v0;
-        arg0->unk02 = 0;
+        result = tickLevelSelectScreen();
+    } while (result == 0xFFFFFF);
+    shutdownLevelSelectScreen();
+    if (result != 0xFFFFFE) {
+        settings->currentLevel = result;
+        settings->unk02 = 0;
         return 1;
     } else {
         return 0;
@@ -277,85 +282,85 @@ u8 drawRadarIcon(struct GameSettings *arg0, s32 arg1) {
 }
 
 
-s32 runResultsTextScreenLoop(u8 mode, char *title) {
+s32 runDebugOptionChooser(u8 mode, char *title) {
     char *texts[0x20];
     char line[0x80];
-    char *names[8] = { "ALPHA", "BETA", "GAMMA", "DELTA" };
-    char *names2[3] = { "INTRO", "EXTRO", "SPECIAL" };
+    char *controllerStyleNames[8] = { "ALPHA", "BETA", "GAMMA", "DELTA" };
+    char *cutsceneTypeNames[3] = { "INTRO", "EXTRO", "SPECIAL" };
     char note[0x80];
-    s32 sel;
-    u32 last;
+    s32 selected;
+    u32 lastIndex;
     u32 i;
-    char *a;
-    char *b;
+    char *levelName;
+    char *difficultyName;
 
-    sel = last = 0;
-    setMat34Identity(D_menu_overlay_800CD438);
+    selected = lastIndex = 0;
+    setMat34Identity(debugChooserCameraMatrix);
     switch (mode) {
     case 1:
-        last = 0x12;
-        for (i = 0; i <= last; i++) {
+        lastIndex = 0x12;
+        for (i = 0; i <= lastIndex; i++) {
             texts[i] = getGameOrFrontText(i);
         }
         break;
     case 2:
-        last = 8;
-        for (i = 0; i <= last; i++) {
+        lastIndex = 8;
+        for (i = 0; i <= lastIndex; i++) {
             texts[i] = getGameOrFrontText(i + 0x18);
         }
         break;
     case 3:
-        last = 3;
-        for (i = 0; i <= last; i++) {
+        lastIndex = 3;
+        for (i = 0; i <= lastIndex; i++) {
             texts[i] = getGameOrFrontText(i + 0x14);
         }
-        sel = getLevelHardwiredDifficulty(gGameSettings.currentLevel);
+        selected = getLevelHardwiredDifficulty(gGameSettings.currentLevel);
         break;
     case 4:
-        last = 3;
-        for (i = 0; i <= last; i++) {
-            texts[i] = names[i];
+        lastIndex = 3;
+        for (i = 0; i <= lastIndex; i++) {
+            texts[i] = controllerStyleNames[i];
         }
         break;
     case 5:
-        last = 2;
-        for (i = 0; i <= last; i++) {
-            texts[i] = names2[i];
+        lastIndex = 2;
+        for (i = 0; i <= lastIndex; i++) {
+            texts[i] = cutsceneTypeNames[i];
         }
         break;
     }
     while (1) {
         rand();
-        pollControllerInputs();
+        copyPolledControllerPads();
         setNewAndPreviousButtonsPressed();
         waitForPrevFrameDone();
         frameStartReset();
-        for (i = 0; i <= last; i++) {
+        for (i = 0; i <= lastIndex; i++) {
             sprintf(line, " %s", texts[i]);
-            if (i == sel) {
+            if (i == selected) {
                 line[0] = 0x3E;
             }
         }
         if (mode == 3) {
-            a = getGameOrFrontText(gGameSettings.currentLevel);
-            b = getGameOrFrontText(getLevelHardwiredDifficulty(gGameSettings.currentLevel) + 0x14);
-            sprintf(note, "\nNOTE: HARDWIRED DIFFICULTY FOR\n      %s\n      IS %s", a, b);
+            levelName = getGameOrFrontText(gGameSettings.currentLevel);
+            difficultyName = getGameOrFrontText(getLevelHardwiredDifficulty(gGameSettings.currentLevel) + 0x14);
+            sprintf(note, "\nNOTE: HARDWIRED DIFFICULTY FOR\n      %s\n      IS %s", levelName, difficultyName);
         }
         if (getControllerNewButtonsPressed(0) & 0x200800) {
-            sel = (sel == 0) ? last : sel - 1;
+            selected = (selected == 0) ? lastIndex : selected - 1;
         }
         if (getControllerNewButtonsPressed(0) & 0x100400) {
-            sel = (sel == last) ? 0 : sel + 1;
+            selected = (selected == lastIndex) ? 0 : selected + 1;
         }
         if (getControllerNewButtonsPressed(0) & 0x5000) {
             break;
         }
-        setupCameraMatrices((struct CameraSetup *)D_menu_overlay_800CD40C);
+        setupCameraMatrices((struct CameraSetup *)debugChooserCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
     }
     bufferArbiterProducerScanWait();
-    return sel;
+    return selected;
 }
 
 s32 getAvailablePlayerCraftFlagsConsiderUnlocks(enum Level levelId) {
@@ -435,7 +440,7 @@ s32 getAvailablePlayerCraftFlagsIgnoreUnlocks(enum Level levelId) {
 }
 
 void unlockLevelsAndCraftsBasedOnMedalsEarned(u8 *medalsPerLevel) {
-    u8 var_a1;
+    u8 levelId;
     u8 normalAllBronze;
     u8 unlockableAllBronze;
     u8 normalAllSilver;
@@ -443,23 +448,23 @@ void unlockLevelsAndCraftsBasedOnMedalsEarned(u8 *medalsPerLevel) {
     u8 normalAllGold;
     u8 unlockableAllGold;
     u8 anyLevelsUnlocked;
-    u8 temp_v1;
-    u8 temp_v1_2;
+    u8 medal;
+    u8 unusedMedal;
 
     anyLevelsUnlocked = 0;
     normalAllBronze = 1;
     normalAllSilver = 1;
     normalAllGold   = 1;
     // Check the medals for all "normal" levels
-    for (var_a1 = 0; var_a1 < LEVEL_BEGGARS_CANYON; var_a1++) {
-        temp_v1 = medalsPerLevel[var_a1];
-        if (temp_v1 < MEDAL_GOLD) {
+    for (levelId = 0; levelId < LEVEL_BEGGARS_CANYON; levelId++) {
+        medal = medalsPerLevel[levelId];
+        if (medal < MEDAL_GOLD) {
             normalAllGold = 0;
         }
-        if (temp_v1 < MEDAL_SILVER) {
+        if (medal < MEDAL_SILVER) {
             normalAllSilver = 0;
         }
-        if (temp_v1 < MEDAL_BRONZE) {
+        if (medal < MEDAL_BRONZE) {
             normalAllBronze = 0;
         }
     }
@@ -486,15 +491,15 @@ void unlockLevelsAndCraftsBasedOnMedalsEarned(u8 *medalsPerLevel) {
     unlockableAllSilver = 1;
     unlockableAllGold   = 1;
     // Check the medals for all unlockable levels
-    for (var_a1 = LEVEL_BEGGARS_CANYON; var_a1 < NUM_LEVELS; var_a1++) {
-        temp_v1 = medalsPerLevel[var_a1];
-        if (temp_v1 < MEDAL_GOLD) {
+    for (levelId = LEVEL_BEGGARS_CANYON; levelId < NUM_LEVELS; levelId++) {
+        medal = medalsPerLevel[levelId];
+        if (medal < MEDAL_GOLD) {
             unlockableAllGold = 0;
         }
-        if (temp_v1 < MEDAL_SILVER) {
+        if (medal < MEDAL_SILVER) {
             unlockableAllSilver = 0;
         }
-        if (temp_v1 < MEDAL_BRONZE) {
+        if (medal < MEDAL_BRONZE) {
             unlockableAllBronze = 0;
         }
     }
@@ -509,36 +514,36 @@ void unlockLevelsAndCraftsBasedOnMedalsEarned(u8 *medalsPerLevel) {
     }
 }
 
-f32 advanceWrappingPhaseAccumulator(void) {
-    struct timeSnapshotFiller_arg0 sp10;
-    f32 temp_fv0;
-    f32 var_fs0;
+f32 advanceFrameAndGetDeltaTime(void) {
+    struct timeSnapshotFiller_arg0 timing;
+    f32 remainder;
+    f32 dt;
 
-    timeSnapshotFiller(&sp10);
-    var_fs0 = sp10.frameDeltaSec;
+    timeSnapshotFiller(&timing);
+    dt = timing.frameDeltaSec;
     gFrameCounter += 1;
-    temp_fv0 = floatModulo(var_fs0, sp10.viPeriodSec);
-    if (temp_fv0 > 0.0f) {
-        if ((temp_fv0 / sp10.viPeriodSec) < 0.5f) {
-            var_fs0 -= temp_fv0;
+    remainder = floatModulo(dt, timing.viPeriodSec);
+    if (remainder > 0.0f) {
+        if ((remainder / timing.viPeriodSec) < 0.5f) {
+            dt -= remainder;
         } else {
-            var_fs0 = (var_fs0 + sp10.viPeriodSec) - temp_fv0;
+            dt = (dt + timing.viPeriodSec) - remainder;
         }
     }
-    if (var_fs0 <= 0.0f) {
-        var_fs0 = 0.016666668f;
+    if (dt <= 0.0f) {
+        dt = 0.016666668f;
     }
-    if (var_fs0 > 0.16666667f) {
-        var_fs0 = 0.16666667f;
+    if (dt > 0.16666667f) {
+        dt = 0.16666667f;
     }
-    return var_fs0;
+    return dt;
 }
 
 s32 getLevelHardwiredDifficulty(u8 levelId) {
     return 0;
 }
 
-u8 getSecondaryWeaponForLevelAndCraft(u8 levelId, u8 craftId, u8 arg2) {
+u8 getSecondaryWeaponForLevelAndCraft(u8 levelId, u8 craftId, u8 settingsWord) {
     s32 secondaryWeaponType;
 
     secondaryWeaponType = SECONDARY_WEAPON_NONE;
@@ -572,13 +577,13 @@ u8 getSecondaryWeaponForLevelAndCraft(u8 levelId, u8 craftId, u8 arg2) {
             secondaryWeaponType = SECONDARY_WEAPON_ION_CANNON;
         }
     }
-    if ((secondaryWeaponType == SECONDARY_WEAPON_MISSLES) && GAME_SETTING_IS_SET(arg2, GAME_SETTINGS_SEEKER_MISSILES)) {
+    if ((secondaryWeaponType == SECONDARY_WEAPON_MISSLES) && GAME_SETTING_IS_SET(settingsWord, GAME_SETTINGS_SEEKER_MISSILES)) {
         secondaryWeaponType = SECONDARY_WEAPON_SEEKER_MISSILES;
     }
-    if ((secondaryWeaponType == SECONDARY_WEAPON_PROTON_TORPEDOS) && GAME_SETTING_IS_SET(arg2, GAME_SETTINGS_SEEKER_TORPEDOS)) {
+    if ((secondaryWeaponType == SECONDARY_WEAPON_PROTON_TORPEDOS) && GAME_SETTING_IS_SET(settingsWord, GAME_SETTINGS_SEEKER_TORPEDOS)) {
         secondaryWeaponType = SECONDARY_WEAPON_SEEKER_TORPEDOS;
     }
-    if ((secondaryWeaponType == SECONDARY_WEAPON_CLUSTER_MISSILES) && GAME_SETTING_IS_SET(arg2, GAME_SETTINGS_SEEKER_CLUSTER_MISSILES)) {
+    if ((secondaryWeaponType == SECONDARY_WEAPON_CLUSTER_MISSILES) && GAME_SETTING_IS_SET(settingsWord, GAME_SETTINGS_SEEKER_CLUSTER_MISSILES)) {
         secondaryWeaponType = SECONDARY_WEAPON_SEEKER_CLUSTER_MISSILES;
     }
     return secondaryWeaponType;
@@ -588,18 +593,18 @@ s32 hasKasanMoorDefected(u8 levelId) {
     return levelId < LEVEL_JADEMOON ? 4 : 5;
 }
 
-u8 runHangarMenuFromOverlay(struct GameSettings *arg0, u8 arg1, s32 arg2) {
-    u8 temp;
-    s32 temp_v0;
+u8 runHangarMenuFromOverlay(struct GameSettings *settings, u8 hangarArg0, s32 levelId) {
+    u8 craftId;
+    s32 result;
 
-    hangarInitialize(temp = arg1, dDefaultCraftForLevel[arg2], getAvailablePlayerCraftFlagsConsiderUnlocks(arg2), arg2);
+    hangarInitialize(craftId = hangarArg0, dDefaultCraftForLevel[levelId], getAvailablePlayerCraftFlagsConsiderUnlocks(levelId), levelId);
     do {
-        temp_v0 = runHangarSelectionFrame(arg2);
-    } while (temp_v0 == 0xFFFFFF);
+        result = runHangarSelectionFrame(levelId);
+    } while (result == 0xFFFFFF);
     gracefulMenuShutdown();
-    if (temp_v0 != 0xFFFFFE) {
-        temp = temp_v0;
-        arg0->vehicleId = temp;
+    if (result != 0xFFFFFE) {
+        craftId = result;
+        settings->vehicleId = craftId;
         return 1;
     }
     return 0;

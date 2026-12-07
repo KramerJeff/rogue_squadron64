@@ -494,7 +494,7 @@ excluded `spawnInheritedNpcVariantA/B/C`; line 838 is the definition), `src/main
   NULL check (`npcGroundTroopUpdate` reads `item->kind`) are never NULL with the shipped data.
 - `gMissionDifficulty` (difficulty index used as `[d + k]`) is `gGameSettings.unk02`. Its only non-zero writer
   is menu state 4 ("CHOOSE DIFFICULTY:", `menu_init_and_unlocks.c:159`); no code sets
-  `D_menu_overlay_800CFF50` to 4 (callers of `menuOverlayInit` pass 1, 2, 3, 8, 9; the loop writes 0, 1, 2, 5,
+  `gMenuOverlayScreen` to 4 (callers of `menuOverlayInit` pass 1, 2, 3, 8, 9; the loop writes 0, 1, 2, 5,
   6, 8, 10, 11, 12). It is also zeroed at boot and set to 0 at `:176`, `:277`, `main_game_loop.c:120` and by
   `cutscene_player.c:192`. So d = 0 in retail, and all record sizes below are checked at d = 0.
 

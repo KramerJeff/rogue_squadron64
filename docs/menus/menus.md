@@ -31,11 +31,11 @@ struct D_800CE730_type {
     /* 0x06 */ u16 unk06;
     /* 0x08 */ char *menu_entries[8];
     /*
-    based on a switch/case found in func_800B47C4 these might be a sub-type for each menu entry
+    based on a switch/case found in runMainMenu (func_800B47C4) these might be a sub-type for each menu entry
     not all valid entries are handled in that switch/case
     sub-type 00: empty (but active) entry?
     sub-type 01: go to a sub-menu?
-    sub-type 02: implied to exist in `func_800C30C8`, use unknown
+    sub-type 02: start the mission (the `launch` case of runMainMenu)
     sub-type 03: name/rank for highlighted account
     sub-type 05: on/off styled setting
     sub-type 06: biography back
@@ -96,10 +96,10 @@ struct D_800CE730_type {
 struct D_800CE730_type D_800CE730;
 ```
 
-`func_800B47C4` is menu related in some capcity, at the very least it handles controller input for the menus.
-`func_800BA0F0` and `func_800BB394` are deeply involved with the menus.
-`func_800BA0F0` sets up `D_800CE730` based on whichever menu you're in.
-`func_800BB394` appears to handle the second-to-second details of a menu (text highliting for example).
+`runMainMenu` (func_800B47C4) is the whole main-menu loop: it loads the models and music, runs the menu state machine (accounts, biographies, controller, volumes, passcodes, Elite Rogues) and renders each frame.
+`setupMenuData` (func_800BA0F0) and `updateMenuPerFrame` (func_800BB394) are deeply involved with the menus.
+`setupMenuData` sets up `gCurrentMenuData` (`D_800CE730`, `struct MenuView` in `menu_screens.c`) based on whichever menu you're in.
+`updateMenuPerFrame` handles the second-to-second details of a menu (text highliting for example).
 
 ```cpp
 struct D_800CC89C_type {
@@ -121,7 +121,7 @@ struct D_800CC89C_type D_800CC89C[6];
 ```
 
 `800CC89C` 0x24 sized struct, something related to the text displayed on the Biographies menu
-`800CF150` and `800CF151` are related to the Biographies menu, tracking which biography we're on right now and which menu entry we were on prior to swapping to a new biography.
+`gBiographyIndex` (`800CF150`) is the biography shown; `gBiographySlideDir` (`800CF151`) is -1 on entering the menu, 2 after "next" and 0 after "previous", and picks the row the cursor starts on. In the code the table is `biographies` (`struct some_biography_thing`, `include/menu_overlay/menu_screens.h`).
 
 ```cpp
 struct D_800CC974_type {
@@ -137,7 +137,7 @@ struct D_800CC974_type {
 struct D_800CC974_type D_800CC974[7];
 ```
 
-`D_800CC974` 7 0xC sized structs related to the menu items seen on the Game Settings menu (see `func_800BB234`)
+`D_800CC974` 7 0xC sized structs related to the menu items seen on the Game Settings menu (see `handleGameSettingsMenu`); in the code it is `gameSettingsMenuEntries` (`struct SettingsMenuEntry`)
 
 ```cpp
 struct D_800CCE1C_type {
@@ -152,11 +152,11 @@ u8 D_800CFE3D; // index of displayed song
 u8 D_800CFE3E; // index of playing song
 ```
 
-`D_800CCE1C` is something related to the songs shown in the `Concert Hall` menu.
+`D_800CCE1C` (`concertHallSongs`) is the song list of the `Concert Hall` menu. The second word is the song id: the Concert Hall looks it up in `songBankTable` (`D_800CD00C`) to find the sound bank to load.
 The pointer part is pretty clear, its just a `char*`.
 The `song_id` is speculative on my part though, I haven't figured out what that number actually is.
 
-`D_800CFE3D` is the index of the song being displayed, while `D_800CFE3E` is the index of the song being played.
+`gConcertHallDisplayIndex` (`D_800CFE3D`) is the index of the song being displayed, while `gConcertHallPlayingIndex` (`D_800CFE3E`) is the index of the song being played.
 
 ## Pause Menu Stuff
 
@@ -185,3 +185,58 @@ The `flags` part is pretty straightforward, its the other 2 members that are mes
 What represent appears to be highly context dependent.
 For the sub-menu options on the main pause menu screen (the Mission Objectives), the last member is an indicator of which menu the option will take you to.
 But when in the Game or Audio Settings menus they can represent the bit a particular setting modifies in `D_80130B40`.
+
+## Hangar (craft selection)
+
+The hangar is `src/menu_overlay/hangar_scene.c`. `hangarInitialize` fills `gHangarBayDescriptorArrayPtr` with 48
+bays (bay 0 is the hangar model, bays 1-8 the crafts, then props, two transports, stars and the level's planet from
+`hangarLevelPlanetNames`), reading positions and routes from `frontend/hangar.dat`. `runHangarSelectionFrame` runs
+one frame and returns `gHangarSelectionResult` (craft id, 0xFFFFFE on cancel) or 0xFFFFFF while choosing.
+
+`updateHangarBayScene` is a state machine on `hangarCameraState`: 0-1 intro fly-in, 2 moving between bays, 3 resting
+on a bay, 4 moving to/from the hidden TIE interceptor bay, 5-7 the launch (craft lowers, moves to its anchor, exits),
+8 done. The camera is an eye point (`gHangarCameraEye`) and a look-at point (`gHangarCameraTarget`), each evaluated
+on one of the six `gHangarCamRoutes` splines at a time (`gHangarCameraOrbitAccum` / `gHangarTargetOrbitAccum`) that
+converges to the per-bay values in `hangarBayEyeRouteTimes` / `hangarBayTargetRouteTimes`.
+
+## Front-end screen loop
+
+`menuOverlayInit` (`menu_init_and_unlocks.c`) runs the front end as a loop over `gMenuOverlayScreen`:
+0 hangar (craft choice), 1 bridge level select, 2 main menu, 3 mission results, 4/5/7 debug choosers
+(`runDebugOptionChooser`: difficulty, controller style, cutscene type), 6 intro crawl, 8 credits, 9 legal screen,
+10 concert hall. 11 and 12 leave the loop (11 goes through the crawl / cutscene path, 12 straight into the
+mission). Before each screen it copies that screen's entry of `menuScreenBootConfigs` (width, height, MusyX
+voices and mix rate, buffer sizes in KiB) into `gBootConfig` and calls `runVideoFrameTick`; `gSavedBootConfig`
+holds the game's own copy, restored on exit. `gMenuOverlayActive` is 1 for the whole loop.
+
+## Bridge level select
+
+`craft_select_menus.c` is the level select on the bridge (the file name predates this). `runLevelSelectScreen`
+builds the bit mask of selectable levels and runs `initLevelSelectScreen` / `tickLevelSelectScreen`.
+`bridgeMenuState`: 0 set-up, 1 intro (0.5 s), 2 browsing levels (left/right), 3 craft view (A shows the craft
+blueprints and the upgrade text; A again confirms), 4 leaving. `bridgeTransitionState` 1..3 fades the
+hologram out, waits for the new `level%d` picture, then fades it in. C buttons open the typewriter briefing
+(front text `0x21 + level`) and its voice line (`0x279 + level`); B leaves the craft view or cancels
+(result `0xFFFFFE`).
+
+## Backdrops, screen fade and drop shadows
+
+`format_text_elements.c`. A `struct some_texture_context` is an image cut into tiles (`width` x `height` per
+tile), one HMT texture per tile, shown through one `ui_element`. Backdrop pictures are JPEGs, `backdrop/<name>`,
+with an optional `backdrop/<name>alpha` mask (context flags `2`/`4`), decoded by `jfif_handling.c`
+(`loadJfifAsset`, then `jfifReadTile` once per tile). `loadBackdropTextureContext` decodes on the calling thread;
+`requestBackdropDecode` sends the job to `runBackdropDecodeWorker` (a service worker) and returns a token that
+`pollBackdropDecodeReply` later receives. `loadNamedTextureDescriptor` loads a plain (non-JPEG) image the same way.
+
+Every screen leaves through the same fade: `startScreenFade` stretches `gScreenFadeSprite` (64x16, alpha 0) over
+the screen, `stepScreenFade` raises its alpha by `rate * 30 * dt` and returns 1 seven frames after it reaches
+255, `endScreenFade` removes it. `attachDropShadow` / `updateDropShadow` put the `GRAD1` / `GRAD2` gradient
+textures (built by `buildGradientTextures`) along the bottom and right edges of a sprite.
+
+## Intro crawl
+
+`model_viewer.c` (named before its contents were known): `runIntroCrawl(ctrl, crawlId)` shows the planet title
+(backdrop `planet_%d`), the `starwars_logo` model receding, and the crawl text (front text
+`gIntroCrawlTextId[crawlId]`, one textured quad per glyph; `*` centres a line, `{` / `}` switch the glyph size),
+then tilts up to the flyby: up to four crafts (`gPostIntroCrawlCraft`) follow the `route_%d` splines of
+`frontend/starwars.dat` with 3D engine sounds. Once seen (unlock bit `crawlId + 1`), A or Start skips it.

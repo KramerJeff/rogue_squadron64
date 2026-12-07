@@ -43,7 +43,7 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     p->craftType = 3;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
-    if (D_main_bss_80130B58 & 0x40) {
+    if (gGameSettingsCheatCodeFlags & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -477,7 +477,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
-        if (D_main_bss_80130B58 & 2) {
+        if (gGameSettingsCheatCodeFlags & 2) {
             ctx = allocateCraftShadow(0.13f, 0.26f, 0xB);
         } else {
             ctx = allocateCraftShadow(0.2f, 0.15f, 1);
@@ -521,7 +521,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
         releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
-                if (D_main_bss_80130B58 & 2) {
+                if (gGameSettingsCheatCodeFlags & 2) {
                     f32 sp18[0x30 / 4];
                     buildScaleMat34((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);

@@ -6,7 +6,7 @@
 
 /* Definitions in menu_overlay/jfif_handling.c. */
 struct JfifState;
-s32 buildDebrisMeshFromCells(struct JfifState *, u8 *dst);
+s32 jfifReadTile(struct JfifState *, u8 *dst);
 struct JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx);
 void freeJfifDecodeState(struct JfifState *s);
 

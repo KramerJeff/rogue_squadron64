@@ -90,7 +90,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
 - The hit-kind switch: case 12 first, then 10/11/13/14, then `default` falling into an explicit `case 8: case 9:
   break;` (needed for the 8..14 table).
 - Debris count: `n = (s16)((s16)rand() % 3) + 4; n *= f;`; the c clamp is a nested ternary; the burst's
-  `(D_main_bss_80130B50 & 1) ? e / 1.5f : e` ternary gives the target's `mov.s` and shared 1.5.
+  `(gGameSettingsFlags1 & 1) ? e / 1.5f : e` ternary gives the target's `mov.s` and shared 1.5.
 - **The last difference (score 10)**: c (the 1..3 clamp) and the loop-hoisted 64.0f had f24/f26 swapped. The lreg
   dump gave c 8 refs over 152 insns and the 64.0f pseudo 7 refs over 126, so c won global-alloc priority
   (`floor_log2(refs) * refs / live_length`). References are weighted by loop depth, so a `do { } while (0);` around

@@ -1,3 +1,8 @@
+// Per-frame controller input on top of the polled pads (gPolledControllerPads, filled by copyPolledControllerPads):
+// buttons with the analog stick folded in as four extra direction bits, the newly-pressed edge per port
+// (gNewButtonsPressed / gPreviousButtonsPressed) and the stick as a -1..1 fraction. Every read returns 0 while
+// gGameSettings.noControllerAtBoot (no controller at boot) is set.
+// Entry points: setNewAndPreviousButtonsPressed (once a frame), readControllerInputs, getControllerNewButtonsPressed.
 #include "common.h"
 
 #include "game_settings.h"
@@ -8,7 +13,7 @@
 #include "main/controller_input.h"
 
 void setNewAndPreviousButtonsPressed(void) {
-    u32 why[2]; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
+    u32 unused[2]; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
     u32 i;
     u32 buttons;
     u32 *prev;
@@ -28,114 +33,115 @@ void setNewAndPreviousButtonsPressed(void) {
     }
 }
 
-u32 getControllerButtonAndStick(u8 arg0) {
-    f32 var_fv1;
-    u32 var_s0;
+/* The pad buttons plus stick directions past 0.53: 0x800000 left, 0x400000 right, 0x100000 down, 0x200000 up. */
+u32 getControllerButtonAndStick(u8 port) {
+    f32 stick;
+    u32 buttons;
 
-    var_s0 = 0;
-    if (gPolledControllerPads[arg0].errno == 1) {
-        var_s0 = gPolledControllerPads[arg0].button;
+    buttons = 0;
+    if (gPolledControllerPads[port].errno == 1) {
+        buttons = gPolledControllerPads[port].button;
     }
-    if (gGameSettings.unk16 == 0) {
-        var_fv1 = getControllerStickXPercentage(arg0);
+    if (gGameSettings.noControllerAtBoot == 0) {
+        stick = getControllerStickXPercentage(port);
     } else {
-        var_fv1 = 0.0f;
+        stick = 0.0f;
     }
-    if (var_fv1 < -0.53f) {
-        var_s0 |= 0x800000;
+    if (stick < -0.53f) {
+        buttons |= 0x800000;
     }
-    if (gGameSettings.unk16 == 0) {
-        var_fv1 = getControllerStickXPercentage(arg0);
+    if (gGameSettings.noControllerAtBoot == 0) {
+        stick = getControllerStickXPercentage(port);
     } else {
-        var_fv1 = 0.0f;
+        stick = 0.0f;
     }
-    if (var_fv1 > 0.53f) {
-        var_s0 |= 0x400000;
+    if (stick > 0.53f) {
+        buttons |= 0x400000;
     }
-    if (gGameSettings.unk16 == 0) {
-        var_fv1 = getControllerStickYPercentage(arg0);
+    if (gGameSettings.noControllerAtBoot == 0) {
+        stick = getControllerStickYPercentage(port);
     } else {
-        var_fv1 = 0.0f;
+        stick = 0.0f;
     }
-    if (var_fv1 < -0.53f) {
-        var_s0 |= 0x100000;
+    if (stick < -0.53f) {
+        buttons |= 0x100000;
     }
-    if (gGameSettings.unk16 == 0) {
-        var_fv1 = getControllerStickYPercentage(arg0);
+    if (gGameSettings.noControllerAtBoot == 0) {
+        stick = getControllerStickYPercentage(port);
     } else {
-        var_fv1 = 0.0f;
+        stick = 0.0f;
     }
-    if (var_fv1 > 0.53f) {
-        var_s0 |= 0x200000;
+    if (stick > 0.53f) {
+        buttons |= 0x200000;
     }
-    return var_s0;
+    return buttons;
 }
 
 void initNewAndPreviousButtonsPressed(void) {
-    u8 var_a0;
+    u8 i;
 
-    for (var_a0 = 0;  var_a0 < 4; var_a0++) {
-        gNewButtonsPressed[var_a0] = 0;
-        gPreviousButtonsPressed[var_a0] = 0;
+    for (i = 0;  i < 4; i++) {
+        gNewButtonsPressed[i] = 0;
+        gPreviousButtonsPressed[i] = 0;
     }
 }
 
-s32 isControllerStickReady(u8 arg0) {
-    return gPolledControllerPads[arg0].errno == 1;
+s32 isControllerConnected(u8 port) {
+    return gPolledControllerPads[port].errno == 1;
 }
 
-u32 readControllerInputs(u8 arg0) {
-    if (gGameSettings.unk16 == 0) {
-        return getControllerButtonAndStick(arg0);
+u32 readControllerInputs(u8 port) {
+    if (gGameSettings.noControllerAtBoot == 0) {
+        return getControllerButtonAndStick(port);
     } else {
         return 0;
     }
 }
 
-u32 getControllerNewButtonsPressed(u8 arg0) {
-    return gNewButtonsPressed[arg0];
+u32 getControllerNewButtonsPressed(u8 port) {
+    return gNewButtonsPressed[port];
 }
 
-void pollControllerUntilButtonsLatched(u8 arg0) {
-    u16 var_v0;
+void waitForButtonsReleased(u8 port) {
+    u16 buttons;
 
     while(1) {
-        if (gGameSettings.unk16 == 0) {
-            var_v0 = getControllerButtonAndStick(arg0);
+        if (gGameSettings.noControllerAtBoot == 0) {
+            buttons = getControllerButtonAndStick(port);
         } else {
-            var_v0 = 0;
+            buttons = 0;
         }
-        if (var_v0 == 0) break;
-        pollControllerInputs();
+        if (buttons == 0) break;
+        copyPolledControllerPads();
     }
 }
 
-void unsetControllerNewButtonsPressed(u8 arg0, u32 arg1) {
-    gNewButtonsPressed[arg0] &= ~arg1;
+void unsetControllerNewButtonsPressed(u8 port, u32 mask) {
+    gNewButtonsPressed[port] &= ~mask;
 }
 
-f32 getControllerStickXPercentageGated(u8 arg0) {
-    if (gGameSettings.unk16 == 0) {
-        return getControllerStickXPercentage(arg0);
+f32 getControllerStickXPercentageGated(u8 port) {
+    if (gGameSettings.noControllerAtBoot == 0) {
+        return getControllerStickXPercentage(port);
     } else {
         return 0.0f;
     }
 }
 
-f32 getControllerStickYPercentageGated(u8 arg0) {
-    if (gGameSettings.unk16 == 0) {
-        return getControllerStickYPercentage(arg0);
+f32 getControllerStickYPercentageGated(u8 port) {
+    if (gGameSettings.noControllerAtBoot == 0) {
+        return getControllerStickYPercentage(port);
     } else {
         return 0.0f;
     }
 }
 
-f32 getControllerStickXPercentage(u8 arg0) {
-    return (f32)gPolledControllerPads[arg0].stick_x / 128.0;
+f32 getControllerStickXPercentage(u8 port) {
+    return (f32)gPolledControllerPads[port].stick_x / 128.0;
 }
 
-f32 getControllerStickYPercentage(u8 arg0) {
-    return (f32)gPolledControllerPads[arg0].stick_y / 128.0;
+f32 getControllerStickYPercentage(u8 port) {
+    return (f32)gPolledControllerPads[port].stick_y / 128.0;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/controller_input", fake_func_8007A0E8);

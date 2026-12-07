@@ -106,9 +106,9 @@ void mainBootstrapWorker(s32 *arg0) {
         installPeriodicCallback(D_main_bss_8010FCB0->unk08, D_main_bss_8010FCB0->unk0C);
     }
     D_main_bss_8010D211 = 0;
-    if (D_main_bss_8010FCB0->unk1C.voices != 0 &&
-        sndInit(D_main_bss_8010FCB0->unk1C.mixFrq, D_main_bss_8010FCB0->unk1C.voices, D_main_bss_8010FCB0->unk1C.maxMusicVoices,
-                       D_main_bss_8010FCB0->unk1C.maxSfxVoices, D_main_bss_8010FCB0->unk1C.mixerParam, D_main_bss_8010FCB0->unk1C.initFlags) == 0) {
+    if (D_main_bss_8010FCB0->soundConfig.voices != 0 &&
+        sndInit(D_main_bss_8010FCB0->soundConfig.mixFrq, D_main_bss_8010FCB0->soundConfig.voices, D_main_bss_8010FCB0->soundConfig.maxMusicVoices,
+                       D_main_bss_8010FCB0->soundConfig.maxSfxVoices, D_main_bss_8010FCB0->soundConfig.mixerParam, D_main_bss_8010FCB0->soundConfig.initFlags) == 0) {
         D_main_bss_8010D211 = 1;
     }
     D_main_bss_8010FCB0->unk04(arg0);
@@ -140,18 +140,18 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     }
     aligned_z = (aligned_z + 0x3F) & ~0x3F;
     aligned_color = (aligned_color + 0x3F) & ~0x3F;
-    size1 = D_main_bss_8010FCB0->unk2C.unk00 << 6;
-    size2 = (D_main_bss_8010FCB0->unk2C.unk04 + 0xF) & ~0xF;
-    size4 = (D_main_bss_8010FCB0->unk2C.unk08 + 0xF) & ~0xF;
-    size3 = (D_main_bss_8010FCB0->unk2C.unk0C + 0xF) & ~0xF;
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
+    size1 = D_main_bss_8010FCB0->memoryConfig.unk00 << 6;
+    size2 = (D_main_bss_8010FCB0->memoryConfig.bufferSize04 + 0xF) & ~0xF;
+    size4 = (D_main_bss_8010FCB0->memoryConfig.bufferSize08 + 0xF) & ~0xF;
+    size3 = (D_main_bss_8010FCB0->memoryConfig.bufferSize0C + 0xF) & ~0xF;
+    if (D_main_bss_8010FCB0->memoryConfig.unk18 & 0x2000) {
         top = 0x80400000;
     } else {
         top = osMemSize | 0x80000000;
     }
     prev = top - aligned_z;
     D_main_bss_801163D8[3] = prev;
-    if (((D_main_bss_8010FCB0->unk2C.unk18 >> 10) & 1) | (aligned_z == 0)) {
+    if (((D_main_bss_8010FCB0->memoryConfig.unk18 >> 10) & 1) | (aligned_z == 0)) {
         D_main_bss_801163D8[0] = prev - aligned_color;
         rem = 0;
         cur = 0;
@@ -162,12 +162,12 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
         cur = top - oneMiB;
     }
     D_main_bss_801163D8[1] = D_main_bss_801163D8[0] - aligned_color;
-    if (D_main_bss_8010FCB0->unk10.unk9 != 0) {
+    if (D_main_bss_8010FCB0->videoMode.unk9 != 0) {
         D_main_bss_801163D8[2] = D_main_bss_801163D8[1] - aligned_color;
     } else {
         D_main_bss_801163D8[2] = 0;
     }
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x80) {
+    if (D_main_bss_8010FCB0->memoryConfig.unk18 & 0x80) {
         mem = D_main_bss_801163D8[0];
     } else {
         mem = D_main_bss_801163D8[2];
@@ -255,16 +255,16 @@ void thread3_video_handle(void *arg0) {
     cfg = getGameConfig(0);
     D_main_bss_8010FCB0 = cfg;
     if (cfg->unk00 == 0) {
-        width = cfg->unk10.unk2;
-        height = cfg->unk10.unk4;
-        depth = cfg->unk10.unk6;
-        sx = cfg->unk2C.unk14;
-        sy = cfg->unk2C.unk16;
+        width = cfg->videoMode.width;
+        height = cfg->videoMode.height;
+        depth = cfg->videoMode.unk6;
+        sx = cfg->memoryConfig.unk14;
+        sy = cfg->memoryConfig.unk16;
     }
     if ((s16)depth == 0x18) {
         depth = 0x20;
     }
-    if (partitionFramebufferMemory(D_main_bss_8010D200, &spill, width, height, depth, ((cfg->unk2C.unk18 >> 9) ^ 1) & 1)) {
+    if (partitionFramebufferMemory(D_main_bss_8010D200, &spill, width, height, depth, ((cfg->memoryConfig.unk18 >> 9) ^ 1) & 1)) {
         n = 1;
         base = D_main_bss_8010D200;
         heapTop = D_main_bss_801163D8[3];
@@ -285,12 +285,12 @@ void thread3_video_handle(void *arg0) {
     }
     setViModeType();
     initVideoBootWrapper(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
-                         D_main_bss_801163D8[4], (D_main_bss_8010FCB0->unk2C.unk04 + 0xF) & ~0xF,
+                         D_main_bss_801163D8[4], (D_main_bss_8010FCB0->memoryConfig.bufferSize04 + 0xF) & ~0xF,
                          (s32)&D_main_bss_801163D8[6], D_main_bss_801163D8[8],
-                         (D_main_bss_8010FCB0->unk2C.unk0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
-                         (D_main_bss_8010FCB0->unk2C.unk08 + 0xF) & ~0xF, D_main_bss_8010FCB0->unk2C.unk18,
-                         D_main_bss_8010FCB0->unk10.unk8, D_main_bss_8010FCB0->unk2C.unk10,
-                         D_main_bss_8010FCB0->unk2C.unk12);
+                         (D_main_bss_8010FCB0->memoryConfig.bufferSize0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
+                         (D_main_bss_8010FCB0->memoryConfig.bufferSize08 + 0xF) & ~0xF, D_main_bss_8010FCB0->memoryConfig.unk18,
+                         D_main_bss_8010FCB0->videoMode.unk8, D_main_bss_8010FCB0->memoryConfig.unk10,
+                         D_main_bss_8010FCB0->memoryConfig.unk12);
     if (D_main_bss_8010FCB0->unk04 != NULL) {
         startServiceWorker(registerServiceWorker(8, 0x2000, 0xA, (void (*)(s32 *))mainBootstrapWorker));
     }
@@ -304,8 +304,8 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
 
     quitMusyXAfterAudioTask();
     depth = mode->unk6;
-    width = mode->unk2;
-    height = mode->unk4;
+    width = mode->width;
+    height = mode->height;
     sx = fb->unk14;
     sy = fb->unk16;
     if (mode->unk6 == 0x18) {
@@ -320,17 +320,17 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
                                (struct heapBlockHeader *)spill);
     }
     if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
-                          D_main_bss_801163D8[4], (fb->unk04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],
-                          D_main_bss_801163D8[8], (fb->unk0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
-                          (fb->unk08 + 0xF) & ~0xF, fb->unk18, mode->unk8, fb->unk10, fb->unk12)) {
+                          D_main_bss_801163D8[4], (fb->bufferSize04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],
+                          D_main_bss_801163D8[8], (fb->bufferSize0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
+                          (fb->bufferSize08 + 0xF) & ~0xF, fb->unk18, mode->unk8, fb->unk10, fb->unk12)) {
         if (D_main_bss_8010D211 != 0 && disp->voices != 0) {
             if (reinitMusyXSound(disp->mixFrq, disp->voices, disp->maxMusicVoices, disp->maxSfxVoices, disp->mixerParam, disp->initFlags) != 0) {
                 return 0;
             }
             ret = 1;
-            D_main_bss_8010FCB0->unk10 = *mode;
-            D_main_bss_8010FCB0->unk2C = *fb;
-            D_main_bss_8010FCB0->unk1C = *disp;
+            D_main_bss_8010FCB0->videoMode = *mode;
+            D_main_bss_8010FCB0->memoryConfig = *fb;
+            D_main_bss_8010FCB0->soundConfig = *disp;
             return ret;
         }
         return 1;
@@ -376,7 +376,7 @@ void preNmiResetThread(void) {
     }
     osViBlack(1U);
     noopHandler_80004FD0();
-    initRumblePakSlots();
+    disableRumbleAndStopMotors();
     while(1);
 }
 

@@ -40,7 +40,7 @@ the fork's byte offsets were mapped onto real fields. Changes from the fork:
 - `getSpeechPlaybackElapsedTime` has no header declaration; a local prototype matching its definition
   (`s32 (f32 *)`) is used and called with `NULL`.
 - The unused `found:` label and the `PS_GET_MENU` macro were dropped (written out as nested ifs).
-- `D_main_bss_80130B50` and `D_main_bss_80130B60/61/62` stay separate local externs: the target reads them through
+- `gGameSettingsFlags1` and `gGameSettingsMusicVolume/61/62` stay separate local externs: the target reads them through
   those splat names (they are `gGameSettings.unlockAndSettingsFlags[1]` and the three volume bytes) but writes the
   same fields through `gGameSettings`.
 
@@ -74,7 +74,7 @@ the back link, the reverse of hud.h's `prev`/`next` names), `PauseMedalObj` (mes
 `struct PauseScreenHud` gained 0x38 `barTexId`, 0x250 `medal`, 0x254 `medalModel`, the element / texture-id /
 xy arrays at 0x264 / 0x564 / 0x7C6, and typed `mini_meshdef0` links; `updatePauseMenu` still matches.
 `layoutFontText` has no header; a local prototype matching its definition in `main/font_and_player_anim.c` is used.
-`D_main_bss_80130B15/16` stay splat-named externs (the first loop reads them by those names; the second loop reads
+`gMissionStateCompletedObjectiveFlags/16` stay splat-named externs (the first loop reads them by those names; the second loop reads
 `gMissionState.hiddenObjectiveFlags` through `&gMissionState`). The trailing `INCLUDE_RODATA` of
 `D_mission_overlay_800A6724` (1.3f, only used here) became a literal; its two garbage padding words
 (0xA3C20000, 0x93C20000) are now a `.word` block at the end of the file.

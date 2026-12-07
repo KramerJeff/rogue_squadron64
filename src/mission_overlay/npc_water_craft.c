@@ -927,7 +927,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 fireWaterCraftTurretsWhenAimed(ctx, dt);
                 ctx->trailTimer -= dt;
                 if (ctx->trailTimer <= 0.0f) {
-                    if (gCurrentLevel == 3 && gGameSettings.unk23 == 0) {
+                    if (gCurrentLevel == 3 && gGameSettings.expansionPakPresent == 0) {
                         ctx->trailTimer = 0.2f;
                     } else {
                         ctx->trailTimer = 0.1f;

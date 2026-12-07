@@ -72,7 +72,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     hud->secondaryWeaponCount = ammoCount;
     hud->secondaryWeaponReset = ammoCount;
     hud->secondaryWeaponIsAdvanced = isAdvanced;
-    hud->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
+    hud->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
     hud->fireOnRelease = (gMissionFlags >> 0xA) & 1;
 
     for (i = 0; i < 10; i++) {
@@ -80,7 +80,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     }
 
     hud->outerCrosshairRingElement.texture_count = 1;
-    hud->outerCrosshairRingElement.unknown0A = 1;
+    hud->outerCrosshairRingElement.tileRows = 1;
     hud->outerCrosshairRingElement.flags = 3;
     hud->outerCrosshairRingElement.zero = 0.0f;
     hud->outerCrosshairRingElement.texture_id_pointer = &hud->texture_ids[0];
@@ -98,7 +98,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     hud->seekerCrosshairRing2Element.texture_id_pointer = &hud->texture_ids[9];
 
     hud->bombCrosshairRingElement.texture_count = 1;
-    hud->bombCrosshairRingElement.unknown0A = 1;
+    hud->bombCrosshairRingElement.tileRows = 1;
     hud->bombCrosshairRingElement.flags = 3;
     hud->bombCrosshairRingElement.rgba.r = 0xFF;
     hud->bombCrosshairRingElement.rgba.g = 0xD2;
@@ -109,7 +109,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     /* elements[i + 3] is lockMarkerElements[i]; indexing from 0x28 gives the target's address arithmetic. */
     for (i = 0; i < 5; i++) {
         ((struct HudUiElementView *)hud)->elements[i + 3].texture_count = 1;
-        ((struct HudUiElementView *)hud)->elements[i + 3].unknown0A = 1;
+        ((struct HudUiElementView *)hud)->elements[i + 3].tileRows = 1;
         ((struct HudUiElementView *)hud)->elements[i + 3].zero = 0.0f;
         ((struct HudUiElementView *)hud)->elements[i + 3].flags = 3;
         ((struct HudUiElementView *)hud)->elements[i + 3].rgba.r = 0xFF;
@@ -370,7 +370,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
 
     fired = 0;
     h = (struct HudInstance *)&gTargetingHuds[idx];
-    h->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
+    h->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
     if (getPlayerVehicleId(0) == CRAFT_XWING && !areXwingSFoilsOpen(0)) {
         disabled = 1;
         if (0.0f < h->alpha_scaling) {

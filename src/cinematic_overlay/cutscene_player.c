@@ -182,7 +182,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         gGameSettings.musicVolume = 0x7F;
         gGameSettings.soundFxVolume = 0x7F;
         gGameSettings.speechVolume = 0x7F;
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             gGameSettings.unlockAndSettingsFlags[1] |= 1;
         }
         applyVolumeSettingsToMixer();
@@ -231,7 +231,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     emit3DSoundsForActiveNpcs(gCurrentCutsceneFile, D_cinematic_overlay_800B1938);
     for (;;) {
         dt = cinematicComputeDt();
-        pollControllerInputs();
+        copyPolledControllerPads();
         setNewAndPreviousButtonsPressed();
         D_cinematic_overlay_800B0B2C += dt;
         gMissionElapsedTime += dt;
@@ -355,7 +355,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     noopHandler_800AEB30(gCurrentCutsceneFile);
     cinematicShutdownAudioAndAssets();
     freeCutsceneResources();
-    if (type == 2 || (D_main_bss_80130B50 & 0x20)) {
+    if (type == 2 || (gGameSettingsFlags1 & 0x20)) {
         gGameSettings.musicVolume = savedMusic;
         gGameSettings.soundFxVolume = savedSfx;
         gGameSettings.speechVolume = savedSpeech;
@@ -371,7 +371,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     if (type == 2 && level == 0x13) {
         setUnlockBitAndPersist(0);
     }
-    if (!(D_main_bss_80130B50 & 0x20) && type != 2) {
+    if (!(gGameSettingsFlags1 & 0x20) && type != 2) {
         if (type == 0) {
             unlockBit = level + 6;
         } else {
@@ -498,7 +498,7 @@ extern struct UnkCinematicFade *D_cinematic_overlay_800B0B0C;
 extern struct UnkCinematicFade *D_cinematic_overlay_800B0B10;
 extern struct some_ui_list_root *D_cinematic_overlay_800B0B00;
 extern u8 D_main_bss_80130B38;
-extern u8 D_main_bss_80130B62;
+extern u8 gGameSettingsSpeechVolume;
 extern u16 D_main_bss_80130BA2;
 extern f32 D_main_bss_80136FAC;
 extern f32 gFogStartFraction;
@@ -556,7 +556,7 @@ void setupCutsceneLevel(u32 arg0, u8 arg1) {
     allocAnimationPhasePool(0x10);
     resetCraftShadowTextureIds();
     allocAndInitParticlePool();
-    initSpeechSubsystem(0, D_main_bss_80130B62);
+    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
 }
 
 struct CinematicListNode {
@@ -1007,7 +1007,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
         if ((u8)bytesDifferInline((u8 *)name, D_cinematic_overlay_800A52B4, 2)) {
             found = 0;
             path = strlen(gCutsceneAssetPaths[assetIdx].path) != 0 ? gCutsceneAssetPaths[assetIdx].path : name;
-            if (levelId == 0x13 && (D_main_bss_80130B58 & 2) && rs_strcmp((u8 *)path, (u8 *)"pl_crafts/vwing") == 0) {
+            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((u8 *)path, (u8 *)"pl_crafts/vwing") == 0) {
                 path = "pl_crafts/rmobil";
             }
             for (n = 0; n < nLoaded; n++) {
@@ -1067,7 +1067,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
             gCutsceneEntries[i].unk05C = markModelAnimChannelEntryActive(ENTRY_U32(i, 0x58), 0);
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
         }
-        if ((gCutsceneEntries[i].unk003 & 8) && !(D_main_bss_80130B50 & 1)) {
+        if ((gCutsceneEntries[i].unk003 & 8) && !(gGameSettingsFlags1 & 1)) {
             setMeshInstanceFlags(gCutsceneEntries[i].unk050, NULL, 0x20000000, 0);
             releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gCutsceneEntries[i].unk050);
         }
@@ -1691,38 +1691,38 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
         D_cinematic_overlay_800B09B4 = 0x154;
         D_cinematic_overlay_800B09B8 *= 2;
     }
-    gBootConfig.unk10.unk6 = 0x10;
-    gBootConfig.unk1C.voices = 0x10;
-    gBootConfig.unk1C.maxMusicVoices = 0xE;
-    gBootConfig.unk1C.maxSfxVoices = 7;
-    gBootConfig.unk1C.mixFrq = 0x5622;
-    gBootConfig.unk10.unk2 = 0x280;
-    gBootConfig.unk10.unk8 = 2;
+    gBootConfig.videoMode.unk6 = 0x10;
+    gBootConfig.soundConfig.voices = 0x10;
+    gBootConfig.soundConfig.maxMusicVoices = 0xE;
+    gBootConfig.soundConfig.maxSfxVoices = 7;
+    gBootConfig.soundConfig.mixFrq = 0x5622;
+    gBootConfig.videoMode.width = 0x280;
+    gBootConfig.videoMode.unk8 = 2;
     h8 = D_cinematic_overlay_800B09B8;
     h4 = D_cinematic_overlay_800B09B4;
-    gBootConfig.unk2C.unk14 = h8;
-    gBootConfig.unk2C.unk16 = h8;
-    gBootConfig.unk10.unk4 = h4;
+    gBootConfig.memoryConfig.unk14 = h8;
+    gBootConfig.memoryConfig.unk16 = h8;
+    gBootConfig.videoMode.height = h4;
     table = (u8 *)D_800B072C;
     D_cinematic_overlay_800B09B6 = h4 + h8 * 2;
     // needed to match: table base in its own variable, offset summed as arg1 * 8 + arg2 * 160
     mode = (struct CinematicVideoMode *)(table + (arg1 * 8 + arg2 * 160));
-    gBootConfig.unk2C.unk18 = (D_cinematic_overlay_800B09B6 > 240) << 6;
-    gBootConfig.unk2C.unk08 = mode->unk6 << 10;
-    gBootConfig.unk2C.unk0C = mode->unk2 << 10;
-    gBootConfig.unk2C.unk04 = mode->unk4 << 10;
-    gBootConfig.unk2C.unk12 = mode->unk0;
-    if (gGameSettings.unk23 != 0) {
-        gBootConfig.unk2C.unk08 += 0x20000;
-        gBootConfig.unk2C.unk0C += 0x80000;
+    gBootConfig.memoryConfig.unk18 = (D_cinematic_overlay_800B09B6 > 240) << 6;
+    gBootConfig.memoryConfig.bufferSize08 = mode->unk6 << 10;
+    gBootConfig.memoryConfig.bufferSize0C = mode->unk2 << 10;
+    gBootConfig.memoryConfig.bufferSize04 = mode->unk4 << 10;
+    gBootConfig.memoryConfig.unk12 = mode->unk0;
+    if (gGameSettings.expansionPakPresent != 0) {
+        gBootConfig.memoryConfig.bufferSize08 += 0x20000;
+        gBootConfig.memoryConfig.bufferSize0C += 0x80000;
         do {
-            gBootConfig.unk2C.unk12 = 0x800;
-            gBootConfig.unk2C.unk10 = 0x800;
-            gBootConfig.unk2C.unk04 += 0x20000;
-            gBootConfig.unk1C.initFlags |= 0x40000;
+            gBootConfig.memoryConfig.unk12 = 0x800;
+            gBootConfig.memoryConfig.unk10 = 0x800;
+            gBootConfig.memoryConfig.bufferSize04 += 0x20000;
+            gBootConfig.soundConfig.initFlags |= 0x40000;
         } while (0);
     }
-    runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
+    runVideoFrameTick(&gBootConfig.videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
     gDataManifestSlot = loadDataBlockManifest("data");
     addOverlayGapToHeap(2);
     initNpcSlotList();
@@ -2986,7 +2986,7 @@ f32 computeCutsceneScreenScale(u32 frame) {
     if (frame >= 121 && frame < 770) {
         ret = 2.0f;
     }
-    if (!(D_main_bss_80130B50 & 1)) {
+    if (!(gGameSettingsFlags1 & 1)) {
         if (frame >= 780 && frame < 996) {
             gSceneViSetFlags |= 0x11;
             gSceneViClearFlags &= ~0x11;
@@ -3250,7 +3250,7 @@ struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 
     }
     rs_free(tex.pixel_offsets[0]);
     elem->texture_count = obj->asset->width / obj->tileW;
-    elem->unknown0A = obj->asset->height / obj->tileH;
+    elem->tileRows = obj->asset->height / obj->tileH;
     elem->width_scale = 1.0f;
     elem->height_scale = 1.0f;
     elem->rgba.r = 0xFF;
@@ -3294,7 +3294,7 @@ struct UnkCinematicFade *initCinematicSceneAssets(s16 arg0, s16 arg1) {
     elem->texture_id_pointer[0] = obj->ids[0] = id;
     rs_free(tex.pixel_offsets[0]);
     elem->texture_count = arg0 / obj->tileW;
-    elem->unknown0A = arg1 / obj->tileH;
+    elem->tileRows = arg1 / obj->tileH;
     elem->height_scale = 1.0f;
     elem->width_scale = 1.0f;
     for (i = 1; i < obj->count; i++) {
@@ -3713,7 +3713,7 @@ void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewpo
         insertLookupEntry(arg0, elem, 0);
         setLookupEntryActive(arg0, elem, 1);
     }
-    if (!(gBootConfig.unk2C.unk18 & 0x80)) {
+    if (!(gBootConfig.memoryConfig.unk18 & 0x80)) {
         requestViFlagsClear(8);
     }
 }
@@ -3743,7 +3743,7 @@ void cinematicDeactivator(struct some_ui_list_root *arg0, void *arg1) {
     if (D_cinematic_overlay_800B0934 != NULL) {
         removeLookupTableEntry(arg0, (struct ui_element_mk2 *)((struct UnkCinematicFade *)D_cinematic_overlay_800B0934)->unkC);
         D_cinematic_overlay_800B0934 = NULL;
-        if (!(gBootConfig.unk2C.unk18 & 0x80)) {
+        if (!(gBootConfig.memoryConfig.unk18 & 0x80)) {
             requestViFlagsSet(8);
         }
     }

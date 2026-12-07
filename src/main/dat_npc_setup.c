@@ -92,7 +92,7 @@ s32 load_dat_file_assets(void) {
     rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;
     for (i = 0; i < ((struct LdDatList *)gLevelDat.file)->count; i++) {
-        if (((struct LdDatList *)gLevelDat.file)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
+        if (((struct LdDatList *)gLevelDat.file)->items[i]->header.unk03 == 0 || gGameSettings.expansionPakPresent != 0) {
             lightColor = NULL;
             subtype = ((struct LdDatList *)gLevelDat.file)->items[i]->header.subtype;
             prefix = "";
@@ -115,7 +115,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x29:
                         prefix = "imp_stuff/";
-                        if (gGameSettings.unk23 != 0) {
+                        if (gGameSettings.expansionPakPresent != 0) {
                             name = "tie_d";
                         } else {
                             name = "tie_dl";
@@ -245,7 +245,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0xF:
                         prefix = "imp_stuff/";
-                        if (gGameSettings.unk23 != 0) {
+                        if (gGameSettings.expansionPakPresent != 0) {
                             name = "atat";
                         } else {
                             name = "atat_lo";
@@ -272,7 +272,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x47:
                         prefix = "reb_stuff/";
-                        if (gGameSettings.unk23 != 0) {
+                        if (gGameSettings.expansionPakPresent != 0) {
                             name = "atpt_i_hi";
                         } else {
                             name = "atpt_i";
@@ -395,7 +395,7 @@ s32 load_dat_file_assets(void) {
     }
     if (gTrooperAssetsLoaded != 0) {
         prefix = "imp_stuff/";
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%strp_anm_run", prefix);
             gGroundTroopAnimSlots[0] = loadAnimatedTextureFrames("st_run", buf);
             sprintf(buf, "%strp_anm_sht", prefix);
@@ -412,7 +412,7 @@ s32 load_dat_file_assets(void) {
     }
     if (gRebelPilotAssetsLoaded != 0) {
         prefix = "reb_stuff/";
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sr_pilot_anm", prefix);
             gGroundTroopAnimSlots[2] = loadAnimatedTextureFrames("rp_run", buf);
             setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[2], 12.0f, 0);
@@ -424,7 +424,7 @@ s32 load_dat_file_assets(void) {
     }
     if (gCivilianAssetsLoaded != 0) {
         prefix = "gnrc_stuff/";
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sciv_anm_run", prefix);
             gGroundTroopAnimSlots[4] = loadAnimatedTextureFrames("civ_run", buf);
             setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[4], 12.0f, 0);
@@ -436,7 +436,7 @@ s32 load_dat_file_assets(void) {
     }
     if (gBlackSoldierAssetsLoaded != 0) {
         prefix = "imp_stuff/";
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sblk_anm_run", prefix);
             gGroundTroopAnimSlots[6] = loadAnimatedTextureFrames("ibu_run", buf);
             setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[6], 12.0f, 0);
@@ -587,7 +587,7 @@ u16 spawnDatStructureNpcByType(u8 *item) {
 }
 
 s32 getDatItemSpawnMode(u8 *item, s32 difficulty) {
-    if (gGameSettings.unk23 == 0 && item[3] != 0) {
+    if (gGameSettings.expansionPakPresent == 0 && item[3] != 0) {
         return 0;
     }
     switch (*(u16 *)item) {

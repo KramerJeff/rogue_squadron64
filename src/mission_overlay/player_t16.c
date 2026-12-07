@@ -43,7 +43,7 @@ void playerT16Init(void *stateBuf, s32 player, s32 flags) {
     p->craftType = 7;
     initPlayerCraftMovementMode(p);
     hp = 80.0f;
-    if (D_main_bss_80130B58 & 0x40) {
+    if (gGameSettingsCheatCodeFlags & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;

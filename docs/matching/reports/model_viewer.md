@@ -2,19 +2,19 @@
 
 ## Port from build-check
 
-All 4 tier A functions matched (build-check commit b470215), `OBJECT MATCH`: `initModelViewer`,
-`selectPostCrawlCraft`, `updateModelViewerAudioSource`, `runModelViewerSoundDemo`.
-Still asm and not attempted: `loadModelViewerModels` (tier B, aliases), `buildModelViewerTextPage` and
-`runModelViewerLoop` (tier D). `tickMultiPartVoiceLine`, which the hand-off lists here, belongs to `menu_voice_lines.c`.
+All 4 tier A functions matched (build-check commit b470215), `OBJECT MATCH`: `initIntroCrawl`,
+`selectPostCrawlCraft`, `updateIntroCrawlAudio`, `startIntroCrawlAudio`.
+Still asm and not attempted: `loadIntroCrawlModels` (tier B, aliases), `buildIntroCrawlTextMesh` and
+`runIntroCrawl` (tier D). `tickMultiPartVoiceLine`, which the hand-off lists here, belongs to `menu_voice_lines.c`.
 
 Notes:
-- `runModelViewerSoundDemo` and `updateModelViewerAudioSource` share a `static inline` copy of
-  `setModelViewerObjectTransform` (the out-of-line one comes later in the file).
+- `startIntroCrawlAudio` and `updateIntroCrawlAudio` share a `static inline` copy of
+  `setIntroCrawlListenerMtx` (the out-of-line one comes later in the file).
 - `selectPostCrawlCraft`: the six strings that the `.data` tables also reference stay as `INCLUDE_RODATA` + `extern`;
-  the other strings are literals and the `switch` emits the jump table. It reads `D_main_bss_80130B41`
+  the other strings are literals and the `switch` emits the jump table. It reads `gGameSettingsVehicleId`
   (`gGameSettings.vehicleId`); writing it as the struct field gives the same code but a differently named relocation
   (score 2 in `check_func.py`). The old `#ifdef NONMATCHING_DATA` version is gone.
-- `runModelViewerSoundDemo` starts with `m = NULL` and reads through `m` after the loop. It would read a null
+- `startIntroCrawlAudio` starts with `m = NULL` and reads through `m` after the loop. It would read a null
   pointer only if `gPostIntroCrawlNumCraft[craft]` were 0. `v1`-`v3` are `f32[4]` with three elements used, and
   `v2` is passed twice to `sndAddListener`.
 - Local types added: `UnkModelViewerView`, `UnkModelViewerSndCfg`; `UnkModelViewerCraft` (stride 0x90) now has the
@@ -24,30 +24,30 @@ Notes:
 
 ## Legitimacy fixes
 
-`runModelViewerSoundDemo` is back to INCLUDE_ASM. The target sets `m = 0` in the delay slot of the `beqz` at 800CAEC4 and reads through it at 800CB23C when the craft count is 0 (the table holds 3,4,4,4, so valid input does not reach it). The draft returns instead; score 3, the added test. Six forms tried.
+`startIntroCrawlAudio` is back to INCLUDE_ASM. The target sets `m = 0` in the delay slot of the `beqz` at 800CAEC4 and reads through it at 800CB23C when the craft count is 0 (the table holds 3,4,4,4, so valid input does not reach it). The draft returns instead; score 3, the added test. Six forms tried.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
 
 ## Depth pass
 
-Worker dintro. Default compiler (gcc 2.8.1 -O2). `runModelViewerSoundDemo` left alone (original-game NULL read, see above).
+Worker dintro. Default compiler (gcc 2.8.1 -O2). `startIntroCrawlAudio` left alone (original-game NULL read, see above).
 
-### loadModelViewerModels (240) - MATCH
+### loadIntroCrawlModels (240) - MATCH
 
 - `u8 craft` parameter (an `s32` parameter with `(u8)` casts spilled it to the stack).
-- The logo colour call reads `D_menu_overlay_800D00B0[1].unk04` through a pointer assigned inside the `if (i == 1)`:
-  `logo = &D_menu_overlay_800D00B0[1];` (commented in the source). gcc hoists it as base + 0x30 into `s8`; writing
+- The logo colour call reads `gIntroCrawlModels[1].unk04` through a pointer assigned inside the `if (i == 1)`:
+  `logo = &gIntroCrawlModels[1];` (commented in the source). gcc hoists it as base + 0x30 into `s8`; writing
   the element directly gives `52(s2)` and 12 points.
 - The three `lw/sw` triplets per model are three `struct Struct3f` copies (pos, rot, scale) from the dat item.
 - Local types: `UnkModelViewerDatXform` (dat item: pos/rot/scale at 0x10/0x1C/0x28); `UnkModelViewerModel` widened
   (0x00 name, 0x04 mesh, 0x08 dat item, 0x0C pos, 0x18 rot, 0x24 scale); `UnkModelViewerCraft` now has `f32 unk04`
   (spawn delay), `f32 unk5C[3]` (rotation), `u32 unk74[3]` (route), `Struct3f unk80`, `void *unk8C` (model instance).
-  The struct and extern blocks moved above `runModelViewerLoop` so that function can use them.
+  The struct and extern blocks moved above `runIntroCrawl` so that function can use them.
 
-### buildModelViewerTextPage (443) - NEW DRAFT, score 44
+### buildIntroCrawlTextMesh (443) - NEW DRAFT, score 44
 
 What it does: lays out the intro-crawl text of `gIntroCrawlTextId[textIdx]` into one meshdef1 per line. Each glyph is
-a 0x38-byte face group + quad face in `D_menu_overlay_800D0110` and four vertices in a 0x1800-byte stack buffer; `*`
+a 0x38-byte face group + quad face in `gIntroCrawlGlyphFaces` and four vertices in a 0x1800-byte stack buffer; `*`
 centres a line, `{`/`}` switch scale, lines wider than 8.7 rewind to the last space (`goto retry`). Returns the total
 height. Second argument is a `struct meshdef0_inner` (0x4C, memset), its list is at 0x10.
 
@@ -67,7 +67,7 @@ Ruled out: `nverts`-only indexing (99-115, the inner loop is not strength-reduce
 pointer variables for the vertex buffer (89-93), chained uv assignments, declaration reorders.
 Permuter: one 900 s run, best was dead-code or uninitialised-variable tricks (not usable).
 
-### runModelViewerLoop (698) - NEW DRAFT, score 51
+### runIntroCrawl (698) - NEW DRAFT, score 51
 
 The frame loop of the post-crawl model viewer: scrolls the logo and text page (`state` 0-2), fades the text out (3),
 then flies the crafts in (4) until one is past 0.98 or the player skips. Draw-list pushes are a `VIEW_PUSH` macro
@@ -76,45 +76,45 @@ share the scroll tail through a `goto scroll` (gcc cross-jumped it in the target
 
 What moved the score (181 -> 51): declaring the spilled locals in stack-slot order (`showLogo, done, soundPlayed,
 state, counter, logoY, logoZ, fogNear, fogScale, speed, time, timer, textElem`; gcc gives spill slots in pseudo
-order), the assignment-in-condition form of the list push, `m = &D_menu_overlay_800D00B0[showLogo]` inside
+order), the assignment-in-condition form of the list push, `m = &gIntroCrawlModels[showLogo]` inside
 `if (showLogo == 1)` (cse knows `showLogo == 1`, giving `s5 + 48` like the target) with the matrix read as
-`D_menu_overlay_800D00B0[1].unk04`, a separate matrix variable for the logo, the clamp written as if/else into the
+`gIntroCrawlModels[1].unk04`, a separate matrix variable for the logo, the clamp written as if/else into the
 `scale` variable, `time = timer = 0` after `insertLookupEntry`, and `fade = 0` after them (from the permuter).
 
 Still differs: `m`/logo matrix get `s0`/`s1` swapped; the clamp keeps `t` in `f0` where the target keeps it in `f20`;
 the skip flag is computed straight into `s0` (target: `v1`, copied to `s0` in the delay slot of
-`accumulateShipThrottleCharge`; ternary, inline helper, s32 temp all tried); prologue constant loads (`li t0,1`)
+`stepScreenFade`; ternary, inline helper, s32 temp all tried); prologue constant loads (`li t0,1`)
 scheduled earlier; one relocation the file cannot fix (below).
 Permuter: one 900 s run (from the score-55 version). Apart from the `fade = 0` move, its best candidates keep 0.2f in
 a variable assigned on only one path plus a `volatile` pad, which is not usable.
 
 ### Outside this file
 
-- `reloc_addrs.txt`: `addiu $a0, $s6, 0x370` at rom 0x131498 (800CA2F8, `runModelViewerLoop`) is an unpaired
-  `%lo(D_menu_overlay_800D0370)` (the `%hi` is at 0x130E3C). Proposed line:
-  `rom:0x131498 reloc:MIPS_LO16 symbol:D_menu_overlay_800D0370`. Until then C emits a relocation the target lacks.
-- `include/menu_overlay/model_viewer.h`: `runModelViewerLoop` passes `craft` to `runMusyXTaskWrapper`
+- `reloc_addrs.txt`: `addiu $a0, $s6, 0x370` at rom 0x131498 (800CA2F8, `runIntroCrawl`) is an unpaired
+  `%lo(gIntroCrawlCameraSetup)` (the `%hi` is at 0x130E3C). Proposed line:
+  `rom:0x131498 reloc:MIPS_LO16 symbol:gIntroCrawlCameraSetup`. Until then C emits a relocation the target lacks.
+- `include/menu_overlay/model_viewer.h`: `runIntroCrawl` passes `craft` to `runMusyXTaskWrapper`
   (a0 set in the jal delay slot), so its definition here is now `void runMusyXTaskWrapper(u8 craft)` (the
   argument is unused; still MATCH). The header still says `(void)`; nothing includes it.
-- `src/menu_overlay/menu_init_and_unlocks.c` declares `runModelViewerLoop(s32, u8)`; both parameters are stored with `sb`, so it is
+- `src/menu_overlay/menu_init_and_unlocks.c` declares `runIntroCrawl(s32, u8)`; both parameters are stored with `sb`, so it is
   `(u8 ctrl, u8 craft)`.
 - Wrong shared prototypes worked around with local declarations (only the draft uses them): `format_text_elements.h`
-  `decrementTextTextureRefcount(void)` (takes the text element), `buildScaledFormatTextElement(s32 ...)` (first
-  argument is a string), `getStructField0xC` (returns the `ui_element_mk2 *` that `insertLookupEntry` takes),
-  `accumulateShipThrottleCharge`/`isPlayerShipActive` return `u8` (the caller masks with `andi 0xFF`).
+  `releaseTextureContextIndex(void)` (takes the text element), `loadBackdropTextureContext(s32 ...)` (first
+  argument is a string), `getTextureContextUiElement` (returns the `ui_element_mk2 *` that `insertLookupEntry` takes),
+  `stepScreenFade`/`isScreenFadeActive` return `u8` (the caller masks with `andi 0xFF`).
 - Missing prototypes declared locally: `placeOnSplineWithOrientation`, `setupCameraMatrices`,
   `updateCraftEnvMapAndEngineFlicker`, `strlen` (unsigned compare, so `u32`), `instantiateHobObjectByName`,
   `allocAndSetupModelInstance`.
 
 ## Original-bug reproduction (2026-12-01)
 
-`runModelViewerSoundDemo`: **MATCH**. The added `if (m == NULL) return;` is gone: with a craft count of zero the original reads the matrix through NULL (the counts are all non-zero).
+`startIntroCrawlAudio`: **MATCH**. The added `if (m == NULL) return;` is gone: with a craft count of zero the original reads the matrix through NULL (the counts are all non-zero).
 
 ## Depth pass 2 (2026-12-03)
 
 Default compiler (gcc 2.8.1 -O2). Both drafts improved; the file is still `OBJECT MATCH` with both as `INCLUDE_ASM`.
 
-### buildModelViewerTextPage (443) - draft, score 44 -> 7
+### buildIntroCrawlTextMesh (443) - draft, score 44 -> 7
 
 What moved the score:
 - The stack buffer is one local struct `struct { u8 spaces[16]; f32 verts[0x200][3]; } work;`.
@@ -124,7 +124,7 @@ What moved the score:
 - The vertex base is assigned twice: `v = (f32(*)[3])(vbytes + (s32)&work); v = (f32(*)[3])((u8 *)v + 16);`.
   A single assignment gets sched1's register-birth boost and lands both instructions together; two assignments
   give the target's late `+16` (21 -> 9).
-- Integer address arithmetic (owner-approved, commented): the glyph group is `face * 0x38 + (u32)D_menu_overlay_800D0110`
+- Integer address arithmetic (owner-approved, commented): the glyph group is `face * 0x38 + (u32)gIntroCrawlGlyphFaces`
   (index first in the `addu`) and the last-vertex x is read as
   `((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0]`. Written `0x38` rather than `sizeof`: the permuter's
   pycparser rejects `face * sizeof(struct X)`.
@@ -138,17 +138,17 @@ Permuter (900 s from the score-7 source): best 2, with `nv2 = nverts;` at the lo
 `if (nv2 != 0)`. That gives `move s0,s1` / `beqz s0` where the target has `move s0,zero` / `beqz s1`, so it is not the
 original's shape; not used.
 
-### runModelViewerLoop (698) - draft, score 50 -> 7
+### runIntroCrawl (698) - draft, score 50 -> 7
 
 What moved the score:
 - Skip test: `res` (a new `u8`) is computed under `if (skip)` from the unlock result, then `skip = res;` before the
-  `accumulateShipThrottleCharge` test. Reusing `skip` for the unlock result keeps the copy through cse1, so the
+  `stepScreenFade` test. Reusing `skip` for the unlock result keeps the copy through cse1, so the
   value is built in `v1` and copied to `s0` in the call's delay slot, as in the target.
 - Clamp written as the `static inline f32 clampUnitF(f32 x)` helper that assigns the bound back into `x`, called as
   `t = gPostIntroCrawlCraft[i].unk04; t = clampUnitF(t);` (23 -> 13; also fixed the `m`/logo matrix s0/s1 swap).
   A return-form helper gets the branch shape but coalesces the result with `t` in `f20` and grows the frame (89).
 - The logo scale is the literal `* 0.2f` at each of the three uses, not a `scale` variable (13 -> 11).
-- Init order: `logoZ = 10.6f; textElem = buildScaledFormatTextElement(...); showLogo = 1; counter = 0;
+- Init order: `logoZ = 10.6f; textElem = loadBackdropTextureContext(...); showLogo = 1; counter = 0;
   soundPlayed = 0; state = 0;` fixes the order of the prologue constant loads (11 -> 7).
 
 Still differs: the clamp. The target keeps the result in `f0` with plain `bc1t`, `mov.s f0,f6` in the delay slot
@@ -161,10 +161,10 @@ is all the clamp.
 
 ## Depth pass 3 (wave 16, 2026-12-03)
 
-No fork lead (the build-check fork has both as `INCLUDE_ASM`; its `runMenuModelViewerScreen` is a different function
+No fork lead (the build-check fork has both as `INCLUDE_ASM`; its `runLegalScreen` is a different function
 in menu_screens). Both drafts unchanged at score 7; the source file is back to its state before the pass (`OBJECT MATCH`).
 
-### buildModelViewerTextPage - score 7, unchanged
+### buildIntroCrawlTextMesh - score 7, unchanged
 
 What the extra `move s0,zero` must be: it is filled into the `c == '\n'` `beq` delay slot from *before* the branch
 (reorg's `fill_simple_delay_slots`; the target thread starts with `beqz s1` and the fall-through thread with a jump,
@@ -178,7 +178,7 @@ as live, set to 0 in the char loop's top block.
   `move s0,zero`, and the retry code then reads `s0` instead of `s8`. So the target's value is a zero-valued pseudo
   that is live from the char-loop top into the line-finish code; no natural C for it found. Not kept.
 
-### runModelViewerLoop - score 7, unchanged
+### runIntroCrawl - score 7, unchanged
 
 Diagnosis of the clamp from RTL dumps (`-dj -ds -dL -dl`):
 - The target is the plain if/else layout *without* jump.c's "if (c) x = a; else x = b; -> x = b; if (c) x = a"
@@ -206,7 +206,7 @@ Diagnosis of the clamp from RTL dumps (`-dj -ds -dL -dl`):
 Default compiler (gcc 2.8.1 -O2). Both drafts matched; the file is `OBJECT MATCH` with no function left in assembly.
 Each match uses one owner-approved trick, commented in the source.
 
-### buildModelViewerTextPage (425) - MATCH (score 7 -> 0)
+### buildIntroCrawlTextMesh (425) - MATCH (score 7 -> 0)
 
 The missing `move s0,zero` is a zero-valued pseudo set in the character loop's top block and kept live by a read in
 the line-finish code that disappears only after register allocation. A dead clamp does that: flow deletes the clamp's
@@ -222,7 +222,7 @@ inside the `nverts` block, gives 30. With `i` itself, a clamp before `if (center
 plain `i = 0;` at the start of the line-finish code (no clamp) is not deleted: cse then drops the centring loop's own
 `i = 0`, `i` lives across the calls and the frame grows by 8 (179).
 
-### runModelViewerLoop (658) - MATCH (score 7 -> 0)
+### runIntroCrawl (658) - MATCH (score 7 -> 0)
 
 The clamp is the plain if/else-if/else into `r`, followed by `t = r;`, with a dead store `t = 1.0f;` next to `r = 1.0f;`
 in the middle arm. jump.c turns `if (c) x = a; else x = b;` into `x = b; if (c) x = a;` only when the arm is a single

@@ -213,7 +213,7 @@ void loadFont(u32 uiList, u16 fontId, u16 slotCount, u16 maxGlyphs) {
     for (i = 0; i < slotCount; i++) {
         elem = font->slots[i];
         rs_memset((u8 *)elem, 0, sizeof(struct ui_element));
-        elem->unknown0A = 1;
+        elem->tileRows = 1;
         elem->texture_count = 1;
         elem->width_scale = 1.0f;
         elem->height_scale = 1.0f;
@@ -651,7 +651,7 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
     tw->cursor->rgba.a = 0;
     tw->elem.flags = 0x12;
     tw->elem.texture_count = 1;
-    tw->elem.unknown0A = 1;
+    tw->elem.tileRows = 1;
     tw->elem.width_scale = 1.0f;
     tw->elem.height_scale = 1.0f;
     if (font->makeTexturesS == 0) {
@@ -859,7 +859,7 @@ struct ui_element_mk2 *createBlankGlyphElement(s16 width, s16 height) {
     rs_memset(tex.pixel_offsets[0], 0xFFU, width * height);
     elem->unk30 = registerHmtTextureInTable(&mat, &tex, 0U);
     rs_free(tex.pixel_offsets[0]);
-    elem->texture_count = elem->unknown0A = 1;
+    elem->texture_count = elem->tileRows = 1;
     elem->flags = 3;
     elem->prev = elem->next = NULL;
     elem->xy_offset_pointer = NULL;

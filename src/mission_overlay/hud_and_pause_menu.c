@@ -473,7 +473,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload)
         hud->colors[7].b = 0;
         hud->elems[7].flags |= 0x2400003;
         initHudElement(hud, 8, &hud->texIds[4], NULL, 106, -73, 1.0f, 0);
-        if (D_main_bss_80130B50 & 1) {
+        if (gGameSettingsFlags1 & 1) {
             hud->elems[8].xpos = 177.0f;
         }
         hud->texIds[4] = loadAndRelocateAsset("ov/ov_player_id", NULL, 0);
@@ -549,7 +549,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload)
         hud->medal = instantiateHobObjectByName((u8 *)"r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
         setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
-        if (D_main_bss_80130B50 & 1) {
+        if (gGameSettingsFlags1 & 1) {
             setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
         }
         hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
@@ -623,7 +623,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload)
         // the assignment inside the test gives the target's reload plus andi
         if ((hud->elems[4].count = (i < 10) ? 1 : 2) == 1) {
             hud->elems[4].xpos = getBootConfigField12() * -127.0f / 320.0f;
-        } else if (D_main_bss_80130B50 & 1) {
+        } else if (gGameSettingsFlags1 & 1) {
             hud->elems[4].xpos = getBootConfigField12() * -129.0f / 320.0f;
         } else {
             hud->elems[4].xpos = getBootConfigField12() * -131.0f / 320.0f;
@@ -644,7 +644,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload)
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (gPrimaryViewCamera->viewMode == 3 && (D_main_bss_80130B4C & 0x10) && hasCockpitRadarPanel(hud->radar)) {
+            if (gPrimaryViewCamera->viewMode == 3 && (gGameSettingsFlags0 & 0x10) && hasCockpitRadarPanel(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -922,9 +922,9 @@ struct PauseScreenHud {
 
 extern u8 D_mission_overlay_8010C9F1;
 extern u8 missionObjectiveSpeechIds[];
-extern u8 D_main_bss_80130B60;  // gGameSettings.musicVolume
-extern u8 D_main_bss_80130B61;  // gGameSettings.soundFxVolume
-extern u8 D_main_bss_80130B62;  // gGameSettings.speechVolume
+extern u8 gGameSettingsMusicVolume;  // gGameSettings.musicVolume
+extern u8 gGameSettingsSoundFxVolume;  // gGameSettings.soundFxVolume
+extern u8 gGameSettingsSpeechVolume;  // gGameSettings.speechVolume
 extern u8 D_main_bss_80130B14;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
@@ -1018,7 +1018,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             s->savedPressOnlyMasks[i] = gPressOnlyButtonMask[i];
             gPressOnlyButtonMask[i] = 0;
         }
-        if (!(D_main_bss_80130B50 & 1)) {
+        if (!(gGameSettingsFlags1 & 1)) {
             gSceneViSetFlags = (gSceneViSetFlags & ~0x11) | 4;
             gSceneViClearFlags = (gSceneViClearFlags | 0x11) & ~4;
         } else {
@@ -1047,7 +1047,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             for (i = 0; i < 4; i++) {
                 gPressOnlyButtonMask[i] = s->savedPressOnlyMasks[i];
             }
-            if (!(D_main_bss_80130B50 & 1)) {
+            if (!(gGameSettingsFlags1 & 1)) {
                 gSceneViSetFlags &= ~0x15;
                 gSceneViClearFlags |= 0x15;
             } else {
@@ -1092,7 +1092,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             }
         }
     }
-    if (!(D_main_bss_80130B50 & 8) && s->current_menu == 0 && getSpeechPlaybackElapsedTime(NULL) < 0) {
+    if (!(gGameSettingsFlags1 & 8) && s->current_menu == 0 && getSpeechPlaybackElapsedTime(NULL) < 0) {
         f32 f = s->objective_highlight_countdown - dt;
         s->objective_highlight_countdown = f;
         if (f <= 0.0f) {
@@ -1197,11 +1197,11 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
         u8 v;
 
         if (cur->arg == 0) {
-            v = D_main_bss_80130B60;
+            v = gGameSettingsMusicVolume;
         } else if (cur->arg == 1) {
-            v = D_main_bss_80130B61;
+            v = gGameSettingsSoundFxVolume;
         } else {
-            v = D_main_bss_80130B62;
+            v = gGameSettingsSpeechVolume;
         }
         vol = v;
         if ((u8)evalPauseMenuInputMode(s->player, 2)) {
@@ -1277,8 +1277,8 @@ struct PauseLight {
 
 extern struct PauseLight gPauseMedalLights;
 extern u16 gSubtitleFontId;
-extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
-extern u8 D_main_bss_80130B16; // gMissionState.hiddenObjectiveFlags
+extern u8 gMissionStateCompletedObjectiveFlags; // gMissionState.completedObjectiveFlags
+extern u8 gMissionStateHiddenObjectiveFlags; // gMissionState.hiddenObjectiveFlags
 // Defined in main/font_and_player_anim.c; no header declares it yet.
 void layoutFontText(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
 int sprintf(char *, const char *, ...);
@@ -1307,7 +1307,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
     if (D_main_bss_80138838 != 0) {
         return;
     }
-    if (D_main_bss_80130B62 == 0) {
+    if (gGameSettingsSpeechVolume == 0) {
         pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFE) | 0x4000;
     } else {
         pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFF) | 0x4001;
@@ -1393,7 +1393,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         fl = menu->flags;
         if (fl & 0x10) {
             if (missionObjectiveTextIds[gCurrentLevel][menu->action] == 0 ||
-                ((D_main_bss_80130B16 >> menu->action) & 1)) {
+                ((gMissionStateHiddenObjectiveFlags >> menu->action) & 1)) {
                 n--;
                 continue;
             }
@@ -1430,7 +1430,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
             buf[k++] = '\n';
             buf[k] = 'A';
             buf[k + 1] = '\0';
-            if ((D_main_bss_80130B15 >> menu->action) & 1) {
+            if ((gMissionStateCompletedObjectiveFlags >> menu->action) & 1) {
                 buf[0] = '$';
                 elem->rgba.r = 0x46;
                 elem->rgba.g = 0xE1;

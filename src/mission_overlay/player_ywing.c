@@ -54,7 +54,7 @@ void playerYwingInit(YwingState *state, s32 playerIndex, s32 flags) {
     p->craftType = 1;
     initPlayerCraftMovementMode(p);
     hp = 350.0f;
-    if (D_main_bss_80130B58 & 0x40) {
+    if (gGameSettingsCheatCodeFlags & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;

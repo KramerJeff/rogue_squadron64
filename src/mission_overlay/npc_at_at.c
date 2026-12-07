@@ -621,7 +621,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         spawnExplosionSprite(&center, actor->radius * 4.0f);
         spawnTerrainPointLight(actor);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             debrisCount = 80;
         spawn:
             spawnOrientedNpc(0x8002, &center, NULL, NULL, size * 2.2f, size * 3.5f, 1.0f, 1.0f);

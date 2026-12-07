@@ -48,7 +48,7 @@ typedef struct {
 extern Emitter3DDesc attachedSoundEmitterDescs[];
 extern u16 gNpcCategoryHeadSoundEmitters;
 /* AUDIT: kept, the scalar s32 in main/bss_80130B10.h gives the load a different schedule: the header's type gives DIFF 9 in attached3DSoundEmitterNpcHandler */
-extern s32 D_main_bss_80130B58[];
+extern s32 gGameSettingsCheatCodeFlags[];
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -78,7 +78,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, vo
             return 1;
         }
         ctx->ownerRef = createNpcReference(npc->slot, ctx->ownerSlot);
-        if (!(D_main_bss_80130B58[0] & 2) || ctx->descIdx != 3 || ctx->ownerSlot != (u16)getPlayerNpcSlot(0)) {
+        if (!(gGameSettingsCheatCodeFlags[0] & 2) || ctx->descIdx != 3 || ctx->ownerSlot != (u16)getPlayerNpcSlot(0)) {
             fxId = desc->fxId;
         } else {
             fxId = 0x78;

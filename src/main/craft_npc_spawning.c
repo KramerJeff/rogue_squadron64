@@ -901,7 +901,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                         debrisCount = (s16)((s16)rand() % 3) + 4;
                         debrisCount *= power;
                         if ((gCurrentLevel == 3 || gCurrentLevel == 6 || gCurrentLevel == 9 || gCurrentLevel == 13) &&
-                            gGameSettings.unk23 == 0 && debrisCount > 12) {
+                            gGameSettings.expansionPakPresent == 0 && debrisCount > 12) {
                             debrisCount = 12;
                         }
                         for (i = 0; i < debrisCount; i++) {
@@ -930,7 +930,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
                     pos.v[1] = sampleTerrainHeightAtWorldXz(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
-                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
+                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (gGameSettingsFlags1 & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
                                                 clampedPower * 0.8f, k);
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                     unregisterAndFreeNpcSlot(ctx->slot3C, self);

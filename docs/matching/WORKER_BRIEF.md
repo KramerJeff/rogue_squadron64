@@ -277,7 +277,7 @@ function, use it as a map only:
   constant is set comes from one (`hud_and_pause_menu`: score 37 without it).
 - Dead counters (`x = 0; x++;`, never read) and unused block-scoped computations (`{ f32 x = G; if (x < m) x = m; }`)
   in a fork port can shape loop and block layout before gcc deletes them. Test removing them before cleaning them
-  out; when they are needed, keep them with a comment (dead-store class). `runScriptedCraftCinematicEvent`
+  out; when they are needed, keep them with a comment (dead-store class). `updateBridgeHologram`
   (menu_overlay/craft_select_menus) is 2 with its block and 9 without.
 - When a fork lead exists for a draft stuck on a schedule, port the fork's whole control shape (separate
   temporaries, explicit dead cases, chained gotos) before reading dumps: it removed an identical-arms trick and a
@@ -372,7 +372,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   List the exact `reloc_addrs.txt` lines in your report, in the shape
   `rom:0x655D4 reloc:MIPS_HI16 symbol:strGnrcStuff`, and leave a draft. The orchestrator adds them, re-splits and
   enables the draft (`dat_npc_setup`: 39 lines, `cutscene_player`: 17 lines, then exact matches; `menu_screens`
-  `menuSubtype02Handler` needed 9 `MIPS_LO16` lines). The `rom:` value is the ROM offset printed first in each asm
+  `runConcertHallScreen` needed 9 `MIPS_LO16` lines). The `rom:` value is the ROM offset printed first in each asm
   line comment `/* ROM VRAM INSN */`; if a site is a bare offset with no `%lo`, the HI may need a line too.
 - **A target that names `sym+0x14` as its own label** (`D_main_bss_801375EC` instead of `gLevelDat +
   0x14`): a symbol size in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead
@@ -469,7 +469,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   rule: `reports/npc_at_at.md`.
 - **Spill slots follow the order pseudos are created**: declare locals in the order of the target's slots. When two
   spill slots are swapped, declare the variables in the other order (`explosion_effects`: `idx` before `alive`).
-  Spill-slot offsets follow declaration order; QImode pseudos used wider take 8-byte slots (`menuControllerInput`).
+  Spill-slot offsets follow declaration order; QImode pseudos used wider take 8-byte slots (`runMainMenu`).
 - **A hole in the frame before a local** can be an oversized local array (`f32 pts[3][3]` with two points used, in
   `hud_targeting`); comment it. A hole between an inline's slot and the address-taken scalars (which go last) is
   filled by a braced block holding an unused array after the inline call; a function-level array lands before the
@@ -533,11 +533,11 @@ Priorities:
   (`jfif_handling`: 122 -> 88; the final match replaced this swap, see the next point).
 - **A loop.c-hoisted invariant that ties a user variable loses the tie**, because loop.c's pseudo has the higher
   number. Write it through a named function-level local declared before the rival, and assign it inside the loop so
-  loop.c still hoists it: the local gets the lower pseudo number (`rowoff` in `buildDebrisMeshFromCells`,
+  loop.c still hoists it: the local gets the lower pseudo number (`rowoff` in `jfifReadTile`,
   jfif_handling: 3 -> 0).
 - An insn placed inside a local's live range can lengthen it so local-alloc priorities tie the target's way:
   `cr = v0 * 10 + v1 * 3; { u8 v2 = cbp[p]; cr += v2 * 3; }` (read the third sample in its own block after summing
-  the first two) took `buildDebrisMeshFromCells` from 25 to 3 where about 60 other forms of the sum did not move.
+  the first two) took `jfifReadTile` from 25 to 3 where about 60 other forms of the sum did not move.
 - **A store in each arm of a nested if is free weight.** When a loop index has to outrank another pseudo (its
   `i * size` offset, say), write a best-candidate update as nested ifs with one `best = i` per arm:
   `if (best != -1) { if (a[i] != a[best]) { if (a[i] < a[best]) best = i; } else if (b[i] < b[best]) best = i; } else best = i;`.
@@ -552,7 +552,7 @@ Priorities:
   `case 0x32: if (flag) subtype = 0xFFFF; break;` next to `default` (`dat_file_loading`). Find it with `-dg`/`-dl`
   dumps.
 - **`do { } while (0)` around a block** raises its references by one loop-depth weight before global allocation.
-  Use it when two long-lived pseudos have each other's saved registers (`menu_screens` `menuSubtype02Handler`), or
+  Use it when two long-lived pseudos have each other's saved registers (`menu_screens` `runConcertHallScreen`), or
   around a small if/else to decide which pseudo is spilled. A body inside the loop doubles its refs and can swap
   registers, including local-alloc's FP choices.
 - Two saved-register pseudos swapped by a near-tie (1704 vs 1696): spell one use through another variable that holds
@@ -563,7 +563,7 @@ Priorities:
 - A `void *` parameter copied into a typed local is a pseudo with an ordinary live length; the typed parameter itself
   has about twice the live length in `.lreg` and half the priority, which can decide a t4/t5 swap. Re-test the typed
   parameter once the other differences are fixed (`transformMeshVerticesForNpc`, main/shield_ripple_npcs: 77 -> 0).
-  Likewise a `u8` parameter instead of `s32` halves its live length in the priority (`menuControllerInput`).
+  Likewise a `u8` parameter instead of `s32` halves its live length in the priority (`runMainMenu`).
 - When two values tie for global-alloc priority, declaration order picks which one is spilled.
 
 One C variable or several:
@@ -600,7 +600,7 @@ One C variable or several:
   back into a `u8` field.
 - A flag computed in v1 and copied to an s register in a later call's delay slot: `skip = f(); res = 0; if (skip)
   res = ...; skip = res;`. Prologue `li` order follows the order of plain constant inits after the first call
-  (`runModelViewerLoop`, menu_overlay/model_viewer).
+  (`runIntroCrawl`, menu_overlay/model_viewer).
 - `d = c ? a : 0;` and `d = 0; if (c) d = a;` give local-alloc different v0/v1 choices; try both when two
   temporaries are swapped.
 - `j` + `move v0,sN` at the end, where an early `return x;` would load v0 directly: use if/else and one shared
@@ -616,13 +616,13 @@ Reload and spill registers:
   order across blocks; gcc 2.7.2 picks them round-robin. A wrong register from some point on means a reload is
   missing or extra before it. A `goto` into a shared tail where the original had its own copy is invisible in the
   output (jump2 merges the copies after reload) except through this rotation. Count reloads with `-dp` dumps
-  (`menuControllerInput`, menu_overlay/menu_screens: 127 -> 0 by hand). From the target's alternation of two spill
+  (`runMainMenu`, menu_overlay/menu_screens: 127 -> 0 by hand). From the target's alternation of two spill
   registers, work out its pre-sched2 order, then read `.sched` for why sched1 differs.
 - Duplicated tails (`if (x) {...} break;` in each case) that jump2 merges after reload still advance the rotation, so
   they can fix a t1/t2 swap that a shared `goto` tail causes (`loadTextureTile`, main/texture_loader).
 - A constant address held in the wrong t-register (breaking the rotation): read it through a local pointer assigned
   just before its use (`yellow = (struct rgba *)sym; g->color = *yellow;`); reload rematerializes the `lui` where the
-  target has it (`buildModelViewerTextPage`, menu_overlay/model_viewer: 44 -> 7, with the next point).
+  target has it (`buildIntroCrawlTextMesh`, menu_overlay/model_viewer: 44 -> 7, with the next point).
 - Reload's spill stores are a dependence barrier for every later load in sched2.
 - Target stores a spilled value and reloads it at once for a compare (`swc1 f0,X(sp); lwc1 f6,X(sp); c.eq.s f6`)
   where yours compares the register: at reload time the store and the use were in different blocks (reload
@@ -638,7 +638,7 @@ Reload and spill registers:
 - A target `move sN,zero` that is dead at the hard-register level comes from a zero pseudo kept live by a dead clamp
   (`i = 0;` then later `if (i > n) i = n;` on a variable reset before its next read): flow deletes the clamp's set but
   keeps its branch until jump2. Put the clamp after a call if the zero must land in a saved register
-  (`buildModelViewerTextPage`, model_viewer, wave 17; mark both `TODO(revisit)`).
+  (`buildIntroCrawlTextMesh`, model_viewer, wave 17; mark both `TODO(revisit)`).
 - A `li t5,24; move v0,t5; sw; ori; sw` sequence is reload_cse rewriting a `flags |= 0x80` load, not a fold.
 - When gcc 2.8.1's flow deletes a store because the same address is written again later, a store to another field
   in between keeps it (`loadSkyHorizonHob`, sky_and_walker_effects: a store-order sweep took the draft from 101 to 1).
@@ -685,12 +685,12 @@ Register births:
   branch restores it.
 - An accumulator written `x = a*10; x += ...` makes the first set a register birth, which changes the pre-schedule
   order and so local-alloc. Writing the first set as the full expression (`((v << 2) + v) << 1`) makes it
-  non-birthing (`buildDebrisMeshFromCells`, menu_overlay/jfif_handling: 88 -> 25 with no other change).
+  non-birthing (`jfifReadTile`, menu_overlay/jfif_handling: 88 -> 25 with no other change).
 - When two register births tie in sched1, the one later in the source goes later. To move a global's `lui` after
   another birth, take the global's address in a pointer local at the top of the function and read through it later:
   plain C with no dead code (`spawnRandomBurstNpc`, main/npc_spawn_groups, wave 17).
 - Two address insns that sched1 keeps together (birth boost): assign the base in two statements,
-  `v = base + x; v = (T)((u8 *)v + 16);` (`buildModelViewerTextPage`).
+  `v = base + x; v = (T)((u8 *)v + 16);` (`buildIntroCrawlTextMesh`).
 - In gcc 2.8.1 sched1, stores of equal priority keep source order and a mul into a set-once pseudo is placed as late
   as its latency allows. A target that keeps a stored value live past a later `mul.s` of it (a fresh FPR for the
   product) has the store statement late in the source, not early (cutscene_player, wave 17). Loads, negs, muls and
@@ -720,7 +720,7 @@ Specific placements:
 - **A call argument set too late**: passing an equivalent expression (`mesh->mtx` instead of `m`) can move its `move`
   into the branch delay slot (`hud_and_pause_menu`, found by the permuter).
 - A store to a spilled variable that lands too early belongs after the next call (sched1 moves it back)
-  (`menuControllerInput`).
+  (`runMainMenu`).
 - A store followed by an independent load that the target keeps in source order (sched1 would hoist the load into a
   latency gap): one scratch variable, `t = G; p->a = t; t = p->b;`. The second set is anti-dependent on the store, and
   local-alloc gives both the same register, as in the target (display_list_builder).
@@ -843,7 +843,7 @@ jump.c and if/else:
   constant (`const_double` too). Reading `b` from memory blocks only the first jump pass; the pass after cse still
   converts it. **The fix: a dead store as a second set in the arm** (`r = 1.0f; t = 1.0f;` with `t = r;` after the
   if/else). With two sets jump.c leaves the if/else alone, and flow deletes the dead store afterwards
-  (`runModelViewerLoop`, model_viewer, wave 17, after about 40 clamp forms failed).
+  (`runIntroCrawl`, model_viewer, wave 17, after about 40 clamp forms failed).
 - Target `move sN,vX` then `ori sN,vX,2`, yours an in-place `ori sN,sN,2`: jump.c turns `if (c) m = lo|2; else m =
   lo;` into `m = lo; if (c) m = lo|2;` and CSE makes `m` canonical when it outlives `lo`. Give `lo` a reference after
   `m`'s last use (`renderLitMeshFaceGroup`, main/display_list_builder).
@@ -1021,7 +1021,7 @@ Loop shapes:
 - **Halfword stores differ only by `li 0xffXX` versus `li -N`**: the field's signedness is wrong. Make the field
   `s16` and cast the reads the target does with `lhu` back to `(u16)`, rather than casting at the stores
   (`menu_screens`).
-- A `(u8)` cast on an `s8` global is still `lb`; `*(u8 *)&g` is `lbu` (`menuControllerInput`).
+- A `(u8)` cast on an `s8` global is still `lb`; `*(u8 *)&g` is `lbu` (`runMainMenu`).
 - **A constant like -56 or -1 that has to be loaded as a sign-extended byte:** pass it to a small inline whose
   parameter is `s8` (`setUiElementAlpha`, `menu_screens.c`), rather than relying on an unset or aliased variable.
 - **A `u8` switch on a state** that the target tests with `slti v,v,2` / `bnez` needs an explicit `case 0: break;`.
@@ -1030,7 +1030,7 @@ Loop shapes:
 - `x + (y != 0)` gets folded into a branch; putting the comparison in its own statement keeps the `sltu`. Likewise
   `px | (px != k)` is folded into a branch; a separate int flag variable keeps the `sltu` (`texture_loader`).
 - **`lhu` + `andi 0xffff` straight after a store** is `if ((s->f = x) == k)` (`hud_and_pause_menu`).
-  `if ((*p = g) != 0)` keeps one load of g (`menuControllerInput`).
+  `if ((*p = g) != 0)` keeps one load of g (`runMainMenu`).
 - `a = b = c ? x : 0;` stores into `b` in each arm, then reloads `b` and stores it to both (main/video_scheduler).
 - The target loads a compare's second operand first, and a local does not change it: compare the fields directly
   with that field first (`if (t->scale[1] > t->scale[0])`), and give the fall-through its own `else big = ...;`
@@ -1068,7 +1068,7 @@ Retyping:
   local such as `f32 half = 0.5f;`, or a `do {} while (0)` block. When a target loads a run of float constants up
   front into saved FPRs and stores them later in another order, the original used named locals: `x = K;`
   assignments, then the stores (`playerAwingInit`, mission_overlay/player_awing). For a constant, try the literal at
-  each use against a named local (`runModelViewerLoop`: 50 -> 7).
+  each use against a named local (`runIntroCrawl`: 50 -> 7).
 - **A constant shared by several products** in one branch: a literal at each use (CSE'd into one load) schedules after
   the first operand load, while a named local (`k = 0.35f`) loads first. That can decide whether two arms cross-jump
   as in the target (`hud_targeting`).
@@ -1076,8 +1076,8 @@ Retyping:
 - **A clamp with a temporary and `mov.s` pairs** is a nested ternary: `s = (s < lo) ? lo : (s > hi) ? hi : s;`. An
   integer clamp with a temporary (`li v1,31` in the delay slot, then moves) is `n = (n > 0x1F) ? 0x1F : n;`; the
   `(n < 0x20) ? n : 0x1F` form gives `beqzl` with no temporary. `t = (x < c) ? c : x` gives `lwc1 f0; mov.s fs0,f0`
-  where the if-form loads straight into fs0 (`menuControllerInput`). For a float clamp, try the write-back inline, the
-  early-return and the ternary (`runModelViewerLoop`).
+  where the if-form loads straight into fs0 (`runMainMenu`). For a float clamp, try the write-back inline, the
+  early-return and the ternary (`runIntroCrawl`).
 - Target has `sw zero` where yours stores 0.0f through a hoisted register: inside an inline helper, write
   `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/npc_train_car).
 - An unsigned float-to-int conversion copied into a saved register (`mfc1`/`or`, then `move sN` in both arms): a

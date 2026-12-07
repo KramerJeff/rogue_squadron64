@@ -58,7 +58,7 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 
 `NabooCamSlot`, `NabooVec`, `NabooState`, `gSceneViewSlots` (u16 at `unk4->unk4`), `gNabooStarfighterCockpitBlasterOffsets`,
 `gNabooStarfighterShotScale`, `gControllerBindings`, `gButtonHoldTime`, `gNabooStarfighterCraftAnimList`,
-`D_main_bss_80130B58`, and local prototypes for `accumulateVectorInObjectFrame`, `updateSecondaryWeaponFireState`,
+`gGameSettingsCheatCodeFlags`, and local prototypes for `accumulateVectorInObjectFrame`, `updateSecondaryWeaponFireState`,
 `fireSecondaryWeapon`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `countTrailingZeros16`,
 `handlePlayerCraftHit`, `updatePlayerHudFrame`, the two NPC handlers, `playerNabooStarfighterInit`,
 `playerNabooStarfighterUpdateFlight`.

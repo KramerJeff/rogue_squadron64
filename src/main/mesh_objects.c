@@ -108,7 +108,7 @@ void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEn
 extern s32 gDataManifestSlot;
 extern OSId gMainLoopWorkerId;
 extern s16 D_main_bss_8013805C;
-extern u32 D_main_bss_80130B68;
+extern u32 gGameSettingsNabooStarfighterCheatHash;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -160,7 +160,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
     teardownAssetDma(gMainLoopWorkerId, handle);
     if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
-        decrypt_ns_hmt((u8 *)hmt, size, D_main_bss_80130B68);
+        decrypt_ns_hmt((u8 *)hmt, size, gGameSettingsNabooStarfighterCheatHash);
         animColors = NULL;
     }
     if (hmt->textures != NULL) {

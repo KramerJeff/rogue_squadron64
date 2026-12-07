@@ -204,7 +204,7 @@ void tryGroundTroopFire(FsNpc *npc, f32 dt) {
         transformVec3ByMat34(mtx, saved.m[1], npc->frame.m[1]);
         transformVec3ByMat34(mtx, saved.m[2], npc->frame.m[2]);
         if (validateActorTargetLOS(npc->obj) == 1) {
-            if (gGameSettings.unk23 != 0) {
+            if (gGameSettings.expansionPakPresent != 0) {
                 npc->state = 3;
             } else {
                 gtFireCue(npc, dt, 1.0f, 0.0f);
@@ -347,7 +347,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         parent = arg;
         self->flags |= 0x100;
         speed = 2.4f;
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             speed = 12.0f;
         }
         if (!(self->flags & 0x20)) {
@@ -508,7 +508,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
             dispatchEffectByActorType(ctx->obj, dt);
             if (ctx->anim == 0) {
-                if (gGameSettings.unk23 != 0) {
+                if (gGameSettings.expansionPakPresent != 0) {
                     if (ctx->frameIdx >= 2) {
                         if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, 6, dt)) {
                             ctx->state = 1;

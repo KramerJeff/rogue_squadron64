@@ -192,7 +192,7 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
 - New includes for the callees: main/controller_si_polling.h, scene_bss_clear.h, grid_layer.h, dat_file_loading.h, voice_subtitles.h, game_settings_save.h (with a
   `struct account_data;` forward declaration before it, because the header uses the tag in a prototype),
   controller_input.h, common_variables.h, bss_80130B10.h.
-- `D_main_bss_80130B50` (gGameSettings+0x10) has to be used by name in the shutdown part (the target relocates it
+- `gGameSettingsFlags1` (gGameSettings+0x10) has to be used by name in the shutdown part (the target relocates it
   by that symbol). Everywhere else it is `gGameSettings.unlockAndSettingsFlags[1]` through the fp base.
 - What moved the score (186 -> 20), in order:
   - The clamp written as `t = (t < 0.99995f) ? t : 0.99995f;`.

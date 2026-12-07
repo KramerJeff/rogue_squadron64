@@ -42,7 +42,7 @@ void mainGameLoop(s32 *arg0) {
 
     gMainLoopWorkerId = *arg0;
     setProfilerBarsEnabled(0);
-    bindControllerStatusBuffer(1, gPolledControllerPads);
+    bindControllerPadBuffer(1, gPolledControllerPads);
     initFonts();
     setRngSeed(1);
     loadOverlay(1);
@@ -51,7 +51,7 @@ void mainGameLoop(s32 *arg0) {
     for (;;) {
         ms = &gMissionState;
         gs = &gGameSettings;
-        boot = &gBootConfig.unk10;
+        boot = &gBootConfig.videoMode;
         m20 = ~0x20;
         gs->unlockAndSettingsFlags[1] &= m20;
         gs->unlockAndSettingsFlags[1] &= ~0x200;

@@ -123,7 +123,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
     s32 pageLines;
 
     wrapWidth = gActiveSubtitle->wrapWidth;
-    if (gGameSettings.unk16 != 0) {
+    if (gGameSettings.noControllerAtBoot != 0) {
         forceSubtitleText(0x222);
     } else if (DEMO_ACTIVE) {
         forceSubtitleText(0x223);

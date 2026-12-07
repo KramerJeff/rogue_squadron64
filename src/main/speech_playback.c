@@ -278,7 +278,7 @@ void playSpeechClip(s32 clip, u8 volume, f32 delay, u16 flags) {
     SpeechQueueEntry *base;
 
     if (clip < 0x2F4 && gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
-        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8) && clip != 0x28C) {
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettingsFlags1 & 8) && clip != 0x28C) {
         if (flags & 0x10) {
             stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
@@ -309,7 +309,7 @@ void queueSpeechClipWithPriority(u32 clip, u8 volume, f32 delay, u16 flags) {
     s32 head;
 
     if (gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
-        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8)) {
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettingsFlags1 & 8)) {
         if (flags & 0x10) {
             stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
@@ -352,7 +352,7 @@ void tickSpeechSubsystem(f32 dt) {
                                                         gSpeechClipQueue[gSpeechClipQueueHead].volume);
                     entry = &gSpeechClipQueue[gSpeechClipQueueHead];
                     gCurrentSpeechClip = entry->clip;
-                    if ((entry->flags & 1) && !(D_main_bss_80130B50 & 0x10)) {
+                    if ((entry->flags & 1) && !(gGameSettingsFlags1 & 0x10)) {
                         setActiveVoiceLine(voiceIdtoTextIdMap[entry->clip], gSpeechVoiceHandles[gCurrentSpeechSlot - 1]);
                     }
                     gSpeechClipQueueHead = (gSpeechClipQueueHead + 1) % 16;

@@ -1423,3 +1423,14 @@ fields. The commit message of each wave lists its global renames.
   the SYNTH_VOICE fields). Finds: `voice_decode.c` is a GSM 06.10 decoder, `sndInit`'s argument is the voice count
   (the symbol comments still called it a display mode), `isSpeechBusyOrQueued` returned 1 when idle (now
   `isSpeechIdle`), and `applyQueuedLevelSong` assigns inside an `if` (possibly an original bug).
+- **Wave 6, menus, hangar, save, controller** (15 files, 5 workers). 449 globals and functions from phase 1,
+  20 wrong function names from phase 2, and the fields of `GameSettings`, the save records (`account_data`,
+  `gSaveDataBody`), the boot config (`videoMode`, `soundConfig`, `memoryConfig`), `some_texture_context`,
+  `ui_element.tileRows` and the tags `RumblePakSlot` and `DropShadow`. Symbols that alias fields of
+  `gMissionState`/`gGameSettings` are named `g<Struct><Field>` (`gGameSettingsMusicVolume`). Finds:
+  `craft_select_menus.c` is the bridge level select, `model_viewer.c` the mission intro crawl,
+  `format_text_elements.c` the backdrop JPEG decode worker, screen fade and drop shadows; several menu struct
+  tags named after crafts were the letter wheel, screen wipe and save slots; the "EEPROM" Mempak path is the
+  Controller Pak and is never selected. Lesson: names the linker map does not have (bytes inside a sized data
+  symbol listed in `undefined_syms_auto.txt`, C statics) are renamed by hand; stage `undefined_syms_auto.txt`
+  before the post-split `git checkout` so the restore keeps the edit.

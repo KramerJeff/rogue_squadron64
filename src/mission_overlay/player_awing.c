@@ -51,7 +51,7 @@ void playerAwingInit(s32 *state, s32 playerIndex, s32 flags) {
     p->craftType = 2;
     initPlayerCraftMovementMode(p);
     hp = 75.0f;
-    if (D_main_bss_80130B58 & 0x40) {
+    if (gGameSettingsCheatCodeFlags & 0x40) {
         hp = 40.0f;
     }
     a = 0.046875f;

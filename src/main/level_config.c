@@ -359,43 +359,43 @@ struct LevelConfig gLevelConfigTable[] = {
 void applyLevelScreenAndCameraSettings(void) {
     struct LevelConfig *level;
 
-    gBootConfig.unk2C.unk04 = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
+    gBootConfig.memoryConfig.bufferSize04 = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
     level = &gLevelConfigTable[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
-    gBootConfig.unk2C.unk0C = level->unk06 << 10;
-    gBootConfig.unk2C.unk08 = level->unk08 << 10;
-    gBootConfig.unk2C.unk18 = 0;
+    gBootConfig.memoryConfig.bufferSize0C = level->unk06 << 10;
+    gBootConfig.memoryConfig.bufferSize08 = level->unk08 << 10;
+    gBootConfig.memoryConfig.unk18 = 0;
     if (gGameSettings.unlockAndSettingsFlags[1] & 1) {
-        gBootConfig.unk10.unk2 = 0x200;
-        gBootConfig.unk10.unk4 = 0x1C0;
-        gBootConfig.unk2C.unk18 = 0x40;
-        gBootConfig.unk10.unk6 = 0x10; // stored at the end of both branches: jump.c merges the two copies and gcc no longer hoists &gBootConfig above the unk23 test
+        gBootConfig.videoMode.width = 0x200;
+        gBootConfig.videoMode.height = 0x1C0;
+        gBootConfig.memoryConfig.unk18 = 0x40;
+        gBootConfig.videoMode.unk6 = 0x10; // stored at the end of both branches: jump.c merges the two copies and gcc no longer hoists &gBootConfig above the expansionPakPresent test
     } else {
-        gBootConfig.unk10.unk2 = 0x140;
-        gBootConfig.unk10.unk4 = 0xE0;
-        gBootConfig.unk2C.unk18 = 0;
-        if (gGameSettings.unk23 == 0) goto L_F4;
-        gBootConfig.unk10.unk6 = 0x10;
+        gBootConfig.videoMode.width = 0x140;
+        gBootConfig.videoMode.height = 0xE0;
+        gBootConfig.memoryConfig.unk18 = 0;
+        if (gGameSettings.expansionPakPresent == 0) goto L_F4;
+        gBootConfig.videoMode.unk6 = 0x10;
     }
-    if (gGameSettings.unk23 != 0) {
-        gBootConfig.unk2C.unk08 = 0x40000;
-        gBootConfig.unk2C.unk0C = 0x100000;
-        gBootConfig.unk1C.initFlags = 0x40000;
-        gBootConfig.unk2C.unk10 = 0x7D0;
-        gBootConfig.unk2C.unk12 = 0x7D0;
-        gBootConfig.unk2C.unk04 += 0x4B000;
+    if (gGameSettings.expansionPakPresent != 0) {
+        gBootConfig.memoryConfig.bufferSize08 = 0x40000;
+        gBootConfig.memoryConfig.bufferSize0C = 0x100000;
+        gBootConfig.soundConfig.initFlags = 0x40000;
+        gBootConfig.memoryConfig.unk10 = 0x7D0;
+        gBootConfig.memoryConfig.unk12 = 0x7D0;
+        gBootConfig.memoryConfig.bufferSize04 += 0x4B000;
         return;
     }
 L_F4:
     if (isCraftAvailableByIdx(5) == 0) {
-        gBootConfig.unk2C.unk0C -= 0xB400;
+        gBootConfig.memoryConfig.bufferSize0C -= 0xB400;
     }
-    gBootConfig.unk1C.initFlags = 0;
+    gBootConfig.soundConfig.initFlags = 0;
     switch (gGameSettings.currentLevel) {
     case 3:
     case 6:
     case 9:
     case 12:
-        gBootConfig.unk1C.initFlags = 0x80000;
+        gBootConfig.soundConfig.initFlags = 0x80000;
         break;
     }
 }
@@ -403,42 +403,42 @@ L_F4:
 s32 isCraftAvailableByIdx(s32 craftId) {
     switch (craftId) {
     case CRAFT_XWING:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_XWING);
         }
         return 0;
     case CRAFT_YWING:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_YWING);
         }
         return 1;
     case CRAFT_AWING:
-        if (gGameSettings.unk23 == 0) {
+        if (gGameSettings.expansionPakPresent == 0) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_AWING);
         }
         return 1;
     case CRAFT_FALCON:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_FALCON);
         }
         return 1;
     case CRAFT_TIEINTER:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_TIEINTER);
         }
         return 0;
     case CRAFT_T16:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_T16);
         }
         return 0;
     case CRAFT_VWING:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_VWING);
         }
         return 0;
     case CRAFT_SNOWSPEEDER:
-        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
+        if ((gGameSettings.expansionPakPresent == 0) && (gCinematicActive == 0)) {
             return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_SNOWSPEEDER);
         }
         return 0;
@@ -509,7 +509,7 @@ s16 getLevelHorizonBandHeight(void) {
 }
 
 s32 getLevelExpansionMemoryBudget(void) {
-    if (gGameSettings.unk23 != 0) return 0x800;
+    if (gGameSettings.expansionPakPresent != 0) return 0x800;
     if (gGameSettings.currentLevel == LEVEL_CORELLIA) {
         return 0x190;
     } else if (gGameSettings.currentLevel == LEVEL_KILEII) {
@@ -524,7 +524,7 @@ s32 getLevelExpansionMemoryBudget(void) {
 }
 
 s32 getLevelTimeLimit(void) {
-    if (gGameSettings.unk23 != 0) return 0x7D0;
+    if (gGameSettings.expansionPakPresent != 0) return 0x7D0;
 
     switch (gGameSettings.currentLevel) {
         case LEVEL_GERRARDV:

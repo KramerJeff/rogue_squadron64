@@ -358,7 +358,7 @@ void loadEffectModelInstancePool(void) {
     for (i = 0; i < 0x3C; i++) {
         createMeshInstanceFromSource(obj, &gTowCableSegments[i].unk40);
     }
-    if (!(D_main_bss_80130B50 & 1)) {
+    if (!(gGameSettingsFlags1 & 1)) {
         setMeshInstanceFlags(&gTowCableSegments->unk40, NULL, 0x30000000, 0);
     }
     D_mission_overlay_8010B738 = 0;

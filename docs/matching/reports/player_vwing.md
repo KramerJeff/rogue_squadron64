@@ -15,9 +15,9 @@ Compiler: default (gcc 2.8.1 -O2) is right; `--try-compilers` was not needed bec
 
 Built from `playerFalconUpdate` in player_falcon. Differences from the falcon one:
 - `rs_malloc(0x30, 0)`, mesh name `"vwing"`, animation list `gVwingCraftAnimList`.
-- NPC context: `if (D_main_bss_80130B58 & 2) ctx = alloc(0.13f, 0.26f, 0xB); else ctx = alloc(0.2f, 0.15f, 1);` then
+- NPC context: `if (gGameSettingsCheatCodeFlags & 2) ctx = alloc(0.13f, 0.26f, 0xB); else ctx = alloc(0.2f, 0.15f, 1);` then
   `p->unk0BC = ctx;` after the branch. Storing inside each branch puts the `sw` one slot too early.
-- Case 4 has an extra block: `if (D_main_bss_80130B58 & 2) { buildScaleMat34(sp18, 1.4f, 1.4f, 1.4f);
+- Case 4 has an extra block: `if (gGameSettingsCheatCodeFlags & 2) { buildScaleMat34(sp18, 1.4f, 1.4f, 1.4f);
   mat3x4Multiply(obj + 0x28, sp18, obj + 0x28); }` with `f32 sp18[12]` declared inside that block.
 - `playerVwingUpdateFlight` and `playerVwingUpdateWeapons` take `*(f32 *)arg2` (a plain `*arg2` converts u32 to float).
 - `buildScaleMat34` / `mat3x4Multiply` are declared locally with `void *` (header math_vec_trig.h / 192E0.h use Mat4x3,

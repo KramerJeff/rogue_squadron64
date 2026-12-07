@@ -14,7 +14,7 @@ struct ui_element {
     struct ui_element *prev;             /* 0x00 */
     struct ui_element *next;             /* 0x04 */
     u16 texture_count;                   /* 0x08 These seem to control whether the UI element is visible or not, somehow */
-    u16 unknown0A;                       /* 0x0A */
+    u16 tileRows;                        /* 0x0A */
     u16 *texture_id_pointer;             /* 0x0C */
     struct xy_offset *xy_offset_pointer; /* 0x10 */
     u32 flags;                           /* 0x14 */
@@ -30,7 +30,7 @@ struct ui_element_mk2 {
     struct ui_element *prev;             /* 0x00 */
     struct ui_element *next;             /* 0x04 */
     u16 texture_count;                   /* 0x08 These seem to control whether the UI element is visible or not, somehow */
-    u16 unknown0A;                       /* 0x0A */
+    u16 tileRows;                        /* 0x0A */
     u16 *texture_id_pointer;             /* 0x0C */
     struct xy_offset *xy_offset_pointer; /* 0x10 */
     u32 flags;                           /* 0x14 */

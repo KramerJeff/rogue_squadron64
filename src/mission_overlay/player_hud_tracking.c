@@ -70,7 +70,7 @@ void applyDemoPlaybackSettings(void) {
             | GAME_SETTING_MASK(GAME_SETTINGS_AUTO_LEVEL);
     }
     gGameSettings.unlockAndSettingsFlags[1] = GAME_SETTING_MASK(GAME_SETTINGS_DISABLE_SUBTITLES);
-    if (gGameSettings.unk23 != 0) {
+    if (gGameSettings.expansionPakPresent != 0) {
         gGameSettings.unlockAndSettingsFlags[1] = GAME_SETTING_MASK(GAME_SETTINGS_DISABLE_SUBTITLES)
             | GAME_SETTING_MASK(GAME_SETTINGS_HIGH_RESOLUTION);
     }
@@ -156,9 +156,9 @@ void initControllerBindings(void) {
 // or that string interning order is sensitive to things like function names
 const u8 demo_format[] = "demo/%s_DEM";
 
-/* gGameSettings+0x16 (set when no controller was ready at boot) and gGameSettings+0x10 (D_main_bss_80130B50);
+/* gGameSettings+0x16 (set when no controller was ready at boot) and gGameSettings+0x10 (gGameSettingsFlags1);
    the target names them with their own symbols */
-extern u8 D_main_bss_80130B56;
+extern u8 gGameSettingsNoControllerAtBoot;
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -168,13 +168,13 @@ void updateControllerInputs(f32 dt) {
     s32 controller;
     u16 buttons;
 
-    if ((D_main_bss_80130B56 != 0) || (D_mission_overlay_8010CA20 == 7)) {
+    if ((gGameSettingsNoControllerAtBoot != 0) || (D_mission_overlay_8010CA20 == 7)) {
         gPolledControllerPads[0].stick_x = 0;
         gPolledControllerPads[0].stick_y = 0;
         gPolledControllerPads[0].button = 0;
     }
 
-    if (D_main_bss_80130B50 & 0x20) {
+    if (gGameSettingsFlags1 & 0x20) {
         applyDemoInputToPad(0, demoInputs);
     }
 
@@ -269,7 +269,7 @@ void saveSettingsForDemoMission(void) {
     u32 highRes;
     if (gGameSettings.unlockAndSettingsFlags[1] & 0x60) {
         gDemoSavedSettingsFlags1 = gGameSettings.unlockAndSettingsFlags[1];
-        if (gGameSettings.unk23 != 0) {
+        if (gGameSettings.expansionPakPresent != 0) {
             GAME_SETTING_SET(1, GAME_SETTINGS_HIGH_RESOLUTION);
         }
         highRes = gGameSettings.unlockAndSettingsFlags[1] & 1;

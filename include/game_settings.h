@@ -8,7 +8,7 @@ struct GameSettings {
     /* 0x01 */ u8  vehicleId; // Should really be an `enum PlayerCraft` but enums types are bigger than 1 byte
     /* 0x02 */ u8  unk02;
     /* 0x03 */ u8  secondaryWeapon; // Should really be an `enum SecondaryWeapon` but enum types are bigger than 1 byte
-    /* 0x04 */ u8  unk04;
+    /* 0x04 */ u8  saveSlot;
     /* 0x05 */ u8  controllerSetting; // Should really an `enum ControllerSetting` but enums types are bigger than 1 byte
     /* 0x06 */ u8  languageSelect; // Should really an `enum Language` but enums types are bigger than 1 byte
     /* 0x07 */ char name[4]; // 3 letters + null terminator
@@ -48,19 +48,19 @@ struct GameSettings {
     /* 0x13 u8  soundResolutionSettings; */
     /* 0x14 */ u8  demoId;
     /* 0x15 */ u8  unk15;
-    /* 0x16 */ u8  unk16;
+    /* 0x16 */ u8  noControllerAtBoot;
     /* 0x17 */ u8  unk17;
     /* 0x18 */ u32 cheatCodeFlags[2]; // probably 2 words big for insurance, incase they added more cheats. In practice this is oversized
     /* 0x20 */ u8  musicVolume;
     /* 0x21 */ u8  soundFxVolume;
     /* 0x22 */ u8  speechVolume;
-    /* 0x23 */ u8  unk23;
-    /* 0x24 */ u8  unk24;
+    /* 0x23 */ u8  expansionPakPresent;
+    /* 0x24 */ u8  eliteRogueRank;
     /* 0x24 */ u8  unk25;
     /* 0x24 */ u8  unk26;
     /* 0x24 */ u8  unk27;
     /* 0x28 */ u32 nabooStarfighterCheatHash;
-    /* 0x2C */ u8  unk2C;
+    /* 0x2C */ u8  saveFailed;
     /* 0x2D */ u8  pad2D[3];
 }; // size 0x30
 

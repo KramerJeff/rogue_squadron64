@@ -39,7 +39,7 @@ void fatalErrorHalt(char *arg0, char* arg1, s32 arg2) {
 }
 
 s32 getUsableRdramSize(void) {
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
+    if (D_main_bss_8010FCB0->memoryConfig.unk18 & 0x2000) {
         return 0x400000;
     }
     return osMemSize;

@@ -9,7 +9,7 @@ tickSpeechSubsystem.
 ## Local declarations added (top of file, after data_pad_67690)
 - These externs: gSpeechVoiceHandles[], gSpeechClipQueueHead/Tail/Available, gCurrentSpeechSlot, gSpeechQueueTimer/C7C (f32),
   C80/C84/C88 (f32), C8C/C8D/C8E/C8F (u8), gSpeechAssetDma/B74, gSpeechRingIndex (s16), gSpeechSlotVolumes[] (u8),
-  D_main_bss_80130B50 (s32; this is gGameSettings+0x10, flags), gCurrentSpeechClip (u16).
+  gGameSettingsFlags1 (s32; this is gGameSettings+0x10, flags), gCurrentSpeechClip (u16).
 - A union view of the ring counter, which enqueueSpeechClip reads as `lbu 1(&BA8)`:
   `extern union { s16 count; u8 b[2]; } D_main_bss_80139BA8_u __asm__("gSpeechRingIndex");`
   BA9 is the low byte of the s16 at BA8. stopNewestSpeechSlot reaches the same byte through the separate symbol gSpeechRingIndexLowByte.

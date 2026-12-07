@@ -155,7 +155,7 @@ extern u16 rumblePatternOffTimes[13][20];
 
 
 static inline void startPlayerRumblePatternInline(struct inner_player_struct *craft, s32 patternId) {
-    if (D_main_bss_80130B50 & 0x60) {
+    if (gGameSettingsFlags1 & 0x60) {
         return;
     }
     if (D_mission_overlay_8010CA20 != 0) {
@@ -180,7 +180,7 @@ void initPlayerRumblePatterns(struct inner_player_struct *craft) {
     f32 onTime;
     f32 offTime;
 
-    serviceRumblePakMotors();
+    stopAllRumbleEffects();
     clearControllerPakPresence(((u8 *)&craft->playerIndex)[3]);
     craft->rumblePatternId = 0;
     craft->rumbleHandle = -1;
@@ -1850,7 +1850,7 @@ void applyCraftCapabilityFlags(struct inner_player_struct *craft) {
     gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.fire_mode;
 }
 
-extern u32 D_main_bss_80130B18;
+extern u32 gMissionStateActiveUnlockFlags;
 
 void initPlayerCraftMovementMode(struct inner_player_struct *craft) {
     f32 shield;
@@ -1877,7 +1877,7 @@ void initPlayerCraftMovementMode(struct inner_player_struct *craft) {
         craft->blasterDamageMultiplier = 1.0f;
     }
     shield = 0.0f;
-    if (D_main_bss_80130B18 & 0x10000) {
+    if (gMissionStateActiveUnlockFlags & 0x10000) {
         shield = 1.0f;
     }
     craft->advancedShieldTimer = shield;
@@ -2019,7 +2019,7 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSo
 extern u8 gRumblePatterns[][12];
 
 void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) {
-    if (D_main_bss_80130B50 & 0x60) {
+    if (gGameSettingsFlags1 & 0x60) {
         return;
     }
     if (D_mission_overlay_8010CA20 != 0) {
