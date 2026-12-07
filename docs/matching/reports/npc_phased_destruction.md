@@ -15,3 +15,16 @@
 Script message and template fields that carry floats are typed `f32` (unions where a word is also read as `s32`). Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## B11 fix, 2026-12-07
+
+`PhasedCraft` now starts with `union PlayerFrame frame;` (0x00, 0x30 bytes) instead of four `struct Struct3f`. Accesses
+use `frame.v.pos/fwd/up/vel`; callees get members (`frame.v.pos`, `frame.m`) or a typed cast of the right member
+(`struct SndFVector *`, `struct Unk3DVec *`, `struct MovingPoint *`, `struct BankingBasis *`). The locals `limb`,
+`pos`, `dir` stay `struct Struct3f` and are passed as `&x.x`. OBJECT MATCH.
+
+B11 follow-up: `limb`, `part`, `pos`, `dir` and `points[4]` in spawnPhasedCraftDeathEffects are file-local
+`struct PhasedVec { f32 v[3]; }`, passed as `.v`. Element-wise copies of the frame rows into `points` did not match
+(DIFF), and a 3-iteration loop made the function 0x20 bytes larger. `PhasedCraft.frame` is therefore a file-local
+`union PhasedFrame` (the PlayerFrame layout with the rows as `PhasedVec`), so `points[2] = obj->frame.v.up;` is a
+struct copy with no cast. OBJECT MATCH.

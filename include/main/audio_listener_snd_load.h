@@ -9,7 +9,7 @@ void initAudioListenerFromCamera(void);
 s32  loadSongFileById(OSId, s32);
 void teardownAudioListenerNode(void);
 void silenceAndFreeSndData(void);
-s32  pushSndGroup(u16);
+s32  pushSndGroup(s32 gid);
 void freeLoadedSongFile(s32);
 
 /* Definitions in main/audio_listener_snd_load.c. */

@@ -377,3 +377,24 @@ cross-jumping (jump2, after reload) deletes.
   deletes the branch and its compare). Both identical-arm ifs carry `TODO(revisit)`. Without the split it scores
   35, with the stores in a do/while(0) 36, with only the stores under the NULL check (a real branch) 4.
 - Final: `23 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## B11 fix, 2026-12-07
+
+Every site that passed a whole object, or the first float of an x/y/z triple, as a vector or frame now passes a real
+member. No offsets moved; no function changed code (`OBJECT MATCH` after each step).
+
+- `AvObj_7CEA0` (turret): the four `Vec3s_7CEA0` rows are now `union { struct AvFrame_7CEA0 r; Mat4x3 m; } frame`,
+  with `AvFrame_7CEA0` built from the new file-local row type `AvRow_7CEA0 { f32 v[3]; }` (a struct, so rows and
+  frames still copy whole). `worldDevastatorTurretNpcHandler` passes `frame.m`, `frame.m[0]` (submit),
+  `frame.r.pos.v` / `frame.r.vel.v`; its signature is unchanged.
+- Frame members (`Mat4x3 frame` at 0x00) replace the leading pads/rows of `NpcTexEffectCtx`, `SlotChainCtx_7CEA0`,
+  `AimCtx_7CEA0`, `NamedEmitterCtx_7CEA0`, `QuatPhaseCtx_7CEA0`, `WalkerCtx_7CEA0` (also `savedFrame`) and
+  `OrientedEffectFrame`; `VortexFieldCtx_7CEA0` (getNpcFrame view) is a frame union. `WdCtx_7CEA0` already had one.
+- `wdSwayAndVacuum`: `w` is `f32 w[3]` (was `&w.x`, the GCC 12-bytes-in-4 report).
+- The u8[0x30] attach-point buffers and spawn-message frames are `Mat4x3`; `checkGunLineOfFireAhead` and
+  `getObjectMeshTransformOrLocal` still take `u8 *` in their header, so those get `(u8 *)buf`.
+- Shield generator / vortex: frame calls take `(f32 (*)[3])&s->tex` / `(f32 *)&s->tex` (the HmtTex member is the
+  frame); sound calls take `(struct SndFVector *)` / `(struct Unk3DVec *)` casts of `s->tex.pos` / `s->tex.vel`.
+- Left alone: the raw `u8 *` node matrices in `AV_JOINT_*` and the `getNpcFrame` `u8 *p` reads in the turret
+  handler (byte pointers into another object, not this object passed whole), and the whole-context `(void *)ctx`
+  calls to partial-view helpers (settle/tilt/fall/spawn*), which take the object itself.

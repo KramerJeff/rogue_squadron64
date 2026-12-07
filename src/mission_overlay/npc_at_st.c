@@ -181,6 +181,11 @@ extern f32 gAtStStopStepTimes[];
 extern u8 gAtStStopStepSounds[];
 
 typedef struct Struct3f AtStVec3;
+/* Same 12 bytes as AtStVec3, with the f32[3] view the vector helpers take. */
+typedef union {
+    f32 v[3];
+    AtStVec3 s;
+} AtStVec3U;
 
 /* The head and chin mesh parts findMeshInstanceNodeByName returns (headPart/chinPart): pivot, scale,
  * rotation and offset, each enabled by a flags bit. */
@@ -473,9 +478,9 @@ struct AtStObj198 {
 
 
 void npcAtStHandleDestruction(struct AtStActor *ctx) {
-    AtStVec3 at;
-    AtStVec3 dir;
-    AtStVec3 pos;
+    AtStVec3U at;
+    AtStVec3U dir;
+    AtStVec3U pos;
     AtStColor color = { { 0x9C, 0x52, 0x10, 0xFF } };
     f32 fxScale;
     f32 a;
@@ -490,18 +495,18 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
         clearModelAnimChannelEntry(ctx->chan);
         releaseModelAnimSlot(ctx->animSlot);
     }
-    pos = ctx->frame.row[0];
+    pos.s = ctx->frame.row[0];
     if (ctx->tmpl->deathMode == 0) {
-        transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)&pos);
+        transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, pos.v);
     }
     fxScale = ctx->scale * 2.0f;
-    spawnExplosionSprite(&pos, ctx->radius * 4.0f);
+    spawnExplosionSprite(pos.v, ctx->radius * 4.0f);
     spawnTerrainPointLight(ctx);
     sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
     if (gGameSettings.expansionPakPresent != 0) {
 spawn:
-        spawnOrientedNpc(0x8002, &pos, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
-        spawnOrientedNpc(0x8001, &pos, NULL, &color, fxScale * 0.75f, fxScale * 0.9f, 1.0f, 0.4f);
+        spawnOrientedNpc(0x8002, (struct UnkVec3 *)pos.v, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
+        spawnOrientedNpc(0x8001, (struct UnkVec3 *)pos.v, NULL, &color, fxScale * 0.75f, fxScale * 0.9f, 1.0f, 0.4f);
     } else {
         /* gCurrentLevel is an enum (unsigned here); the target compares signed (slti). */
         switch ((s32)gCurrentLevel) {
@@ -514,19 +519,19 @@ spawn:
             goto spawn;
         }
     }
-    spawnDestructionEffectBurst(&pos, 0xFFFF, 1.6f, fxScale * 0.5f, 1.5f, 1.0f);
+    spawnDestructionEffectBurst(pos.v, 0xFFFF, 1.6f, fxScale * 0.5f, 1.5f, 1.0f);
     n = (s16)((s16)rand() % 3) + 5;
     for (i = 0; i < n; i++) {
-        randomDirectionInCone(&at, &dir, ctx->radius * 0.5f, 0x3C, 0, 0);
-        at.x += pos.x;
-        at.y += pos.y;
-        at.z += pos.z;
-        scaleVec3ByRandomRange(&dir, 3.0f, 4.0f);
+        randomDirectionInCone(at.v, dir.v, ctx->radius * 0.5f, 0x3C, 0, 0);
+        at.v[0] += pos.v[0];
+        at.v[1] += pos.v[1];
+        at.v[2] += pos.v[2];
+        scaleVec3ByRandomRange(dir.v, 3.0f, 4.0f);
         t = ((rand() & 0x7F) - 64.0f) / 12.8f;
         a = fabsfAsm(t) + 12.0f;
         t = ((rand() & 0x7F) - 64.0f) * 0.0078125f;
         b = fabsfAsm(t) + 1.8f;
-        spawnDebris1Npc(&at, &dir, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+        spawnDebris1Npc(at.v, dir.v, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
     }
     switch (ctx->tmpl->deathMode) {
     case 0:
@@ -634,8 +639,8 @@ static inline s32 atStHeadHasLos(struct AtStActor *ctx) {
         saved = ctx->frame;
         buildRotationMatrixX(m, ctx->headPitch);
         rotateMat34Y(m, ctx->headYaw);
-        transformVec3ByMat34(m[0], saved.m[1], ctx->frame.m[1]);
-        transformVec3ByMat34(m[0], saved.m[2], ctx->frame.m[2]);
+        transformVec3ByMat34(m, saved.m[1], ctx->frame.m[1]);
+        transformVec3ByMat34(m, saved.m[2], ctx->frame.m[2]);
         if (validateActorTargetLOS(ctx->obj) == 1) {
             los = 1;
         }
@@ -1153,7 +1158,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
         }
         predictTargetLeadPosition(muzzle, mtx.m, 10.0f, axis);
         *(AtStVec3 *)&mtx.m[0] = *(AtStVec3 *)axis;
-        ang = computeTurnVectorTowardTarget((f32 (*)[3])muzzle, mtx.m[0], axis);
+        ang = computeTurnVectorTowardTarget((f32 (*)[3])muzzle, mtx.m[0], (struct Struct3f *)axis);
         if (fabsfAsm(ang) > 0.01f) {
             if (ang > maxTurn) {
                 ang = maxTurn;
@@ -1580,13 +1585,13 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             pl->health -= args->unk06;
             if (pl->health <= 0) {
                 struct AtStHeavyMechTmpl tmpl;
-                AtStVec3 pos;
+                AtStVec3U pos;
 
-                transformMeshPartIntoWorld((struct MeshInstance *)pl->mesh, (f32 *)&pos);
-                pos.y -= 0.12f;
+                transformMeshPartIntoWorld((struct MeshInstance *)pl->mesh, pos.v);
+                pos.v[1] -= 0.12f;
                 spawnTerrainPointLight((struct AtStActor *)pl);
-                spawnDestructionEffectBurst(&pos, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
-                spawnExplosionSprite(&pos, 3.0f);
+                spawnDestructionEffectBurst(pos.v, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
+                spawnExplosionSprite(pos.v, 3.0f);
                 sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 buildRandomCameraFacingOrientation(NULL, tmpl.unk08, 0.0f, 5, -15, 1);
                 tmpl.unk08[0] *= -2.0f;

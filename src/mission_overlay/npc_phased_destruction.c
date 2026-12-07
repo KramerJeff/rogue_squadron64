@@ -28,14 +28,18 @@
 #include "mission_overlay/dat_event_triggers.h"
 #include "main/object_collision.h"
 
+struct PhasedVec { f32 v[3]; };
+/* PlayerFrame with the rows as PhasedVec, so a row copies as a struct */
+union PhasedFrame {
+    struct { struct PhasedVec pos, fwd, up, vel; } v;
+    Mat4x3 m;
+    f32 f[12];
+};
 struct PhasedDatItem;
 struct PhasedCurveCtx;
 
 struct PhasedCraft {
-    struct Struct3f pos;       /* 0x00 */
-    struct Struct3f forward;     /* 0x0C */
-    struct Struct3f up;     /* 0x18 */
-    struct Struct3f velocity;     /* 0x24 */
+    union PhasedFrame frame;   /* 0x00: pos, forward, up, velocity */ 
     u8 *mesh;                  /* 0x30 */
     struct PhasedDatItem *item; /* 0x34 */
     u8 *actor;                 /* 0x38 */
@@ -61,56 +65,56 @@ struct PhasedCraft {
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
-    struct Struct3f points[4];
-    struct Struct3f limb;
-    struct Struct3f part;
-    struct Struct3f pos;
-    struct Struct3f dir;
+    struct PhasedVec points[4];
+    struct PhasedVec limb;
+    struct PhasedVec part;
+    struct PhasedVec pos;
+    struct PhasedVec dir;
     f32 a;
     f32 b;
     s32 i;
     s32 count;
 
-    getNpcModelExtentAndCenter(*(u16 *)(obj->actor + 0x198), &limb, 0);
-    transformMeshPartIntoWorld((struct MeshInstance *)obj->mesh, (f32 *)&part);
+    getNpcModelExtentAndCenter(*(u16 *)(obj->actor + 0x198), limb.v, 0);
+    transformMeshPartIntoWorld((struct MeshInstance *)obj->mesh, part.v);
     switch (obj->variant) {
     case 0:
-        spawnTerrainPointLight(obj);
+        spawnTerrainPointLight(obj->frame.v.pos.v);
         spawnExplosionSprite(obj, obj->radius * 1.2f);
         count = (s16)((s16)rand() % 3) + 5;
         for (i = 0; i < count; i++) {
-            randomDirectionInCone(&pos, &dir, obj->radius * 0.25f, 0x46, 0, 0);
-            pos.x += obj->pos.x;
-            pos.y += obj->pos.y;
-            pos.z += obj->pos.z;
-            scaleVec3ByRandomRange(&dir, 1.0f, 2.0f);
+            randomDirectionInCone(pos.v, dir.v, obj->radius * 0.25f, 0x46, 0, 0);
+            pos.v[0] += obj->frame.v.pos.v[0];
+            pos.v[1] += obj->frame.v.pos.v[1];
+            pos.v[2] += obj->frame.v.pos.v[2];
+            scaleVec3ByRandomRange(dir.v, 1.0f, 2.0f);
             a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f);
             a += 12.0f;
             b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f);
             b += 0.6f;
-            spawnDebris1Npc(&pos, &dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+            spawnDebris1Npc(pos.v, dir.v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
         }
         spawnStaticShadowNpc(obj, obj->scale, obj->scale * 1.5f, 0xC);
         break;
     case 1:
-        points[2] = obj->up;
-        points[1] = obj->forward;
+        points[2] = obj->frame.v.up;
+        points[1] = obj->frame.v.fwd;
         points[3] = limb;
         points[0] = part;
         spawnShockwaveAtFrame(2, points, 0, 0.8f, 1.2f, 0.6f);
         spawnExplosionSprite(obj, obj->radius * 5.0f);
-        spawnTerrainPointLight(obj);
+        spawnTerrainPointLight(obj->frame.v.pos.v);
         for (i = 0; i < 15; i++) {
-            randomDirectionInCone(&pos, &dir, obj->radius * 0.25f, 0x32, 0, 0);
-            pos.x += obj->pos.x;
-            pos.y += obj->pos.y;
-            pos.z += obj->pos.z;
-            scaleVec3ByRandomRange(&dir, 1.5f, 4.0f);
+            randomDirectionInCone(pos.v, dir.v, obj->radius * 0.25f, 0x32, 0, 0);
+            pos.v[0] += obj->frame.v.pos.v[0];
+            pos.v[1] += obj->frame.v.pos.v[1];
+            pos.v[2] += obj->frame.v.pos.v[2];
+            scaleVec3ByRandomRange(dir.v, 1.5f, 4.0f);
             a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f);
             a += 12.0f;
             b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f);
             b += 2.5f;
-            spawnDebris1Npc(&pos, &dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+            spawnDebris1Npc(pos.v, dir.v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
         }
         spawnStaticShadowNpc(obj, obj->scale * 6.0f, obj->scale * 10.0f, 0xC);
         break;
@@ -255,17 +259,17 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         it = arg;
         o->mesh = instantiateHobObjectByName((u8 *)it->meshName);
         o->variant = it->variant;
-        o->pos.x = it->pos[0];
-        o->pos.y = it->pos[1];
-        o->pos.z = it->pos[2];
-        setFrameFromEulerAngles((f32 (*)[3])o, it->ang[0], it->ang[1], it->ang[2]);
-        o->velocity.x = o->velocity.y = o->velocity.z = 0.0f;
+        o->frame.v.pos.v[0] = it->pos[0];
+        o->frame.v.pos.v[1] = it->pos[1];
+        o->frame.v.pos.v[2] = it->pos[2];
+        setFrameFromEulerAngles(o->frame.m, it->ang[0], it->ang[1], it->ang[2]);
+        o->frame.v.vel.v[0] = o->frame.v.vel.v[1] = o->frame.v.vel.v[2] = 0.0f;
         o->scale = it->scale[0];
         buildScaleMat34(o->mesh + 0x28, it->scale[0], it->scale[1], it->scale[2]);
         rotateMat34X((f32 (*)[3])(o->mesh + 0x28), it->ang[0]);
         rotateMat34Y((f32 (*)[3])(o->mesh + 0x28), it->ang[1]);
         rotateMat34Z((f32 (*)[3])(o->mesh + 0x28), it->ang[2]);
-        translateMat34(o->mesh + 0x28, o->pos.x, o->pos.y, o->pos.z);
+        translateMat34(o->mesh + 0x28, o->frame.v.pos.v[0], o->frame.v.pos.v[1], o->frame.v.pos.v[2]);
         o->radius = *(f32 *)(*(u8 **)o->mesh + 0x44) * o->scale;
         npc->f8 = o;
         npc->mesh = o->mesh;
@@ -298,22 +302,22 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             case 0:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
+                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
                 break;
             case 1:
                 o->soundId = 0x7D;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
+                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
                 break;
             case 2:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
+                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
                 break;
             case 3:
                 o->soundId = 0x7C;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
+                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
                 break;
             }
         }
@@ -347,14 +351,14 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             o->state = 1;
             /* fall through */
         case 1:
-            checkDatTriggerZoneCrossings(o, dt, (u8 *)o->item + 0x34);
+            checkDatTriggerZoneCrossings((struct MovingPoint *)o->frame.m, dt, (u8 *)o->item + 0x34);
             dispatchEffectByActorType(o->actor, dt);
-            buildMat34FromFrame(o->mesh + 0x28, o, o->scale);
+            buildMat34FromFrame(o->mesh + 0x28, o->frame.m, o->scale);
             o->bobPhase += dt * o->bobSpeed;
             if (o->bobPhase > 1.0f) {
                 o->bobPhase -= 2.0f;
             }
-            buildMat34FromFrame(m, o, 1.0f);
+            buildMat34FromFrame(m, o->frame.m, 1.0f);
             m[11] = 0.0f;
             m[10] = 0.0f;
             m[9] = 0.0f;
@@ -362,33 +366,33 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             v[0] = 0.0f;
             v[1] = sinf(o->bobPhase * 3.1415927f) * o->item->bobAmplitude * 0.25f;
             transformVec3ByMat34(m, v, out);
-            o->pos.x += out[0];
-            o->pos.y += out[1];
-            o->pos.z += out[2];
+            o->frame.v.pos.v[0] += out[0];
+            o->frame.v.pos.v[1] += out[1];
+            o->frame.v.pos.v[2] += out[2];
             break;
         case 2:
             spawnPhasedCraftDeathEffects(o);
             switch (o->variant) {
             case 0:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 1:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
                 break;
             case 2:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                 break;
             case 3:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 4:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
                 break;
             }
             destroyNpcSlotByIndex(npc->slotIndex);
             return 1;
         }
-        if (o->item->destroyWhenOutOfRange == 0 || isNpcWithinActiveReferenceRange((f32 *)o)) {
+        if (o->item->destroyWhenOutOfRange == 0 || isNpcWithinActiveReferenceRange(o->frame.v.pos.v)) {
             o->outOfRangeTicks = 0;
         } else if (++o->outOfRangeTicks > 0x14) {
             destroyNpcSlotByIndex(npc->slotIndex);
@@ -398,11 +402,11 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         return 1;
     case 4:
         if (o->soundActive != 0) {
-            sndUpdateEmitter(o->sound, o, (f32 *)&o->velocity, o->soundId);
+            sndUpdateEmitter(o->sound, (struct Unk3DVec *)o->frame.v.pos.v, (struct Unk3DVec *)o->frame.v.vel.v, o->soundId);
         }
-        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o, o->radius);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o->frame.v.pos.v, o->radius);
         if (o->curve != NULL) {
-            updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, o, o->curve);
+            updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)o->frame.m, o->curve);
         }
         return 1;
     case 5:
@@ -411,15 +415,15 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             extrapolateNpcPositionForCurrentMode(hit);
             switch (o->variant) {
             case 1:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                 break;
             case 3:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             case 0:
             case 2:
             case 4:
-                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->damage) <= 0) {

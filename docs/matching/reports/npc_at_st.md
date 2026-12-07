@@ -477,3 +477,7 @@ Nothing needed outside the file.
 ## Vec3f cleanup, 2026-12-06
 
 local axis in the aim-cue function became f32 axis[3] (AtStVec3 is struct Struct3f from a shared header, so only the local was retyped); 1 region warning fixed. All functions still match.
+
+## B11 fix, 2026-12-07
+
+AtStVec3U (union of f32 v[3] and AtStVec3 s) for locals in npcAtStHandleDestruction and the playerAtStUpdate death branch; spawnOrientedNpc gets (struct UnkVec3 *)pos.v; computeTurnVectorTowardTarget gets (struct Struct3f *)axis; atStHeadHasLos passes m, not m[0], as the matrix. Object still matches.

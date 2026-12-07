@@ -32,10 +32,7 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "main/display_list_builder.h"
 #include "main/animation_phase_pools.h"
-/* AUDIT: kept local load_hmt_and_hob (u32 third parameter, the header says s16); hide the header copy */
-#define load_hmt_and_hob load_hmt_and_hob_hdr
 #include "main/mesh_objects.h"
-#undef load_hmt_and_hob
 #include "main/resource_tracking.h"
 #include "main/song_sequencer.h"
 #include "main/bss_80136FD0.h"
@@ -141,29 +138,42 @@ struct HangarBayDescriptor {
 }; // size 0x278
 
 extern struct HangarBayDescriptor *gHangarBayDescriptorArrayPtr;
-struct HangarDrawList {
-    struct HangarModelLink *head;
+// The hangar view (0x800CD670, 0x5C bytes): same layout as struct CameraSetup in display_list_builder.c
+// (draw list head, viewport, fov, view matrix). setupCameraMatrices, the frustum/bounds tests and the screen
+// fade all take the whole view.
+struct HangarView {
+    struct HangarModelLink *head; // 0x00 the hangar model draw list
     s32 lights;
     void *late;
-};
+    s32 early;
+    s32 width;     // 0x10
+    s32 height;
+    s32 centerX;
+    s32 centerY;
+    f32 fov;       // 0x20
+    f32 nearPlane;
+    f32 farPlane;
+    Mat4x3 mtx;    // 0x2C view matrix (0x800CD69C)
+}; // size 0x5C
 
-// Hangar model draw list (its type is opaque to gracefulMenuShutdown)
-extern struct HangarModelLink *gHangarView;
-#define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&gHangarView)
+extern struct HangarView gHangarView;
 #define HANGAR_HMT(owner, name) \
     ((struct HangarMaterial *)findMeshInstanceNodeByName((struct UnkHmtOwner *)(owner), (u8 *)(name), NULL))
 
 void addHangarBayToDrawList(u16 index) {
 
     if ((gHangarBayDescriptorArrayPtr[index].flags.h & 8) ||
-        projectModelBoundsToScreen(&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x5C,
+        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x5C,
                                    gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x68, (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
-        gHangarBayDescriptorArrayPtr[index].model->link.next = gHangarView;
-        if (gHangarView != NULL) {
+        // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
+        struct HangarModelLink **head = &gHangarView.head;
+
+        gHangarBayDescriptorArrayPtr[index].model->link.next = *head;
+        if (*head != NULL) {
             gHangarBayDescriptorArrayPtr[index].model->link.next->prev = &gHangarBayDescriptorArrayPtr[index].model->link;
         }
         gHangarBayDescriptorArrayPtr[index].model->link.prev = NULL;
-        gHangarView = &gHangarBayDescriptorArrayPtr[index].model->link;
+        *head = &gHangarBayDescriptorArrayPtr[index].model->link;
         gHangarBayDescriptorArrayPtr[index].visible = 1;
     } else {
         gHangarBayDescriptorArrayPtr[index].visible = 0;
@@ -245,31 +255,12 @@ struct HangarCamState {
     u8 pad38[0x20];
 }; // size 0x58
 
-// The hangar view: same layout as struct CameraSetup in display_list_builder.c (draw list head, viewport, fov, matrix)
-struct HangarView {
-    struct HangarModelLink *head; // 0x00
-    s32 lights;
-    void *late;
-    s32 early;
-    s32 width;
-    s32 height;
-    s32 centerX;
-    s32 centerY;
-    f32 fov;
-    f32 nearPlane;
-    f32 farPlane;
-    Mat4x3 mtx;
-};
-#define HANGAR_VIEW (*(struct HangarView *)&gHangarView)
-
 struct ShadowHob;
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color);
 void hangarSetSecondaryWeaponDisplay(u8 level, u8 craft);
 void updateHangarBayScene(u8);
 extern Vec3f hangarCraftShadowScales[8];
 extern OSId gMainLoopWorkerId;
-// load_hmt_and_hob is defined with an s16 third parameter, but this caller passes 0x8000 unextended
-void load_hmt_and_hob(char *, void *, u32, u32);
 
 extern u8 gGameSettingsSpeechVolume;
 extern u32 gGameSettingsNabooStarfighterCheatHash;
@@ -380,18 +371,18 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     }
     gFrameCounter = 0;
     gHangarElapsedFrames = 0.0f;
-    HANGAR_VIEW.width = 0x200;
-    HANGAR_VIEW.height = 0x154;
-    HANGAR_VIEW.centerX = 0x100;
-    HANGAR_VIEW.centerY = 0xAA;
-    HANGAR_VIEW.lights = 0;
-    HANGAR_VIEW.late = NULL;
-    HANGAR_VIEW.early = 0;
+    gHangarView.width = 0x200;
+    gHangarView.height = 0x154;
+    gHangarView.centerX = 0x100;
+    gHangarView.centerY = 0xAA;
+    gHangarView.lights = 0;
+    gHangarView.late = NULL;
+    gHangarView.early = 0;
     gHangarWeaponTextAlpha = 1.0f;
-    HANGAR_VIEW.fov = 45.0f;
-    HANGAR_VIEW.nearPlane = 0.1171875f;
-    HANGAR_VIEW.farPlane = 93.75f;
-    setMat34Identity(HANGAR_VIEW.mtx);
+    gHangarView.fov = 45.0f;
+    gHangarView.nearPlane = 0.1171875f;
+    gHangarView.farPlane = 93.75f;
+    setMat34Identity(gHangarView.mtx);
     setClearEnabled(0);
     selectRenderPresetByIndex(1);
     selectSecondaryPresetByIndex(1);
@@ -492,7 +483,10 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     load_hmt_and_hob("pl_crafts/ywing", NULL, 0, 0);
     load_hmt_and_hob("imp_stuff/tieinter", NULL, 0, 0);
     if (hangarNabooStarfighterAvailable) {
-        load_hmt_and_hob("pl_crafts/koelsch", (void *)gGameSettingsNabooStarfighterCheatHash, 0x8000, 0);
+        // The original passes the cheat hash word in the animColors slot (as mission_flow.c does), and passes
+        // 0x8000 unextended: this file called load_hmt_and_hob as if its flags were 32 bits, where the definition
+        // and every other caller use s16 (C20 in docs/code_audit/ISSUES.md). The callee tests bits 0-2 only.
+        ((void (*)(char *, f32 *, u32, u32))load_hmt_and_hob)("pl_crafts/koelsch", (f32 *)gGameSettingsNabooStarfighterCheatHash, 0x8000, 0);
     }
     load_hmt_and_hob("pl_crafts/awing", NULL, 0, 0);
     if (strlen(hangarLevelPlanetNames[level]) != 0) {
@@ -723,8 +717,8 @@ s32 runHangarSelectionFrame(u8 level) {
     tickAnimatedTextures(gHangarDeltaTime);
     hangarUpdateSecWeaponIfChanged(level, hangarBaytoCraftNameMap[hangarDesiredBay], gHangarDeltaTime);
     updateHangarBayScene(level);
-    HANGAR_DRAW_LIST.head = NULL;
-    HANGAR_DRAW_LIST.late = NULL;
+    gHangarView.head = NULL;
+    gHangarView.late = NULL;
     updateHangarShadows();
     addHangarBayToDrawList(gHangarTransport1BayIndex);
     addHangarBayToDrawList(gHangarTransport2BayIndex);
@@ -736,17 +730,17 @@ s32 runHangarSelectionFrame(u8 level) {
             addHangarBayToDrawList(i);
         }
     }
-    setupCameraMatrices((struct CameraSetup *)&HANGAR_DRAW_LIST);
+    setupCameraMatrices((struct CameraSetup *)&gHangarView);
     initRenderStateArrays();
-    HANGAR_DRAW_LIST.head = NULL;
-    HANGAR_DRAW_LIST.late = rebuildActiveDisplayObjectList(gHangarUiElementTable);
+    gHangarView.head = NULL;
+    gHangarView.late = rebuildActiveDisplayObjectList(gHangarUiElementTable);
     updateHangarBays();
     for (i = 0; i < gHangarBayCount; i++) {
         if ((gHangarBayDescriptorArrayPtr[i].flags.w & 0x08060000) == 0x20000) {
             addHangarBayToDrawList(i);
         }
     }
-    setupCameraMatrices((struct CameraSetup *)&HANGAR_DRAW_LIST);
+    setupCameraMatrices((struct CameraSetup *)&gHangarView);
     drawFrameProfilerBars();
     submitGfxFrame();
     if ((getControllerNewButtonsPressed(gHangarControllerIndex) & 0x4000) && !isScreenFadeActive()) {
@@ -756,9 +750,9 @@ s32 runHangarSelectionFrame(u8 level) {
         if (gHangarVoiceLine != NULL) {
             requestVoiceLineFadeOut(gHangarVoiceLine);
         }
-        startScreenFade(gHangarUiElementTable, &HANGAR_DRAW_LIST, 24.0f);
+        startScreenFade(gHangarUiElementTable, (struct TextOverlayDims *)&gHangarView, 24.0f);
     }
-    if (stepScreenFade(gHangarUiElementTable, &HANGAR_DRAW_LIST, gHangarDeltaTime)) {
+    if (stepScreenFade(gHangarUiElementTable, &gHangarView, gHangarDeltaTime)) {
         return gHangarSelectionResult;
     }
     return 0xFFFFFF;
@@ -807,12 +801,15 @@ void updateHangarShadows(void) {
         if (isSphereInViewFrustum(&gHangarView, 0, &pos, (sz < sx) ? sx : sz, screenPos) &&
             ((hangarMap1ToCraftIdMap[bay] != 6) || hangarTieInterceptorAvailable) &&
             ((hangarMap1ToCraftIdMap[bay] != 8) || hangarNabooStarfighterAvailable)) {
-            node->link.next = gHangarView;
-            if (gHangarView != NULL) {
-                gHangarView->prev = &node->link;
+            // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
+            struct HangarModelLink **head = &gHangarView.head;
+
+            node->link.next = *head;
+            if (*head != NULL) {
+                (*head)->prev = &node->link;
             }
             node->link.prev = NULL;
-            gHangarView = &node->link;
+            *head = &node->link;
         }
     }
     for (i = 0; i < gHangarBayCount; i++) {
@@ -838,13 +835,16 @@ void updateHangarShadows(void) {
             rotateMat34Z(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.v[2]);
             translateMat34(desc->node.mtx, pos.v[0], 29.35f, pos.v[2]);
             // needed to match: model->unk0 written twice, not through the bounds local (target loads it into a3)
-            if (projectModelBoundsToScreen(&gHangarView, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68, 0, 0)) {
-                desc->node.link.next = gHangarView;
-                if (gHangarView != NULL) {
-                    gHangarView->prev = &node->link;
+            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68, 0, 0)) {
+                // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
+                struct HangarModelLink **head = &gHangarView.head;
+
+                desc->node.link.next = *head;
+                if (*head != NULL) {
+                    (*head)->prev = &node->link;
                 }
                 node->link.prev = NULL;
-                gHangarView = &node->link;
+                *head = &node->link;
             }
         }
     }
@@ -885,7 +885,6 @@ extern struct HangarSongCmd gHangarLaunchSongCmd;
 extern Vec3f gHangarListenerPos;
 extern Vec3f gHangarListenerUp;
 extern Vec3f gHangarListenerFront;
-extern Mat4x3 gHangarViewMatrix;
 extern u8 gHangarSelectPending;
 extern s32 gHangarSelectionResult;
 extern u8 gHangarEyeRouteIndex;
@@ -900,7 +899,6 @@ extern f32 gHangarTieRouteDir;
 extern f32 gHangarEnvMapFlicker;
 extern f32 gHangarCraftRestHeight;
 extern f32 gHangarLaunchProgress;
-extern struct HangarVec3 D_menu_overlay_800CD774[];
 extern Vec3f gHangarWatchEyePos;
 extern Vec3f gHangarCameraAngles;
 extern Vec3f gHangarLaunchStartPos;
@@ -1050,7 +1048,7 @@ void updateHangarBayScene(u8 level) {
             gHangarCameraEye[1] += gHangarCamRoutes[gHangarEyeRouteIndex].pos->v[1];
             gHangarCameraEye[2] += gHangarCamRoutes[gHangarEyeRouteIndex].pos->v[2];
             if (hangarCameraState != 3) {
-                lerpVec3(gHangarCameraEye, (f32 *)&((struct HangarVec3 *)&gHangarLaunchProgress)[gHangarCurrentBayCraft],
+                lerpVec3(gHangarCameraEye, gHangarCamStartPositions[gHangarCurrentBayCraft - 1].v,
                          gHangarCameraEye, quadraticEaseInOut(gHangarCameraOrbitAccum));
             }
             break;
@@ -1235,7 +1233,7 @@ void updateHangarBayScene(u8 level) {
                 }
             }
             if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] == 6) {
-                lerpVec3(gHangarWatchEyePos, (f32 *)&D_menu_overlay_800CD774[gHangarCurrentBayCraft], (f32 *)&D_menu_overlay_800CD774[9],
+                lerpVec3(gHangarWatchEyePos, gHangarCamWatchPositions[gHangarCurrentBayCraft - 1].v, gHangarCamWatchPositions[8].v,
                          quadraticEaseInOut(HBAY(gHangarCurrentBayCraft).timer / HBAY(gHangarCurrentBayCraft).period));
             } else {
                 V3(gHangarWatchEyePos) = gHangarCamWatchPositions[gHangarCurrentBayCraft - 1];
@@ -1413,7 +1411,7 @@ void updateHangarBayScene(u8 level) {
     }
     sndUpdateListener(&gHangarAudioListener, gHangarListenerPos, gHangarListenerFront, gHangarListenerFront,
                          gHangarListenerUp, 0x7F);
-    mat3x3InverseInto(gHangarViewMatrix, mtx);
+    mat3x3InverseInto(gHangarView.mtx, mtx);
     render = 0;
     vi = 0;
     if ((gHangarCameraOrbitSpeed == 0.0f) && (gHangarTargetOrbitSpeed == 0.0f) && (hangarCameraState == 3)) {
@@ -1471,7 +1469,7 @@ static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, s
 
 static inline void hangarUpdateBayAudio(struct HangarBayDescriptor *d) {
     hangarSubVec3(&d->vel, &d->pos, &d->prevPos);
-    sndUpdateEmitter(d->audio, d->pos.v, d->vel.v, d->unk273);
+    sndUpdateEmitter((struct SndEmitterUpdateView *)d->audio, (struct Unk3DVec *)d->pos.v, (struct Unk3DVec *)d->vel.v, d->unk273);
 }
 
 void updateHangarBays(void) {
@@ -1494,7 +1492,7 @@ void updateHangarBays(void) {
                 if (t >= 1.0f) {
                     BAY(i).timer -= BAY(i).period;
                     t = BAY(i).timer / BAY(i).period;
-                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).datItem + 0x10, &BAY(i).pos, BAY(i).rot.v, t);
+                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).datItem + 0x10, &BAY(i).pos, (struct UnkAnchorTransform *)BAY(i).rot.v, t);
                 }
                 { struct HangarBayDescriptor *d1 = &gHangarBayDescriptorArrayPtr[i];
                 placeOnSplineWithOrientation(d1->anchor, d1->datItem + 0x10, &d1->pos, d1->rot.v, d1->unk224,

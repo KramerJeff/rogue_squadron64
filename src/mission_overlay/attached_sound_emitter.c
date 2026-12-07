@@ -12,6 +12,7 @@
 #include "main/musyx_synth.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "mission_overlay/attached_sound_emitter.h"
+#include "game_settings.h"
 
 typedef struct {
     u16 fxId;
@@ -47,8 +48,6 @@ typedef struct {
 
 extern Emitter3DDesc attachedSoundEmitterDescs[];
 extern u16 gNpcCategoryHeadSoundEmitters;
-/* AUDIT: kept, the scalar s32 in main/bss_80130B10.h gives the load a different schedule: the header's type gives DIFF 9 in attached3DSoundEmitterNpcHandler */
-extern s32 gGameSettingsCheatCodeFlags[];
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -78,7 +77,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
             return 1;
         }
         ctx->ownerRef = createNpcReference(npc->slot, ctx->ownerSlot);
-        if (!(gGameSettingsCheatCodeFlags[0] & 2) || ctx->descIdx != 3 || ctx->ownerSlot != (u16)getPlayerNpcSlot(0)) {
+        if (!(gGameSettings.cheatCodeFlags[0] & 2) || ctx->descIdx != 3 || ctx->ownerSlot != (u16)getPlayerNpcSlot(0)) {
             fxId = desc->fxId;
         } else {
             fxId = 0x78;

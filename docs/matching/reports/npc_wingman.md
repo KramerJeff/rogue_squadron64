@@ -77,3 +77,19 @@ Nothing needed outside the file.
 ## Vec3f cleanup, 2026-12-06
 
 TvVec became struct { f32 v[3]; }; sp28.v uses rewritten; 2 region warnings fixed. All functions still match.
+
+## B11 fix, 2026-12-07
+
+`WmObj` and `TvObj` now start with `union PlayerFrame frame; /* 0x00 */` (from `include/player.h`) in place of
+`x, y, z`, the 0x18 pad and `vel[3]`; later offsets are unchanged. Every whole-object pass became a member pass:
+`frame.m` for `setFrameFromEulerAngles` / `buildMat34FromFrame` / `buildMat34FromFrameScaled3`; `frame.v.pos` for
+`submitMeshInstanceIfVisible`, `isNpcWithinActiveReferenceRange`, `spawnExplosionSprite`, `spawnTerrainPointLight`,
+`spawnWaterSprayDebrisAndBurst`; `(struct MovingPoint *)&o->frame` for `checkDatTriggerZoneCrossings`;
+`(struct BankingBasis *)&o->frame` for `updateCraftShadow`; `(struct SndFVector *)` / `(struct Unk3DVec *)` /
+`(struct UnkVec3 *)` casts of `frame.v.pos` / `frame.v.vel` for the sound and effect calls.
+
+The `u8 *npc` / `u8 *tie` helpers (signatures kept, and they precede the typedefs) now name the frame through
+`((union PlayerFrame *)npc)->v.pos/fwd/up/vel` / `->m` wherever they passed the object or `npc + 0xC/0x18/0x24` as a
+vector or frame. Raw scalar reads (`TF(0)`, `*(f32 *)(npc + 0x24)`) were left. All functions still match
+(`OBJECT MATCH`). Remaining clang warnings in the file are other issues (mesh `+ 0x28` matrices, `u8[48]` texture
+buffers, `NpcContext` / `SndEmitter` views).

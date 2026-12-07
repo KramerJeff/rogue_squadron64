@@ -1579,7 +1579,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
             if (st->engineAudioActive != 0) {
                 sndUpdateEmitter((void *)st->engineAudio, (void *)ctx, (void *)ctx->velocity, st->unkB2);
             }
-            submitMeshInstanceIfVisible(draw->render, ctx->mesh, (void *)ctx, ctx->radius);
+            submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->pos, ctx->radius);
             if (ctx->shadow != NULL) {
                 updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->shadow);
             }

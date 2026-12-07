@@ -2682,7 +2682,7 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
     f32 *base;
     Vec3f pos;
     Vec3f dir;
-    struct Struct3f up = { 0.0f, 1.0f, 0.0f };
+    union { struct Struct3f s; Vec3f v; } up = { { 0.0f, 1.0f, 0.0f } };
     struct UnkColor4 color = { 0xFF, 0xFF, 0xFF, 0x80 };
     f32 a;
     f32 b;
@@ -2709,10 +2709,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
             spawnExplosionSprite(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, owner->debrisPos[which], &up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
     destroyNpcSlotByIndex(owner->debris[which]);
     owner->debris[which] = 0xFFFF;
     owner->fx[which] = 0xFFFF;

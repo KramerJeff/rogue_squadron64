@@ -490,7 +490,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
             sndUpdateEmitter(droid + 0x68, droid, droid + 0x24, 0x64);
         }
         buildMat34FromFrame(*(u8 **)(droid + 0x30) + 0x28, droid, *(f32 *)(droid + 0x50));
-        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, *(void **)(droid + 0x30), droid, *(f32 *)(droid + 0x4C));
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, *(void **)(droid + 0x30), (f32 *)droid, *(f32 *)(droid + 0x4C));
         }
         return 1;
     case 5:

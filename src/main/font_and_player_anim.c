@@ -1080,9 +1080,10 @@ u16 getGlyphTextureIdS(u16 fontId, u8 c) {
     return 0xFFFF;
 }
 
-u16 getGlyphTextureIdA(u16 fontId, u8 c) {
+u16 getGlyphTextureIdA(u16 fontId, s32 charCode) {
     u16 i;
     struct Font *font;
+    u8 c = charCode;
 
     font = gFonts[fontId];
     for (i = 0; i < font->symbolCount; i++) {

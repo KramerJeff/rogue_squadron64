@@ -402,3 +402,29 @@ Lessons:
 ## Vec3f cleanup, 2026-12-06
 
 Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&gHangarLaunchProgress)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `gHangarCamStartPositions[craft - 1].v` gives OBJECT DIFFERS), and line 382 `setMat34Identity(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `gHangarView` and spans several globals, so it needs a data layout change. OBJECT MATCH.
+
+## B11 fix, 2026-12-07
+
+One declaration per object; no casts of a neighbouring global. Code is byte-identical; `check_func` says
+`OBJECT DIFFERS` (updateHangarBayScene DIFF score=6) only because three `%hi/%lo` pairs name a different symbol
+until the symbol-file / `reloc_addrs.txt` change below is applied and the refs are re-snapshotted.
+
+- `gHangarView` is now `extern struct HangarView gHangarView;` (0x5C: list head, viewport, fov, view matrix at 0x2C).
+  The `HANGAR_VIEW` / `HANGAR_DRAW_LIST` casts and `struct HangarDrawList` are gone; the code writes
+  `gHangarView.width`, `.head`, `.late`, `setMat34Identity(gHangarView.mtx)`. `gHangarViewMatrix` (0x800CD69C) is
+  `gHangarView.mtx`, so its extern is gone. The callees get `(struct BoundsView *)` / `(struct CameraSetup *)` /
+  `(struct TextOverlayDims *)&gHangarView`, their views of the same object.
+- The draw-list pushes (addHangarBayToDrawList, both in updateHangarShadows) read and write the head through a
+  block-local `struct HangarModelLink **head = &gHangarView.head;`. With `gHangarView.head` directly, the head is
+  an in-struct mem and gcc reloads it after the `link.next` store (DIFF 5 and 14); through the pointer it is a
+  scalar mem at a fixed address, as when the head was a lone pointer global, and both match.
+- `lerpVec3(..., gHangarCamStartPositions[craft - 1].v, ...)` replaces the `gHangarLaunchProgress` cast, and
+  `gHangarCamWatchPositions[craft - 1].v, gHangarCamWatchPositions[8].v` replace the `D_menu_overlay_800CD774`
+  extern (that auto label is `gHangarCamStartPositions[7]`; the code uses it as the watch table's -0xC base).
+- Casts to the callee's view type on the right member: `sndUpdateEmitter((struct SndEmitterUpdateView *)d->audio,
+  (struct Unk3DVec *)d->pos.v, (struct Unk3DVec *)d->vel.v, ...)`, `(struct UnkAnchorTransform *)BAY(i).rot.v`.
+- Needed outside the file: `gHangarView` `size:0x5C`, delete `gHangarViewMatrix`, and six `reloc_addrs.txt` lines
+  (0x112FE4/8 `gHangarCamStartPositions -0xC`, 0x113B98/C `gHangarCamWatchPositions -0xC`, 0x1149BC/C0
+  `gHangarView +0x2C`).
+- GCC `-Warray-bounds` / `-Wstringop-overflow` reports for the file: all gone. Left (clang): the
+  `model->unk0 + 0x5C` byte pointer passed as `f32 *` to projectModelBoundsToScreen (3 sites, not B11).

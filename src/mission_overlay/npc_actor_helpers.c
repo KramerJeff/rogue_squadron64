@@ -1212,7 +1212,7 @@ s32 isVectorInConeWriteDistance(Mat4x3 frame, f32 range, f32 cone, Vec3f target,
 
 s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused, struct Struct3f *outAxis) {
     Vec3f delta;
-    struct Struct3f axis;
+    union { Vec3f v; struct Struct3f s; } axis;
     f32 *temp_s1;
     f32 cosAngle;
     f32 temp_fs0;
@@ -1230,34 +1230,34 @@ s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target,
     if (cosAngle < cone) return 0;
 
     acosfApprox(cosAngle);
-    vec3Cross(&axis, frame[1], delta);
-    if (vec3Length(&axis) != 0.0f) {
-        normalize_vector((f32 *)&axis);
+    vec3Cross(axis.v, frame[1], delta);
+    if (vec3Length(axis.v) != 0.0f) {
+        normalize_vector(axis.v);
     }
-    *outAxis = axis;
+    *outAxis = axis.s;
     return 1;
 }
 
 f32 computeTurnVectorTowardTarget(Mat4x3 frame, Vec3f target, struct Struct3f *outAxis) {
     Vec3f delta;
-    struct Struct3f axis;
+    union { Vec3f v; struct Struct3f s; } axis;
     f32 angle;
 
     delta[0] = target[0] - frame[0][0];
     delta[1] = target[1] - frame[0][1];
     delta[2] = target[2] - frame[0][2];
     angle = acosfApprox(vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) * 57.29578f;
-    vec3Cross(&axis, frame[1], delta);
-    if (vec3Length(&axis) != 0.0f) {
-        normalize_vector((f32 *)&axis);
+    vec3Cross(axis.v, frame[1], delta);
+    if (vec3Length(axis.v) != 0.0f) {
+        normalize_vector(axis.v);
     }
-    *outAxis = axis;
+    *outAxis = axis.s;
     return angle;
 }
 
 f32 computeTurnVectorAndDistanceToTarget(Mat4x3 frame, Vec3f target, struct Struct3f *outAxis, f32 *outDist) {
     Vec3f delta;
-    struct Struct3f axis;
+    union { Vec3f v; struct Struct3f s; } axis;
     f32 angle;
 
     delta[0] = target[0] - frame[0][0];
@@ -1265,11 +1265,11 @@ f32 computeTurnVectorAndDistanceToTarget(Mat4x3 frame, Vec3f target, struct Stru
     delta[2] = target[2] - frame[0][2];
     *outDist = vec3Length(delta);
     angle = acosfApprox(vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) * 57.29578f;
-    vec3Cross(&axis, frame[1], delta);
-    if (vec3Length(&axis) != 0.0f) {
-        normalize_vector((f32 *)&axis);
+    vec3Cross(axis.v, frame[1], delta);
+    if (vec3Length(axis.v) != 0.0f) {
+        normalize_vector(axis.v);
     }
-    *outAxis = axis;
+    *outAxis = axis.s;
     return angle;
 }
 

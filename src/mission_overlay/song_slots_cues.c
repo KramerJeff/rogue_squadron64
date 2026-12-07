@@ -822,10 +822,7 @@ void preloadSceneReferencedSongs(void) {
         if (list[0].next != -1) {
             do {
                 p = &list[p->next];
-                /* AUDIT: the target loads unk4 signed and passes it unmasked, which the real u16 prototype
-                 * (main/audio_listener_snd_load.h) cannot produce; called through an s16 view to match.
-                 * Correct form: pushSndGroup(p->groupId). */
-                ((s32 (*)(s16))pushSndGroup)(p->groupId);
+                pushSndGroup(p->groupId);
             } while (p->next != -1);
         }
         for (i = 0; i < songCount; i++) {
