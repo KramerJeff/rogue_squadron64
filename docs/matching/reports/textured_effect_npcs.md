@@ -264,7 +264,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
 - `UnkObjectiveArgs` and `GlowNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
   them (unchanged).
 - Added includes `mission_overlay/scripted_actor_effects.h`, `mission_overlay/dat_event_triggers.h`, `main/craft_npc_spawning.h`; local prototypes for
-  setFrameFromEulerAngles (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerSlotPositionVec3,
+  setFrameFromEulerAngles (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerCraftPushVelocity,
   transformMeshPartIntoWorld, setRandomPartLaunch, concatChildTransformAlongChain, spawnHeavyMechSubEffect,
   spawnTerrainPointLight, registerTextureAnimSlot (see below).
 

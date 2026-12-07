@@ -21,7 +21,7 @@ struct LevelDat {
 };
 
 extern struct hmp_context gWaterTerrain;
-extern s16 D_main_bss_80137D00;
+extern s16 gHudHighResVariant;
 extern s16 D_main_bss_8013805C;
 extern u32 gFrameCounter;
 

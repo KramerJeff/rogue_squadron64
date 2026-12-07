@@ -105,7 +105,7 @@ struct SceneViewSlot {
 
 extern struct SceneViewSlot gSceneViewSlots[];
 
-/* One entry of D_main_bss_8013800C: the player matrix at its head (gPlayers[i].inner.unk250, 0x254 bytes into gPlayers[i]); the
+/* One entry of gPlayerCraftMatrices: the player matrix at its head (gPlayers[i].inner.craftMatrix, 0x254 bytes into gPlayers[i]); the
  * entries are 0x2A0 bytes apart. */
 struct ScenePlayerMtxSlot {
     struct PlayerMtx mtx;
@@ -118,7 +118,7 @@ struct SceneEffectSlot {
     u8 padF8[0x3E0 - 0xF8];
 };
 
-extern struct ScenePlayerMtxSlot D_main_bss_8013800C[];
+extern struct ScenePlayerMtxSlot gPlayerCraftMatrices[];
 extern struct CameraObject gPlayerViewCameras[][6];
 extern struct SceneEffectSlot gCrashCameras[];
 extern struct CameraObject *gPrimaryViewCamera; /* the camera of scene view slot 0 (gSceneViewSlots[0].camera) */

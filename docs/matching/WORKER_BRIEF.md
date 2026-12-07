@@ -99,7 +99,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
   computation the target mixes in before the sqrt comes before the call in the source (`computeGridCellQuarterNormals`,
   main/grid_cell_mesh). Check which helper the file already uses before blaming the scheduler.
 - `fabsfAsm` (approved 2026-11-28, first used in mission_overlay/player_craft_physics
-  `computeCraftSelectTurnFromInput`): when the target's `abs.s` stays where the source puts it (not moved into a
+  `steerCraftBackInsideFlightBounds`): when the target's `abs.s` stays where the source puts it (not moved into a
   branch delay slot, no other instruction such as a loop's `i++` scheduled across it), the original was probably an
   inline-asm abs. It is a full scheduling barrier for registers too: anything the target has above the `abs.s` must
   come before the call in the source (`spawnWorldDevastatorVacuumDebris`, main/textured_effect_npcs). A barrier
@@ -282,7 +282,7 @@ function, use it as a map only:
 - When a fork lead exists for a draft stuck on a schedule, port the fork's whole control shape (separate
   temporaries, explicit dead cases, chained gotos) before reading dumps: it removed an identical-arms trick and a
   hoisted constant from the old draft and matched at once (`loadJfifAsset`, menu_overlay/jfif_handling: 5 -> 0).
-  `playerFalconMainUpdate` (mission_overlay/player_falcon) needed the fork's macro form reshaped, see "cse, combine
+  `playerFalconAimTurrets` (mission_overlay/player_falcon) needed the fork's macro form reshaped, see "cse, combine
   and jump".
 
 ### Library code
@@ -420,7 +420,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - Fast loop for a small function: a minimal scratch `.c` (the function plus its local structs), cpp plus cc1n64
   with the dump flags, diffed against the target with `$L` labels normalised; 50 variants take seconds.
 - **Read the `.sched` dump first for a one-pair scheduling diff.** On 2026-12-03 two giant drafts that the permuter
-  and long edit lists had not moved (`tickCutsceneObject` 4, `composeEffectObjectTransformMatrix` 2) each matched in
+  and long edit lists had not moved (`updateCraftGroundEffectsAndAltitudeLimits` 4, `playerSnowSpeederUpdateFlight` 2) each matched in
   about four minutes from the dump. The `-dS` ready-list trace (`ready list at T-n`) shows why sched1 placed each
   insn; wave 18 took cases 2/4/5 of `spawnNpcBurstAlongSegment` from 28 diff lines to 0 by statement order alone.
 - **Work out global-alloc order by hand from `.lreg`**: it prints "Register N used R times across L insns";
@@ -678,7 +678,7 @@ Register births:
   So a loaded value that must come after a `lui` needs a variable that is set twice (`tickAudioChannel`,
   main/musyx_synth): reuse an int local that held an earlier value in the same hard register, and pass it into the
   inline as a parameter. The second set must survive combine (`x = a; x *= k;` in one expression does not count)
-  (`composeEffectObjectTransformMatrix`, mission_overlay/player_snow_speeder).
+  (`playerSnowSpeederUpdateFlight`, mission_overlay/player_snow_speeder).
 - A float that sched1 should place late (`mov.s $f20,$f0` after an argument move): if the variable is assigned many
   times in the function it never gets the birthing boost. A block-local set once does (`updateHangarBayScene` case 4,
   menu_overlay/hangar_scene). A variable set in two branches is set twice and loses birth priority; one variable per
@@ -712,7 +712,7 @@ Specific placements:
 - A constant set (`a = 0.4f;`) scheduled before a call's argument loads when the target has it after: move the
   assignment below the call statement. Next to the call it ties with the `$f12`/`$f14` loads, and the insn with the
   higher luid (later in the source) wins. In `.sched` the loser shows `insn N has a greater potential hazard`
-  (`tickCutsceneObject`, mission_overlay/player_craft_physics, matched from the dump after the permuter and a list of
+  (`updateCraftGroundEffectsAndAltitudeLimits`, mission_overlay/player_craft_physics, matched from the dump after the permuter and a list of
   edits failed).
 - **A constant call argument after a long store-only block** (`li a0,16`) can be hoisted by sched1 to the top of the
   block, which takes `a0` out of allocation for the whole block and shifts every register by one. A
@@ -799,7 +799,7 @@ Specific placements:
   a local; a store to a global in between makes gcc reload it (`loadPlayerStartPosition`,
   mission_overlay/player_craft_physics: no volatile needed). When the value was just stored, CSE forwards the store
   into the next load; write the store in each arm of an if/else instead, which flushes CSE at the join
-  (`updateSplineCraftTransform`, same file).
+  (`updateCraftDeathSpiral`, same file).
 - A field loaded twice before any store in the target: the source has a store between the reads
   (`p->a += p->b * dt; p->b += k * dt;` reloads `b`; a temporary for the first sum loads it once).
 
@@ -857,7 +857,7 @@ Cross-jumping (jump2):
   compares the insns before each `j L` with the code that falls into L, and one matching insn is enough. So arms that
   all end in the same insn (`x += k * c;` in each arm) merge only that last insn. Write a temporary per arm and one
   shared update after the join (`s = k * c;` ... `x += s;`); the arms then pair up through the jump-to-jump check
-  (`playerFalconMainUpdate`, mission_overlay/player_falcon, from the fork's macro form after two permuter runs
+  (`playerFalconAimTurrets`, mission_overlay/player_falcon, from the fork's macro form after two permuter runs
   failed).
 - In gcc 2.7.2, `find_cross_jump` skips every NOTE and CODE_LABEL as it walks back from the target label. So labels,
   loop notes and an empty `do { } while (0)` cannot stop cross-jumping at a fall-through. Only a real USE or CLOBBER

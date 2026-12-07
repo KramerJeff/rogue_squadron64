@@ -439,11 +439,11 @@ Data source for every check below: the ROM's level files, decompressed by
 type-7 offset lists, `wing.py` and `modes.py` do the checks). Levels are `level/lv_0` .. `level/lv_k`, 21 files,
 index = `enum Level`.
 
-### P9: `initOrUpdatePauseScreenDim`, `src/mission_overlay/hud_and_pause_menu.c`
+### P9: `updatePauseMenu`, `src/mission_overlay/hud_and_pause_menu.c`
 
 #### Question
 
-The objective-speech step reads `D_mission_overlay_80109D80[idx + gCurrentLevel * 4]` (84 bytes, 21 rows of 4) with
+The objective-speech step reads `missionObjectiveSpeechIds[idx + gCurrentLevel * 4]` (84 bytes, 21 rows of 4) with
 no bound. `idx` is `objectiveSpeechIdx`, always 0-3 (set to 0, then `(idx + 1) % 4`). What values can
 `gCurrentLevel` hold while this runs?
 
@@ -696,11 +696,11 @@ passes the firing NPC's own live id: player crafts `p->npcSlot = self->slot`; ac
 passes 0xFFFF (no send), and `guided_effect_npcs.c:346` (the only caller with a held owner) passes `arg4 = 0`, which
 skips the query. A type-20 building never fires a cue, so it is never the owner.
 
-**Sender 2, `findProbeNpcHit` in `stepObjectOrientationTowardTarget` (`object_orientation_steering.c:89`):
+**Sender 2, `findProbeNpcHit` in `deflectCraftFromCollisions` (`object_orientation_steering.c:89`):
 Original game bug, reached, harmless.** P8's premise that debris never joins list 14 is wrong:
 `updateDestructionDebrisNpc` case 1 joins list 14 whenever the object is not already destroyed
 (`craft_npc_spawning.c:778`; 0x8006CE3C `lhu a0,-27268(v0)` = `D_main_bss_8013957C`, 0x8006CE40 `jal
-linkNpcIntoChain`) and sets `unk0C` to its mesh. The probe list is `D_mission_overlay_8010B4EC = {0x000E, 0xFFFF}`,
+linkNpcIntoChain`) and sets `unk0C` to its mesh. The probe list is `craftCollisionNpcCategories = {0x000E, 0xFFFF}`,
 i.e. list 14, and the player craft runs this every frame it moves, for 6 probe points, against every list-14 member
 with `unk0C != 0`. The shipped level DATs have 955 type-20 records in 18 of the 21 levels. So the 8-byte reply happens
 in normal play. Where it lands: `q` is at sp+0x470 (0x800FF254 `addiu a2,sp,1136`; `q.type` read at 0x800FF268

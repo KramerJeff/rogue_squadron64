@@ -8,18 +8,18 @@ Compiler: default (gcc 2.8.1 -O2) is right; `--try-compilers` was not needed bec
 - `playerVwingUpdate` (297): C written, same instructions as the target. `check_func.py` still shows `DIFF score=10`
   because of relocation names only (see "reloc_addrs lines"). It is a functional match.
 - `playerVwingInit` (140): draft, score 12 (see below).
-- `orientVwingSubmodelByQuat` (220): draft, score 83.
-- `tickVwingEngineAudio` (383), `updateVwingEngineEffect` (620): not attempted (time, and the brief says skip the 638).
+- `playerVwingFireBlaster` (220): draft, score 83.
+- `playerVwingUpdateWeapons` (383), `playerVwingUpdateFlight` (620): not attempted (time, and the brief says skip the 638).
 
 ## playerVwingUpdate
 
 Built from `playerFalconUpdate` in player_falcon. Differences from the falcon one:
-- `rs_malloc(0x30, 0)`, mesh name `"vwing"`, animation list `D_mission_overlay_8010996C`.
+- `rs_malloc(0x30, 0)`, mesh name `"vwing"`, animation list `gVwingCraftAnimList`.
 - NPC context: `if (D_main_bss_80130B58 & 2) ctx = alloc(0.13f, 0.26f, 0xB); else ctx = alloc(0.2f, 0.15f, 1);` then
   `p->unk0BC = ctx;` after the branch. Storing inside each branch puts the `sw` one slot too early.
 - Case 4 has an extra block: `if (D_main_bss_80130B58 & 2) { buildScaleMat34(sp18, 1.4f, 1.4f, 1.4f);
   mat3x4Multiply(obj + 0x28, sp18, obj + 0x28); }` with `f32 sp18[12]` declared inside that block.
-- `updateVwingEngineEffect` and `tickVwingEngineAudio` take `*(f32 *)arg2` (a plain `*arg2` converts u32 to float).
+- `playerVwingUpdateFlight` and `playerVwingUpdateWeapons` take `*(f32 *)arg2` (a plain `*arg2` converts u32 to float).
 - `buildScaleMat34` / `mat3x4Multiply` are declared locally with `void *` (header math_vec_trig.h / 192E0.h use Mat4x3,
   and including math_vec_trig.h clashes with the local orient prototypes). The float args must be a prototype of `f32`;
   without any prototype they are promoted to double.
@@ -46,7 +46,7 @@ rom:0xBAE94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 rom:0xBAED8 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
 rom:0xBAEDC reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 ```
-(The first two pairs are for `playerVwingInit` / `orientVwingSubmodelByQuat` once they are in C; orient's are at
+(The first two pairs are for `playerVwingInit` / `playerVwingFireBlaster` once they are in C; orient's are at
 ROM 0xBA244/0xBA248 in the asm, Init's at 0xB9620/0xB9624.) Add `rom:0xBA244`/`0xBA248` as well when orient matches.
 
 ## playerVwingInit (draft, score 12)
@@ -59,7 +59,7 @@ the 0.15 store) took the score from 29-43 down to 12. Tried: moving the 0.2 stor
 a `f32 c2 = 0.2f` local (moves the literal in rodata), moving the 20.0/50.0 stores next to their first use,
 splitting vs chaining. Looks like a permuter candidate (statement order of the constant stores).
 
-## orientVwingSubmodelByQuat (draft, score 83)
+## playerVwingFireBlaster (draft, score 83)
 
 Structure is right (all calls and branches in order, 217 vs 220 insns). Notes:
 - `sp20` is a `Mat4x3` (pos, then two direction vectors at +0x0C, +0x18) filled by `computeAttachPointTransform`; the
@@ -82,21 +82,21 @@ None required for this file. Drafts rely on local prototypes only.
 - `playerVwingInit` (140): MATCH. The chained `unk170[1] = unk160[1] = 0.2f` is split: `unk160[1] = 0.2f` goes
   between the `unk0CC[26]` and `unk0CC[30]` stores, `unk170[1] = 0.2f` right after `unk170[0] = 0.0f`. A grid over
   both positions found the match (earlier spots hoist the last store or give 0.2 the wrong FP register).
-- `orientVwingSubmodelByQuat` (220): MATCH. What it took:
+- `playerVwingFireBlaster` (220): MATCH. What it took:
   - scale branch: `if (!= 3) { ang *= 0.4f; } else { scale = 0.6f; if (fire_mode != 1) scale = 0.8f; ang *= scale; }`.
     A plain `scale = 0.4f` arm gets turned into `scale = 0.4; if (==3) ...` by jump optimisation.
-  - `char *name = "a_b"` temporary (the string address goes through v0, as in player_ywing's emitTexturedEffectCue).
+  - `char *name = "a_b"` temporary (the string address goes through v0, as in player_ywing's playerYwingFireBlaster).
   - `VwingVec *axis = &sp80.v` set just before vec3Cross, so &sp80 lives in s2 across the branches; that fills the
     callee-saved registers and pushes the `u8 arg3` copy to the stack (frame 0xC8).
   - duplicated branch code around `quatFromAxisAngleSafe` (`if (arg0) call; else call;`), found by the permuter.
     The join label stops CSE from reusing the &sp60 pseudo for the two rotations.
-- `tickVwingEngineAudio` (383): MATCH. Modelled on computeTieInterceptorOrientation (player_tie_interceptor). VwingState gained
+- `playerVwingUpdateWeapons` (383): MATCH. Modelled on playerTieInterceptorUpdateWeapons (player_tie_interceptor). VwingState gained
   fields: node[2] at 0x04, obj[2] at 0x0C, angle 0x14, heat 0x18, u8 0x1C/0x1D, counter 0x1E. The second
   `counter++` has to come before `angle += dt * 800.0f`.
-- `updateVwingEngineEffect` (620): draft (see its NON_MATCHING line). Pose blocks are a `poseVwingNode` inline
+- `playerVwingUpdateFlight` (620): draft (see its NON_MATCHING line). Pose blocks are a `poseVwingNode` inline
   (like poseYwingNode in player_ywing, Slot0 rotation only). `0.375f` is passed through a `union { f32 f; u32 i; }`
   local: only that makes gcc build the constant with `lui a1,0x3ec0` (no rodata literal), like the target. The
-  `m = &D_main_bss_8013800C[slot]` load has to come before the sp38 stores. 10.8 is `10.799999f` (0x412CCCCC).
+  `m = &gPlayerCraftMatrices[slot]` load has to come before the sp38 stores. 10.8 is `10.799999f` (0x412CCCCC).
   Left: the `gPlayers[p->unk0B8].inner.unk250[0/3/6]` reads use base gPlayers+0x254 folded into one register
   (a1+0x250, offsets 0/0xC/0x18), but ours uses gPlayers + displacement. Several access forms tried (casts, (u8*)
   offsets, Mat4x3 views, &...->), all identical. The 1.0f/slot load order in the boot-config call is also swapped.
@@ -108,7 +108,7 @@ No header, symbol or reloc changes needed.
 
 ## Depth pass (2026-11-30)
 
-### updateVwingEngineEffect (620): draft, score 9 -> 5; matches after a player.h change
+### playerVwingUpdateFlight (620): draft, score 9 -> 5; matches after a player.h change
 
 - Fixed in the draft: `v = p->unk0CC[8];` moves above the first `unk250` read (the target loads it between that
   read and its store), and `one = 1.0f;` is assigned before `updatePlayerCraftPhysics(p, dt)` instead of inside
@@ -144,4 +144,4 @@ No header, symbol or reloc changes needed.
 - Not permuted (the remaining difference is a type question).
 
 Orchestrator follow-up (2026-11-30): `player.h` now types `unk250` as `struct PlayerMtx { f32 m[4][3]; }` and
-`unk280` as `struct Struct3f`, and `updateVwingEngineEffect` is enabled (the file is all C).
+`unk280` as `struct Struct3f`, and `playerVwingUpdateFlight` is enabled (the file is all C).

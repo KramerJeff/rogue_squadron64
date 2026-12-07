@@ -79,7 +79,7 @@ void initVoiceSubtitleSystem(void);
 void initPlayerMissionStateFromSettings(void);
 void gatherActiveUnlockFlags(void);
 void initPlayerStructs(void);
-void initAllPlayersHudTracking(void);
+void initControllerBindings(void);
 void loadWeaponsHobObjects(void);
 s32 getLevelExpansionMemoryBudget(void);
 void initWaterSprayEffectAndSfx(void);
@@ -149,14 +149,14 @@ void func_mission_overlay_800FA250(void) {
     rs_memset((u8 *)gObjectiveCounts, 0, 0x200);
     rs_memset(gObjectiveBooleans, 0, 0x80);
     initPlayerStructs();
-    initAllPlayersHudTracking();
+    initControllerBindings();
     for (i = 0; i < 1; i++) {
-        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.pause;
-        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.drop_camera;
-        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.switch_view;
-        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_mode;
+        gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.pause;
+        gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.drop_camera;
+        gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.switch_view;
+        gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_mode;
         if (gGameSettings.vehicleId != 1) {
-            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.special;
+            gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.special;
         }
     }
     resetSceneNodeShakeStateArray();
@@ -165,7 +165,7 @@ void func_mission_overlay_800FA250(void) {
         struct SceneViewSlot *c = &gSceneViewSlots[i];
         if (c->active != 0) {
             VIEW_80138268[i].unk0 &= ~1;
-            VIEW_80138268[i].unk74 = &D_main_bss_8013800C[i];
+            VIEW_80138268[i].unk74 = &gPlayerCraftMatrices[i];
             initTransformNodeFromVectors(&VIEW_80138268[i], D_8009EC44, D_8009EC44);
             VIEW_80138268[i].unk2 = 2;
         }
@@ -194,7 +194,7 @@ void func_mission_overlay_800FA250(void) {
     missionStats.enemies_destroyed = 0;
     missionStats.friendlies_saved = 0;
     missionStats.bonus_collected = 0;
-    broadcastSceneShutdownAndCleanup();
+    resetHudLivesAndRadar();
     getLevelDatItemByName("player_StartPosition");
     initializeObjectiveTracking();
     initWaterSprayEffectAndSfx();
@@ -226,8 +226,8 @@ s32 pollControllerInputs(void);
 void tickVoiceSubtitleDisplay(f32);
 void handleCameraViewButtons(void);
 f32 getDemoRecordedTimestep(f32);
-void tickPlayerHudIndicators(f32);
-void func_mission_overlay_800BF408(s32);
+void updateControllerInputs(f32);
+void loadDemoPlayback(s32);
 typedef void (*DtFunc)(f32);
 void func_mission_overlay_800FBBA0(void);
 void func_mission_overlay_800FBBA8(f32);
@@ -251,7 +251,7 @@ void func_mission_overlay_800FA6A4(void) {
 
     D_mission_overlay_8010C9E8 = 3;
     if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
-        func_mission_overlay_800BF408(gGameSettings.demoId);
+        loadDemoPlayback(gGameSettings.demoId);
     }
     if (!(gMissionFlags & 0x40)) {
         zero = 0.0f;
@@ -277,7 +277,7 @@ void func_mission_overlay_800FA6A4(void) {
         }
         dtArg = dt;
         pollControllerInputs();
-        tickPlayerHudIndicators(dt);
+        updateControllerInputs(dt);
         for (j = 0; D_mission_overlay_8010B350[j].id != 0xFF; j++) {
             if ((D_mission_overlay_8010C9E0 & (1 << D_mission_overlay_8010B350[j].id)) && D_mission_overlay_8010B350[j].fn(D_mission_overlay_8010B350[j].id, dt) != 0) {
                 D_mission_overlay_8010C9E0 &= ~(1 << D_mission_overlay_8010B350[j].id);
@@ -446,19 +446,19 @@ void flashMissionAlertObjectsAndPrint(void) {
     s32 i;
 
     for (i = 0; i < 1; i++) {
-        if (gPlayers[i].unk000 != 0 &&
+        if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
             D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
             D_mission_overlay_8010C9E0 |= 0x10;
             D_main_bss_80138925 = 1;
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
-            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_blasters;
+            gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
     if (D_main_bss_80130B4C & 0x04000000) {
-        sprintf(D_main_bss_80138840, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.unk250.m[3][0],
-                gPlayers[0].inner.unk250.m[3][1], gPlayers[0].inner.unk250.m[3][2]);
+        sprintf(D_main_bss_80138840, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.craftMatrix.m[3][0],
+                gPlayers[0].inner.craftMatrix.m[3][1], gPlayers[0].inner.craftMatrix.m[3][2]);
     }
 }
 
@@ -495,12 +495,12 @@ s32 beginMissionEndTransition(void) {
     beginSpeechTimingWindow();
     D_main_bss_80139C8F = 0;
     for (i = 0; i < 1; i++) {
-        if (gPlayers[i].unk000 != 0 &&
+        if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
             D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
-            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_blasters;
+            gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
     return 1;
@@ -521,8 +521,8 @@ s32 endMissionEndTransition(void) {
         setAudioFaderRampLocked(0x7F, 500, 0xFE);
         endSpeechTimingWindow();
         for (i = 0; i < 1; i++) {
-            if (gPlayers[i].unk000 != 0 && D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
-                D_mission_overlay_8010BFA8[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
+            if (gPlayers[i].isPresent != 0 && D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
+                gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
             }
             clearControllerPakPresence(i);
         }
@@ -580,14 +580,14 @@ struct D_main_bss_80138D20_view {
 
 extern s32 gCableCamItemName;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
-extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
+extern f32 gHudOpacity; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
 extern u8 D_main_bss_80130B41;
 u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void resetTerrainTextureCacheLists(void);
-void resetTransientPlayerStateFlags(void);
+void resetTargetingHudStates(void);
 
 s32 setupMissionTransitionScreenOverlay(void) {
     struct D_main_bss_80138D20_view *view;
@@ -611,7 +611,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     h = getBootConfigField12();
     setScreenColorOverlay(0, 0, (u16)half, h, getBootConfigField14() - (half + 1), 0, 0, 0);
     setSubtitleOverlayScreenPos(0, -4);
-    D_mission_overlay_8010BFDC = 0.0f;
+    gHudOpacity = 0.0f;
     D_mission_overlay_8010CA20 = 7;
     D_mission_overlay_8010C9F0 = 0;
     D_mission_overlay_8010C9EC = 0.0f;
@@ -649,7 +649,7 @@ s32 tickMissionTransitionAndTeardown(void) {
         return 1;
     }
     gMissionFlags &= ~8;
-    resetTransientPlayerStateFlags();
+    resetTargetingHudStates();
     despawnCraftAnimationSlotNpcs(0);
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     resetPlayerViewCamerasForCraft(0);
@@ -724,7 +724,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
     }
     for (i = 0; i < 1; i++) {
         struct player_struct *p = &gPlayers[i];
-        if (p->unk000 != 0) {
+        if (p->isPresent != 0) {
             p->inner.vehicleId = crafts[i];
             if (!isHobObjectLoaded(playerCraftHobObjectNames[p->inner.vehicleId])) {
                 sprintf(path, "%s/%s", p->inner.vehicleId != CRAFT_TIEINTER ? "pl_crafts" : "imp_stuff",
@@ -801,7 +801,7 @@ void func_mission_overlay_800FBBA8(f32 arg0) {
     color.a = 0xFF;
     if (D_mission_overlay_8010C9EC > 0.5f) {
         if (D_mission_overlay_8010C9EC - arg0 <= 0.5f) {
-            broadcastSceneEventWithPayload(&color, 2.0f);
+            startHudScreenFade(&color, 2.0f);
         }
     }
     D_mission_overlay_8010C9EC -= arg0;
@@ -822,7 +822,7 @@ void func_mission_overlay_800FBC4C(f32 arg0) {
         D_mission_overlay_8010C9F0 = 2;
     } else if (D_mission_overlay_8010C9F0 == 2) {
         if (D_mission_overlay_8010C9EC >= 1.0f) {
-            broadcastSceneShutdownAndCleanup();
+            resetHudLivesAndRadar();
             func_mission_overlay_800C72E8();
             commitStagedSongAndPlay();
             resetMusicZones();
@@ -838,7 +838,7 @@ s32 clearMissionObjectiveFlagsAndEnterPhaseSix(void) {
     union ControllerSettings *var_a1;
 
     for (var_a2 = 0; var_a2 < 1; var_a2++) {
-        D_mission_overlay_8010BFA8[var_a2] &= ~gControllerBindings[var_a2].asStruct.fire_blasters;
+        gPressOnlyButtonMask[var_a2] &= ~gControllerBindings[var_a2].asStruct.fire_blasters;
     }
     if (D_mission_overlay_8010CA20 != 6) {
         D_mission_overlay_8010CA20 = 6;

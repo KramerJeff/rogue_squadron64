@@ -1,6 +1,6 @@
 struct _m2c_stack_func_800BFEA0 {};                 /* size 0x0 */
 
-void func_800BFEA0(struct func_800C0084_d84_type *arg0, void **arg1, s32 arg2) {
+void func_800BFEA0(struct HudCockpitPart *arg0, void **arg1, s32 arg2) {
     s32 temp_t1;
     u16 var_a0;
     u16 var_a0_2;
@@ -26,9 +26,9 @@ void func_800BFEA0(struct func_800C0084_d84_type *arg0, void **arg1, s32 arg2) {
     temp_a0->unkC = (s32) (temp_a0->unkC & ~8);
     temp_a0_2 = *arg1;
     temp_a0_2->unkC = (s32) (temp_a0_2->unkC | 0x20000);
-    arg0->unk20 = 0x0000000C;
-    arg0->unk24 = 0x0A0C9005;
-    arg0->unk28 = 0;
+    arg0->faceFlags = 0x0000000C;
+    arg0->faceLayout = 0x0A0C9005;
+    arg0->materialIndex = 0;
     var_t0 = 0;
     temp_t1 = (*arg1)->unk24;
     var_a0 = 1;
@@ -77,7 +77,7 @@ void func_800BFEA0(struct func_800C0084_d84_type *arg0, void **arg1, s32 arg2) {
         var_a0_4 += 1;
         var_a3_4 += 8;
     } while (var_a0_4 < 4U);
-    temp_v1 = arg0->unk20;
+    temp_v1 = arg0->faceFlags;
     arg0->unk32 = var_t0_4;
     arg0->unk34 = 0;
     arg0->unk36 = 0;
@@ -87,9 +87,9 @@ void func_800BFEA0(struct func_800C0084_d84_type *arg0, void **arg1, s32 arg2) {
     arg0->unk3E = 0x1000;
     arg0->unk40 = 0;
     arg0->unk42 = 0x1000;
-    arg0->unk20 = temp_v1 | 0x180;
+    arg0->faceFlags = temp_v1 | 0x180;
     if (arg2 & 0xFF) {
-        arg0->unk20 = temp_v1 | 0x182;
+        arg0->faceFlags = temp_v1 | 0x182;
     }
-    (*arg1)->unk20->unk8 = &arg0->unk20;
+    (*arg1)->unk20->unk8 = &arg0->faceFlags;
 }

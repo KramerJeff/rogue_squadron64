@@ -3,6 +3,6 @@
 
 #include "PR/ultratypes.h"
 
-f32 integrateFalconFlightPhysics(f32, f32, f32);
+f32 playerFalconStepTurretAngle(f32, f32, f32);
 
 #endif

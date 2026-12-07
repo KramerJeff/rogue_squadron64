@@ -56,7 +56,7 @@ void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
         for (i = 0; craftCockpitLightLists[vehicleId][i].name != NULL; i++) {
             node = findCockpitModelNode(craftCockpitLightLists[vehicleId][i].name);
             if (node != NULL) {
-                findHudElementExtremes(&state->elements[state->count], node, 1);
+                initCockpitPartFace(&state->elements[state->count], node, 1);
                 state->timers[state->count] = cockpitLightPhaseDurations[craftCockpitLightLists[vehicleId][state->count].type][0];
                 state->phase[state->count] = 0;
                 state->count++;
@@ -148,9 +148,9 @@ void tickCockpitLights(struct CockpitLightState *state, u8 vehicleId, f32 dt) {
             }
             color->a = alpha;
             if (state->phase[i] == 0) {
-                setRenderObjectTargetOrClear((void *)&state->elements[i], 0xFFFF, color);
+                setCockpitPartTexture((void *)&state->elements[i], 0xFFFF, color);
             } else {
-                setRenderObjectTargetOrClear((void *)&state->elements[i], *(u16 *)(gParticleSprites + 0x24), color);
+                setCockpitPartTexture((void *)&state->elements[i], *(u16 *)(gParticleSprites + 0x24), color);
             }
             i++;
         } while (i < state->count);
@@ -260,7 +260,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
         gCockpitDisplayTimer = npc->timer;
         modelScale = craftCockpitModelScales[getPlayerVehicleId(npc->player)];
         scaleVec3ByScalar(offset, modelScale, craftCockpitViewOffsets[getPlayerVehicleId(npc->player)]);
-        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].mtx.m;
+        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)gPlayerCraftMatrices[npc->player].mtx.m;
         vehicleId = getPlayerVehicleId(npc->player);
         if (vehicleId != 1) {
             if (vehicleId == 5) {
@@ -349,7 +349,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
         if (gSceneViewSlots[npc->player].camera->viewMode == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
-            (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
+            (!isBombSightActive() || !getHudSecondaryWeaponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
             gCockpitFarPlane = craftCockpitFarPlanes[getPlayerVehicleId(npc->player)];
             gCockpitNearPlane = craftCockpitNearPlanes[getPlayerVehicleId(npc->player)];
             // reading next back through a pointer taken before the store keeps the original's load order
@@ -366,7 +366,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
 }
 
 void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale) {
-    f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->ctx;
+    f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->playerIndex].inner.unk28A)->ctx;
 
     if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
         cockpit[2] -= 0.005f;

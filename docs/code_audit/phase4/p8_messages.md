@@ -128,7 +128,7 @@ u16 amount @6, SegmentSphereHit *hit @8}. `hit` is NULL for kind 0, 7 and 9 send
 SegmentSphereHit (include/main/object_collision.h) is 0x28 bytes: pos @0x00, delta @0x0C, t @0x18,
 distance @0x1C, unk20 @0x20, ObjNamedNode *part @0x24. ObjNamedNode has name[8] at +0.
 Every hit path in findSegmentObjectSphereHit sets all of these fields, and the function accepts out == NULL.
-One exception: broadcastSceneEventWithPayload sends an f32 to handleHUD's own slot, and handleHUD case 5 reads
+One exception: startHudScreenFade sends an f32 to handleHUD's own slot, and handleHUD case 5 reads
 that f32.
 
 | Sender | Target | Arg |
@@ -140,11 +140,11 @@ that f32.
 | updateWorldDevastatorFall (textured_effect_npcs.c 1162) | unk1B6[i] attached emitters | {FFFF,FFFF,7,FFFF,0} |
 | executeActorType1Effect (scripted_actor_effects.c ~924) | target | 12-byte msg |
 | executeActorType4Effect (2449) | target | kind 0, hit NULL |
-| stepObjectOrientationTowardTarget (object_orientation_steering.c 330-350) | owner | ProbeDamageMsg |
+| deflectCraftFromCollisions (object_orientation_steering.c 330-350) | owner | ProbeDamageMsg |
 | npcProbeDroid case 6 reply (npc_probe_droid.c 510-558) | *(u16*)arg | {FFFF,FFFF,7,50,0} |
 | dealDamagetoDatItem (objective_tracking.c 157-190) | item+6 | kind 7, hit NULL |
 | cutscene debris (cutscene_player.c 2108-2280) | "b_fac_hi", "b_pwrtran_hi", "b_20sb_hi" on [14] | CutsceneDebrisMsg 0x38; fake hit part = char* (NULL for b_fac_hi); unk0C never set, never read |
-| broadcastSceneEventWithPayload (hud_and_pause_menu.c 1723) | handleHUD own slot | &f32 |
+| startHudScreenFade (hud_and_pause_menu.c 1723) | handleHUD own slot | &f32 |
 
 | Receiver | Reads |
 |---|---|
@@ -153,7 +153,7 @@ that f32.
 | npcWordDevastator (textured_effect_npcs.c 1676) | hit->part (+0x24) → partHealth index |
 | npcPowerGeneratorUpdate (explosion_effects.c 2333-2681) | hit->part name[0..2]=="cb_"; idx = name[7]-'1' into coilHealth |
 | debris (DebrisHitMsg) | proj->power at +0x20 |
-| tryPlaySpatialSoundWithGates (player_craft_physics.c 1976) | type +4, strength +6, src +8 (NULL-guarded) |
+| handlePlayerCraftHit (player_craft_physics.c 1976) | type +4, strength +6, src +8 (NULL-guarded) |
 | extrapolateNpcPositionForCurrentMode (explosion_effects.c 1557) | msg +4 and +8 |
 | handleHUD case 5 | f32 at +0 |
 
@@ -163,12 +163,12 @@ the receiver destroy that slot. Whether that is safe depends on the data (unreso
 ### Kind 6: ownership query / reply request
 
 **Contract.** The arg points to a u16 source slot at +0. If the receiver is a probe droid, it also writes a u8
-"replied" flag at +2. Receivers reply with kind 5 to the slot at +0. Only stepObjectOrientationTowardTarget
+"replied" flag at +2. Receivers reply with kind 5 to the slot at +0. Only deflectCraftFromCollisions
 supplies the flag byte (ProbeOwnerMsg {u16 owner; u8 flag}, object_orientation_steering.c:49) and reads it back.
 
 | Sender | Target | Arg |
 |---|---|---|
-| stepObjectOrientationTowardTarget (object_orientation_steering.c 330-350) | hit NPC | ProbeOwnerMsg (u16 + u8 flag) |
+| deflectCraftFromCollisions (object_orientation_steering.c 330-350) | hit NPC | ProbeOwnerMsg (u16 + u8 flag) |
 | spawnNpcAnchoredEffectSlot (scripted_actor_effects.c 2797-2820) | idx (NPC found on [14]) | `u16 ev6` only (2 bytes) |
 | probe droid falling object, shuttle, wingman (x2), tie variant | NPC hit on [14] | u16 |
 
@@ -376,7 +376,7 @@ spray 0x1005, wingman 0x27, turret = its dat type (0xD for dat type 13). Only
 | Sender | Target (reach) | Object | Read back |
 |---|---|---|---|
 | npc_cues_emitters.c:377 | `s->owner` (the actor that fired the cue) | `CueTypeQuery`, **4 bytes** at sp+0x80 of `weaponCueNpcHandler` (0x8005CBF4) | type == 0xD |
-| object_orientation_steering.c:89 | each NPC on list `80139560[14]` (table `D_mission_overlay_8010B4EC` = {0xE, end}) | `ProbeQueryMsg`, **4 bytes** | type < 0x1000 |
+| object_orientation_steering.c:89 | each NPC on list `80139560[14]` (table `craftCollisionNpcCategories` = {0xE, end}) | `ProbeQueryMsg`, **4 bytes** | type < 0x1000 |
 | dat_item_helpers.c:158 `getDatItemHealth` | `item->unk6`, only when `ctx->object == NULL` | `UnkHealthQuery`, 8 bytes at sp+0x10 | type (`lh 18(sp)` 0x800C7BC8); if != -1, **health `lw 20(sp)` 0x800C7BD8** |
 | objective_tracking.c:186 | `npc->slot`, only when `npc->object == 0` | `DatItemHealthQuery`, 8 bytes | type; if != -1, health at +4 |
 
@@ -598,7 +598,7 @@ Background fact used below: `computeAttachPointTransform` (mesh_objects.c:926) w
 | P8-S2-2c | Confirmed, safe | `spawnWorldDevastatorVortices` (:702, :706) | `npcVortexUpdate` msg 1 | copies v+0x00..0x2F into `s->tex`; v+0x24..0x2F unset | lookup "0N" writes v+0..0x23 | `s->tex.unk24` zeroed after the copy | copy 0x80081b68 loop; zero 0x80081b9c-0x80081ba4 |
 | P8-S2-2d | Confirmed, safe | `spawnWorldDevastatorVortices` (:726), `h.tex = v.tex` | `attachedShieldNpcHandler` msg 1 (still `INCLUDE_ASM`) | copies h+0x00..0x2F into `d->frame` (d+0x08..0x37); row 3 = d+0x2C..0x37 gets the unset h+0x24..0x2F | never set (copied from unset `v.tex.unk24`) | Msg 1 does not read row 3 (only rows 0-2 go through `transformVec3ByMat34`). The sender sends message 3 immediately after the spawn (line 728), whose `*(HaV3 *)d->frame[3] = ctx[3]` overwrites it before anything else runs. `npc->frame = d->frame` exposes the row in between, but nothing runs in between | copy loop 0x8007bc94-0x8007bcb8; msg 3 store 0x8007bec4-0x8007becc |
 | P8-S2-3 | Confirmed (d), guarded: safe | every sender of `particleEmitterNpcHandler`: `spawnRandomBurstNpc` (npc_spawn_groups.c:701) and the 9 wrapper senders in scope | `particleEmitterNpcHandler` msg 1 `zmemcpy(s, arg, 0x80)`, then `spawnEmitterParticle` reads the copy (msg 4) | +0x60 (s32, child handler), +0x6E (u16, frame count); +0x76 and +0x7E are copied but never read | No sender here sets +0x60 except `tmpl.unk60 = vacuumDebrisParticleHandler` (textured:1451). +0x6E is set only by `spawnDirectionalDebrisBurst` (0x1400) and `spawnDebrisSmokeEmitter` (0x1E00 / 0). `initEmitterTemplate` and `initCtxInl` set neither. `spawnRandomBurstNpc` stores no +0x60/+0x6E/+0x76/+0x7E (stores 0x800419a0-0x80041a84) | +0x60 is read only when `h7C & 0x40`; the only sender with 0x40 (0x41 at textured:1450) sets +0x60. +0x6E is read only when `b6C >= 2` and `h7C & 0x30`; the senders with 0x10 (0x1B, 0x19) set +0x6E, and `spawnDebrisSmokeEmitter` clears 0x10 when it zeroes +0x6E | memcpy 0x80040480/0x80040484; guard `andi 0x40` 0x80040ee4, read `lw a0,96(s3)` 0x80040f18; guards `lbu 108` 0x80040f70-74 and `andi 0x30` 0x80040f90, read `lhu 110(s3)` 0x80040f9c |
-| P8-S2-4 | Confirmed (d), guarded: safe | `spawnAttachPointTrailNpc` (debris_npcs.c:1520) | `trailNpcHandler` | Not a message byte: `data->offset` (heap, data+0x28) is copied from `*tmpl.unk10` only if `unk10 != NULL`, and this sender always passes NULL, so it stays as `rs_malloc` left it. msg 4 reads it | `tmpl.unk08` (copied to data+0xC) comes from `computeNamedAttachPointTransform(..., name, idx, &tmpl.unk08, ...)` | Read only when data+0xC < 0. With a non-NULL name, a successful lookup stores `count >= 0`; msg 4 calls it with name NULL, which does not write it. All 28 entries of the six non-empty `CraftAnimList` tables (`D_mission_overlay_801097BC`, `...986C`, `...98DC`, `...996C`, `...9A40`, `...9AAC`; two lists are empty) have non-NULL name pointers (dumped from the ELF), so the unset `offset` is never used. If a name were NULL, `computeNamedAttachPointTransform` would read the unset `tmpl.unk08` as a skip count and leave it unset: not reachable with the shipped tables | conditional copy 0x8007024c-0x8007026c; guard `lw v0,12(s1)` / `bltz` 0x80070550-0x80070554; read `addiu a1,s1,40` 0x800705f0 |
+| P8-S2-4 | Confirmed (d), guarded: safe | `spawnAttachPointTrailNpc` (debris_npcs.c:1520) | `trailNpcHandler` | Not a message byte: `data->offset` (heap, data+0x28) is copied from `*tmpl.unk10` only if `unk10 != NULL`, and this sender always passes NULL, so it stays as `rs_malloc` left it. msg 4 reads it | `tmpl.unk08` (copied to data+0xC) comes from `computeNamedAttachPointTransform(..., name, idx, &tmpl.unk08, ...)` | Read only when data+0xC < 0. With a non-NULL name, a successful lookup stores `count >= 0`; msg 4 calls it with name NULL, which does not write it. All 28 entries of the six non-empty `CraftAnimList` tables (`gXwingCraftAnimList`, `...986C`, `...98DC`, `...996C`, `...9A40`, `...9AAC`; two lists are empty) have non-NULL name pointers (dumped from the ELF), so the unset `offset` is never used. If a name were NULL, `computeNamedAttachPointTransform` would read the unset `tmpl.unk08` as a skip count and leave it unset: not reachable with the shipped tables | conditional copy 0x8007024c-0x8007026c; guard `lw v0,12(s1)` / `bltz` 0x80070550-0x80070554; read `addiu a1,s1,40` 0x800705f0 |
 | P8-S2-5 | Confirmed (c), value unchanged | `spawnWaterSprayNpc`, `spawnWaterSprayDebrisAndBurst`, `spawnWaterSprayInline`, `spawnColoredWaterSprayInline` (explosion_effects.c) | `npcWaterSprayUpdate` | type read as u8 at +0x1F | written as s16/u16 at +0x1E with values 0..3 (big-endian low byte = value) | normal path | `lbu v0,31(s0)` 0x80072fe8 |
 | P8-S2-5b | Confirmed (c), value unchanged | `dispatchCueByCategory` (npc_cues_emitters.c:1066/1069) | `sprayEffectEmitterNpcHandler` | kind read as u8 at +0x17 | `tmpl.type` is s32 at +0x14, values 8/9 | normal path | `lbu v0,23(s1)` 0x8005dd28 |
 | P8-S2-6 | Possible | `spawnWorldDevastatorTurrets` ("shld", :601), `spawnWorldDevastatorVortices` ("01".."04", :696) | `npcShieldGeneratorUpdate`, `npcVortexUpdate`, `attachedShieldNpcHandler` | the whole frame (+0x00..0x23) | `computeAttachPointTransform`'s return value is ignored; if the name is missing from the model's attach-point list, `sh.unk00` / `v.tex` stay unset (first iteration) or keep the previous vortex's frame, and are sent as the NPC's position and axes. P8-S2-1's "pointers" would then be unset stack words | Depends on HOB asset data, not checked. (The `av` loop in the same function cannot miss: its names come from the same list via `readFirstAttachPoint`.) | C: textured_effect_npcs.c:601, :696 |

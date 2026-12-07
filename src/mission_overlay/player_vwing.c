@@ -1,3 +1,7 @@
+// The V-wing player craft. playerVwingUpdate is its NPC handler (msg 1 spawn, 2 teardown, 3 per-frame, 4 render,
+// 5 hit, 12 respawn); msg 3 runs playerVwingUpdateFlight (throttle, 12 s boost on the special button, physics,
+// camera, wing nodes posed from the stick) and playerVwingUpdateWeapons (blasters with a rapid-fire spiral mode
+// and heat/overheat, secondary weapon, lock-on). VwingState is the craft's per-player state (0x30 bytes).
 #include "common.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
@@ -26,16 +30,16 @@
 
 void playerVwingInit(s32 *, s32, s32);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", D_mission_overlay_800A5C20);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", strVwingGlwa);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", D_mission_overlay_800A5C28);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", strVwingTrl);
 
-void playerVwingInit(s32 *arg0, s32 arg1, s32 arg2) {
-    struct inner_player_struct *p = &gPlayers[arg1].inner;
+void playerVwingInit(s32 *state, s32 player, s32 flags) {
+    struct inner_player_struct *p = &gPlayers[player].inner;
     f32 hp;
 
-    p->unk180.flags = arg2;
-    arg0[0] = arg1;
+    p->unk180.flags = flags;
+    state[0] = player;
     p->craftType = 3;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
@@ -51,7 +55,7 @@ void playerVwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk0CC[4] = 0.0f;
     p->unk0CC[5] = 0.0f;
     p->blaster_to_fire = 0;
-    p->unk160[0] = 0.0f;
+    p->blasterTimers[0] = 0.0f;
     p->unk0CC[9] = 0.14999999f;
     p->unk0CC[7] = 3.0f;
     p->unk0CC[8] = 3.0f;
@@ -75,19 +79,19 @@ void playerVwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk0CC[26] = 1.75f;
     // matching trick: the two 0.2f stores are placed apart (here and after unk170[0]) so the constant's live
     // range gives it $f10 and the last store is not hoisted
-    p->unk160[1] = 0.2f;
+    p->blasterTimers[1] = 0.2f;
     p->unk0CC[30] = 60.0f;
     p->unk0CC[33] = 5.0f;
-    p->unk160[2] = 0.05f;
-    arg0[6] = 0;
-    ((u8 *)arg0)[0x1C] = 0;
-    ((u8 *)arg0)[0x1D] = 0;
+    p->blasterTimers[2] = 0.05f;
+    state[6] = 0;
+    ((u8 *)state)[0x1C] = 0;
+    ((u8 *)state)[0x1D] = 0;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.2f;
     p->unk190 = 0;
-    arg0[3] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
-    arg0[4] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
-    *(u16 *)(arg0 + 8) = 0xFFFF;
+    state[3] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", state + 1);
+    state[4] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", state + 2);
+    *(u16 *)(state + 8) = 0xFFFF;
 }
 
 typedef struct {
@@ -98,25 +102,25 @@ struct VwingState {
     s32 slot;
     struct meshdef0 *node[2]; /* 0x04 */
     u8 *obj[2];               /* 0x0C */
-    f32 angle; /* 0x14 */
+    f32 spiralAngle; /* 0x14 */
     f32 heat;  /* 0x18 */
-    u8 unk1C;
-    u8 unk1D;
-    u8 counter; /* 0x1E */
+    u8 overheated;
+    u8 triggerLocked;
+    u8 shotCount; /* 0x1E */
     u8 pad1F;
-    u16 unk20;
+    u16 lockTarget;
     u16 pad22;
-    VwingVec target;
+    VwingVec lockPos;
 };
 
-extern VwingVec D_mission_overlay_80109974[];
-extern f32 D_mission_overlay_80109920[3];
+extern VwingVec gVwingCockpitBlasterOffsets[];
+extern f32 gVwingShotScale[3];
 f32 acosfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
 extern f32 gStickNormalized[4][2];
 extern union ControllerSettings gControllerBindings[4];
-void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
+void startPlayerRumblePattern(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 
@@ -148,29 +152,29 @@ static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
 #define VW_CTRL(st) (gControllerBindings[(st)->slot].asStruct)
 #define VW_BOOST(p) (*(f32 *)&(p)->unk190)
 
-void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
-    VwingVec sp28;
-    VwingVec sp38;
-    VwingVec sp48;
-    VwingVec sp58;
+void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
+    VwingVec soundPos;
+    VwingVec soundDir;
+    VwingVec craftAxis;
+    VwingVec down;
     struct inner_player_struct *p;
-    f32 v;
+    f32 targetSpeed;
     f32 *m;
     f32 one;
 
     p = &gPlayers[st->slot].inner;
-    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
-        v = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
+    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+        targetSpeed = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
         // through the matrix address: the target folds gPlayers+0x250 into one base for the three reads
-        sp48.x = (&gPlayers[p->unk0B8].inner.unk250)->m[0][0];
-        sp48.y = (&gPlayers[p->unk0B8].inner.unk250)->m[1][0];
-        sp48.z = (&gPlayers[p->unk0B8].inner.unk250)->m[2][0];
-        sp58.x = 0.0f;
-        sp58.y = -1.0f;
-        sp58.z = 0.0f;
-        vec3Dot(&sp48, &sp58);
+        craftAxis.x = (&gPlayers[p->playerIndex].inner.craftMatrix)->m[0][0];
+        craftAxis.y = (&gPlayers[p->playerIndex].inner.craftMatrix)->m[1][0];
+        craftAxis.z = (&gPlayers[p->playerIndex].inner.craftMatrix)->m[2][0];
+        down.x = 0.0f;
+        down.y = -1.0f;
+        down.z = 0.0f;
+        vec3Dot(&craftAxis, &down);
         if ((VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && VW_BOOST(p) == 0.0f) {
-            v -= 1.0f;
+            targetSpeed -= 1.0f;
             p->unk0CC[19] = 90.0f;
         } else {
             p->unk0CC[19] = 50.0f;
@@ -178,12 +182,12 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
         if (0.0f < VW_BOOST(p)) {
             p->unk0CC[19] = 30.0f;
         }
-        if (v < 2.25f) {
-            v = 2.25f;
+        if (targetSpeed < 2.25f) {
+            targetSpeed = 2.25f;
         }
         if (VW_BUTTON(st) & VW_CTRL(st).thrust) {
             if (!(VW_BUTTON(st) & VW_CTRL(st).brakes1) && VW_BOOST(p) == 0.0f) {
-                v += 0.45f;
+                targetSpeed += 0.45f;
             }
         }
         if ((VW_BUTTON(st) & VW_CTRL(st).thrust) && VW_BOOST(p) == 0.0f) {
@@ -197,19 +201,19 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
         }
         if (!(VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && p->unk0CC[7] < 3.0f &&
             VW_BOOST(p) == 0.0f) {
-            v += 1.0f;
-            if (3.0f < v) {
-                v = 3.0f;
+            targetSpeed += 1.0f;
+            if (3.0f < targetSpeed) {
+                targetSpeed = 3.0f;
             }
         }
-        if (4.5f < v) {
-            v = 4.5f;
+        if (4.5f < targetSpeed) {
+            targetSpeed = 4.5f;
         }
         if (0.0f < VW_BOOST(p)) {
             if (6.0f < VW_BOOST(p)) {
-                v = 6.0f;
-            } else if (3.0f < v) {
-                v = 3.0f;
+                targetSpeed = 6.0f;
+            } else if (3.0f < targetSpeed) {
+                targetSpeed = 3.0f;
             }
             VW_BOOST(p) = VW_BOOST(p) - dt;
             if (VW_BOOST(p) < 0.0f) {
@@ -220,38 +224,38 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             }
         } else if (VW_BUTTON(st) & VW_CTRL(st).special) {
             VW_BOOST(p) = 12.0f;
-            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m; // loaded before the sp38 stores (load order)
-            sp38.x = 0.0f;
-            sp38.y = 0.0f;
-            sp38.z = -1.0f;
-            transformVec3ByMat34(m, &sp38, &sp28);
-            sp38.x = m[2];
-            sp38.y = m[5];
-            sp38.z = m[8];
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&sp28, (struct Unk3DVecCopy *)&sp38, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
-            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m;
-            sp38.x = 0.0f;
-            sp38.y = 0.0f;
-            sp38.z = -1.0f;
-            transformVec3ByMat34(m, &sp38, &sp28);
-            sp38.x = m[2];
-            sp38.y = m[5];
-            sp38.z = m[8];
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&sp28, (struct Unk3DVecCopy *)&sp38, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
+            m = (f32 *)gPlayerCraftMatrices[st->slot].mtx.m; // loaded before the soundDir stores (load order)
+            soundDir.x = 0.0f;
+            soundDir.y = 0.0f;
+            soundDir.z = -1.0f;
+            transformVec3ByMat34(m, &soundDir, &soundPos);
+            soundDir.x = m[2];
+            soundDir.y = m[5];
+            soundDir.z = m[8];
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)&soundPos, (struct Unk3DVecCopy *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
+            m = (f32 *)gPlayerCraftMatrices[st->slot].mtx.m;
+            soundDir.x = 0.0f;
+            soundDir.y = 0.0f;
+            soundDir.z = -1.0f;
+            transformVec3ByMat34(m, &soundDir, &soundPos);
+            soundDir.x = m[2];
+            soundDir.y = m[5];
+            soundDir.z = m[8];
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)&soundPos, (struct Unk3DVecCopy *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12B : 0x20F, 9);
-            scheduleSceneFormatMessageTimed(p, 8);
+            startPlayerRumblePattern(p, 8);
             setCraftAnimationSlotParams(0, 2, 10.799999f);
         }
-        p->unk0CC[8] = v;
-        if (p->unk0CC[9] < v - p->unk0CC[7]) {
+        p->unk0CC[8] = targetSpeed;
+        if (p->unk0CC[9] < targetSpeed - p->unk0CC[7]) {
             p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
         } else {
-            p->unk0CC[7] = v;
+            p->unk0CC[7] = targetSpeed;
         }
-        if (v - p->unk0CC[7] < -p->unk0CC[10]) {
+        if (targetSpeed - p->unk0CC[7] < -p->unk0CC[10]) {
             p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
         } else {
-            p->unk0CC[7] = v;
+            p->unk0CC[7] = targetSpeed;
         }
     }
     // set before the call: reload rematerialises the 1.0 after sched1, so it is loaded before st->slot as in the target
@@ -260,111 +264,111 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
     {
         union { f32 f; u32 i; } s; // matching trick: the union makes gcc build 0.375f with lui in a GPR, not a rodata load
         s.f = 0.375f;
-        setCameraFollowDistances(st->slot, s.f, s.f, &D_main_bss_8013800C[st->slot], one, dt);
+        setCameraFollowDistances(st->slot, s.f, s.f, &gPlayerCraftMatrices[st->slot], one, dt);
     }
-    poseVwingNode(st->obj[0], st->node[0], gStickNormalized[p->unk0B8][0] * 45.0f);
-    poseVwingNode(st->obj[1], st->node[1], gStickNormalized[p->unk0B8][0] * -45.0f);
+    poseVwingNode(st->obj[0], st->node[0], gStickNormalized[p->playerIndex][0] * 45.0f);
+    poseVwingNode(st->obj[1], st->node[1], gStickNormalized[p->playerIndex][0] * -45.0f);
 }
 
-void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 arg3, VwingVec *arg4) {
-    struct { VwingVec v[4]; } sp20m;
-    VwingVec sp50;
-    f32 sp60[4];
-    struct { VwingVec v; f32 w; } sp70;
-    struct { VwingVec v; f32 w; } sp80;
-    u8 sp90;
-    f32 ang;
+void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8 cueFlagArg, VwingVec *outPos) {
+    struct { VwingVec v[4]; } muzzle;
+    VwingVec spiralOffset;
+    f32 quat[4];
+    struct { VwingVec v; f32 w; } toTarget;
+    struct { VwingVec v; f32 w; } turnAxis;
+    u8 cueFlag;
+    f32 turnAngle;
     f32 scale;
-    s32 s0;
-    struct inner_player_struct *s4;
+    s32 muzzleIndex;
+    struct inner_player_struct *p;
     char *name = "a_b"; // matching trick: the named temporary sets the string address load order
 
-    s0 = arg1 & 1;
-    sp90 = arg3;
-    s4 = &gPlayers[arg0->slot].inner;
-    computeAttachPointTransform((struct MeshInstance *)s4->object, (u8 *)name, s0, &sp20m.v[0].x, 0, 0);
-    if (gSceneViewSlots[arg0->slot].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(&sp20m.v[0], &D_mission_overlay_80109974[s0], s4);
+    muzzleIndex = side & 1;
+    cueFlag = cueFlagArg;
+    p = &gPlayers[st->slot].inner;
+    computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
+    if (gSceneViewSlots[st->slot].camera->viewMode == 3) {
+        accumulateVectorInObjectFrame(&muzzle.v[0], &gVwingCockpitBlasterOffsets[muzzleIndex], p);
     }
-    if (gPlayers[arg0->slot].inner.fire_mode == 1) {
-        quatFromAxisAngle(sp60, &sp20m.v[1], arg2);
-        rotateVec3ByQuat(sp60, &sp20m.v[2], &sp50);
-        sp20m.v[0].x += sp50.x * 0.015f;
-        sp20m.v[0].y += sp50.y * 0.015f;
-        sp20m.v[0].z += sp50.z * 0.015f;
-        if (gSceneViewSlots[arg0->slot].camera->viewMode != 3) {
+    if (gPlayers[st->slot].inner.fire_mode == 1) {
+        quatFromAxisAngle(quat, &muzzle.v[1], spiralAngle);
+        rotateVec3ByQuat(quat, &muzzle.v[2], &spiralOffset);
+        muzzle.v[0].x += spiralOffset.x * 0.015f;
+        muzzle.v[0].y += spiralOffset.y * 0.015f;
+        muzzle.v[0].z += spiralOffset.z * 0.015f;
+        if (gSceneViewSlots[st->slot].camera->viewMode != 3) {
             goto done;
         }
     }
-    if (arg0->unk20 != 0xFFFF) {
-        VwingVec *axis; // matching trick: keeps &sp80 in a saved register across the scale branches
-        sp70.v.x = arg0->target.x - sp20m.v[0].x;
-        sp70.v.y = arg0->target.y - sp20m.v[0].y;
-        sp70.v.z = arg0->target.z - sp20m.v[0].z;
-        normalize_vector(&sp70.v);
-        ang = acosfApprox(vec3Dot(&sp20m.v[1], &sp70.v)) * 57.295776f;
-        axis = &sp80.v;
-        vec3Cross(axis, &sp20m.v[1], &sp70.v);
-        if (gSceneViewSlots[arg0->slot].camera->viewMode != 3) {
-            ang *= 0.4f;
+    if (st->lockTarget != 0xFFFF) {
+        VwingVec *axis; // matching trick: keeps &turnAxis in a saved register across the scale branches
+        toTarget.v.x = st->lockPos.x - muzzle.v[0].x;
+        toTarget.v.y = st->lockPos.y - muzzle.v[0].y;
+        toTarget.v.z = st->lockPos.z - muzzle.v[0].z;
+        normalize_vector(&toTarget.v);
+        turnAngle = acosfApprox(vec3Dot(&muzzle.v[1], &toTarget.v)) * 57.295776f;
+        axis = &turnAxis.v;
+        vec3Cross(axis, &muzzle.v[1], &toTarget.v);
+        if (gSceneViewSlots[st->slot].camera->viewMode != 3) {
+            turnAngle *= 0.4f;
         } else {
             scale = 0.6f;
-            if (gPlayers[arg0->slot].inner.fire_mode != 1) {
+            if (gPlayers[st->slot].inner.fire_mode != 1) {
                 scale = 0.8f;
             }
-            ang *= scale;
+            turnAngle *= scale;
         }
-        // matching trick: duplicated branch code; the join label stops CSE from reusing &sp60 for the rotations below
-        if (arg0) {
-            quatFromAxisAngleSafe(sp60, axis, ang);
+        // matching trick: duplicated branch code; the join label stops CSE from reusing &quat for the rotations below
+        if (st) {
+            quatFromAxisAngleSafe(quat, axis, turnAngle);
         } else {
-            quatFromAxisAngleSafe(sp60, axis, ang);
+            quatFromAxisAngleSafe(quat, axis, turnAngle);
         }
-        sp70.v = sp20m.v[1];
-        rotateVec3ByQuat(sp60, &sp70.v, &sp20m.v[1]);
-        sp70.v = sp20m.v[2];
-        rotateVec3ByQuat(sp60, &sp70.v, &sp20m.v[2]);
+        toTarget.v = muzzle.v[1];
+        rotateVec3ByQuat(quat, &toTarget.v, &muzzle.v[1]);
+        toTarget.v = muzzle.v[2];
+        rotateVec3ByQuat(quat, &toTarget.v, &muzzle.v[2]);
     }
 done:
-    dispatchCueByCategory(0, s4->npcSlot, &sp20m.v[0].x, D_mission_overlay_80109920, sp90, 12.5f, s4->blasterDamageMultiplier);
-    *arg4 = sp20m.v[0];
+    dispatchCueByCategory(0, p->npcSlot, &muzzle.v[0].x, gVwingShotScale, cueFlag, 12.5f, p->blasterDamageMultiplier);
+    *outPos = muzzle.v[0];
 }
 
 extern union ControllerSettings gControllerBindings[4];
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
-void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
+void playerVwingUpdateWeapons(struct VwingState *st, f32 dt) {
     VwingVec pos;
-    u16 out[2];
+    u16 hudTarget[2];
     struct inner_player_struct *p;
     s32 mode;
-    u16 found;
-    s32 target;
+    u16 foundId;
+    s32 lockId;
 
     p = &gPlayers[st->slot].inner;
-    if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
-        if (0.0f < p->unk160[0]) {
-            p->unk160[0] = p->unk160[0] - dt;
+    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+        if (0.0f < p->blasterTimers[0]) {
+            p->blasterTimers[0] = p->blasterTimers[0] - dt;
             goto lock;
         }
         if (gPolledControllerPads[st->slot].button & gControllerBindings[st->slot].asStruct.fire_blasters) {
             mode = gPlayers[st->slot].inner.fire_mode;
             if (mode == 1) {
-                if (st->heat < 30.0f || st->unk1C == 0) {
-                    st->unk1C = 0;
-                    if (st->unk1D == 0) {
-                        p->unk160[0] = p->unk160[0] + p->unk160[2];
-                        orientVwingSubmodelByQuat(st, 0, st->angle, (u8)(st->counter % 6) == 0, &pos);
-                        st->counter++;
-                        orientVwingSubmodelByQuat(st, 1, -st->angle, (u8)(st->counter % 6) == 0, &pos);
-                        st->counter++;
-                        st->angle += dt * 800.0f;
-                        if (360.0f < st->angle) {
-                            st->angle = st->angle - 360.0f;
+                if (st->heat < 30.0f || st->overheated == 0) {
+                    st->overheated = 0;
+                    if (st->triggerLocked == 0) {
+                        p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[2];
+                        playerVwingFireBlaster(st, 0, st->spiralAngle, (u8)(st->shotCount % 6) == 0, &pos);
+                        st->shotCount++;
+                        playerVwingFireBlaster(st, 1, -st->spiralAngle, (u8)(st->shotCount % 6) == 0, &pos);
+                        st->shotCount++;
+                        st->spiralAngle += dt * 800.0f;
+                        if (360.0f < st->spiralAngle) {
+                            st->spiralAngle = st->spiralAngle - 360.0f;
                         }
                         st->heat = st->heat + dt * 100.0f;
                         if (100.0f < st->heat) {
-                            st->unk1C = mode;
+                            st->overheated = mode;
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12E : 0x212, 1);
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12F : 0x213, 1);
                         }
@@ -377,15 +381,15 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                             st->heat = 0.0f;
                         }
                     }
-                    st->unk1D = 1;
+                    st->triggerLocked = 1;
                     playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12D : 0x211, 1);
                 }
             } else {
-                if (st->heat < 30.0f || st->unk1C == 0) {
-                    st->unk1C = 0;
-                    if (st->unk1D == 0) {
-                        p->unk160[0] = p->unk160[0] + p->unk160[1];
-                        orientVwingSubmodelByQuat(st, p->blaster_to_fire, 0.0f, 1, &pos);
+                if (st->heat < 30.0f || st->overheated == 0) {
+                    st->overheated = 0;
+                    if (st->triggerLocked == 0) {
+                        p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[1];
+                        playerVwingFireBlaster(st, p->blaster_to_fire, 0.0f, 1, &pos);
                         p->blaster_to_fire ^= 1;
                         play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
@@ -396,7 +400,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                             st->heat = 0.0f;
                         }
                     }
-                    st->unk1D = 1;
+                    st->triggerLocked = 1;
                 }
             }
         } else {
@@ -406,71 +410,71 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                     st->heat = 0.0f;
                 }
             }
-            st->unk1D = 0;
+            st->triggerLocked = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->slot].button & 0xFF) & (u8)gControllerBindings[st->slot].asStruct.fire_secondary, out, p->npcSlot)) {
-            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->slot].button & 0xFF) & (u8)gControllerBindings[st->slot].asStruct.fire_secondary, hudTarget, p->npcSlot)) {
+            fireSecondaryWeapon(0, p->npcSlot, p->frame.f, (void *)p->object, p->secondaryWeaponHud, p->blaster_to_fire, hudTarget[0]);
         }
         if (gPolledControllerPads[st->slot].button & gControllerBindings[st->slot].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
             p->fire_mode ^= 1;
-            st->angle = 0.0f;
-            st->counter = 0;
+            st->spiralAngle = 0.0f;
+            st->shotCount = 0;
             if (gPlayers[st->slot].inner.fire_mode == 1) {
                 playSpeechClipOncePerChange(gGameSettings.currentLevel != 0xF ? 0x12C : 0x210, 9);
             }
         }
     }
 lock:
-    found = findLockOnTarget(&p->frame, &st->target, st->unk20, 10.0f, 0.987f, 12.5f);
-    target = found;
-    out[0] = found;
-    if (target != 0xFFFF) {
-        st->unk20 = found;
+    foundId = findLockOnTarget(&p->frame, &st->lockPos, st->lockTarget, 10.0f, 0.987f, 12.5f);
+    lockId = foundId;
+    hudTarget[0] = foundId;
+    if (lockId != 0xFFFF) {
+        st->lockTarget = foundId;
     } else {
-        st->unk20 = target;
+        st->lockTarget = lockId;
     }
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 D_mission_overlay_8010996C[];
+extern u8 gVwingCraftAnimList[];
 
 void playerVwingInit(s32 *, s32, s32);
-void updateVwingEngineEffect(struct VwingState *, f32);
-void tickVwingEngineAudio(struct VwingState *, f32);
+void playerVwingUpdateFlight(struct VwingState *, f32);
+void playerVwingUpdateWeapons(struct VwingState *, f32);
 
-s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
+s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
-    u16 args[2];
+    u16 emitterArgs[2];
     f32 *spawnArgs;
     struct CraftNpcCtx *ctx;
 
-    if (arg1 != 2 && (gMissionFlags & 4)) {
+    if (msg != 2 && (gMissionFlags & 4)) {
         return 1;
     }
-    switch (arg1) {
+    switch (msg) {
     case 1:
-        spawnArgs = (f32 *)arg2;
+        spawnArgs = (f32 *)msgData;
         state = rs_malloc(0x30, 0);
         self->ctx = state;
-        p = &gPlayers[(s32)*(f32 *)arg2].inner;
+        p = &gPlayers[(s32)*(f32 *)msgData].inner;
         p->object = instantiateHobObjectByName("vwing");
         p->npcSlot = self->slot;
         self->mesh = (u32)p->object;
         self->frame = p->frame.f;
-        if (0.0f <= *(f32 *)arg2) {
-            gPlayers[(s32)*(f32 *)arg2].unk002 = self->slot;
-            p->unk0B8 = (s32)*(f32 *)arg2;
+        if (0.0f <= *(f32 *)msgData) {
+            gPlayers[(s32)*(f32 *)msgData].npcSlot = self->slot;
+            p->playerIndex = (s32)*(f32 *)msgData;
             hasSlot = 1;
         } else {
             hasSlot = 0;
         }
         loadPlayerStartPosition(p, NULL);
         playerVwingInit(state, (s32)*spawnArgs, hasSlot);
-        p->unk178 = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_8010996C);
+        p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
+        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         if (D_main_bss_80130B58 & 2) {
@@ -478,56 +482,56 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         } else {
             ctx = allocateCraftShadow(0.2f, 0.15f, 1);
         }
-        p->unk0BC = ctx;
-        args[0] = self->slot;
-        args[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
+        p->craftShadow = ctx;
+        emitterArgs[0] = self->slot;
+        emitterArgs[1] = p->craftType;
+        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
         spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
-        p->unk184 = 2.0f;
+        p->stateTimer = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
-        playerVwingInit(state, p->unk0B8, 0x40);
-        resetTransientPlayerStateFlags();
+        playerVwingInit(state, p->playerIndex, 0x40);
+        resetTargetingHudStates();
         resetCraftAnimationStateForSlot(0);
         return 1;
     case 2:
         p = &gPlayers[*state].inner;
-        cancelSceneQueueHandle(p);
+        stopPlayerRumblePattern(p);
         destroySceneNpcsAndUnlink(p);
-        rs_free(p->unk0BC);
+        rs_free(p->craftShadow);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
         freeCraftAnimationSlot(0);
         return 1;
     case 3:
-        updateVwingEngineEffect((struct VwingState *)state, *(f32 *)arg2);
-        tickVwingEngineAudio((struct VwingState *)state, *(f32 *)arg2);
+        playerVwingUpdateFlight((struct VwingState *)state, *(f32 *)msgData);
+        playerVwingUpdateWeapons((struct VwingState *)state, *(f32 *)msgData);
         return 1;
     case 5:
-        tryPlaySpatialSoundWithGates(&gPlayers[*state].inner, arg2);
-        if (*(u16 *)arg2 != 0xFFFF) {
-            destroyNpcSlotByIndex(*(u16 *)arg2);
+        handlePlayerCraftHit(&gPlayers[*state].inner, msgData);
+        if (*(u16 *)msgData != 0xFFFF) {
+            destroyNpcSlotByIndex(*(u16 *)msgData);
         }
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
         releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
+            if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     buildScaleMat34((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
-                submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
+                submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
+                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, arg2, p->frame.f);
+            updatePlayerHudFrame(0, msgData, p->frame.f);
         }
         return 1;
     }

@@ -4074,3 +4074,7 @@ gTrooperShootAnimSlot = 0x801399EA; // was D_main_bss_801399EA
 gRebelPilotRunAnimSlot = 0x801399EC; // was D_main_bss_801399EC
 gCivilianRunAnimSlot = 0x801399F0; // was D_main_bss_801399F0
 gBlackSoldierRunAnimSlot = 0x801399F4; // was D_main_bss_801399F4
+gPlayerCraftMatrices = 0x8013800C; // was D_main_bss_8013800C
+gPlayerCraftAngles = 0x8013803C; // was D_main_bss_8013803C
+gHudHighResVariant = 0x80137D00; // was D_main_bss_80137D00
+gNpcCategoryHeadHud = 0x80139576; // was D_main_bss_80139576

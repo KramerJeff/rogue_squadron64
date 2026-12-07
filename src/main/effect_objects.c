@@ -149,7 +149,7 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
                 buf[11] = q[1] - obj->pos.f[1];
                 buf[12] = q[2] - obj->pos.f[2];
                 if (raycastTerrain(obj->pos.f, &buf[10], D_main_bss_80138058, buf)) {
-                    clampVec3ToUnitIfLongerThan(&buf[10]);
+                    normalizeVec3IfNonZero(&buf[10]);
                     buf[10] = -buf[10];
                     buf[11] = -buf[11];
                     buf[12] = -buf[12];
@@ -272,7 +272,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
         break;
     case 1:
         if (obj->flags & 0x200) {
-            computeAngleToTargetFromTransform(obj->anchorMtx, obj->pos.f, obj->angles.f);
+            extractPosAndAnglesFromTransform(obj->anchorMtx, obj->pos.f, obj->angles.f);
             obj->angles.f[1] = 0.0f;
             obj->angles.f[2] = 0.0f;
             buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
@@ -285,7 +285,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
             obj->pos.f[1] = ((struct PlayerMtx *)obj->anchorMtx)->m[3][1];
             obj->pos.f[2] = ((struct PlayerMtx *)obj->anchorMtx)->m[3][2];
         } else {
-            computeAngleToTargetFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
+            extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
         }
         v = obj->unk58.v;
         if (v.f[0] != 0.0f || v.f[1] != 0.0f || v.f[2] != 0.0f) {
@@ -312,7 +312,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
             v.f[0] = w[0] - obj->pos.f[0];
             v.f[1] = w[1] - obj->pos.f[1];
             v.f[2] = w[2] - obj->pos.f[2];
-            clampVec3ToUnitIfLongerThan(v.f);
+            normalizeVec3IfNonZero(v.f);
             obj->pos.f[0] = obj->pos.f[0] + obj->speed * (dt - obj->unkA4) * v.f[0];
             obj->pos.f[1] = obj->pos.f[1] + obj->speed * (dt - obj->unkA4) * v.f[1];
             obj->pos.f[2] = obj->pos.f[2] + obj->speed * (dt - obj->unkA4) * v.f[2];
@@ -354,7 +354,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
             if (speed < obj->speed) {
                 obj->speed = speed;
             }
-            clampVec3ToUnitIfLongerThan(d);
+            normalizeVec3IfNonZero(d);
             obj->pos.f[0] = obj->pos.f[0] + obj->speed * dt * d[0];
             obj->pos.f[1] = obj->pos.f[1] + obj->speed * dt * d[1];
             obj->pos.f[2] = obj->pos.f[2] + obj->speed * dt * d[2];
@@ -408,12 +408,12 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
         v.f[1] = ((struct PlayerMtx *)obj->targetMtx)->m[1][2];
         v.f[2] = ((struct PlayerMtx *)obj->targetMtx)->m[2][2];
         v.f[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v.f);
+        normalizeVec3IfNonZero(v.f);
         u[0] = obj->mtx.m[0][2];
         u[1] = obj->mtx.m[1][2];
         u[2] = obj->mtx.m[2][2];
         u[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(u);
+        normalizeVec3IfNonZero(u);
         if (vec3Dot(v.f, u) < 0.0f) {
             obj->pos = saved;
         } else {
@@ -425,7 +425,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
             if (!(vec3Length(d) >= 2.5f)) {
                 goto skip;
             }
-            clampVec3ToUnitIfLongerThan(d);
+            normalizeVec3IfNonZero(d);
             addScaledVec3ToVec3(obj->pos.f, w, 2.5f, d);
         }
         obj->mtx.m[3][0] = obj->pos.f[0];
@@ -461,7 +461,7 @@ static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q,
     if (D_8010CA20 == 5) {
         return 0xFFFF;
     }
-    self = gPlayers[player].unk002;
+    self = gPlayers[player].npcSlot;
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
         ctx = getNpcContextByIndex(idx)->mesh;
         if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct MeshInstance *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
@@ -571,7 +571,7 @@ void updateFreeFlyCamera(struct CameraObject *obj, f32 dt) {
         obj->mtx.m[3][0] = saved[0];
         obj->mtx.m[3][1] = saved[1];
         obj->mtx.m[3][2] = saved[2];
-        computeAngleToTargetFromTransform(mtx, obj->pos.f, obj->angles.f);
+        extractPosAndAnglesFromTransform(mtx, obj->pos.f, obj->angles.f);
         if (fwd != 0.0f) {
             f = fwd * dt;
             saved[0] = obj->mtx.m[0][2];
@@ -665,7 +665,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             a.f[0] = obj->mtx.m[0][2];
             a.f[1] = obj->mtx.m[1][2];
             a.f[2] = obj->mtx.m[2][2];
-            clampVec3ToUnitIfLongerThan(a.f);
+            normalizeVec3IfNonZero(a.f);
             b.f[0] = obj->mtx.m[3][0];
             b.f[1] = obj->mtx.m[3][1];
             b.f[2] = obj->mtx.m[3][2];
@@ -675,9 +675,9 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             b.f[0] = axis.f[0] - b.f[0];
             b.f[1] = axis.f[1] - b.f[1];
             b.f[2] = axis.f[2] - b.f[2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             vec3Cross(axis.f, a.f, b.f);
-            clampVec3ToUnitIfLongerThan(axis.f);
+            normalizeVec3IfNonZero(axis.f);
             f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             if (fabsfAsm(f) > 0.01f) {
                 quatFromAxisAngleSafe(q, axis.f, f);
@@ -696,31 +696,31 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             a.f[0] = obj->mtx.m[0][2];
             a.f[1] = obj->mtx.m[1][2];
             a.f[2] = obj->mtx.m[2][2];
-            clampVec3ToUnitIfLongerThan(a.f);
+            normalizeVec3IfNonZero(a.f);
             b.f[0] = m.m[0][2];
             b.f[1] = m.m[1][2];
             b.f[2] = m.m[2][2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             vec3Cross(axis.f, b.f, a.f);
-            clampVec3ToUnitIfLongerThan(axis.f);
+            normalizeVec3IfNonZero(axis.f);
             f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             quatFromAxisAngleSafe(q, axis.f, -f);
             b.f[0] = obj->mtx.m[0][1];
             b.f[1] = obj->mtx.m[1][1];
             b.f[2] = obj->mtx.m[2][1];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             rotateVec3ByQuat(q, b.f, a.f);
-            clampVec3ToUnitIfLongerThan(a.f);
+            normalizeVec3IfNonZero(a.f);
             b.f[0] = m.m[0][1];
             b.f[1] = m.m[1][1];
             b.f[2] = m.m[2][1];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             vec3Cross(a.f, a.f, b.f);
             b.f[0] = m.m[0][2];
             b.f[1] = m.m[1][2];
             b.f[2] = m.m[2][2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             if (vec3Dot(a.f, b.f) < 0.0f) {
                 f = -f;
             }
@@ -738,7 +738,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
                 axis.f[0] = obj->mtx.m[0][2];
                 axis.f[1] = obj->mtx.m[1][2];
                 axis.f[2] = obj->mtx.m[2][2];
-                clampVec3ToUnitIfLongerThan(axis.f);
+                normalizeVec3IfNonZero(axis.f);
                 quatFromAxisAngleSafe(q, axis.f, f);
                 quatToRotationMatrix(q, m.m);
                 m.m[3][0] = 0.0f;
@@ -766,7 +766,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             obj->mtx.m[2][0] = m.m[2][0];
             obj->mtx.m[2][1] = m.m[2][1];
             obj->mtx.m[2][2] = m.m[2][2];
-            computeAngleToTargetFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
+            extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
         }
         break;
     case 1:
@@ -781,7 +781,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             m.m[3][1] = b.f[1];
             m.m[3][2] = b.f[2];
         }
-        computeAngleToTargetFromTransform(m.m, pos, ang);
+        extractPosAndAnglesFromTransform(m.m, pos, ang);
         orientTowardMatrixInline(&obj->mtx, &m, obj->angles.f, ang[2]);
         buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         break;
@@ -814,8 +814,8 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             orientTowardMatrixInline(&obj->mtx, &m, obj->angles.f, obj->angles.f[2]);
             buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         } else {
-            computeAngleToTargetFromTransform(obj->transitionFrom->mtx.m, a.f, angA);
-            computeAngleToTargetFromTransform(obj->transitionTo->mtx.m, a.f, angB);
+            extractPosAndAnglesFromTransform(obj->transitionFrom->mtx.m, a.f, angA);
+            extractPosAndAnglesFromTransform(obj->transitionTo->mtx.m, a.f, angB);
             stepAngleTowardTarget(angA, angB, t, obj->angles.f);
             buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         }
@@ -824,7 +824,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
         buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
         break;
     }
-    computeAngleToTargetFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
+    extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
     if ((obj->flags & 2) || ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x20) && obj->viewMode != 3)) {
         obj->angles.f[2] = 0.0f;
         buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
@@ -927,8 +927,8 @@ extern struct {
     f32 pitchMin;
     f32 pitchMax;
 } craftCockpitLookLimits[];
-u8 getHudSecondaryWeponCount(void);
-u8 isHudSecondaryWeaponActive(void);
+u8 getHudSecondaryWeaponCount(void);
+u8 isBombSightActive(void);
 f32 getCockpitDisplayTimer(void);
 
 
@@ -1023,9 +1023,9 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
                 }
             }
         }
-        if (gPlayers[obj->playerIndex].inner.craftType == 1 && getHudSecondaryWeponCount() &&
+        if (gPlayers[obj->playerIndex].inner.craftType == 1 && getHudSecondaryWeaponCount() &&
             gSceneViewSlots[obj->playerIndex].camera->viewMode == 3 &&
-            (getCockpitDisplayTimer() > 0.0f || isHudSecondaryWeaponActive())) {
+            (getCockpitDisplayTimer() > 0.0f || isBombSightActive())) {
             obj->lookPitch = 45.0f;
         }
     }
@@ -1276,9 +1276,9 @@ extern s32 D_8010BEA8[][16];
 // Slot 1 of gPlayerViewCameras under its own symbol.
 extern struct CameraObject gPlayerCloseViewCameras[][6];
 s32 countTrailingZeros16(u16);
-// &gPlayers[i].inner.unk250 as an integer address (matching trick for handleCameraViewButtons): loop.c then
+// &gPlayers[i].inner.craftMatrix as an integer address (matching trick for handleCameraViewButtons): loop.c then
 // makes it a giv from a hoisted gPlayers+4+592, as in the target.
-#define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
+#define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.craftMatrix + (i) * sizeof(struct player_struct)))
 
 void handleCameraViewButtons(void) {
     struct CameraObject *cur;
@@ -1304,7 +1304,7 @@ void handleCameraViewButtons(void) {
         // set after p: the gPlayers+4+592 add is then the last use of gPlayers+4, so loop.c does not force the
         // gPlayers+4-4 of p out of the loop (p is rebuilt from the spilled i*672 as in the target)
         mtx = MTX(i);
-        if (p->unk000 == 0) {
+        if (p->isPresent == 0) {
             continue;
         }
         if (p->inner.unk180.flags & 2) {
@@ -1323,9 +1323,9 @@ void handleCameraViewButtons(void) {
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
             obj = &gPlayerViewCameras[i][5];
             obj->flags &= ~0x400;
-            obj->pos.f[0] = p->inner.unk250.m[3][0];
-            obj->pos.f[1] = p->inner.unk250.m[3][1];
-            obj->pos.f[2] = p->inner.unk250.m[3][2];
+            obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+            obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+            obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
             obj->mtx = *mtx;
             if (cur != obj) {
                 switchToPlayerViewCamera(i, obj->slotIndex, 0);
@@ -1354,9 +1354,9 @@ void handleCameraViewButtons(void) {
                 }
             } else if (cur->slotIndex >= 4) {
                 obj = &gPlayerViewCameras[i][0];
-                obj->pos.f[0] = p->inner.unk250.m[3][0];
-                obj->pos.f[1] = p->inner.unk250.m[3][1];
-                obj->pos.f[2] = p->inner.unk250.m[3][2];
+                obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+                obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+                obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
                 obj->mtx = *mtx;
                 switchToPlayerViewCamera(i, obj->slotIndex, 0);
                 // shared store (jump2 merges the two copies anyway): one fewer pl reference puts pl below i in
@@ -1371,9 +1371,9 @@ void handleCameraViewButtons(void) {
             pl->viewIndex = obj->slotIndex;
         } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
             obj = &gPlayerViewCameras[i][0];
-            obj->pos.f[0] = p->inner.unk250.m[3][0];
-            obj->pos.f[1] = p->inner.unk250.m[3][1];
-            obj->pos.f[2] = p->inner.unk250.m[3][2];
+            obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+            obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+            obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
             obj->mtx = *mtx;
             switchToPlayerViewCamera(i, 0, 0);
             pl->viewIndex = 0;
@@ -1386,11 +1386,11 @@ void handleCameraViewButtons(void) {
         } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
             obj = &gPlayerViewCameras[i][2];
             // TODO(revisit): integer address arithmetic with a negated offset (same address as mtx). Needed to
-            // match: CSE does not recognise it as mtx, so this is the last occurrence of the &unk250 giv and
+            // match: CSE does not recognise it as mtx, so this is the last occurrence of the &craftMatrix giv and
             // loop.c reduces it right after the gPlayerAuxCameras one (s3 between s1 and s4 as in the target).
             // Spelled MTX(i) or mtx it is CSE'd into mtx (score 303); (i << 5) * 21 also matches.
             startSceneNodeTransitionInline(i, cur, obj,
-                                           (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 -
+                                           (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.craftMatrix -
                                                                 -i * sizeof(struct player_struct)),
                                            0.75f, 0.0f);
             pl->viewIndex = 2;
@@ -1536,7 +1536,7 @@ void transitionFromDropCamera(s32 player) {
     cam = &gPlayerViewCameras[player][gPlayers[player].inner.viewIndex];
     startSceneNodeTransitionInline(player, node->camera,
                                    cam,
-                                   &gPlayers[player].inner.unk250, 1.0f, 1.0f);
+                                   &gPlayers[player].inner.craftMatrix, 1.0f, 1.0f);
 }
 
 // One entry of a craftCameraDefTables table: the starting state of one effect object.
@@ -1553,10 +1553,10 @@ struct UnkEffectPieceDef {
 }; // size 0x3C
 
 
-// D_main_bss_8013800C[i] is gPlayers[i].inner.unk250 (0x254 bytes into gPlayers[i]). The draft below takes the
-// matrix, the player and unk250[12] all from gPlayers: CSE then derives the player from the matrix address and
-// unk250[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
-// (gPlayers+0x254 here, D_main_bss_8013800C in the target), which needs a reloc_addrs.txt entry.
+// gPlayerCraftMatrices[i] is gPlayers[i].inner.craftMatrix (0x254 bytes into gPlayers[i]). The draft below takes the
+// matrix, the player and craftMatrix[12] all from gPlayers: CSE then derives the player from the matrix address and
+// craftMatrix[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
+// (gPlayers+0x254 here, gPlayerCraftMatrices in the target), which needs a reloc_addrs.txt entry.
 
 void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
     s32 row;
@@ -1569,8 +1569,8 @@ void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused
 
     resetPlayerCameras(idx);
     for (i = 0, row = idx * 3; i < 6; def++, i++) {
-        // matching trick: the matrix and unk280 addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
-        // takes gPlayers+0x254 as the first base and derives the player and unk280 from it, as the target does
+        // matching trick: the matrix and craftAngles addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
+        // takes gPlayers+0x254 as the first base and derives the player and craftAngles from it, as the target does
         mtx = (struct PlayerMtx *)((u8 *)&gPlayers[idx] + 0x254);
         pl = &gPlayers[idx];
         obj = &((struct CameraObject (*)[2])gPlayerViewCameras)[row][i];
@@ -1650,8 +1650,8 @@ void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused
 }
 
 void startCrashOrbitCamera(struct inner_player_struct *player) {
-    struct CameraObject *obj = &gCrashCameras[player->unk0B8].obj;
-    struct PlayerMtx *mtx = &D_main_bss_8013800C[player->unk0B8].mtx;
+    struct CameraObject *obj = &gCrashCameras[player->playerIndex].obj;
+    struct PlayerMtx *mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
     f32 v[3];
     f32 f;
     f32 g;
@@ -1736,7 +1736,7 @@ void startCrashOrbitCamera(struct inner_player_struct *player) {
     obj->unk58.v.f[1] = 0.0f;
     obj->unk58.v.f[2] = 0.0f;
     obj->unk64 = obj->unk58.v;
-    src = gSceneViewSlots[player->unk0B8].camera;
+    src = gSceneViewSlots[player->playerIndex].camera;
     obj->mtx = src->mtx;
     obj->pos.f[0] = obj->mtx.m[3][0];
     obj->pos.f[1] = obj->mtx.m[3][1];
@@ -1751,7 +1751,7 @@ void startCrashOrbitCamera(struct inner_player_struct *player) {
     obj->unk84.f[1] = 0.0f;
     obj->unk84.f[2] = 0.0f;
     orbitCameraAroundTarget(obj, 0.033333335f);
-    switchToPlayerAuxCamera(player->unk0B8, 1, 0);
+    switchToPlayerAuxCamera(player->playerIndex, 1, 0);
 }
 
 void startCrashCameraRandomView(struct inner_player_struct *player) {
@@ -1765,11 +1765,11 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
     u16 type;
     f32 x;
 
-    if (gSceneViewSlots[player->unk0B8].camera->viewMode == 3 && (rand() & 3)) {
+    if (gSceneViewSlots[player->playerIndex].camera->viewMode == 3 && (rand() & 3)) {
         return;
     }
-    obj = &gCrashCameras[player->unk0B8].obj;
-    mtx = &D_main_bss_8013800C[player->unk0B8].mtx;
+    obj = &gCrashCameras[player->playerIndex].obj;
+    mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
     obj->motionMode = 0;
     obj->viewMode = 0;
     obj->flags = 0;
@@ -1824,7 +1824,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
     obj->followDistance = 1.0f;
     obj->minGroundClearance = 1.5f;
     type = rand() & 3;
-    if (gSceneViewSlots[player->unk0B8].camera->viewMode == 2) {
+    if (gSceneViewSlots[player->playerIndex].camera->viewMode == 2) {
         type = 3;
     }
     v[0] = mtx->m[0][2];
@@ -1841,7 +1841,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
         obj->unk78.v.f[1] = 0.0f;
         obj->unk78.v.f[2] = 0.0f;
         v[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v);
+        normalizeVec3IfNonZero(v);
         scaleVec3ByScalar(tmp, player->unk0CC[7] + player->unk0CC[7], v);
         pos[0] = mtx->m[3][0];
         pos[1] = mtx->m[3][1];
@@ -1851,7 +1851,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
         pos[2] = tmp[2] + pos[2];
         quatFromCardinalAxis(q, 1, ((f32)(rand() & 0x7F) - 64.0f) / 0.7111111f);
         v[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v);
+        normalizeVec3IfNonZero(v);
         scaleVec3ByScalar(v, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f, v);
         rotateVec3ByQuat(q, v, tmp);
         pos[0] = tmp[0] + pos[0];
@@ -1877,7 +1877,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
         obj->unk58.v.f[1] = 0.0f;
         obj->unk58.v.f[2] = 0.0f;
         obj->lookPitch = 45.0f;
-        cur = gSceneViewSlots[player->unk0B8].camera;
+        cur = gSceneViewSlots[player->playerIndex].camera;
         obj->mtx = cur->mtx;
         break;
     case 2:
@@ -1898,7 +1898,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
         obj->unk58.v.f[0] = 0.0f;
         obj->unk58.v.f[1] = 0.0f;
         obj->unk58.v.f[2] = 0.0f;
-        cur = gSceneViewSlots[player->unk0B8].camera;
+        cur = gSceneViewSlots[player->playerIndex].camera;
         obj->mtx = cur->mtx;
         break;
     case 3:
@@ -1913,14 +1913,14 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
         obj->unk58.v.f[2] = -0.75f;
         obj->unkAC = 0.05f;
         obj->unk58.v.f[0] = x;
-        cur = gSceneViewSlots[player->unk0B8].camera;
+        cur = gSceneViewSlots[player->playerIndex].camera;
         obj->mtx = cur->mtx;
         break;
     }
     // TODO(revisit): identical-arms trick, needed to match.
     // Three identical arms: after reload jump2 cross-jumps them and deletes both branches, but the load of the
     // node's type stays (the target has it, unused, before the unk10 copy).
-    switch (gSceneViewSlots[player->unk0B8].camera->viewMode) {
+    switch (gSceneViewSlots[player->playerIndex].camera->viewMode) {
     case 3:
         obj->pos.f[0] = obj->mtx.m[3][0];
         obj->pos.f[1] = obj->mtx.m[3][1];
@@ -1950,7 +1950,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
     obj->unkA4 = 0.0f;
     obj->minGroundClearance = 0.3515625f;
     obj->baseSpeed = obj->maxSpeed;
-    switchToPlayerAuxCamera(player->unk0B8, 1, 0);
+    switchToPlayerAuxCamera(player->playerIndex, 1, 0);
 }
 
 // The second argument is never read, but startNpcTrackCamera passes one in a1.
@@ -1963,7 +1963,7 @@ void updateNpcTrackCameraEye(s32 idx, f32 unused) {
     if (gCableCamActive == 0) {
         obj = &gNpcTrackCameras[idx].obj;
         if (obj->flags & 1) {
-            *(struct PlayerMtx *)obj->anchorMtx = D_main_bss_8013800C[idx].mtx;
+            *(struct PlayerMtx *)obj->anchorMtx = gPlayerCraftMatrices[idx].mtx;
             p[0] = 0;
             p[1] = -1.0f;
             p[2] = 0.75f;
@@ -1976,7 +1976,7 @@ void updateNpcTrackCameraEye(s32 idx, f32 unused) {
             p[2] = p[2] - q[2];
             *(struct UnkEffVec3 *)r = *(struct UnkEffVec3 *)p;
             r[1] = 0;
-            clampVec3ToUnitIfLongerThan(r);
+            normalizeVec3IfNonZero(r);
             scaleVec3ByScalar(r, 2.0f, r);
             r[0] = p[0] + r[0];
             r[1] = p[1] + r[1];
@@ -2084,7 +2084,7 @@ void startNpcTrackCamera(s32 player, u16 npcIndex) {
         obj->maxSpeed = 3.5f;
         obj->baseSpeed = 3.5f;
         *mtx = gSceneViewSlots[player].camera->mtx;
-        computeAngleToTargetFromTransform(obj->mtx.m, (f32 *)&obj->pos, (f32 *)&obj->angles);
+        extractPosAndAnglesFromTransform(obj->mtx.m, (f32 *)&obj->pos, (f32 *)&obj->angles);
         cur = gSceneViewSlots[player].camera;
         if (cur->motionMode == 4) {
             switchToPlayerAuxCamera(player, 3, 1);
@@ -2254,7 +2254,7 @@ void startLevelDatCamera(s32 player, char *itemName) {
             obj->mtx.m[3][0] = obj->pos.f[0];
             obj->mtx.m[3][1] = obj->pos.f[1];
             obj->mtx.m[3][2] = obj->pos.f[2];
-            computeAngleToTargetFromTransform(mtx->m, angles, obj->angles.f);
+            extractPosAndAnglesFromTransform(mtx->m, angles, obj->angles.f);
             keepCameraAboveTerrain(obj);
             obj->timer = item->timer;
             name = (char *)(item->targetOffset + (s32)item);

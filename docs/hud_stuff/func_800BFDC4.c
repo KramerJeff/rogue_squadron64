@@ -3,7 +3,7 @@ struct _m2c_stack_func_800BFDC4 {};                 /* size 0x0 */
 extern u8 D_80130B12;
 extern u32 D_80130B4C;
 
-void func_800BFDC4(struct func_800C0084_type *arg0) {
+void func_800BFDC4(struct HudContext *arg0) {
     u8 var_v0;
     u8 var_v1;
 

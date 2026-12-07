@@ -56,11 +56,11 @@ struct some_ui_list_root {
     u16 capacity;                    /* 0x6 */
 }; // size 0x8
 
-struct func_800C0084_d84_type {
+struct HudCockpitPart {
     /* 0x00 */ u32 unk00[8];
-    /* 0x20 */ u32 unk20;
-    /* 0x24 */ u32 unk24;
-    /* 0x28 */ u32 unk28;
+    /* 0x20 */ u32 faceFlags;
+    /* 0x24 */ u32 faceLayout;
+    /* 0x28 */ u32 materialIndex;
     /* 0x2C */ u16 unk2C;
     /* 0x2E */ u16 unk2E;
     /* 0x30 */ u16 unk30;
@@ -73,10 +73,10 @@ struct func_800C0084_d84_type {
     /* 0x3E */ u16 unk3E;
     /* 0x40 */ u16 unk40;
     /* 0x42 */ u16 unk42;
-    /* 0x44 */ u32 unk44;
+    /* 0x44 */ u32 color;
 }; // size = 0x48
 
-struct func_800C0084_type {
+struct HudContext {
     /* 0x000 */ u16 hud_texture_ids[0x1E];
     /* 0x03C */ struct ui_element hud_element_0;
     /* 0x06C */ struct ui_element livesCountElement;
@@ -99,11 +99,11 @@ struct func_800C0084_type {
     /* 0x224 */ struct rgba playerIdColor; // name based on code, but I don't think anything is actually displayed
     /* 0x228 */ u16 livesCountTimer;
     /* 0x22A */ u16 unk22A;
-    /* 0x22C */ void *unk22C;
-    /* 0x230 */ void *unk230;
-    /* 0x234 */ u32 unk234;
-    /* 0x238 */ f32 unk238;
-    /* 0x23C */ f32 unk23C;
+    /* 0x22C */ void *radarMesh;
+    /* 0x230 */ void *radar;
+    /* 0x234 */ u32 player;
+    /* 0x238 */ f32 lowHealthFlashPhase;
+    /* 0x23C */ f32 damageFlashTimer;
     /* 0x240 */ f32 playerHealthPercentage;
     /* 0x244 */ u32 rest01[8];
     /* 0x264 */ struct ui_element menu_elements[16];
@@ -174,15 +174,15 @@ struct func_800C0084_type {
     } mini_hob;
     /* 0xD68 */ u16 current_entry;
     /* 0xD6A */ u8  current_menu;
-    /* 0xD6B */ u8  unkD6B;
-    /* 0xD6C */ u32 unkD6C;
+    /* 0xD6B */ u8  inputLatch;
+    /* 0xD6C */ u32 saveDelay; // used as a u8 through local views
     /* 0xD70 */ f32 text_highlight_timer;
     /* 0xD74 */ f32 medal_timer; // a timer related to the medal's back-and-forth rotation
-    /* 0xD78 */ u32 unkD78;
+    /* 0xD78 */ u32 repeatTimer; // used as an f32 through local views
     /* 0xD7C */ u32 unkD7C;
     /* 0xD80 */ f32 objective_highlight_countdown; // a countdown to when the objectives should be highlighted, the hilighting uses the same time as the menu selection
-    /* 0xD84 */ struct func_800C0084_d84_type unkD84[7];
-    /* 0xF7C */ u8 unkF7C;
+    /* 0xD84 */ struct HudCockpitPart unkD84[7];
+    /* 0xF7C */ u8 hasCockpit;
     /* 0xF7D */ u8 secondaryWeaponType;
     /* 0xF7E */ u8 secondaryWeaponLevel;
     /* 0xF7F */ u8 unkF7F;
@@ -195,35 +195,35 @@ struct hud_struct {
     u8  secondaryWeaponReset;                      /* 0x003 Or maybe, secondaryWeaponMax? */
     u8  secondaryWeaponIsAdvanced;                 /* 0x004 */
     u8  crosshairOnOff;                            /* 0x005 */
-    u8  unknown006;                                /* 0x006 */
-    u8  unknown007;                                /* 0x007 */
-    u16 unknown008;                                /* 0x008 */
+    u8  fireOnRelease;                             /* 0x006 */
+    u8  released;                                  /* 0x007 */
+    u16 fade;                                      /* 0x008 */
     // I think these are indices into D_8011A444;
     u16 texture_ids[10];                           /* 0x00A */
     // u16 compiler_padding;                       /* 0x01E */
-    u32 unknown020;                                /* 0x020 could be padding? */
+    u32 timer;                                     /* 0x020 could be padding? */
     f32 alpha_scaling;                             /* 0x024 */
     struct ui_element outerCrosshairRingElement;   /* 0x028 */
     struct ui_element innerCrosshairRingElement;   /* 0x058 */
     struct ui_element bombCrosshairRingElement;    /* 0x088 */
-    struct ui_element hud_elements[5];             /* 0x0B8 */
+    struct ui_element lockMarkerElements[5];       /* 0x0B8 */
     struct ui_element seekerCrosshairRing1Element; /* 0x1A8 */
     struct ui_element seekerCrosshairRing2Element; /* 0x1D8 */
     u32 unknown_words208[2];                       /* 0x208 */
-    u8  unk210;                                    /* 0x210 */
-    u8  unk211;                                    /* 0x211 */
-    u16 unk212;                                    /* 0x212 */
-    u32 unk214;                                    /* 0x214 */
-    u32 unk218;                                    /* 0x218 */
-    Vec3f unk21C;                                  /* 0x21C */
-    u8  unk228;                                    /* 0x228 */
+    u8  locked;                                    /* 0x210 */
+    u8  fireUnguided;                              /* 0x211 */
+    u16 lockSlot;                                  /* 0x212 */
+    u32 switchTimer;                               /* 0x214 */
+    u32 chargeTime;                                /* 0x218 */
+    Vec3f targetPos;                               /* 0x21C */
+    u8  hasImpact;                                 /* 0x228 */
     u8  unk229;                                    /* 0x229 */
     u8  unk22A;                                    /* 0x22A */
     u8  unk22B;                                    /* 0x22B */
-    f32 unk22C;                                    /* 0x22C */
+    f32 holdTime;                                  /* 0x22C */
     struct factor5_list_node node;                 /* 0x230 */
     u32 unk270;                                    /* 0x270 */
-    u8  unk274;                                    /* 0x274 */
+    u8  audioActive;                               /* 0x274 */
 }; // size 0x278
 
 struct healthIndicatorColors {

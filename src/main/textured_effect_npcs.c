@@ -1630,7 +1630,7 @@ static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct D_80130BB8_ty
             v[0] *= dist;
             v[1] *= dist;
             v[2] *= dist;
-            setPlayerSlotPositionVec3(0, (struct UnkVec3Words *)&v[0]);
+            setPlayerCraftPushVelocity(0, (struct UnkVec3Words *)&v[0]);
         }
     }
     if (ctx->collapsing != 0) {

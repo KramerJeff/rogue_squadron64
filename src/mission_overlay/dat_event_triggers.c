@@ -109,7 +109,7 @@ typedef struct DatItem {
 } DatItem;
 
 extern u16 *getPlayerRecordTargetBuffer(s32);
-extern void resetCraftSelectionCounter(void);
+extern void clearRadarObjectiveMarkers(void);
 extern s32 gMissionDifficulty;
 
 void parseDatEventTriggers(u8 **datItems, s32 count) {
@@ -124,7 +124,7 @@ void parseDatEventTriggers(u8 **datItems, s32 count) {
     DatItem *linkedItem;
     u8 v;
 
-    resetCraftSelectionCounter();
+    clearRadarObjectiveMarkers();
     playerZoneList = getPlayerRecordTargetBuffer(0);
     playerZoneList[0] = 0xFFFF;
     if (count > 0) {
@@ -146,7 +146,7 @@ void parseDatEventTriggers(u8 **datItems, s32 count) {
                 }
                 break;
             case 0x3A:
-                registerObjectAndResolveDatItem(obj);
+                registerRadarObjectiveMarker(obj);
                 names = NULL;
                 break;
             default:

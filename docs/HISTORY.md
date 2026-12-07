@@ -1407,3 +1407,11 @@ fields. The commit message of each wave lists its global renames.
   are craft shadows, and the "anim substruct" helpers are the NPC gun fire cycle. Lesson: a renamed overlay
   symbol whose symbol-file entry has no `segment:` attribute keeps its auto name in the split (the shared overlay
   vram makes splat ignore it), so the link fails; `rename_symbols.py` now adds the attribute.
+- **Wave 4, player crafts, physics, HUD, targeting** (18 files, 7 workers). 237 globals and functions from phase 1,
+  5 wrong function names from phase 2, and the fields of `inner_player_struct` and `player_struct`, the HUD context
+  and cockpit part (tags `HudContext` and `HudCockpitPart`, were `func_800C0084_type`/`_d84_type`), `hud_struct`,
+  `struct Radar` and `demoInput`. The nine crafts share one scheme: `player<Craft>UpdateFlight`, `UpdateWeapons`,
+  `FireBlaster(s)`, and `g<Craft>ShotScale`/`CraftAnimList`/`CockpitBlasterOffsets`. Finds: `unidentified_0E4C70.c`
+  is static structures, `player_hud_tracking.c` is controller input and demo playback, and the rumble patterns.
+  Lessons: per-craft workers each invent a scheme, so unify them at review; symbols that alias fields of
+  `gMissionState`/`gGameSettings` are named `g<Struct><Field>` (applied in wave 6).

@@ -1,3 +1,8 @@
+// Player craft physics shared by every player_* craft file: per-frame flight (updatePlayerCraftPhysics: stick input,
+// auto-level, flight limits, ground effects, collisions), the death spiral, crash and wreck modes (craft flags 8, 0x10,
+// 0x20), damage, hits and health regeneration, controller rumble patterns (gRumblePatterns) and the craft's speech
+// clips (once-per-level and random damage lines). Entry points: initPlayerCraftMovementMode, updatePlayerCraftPhysics,
+// handlePlayerCraftHit, loadPlayerStartPosition, start/stopPlayerRumblePattern, playSpeechClipOncePerLevel.
 #include "common.h"
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
@@ -36,11 +41,11 @@
 #include "main/bss_80130BD0.h"
 
 // Interim BSS externs
-extern u32 D_mission_overlay_8010B740[];
-extern u8  D_mission_overlay_8010B780[];
-extern f32 D_mission_overlay_8010B7A0;
+extern u32 gOnceSpeechClipIds[];
+extern u8  gOnceSpeechClipPlayed[];
+extern f32 gFlightLimitMinY;
 
-u32 D_mission_overlay_80109680[] = {
+u32 damageSpeechClips[] = {
     0x0000010F,
     0x00000110,
     0x00000111,
@@ -49,7 +54,7 @@ u32 D_mission_overlay_80109680[] = {
     0x00000115,
 };
 
-u32 D_mission_overlay_80109698[] = {
+u32 damageSpeechClipsCalamari[] = {
     0x000001E4,
     0x000001F7,
     0x000001E8,
@@ -58,15 +63,15 @@ u32 D_mission_overlay_80109698[] = {
     0x00000222,
 };
 
-f32 D_mission_overlay_801096B0 = 0.0f;
+f32 gSpeechCooldownTimer = 0.0f;
 
-u32 D_mission_overlay_801096B4 = 0xFFFFFFFF;
+u32 gLastSpeechClipId = 0xFFFFFFFF;
 
-u8  D_mission_overlay_801096B8 = 0x01;
+u8  gLowHealthWarningPending = 0x01;
 
-u8  D_mission_overlay_801096B9 = 0x00;
+u8  gAutoLevelPitchActive = 0x00;
 
-u16 D_mission_overlay_801096BC[] = {
+u16 rumblePatternLengths[] = {
     0x00FA,
     0x00C8,
     0x012C,
@@ -83,7 +88,7 @@ u16 D_mission_overlay_801096BC[] = {
     0x0000,
 };
 
-u16 D_mission_overlay_801096D8[] = {
+u16 rumblePatternStepCounts[] = {
     0x0014,
     0x0014,
     0x0014,
@@ -100,7 +105,7 @@ u16 D_mission_overlay_801096D8[] = {
     0x0000,
 };
 
-u16 D_mission_overlay_801096F4[] = {
+u16 rumblePatternFirstOnTimes[] = {
     0x001E,
     0x000A,
     0x0014,
@@ -117,7 +122,7 @@ u16 D_mission_overlay_801096F4[] = {
     0x0000,
 };
 
-u16 D_mission_overlay_80109710[] = {
+u16 rumblePatternFirstOffTimes[] = {
     0x0014,
     0x0028,
     0x001E,
@@ -137,61 +142,62 @@ u16 D_mission_overlay_80109710[] = {
     0x0002,
 };
 
-struct RumbleTrailEntry {
-    u16 unk0;
-    u16 unk2;
-    u16 *unk4;
-    u16 *unk8;
+struct PlayerRumblePattern {
+    u16 len;       /* total time */
+    u16 stepCount;
+    u16 *onTimes;  /* motor-on time of each step */
+    u16 *offTimes; /* motor-off time of each step */
 };
 
-extern u8 D_mission_overlay_8010BBD0[][12];
-extern u16 D_mission_overlay_8010B7B0[13][20];
-extern u16 D_mission_overlay_8010B9C0[13][20];
+extern u8 gRumblePatterns[][12];
+extern u16 rumblePatternOnTimes[13][20];
+extern u16 rumblePatternOffTimes[13][20];
 
 
-static inline void scheduleSceneFormatMessageTimedInline(struct inner_player_struct *arg0, s32 arg1) {
+static inline void startPlayerRumblePatternInline(struct inner_player_struct *craft, s32 patternId) {
     if (D_main_bss_80130B50 & 0x60) {
         return;
     }
     if (D_mission_overlay_8010CA20 != 0) {
         return;
     }
-    if (arg1 < arg0->unk1C4 && isRumbleSlotActive(((u8 *)&arg0->unk0B8)[3])) {
+    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
         return;
     }
-    if (arg0->unk1C0 != -1) {
-        stopRumbleEffect(arg0->unk1C0);
+    if (craft->rumbleHandle != -1) {
+        stopRumbleEffect(craft->rumbleHandle);
     }
-    arg0->unk1C0 = startRumbleEffect(((u8 *)&arg0->unk0B8)[3], (UNIDENTIFIED_TYPE *)D_mission_overlay_8010BBD0[arg1]);
-    if (arg0->unk1C0 != -1) {
-        arg0->unk1C4 = arg1;
+    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+    if (craft->rumbleHandle != -1) {
+        craft->rumblePatternId = patternId;
     }
 }
 
-void initPlayerCraftTrailBuffers(struct inner_player_struct *arg0) {
-    struct RumbleTrailEntry *entry;
+void initPlayerRumblePatterns(struct inner_player_struct *craft) {
+    struct PlayerRumblePattern *pattern;
     s32 i;
     s32 j;
-    f32 a;
-    f32 b;
+    f32 onTime;
+    f32 offTime;
 
     serviceRumblePakMotors();
-    clearControllerPakPresence(((u8 *)&arg0->unk0B8)[3]);
-    arg0->unk1C4 = 0;
-    arg0->unk1C0 = -1;
+    clearControllerPakPresence(((u8 *)&craft->playerIndex)[3]);
+    craft->rumblePatternId = 0;
+    craft->rumbleHandle = -1;
     for (i = 0; i < 13; i++) {
-        entry = &((struct RumbleTrailEntry *)D_mission_overlay_8010BBD0)[i];
-        entry->unk0 = D_mission_overlay_801096BC[arg0->unk0B8];
-        entry->unk2 = D_mission_overlay_801096D8[arg0->unk0B8];
-        entry->unk4 = D_mission_overlay_8010B7B0[i];
-        entry->unk8 = D_mission_overlay_8010B9C0[i];
-        a = D_mission_overlay_801096F4[i];
-        b = D_mission_overlay_80109710[i];
-        for (j = 0; j < D_mission_overlay_801096D8[arg0->unk0B8]; j++) {
-            D_mission_overlay_8010B7B0[i][j] = a;
-            D_mission_overlay_8010B9C0[i][j] = b;
-            a *= 1.1f;
-            b *= 0.9f;
+        pattern = &((struct PlayerRumblePattern *)gRumblePatterns)[i];
+        // indexed by the player index, not by i: every pattern gets the same length and step count
+        pattern->len = rumblePatternLengths[craft->playerIndex];
+        pattern->stepCount = rumblePatternStepCounts[craft->playerIndex];
+        pattern->onTimes = rumblePatternOnTimes[i];
+        pattern->offTimes = rumblePatternOffTimes[i];
+        onTime = rumblePatternFirstOnTimes[i];
+        offTime = rumblePatternFirstOffTimes[i];
+        for (j = 0; j < rumblePatternStepCounts[craft->playerIndex]; j++) {
+            rumblePatternOnTimes[i][j] = onTime;
+            rumblePatternOffTimes[i][j] = offTime;
+            onTime *= 1.1f;
+            offTime *= 0.9f;
         }
     }
 }
@@ -205,15 +211,15 @@ struct UnkPlayerMtx {
 };
 
 extern Vec3f D_main_bss_80137CE8;
-extern f32 D_mission_overlay_8010B790;
-extern f32 D_mission_overlay_8010B794;
-extern f32 D_mission_overlay_8010B798;
-extern f32 D_mission_overlay_8010B79C;
-void clampVec3ToUnitIfLongerThan(Vec3f);
+extern f32 gFlightLimitMinX;
+extern f32 gFlightLimitMaxX;
+extern f32 gFlightLimitMinZ;
+extern f32 gFlightLimitMaxZ;
+void normalizeVec3IfNonZero(Vec3f);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1) {
+void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;
     struct UnkVec3f b;
     f32 *pos;
@@ -221,23 +227,23 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     f32 dist;
     f32 tilt;
     f32 dot;
-    f32 ang;
+    f32 turnAngle;
 
-    pos = arg0->frame.v.pos;
+    pos = craft->frame.v.pos;
     dist = 0.0f;
-    if (pos[0] < D_mission_overlay_8010B790) {
-        dist = D_mission_overlay_8010B790 - pos[0];
+    if (pos[0] < gFlightLimitMinX) {
+        dist = gFlightLimitMinX - pos[0];
     }
-    if (D_mission_overlay_8010B794 < pos[0]) {
-        dist = pos[0] - D_mission_overlay_8010B794;
+    if (gFlightLimitMaxX < pos[0]) {
+        dist = pos[0] - gFlightLimitMaxX;
     }
-    if (pos[2] < D_mission_overlay_8010B798) {
-        dist = D_mission_overlay_8010B798 - pos[2];
+    if (pos[2] < gFlightLimitMinZ) {
+        dist = gFlightLimitMinZ - pos[2];
     }
-    if (D_mission_overlay_8010B79C < pos[2]) {
-        dist = pos[2] - D_mission_overlay_8010B79C;
+    if (gFlightLimitMaxZ < pos[2]) {
+        dist = pos[2] - gFlightLimitMaxZ;
     }
-    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
+    mtx = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
     a[0] = mtx->m[0];
     a[1] = mtx->m[3];
     a[2] = mtx->m[6];
@@ -246,96 +252,96 @@ void computeCraftSelectTurnFromInput(struct inner_player_struct *arg0, f32 arg1)
     b.z = 0.0f;
     tilt = fabsfAsm(asinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
-        arg0->unk180.flags |= 2;
+        craft->unk180.flags |= 2;
         a[0] = D_main_bss_80137CE8[0] - pos[0];
         a[1] = D_main_bss_80137CE8[1] - pos[1];
         a[2] = D_main_bss_80137CE8[2] - pos[2];
         a[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(a);
-        b = *(struct UnkVec3f *)arg0->frame.v.fwd;
+        normalizeVec3IfNonZero(a);
+        b = *(struct UnkVec3f *)craft->frame.v.fwd;
         b.y = 0.0f;
-        clampVec3ToUnitIfLongerThan((f32 *)&b);
+        normalizeVec3IfNonZero((f32 *)&b);
         dot = vec3Dot((f32 *)&b, a);
         dist = a[0] * b.z - a[2] * b.x;
         if (dot < 0.9961946f && tilt < 10.0f) {
-            ang = 90.0f - asinfApprox(dot) * 57.29578f;
+            turnAngle = 90.0f - asinfApprox(dot) * 57.29578f;
             if (dist < 0.0f) {
-                arg0->unk0CC[3] = ang * arg1;
+                craft->unk0CC[3] = turnAngle * dt;
             } else {
-                arg0->unk0CC[3] = -(ang * arg1);
+                craft->unk0CC[3] = -(turnAngle * dt);
             }
         }
     } else {
-        arg0->unk180.flags &= ~2;
+        craft->unk180.flags &= ~2;
     }
 }
 
-void populateCutsceneSubtitleTextIds(void) {
+void initOnceSpeechClips(void) {
     s32 i;
 
     for (i = 0; i < 14; i++) {
-        D_mission_overlay_8010B780[i] = 0;
+        gOnceSpeechClipPlayed[i] = 0;
     }
-    D_mission_overlay_8010B740[0]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C;
-    D_mission_overlay_8010B740[1]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C;
-    D_mission_overlay_8010B740[2]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x134 : 0x28C;
-    D_mission_overlay_8010B740[3]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x122 : 0x206;
-    D_mission_overlay_8010B740[4]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x123 : 0x207;
-    D_mission_overlay_8010B740[5]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x124 : 0x208;
-    D_mission_overlay_8010B740[6]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12B : 0x20F;
-    D_mission_overlay_8010B740[7]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12E : 0x212;
-    D_mission_overlay_8010B740[8]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12F : 0x213;
-    D_mission_overlay_8010B740[9]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12D : 0x211;
-    D_mission_overlay_8010B740[10] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x130 : 0x214;
-    D_mission_overlay_8010B740[11] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x131 : 0x28C;
-    D_mission_overlay_8010B740[12] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x132 : 0x28C;
-    D_mission_overlay_8010B740[13] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x133 : 0x28C;
+    gOnceSpeechClipIds[0]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C;
+    gOnceSpeechClipIds[1]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C;
+    gOnceSpeechClipIds[2]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x134 : 0x28C;
+    gOnceSpeechClipIds[3]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x122 : 0x206;
+    gOnceSpeechClipIds[4]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x123 : 0x207;
+    gOnceSpeechClipIds[5]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x124 : 0x208;
+    gOnceSpeechClipIds[6]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12B : 0x20F;
+    gOnceSpeechClipIds[7]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12E : 0x212;
+    gOnceSpeechClipIds[8]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12F : 0x213;
+    gOnceSpeechClipIds[9]  = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x12D : 0x211;
+    gOnceSpeechClipIds[10] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x130 : 0x214;
+    gOnceSpeechClipIds[11] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x131 : 0x28C;
+    gOnceSpeechClipIds[12] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x132 : 0x28C;
+    gOnceSpeechClipIds[13] = gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x133 : 0x28C;
 }
 
-void playRandomCutsceneVoiceLine(struct inner_player_struct *arg0) {
+void playRandomDamageSpeech(struct inner_player_struct *craft) {
     s32 clip;
     f32 t;
 
-    clip = D_mission_overlay_801096B4;
-    if (D_mission_overlay_801096B0 > 0.0f) {
+    clip = gLastSpeechClipId;
+    if (gSpeechCooldownTimer > 0.0f) {
         return;
     }
     if ((f32)(rand() & 0x3F) * 0.015625f >= 0.5f) {
         return;
     }
-    if (clip == D_mission_overlay_801096B4) {
+    if (clip == gLastSpeechClipId) {
         do {
             if (gGameSettings.currentLevel != LEVEL_CALAMARI) {
-                clip = D_mission_overlay_80109680[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
+                clip = damageSpeechClips[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
             } else {
-                clip = D_mission_overlay_80109698[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
+                clip = damageSpeechClipsCalamari[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
             }
-        } while (clip == D_mission_overlay_801096B4);
+        } while (clip == gLastSpeechClipId);
     }
-    switch (arg0->craftType) {
+    switch (craft->craftType) {
         case 0:
         case 1:
         case 8:
-            if (D_mission_overlay_801096B8 != 1) {
+            if (gLowHealthWarningPending != 1) {
                 break;
             }
-            if ((f32)(rand() & 0x3F) * 0.015625f < 0.2f && D_mission_overlay_801096B4 != 0x112 &&
-                arg0->currentHealth / arg0->maxHealth > 0.25f) {
+            if ((f32)(rand() & 0x3F) * 0.015625f < 0.2f && gLastSpeechClipId != 0x112 &&
+                craft->currentHealth / craft->maxHealth > 0.25f) {
                 clip = 0x112;
-                D_mission_overlay_801096B4 = clip;
+                gLastSpeechClipId = clip;
                 goto play;
             }
             if ((f32)(rand() & 0x3F) * 0.015625f < 0.1f) {
                 do {
                     t = (f32)(rand() & 0x3F) * 0.03125f;
                     clip = gGameSettings.currentLevel != LEVEL_CALAMARI ? t + 265.0f : t + 652.0f;
-                } while (clip == D_mission_overlay_801096B4);
-                if (clip != D_mission_overlay_801096B4 && clip != 0x28C) {
+                } while (clip == gLastSpeechClipId);
+                if (clip != gLastSpeechClipId && clip != 0x28C) {
                     playSpeechClip(clip, 0x73, 0.0f, 0);
-                    D_mission_overlay_801096B4 = clip;
-                    D_mission_overlay_801096B0 = 5.0f;
+                    gLastSpeechClipId = clip;
+                    gSpeechCooldownTimer = 5.0f;
                 }
-                D_mission_overlay_801096B4 = clip;
+                gLastSpeechClipId = clip;
                 clip = (f32)(rand() & 0x3F) * 0.03125f + (gGameSettings.currentLevel != LEVEL_CALAMARI ? 620.0f : 652.0f);
                 goto play;
             }
@@ -345,53 +351,53 @@ void playRandomCutsceneVoiceLine(struct inner_player_struct *arg0) {
             }
             goto play;
     }
-    D_mission_overlay_801096B4 = clip;
+    gLastSpeechClipId = clip;
 play:
     playSpeechClip(clip, 0x73, 0.0f, 1);
-    D_mission_overlay_801096B0 = 5.0f;
+    gSpeechCooldownTimer = 5.0f;
 }
 
-void integrateCraftVelocityAndCollide(struct inner_player_struct *arg0, f32 arg1) {
+void applyCraftPushVelocity(struct inner_player_struct *craft, f32 dt) {
     f32 speed;
 
-    arg0->frame.v.pos[0] += arg0->unk198[0] * arg1;
-    arg0->frame.v.pos[1] += arg0->unk198[1] * arg1;
-    arg0->frame.v.pos[2] += arg0->unk198[2] * arg1;
-    if (arg0->unk198[0] != 0.0f || arg0->unk198[1] != 0.0f || arg0->unk198[2] != 0.0f) {
-        speed = vec3Length(arg0->unk198);
+    craft->frame.v.pos[0] += craft->pushVelocity[0] * dt;
+    craft->frame.v.pos[1] += craft->pushVelocity[1] * dt;
+    craft->frame.v.pos[2] += craft->pushVelocity[2] * dt;
+    if (craft->pushVelocity[0] != 0.0f || craft->pushVelocity[1] != 0.0f || craft->pushVelocity[2] != 0.0f) {
+        speed = vec3Length(craft->pushVelocity);
         if (speed < 10.0f) {
-            scheduleSceneFormatMessageTimedInline(arg0, 3);
+            startPlayerRumblePatternInline(craft, 3);
         } else if (speed < 20.0f) {
-            scheduleSceneFormatMessageTimedInline(arg0, 2);
+            startPlayerRumblePatternInline(craft, 2);
         } else {
-            scheduleSceneFormatMessageTimedInline(arg0, 1);
+            startPlayerRumblePatternInline(craft, 1);
         }
     }
-    arg0->unk198[0] = arg0->unk198[1] = arg0->unk198[2] = 0.0f;
+    craft->pushVelocity[0] = craft->pushVelocity[1] = craft->pushVelocity[2] = 0.0f;
 }
 
 
-struct UnkPlayerFlags184 {
+struct PlayerCraftFlagsView {
     u8 pad000[0x184];
-    u16 unk184;
+    u16 craftFlags; /* gPlayers[i].inner.unk180.flags */
     u8 pad186[0x11A];
 };
 extern u8 D_main_bss_80138058[];
 
-void playCutsceneObjectImpactSound(struct inner_player_struct *arg0) {
-    s32 r;
+void startCraftGroundWashSound(struct inner_player_struct *craft) {
+    s32 surface;
 
-    if (arg0->unk24C == 0 && D_mission_overlay_8010CA20 == 0 &&
-        (((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 1)) {
-        arg0->unk24C = 1;
-        r = isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058);
-        switch (r) {
+    if (craft->groundSoundActive == 0 && D_mission_overlay_8010CA20 == 0 &&
+        (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
+        craft->groundSoundActive = 1;
+        surface = isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058);
+        switch (surface) {
             case 0:
             default:
-                play3DSoundEvent((struct Unk3DAudioNode *)&arg0->unk208, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
+                play3DSoundEvent((struct Unk3DAudioNode *)&craft->groundSoundNode, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
                 break;
             case 1:
-                play3DSoundEvent((struct Unk3DAudioNode *)&arg0->unk208, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
+                play3DSoundEvent((struct Unk3DAudioNode *)&craft->groundSoundNode, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
                 break;
         }
     }
@@ -404,28 +410,28 @@ struct TerrainSample {
     f32 unk18[4];
 };
 
-/* inner_player_struct 0x1A4: two smoothed ground normals (u32 unk1A4[6] in player.h) */
+/* inner_player_struct 0x1A4: two smoothed ground normals (u32 groundNormals[6] in player.h) */
 struct PlayerNormalView {
     u8 pad000[0x1A4];
     struct Struct3f n[2];
 };
 
 /* view of the camera effect object gPrimaryViewCamera points to: only the mode word at 0x4 is read */
-struct CutsceneCamSlot {
+struct CameraViewModeView {
     u16 unk0;
     u16 unk2;
-    u16 unk4;
+    u16 viewMode;
 };
 
-extern f32 D_mission_overlay_8010B7A4;
-extern f32 D_mission_overlay_8010BC6C;
-extern f32 D_mission_overlay_8010BC70;
+extern f32 gFlightLimitMaxY;
+extern f32 gGroundPitchBlend;
+extern f32 gGroundRollBlend;
 /* the callers saw a u16 first parameter (lhu); defined with s16 in main/explosion_effects.c */
 f32 sinf(f32);
 f32 cosf(f32);
 
-void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32 *arg3, f32 *arg4, u8 *arg5,
-                        u8 *arg6) {
+void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft, f32 dt, f32 *pitch, f32 *yaw, f32 *roll, u8 *autoLevelPitch,
+                        u8 *autoLevelRoll) {
     struct TerrainSample ground[2];
     f32 ang[4];
     struct Struct3f tmp;
@@ -433,141 +439,141 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
     f32 axis[3];
     f32 q[4];
     u8 buf[12];
-    f32 a;
-    f32 b;
-    f32 thresh;
-    f32 h;
+    f32 effectScaleA;
+    f32 effectScaleB;
+    f32 groundEffectHeight;
+    f32 heightAboveGround;
     f32 s;
     f32 depth;
-    f32 lo;
-    f32 hi;
+    f32 ceilingAltitude;
+    f32 floorAltitude;
     f32 lim;
-    f32 cur;
-    f32 d;
+    f32 altitude;
+    f32 rampStart;
     f32 f;
     f32 t;
     u32 i;
 
     rs_memset(buf, 0, 0xC);
-    if (arg0->unk24C != 0 && D_mission_overlay_8010CA20 == 0 &&
-        (((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 1)) {
-        updateActive3DAudioSource((struct Unk3DAudioSource *)&arg0->unk208, (struct Unk3DVec *)arg0->frame.v.pos,
-                                  (struct Unk3DVec *)arg0->frame.v.fwd, 0x7D);
+    if (craft->groundSoundActive != 0 && D_mission_overlay_8010CA20 == 0 &&
+        (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
+        updateActive3DAudioSource((struct Unk3DAudioSource *)&craft->groundSoundNode, (struct Unk3DVec *)craft->frame.v.pos,
+                                  (struct Unk3DVec *)craft->frame.v.fwd, 0x7D);
     }
-    h = sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - arg0->frame.v.pos[1];
-    a = 0.4f;
-    b = 0.7f;
-    thresh = 0.2f;
-    switch (arg0->craftType) {
+    heightAboveGround = sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, 0) - craft->frame.v.pos[1];
+    effectScaleA = 0.4f;
+    effectScaleB = 0.7f;
+    groundEffectHeight = 0.2f;
+    switch (craft->craftType) {
         case 0:
         case 1:
             break;
         case 2:
-            a = 0.2f;
+            effectScaleA = 0.2f;
             break;
         case 3:
-            thresh = 0.3f;
+            groundEffectHeight = 0.3f;
             break;
         case 4:
-            thresh = 0.25f;
-            a = -0.2f;
-            b = 0.2f;
-            if (h < thresh) {
-                if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
-                    spawnGatedDistanceEffectPair(arg0->npcSlot, arg0->frame.v.pos, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
+            groundEffectHeight = 0.25f;
+            effectScaleA = -0.2f;
+            effectScaleB = 0.2f;
+            if (heightAboveGround < groundEffectHeight) {
+                if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
+                    spawnGatedDistanceEffectPair(craft->npcSlot, craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
                 }
-                playCutsceneObjectImpactSound(arg0);
-            } else if (arg0->unk24C != 0) {
-                arg0->unk24C = 0;
-                factor5RemoveListNode(&arg0->unk208);
+                startCraftGroundWashSound(craft);
+            } else if (craft->groundSoundActive != 0) {
+                craft->groundSoundActive = 0;
+                factor5RemoveListNode(&craft->groundSoundNode);
             }
-            thresh = -10.0f;
+            groundEffectHeight = -10.0f;
             break;
         case 5:
-            thresh = 0.4f;
-            a = 1.0f;
-            b = 1.8f;
+            groundEffectHeight = 0.4f;
+            effectScaleA = 1.0f;
+            effectScaleB = 1.8f;
             break;
         case 6:
-            a = 0.2f;
-            b = 0.5f;
+            effectScaleA = 0.2f;
+            effectScaleB = 0.5f;
             break;
         case 7:
-            a = 0.5f;
-            thresh = 0.4f;
-            b = 1.0f;
+            effectScaleA = 0.5f;
+            groundEffectHeight = 0.4f;
+            effectScaleB = 1.0f;
             break;
         case 8:
-            a = b = 0.2f;
+            effectScaleA = effectScaleB = 0.2f;
             break;
     }
-    if (h < thresh) {
-        if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
-            spawnGatedDistanceEffectPair(arg0->npcSlot, arg0->frame.v.pos, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
+    if (heightAboveGround < groundEffectHeight) {
+        if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
+            spawnGatedDistanceEffectPair(craft->npcSlot, craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
         }
-        playCutsceneObjectImpactSound(arg0);
-    } else if (arg0->unk24C != 0) {
-        arg0->unk24C = 0;
-        factor5RemoveListNode(&arg0->unk208);
+        startCraftGroundWashSound(craft);
+    } else if (craft->groundSoundActive != 0) {
+        craft->groundSoundActive = 0;
+        factor5RemoveListNode(&craft->groundSoundNode);
     }
-    switch (arg0->craftType) {
+    switch (craft->craftType) {
         case 3:
         case 4:
-            f = arg0->unk0CC[7] * dt;
-            p[0] = arg0->frame.v.pos[0] + arg0->frame.v.fwd[0] * f;
-            p[1] = arg0->frame.v.pos[1] + arg0->frame.v.fwd[1] * f;
-            p[2] = arg0->frame.v.pos[2] + arg0->frame.v.fwd[2] * f;
+            f = craft->unk0CC[7] * dt;
+            p[0] = craft->frame.v.pos[0] + craft->frame.v.fwd[0] * f;
+            p[1] = craft->frame.v.pos[1] + craft->frame.v.fwd[1] * f;
+            p[2] = craft->frame.v.pos[2] + craft->frame.v.fwd[2] * f;
             depth = -sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[0]);
-            lo = arg0->unk0CC[15] + depth;
-            hi = -D_mission_overlay_8010B7A4;
-            lim = -D_mission_overlay_8010B7A0;
-            if (lo > lim) {
-                lo = lim;
+            ceilingAltitude = craft->unk0CC[15] + depth;
+            floorAltitude = -gFlightLimitMaxY;
+            lim = -gFlightLimitMinY;
+            if (ceilingAltitude > lim) {
+                ceilingAltitude = lim;
             }
-            arg0->unk0CC[13] = -arg0->frame.v.pos[1];
-            f = arg0->unk0CC[7] * dt * 10.0f;
-            p[0] = arg0->frame.v.pos[0] + arg0->frame.v.fwd[0] * f;
-            p[1] = arg0->frame.v.pos[1] + arg0->frame.v.fwd[1] * f;
-            p[2] = arg0->frame.v.pos[2] + arg0->frame.v.fwd[2] * f;
+            craft->unk0CC[13] = -craft->frame.v.pos[1];
+            f = craft->unk0CC[7] * dt * 10.0f;
+            p[0] = craft->frame.v.pos[0] + craft->frame.v.fwd[0] * f;
+            p[1] = craft->frame.v.pos[1] + craft->frame.v.fwd[1] * f;
+            p[2] = craft->frame.v.pos[2] + craft->frame.v.fwd[2] * f;
             sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[1]);
             break;
         default:
-            arg0->unk0CC[13] = -arg0->frame.v.pos[1];
-            hi = -D_mission_overlay_8010B7A4;
-            lo = -D_mission_overlay_8010B7A0;
+            craft->unk0CC[13] = -craft->frame.v.pos[1];
+            floorAltitude = -gFlightLimitMaxY;
+            ceilingAltitude = -gFlightLimitMinY;
             break;
     }
-    d = lo - 2.5f;
-    cur = arg0->unk0CC[13];
-    if (d <= cur) {
-        if (cur < lo) {
-            f = 1.0f - (cur - d) / 2.5f;
+    rampStart = ceilingAltitude - 2.5f;
+    altitude = craft->unk0CC[13];
+    if (rampStart <= altitude) {
+        if (altitude < ceilingAltitude) {
+            f = 1.0f - (altitude - rampStart) / 2.5f;
         } else {
             f = 0.0f;
         }
-        if (arg0->frame.v.fwd[1] < 0.0f && 0.0f < arg0->unk0CC[7]) {
-            tmp = *(struct Struct3f *)arg0->frame.v.fwd;
-            arg0->frame.v.fwd[1] *= f;
-            normalize_vector(arg0->frame.v.fwd);
-            vec3Cross(axis, (f32 *)&tmp, arg0->frame.v.fwd);
-            quatFromAxisAngleSafe(q, axis, acosfApprox(vec3Dot((f32 *)&tmp, arg0->frame.v.fwd)) * 57.295776f);
-            rotateVec3ByQuat(q, (f32 *)&tmp, arg0->frame.v.fwd);
-            tmp = *(struct Struct3f *)arg0->frame.v.up;
-            rotateVec3ByQuat(q, (f32 *)&tmp, arg0->frame.v.up);
-            *arg2 *= f;
-            if (arg0->unk0CC[4] < 0.0f) {
-                arg0->unk0CC[4] *= f;
+        if (craft->frame.v.fwd[1] < 0.0f && 0.0f < craft->unk0CC[7]) {
+            tmp = *(struct Struct3f *)craft->frame.v.fwd;
+            craft->frame.v.fwd[1] *= f;
+            normalize_vector(craft->frame.v.fwd);
+            vec3Cross(axis, (f32 *)&tmp, craft->frame.v.fwd);
+            quatFromAxisAngleSafe(q, axis, acosfApprox(vec3Dot((f32 *)&tmp, craft->frame.v.fwd)) * 57.295776f);
+            rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.fwd);
+            tmp = *(struct Struct3f *)craft->frame.v.up;
+            rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.up);
+            *pitch *= f;
+            if (craft->unk0CC[4] < 0.0f) {
+                craft->unk0CC[4] *= f;
             }
         }
         if (f == 0.0f) {
-            arg0->frame.v.pos[1] += (arg0->unk0CC[13] - lo) * 0.5f;
+            craft->frame.v.pos[1] += (craft->unk0CC[13] - ceilingAltitude) * 0.5f;
         }
-    } else if (arg0->craftType == 3 || arg0->craftType == 4) {
+    } else if (craft->craftType == 3 || craft->craftType == 4) {
         f32 top;
         f32 bottom;
 
-        depth = -depth - arg0->frame.v.pos[1];
-        if (arg0->craftType == 4) {
+        depth = -depth - craft->frame.v.pos[1];
+        if (craft->craftType == 4) {
             top = 0.5f;
             bottom = 0.25f;
         } else {
@@ -580,132 +586,132 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             } else {
                 f = 1.0f;
             }
-            if (arg0->unk1BC != 0) {
+            if (craft->groundNormalsValid != 0) {
                 for (i = 0; i < 2; i++) {
-                    if (((struct PlayerNormalView *)arg0)->n[i].x < ground[i].normal.x) {
-                        ((struct PlayerNormalView *)arg0)->n[i].x += dt * 0.5f;
-                        if (ground[i].normal.x < ((struct PlayerNormalView *)arg0)->n[i].x) {
-                            ((struct PlayerNormalView *)arg0)->n[i].x = ground[i].normal.x;
+                    if (((struct PlayerNormalView *)craft)->n[i].x < ground[i].normal.x) {
+                        ((struct PlayerNormalView *)craft)->n[i].x += dt * 0.5f;
+                        if (ground[i].normal.x < ((struct PlayerNormalView *)craft)->n[i].x) {
+                            ((struct PlayerNormalView *)craft)->n[i].x = ground[i].normal.x;
                         }
-                    } else if (ground[i].normal.x < ((struct PlayerNormalView *)arg0)->n[i].x) {
-                        ((struct PlayerNormalView *)arg0)->n[i].x -= dt * 0.5f;
-                        if (((struct PlayerNormalView *)arg0)->n[i].x < ground[i].normal.x) {
-                            ((struct PlayerNormalView *)arg0)->n[i].x = ground[i].normal.x;
-                        }
-                    }
-                    if (((struct PlayerNormalView *)arg0)->n[i].y < ground[i].normal.y) {
-                        ((struct PlayerNormalView *)arg0)->n[i].y += dt * 0.5f;
-                        if (ground[i].normal.y < ((struct PlayerNormalView *)arg0)->n[i].y) {
-                            ((struct PlayerNormalView *)arg0)->n[i].y = ground[i].normal.y;
-                        }
-                    } else if (ground[i].normal.y < ((struct PlayerNormalView *)arg0)->n[i].y) {
-                        ((struct PlayerNormalView *)arg0)->n[i].y -= dt * 0.5f;
-                        if (((struct PlayerNormalView *)arg0)->n[i].y < ground[i].normal.y) {
-                            ((struct PlayerNormalView *)arg0)->n[i].y = ground[i].normal.y;
+                    } else if (ground[i].normal.x < ((struct PlayerNormalView *)craft)->n[i].x) {
+                        ((struct PlayerNormalView *)craft)->n[i].x -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)craft)->n[i].x < ground[i].normal.x) {
+                            ((struct PlayerNormalView *)craft)->n[i].x = ground[i].normal.x;
                         }
                     }
-                    if (((struct PlayerNormalView *)arg0)->n[i].z < ground[i].normal.z) {
-                        ((struct PlayerNormalView *)arg0)->n[i].z += dt * 0.5f;
-                        if (ground[i].normal.z < ((struct PlayerNormalView *)arg0)->n[i].z) {
-                            ((struct PlayerNormalView *)arg0)->n[i].z = ground[i].normal.z;
+                    if (((struct PlayerNormalView *)craft)->n[i].y < ground[i].normal.y) {
+                        ((struct PlayerNormalView *)craft)->n[i].y += dt * 0.5f;
+                        if (ground[i].normal.y < ((struct PlayerNormalView *)craft)->n[i].y) {
+                            ((struct PlayerNormalView *)craft)->n[i].y = ground[i].normal.y;
                         }
-                    } else if (ground[i].normal.z < ((struct PlayerNormalView *)arg0)->n[i].z) {
-                        ((struct PlayerNormalView *)arg0)->n[i].z -= dt * 0.5f;
-                        if (((struct PlayerNormalView *)arg0)->n[i].z < ground[i].normal.z) {
-                            ((struct PlayerNormalView *)arg0)->n[i].z = ground[i].normal.z;
+                    } else if (ground[i].normal.y < ((struct PlayerNormalView *)craft)->n[i].y) {
+                        ((struct PlayerNormalView *)craft)->n[i].y -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)craft)->n[i].y < ground[i].normal.y) {
+                            ((struct PlayerNormalView *)craft)->n[i].y = ground[i].normal.y;
                         }
                     }
-                    normalize_vector((f32 *)&((struct PlayerNormalView *)arg0)->n[i]);
+                    if (((struct PlayerNormalView *)craft)->n[i].z < ground[i].normal.z) {
+                        ((struct PlayerNormalView *)craft)->n[i].z += dt * 0.5f;
+                        if (ground[i].normal.z < ((struct PlayerNormalView *)craft)->n[i].z) {
+                            ((struct PlayerNormalView *)craft)->n[i].z = ground[i].normal.z;
+                        }
+                    } else if (ground[i].normal.z < ((struct PlayerNormalView *)craft)->n[i].z) {
+                        ((struct PlayerNormalView *)craft)->n[i].z -= dt * 0.5f;
+                        if (((struct PlayerNormalView *)craft)->n[i].z < ground[i].normal.z) {
+                            ((struct PlayerNormalView *)craft)->n[i].z = ground[i].normal.z;
+                        }
+                    }
+                    normalize_vector((f32 *)&((struct PlayerNormalView *)craft)->n[i]);
                 }
             } else {
-                ((struct Struct3f *)arg0->unk1A4)[0] = ground[0].normal;
-                ((struct Struct3f *)arg0->unk1A4)[1] = ground[1].normal;
-                arg0->unk1BC = 1;
+                ((struct Struct3f *)craft->groundNormals)[0] = ground[0].normal;
+                ((struct Struct3f *)craft->groundNormals)[1] = ground[1].normal;
+                craft->groundNormalsValid = 1;
             }
-            tmp.x = sinf(*arg3 * -0.017453292f);
+            tmp.x = sinf(*yaw * -0.017453292f);
             tmp.y = 0.0f;
-            tmp.z = cosf(*arg3 * -0.017453292f);
-            ang[0] = -asinfApprox(vec3Dot((f32 *)arg0->unk1A4, (f32 *)&tmp)) * 57.295776f;
-            ang[1] = -asinfApprox(vec3Dot((f32 *)&arg0->unk1A4[3], (f32 *)&tmp)) * 57.295776f;
+            tmp.z = cosf(*yaw * -0.017453292f);
+            ang[0] = -asinfApprox(vec3Dot((f32 *)craft->groundNormals, (f32 *)&tmp)) * 57.295776f;
+            ang[1] = -asinfApprox(vec3Dot((f32 *)&craft->groundNormals[3], (f32 *)&tmp)) * 57.295776f;
             t = tmp.z;
             tmp.z = -tmp.x;
             tmp.x = t;
-            ang[2] = -asinfApprox(vec3Dot((f32 *)arg0->unk1A4, (f32 *)&tmp)) * 57.295776f;
-            ang[3] = -asinfApprox(vec3Dot((f32 *)&arg0->unk1A4[3], (f32 *)&tmp)) * 57.295776f;
+            ang[2] = -asinfApprox(vec3Dot((f32 *)craft->groundNormals, (f32 *)&tmp)) * 57.295776f;
+            ang[3] = -asinfApprox(vec3Dot((f32 *)&craft->groundNormals[3], (f32 *)&tmp)) * 57.295776f;
             ang[0] = ang[0] * 0.6f + ang[1] * 0.4f;
             ang[2] = -(ang[2] * 0.6f + ang[3] * 0.4f);
-            if (0.0f < arg0->unk0CC[4]) {
-                arg0->unk0CC[4] = 0.0f;
+            if (0.0f < craft->unk0CC[4]) {
+                craft->unk0CC[4] = 0.0f;
             }
             if (gStickNormalized[0][1] < -0.2f) {
-                D_mission_overlay_8010BC6C = 0.0f;
+                gGroundPitchBlend = 0.0f;
             } else {
-                if (D_mission_overlay_8010BC6C != f) {
-                    if (D_mission_overlay_8010BC6C < f) {
-                        D_mission_overlay_8010BC6C += dt * 1.25f;
-                        if (f < D_mission_overlay_8010BC6C) {
-                            D_mission_overlay_8010BC6C = f;
+                if (gGroundPitchBlend != f) {
+                    if (gGroundPitchBlend < f) {
+                        gGroundPitchBlend += dt * 1.25f;
+                        if (f < gGroundPitchBlend) {
+                            gGroundPitchBlend = f;
                         }
                     } else {
-                        D_mission_overlay_8010BC6C -= dt * 1.25f;
-                        if (D_mission_overlay_8010BC6C < f) {
-                            D_mission_overlay_8010BC6C = f;
+                        gGroundPitchBlend -= dt * 1.25f;
+                        if (gGroundPitchBlend < f) {
+                            gGroundPitchBlend = f;
                         }
                     }
                 }
-                *arg5 = 0;
-                *arg2 = (1.0f - D_mission_overlay_8010BC6C) * *arg2 + ang[0] * D_mission_overlay_8010BC6C;
+                *autoLevelPitch = 0;
+                *pitch = (1.0f - gGroundPitchBlend) * *pitch + ang[0] * gGroundPitchBlend;
             }
             if (fabsfAsm(gStickNormalized[0][0]) > 0.2f) {
-                D_mission_overlay_8010BC70 = 0.0f;
+                gGroundRollBlend = 0.0f;
             } else {
-                if (D_mission_overlay_8010BC70 != f) {
-                    if (D_mission_overlay_8010BC70 < f) {
-                        D_mission_overlay_8010BC70 += dt;
-                        if (f < D_mission_overlay_8010BC70) {
-                            D_mission_overlay_8010BC70 = f;
+                if (gGroundRollBlend != f) {
+                    if (gGroundRollBlend < f) {
+                        gGroundRollBlend += dt;
+                        if (f < gGroundRollBlend) {
+                            gGroundRollBlend = f;
                         }
                     } else {
-                        D_mission_overlay_8010BC70 -= dt;
-                        if (D_mission_overlay_8010BC70 < f) {
-                            D_mission_overlay_8010BC70 = f;
+                        gGroundRollBlend -= dt;
+                        if (gGroundRollBlend < f) {
+                            gGroundRollBlend = f;
                         }
                     }
                 }
-                *arg6 = 0;
-                *arg4 = (1.0f - D_mission_overlay_8010BC70) * *arg4 + ang[2] * D_mission_overlay_8010BC70;
+                *autoLevelRoll = 0;
+                *roll = (1.0f - gGroundRollBlend) * *roll + ang[2] * gGroundRollBlend;
             }
             if (f == 1.0f) {
-                arg0->frame.v.pos[1] -= (bottom - depth) * 0.5f;
+                craft->frame.v.pos[1] -= (bottom - depth) * 0.5f;
             }
         }
-    } else if (cur < hi - 2.5f) {
-        if (cur < hi) {
-            f = 1.0f - (hi - cur) / 2.5f;
+    } else if (altitude < floorAltitude - 2.5f) {
+        if (altitude < floorAltitude) {
+            f = 1.0f - (floorAltitude - altitude) / 2.5f;
         } else {
             f = 0.0f;
         }
-        if (0.0f < arg0->frame.v.fwd[1] && 0.0f < arg0->unk0CC[7]) {
-            tmp = *(struct Struct3f *)arg0->frame.v.fwd;
-            arg0->frame.v.fwd[1] *= f;
-            normalize_vector(arg0->frame.v.fwd);
-            vec3Cross(axis, (f32 *)&tmp, arg0->frame.v.fwd);
-            quatFromAxisAngleSafe(q, axis, acosfApprox(vec3Dot((f32 *)&tmp, arg0->frame.v.fwd)) * 57.295776f);
-            rotateVec3ByQuat(q, (f32 *)&tmp, arg0->frame.v.fwd);
-            tmp = *(struct Struct3f *)arg0->frame.v.up;
-            rotateVec3ByQuat(q, (f32 *)&tmp, arg0->frame.v.up);
-            *arg2 *= f;
-            if (0.0f < arg0->unk0CC[4]) {
-                arg0->unk0CC[4] *= f;
+        if (0.0f < craft->frame.v.fwd[1] && 0.0f < craft->unk0CC[7]) {
+            tmp = *(struct Struct3f *)craft->frame.v.fwd;
+            craft->frame.v.fwd[1] *= f;
+            normalize_vector(craft->frame.v.fwd);
+            vec3Cross(axis, (f32 *)&tmp, craft->frame.v.fwd);
+            quatFromAxisAngleSafe(q, axis, acosfApprox(vec3Dot((f32 *)&tmp, craft->frame.v.fwd)) * 57.295776f);
+            rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.fwd);
+            tmp = *(struct Struct3f *)craft->frame.v.up;
+            rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.up);
+            *pitch *= f;
+            if (0.0f < craft->unk0CC[4]) {
+                craft->unk0CC[4] *= f;
             }
         }
         if (f == 0.0f) {
-            arg0->frame.v.pos[1] -= (arg0->unk0CC[13] - hi) * 0.5f;
+            craft->frame.v.pos[1] -= (craft->unk0CC[13] - floorAltitude) * 0.5f;
         }
     }
-    gPlayers[arg0->unk0B8].inner.unk250.m[3][0] = arg0->frame.v.pos[0];
-    gPlayers[arg0->unk0B8].inner.unk250.m[3][1] = arg0->frame.v.pos[1];
-    gPlayers[arg0->unk0B8].inner.unk250.m[3][2] = arg0->frame.v.pos[2];
+    gPlayers[craft->playerIndex].inner.craftMatrix.m[3][0] = craft->frame.v.pos[0];
+    gPlayers[craft->playerIndex].inner.craftMatrix.m[3][1] = craft->frame.v.pos[1];
+    gPlayers[craft->playerIndex].inner.craftMatrix.m[3][2] = craft->frame.v.pos[2];
 }
 
 struct SceneObjectEntry {
@@ -726,7 +732,7 @@ struct SceneObjectList {
 extern s32 gObjectiveCounts[0x80];
 extern u8  gObjectiveBooleans[0x80];
 
-struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
+struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *point) {
     struct SceneObjectEntry *obj;
     struct SceneObjectEntry *best;
     u32 i;
@@ -747,9 +753,9 @@ struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
         if (obj->countIndex != 0 && gObjectiveCounts[obj->countIndex - 1] < obj->countMin) {
             continue;
         }
-        delta[0] = arg0[0] - obj->pos[0];
-        delta[1] = arg0[1] - obj->pos[1];
-        delta[2] = arg0[2] - obj->pos[2];
+        delta[0] = point[0] - obj->pos[0];
+        delta[1] = point[1] - obj->pos[1];
+        delta[2] = point[2] - obj->pos[2];
         dist = vec3Length(delta);
         if (dist < bestDist) {
             bestDist = dist;
@@ -769,129 +775,129 @@ struct LevelStartItem {
     f32 margin;           /* 0x8C */
 };
 
-extern f32 D_mission_overlay_8010B7A4;
+extern f32 gFlightLimitMaxY;
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
-void computeAngleToTargetFromTransform(Mat4x3, Vec3f, Vec3f);
+void extractPosAndAnglesFromTransform(Mat4x3, Vec3f, Vec3f);
 
-void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
+void loadPlayerStartPosition(struct inner_player_struct *craft, f32 *respawnPoint) {
     struct UnkVec3f rot;
     struct SceneObjectEntry *obj;
     struct LevelStartItem *item;
 
-    if (arg1 == NULL || (obj = findNearestSceneObjectToPoint(arg1)) == NULL) {
+    if (respawnPoint == NULL || (obj = findNearestSceneObjectToPoint(respawnPoint)) == NULL) {
         item = getLevelDatItemByName("player_StartPosition");
         if (item != NULL) {
-            arg0->frame.v.pos[0] = item->pos.x;
-            arg0->frame.v.pos[1] = item->pos.y;
-            arg0->frame.v.pos[2] = item->pos.z;
+            craft->frame.v.pos[0] = item->pos.x;
+            craft->frame.v.pos[1] = item->pos.y;
+            craft->frame.v.pos[2] = item->pos.z;
             rot = item->rot;
-            D_mission_overlay_8010B790 = gLevelTerrain.extentX[0] + item->margin;
-            D_mission_overlay_8010B794 = gLevelTerrain.extentX[1] - item->margin;
-            D_mission_overlay_8010B798 = gLevelTerrain.extentZ[0] + item->margin;
-            D_mission_overlay_8010B79C = gLevelTerrain.extentZ[1] - item->margin;
+            gFlightLimitMinX = gLevelTerrain.extentX[0] + item->margin;
+            gFlightLimitMaxX = gLevelTerrain.extentX[1] - item->margin;
+            gFlightLimitMinZ = gLevelTerrain.extentZ[0] + item->margin;
+            gFlightLimitMaxZ = gLevelTerrain.extentZ[1] - item->margin;
             if (item->rangeMin < item->rangeMax) {
-                D_mission_overlay_8010B7A0 = item->rangeMin;
-                D_mission_overlay_8010B7A4 = item->rangeMax;
+                gFlightLimitMinY = item->rangeMin;
+                gFlightLimitMaxY = item->rangeMax;
             } else {
-                D_mission_overlay_8010B7A0 = -15.0f;
-                D_mission_overlay_8010B7A4 = 15.0f;
+                gFlightLimitMinY = -15.0f;
+                gFlightLimitMaxY = 15.0f;
             }
         } else {
-            arg0->frame.v.pos[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
-            arg0->frame.v.pos[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
-            arg0->frame.v.pos[1] = sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - 10.0f;
-            D_mission_overlay_8010B7A0 = -15.0f;
-            D_mission_overlay_8010B7A4 = 15.0f;
+            craft->frame.v.pos[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
+            craft->frame.v.pos[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
+            craft->frame.v.pos[1] = sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, 0) - 10.0f;
+            gFlightLimitMinY = -15.0f;
+            gFlightLimitMaxY = 15.0f;
             rot.x = 0.0f;
             rot.y = 0.0f;
             rot.z = 1.0f;
-            D_mission_overlay_8010B790 = gLevelTerrain.extentX[0] + 15.0f;
-            D_mission_overlay_8010B794 = gLevelTerrain.extentX[1] - 15.0f;
-            D_mission_overlay_8010B798 = gLevelTerrain.extentZ[0] + 15.0f;
-            D_mission_overlay_8010B79C = gLevelTerrain.extentZ[1] - 15.0f;
+            gFlightLimitMinX = gLevelTerrain.extentX[0] + 15.0f;
+            gFlightLimitMaxX = gLevelTerrain.extentX[1] - 15.0f;
+            gFlightLimitMinZ = gLevelTerrain.extentZ[0] + 15.0f;
+            gFlightLimitMaxZ = gLevelTerrain.extentZ[1] - 15.0f;
         }
     } else {
-        arg0->frame.v.pos[0] = obj->pos[0];
-        arg0->frame.v.pos[1] = obj->pos[1];
-        arg0->frame.v.pos[2] = obj->pos[2];
+        craft->frame.v.pos[0] = obj->pos[0];
+        craft->frame.v.pos[1] = obj->pos[1];
+        craft->frame.v.pos[2] = obj->pos[2];
         rot = *(struct UnkVec3f *)&obj->pad1C;
     }
-    buildTransformMatrixFromEulerAngles((void *)&D_main_bss_8013800C[arg0->unk0B8], 0.0f, 0.0f, 0.0f);
-    rotateMat34X((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.x);
-    rotateMat34Y((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.y);
-    rotateMat34Z((void *)&D_main_bss_8013800C[arg0->unk0B8], rot.z);
-    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][0] = arg0->frame.v.pos[0];
-    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][1] = arg0->frame.v.pos[1];
-    D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][2] = arg0->frame.v.pos[2];
-    extractFrameFromMat34(arg0->frame.m, (void *)&D_main_bss_8013800C[arg0->unk0B8]);
-    computeAngleToTargetFromTransform((void *)&D_main_bss_8013800C[arg0->unk0B8], (f32 *)&rot, arg0->unk0CC);
-    clearObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
+    buildTransformMatrixFromEulerAngles((void *)&gPlayerCraftMatrices[craft->playerIndex], 0.0f, 0.0f, 0.0f);
+    rotateMat34X((void *)&gPlayerCraftMatrices[craft->playerIndex], rot.x);
+    rotateMat34Y((void *)&gPlayerCraftMatrices[craft->playerIndex], rot.y);
+    rotateMat34Z((void *)&gPlayerCraftMatrices[craft->playerIndex], rot.z);
+    gPlayerCraftMatrices[craft->playerIndex].mtx.m[3][0] = craft->frame.v.pos[0];
+    gPlayerCraftMatrices[craft->playerIndex].mtx.m[3][1] = craft->frame.v.pos[1];
+    gPlayerCraftMatrices[craft->playerIndex].mtx.m[3][2] = craft->frame.v.pos[2];
+    extractFrameFromMat34(craft->frame.m, (void *)&gPlayerCraftMatrices[craft->playerIndex]);
+    extractPosAndAnglesFromTransform((void *)&gPlayerCraftMatrices[craft->playerIndex], (f32 *)&rot, craft->unk0CC);
+    clearObjectFlagBit4(getNpcContextByIndex(craft->npcSlot));
 }
 
 
 
 struct UnkPlayerVec2A0 {
-    struct UnkVec3f v;
+    struct UnkVec3f angles;
     u8 pad0C[0x294];
 };
 
-extern struct UnkPlayerVec2A0 D_main_bss_8013803C[];
+extern struct UnkPlayerVec2A0 gPlayerCraftAngles[];
 extern u8 D_mission_overlay_8010CA18;
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
 
-static inline void updateCraftScaledMatrix(struct inner_player_struct *arg0) {
+static inline void updateCraftScaledMatrix(struct inner_player_struct *craft) {
     struct UnkPlayerMtx *m;
     Mat4x3 scaleMtx;
 
-    m = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
-    m->m[9] = arg0->frame.v.pos[0];
-    m->m[10] = arg0->frame.v.pos[1];
-    m->m[11] = arg0->frame.v.pos[2];
-    if (arg0->craftType == 5) {
+    m = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
+    m->m[9] = craft->frame.v.pos[0];
+    m->m[10] = craft->frame.v.pos[1];
+    m->m[11] = craft->frame.v.pos[2];
+    if (craft->craftType == 5) {
         buildScaleMat34(scaleMtx, 0.021875f, 0.021875f, 0.021875f);
     } else {
         buildScaleMat34(scaleMtx, 0.0125f, 0.0125f, 0.0125f);
     }
-    mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)arg0->object->meshdef0[0].mtx);
-    D_main_bss_8013803C[arg0->unk0B8].v = *(struct UnkVec3f *)arg0->unk0CC;
+    mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)craft->object->meshdef0[0].mtx);
+    gPlayerCraftAngles[craft->playerIndex].angles = *(struct UnkVec3f *)craft->unk0CC;
 }
 
-static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *arg0) {
-    u16 temp_a0;
+static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *craft) {
+    u16 npc;
 
-    if (arg0->unk1CC != 0xFFFF) {
-        while ((temp_a0 = getNextNpcIndexInChain(arg0->unk1CC)) != 0xFFFF) {
-            destroyNpcSlotByIndex(temp_a0);
+    if (craft->npcChain != 0xFFFF) {
+        while ((npc = getNextNpcIndexInChain(craft->npcChain)) != 0xFFFF) {
+            destroyNpcSlotByIndex(npc);
         }
-        destroyNpcSlotChain(arg0->unk1CC);
-        arg0->unk1CC = 0xFFFFU;
+        destroyNpcSlotChain(craft->npcChain);
+        craft->npcChain = 0xFFFFU;
     }
-    if (arg0->unk24C != 0) {
-        arg0->unk24C = 0U;
-        factor5RemoveListNode(&arg0->unk208);
+    if (craft->groundSoundActive != 0) {
+        craft->groundSoundActive = 0U;
+        factor5RemoveListNode(&craft->groundSoundNode);
     }
 }
 
 void resetHudInstancesAndUnbindNpcs(void);
-void triggerPlayerVehicleSpecialSlotEffect(void);
+void releaseSnowSpeederTowCable(void);
 
-void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1) {
-    Vec3f d;
+void crashPlayerCraft(struct inner_player_struct *craft, u8 hitGround) {
+    Vec3f toCamera;
     Vec3f dir;
     f32 rot[4];
     u8 color[4] = { 0x9C, 0x52, 0x10, 0xFF };
     f32 ground[10];
-    struct CameraObject *tgt;
-    void *self;
+    struct CameraObject *camera;
+    void *crashCamera;
     u16 flags;
-    u16 f2;
+    u16 oldFlags;
     s32 i;
-    s32 n;
-    f32 len;
+    s32 count;
+    f32 cameraDist;
     f32 a;
     f32 b;
 
-    flags = ((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184;
+    flags = ((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags;
     if (flags & 0x10) {
         return;
     }
@@ -899,91 +905,91 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
         return;
     }
     resetHudInstancesAndUnbindNpcs();
-    triggerPlayerVehicleSpecialSlotEffect();
-    destroySceneNpcsAndUnlinkInline(arg0);
-    arg0->unk1CC = allocateNpcSlot(NULL);
-    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
-    if (ground[1] <= arg0->frame.v.pos[1]) {
-        arg0->frame.v.pos[1] = ground[1] - 0.125f;
+    releaseSnowSpeederTowCable();
+    destroySceneNpcsAndUnlinkInline(craft);
+    craft->npcChain = allocateNpcSlot(NULL);
+    sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    if (ground[1] <= craft->frame.v.pos[1]) {
+        craft->frame.v.pos[1] = ground[1] - 0.125f;
     }
-    f2 = arg0->unk180.flags;
+    oldFlags = craft->unk180.flags;
     gMissionFlags |= 0x100;
-    arg0->unk180.flags = (f2 & 0xFFF6) | 0x190;
-    arg0->frame.v.vel[1] = 0.0f;
-    arg0->unk184 = 0.5f;
-    setObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
-    arg0->unk0CC[29] = 0.0f;
-    tgt = gSceneViewSlots[arg0->unk0B8].camera;
-    d[0] = arg0->frame.v.pos[0] - tgt->pos.f[0];
-    d[1] = arg0->frame.v.pos[1] - tgt->pos.f[1];
-    d[2] = arg0->frame.v.pos[2] - tgt->pos.f[2];
-    len = vec3Length(d);
-    if (gSceneViewSlots[arg0->unk0B8].camera->viewMode == 3) {
+    craft->unk180.flags = (oldFlags & 0xFFF6) | 0x190;
+    craft->frame.v.vel[1] = 0.0f;
+    craft->stateTimer = 0.5f;
+    setObjectFlagBit4(getNpcContextByIndex(craft->npcSlot));
+    craft->unk0CC[29] = 0.0f;
+    camera = gSceneViewSlots[craft->playerIndex].camera;
+    toCamera[0] = craft->frame.v.pos[0] - camera->pos.f[0];
+    toCamera[1] = craft->frame.v.pos[1] - camera->pos.f[1];
+    toCamera[2] = craft->frame.v.pos[2] - camera->pos.f[2];
+    cameraDist = vec3Length(toCamera);
+    if (gSceneViewSlots[craft->playerIndex].camera->viewMode == 3) {
         goto burst;
     }
-    if (!(tgt->flags & 0x10) && tgt->viewMode == 2 && len < 0.75f) {
+    if (!(camera->flags & 0x10) && camera->viewMode == 2 && cameraDist < 0.75f) {
         goto burst;
     }
-    self = &gCrashCameras[arg0->unk0B8];
-    if (tgt == self) {
+    crashCamera = &gCrashCameras[craft->playerIndex];
+    if (camera == crashCamera) {
         goto skip;
     }
-    if (!(tgt->flags & 0x10)) {
+    if (!(camera->flags & 0x10)) {
         goto burst;
     }
-    if (tgt->motionMode != 4) {
+    if (camera->motionMode != 4) {
         goto burst;
     }
-    if (tgt->transitionTo == self) {
+    if (camera->transitionTo == crashCamera) {
         goto skip;
     }
 burst:
-    startCrashOrbitCamera(arg0);
+    startCrashOrbitCamera(craft);
 skip:
-    *(f32 *)((u8 *)arg0 + 0xC0) = 0.0f;
+    *(f32 *)((u8 *)craft + 0xC0) = 0.0f;
 
-    scheduleSceneFormatMessageTimedInline(arg0, 12);
-    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
-    if (ground[1] <= arg0->frame.v.pos[1]) {
-        arg0->frame.v.pos[1] = ground[1] - 0.125f;
+    startPlayerRumblePatternInline(craft, 12);
+    sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    if (ground[1] <= craft->frame.v.pos[1]) {
+        craft->frame.v.pos[1] = ground[1] - 0.125f;
     }
-    if (arg0->unk24C != 0) {
-        arg0->unk24C = 0;
-        factor5RemoveListNode(&arg0->unk208);
+    if (craft->groundSoundActive != 0) {
+        craft->groundSoundActive = 0;
+        factor5RemoveListNode(&craft->groundSoundNode);
     }
-    if (arg1 == 1 && isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058) == 1) {
-        spawnWaterSprayDebrisAndBurst(arg0->frame.v.pos, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
+    if (hitGround == 1 && isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) == 1) {
+        spawnWaterSprayDebrisAndBurst(craft->frame.v.pos, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
     } else {
-        spawnEffectNpcWithRampedScale(arg0->frame.v.pos, arg0->npcSlot, 1.875f, 5.625f, 0.2f);
-        spawnOrientedNpc(0x8002, arg0->frame.v.pos, 0, NULL, 0.1875f, 1.875f, 1.0f, 0.6f);
-        spawnOrientedNpc(0x8001, arg0->frame.v.pos, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
-        n = (s16)((s16)rand() % 3) + 2;
-        for (i = 0; i < n; i++) {
-            spawnExplosionSprite(arg0->frame.v.pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f));
+        spawnEffectNpcWithRampedScale(craft->frame.v.pos, craft->npcSlot, 1.875f, 5.625f, 0.2f);
+        spawnOrientedNpc(0x8002, craft->frame.v.pos, 0, NULL, 0.1875f, 1.875f, 1.0f, 0.6f);
+        spawnOrientedNpc(0x8001, craft->frame.v.pos, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
+        count = (s16)((s16)rand() % 3) + 2;
+        for (i = 0; i < count; i++) {
+            spawnExplosionSprite(craft->frame.v.pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f));
         }
     }
-    n = (s16)((s16)rand() % 5) + 10;
-    for (i = 0; i < n; i++) {
+    count = (s16)((s16)rand() % 5) + 10;
+    for (i = 0; i < count; i++) {
         randomDirectionInCone(rot, dir, 2.0f, 60, 0, 0);
         scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
         a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
         b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
-        spawnDebris1Npc(arg0->frame.v.pos, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+        spawnDebris1Npc(craft->frame.v.pos, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
     }
 }
 
 
 void resetHudInstancesAndUnbindNpcs(void);
-void triggerPlayerVehicleSpecialSlotEffect(void);
+void releaseSnowSpeederTowCable(void);
 void startCrashCameraRandomView(struct inner_player_struct *);
 
-void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
+void startPlayerCraftDeathSpiral(struct inner_player_struct *craft) {
     u16 flags;
-    s32 r;
+    s32 clipOffset;
     u16 npc;
-    u16 f2;
+    u16 oldFlags;
 
-    flags = ((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184;
+    flags = ((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags;
     if (flags & 8) {
         return;
     }
@@ -994,201 +1000,201 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
         return;
     }
     resetHudInstancesAndUnbindNpcs();
-    triggerPlayerVehicleSpecialSlotEffect();
-    f2 = arg0->unk180.flags;
+    releaseSnowSpeederTowCable();
+    oldFlags = craft->unk180.flags;
     gMissionFlags |= 0x100;
-    arg0->unk180.flags = (f2 & 0xFFFE) | 8;
+    craft->unk180.flags = (oldFlags & 0xFFFE) | 8;
     if ((f32)(rand() & 0x3F) * 0.015625f < 0.5f) {
-        arg0->unk0CC[29] = -60.0f;
+        craft->unk0CC[29] = -60.0f;
     } else {
-        arg0->unk0CC[29] = 60.0f;
+        craft->unk0CC[29] = 60.0f;
     }
-    arg0->currentHealth = 0;
-    r = rand() & 3;
-    if (r >= 3) {
-        r = 2;
+    craft->currentHealth = 0;
+    clipOffset = rand() & 3;
+    if (clipOffset >= 3) {
+        clipOffset = 2;
     }
-    playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? r + 0x116 : r + 0x1FE, 0x73, 0.0f, 0x30);
-    arg0->unk18C = 6.0f;
-    startCrashCameraRandomView(arg0);
-    npc = spawnDebrisSmokeEmitter(arg0->npcSlot, arg0->frame.v.pos, 1.0f, 20.0f, 3.0f);
+    playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? clipOffset + 0x116 : clipOffset + 0x1FE, 0x73, 0.0f, 0x30);
+    craft->deathSpiralTimer = 6.0f;
+    startCrashCameraRandomView(craft);
+    npc = spawnDebrisSmokeEmitter(craft->npcSlot, craft->frame.v.pos, 1.0f, 20.0f, 3.0f);
     if (npc != 0xFFFF) {
-        linkNpcIntoChain(arg0->unk1CC, getNpcContextByIndex(npc));
+        linkNpcIntoChain(craft->npcChain, getNpcContextByIndex(npc));
     }
-    setObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
-    scheduleSceneFormatMessageTimedInline(arg0, 11);
-    if (arg0->unk24C != 0) {
-        arg0->unk24C = 0;
-        factor5RemoveListNode(&arg0->unk208);
+    setObjectFlagBit4(getNpcContextByIndex(craft->npcSlot));
+    startPlayerRumblePatternInline(craft, 11);
+    if (craft->groundSoundActive != 0) {
+        craft->groundSoundActive = 0;
+        factor5RemoveListNode(&craft->groundSoundNode);
     }
 }
 
 
-void integrateCraftVelocityAndCollide(struct inner_player_struct *, f32);
-void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *, u8);
-u8 stepObjectOrientationTowardTarget(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *);
+void applyCraftPushVelocity(struct inner_player_struct *, f32);
+void crashPlayerCraft(struct inner_player_struct *, u8);
+u8 deflectCraftFromCollisions(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *);
 void addScaledVec3ToVec3(Vec3f, Vec3f, f32, Vec3f);
 
-void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
+void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
     struct UnkPlayerMtx *mtx;
     Vec4f q;
     Vec3f angles;
     u8 hit;
-    u8 r;
+    u8 collision;
 
-    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
-    if (arg0->frame.v.fwd[1] < 0.0f) {
-        arg0->frame.v.fwd[1] += arg1 * 0.5f;
+    mtx = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
+    if (craft->frame.v.fwd[1] < 0.0f) {
+        craft->frame.v.fwd[1] += dt * 0.5f;
     } else {
-        arg0->frame.v.fwd[1] += arg1 * 0.25f;
+        craft->frame.v.fwd[1] += dt * 0.25f;
     }
-    if (arg0->frame.v.fwd[1] > 0.5f) {
-        arg0->frame.v.fwd[1] = 0.5f;
+    if (craft->frame.v.fwd[1] > 0.5f) {
+        craft->frame.v.fwd[1] = 0.5f;
     }
-    clampVec3ToUnitIfLongerThan(arg0->frame.v.fwd);
-    quatFromAxisAngleSafe(q, arg0->frame.v.fwd, arg0->unk0CC[29] * arg1);
-    rotateVec3ByQuat(q, arg0->frame.v.up, arg0->frame.v.up);
-    clampVec3ToUnitIfLongerThan(arg0->frame.v.up);
-    orthonormalizeFrame(arg0->frame.m);
-    buildMat34FromFrame((void *)mtx, arg0->frame.m, 1.0f);
-    arg0->frame.v.vel[0] = arg0->unk0CC[7] * arg0->frame.v.fwd[0];
-    arg0->frame.v.vel[1] = arg0->unk0CC[7] * arg0->frame.v.fwd[1];
-    arg0->frame.v.vel[2] = arg0->unk0CC[7] * arg0->frame.v.fwd[2];
-    arg0->unk0CC[7] *= 1.01f;
-    addScaledVec3ToVec3(arg0->frame.v.pos, arg0->frame.v.pos, arg1, arg0->frame.v.vel);
-    mtx->m[9] = arg0->frame.v.pos[0];
-    mtx->m[10] = arg0->frame.v.pos[1];
-    mtx->m[11] = arg0->frame.v.pos[2];
-    computeAngleToTargetFromTransform((void *)mtx, angles, arg0->unk0CC);
-    extractFrameFromMat34(arg0->frame.m, (void *)mtx);
-    if (arg0->unk18C > 0.0f) {
-        arg0->unk18C -= arg1;
-        if (arg0->unk18C < 0.0f) {
-            arg0->unk18C = 0.0f;
-            spawnSceneDebrisAndEffectCluster(arg0, 0);
+    normalizeVec3IfNonZero(craft->frame.v.fwd);
+    quatFromAxisAngleSafe(q, craft->frame.v.fwd, craft->unk0CC[29] * dt);
+    rotateVec3ByQuat(q, craft->frame.v.up, craft->frame.v.up);
+    normalizeVec3IfNonZero(craft->frame.v.up);
+    orthonormalizeFrame(craft->frame.m);
+    buildMat34FromFrame((void *)mtx, craft->frame.m, 1.0f);
+    craft->frame.v.vel[0] = craft->unk0CC[7] * craft->frame.v.fwd[0];
+    craft->frame.v.vel[1] = craft->unk0CC[7] * craft->frame.v.fwd[1];
+    craft->frame.v.vel[2] = craft->unk0CC[7] * craft->frame.v.fwd[2];
+    craft->unk0CC[7] *= 1.01f;
+    addScaledVec3ToVec3(craft->frame.v.pos, craft->frame.v.pos, dt, craft->frame.v.vel);
+    mtx->m[9] = craft->frame.v.pos[0];
+    mtx->m[10] = craft->frame.v.pos[1];
+    mtx->m[11] = craft->frame.v.pos[2];
+    extractPosAndAnglesFromTransform((void *)mtx, angles, craft->unk0CC);
+    extractFrameFromMat34(craft->frame.m, (void *)mtx);
+    if (craft->deathSpiralTimer > 0.0f) {
+        craft->deathSpiralTimer -= dt;
+        if (craft->deathSpiralTimer < 0.0f) {
+            craft->deathSpiralTimer = 0.0f;
+            crashPlayerCraft(craft, 0);
         }
     }
-    integrateCraftVelocityAndCollide(arg0, arg1);
-    r = stepObjectOrientationTowardTarget(arg0, arg1, &arg0->unk0CC[0], &arg0->unk0CC[1], &arg0->unk0CC[2], &hit);
-    switch (r) {
+    applyCraftPushVelocity(craft, dt);
+    collision = deflectCraftFromCollisions(craft, dt, &craft->unk0CC[0], &craft->unk0CC[1], &craft->unk0CC[2], &hit);
+    switch (collision) {
         case 1:
             if (hit == 0) {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
-                if (isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058) != 1) {
-                    arg0->frame.v.fwd[1] = 0.0f;
-                    normalize_vector(arg0->frame.v.fwd);
-                    arg0->frame.v.up[0] = 0.0f;
-                    arg0->frame.v.up[2] = 0.0f;
-                    arg0->frame.v.up[1] = 1.0f;
-                    orthonormalizeFrame(arg0->frame.m);
-                    buildMat34FromFrame((void *)&D_main_bss_8013800C[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                if (isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) != 1) {
+                    craft->frame.v.fwd[1] = 0.0f;
+                    normalize_vector(craft->frame.v.fwd);
+                    craft->frame.v.up[0] = 0.0f;
+                    craft->frame.v.up[2] = 0.0f;
+                    craft->frame.v.up[1] = 1.0f;
+                    orthonormalizeFrame(craft->frame.m);
+                    buildMat34FromFrame((void *)&gPlayerCraftMatrices[craft->playerIndex], craft->frame.m, 1.0f);
+                    spawnStaticShadowNpc(craft->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
-            spawnSceneDebrisAndEffectCluster(arg0, hit);
+            crashPlayerCraft(craft, hit);
             break;
         case 2:
             if (hit == 0) {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
-                if (isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058) != 1) {
-                    arg0->frame.v.fwd[1] = 0.0f;
-                    normalize_vector(arg0->frame.v.fwd);
-                    arg0->frame.v.up[0] = 0.0f;
-                    arg0->frame.v.up[2] = 0.0f;
-                    arg0->frame.v.up[1] = 1.0f;
-                    orthonormalizeFrame(arg0->frame.m);
-                    buildMat34FromFrame((void *)&D_main_bss_8013800C[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                if (isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) != 1) {
+                    craft->frame.v.fwd[1] = 0.0f;
+                    normalize_vector(craft->frame.v.fwd);
+                    craft->frame.v.up[0] = 0.0f;
+                    craft->frame.v.up[2] = 0.0f;
+                    craft->frame.v.up[1] = 1.0f;
+                    orthonormalizeFrame(craft->frame.m);
+                    buildMat34FromFrame((void *)&gPlayerCraftMatrices[craft->playerIndex], craft->frame.m, 1.0f);
+                    spawnStaticShadowNpc(craft->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
-            spawnSceneDebrisAndEffectCluster(arg0, hit);
-            orthonormalizeFrame(arg0->frame.m);
+            crashPlayerCraft(craft, hit);
+            orthonormalizeFrame(craft->frame.m);
             break;
         default:
-            if (arg0->unk0CC[29] > 0.0f) {
-                arg0->unk0CC[29] += 2.0f;
-                if (arg0->unk0CC[29] > 180.0f) {
-                    arg0->unk0CC[29] = 180.0f;
+            if (craft->unk0CC[29] > 0.0f) {
+                craft->unk0CC[29] += 2.0f;
+                if (craft->unk0CC[29] > 180.0f) {
+                    craft->unk0CC[29] = 180.0f;
                 }
             } else {
-                arg0->unk0CC[29] -= 2.0f;
-                if (arg0->unk0CC[29] < -180.0f) {
-                    arg0->unk0CC[29] = -180.0f;
+                craft->unk0CC[29] -= 2.0f;
+                if (craft->unk0CC[29] < -180.0f) {
+                    craft->unk0CC[29] = -180.0f;
                 }
             }
             break;
     }
-    orthonormalizeFrame(arg0->frame.m);
-    buildMat34FromFrame((void *)mtx, arg0->frame.m, 1.0f);
-    updateCraftScaledMatrix(arg0);
+    orthonormalizeFrame(craft->frame.m);
+    buildMat34FromFrame((void *)mtx, craft->frame.m, 1.0f);
+    updateCraftScaledMatrix(craft);
 }
 
-void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1) {
+void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
     struct UnkPlayerMtx *mtx;
-    struct CameraObject *tgt;
+    struct CameraObject *camera;
     u16 flags;
     Vec4f q;
     f32 ground[10];
 
-    arg0->unk184 -= arg1;
-    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
-    if (arg0->unk184 <= 0.0f) {
-        flags = arg0->unk180.flags | 0x100;
-        arg0->unk180.flags = flags;
-        if (*(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0) & 0x20) {
+    craft->stateTimer -= dt;
+    mtx = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
+    if (craft->stateTimer <= 0.0f) {
+        flags = craft->unk180.flags | 0x100;
+        craft->unk180.flags = flags;
+        if (*(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0) & 0x20) {
             return;
         }
-        arg0->unk180.flags = (flags & 0xFFE6) | 0x20;
-        arg0->currentHealth = 0.0f;
-        arg0->unk184 = 20.0f;
-        orthonormalizeFrame(arg0->frame.m);
-        sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
-        if (ground[1] <= arg0->frame.v.pos[1]) {
-            arg0->frame.v.pos[1] = ground[1] - 0.125f;
+        craft->unk180.flags = (flags & 0xFFE6) | 0x20;
+        craft->currentHealth = 0.0f;
+        craft->stateTimer = 20.0f;
+        orthonormalizeFrame(craft->frame.m);
+        sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+        if (ground[1] <= craft->frame.v.pos[1]) {
+            craft->frame.v.pos[1] = ground[1] - 0.125f;
         }
         if (D_mission_overlay_8010CA20 == 0) {
-            D_mission_overlay_8010CA18 = ((u8 *)&arg0->unk0B8)[3];
+            D_mission_overlay_8010CA18 = ((u8 *)&craft->playerIndex)[3];
             D_mission_overlay_8010C9E0 |= 2;
         }
         return;
     }
-    if (arg0->frame.v.vel[0] > 0.0f || arg0->frame.v.vel[2] > 0.0f) {
-        arg0->frame.v.pos[0] += arg0->frame.v.vel[0] * arg1;
-        arg0->frame.v.pos[2] += arg0->frame.v.vel[2] * arg1;
-        scaleVec3ByScalar(arg0->frame.v.vel, 0.75f, arg0->frame.v.vel);
-        if (vec3Length(arg0->frame.v.vel) < 0.025f) {
-            arg0->frame.v.vel[0] = 0.0f;
-            arg0->frame.v.vel[1] = 0.0f;
-            arg0->frame.v.vel[2] = 0.0f;
-            arg0->unk0CC[7] = 0.0f;
+    if (craft->frame.v.vel[0] > 0.0f || craft->frame.v.vel[2] > 0.0f) {
+        craft->frame.v.pos[0] += craft->frame.v.vel[0] * dt;
+        craft->frame.v.pos[2] += craft->frame.v.vel[2] * dt;
+        scaleVec3ByScalar(craft->frame.v.vel, 0.75f, craft->frame.v.vel);
+        if (vec3Length(craft->frame.v.vel) < 0.025f) {
+            craft->frame.v.vel[0] = 0.0f;
+            craft->frame.v.vel[1] = 0.0f;
+            craft->frame.v.vel[2] = 0.0f;
+            craft->unk0CC[7] = 0.0f;
         }
     }
-    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
-    if (ground[1] <= arg0->frame.v.pos[1]) {
-        arg0->frame.v.pos[1] = ground[1] - 0.125f;
+    sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    if (ground[1] <= craft->frame.v.pos[1]) {
+        craft->frame.v.pos[1] = ground[1] - 0.125f;
     }
-    clampVec3ToUnitIfLongerThan(arg0->frame.v.fwd);
-    quatFromAxisAngleSafe(q, arg0->frame.v.fwd, 0.0f);
-    rotateVec3ByQuat(q, arg0->frame.v.up, arg0->frame.v.up);
-    clampVec3ToUnitIfLongerThan(arg0->frame.v.up);
-    orthonormalizeFrame(arg0->frame.m);
-    buildMat34FromFrame((void *)mtx, arg0->frame.m, 1.0f);
-    updateCraftScaledMatrix(arg0);
-    tgt = gSceneViewSlots[arg0->unk0B8].camera;
-    if (tgt->viewMode == 4) {
-        if (tgt->orbitYawSpeed < 0.0f) {
-            tgt->orbitYawSpeed += 0.5f;
-            if (tgt->orbitYawSpeed > 0.0f) {
-                gSceneViewSlots[arg0->unk0B8].camera->orbitYawSpeed = 0.0f;
+    normalizeVec3IfNonZero(craft->frame.v.fwd);
+    quatFromAxisAngleSafe(q, craft->frame.v.fwd, 0.0f);
+    rotateVec3ByQuat(q, craft->frame.v.up, craft->frame.v.up);
+    normalizeVec3IfNonZero(craft->frame.v.up);
+    orthonormalizeFrame(craft->frame.m);
+    buildMat34FromFrame((void *)mtx, craft->frame.m, 1.0f);
+    updateCraftScaledMatrix(craft);
+    camera = gSceneViewSlots[craft->playerIndex].camera;
+    if (camera->viewMode == 4) {
+        if (camera->orbitYawSpeed < 0.0f) {
+            camera->orbitYawSpeed += 0.5f;
+            if (camera->orbitYawSpeed > 0.0f) {
+                gSceneViewSlots[craft->playerIndex].camera->orbitYawSpeed = 0.0f;
             }
         } else {
-            tgt->orbitYawSpeed -= 0.5f;
-            if (tgt->orbitYawSpeed < 0.0f) {
-                gSceneViewSlots[arg0->unk0B8].camera->orbitYawSpeed = 0.0f;
+            camera->orbitYawSpeed -= 0.5f;
+            if (camera->orbitYawSpeed < 0.0f) {
+                gSceneViewSlots[craft->playerIndex].camera->orbitYawSpeed = 0.0f;
             }
         }
     }
@@ -1196,59 +1202,59 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
 
 
 
-static inline u8 playSpeechClipOncePerLevelInline(u32 arg0, u16 arg1) {
+static inline u8 playSpeechClipOncePerLevelInline(u32 clip, u16 playFlags) {
     s32 i;
 
-    if (arg0 == 0x28C) {
+    if (clip == 0x28C) {
         return 0;
     }
     for (i = 0; i < 0xE; i++) {
-        if (D_mission_overlay_8010B740[i] == arg0) {
-            if (D_mission_overlay_8010B780[i] != 0) {
+        if (gOnceSpeechClipIds[i] == clip) {
+            if (gOnceSpeechClipPlayed[i] != 0) {
                 return 0;
             }
-            D_mission_overlay_8010B780[i] = 1;
+            gOnceSpeechClipPlayed[i] = 1;
             i = 0xE;
             break;
         }
     }
-    if ((gGameSettings.currentLevel != LEVEL_CALAMARI && arg0 == 0x104) || (gGameSettings.currentLevel == LEVEL_CALAMARI && arg0 == 0x28C)) {
-        playSpeechClip(arg0, 0x78, 0.0f, arg1);
+    if ((gGameSettings.currentLevel != LEVEL_CALAMARI && clip == 0x104) || (gGameSettings.currentLevel == LEVEL_CALAMARI && clip == 0x28C)) {
+        playSpeechClip(clip, 0x78, 0.0f, playFlags);
     } else {
-        playSpeechClip(arg0, 0x73, 0.0f, arg1);
+        playSpeechClip(clip, 0x73, 0.0f, playFlags);
     }
-    D_mission_overlay_801096B4 = arg0;
-    D_mission_overlay_801096B0 = 5.0f;
+    gLastSpeechClipId = clip;
+    gSpeechCooldownTimer = 5.0f;
     return 1;
 }
 
-static inline u8 isShieldActiveInline(struct inner_player_struct *arg0) {
-    if (arg0->advancedShieldTimer > 0.0f) {
-        if (arg0->advancedShieldTimer == 1.0f) {
-            arg0->advancedShieldTimer -= 0.01f;
+static inline u8 isShieldActiveInline(struct inner_player_struct *craft) {
+    if (craft->advancedShieldTimer > 0.0f) {
+        if (craft->advancedShieldTimer == 1.0f) {
+            craft->advancedShieldTimer -= 0.01f;
         }
         return 1;
     }
     return 0;
 }
 
-s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) {
+s32 damagePlayerCraft(struct inner_player_struct *craft, f32 damage) {
     f32 newHp;
 
-    newHp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : arg1);
-    arg0->currentHealth = newHp;
+    newHp = craft->currentHealth - (isShieldActiveInline(craft) ? 0.0f : damage);
+    craft->currentHealth = newHp;
     if (newHp <= 0.0f) {
-        spawnNpcDestructionDebris(arg0);
+        startPlayerCraftDeathSpiral(craft);
         despawnCraftAnimationSlotNpcsAndMarkStopping(0);
         return 1;
     }
-    switch (arg0->craftType) {
+    switch (craft->craftType) {
         case 0:
         case 8:
-            if (D_mission_overlay_801096B8 == 0) {
+            if (gLowHealthWarningPending == 0) {
                 break;
             }
-            if (!(arg0->currentHealth / arg0->maxHealth < 0.25f)) {
+            if (!(craft->currentHealth / craft->maxHealth < 0.25f)) {
                 break;
             }
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C, 0);
@@ -1261,16 +1267,16 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
             if (playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x123 : 0x207, 1)) {
                 return 0;
             }
-            if (D_mission_overlay_801096B8 == 0) {
+            if (gLowHealthWarningPending == 0) {
                 break;
             }
-            if (!(arg0->currentHealth / arg0->maxHealth < 0.25f)) {
+            if (!(craft->currentHealth / craft->maxHealth < 0.25f)) {
                 break;
             }
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x272 : 0x28C, 0);
             playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x104 : 0x28C, 1);
         clear:
-            D_mission_overlay_801096B8 = 0;
+            gLowHealthWarningPending = 0;
             return 0;
         case 2:
             if (playSpeechClipOncePerLevelInline(gGameSettings.currentLevel != LEVEL_CALAMARI ? 0x124 : 0x208, 1)) {
@@ -1283,7 +1289,7 @@ s32 tickCinematicObjectStateMachine(struct inner_player_struct *arg0, f32 arg1) 
             }
             break;
     }
-    playRandomCutsceneVoiceLine(arg0);
+    playRandomDamageSpeech(craft);
 end:
     return 0;
 }
@@ -1292,20 +1298,20 @@ extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80138838;
 extern OSContPad gPolledControllerPads[];
 s32 checkDatTriggerZoneCrossings(struct MovingPoint *, f32, u16 *);
-void tickCutsceneObject(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
+void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
 
-/* advancePitchTowardTarget, inlined */
-static inline void advancePitchTowardTargetInline(struct inner_player_struct *arg0, f32 arg1) {
-    if (!(arg0->currentHealth <= 0.0f) && gMissionDifficulty != 3 && arg0->currentHealth != arg0->maxHealth &&
-        D_mission_overlay_801096B8 != 0) {
-        switch (arg0->craftType) {
+/* regeneratePlayerCraftHealth, inlined */
+static inline void regeneratePlayerCraftHealthInline(struct inner_player_struct *craft, f32 dt) {
+    if (!(craft->currentHealth <= 0.0f) && gMissionDifficulty != 3 && craft->currentHealth != craft->maxHealth &&
+        gLowHealthWarningPending != 0) {
+        switch (craft->craftType) {
             case 0:
             case 1:
             case 5:
             case 8:
-                arg0->currentHealth += arg0->maxHealth / 180.0f * arg1;
-                if (arg0->currentHealth > arg0->maxHealth) {
-                    arg0->currentHealth = arg0->maxHealth;
+                craft->currentHealth += craft->maxHealth / 180.0f * dt;
+                if (craft->currentHealth > craft->maxHealth) {
+                    craft->currentHealth = craft->maxHealth;
                 }
                 break;
         }
@@ -1322,13 +1328,13 @@ static inline void orthogonalizeCraftAxesInline(f32 *right, f32 *up, f32 *fwd) {
 
 /* play3DSoundEvent at the craft's position and velocity. As inline parameters the float constants reach the call
  * directly (lui a3), so the two 24.0f arguments in case 2 are not CSE'd into one call-saved FPR. */
-static inline void playCraftSound3DInline(struct inner_player_struct *arg0, f32 vol, f32 range, s32 arg5, u16 id, u8 arg7,
+static inline void playCraftSound3DInline(struct inner_player_struct *craft, f32 vol, f32 range, s32 arg5, u16 id, u8 arg7,
                                           u8 arg8) {
-    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, vol, range, arg5, id,
+    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, vol, range, arg5, id,
                      arg7, arg8);
 }
 
-void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
+void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;
     Vec3f b;
     Vec3f c;
@@ -1337,24 +1343,24 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     Vec3f up;
     Vec3f right;
     Vec3f side;
-    struct PlayerFrameRows *frame = &arg0->frame.v;
+    struct PlayerFrameRows *frame = &craft->frame.v;
     struct UnkPlayerMtx *mtx;
     f32 pitch;
     f32 yaw;
     f32 roll;
-    u8 level;
+    u8 autoLevelRoll;
     u8 hit;
     u8 inverted;
-    u8 r;
+    u8 collision;
     u16 flags;
     s32 n;
     f32 x;
-    f32 sx;
-    f32 sy;
+    f32 stickX;
+    f32 stickY;
     f32 damp;
-    f32 rotX;
-    f32 rotY;
-    f32 rotZ;
+    f32 yawRate;
+    f32 pitchRate;
+    f32 rollRate;
     f32 bank;
     f32 ang;
     f32 t;
@@ -1365,81 +1371,81 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     f32 step;
 
     inverted = 0;
-    level = 0;
+    autoLevelRoll = 0;
     damp = 0.0f;
     if (D_mission_overlay_8010CA20 == 7) {
         return;
     }
-    if (arg0->advancedShieldTimer > 0.0f && arg0->advancedShieldTimer < 1.0f) {
-        arg0->advancedShieldTimer -= dt;
-        if (arg0->advancedShieldTimer < 0.0f) {
-            arg0->advancedShieldTimer = 0.0f;
+    if (craft->advancedShieldTimer > 0.0f && craft->advancedShieldTimer < 1.0f) {
+        craft->advancedShieldTimer -= dt;
+        if (craft->advancedShieldTimer < 0.0f) {
+            craft->advancedShieldTimer = 0.0f;
         }
     }
-    if (fabsfAsm(gStickNormalized[arg0->unk0B8][0]) > arg0->unk0CC[23]) {
-        if (gStickNormalized[arg0->unk0B8][0] > 0.0f) {
-            sx = gStickNormalized[arg0->unk0B8][0] - arg0->unk0CC[23];
+    if (fabsfAsm(gStickNormalized[craft->playerIndex][0]) > craft->unk0CC[23]) {
+        if (gStickNormalized[craft->playerIndex][0] > 0.0f) {
+            stickX = gStickNormalized[craft->playerIndex][0] - craft->unk0CC[23];
         } else {
-            sx = gStickNormalized[arg0->unk0B8][0] + arg0->unk0CC[23];
+            stickX = gStickNormalized[craft->playerIndex][0] + craft->unk0CC[23];
         }
     } else {
-        sx = 0.0f;
+        stickX = 0.0f;
     }
-    if (fabsfAsm(gStickNormalized[arg0->unk0B8][1]) > arg0->unk0CC[24]) {
-        if (gStickNormalized[arg0->unk0B8][1] > 0.0f) {
-            sy = gStickNormalized[arg0->unk0B8][1] - arg0->unk0CC[23];
+    if (fabsfAsm(gStickNormalized[craft->playerIndex][1]) > craft->unk0CC[24]) {
+        if (gStickNormalized[craft->playerIndex][1] > 0.0f) {
+            stickY = gStickNormalized[craft->playerIndex][1] - craft->unk0CC[23];
         } else {
-            sy = gStickNormalized[arg0->unk0B8][1] + arg0->unk0CC[24];
+            stickY = gStickNormalized[craft->playerIndex][1] + craft->unk0CC[24];
         }
     } else {
-        sy = 0.0f;
+        stickY = 0.0f;
     }
-    if (gSceneViewSlots[arg0->unk0B8].camera->viewMode == 2 || gSceneViewSlots[arg0->unk0B8].camera->viewMode == 3) {
-        sx *= 0.85f;
-        sy *= 0.85f;
+    if (gSceneViewSlots[craft->playerIndex].camera->viewMode == 2 || gSceneViewSlots[craft->playerIndex].camera->viewMode == 3) {
+        stickX *= 0.85f;
+        stickY *= 0.85f;
     }
-    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x40)) {
-        switch (arg0->craftType) {
+    if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x40)) {
+        switch (craft->craftType) {
             case 3:
             case 4:
                 break;
             default:
-                sx *= fabsfAsm(sx);
-                sy *= fabsfAsm(sy);
+                stickX *= fabsfAsm(stickX);
+                stickY *= fabsfAsm(stickY);
                 break;
         }
     }
-    mtx = &((struct UnkPlayerMtx *)D_main_bss_8013800C)[arg0->unk0B8];
-    if (D_mission_overlay_801096B0 > 0.0f) {
-        D_mission_overlay_801096B0 -= dt;
+    mtx = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
+    if (gSpeechCooldownTimer > 0.0f) {
+        gSpeechCooldownTimer -= dt;
     }
-    if (D_main_bss_80138838 != 0 && (gSceneViewSlots[arg0->unk0B8].camera->flags & 0x80)) {
+    if (D_main_bss_80138838 != 0 && (gSceneViewSlots[craft->playerIndex].camera->flags & 0x80)) {
         return;
     }
-    flags = *(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0);
+    flags = *(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0);
     if (flags & 8) {
-        updateSplineCraftTransform(arg0, dt);
+        updateCraftDeathSpiral(craft, dt);
         return;
     }
     if (flags & 0x10) {
-        computeOrientedTransformFromQuat(arg0, dt);
+        updateCrashedCraft(craft, dt);
         return;
     }
     if (flags & 0x20) {
         return;
     }
     if (flags & 0x40) {
-        arg0->unk184 -= dt;
-        if (arg0->unk184 <= 0.0f) {
-            arg0->unk180.flags = 1;
+        craft->stateTimer -= dt;
+        if (craft->stateTimer <= 0.0f) {
+            craft->unk180.flags = 1;
         }
     }
-    advancePitchTowardTargetInline(arg0, dt);
+    regeneratePlayerCraftHealthInline(craft, dt);
 
-    rotY = rotX = rotZ = 0.0f;
-    yaw = arg0->unk0CC[0];
-    pitch = arg0->unk0CC[1];
-    roll = arg0->unk0CC[2];
+    pitchRate = yawRate = rollRate = 0.0f;
+    yaw = craft->unk0CC[0];
+    pitch = craft->unk0CC[1];
+    roll = craft->unk0CC[2];
     a[0] = mtx->m[0];
     a[1] = mtx->m[3];
     a[2] = mtx->m[6];
@@ -1449,21 +1455,21 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     if (vec3Dot(a, b) > 0.0f) {
         inverted = 1;
     }
-    t = sx * arg0->unk0CC[11];
-    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
-        (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
-        rotZ = t * arg0->unk0CC[17] * arg0->unk0CC[12];
-        if (arg0->craftType == 0 || arg0->craftType == 5) {
-            rotZ *= 1.2f;
+    t = stickX * craft->unk0CC[11];
+    if ((gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) &&
+        (gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
+        rollRate = t * craft->unk0CC[17] * craft->unk0CC[12];
+        if (craft->craftType == 0 || craft->craftType == 5) {
+            rollRate *= 1.2f;
         }
     } else {
-        rotZ -= -t * arg0->unk0CC[17] * arg0->unk0CC[12];
+        rollRate -= -t * craft->unk0CC[17] * craft->unk0CC[12];
     }
-    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
-        !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
-        t = sx * arg0->unk0CC[11];
-        rotX -= t * arg0->unk0CC[19] * arg0->unk0CC[11];
-        switch (arg0->craftType) {
+    if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) ||
+        !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
+        t = stickX * craft->unk0CC[11];
+        yawRate -= t * craft->unk0CC[19] * craft->unk0CC[11];
+        switch (craft->craftType) {
             case 0:
             case 1:
             case 2:
@@ -1489,120 +1495,120 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
                     side[2] = mtx->m[6];
                     bank = -asinfApprox(vec3Dot(side, pu)) * 180.0f / 3.1415927f;
                 }
-                if (fabsfAsm(bank) >= arg0->unk0CC[21]) {
-                    rotX *= 0.5f;
+                if (fabsfAsm(bank) >= craft->unk0CC[21]) {
+                    yawRate *= 0.5f;
                 }
-                damp = fabsfAsm(rotX) * dt;
-                damp *= fabsfAsm(sx) * 2.5f * (fabsfAsm(bank) / arg0->unk0CC[21]);
+                damp = fabsfAsm(yawRate) * dt;
+                damp *= fabsfAsm(stickX) * 2.5f * (fabsfAsm(bank) / craft->unk0CC[21]);
                 break;
         }
-        if (rotX < 0.0f) {
+        if (yawRate < 0.0f) {
             if (inverted) {
-                rotX *= 0.5f;
-                rotZ *= 1.5f;
+                yawRate *= 0.5f;
+                rollRate *= 1.5f;
             }
         } else if (!inverted) {
-            rotX *= 0.5f;
-            rotZ *= 1.5f;
+            yawRate *= 0.5f;
+            rollRate *= 1.5f;
         }
     }
-    if ((inverted && sx > 0.0f) || (!inverted && sx < 0.0f)) {
+    if ((inverted && stickX > 0.0f) || (!inverted && stickX < 0.0f)) {
         damp = 0.0f;
     }
-    x = arg0->unk0CC[18] * arg0->unk0CC[11] * -(sy * arg0->unk0CC[11]);
-    if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 4) {
+    x = craft->unk0CC[18] * craft->unk0CC[11] * -(stickY * craft->unk0CC[11]);
+    if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 4) {
         x = -x;
     }
-    rotY += x;
-    arg0->unk0CC[2] += arg0->unk0CC[28];
-    if (arg0->unk0CC[28] > 0.0f) {
-        arg0->unk0CC[28] -= arg0->unk0CC[29];
-        if (arg0->unk0CC[28] < 0.0f) {
-            arg0->unk0CC[28] = 0.0f;
+    pitchRate += x;
+    craft->unk0CC[2] += craft->unk0CC[28];
+    if (craft->unk0CC[28] > 0.0f) {
+        craft->unk0CC[28] -= craft->unk0CC[29];
+        if (craft->unk0CC[28] < 0.0f) {
+            craft->unk0CC[28] = 0.0f;
         }
     } else {
-        arg0->unk0CC[28] += arg0->unk0CC[29];
-        if (arg0->unk0CC[28] > 0.0f) {
-            arg0->unk0CC[28] = 0.0f;
+        craft->unk0CC[28] += craft->unk0CC[29];
+        if (craft->unk0CC[28] > 0.0f) {
+            craft->unk0CC[28] = 0.0f;
         }
     }
-    arg0->unk0CC[1] += arg0->unk0CC[32];
-    if (arg0->unk0CC[32] > 0.0f) {
-        arg0->unk0CC[32] -= arg0->unk0CC[33];
-        if (arg0->unk0CC[32] < 0.0f) {
-            arg0->unk0CC[32] = 0.0f;
+    craft->unk0CC[1] += craft->unk0CC[32];
+    if (craft->unk0CC[32] > 0.0f) {
+        craft->unk0CC[32] -= craft->unk0CC[33];
+        if (craft->unk0CC[32] < 0.0f) {
+            craft->unk0CC[32] = 0.0f;
         }
     } else {
-        arg0->unk0CC[32] += arg0->unk0CC[33];
-        if (arg0->unk0CC[32] > 0.0f) {
-            arg0->unk0CC[32] = 0.0f;
+        craft->unk0CC[32] += craft->unk0CC[33];
+        if (craft->unk0CC[32] > 0.0f) {
+            craft->unk0CC[32] = 0.0f;
         }
     }
-    if (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2)) {
-        arg0->unk0CC[3] = rotX;
-        arg0->unk0CC[4] = rotY;
-        arg0->unk0CC[5] = rotZ;
+    if (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2)) {
+        craft->unk0CC[3] = yawRate;
+        craft->unk0CC[4] = pitchRate;
+        craft->unk0CC[5] = rollRate;
     }
-    arg0->unk0CC[3] *= dt;
-    arg0->unk0CC[4] *= dt;
-    arg0->unk0CC[5] *= dt;
+    craft->unk0CC[3] *= dt;
+    craft->unk0CC[4] *= dt;
+    craft->unk0CC[5] *= dt;
     a[0] = mtx->m[2];
     a[1] = mtx->m[5];
     a[2] = mtx->m[8];
     a[1] = 0.0f;
-    clampVec3ToUnitIfLongerThan(a);
+    normalizeVec3IfNonZero(a);
     b[0] = mtx->m[2];
     b[1] = mtx->m[5];
     b[2] = mtx->m[8];
     ang = 90.0f - asinfApprox(vec3Dot(a, b)) * 57.29578f;
-    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 1) && sy == 0.0f && sx == 0.0f &&
-        !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
+    if ((gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 1) && stickY == 0.0f && stickX == 0.0f &&
+        !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
         if (fabsfAsm(ang) > 60.0f && (mtx->m[5] < 0.0f || gGameSettings.currentLevel == LEVEL_TALORAAN)) {
-            D_mission_overlay_801096B9 = 1;
+            gAutoLevelPitchActive = 1;
         }
         if (fabsfAsm(ang) < 0.5f) {
-            D_mission_overlay_801096B9 = 0;
+            gAutoLevelPitchActive = 0;
         }
     } else {
-        D_mission_overlay_801096B9 = 0;
+        gAutoLevelPitchActive = 0;
     }
-    if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 2) && sy == 0.0f && sx == 0.0f) {
-        if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
-            (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
-            level = 0;
+    if ((gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 2) && stickY == 0.0f && stickX == 0.0f) {
+        if ((gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) &&
+            (gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
+            autoLevelRoll = 0;
         } else {
-            level = 1;
+            autoLevelRoll = 1;
         }
     }
-    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000)) {
-        if (sy == 0.0f && sx == 0.0f) {
-            level = 1;
+    if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000)) {
+        if (stickY == 0.0f && stickX == 0.0f) {
+            autoLevelRoll = 1;
         } else {
-            level = 0;
+            autoLevelRoll = 0;
         }
     }
     if (fabsfAsm(ang) >= 75.0f) {
-        level = 0;
+        autoLevelRoll = 0;
     }
     if (fabsfAsm(ang) >= 60.0f) {
-        arg0->unk0CC[3] = 0.0f;
+        craft->unk0CC[3] = 0.0f;
     }
     if (fabsfAsm(ang) >= 45.0f) {
         damp *= 1.0f - (fabsfAsm(ang) - 45.0f) / 45.0f;
     }
-    arg0->unk0CC[4] -= damp;
-    computeCraftSelectTurnFromInput(arg0, dt);
-    tickCutsceneObject(arg0, dt, &pitch, &yaw, &roll, &D_mission_overlay_801096B9, &level);
-    if (gPlayers[arg0->unk0B8].inner.unk180.flags & 2) {
-        D_mission_overlay_801096B9 = 1;
-        level = 1;
-    } else if (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.look_around) {
-        arg0->unk0CC[3] = 0.0f;
-        arg0->unk0CC[4] = 0.0f;
-        arg0->unk0CC[5] = 0.0f;
+    craft->unk0CC[4] -= damp;
+    steerCraftBackInsideFlightBounds(craft, dt);
+    updateCraftGroundEffectsAndAltitudeLimits(craft, dt, &pitch, &yaw, &roll, &gAutoLevelPitchActive, &autoLevelRoll);
+    if (gPlayers[craft->playerIndex].inner.unk180.flags & 2) {
+        gAutoLevelPitchActive = 1;
+        autoLevelRoll = 1;
+    } else if (gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.look_around) {
+        craft->unk0CC[3] = 0.0f;
+        craft->unk0CC[4] = 0.0f;
+        craft->unk0CC[5] = 0.0f;
     }
-    arg0->unk0CC[4] += arg0->unk0CC[32];
-    arg0->unk0CC[5] += arg0->unk0CC[28];
+    craft->unk0CC[4] += craft->unk0CC[32];
+    craft->unk0CC[5] += craft->unk0CC[28];
     up[0] = 0.0f;
     up[1] = 1.0f;
     up[2] = 0.0f;
@@ -1621,162 +1627,162 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
         side[2] = mtx->m[6];
         bank = -asinfApprox(vec3Dot(side, pu)) * 180.0f / 3.1415927f;
     }
-    integrateCraftVelocityAndCollide(arg0, dt);
-    *(struct UnkVec3f *)a = *(struct UnkVec3f *)arg0->frame.v.fwd;
-    r = stepObjectOrientationTowardTarget(arg0, dt, &pitch, &yaw, &roll, &hit);
-    switch (r) {
+    applyCraftPushVelocity(craft, dt);
+    *(struct UnkVec3f *)a = *(struct UnkVec3f *)craft->frame.v.fwd;
+    collision = deflectCraftFromCollisions(craft, dt, &pitch, &yaw, &roll, &hit);
+    switch (collision) {
         case 1:
-            D_mission_overlay_801096B9 = 0;
-            if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x800000) {
+            gAutoLevelPitchActive = 0;
+            if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x800000) {
                 break;
             }
-            if (gPlayers[arg0->unk0B8].inner.unk180.flags & 0x78) {
+            if (gPlayers[craft->playerIndex].inner.unk180.flags & 0x78) {
                 break;
             }
-            hp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : 20.0f);
-            arg0->currentHealth = hp;
+            hp = craft->currentHealth - (isShieldActiveInline(craft) ? 0.0f : 20.0f);
+            craft->currentHealth = hp;
             if (hp <= 0.0f) {
                 if (hit == 0) {
-                    spawnSceneDebrisAndEffectCluster(arg0, hit);
+                    crashPlayerCraft(craft, hit);
                     n = rand() & 3;
                     if (n >= 3) {
                         n = 2;
                     }
                     playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? n + 0x116 : n + 0x1FE, 0x73, 0.0f, 0x30);
                 } else {
-                    spawnNpcDestructionDebris(arg0);
+                    startPlayerCraftDeathSpiral(craft);
                 }
                 despawnCraftAnimationSlotNpcsAndMarkStopping(0);
             } else if (hit == 0) {
-                playCraftSound3DInline(arg0, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
-                scheduleSceneFormatMessageTimedInline(arg0, 7);
+                playCraftSound3DInline(craft, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                startPlayerRumblePatternInline(craft, 7);
             } else {
-                dot = vec3Dot(a, arg0->frame.v.fwd);
+                dot = vec3Dot(a, craft->frame.v.fwd);
                 if (dot > 0.9961946f) {
-                    scheduleSceneFormatMessageTimedInline(arg0, 4);
+                    startPlayerRumblePatternInline(craft, 4);
                 } else if (dot > 0.9659258f) {
-                    scheduleSceneFormatMessageTimedInline(arg0, 5);
+                    startPlayerRumblePatternInline(craft, 5);
                 } else {
-                    scheduleSceneFormatMessageTimedInline(arg0, 6);
+                    startPlayerRumblePatternInline(craft, 6);
                 }
-                playCraftSound3DInline(arg0, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                playCraftSound3DInline(craft, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
             }
             break;
         case 2:
-            D_mission_overlay_801096B9 = 0;
-            playCraftSound3DInline(arg0, 24.0f, 0.5f, 0, 0x22, 0x7E, 0x32);
-            if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x800000) {
+            gAutoLevelPitchActive = 0;
+            playCraftSound3DInline(craft, 24.0f, 0.5f, 0, 0x22, 0x7E, 0x32);
+            if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x800000) {
                 break;
             }
-            if (gPlayers[arg0->unk0B8].inner.unk180.flags & 0x78) {
+            if (gPlayers[craft->playerIndex].inner.unk180.flags & 0x78) {
                 break;
             }
             if (hit == 0) {
-                playCraftSound3DInline(arg0, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                playCraftSound3DInline(craft, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                playCraftSound3DInline(arg0, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
-                if (isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058) != 1) {
-                    arg0->frame.v.fwd[1] = 0.0f;
-                    normalize_vector(arg0->frame.v.fwd);
-                    arg0->frame.v.up[0] = 0.0f;
-                    arg0->frame.v.up[1] = 1.0f;
-                    arg0->frame.v.up[2] = 0.0f;
-                    orthonormalizeFrame(arg0->frame.m);
-                    buildMat34FromFrame((void *)&((struct UnkPlayerMtx *)&gPlayers[0].inner.unk250)[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                playCraftSound3DInline(craft, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                if (isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) != 1) {
+                    craft->frame.v.fwd[1] = 0.0f;
+                    normalize_vector(craft->frame.v.fwd);
+                    craft->frame.v.up[0] = 0.0f;
+                    craft->frame.v.up[1] = 1.0f;
+                    craft->frame.v.up[2] = 0.0f;
+                    orthonormalizeFrame(craft->frame.m);
+                    buildMat34FromFrame((void *)&((struct UnkPlayerMtx *)&gPlayers[0].inner.craftMatrix)[craft->playerIndex], craft->frame.m, 1.0f);
+                    spawnStaticShadowNpc(craft->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
-            spawnSceneDebrisAndEffectCluster(arg0, hit);
+            crashPlayerCraft(craft, hit);
             n = rand() & 3;
             if (n >= 3) {
                 n = 2;
             }
             playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? n + 0x116 : n + 0x1FE, 0x73, 0.0f, 0x30);
             despawnCraftAnimationSlotNpcsAndMarkStopping(0);
-            orthonormalizeFrame(arg0->frame.m);
+            orthonormalizeFrame(craft->frame.m);
             break;
     }
-    if (arg0->frame.v.up[1] < 0.0f) {
+    if (craft->frame.v.up[1] < 0.0f) {
         bank = (inverted ? 180.0f : -180.0f) - bank;
     }
-    t = -bank * arg0->unk0CC[26];
+    t = -bank * craft->unk0CC[26];
     t *= dt;
-    if (level != 0 && fabsfAsm(bank) > 0.1f) {
-        arg0->unk0CC[5] = t;
+    if (autoLevelRoll != 0 && fabsfAsm(bank) > 0.1f) {
+        craft->unk0CC[5] = t;
     }
-    if (gPlayers[arg0->unk0B8].inner.unk180.flags & 2) {
-        arg0->unk0CC[5] = t;
+    if (gPlayers[craft->playerIndex].inner.unk180.flags & 2) {
+        craft->unk0CC[5] = t;
     }
-    if (D_mission_overlay_801096B9 != 0) {
+    if (gAutoLevelPitchActive != 0) {
         a[0] = mtx->m[2];
         a[1] = mtx->m[5];
         a[2] = mtx->m[8];
         a[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(a);
+        normalizeVec3IfNonZero(a);
         b[0] = mtx->m[2];
         b[1] = mtx->m[5];
         b[2] = mtx->m[8];
         ang = 90.0f - asinfApprox(vec3Dot(a, b)) * 57.29578f;
-        arg0->unk0CC[4] = (arg0->frame.v.fwd[1] < 0.0f ? ang * arg0->unk0CC[25] : -ang * arg0->unk0CC[25]) * dt;
+        craft->unk0CC[4] = (craft->frame.v.fwd[1] < 0.0f ? ang * craft->unk0CC[25] : -ang * craft->unk0CC[25]) * dt;
     }
-    cur = arg0->unk0CC[5];
+    cur = craft->unk0CC[5];
     target = bank + cur;
-    if (!(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll) &&
-        (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000)) {
-        if (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
-            !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.look_around)) {
+    if (!(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll) &&
+        (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000)) {
+        if (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2) &&
+            !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.look_around)) {
             if (fabsfAsm(mtx->m[5]) < 0.4f) {
                 t = 0.0f;
-                if (gStickNormalized[arg0->unk0B8][1] < 0.5f) {
+                if (gStickNormalized[craft->playerIndex][1] < 0.5f) {
                     t = 1.0f;
                 }
                 if (fabsfAsm(t) != 0.0f) {
-                    target = -sx * arg0->unk0CC[21] * arg0->unk0CC[12];
-                    if (sx != 0.0f) {
+                    target = -stickX * craft->unk0CC[21] * craft->unk0CC[12];
+                    if (stickX != 0.0f) {
                         step = fabsfAsm(target - bank) * dt;
                         if (step < fabsfAsm(cur)) {
-                            arg0->unk0CC[5] = step;
+                            craft->unk0CC[5] = step;
                         }
-                        arg0->unk0CC[5] = fabsfAsm(arg0->unk0CC[5]);
+                        craft->unk0CC[5] = fabsfAsm(craft->unk0CC[5]);
                         if (target < bank) {
-                            arg0->unk0CC[5] = -arg0->unk0CC[5];
+                            craft->unk0CC[5] = -craft->unk0CC[5];
                         }
                     }
                 }
             }
         }
     }
-    if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
-        (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
-         !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll) &&
-         level == 0)) {
-        if (fabsfAsm(target) >= arg0->unk0CC[21]) {
-            if ((inverted && sx < 0.0f) || (!inverted && sx > 0.0f)) {
-                if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) || fabsfAsm(mtx->m[5]) < 0.3f) {
+    if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) ||
+        (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2) &&
+         !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll) &&
+         autoLevelRoll == 0)) {
+        if (fabsfAsm(target) >= craft->unk0CC[21]) {
+            if ((inverted && stickX < 0.0f) || (!inverted && stickX > 0.0f)) {
+                if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) || fabsfAsm(mtx->m[5]) < 0.3f) {
                     if (inverted) {
-                        arg0->unk0CC[5] = (arg0->unk0CC[21] - fabsfAsm(bank)) * dt;
+                        craft->unk0CC[5] = (craft->unk0CC[21] - fabsfAsm(bank)) * dt;
                     } else {
-                        arg0->unk0CC[5] = -(arg0->unk0CC[21] - fabsfAsm(bank)) * dt;
+                        craft->unk0CC[5] = -(craft->unk0CC[21] - fabsfAsm(bank)) * dt;
                     }
                 }
             }
         }
     }
-    if (fabsfAsm(arg0->unk0CC[3]) < 0.1f) {
-        arg0->unk0CC[3] = 0.0f;
+    if (fabsfAsm(craft->unk0CC[3]) < 0.1f) {
+        craft->unk0CC[3] = 0.0f;
     }
-    if (fabsfAsm(arg0->unk0CC[4]) < 0.1f) {
-        arg0->unk0CC[4] = 0.0f;
+    if (fabsfAsm(craft->unk0CC[4]) < 0.1f) {
+        craft->unk0CC[4] = 0.0f;
     }
-    if (fabsfAsm(arg0->unk0CC[5]) < 0.1f) {
-        arg0->unk0CC[5] = 0.0f;
+    if (fabsfAsm(craft->unk0CC[5]) < 0.1f) {
+        craft->unk0CC[5] = 0.0f;
     }
-    arg0->unk0CC[0] = yaw + arg0->unk0CC[3];
-    floatModulo(arg0->unk0CC[0], 180.0f);
-    arg0->unk0CC[1] = pitch + arg0->unk0CC[4];
-    floatModulo(arg0->unk0CC[1], 180.0f);
-    arg0->unk0CC[2] = roll + arg0->unk0CC[5];
-    floatModulo(arg0->unk0CC[2], 180.0f);
+    craft->unk0CC[0] = yaw + craft->unk0CC[3];
+    floatModulo(craft->unk0CC[0], 180.0f);
+    craft->unk0CC[1] = pitch + craft->unk0CC[4];
+    floatModulo(craft->unk0CC[1], 180.0f);
+    craft->unk0CC[2] = roll + craft->unk0CC[5];
+    floatModulo(craft->unk0CC[2], 180.0f);
     a[0] = mtx->m[2];
     a[1] = mtx->m[5];
     a[2] = mtx->m[8];
@@ -1784,18 +1790,18 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     b[1] = -1.0f;
     b[2] = 0.0f;
     ang = asinfApprox(vec3Dot(a, b)) * 57.29578f;
-    if (arg0->unk0CC[22] < ang && arg0->unk0CC[4] < 0.0f) {
-        arg0->unk0CC[4] = 0.0f;
-        arg0->unk0CC[1] = pitch;
+    if (craft->unk0CC[22] < ang && craft->unk0CC[4] < 0.0f) {
+        craft->unk0CC[4] = 0.0f;
+        craft->unk0CC[1] = pitch;
     }
-    if (ang < -arg0->unk0CC[22] && arg0->unk0CC[4] > 0.0f) {
-        arg0->unk0CC[4] = 0.0f;
-        arg0->unk0CC[1] = pitch;
+    if (ang < -craft->unk0CC[22] && craft->unk0CC[4] > 0.0f) {
+        craft->unk0CC[4] = 0.0f;
+        craft->unk0CC[1] = pitch;
     }
-    switch (arg0->craftType) {
+    switch (craft->craftType) {
         case 3:
         case 4:
-            buildTransformMatrixFromEulerAngles((void *)mtx, arg0->unk0CC[0], arg0->unk0CC[1], 0.0f);
+            buildTransformMatrixFromEulerAngles((void *)mtx, craft->unk0CC[0], craft->unk0CC[1], 0.0f);
             break;
         case 0:
         case 1:
@@ -1805,31 +1811,31 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
         case 7:
         case 8:
         default:
-            buildTransformMatrixFromEulerAngles((void *)mat, arg0->unk0CC[3], arg0->unk0CC[4], arg0->unk0CC[5]);
+            buildTransformMatrixFromEulerAngles((void *)mat, craft->unk0CC[3], craft->unk0CC[4], craft->unk0CC[5]);
             mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
             break;
     }
-    switch (arg0->craftType) {
+    switch (craft->craftType) {
         case 3:
         case 4:
-            buildTransformMatrixFromEulerAngles((void *)mat, 0.0f, 0.0f, arg0->unk0CC[2]);
+            buildTransformMatrixFromEulerAngles((void *)mat, 0.0f, 0.0f, craft->unk0CC[2]);
             mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
             break;
     }
     c[0] = mtx->m[2];
     c[1] = mtx->m[5];
     c[2] = mtx->m[8];
-    clampVec3ToUnitIfLongerThan(c);
-    frame->vel[0] = arg0->unk0CC[7] * c[0];
-    frame->vel[1] = arg0->unk0CC[7] * c[1];
-    frame->vel[2] = arg0->unk0CC[7] * c[2];
+    normalizeVec3IfNonZero(c);
+    frame->vel[0] = craft->unk0CC[7] * c[0];
+    frame->vel[1] = craft->unk0CC[7] * c[1];
+    frame->vel[2] = craft->unk0CC[7] * c[2];
     *(struct UnkVec3f *)frame->fwd = *(struct UnkVec3f *)c;
-    checkDatTriggerZoneCrossings((struct MovingPoint *)frame, dt, arg0->unk034);
+    checkDatTriggerZoneCrossings((struct MovingPoint *)frame, dt, craft->unk034);
     addScaledVec3ToVec3(frame->pos, frame->pos, dt, frame->vel);
     frame->up[0] = mtx->m[1];
     frame->up[1] = mtx->m[4];
     frame->up[2] = mtx->m[7];
-    updateCraftScaledMatrix(arg0);
+    updateCraftScaledMatrix(craft);
     {
         /* needed to match: the target frame has 0x60 unused bytes between the inlined scale matrix (sp+0xD8)
          * and pitch/yaw/roll (sp+0x168); an array declared here is placed after the inline's slot */
@@ -1837,68 +1843,68 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     }
 }
 
-void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.pause;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.drop_camera;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.switch_view;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.fire_mode;
+void applyCraftCapabilityFlags(struct inner_player_struct *craft) {
+    gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.pause;
+    gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.drop_camera;
+    gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.switch_view;
+    gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.fire_mode;
 }
 
 extern u32 D_main_bss_80130B18;
 
-void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
+void initPlayerCraftMovementMode(struct inner_player_struct *craft) {
     f32 shield;
 
-    D_mission_overlay_801096B0 = 0.0f;
-    D_mission_overlay_801096B4 = -1;
-    arg0->frame.v.vel[0] = 0.0f;
-    arg0->frame.v.vel[1] = 0.0f;
-    arg0->frame.v.vel[2] = 0.0f;
-    D_mission_overlay_801096B8 = 1;
-    if (!(((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 0x40)) {
-        arg0->viewIndex = 2;
-        arg0->unk184 = 0.0f;
-        arg0->fire_mode = 0;
-        arg0->unk1CC = 0xFFFF;
+    gSpeechCooldownTimer = 0.0f;
+    gLastSpeechClipId = -1;
+    craft->frame.v.vel[0] = 0.0f;
+    craft->frame.v.vel[1] = 0.0f;
+    craft->frame.v.vel[2] = 0.0f;
+    gLowHealthWarningPending = 1;
+    if (!(((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 0x40)) {
+        craft->viewIndex = 2;
+        craft->stateTimer = 0.0f;
+        craft->fire_mode = 0;
+        craft->npcChain = 0xFFFF;
     } else {
-        arg0->unk184 = 2.0f;
+        craft->stateTimer = 2.0f;
     }
-    destroySceneNpcsAndUnlinkInline(arg0);
-    arg0->unk1CC = allocateNpcSlot(NULL);
-    if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x200) {
-        arg0->blasterDamageMultiplier = 2.0f;
+    destroySceneNpcsAndUnlinkInline(craft);
+    craft->npcChain = allocateNpcSlot(NULL);
+    if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x200) {
+        craft->blasterDamageMultiplier = 2.0f;
     } else {
-        arg0->blasterDamageMultiplier = 1.0f;
+        craft->blasterDamageMultiplier = 1.0f;
     }
     shield = 0.0f;
     if (D_main_bss_80130B18 & 0x10000) {
         shield = 1.0f;
     }
-    arg0->advancedShieldTimer = shield;
-    arg0->unk188 = 0;
-    arg0->unk18C = 0.0f;
-    arg0->unk17C = 0;
-    setupPlayerViewCamerasByCraft(arg0->unk0B8, arg0->craftType, arg0->frame.v.pos);
-    D_mission_overlay_8010BC6C = 0;
-    D_mission_overlay_8010BC70 = 0;
-    arg0->unk198[2] = 0.0f;
-    arg0->unk198[1] = 0.0f;
-    arg0->unk198[0] = 0.0f;
+    craft->advancedShieldTimer = shield;
+    craft->unk188 = 0;
+    craft->deathSpiralTimer = 0.0f;
+    craft->unk17C = 0;
+    setupPlayerViewCamerasByCraft(craft->playerIndex, craft->craftType, craft->frame.v.pos);
+    gGroundPitchBlend = 0;
+    gGroundRollBlend = 0;
+    craft->pushVelocity[2] = 0.0f;
+    craft->pushVelocity[1] = 0.0f;
+    craft->pushVelocity[0] = 0.0f;
     gMissionFlags &= ~0x100;
-    applyCraftCapabilityFlags(arg0);
-    populateCutsceneSubtitleTextIds();
-    switch (arg0->craftType) {
+    applyCraftCapabilityFlags(craft);
+    initOnceSpeechClips();
+    switch (craft->craftType) {
         case 3:
         case 4:
-            gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] &= ~0x01000000;
+            gGameSettings.unlockAndSettingsFlags[craft->playerIndex] &= ~0x01000000;
             break;
         default:
-            gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] |= 0x01000000;
+            gGameSettings.unlockAndSettingsFlags[craft->playerIndex] |= 0x01000000;
             break;
     }
-    initPlayerCraftTrailBuffers(arg0);
-    D_mission_overlay_801096B9 = 0;
-    arg0->unk1BC = 0;
+    initPlayerRumblePatterns(craft);
+    gAutoLevelPitchActive = 0;
+    craft->groundNormalsValid = 0;
 }
 
 struct UnkSpatialSoundArg {
@@ -1910,38 +1916,38 @@ struct UnkSpatialSoundArg {
 
 struct UnkSlotEvent {
     u8 pad00[0x18];
-    u8 unk18;
+    u8 eventType;
     u8 pad19[7];
 };
 
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138926;
 extern u16 D_main_bss_8013957E;
-s32 tickCinematicObjectStateMachine(struct inner_player_struct *, f32);
+s32 damagePlayerCraft(struct inner_player_struct *, f32);
 
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSpatialSoundArg *arg1) {
-    f32 *src;
+void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSoundArg *hit) {
+    f32 *hitSource;
     f32 scale;
-    Vec3f d;
+    Vec3f away;
     struct UnkSlotEvent event;
-    Vec3f tmp;
+    Vec3f sparkPos;
 
-    src = arg1->src;
+    hitSource = hit->src;
     if (D_main_bss_80138838 != 0) {
         return;
     }
     if (D_main_bss_80138926 != 0) {
         return;
     }
-    if (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x800000) {
+    if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x800000) {
         return;
     }
-    if (((struct UnkPlayerFlags184 *)gPlayers)[arg0->unk0B8].unk184 & 0x78) {
+    if (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 0x78) {
         return;
     }
-    if (src != NULL) {
-        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)arg0->frame.v.pos, (struct Unk3DVecCopy *)arg0->frame.v.vel, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
-        switch (arg0->craftType) {
+    if (hitSource != NULL) {
+        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
+        switch (craft->craftType) {
             case 0:
             case 2:
             case 8:
@@ -1962,125 +1968,125 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
         }
         // unk0B4 is the craft id (enum PlayerCraft, 0-8), so every value is covered. The target has no default:
         // an id above 8 skips the switch and uses whatever is in $f20 (adding one moves the jump-table branch).
-        switch (arg1->type) {
+        switch (hit->type) {
             case 10:
             case 11:
             case 13:
-                vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
-                spawnExplosionSprite(tmp, scale * 0.6f);
+                vec3ExtrapolateFirstOrder(hitSource, 0, sparkPos, -0.1f);
+                spawnExplosionSprite(sparkPos, scale * 0.6f);
                 break;
             case 12:
-                vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
-                spawnRandomParticleWithParent(tmp, 0xFFFF, scale * 0.5f, 0);
+                vec3ExtrapolateFirstOrder(hitSource, 0, sparkPos, -0.1f);
+                spawnRandomParticleWithParent(sparkPos, 0xFFFF, scale * 0.5f, 0);
                 break;
             default:
-                vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
-                spawnCameraConeSparkBurst(tmp, scale * 0.04f, 0.02f);
+                vec3ExtrapolateFirstOrder(hitSource, 0, sparkPos, -0.1f);
+                spawnCameraConeSparkBurst(sparkPos, scale * 0.04f, 0.02f);
                 break;
         }
     }
-    scheduleSceneFormatMessageTimedInline(arg0, 0);
-    tickCinematicObjectStateMachine(arg0, arg1->strength);
-    scale = arg1->strength / 20.0f;
+    startPlayerRumblePatternInline(craft, 0);
+    damagePlayerCraft(craft, hit->strength);
+    scale = hit->strength / 20.0f;
     if (scale > 1.0f) {
         scale = 1.0f;
     }
     if (scale < 0.0f) {
         scale = 0.0f;
     }
-    if (src != NULL) {
-        d[0] = arg0->frame.v.pos[0] - src[0];
-        d[1] = arg0->frame.v.pos[1] - src[1];
-        d[2] = arg0->frame.v.pos[2] - src[2];
-        if ((d[1] > 0.0f && arg0->frame.v.up[1] > 0.0f) || (d[1] < 0.0f && arg0->frame.v.up[1] < 0.0f)) {
-            arg0->unk0CC[32] += arg0->unk0CC[31] * scale;
+    if (hitSource != NULL) {
+        away[0] = craft->frame.v.pos[0] - hitSource[0];
+        away[1] = craft->frame.v.pos[1] - hitSource[1];
+        away[2] = craft->frame.v.pos[2] - hitSource[2];
+        if ((away[1] > 0.0f && craft->frame.v.up[1] > 0.0f) || (away[1] < 0.0f && craft->frame.v.up[1] < 0.0f)) {
+            craft->unk0CC[32] += craft->unk0CC[31] * scale;
         } else {
-            arg0->unk0CC[32] -= arg0->unk0CC[31] * scale;
+            craft->unk0CC[32] -= craft->unk0CC[31] * scale;
         }
-        clampVec3ToUnitIfLongerThan(d);
-        if (vec3Dot(d, arg0->frame.v.fwd) > 0.0f) {
-            arg0->unk0CC[28] += arg0->unk0CC[27] * scale;
+        normalizeVec3IfNonZero(away);
+        if (vec3Dot(away, craft->frame.v.fwd) > 0.0f) {
+            craft->unk0CC[28] += craft->unk0CC[27] * scale;
         } else {
-            arg0->unk0CC[28] -= arg0->unk0CC[27] * scale;
+            craft->unk0CC[28] -= craft->unk0CC[27] * scale;
         }
-        nudgeCockpitSway(arg0, d, scale);
+        nudgeCockpitSway(craft, away, scale);
     }
     func_mission_overlay_800EFD64(0, 0);
-    event.unk18 = 11;
+    event.eventType = 11;
     slotDispatcherIter(D_main_bss_8013957E, 9, &event);
 }
 
-extern u8 D_mission_overlay_8010BBD0[][12];
+extern u8 gRumblePatterns[][12];
 
-void scheduleSceneFormatMessageTimed(struct inner_player_struct *arg0, s32 arg1) {
+void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) {
     if (D_main_bss_80130B50 & 0x60) {
         return;
     }
     if (D_mission_overlay_8010CA20 != 0) {
         return;
     }
-    if (arg1 < arg0->unk1C4 && isRumbleSlotActive(((u8 *)&arg0->unk0B8)[3])) {
+    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
         return;
     }
-    if (arg0->unk1C0 != -1) {
-        stopRumbleEffect(arg0->unk1C0);
+    if (craft->rumbleHandle != -1) {
+        stopRumbleEffect(craft->rumbleHandle);
     }
-    arg0->unk1C0 = startRumbleEffect(((u8 *)&arg0->unk0B8)[3], (UNIDENTIFIED_TYPE *)D_mission_overlay_8010BBD0[arg1]);
-    if (arg0->unk1C0 != -1) {
-        arg0->unk1C4 = arg1;
-    }
-}
-
-void cancelSceneQueueHandle(struct inner_player_struct *arg0) {
-    if (arg0->unk1C0 != -1) {
-        stopRumbleEffect(arg0->unk1C0);
-        arg0->unk1C0 = -1;
+    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+    if (craft->rumbleHandle != -1) {
+        craft->rumblePatternId = patternId;
     }
 }
 
-
-void playSpeechClipOncePerChange(u32 arg0, u16 arg1) {
-    if (arg0 != D_mission_overlay_801096B4 && arg0 != 0x28C) {
-        playSpeechClip(arg0, 0x73, 0.0f, arg1);
-        D_mission_overlay_801096B4 = arg0;
-        D_mission_overlay_801096B0 = 5.0f;
+void stopPlayerRumblePattern(struct inner_player_struct *craft) {
+    if (craft->rumbleHandle != -1) {
+        stopRumbleEffect(craft->rumbleHandle);
+        craft->rumbleHandle = -1;
     }
 }
 
-s32 playSpeechClipOncePerLevel(u32 arg0, u16 arg1) {
+
+void playSpeechClipOncePerChange(u32 clip, u16 playFlags) {
+    if (clip != gLastSpeechClipId && clip != 0x28C) {
+        playSpeechClip(clip, 0x73, 0.0f, playFlags);
+        gLastSpeechClipId = clip;
+        gSpeechCooldownTimer = 5.0f;
+    }
+}
+
+s32 playSpeechClipOncePerLevel(u32 clip, u16 playFlags) {
     s32 i;
 
-    if (arg0 == 0x28C) {
+    if (clip == 0x28C) {
         return 0;
     }
     for (i = 0; i < 0xE; i++) {
-        if (D_mission_overlay_8010B740[i] == arg0) {
-            if (D_mission_overlay_8010B780[i] != 0) {
+        if (gOnceSpeechClipIds[i] == clip) {
+            if (gOnceSpeechClipPlayed[i] != 0) {
                 return 0;
             }
-            D_mission_overlay_8010B780[i] = 1;
+            gOnceSpeechClipPlayed[i] = 1;
             i = 0xE;
             break;
         }
     }
-    if ((gGameSettings.currentLevel != LEVEL_CALAMARI && arg0 == 0x104) || (gGameSettings.currentLevel == LEVEL_CALAMARI && arg0 == 0x28C)) {
-        playSpeechClip(arg0, 0x78, 0.0f, arg1);
+    if ((gGameSettings.currentLevel != LEVEL_CALAMARI && clip == 0x104) || (gGameSettings.currentLevel == LEVEL_CALAMARI && clip == 0x28C)) {
+        playSpeechClip(clip, 0x78, 0.0f, playFlags);
     } else {
-        playSpeechClip(arg0, 0x73, 0.0f, arg1);
+        playSpeechClip(clip, 0x73, 0.0f, playFlags);
     }
-    D_mission_overlay_801096B4 = arg0;
-    D_mission_overlay_801096B0 = 5.0f;
+    gLastSpeechClipId = clip;
+    gSpeechCooldownTimer = 5.0f;
     return 1;
 }
 
-void resetSpeechOncePerLevelFlag(s32 arg0) {
-    s32 var_v1;
+void resetSpeechOncePerLevelFlag(s32 clip) {
+    s32 i;
 
-    if (arg0 != 0x28C) {
-        for (var_v1 = 0; var_v1 < 0xE; var_v1++) {
-            if (D_mission_overlay_8010B740[var_v1] == arg0) {
-                D_mission_overlay_8010B780[var_v1] = 0;
-                var_v1 = 0xE;
+    if (clip != 0x28C) {
+        for (i = 0; i < 0xE; i++) {
+            if (gOnceSpeechClipIds[i] == clip) {
+                gOnceSpeechClipPlayed[i] = 0;
+                i = 0xE;
                 break;
             }
         }
@@ -2093,65 +2099,65 @@ struct UnkVec3Words {
 
 struct UnkPlayerSlotPos {
     u8 pad000[0x19C];
-    struct UnkVec3Words pos;
+    struct UnkVec3Words pushVelocity; /* inner.pushVelocity */
     u8 pad1A8[0xF8];
 };
 
-void setPlayerSlotPositionVec3(u8 arg0, struct UnkVec3Words *arg1) {
+void setPlayerCraftPushVelocity(u8 playerIndex, struct UnkVec3Words *velocity) {
     struct UnkPlayerSlotPos *players = (struct UnkPlayerSlotPos *)gPlayers;
 
-    players[arg0].pos = *arg1;
+    players[playerIndex].pushVelocity = *velocity;
 }
 
-void destroySceneNpcsAndUnlink(struct inner_player_struct *arg0) {
-    u16 temp_a0;
+void destroySceneNpcsAndUnlink(struct inner_player_struct *craft) {
+    u16 npc;
 
-    if (arg0->unk1CC != 0xFFFF) {
-        while ((temp_a0 = getNextNpcIndexInChain(arg0->unk1CC)) != 0xFFFF) {
-            destroyNpcSlotByIndex(temp_a0);
+    if (craft->npcChain != 0xFFFF) {
+        while ((npc = getNextNpcIndexInChain(craft->npcChain)) != 0xFFFF) {
+            destroyNpcSlotByIndex(npc);
         }
-        destroyNpcSlotChain(arg0->unk1CC);
-        arg0->unk1CC = 0xFFFFU;
+        destroyNpcSlotChain(craft->npcChain);
+        craft->npcChain = 0xFFFFU;
     }
-    if (arg0->unk24C != 0) {
-        arg0->unk24C = 0U;
-        factor5RemoveListNode(&arg0->unk208);
+    if (craft->groundSoundActive != 0) {
+        craft->groundSoundActive = 0U;
+        factor5RemoveListNode(&craft->groundSoundNode);
     }
 }
 
-// This function appears to be unused, so the type of `arg0` is immaterial
+// This function appears to be unused, so the type of `craft` is immaterial
 // If I had to guess based on other functions in this file, its probably `struct inner_player_struct`
-void decayWeaponCooldownTimer(void *arg0, f32 arg1) {
-    if (D_mission_overlay_801096B0 > 0.0f) {
-        D_mission_overlay_801096B0 -= arg1;
+void decaySpeechCooldownTimer(void *craft, f32 dt) {
+    if (gSpeechCooldownTimer > 0.0f) {
+        gSpeechCooldownTimer -= dt;
     }
 }
 
-f32 getWeaponChargeLevel(void) {
-    return D_mission_overlay_8010B7A0;
+f32 getFlightLimitMinY(void) {
+    return gFlightLimitMinY;
 }
 
-struct UnkPitchState {
+struct PlayerHealthView {
     u8 pad00[0xB4];
-    u16 unkB4;
+    u16 craftType;
     u8 padB6[0xA];
-    f32 unkC0;
-    f32 unkC4;
+    f32 currentHealth;
+    f32 maxHealth;
 };
 
 extern s32 gMissionDifficulty;
-extern u8 D_mission_overlay_801096B8;
+extern u8 gLowHealthWarningPending;
 
-void advancePitchTowardTarget(struct UnkPitchState *arg0, f32 arg1) {
-    if (!(arg0->unkC0 <= 0.0f) && gMissionDifficulty != 3 && arg0->unkC0 != arg0->unkC4 && D_mission_overlay_801096B8 != 0) {
-        switch (arg0->unkB4) {
+void regeneratePlayerCraftHealth(struct PlayerHealthView *craft, f32 dt) {
+    if (!(craft->currentHealth <= 0.0f) && gMissionDifficulty != 3 && craft->currentHealth != craft->maxHealth && gLowHealthWarningPending != 0) {
+        switch (craft->craftType) {
             case 0:
             case 1:
             case 5:
             case 8:
-                arg0->unkC0 += arg0->unkC4 / 180.0f * arg1;
-                if (arg0->unkC0 > arg0->unkC4) {
-                    arg0->unkC0 = arg0->unkC4;
+                craft->currentHealth += craft->maxHealth / 180.0f * dt;
+                if (craft->currentHealth > craft->maxHealth) {
+                    craft->currentHealth = craft->maxHealth;
                 }
                 break;
         }

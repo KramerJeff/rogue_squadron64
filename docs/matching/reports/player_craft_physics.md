@@ -3,40 +3,40 @@
 Final state: `20 matched in C, 9 still asm, 0 not matching` / `OBJECT MATCH` (default gcc 2.8.1 -O2, no override).
 
 ## Matched this pass (9)
-playSpeechClipOncePerLevel (59), playCutsceneObjectImpactSound (61), findNearestSceneObjectToPoint (86),
-initPlayerCraftTrailBuffers (117), spawnNpcDestructionDebris (142), initPlayerCraftMovementMode (148),
-playRandomCutsceneVoiceLine (230), tryPlaySpatialSoundWithGates (271, jump table now emitted from C),
-computeOrientedTransformFromQuat (239).
+playSpeechClipOncePerLevel (59), startCraftGroundWashSound (61), findNearestSceneObjectToPoint (86),
+initPlayerRumblePatterns (117), startPlayerCraftDeathSpiral (142), initPlayerCraftMovementMode (148),
+playRandomDamageSpeech (230), handlePlayerCraftHit (271, jump table now emitted from C),
+updateCrashedCraft (239).
 
 ## Drafts (#if 0, under the INCLUDE_ASM)
-- integrateCraftVelocityAndCollide, score 1. **Really a match at ROM level.** The only diff is one instruction:
+- applyCraftPushVelocity, score 1. **Really a match at ROM level.** The only diff is one instruction:
   the target `.s` has `lw $v0, 0xB50($v0)` as a literal after `lui %hi(D_main_bss_80130B50)` (spimdisasm did not pair
   the %lo because the lui is in a bc1fl delay slot), while C emits a `%lo` reloc. The final bytes are identical. To fix:
-  edit that line in `asm/nonmatchings/mission_overlay/player_craft_physics/integrateCraftVelocityAndCollide.s` to
+  edit that line in `asm/nonmatchings/mission_overlay/player_craft_physics/applyCraftPushVelocity.s` to
   `%lo(D_main_bss_80130B50)($v0)`, or let check_func accept the difference, then enable the draft.
 - loadPlayerStartPosition, score 3. Target loads `item->margin` (0x8C) twice; C CSEs the second load into mov.s.
   Reading the second one through `((f32 *)&item->rangeMin)[2]` got it from 23 down to 3.
-- computeCraftSelectTurnFromInput, score 4. Scheduling only: target leaves `abs.s` before the `dist > 0` branch, C
+- steerCraftBackInsideFlightBounds, score 4. Scheduling only: target leaves `abs.s` before the `dist > 0` branch, C
   puts it in the bc1f delay slot.
-- updateSplineCraftTransform, score 10. Target stores unk014 and then reloads it for the `> 0.5f` clamp (bc1tl);
+- updateCraftDeathSpiral, score 10. Target stores unk014 and then reloads it for the `> 0.5f` clamp (bc1tl);
   C keeps the value in a register. Routing the store through a pointer temp does force the reload, but then the
   store goes through the pointer register.
-- spawnSceneDebrisAndEffectCluster, score 39. **When enabling, delete the `INCLUDE_RODATA(..., D_mission_overlay_800A55C0)`
+- crashPlayerCraft, score 39. **When enabling, delete the `INCLUDE_RODATA(..., D_mission_overlay_800A55C0)`
   line right above it**: the local `u8 color[4] = {0x9C,0x52,0x10,0xFF}` initializer becomes that data. Remaining diffs:
   the loop `i++` is hoisted into the first rand() delay slot, the fabsf temps get different FPRs, and the
   currentHealth=0 store is scheduled differently.
-- tickCinematicObjectStateMachine, score 172. Logic is complete; it uses a static inline copy of
+- damagePlayerCraft, score 172. Logic is complete; it uses a static inline copy of
   playSpeechClipOncePerLevel. The target crossjumps duplicated inlined tails (case 0 into case 1, case 5 into case 2)
   and so has 2 fewer 5.0f literals in .rodata; my C does not merge them. The hp/shield FPRs are also swapped.
   A macro or statement-expression version was worse (190).
 
 ## Not attempted
-tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are over the 600-instruction limit.
+updateCraftGroundEffectsAndAltitudeLimits (810 insns) and updatePlayerCraftPhysics (1733): both are over the 600-instruction limit.
 
 ## Helpers / locals added in the file
 - Structs: UnkPlayerFlags184 (gPlayers viewed as u16 flags at 0x184), SceneObjectEntry/SceneObjectList
   (gLevelDat as a pointer to {count, items}), RumbleTrailEntry (12-byte D_8010BBD0 entries), UnkVec3f,
-  UnkPlayerMtx (D_main_bss_8013800C, stride 0x2A0), LevelStartItem, UnkPlayerVec2A0 (D_main_bss_8013803C),
+  UnkPlayerMtx (gPlayerCraftMatrices, stride 0x2A0), LevelStartItem, UnkPlayerVec2A0 (gPlayerCraftAngles),
   UnkSceneSlot144/UnkSceneSlotTarget (gSceneViewSlots), UnkSlot3E0 (gCrashCameras),
   UnkSpatialSoundArg, UnkSlotEvent.
 - Macros for inner_player_struct fields that the header only has as u32 arrays: INNER_VEL (0x198),
@@ -45,7 +45,7 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
   with constant args in 5 functions), destroySceneNpcsAndUnlinkInline, updateCraftScaledMatrix (shared tail of
   computeOriented/updateSpline), playSpeechClipOncePerLevelInline.
 - Added `#include "hmp.h"` and `#include "main/math_vec_trig.h"`, plus local prototypes. The local
-  tickCinematicObjectStateMachine prototype returns s32.
+  damagePlayerCraft prototype returns s32.
 
 ## Header notes
 - include/dat.h `struct D_main_bss_801375D8_type` does not match how this file uses gLevelDat: here it is a
@@ -65,61 +65,61 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
 
 ## Depth pass
 
-Assigned: loadPlayerStartPosition, computeCraftSelectTurnFromInput, updateSplineCraftTransform,
-spawnSceneDebrisAndEffectCluster, tickCinematicObjectStateMachine. File ends at `OBJECT MATCH`.
+Assigned: loadPlayerStartPosition, steerCraftBackInsideFlightBounds, updateCraftDeathSpiral,
+crashPlayerCraft, damagePlayerCraft. File ends at `OBJECT MATCH`.
 
 ### Matched
 - **loadPlayerStartPosition** (230). The first `item->margin` read is `*(volatile f32 *)&item->margin`, the second
   a plain `item->margin` into the `margin` local. A volatile load is never recorded by CSE, so the second load
   survives, and the scheduler still hoists both loads above the stores. (Reading the second through
   `((f32 *)&item->rangeMin)[2]`, or the first through that cast, changed nothing: CSE does not look at MEM_IN_STRUCT.)
-- **updateSplineCraftTransform** (359). The ternary `unk014 += arg1 * (unk014 < 0 ? 0.5f : 0.25f)` is really
+- **updateCraftDeathSpiral** (359). The ternary `unk014 += arg1 * (unk014 < 0 ? 0.5f : 0.25f)` is really
   `if (unk014 < 0) unk014 += arg1 * 0.5f; else unk014 += arg1 * 0.25f;`. The store then sits in each arm, CSE is
   flushed at the join label, and the clamp reloads unk014. jump2 crossjumps the two identical
   `mul.s/add.s/swc1` tails back into one, which is why the target looks like a ternary. A volatile read does NOT
   work here: CSE forwards the stored value into a following volatile load of the same address.
 
 ### Still drafts
-- **tickCinematicObjectStateMachine**, score 172 -> 2. Two source changes made jump2 crossjump the duplicated
+- **damagePlayerCraft**, score 172 -> 2. Two source changes made jump2 crossjump the duplicated
   inlined tails exactly as in the target (text and .rodata sizes now right):
-  - case 0/8 ends `goto clear;` and case 1 ends `clear: D_mission_overlay_801096B8 = 0; return 0;`;
-  - cases 2 and 5 do `if (inline(...)) goto end;` with `end: return 0;` after the `playRandomCutsceneVoiceLine`
+  - case 0/8 ends `goto clear;` and case 1 ends `clear: gLowHealthWarningPending = 0; return 0;`;
+  - cases 2 and 5 do `if (inline(...)) goto end;` with `end: return 0;` after the `playRandomDamageSpeech`
     call. A bare `goto` (no `v0 = 0` insn before the jump) is what lets case 2's tail match case 5's.
   - `newHp = hp - (shielded ? 0.0f : arg1)` as a second variable fixed the hp FPR swap.
   Left: the incoming `mtc1 a1,$f6` is scheduled after `move s1,a0` instead of before `addiu sp`. Tried
   declaration order, statement order, an if/else for the ternary (worse, 35); one 900 s permuter run found nothing
   better than base.
-- **computeCraftSelectTurnFromInput**, score 4, unchanged in C. See the fabsf finding below: with an asm abs.s it
+- **steerCraftBackInsideFlightBounds**, score 4, unchanged in C. See the fabsf finding below: with an asm abs.s it
   matches. Plain-C tries: splitting the fabsf into its own statement (11), `0.0f < dist`, do-while(0) around the
   tilt (15), manual `if (t < 0) t = -t` (13), static inline wrappers (4, 31). One 900 s permuter run: nothing
   better than base.
-- **spawnSceneDebrisAndEffectCluster**, score 39 -> 36 (INCLUDE_RODATA D_800A55C0 must still be deleted when
+- **crashPlayerCraft**, score 39 -> 36 (INCLUDE_RODATA D_800A55C0 must still be deleted when
   enabling). Writing the health store as `*(f32 *)((u8 *)arg0 + 0xC0) = 0.0f` (a non-struct MEM, so it now
   conflicts with the D_main_bss_80130B50 load in the inline and stays above it) fixed that diff. Everything left
   is fabsf scheduling: loop `i++` going into the rand() delay slot and abs.s sinking below the next literal
   load. Loop shape (do-while, i++ moved), args inlined into the call, split statements: no change.
 
 ### Finding for the orchestrator: fabsf was probably an inline-asm abs.s
-The remaining diffs in computeCraftSelectTurnFromInput and spawnSceneDebrisAndEffectCluster are all explained if
+The remaining diffs in steerCraftBackInsideFlightBounds and crashPlayerCraft are all explained if
 the original's fabsf was a volatile inline-asm `abs.s`, exactly like the sqrtfAsm case. A volatile asm is a
 scheduling barrier and reorg's stop_search_p refuses to move across it. As an experiment only (reverted, not in
 the file):
 `static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }`
-- computeCraftSelectTurnFromInput: MATCH (non-volatile asm: score 6).
-- spawnSceneDebrisAndEffectCluster: 36 -> 17. Loop scheduling now right; what is left is FPR allocation around the
+- steerCraftBackInsideFlightBounds: MATCH (non-volatile asm: score 6).
+- crashPlayerCraft: 36 -> 17. Loop scheduling now right; what is left is FPR allocation around the
   asm (an extra $f26 save).
 Several other drafts carry the same "abs.s scheduled late / i++ into rand delay slot" note: npc_at_st (score 38),
 npc_water_craft (45), npc_train_car (4), npc_actor_helpers (2), main/explosion_effects (5), menu_overlay/hangar_scene (67). If the orchestrator approves a
 second allowed helper (`fabsfAsm`, same shape as sqrtfAsm), those are worth retrying with it.
 
-Approved by the repo owner on 2026-11-28. `fabsfAsm` is now defined in this file: computeCraftSelectTurnFromInput
-MATCHES with it, and the spawnSceneDebrisAndEffectCluster draft uses it (score 17, confirmed with check_func.py).
+Approved by the repo owner on 2026-11-28. `fabsfAsm` is now defined in this file: steerCraftBackInsideFlightBounds
+MATCHES with it, and the crashPlayerCraft draft uses it (score 17, confirmed with check_func.py).
 
 ## Port from build-check
 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 
-- spawnSceneDebrisAndEffectCluster (411): MATCH. It was our score 17 draft, not their body. The one change, suggested
+- crashPlayerCraft (411): MATCH. It was our score 17 draft, not their body. The one change, suggested
   by their version: in the first debris loop, pass `fabsfAsm(...)` straight into spawnExplosionSprite instead
   of storing it in `a` first (that removed the extra $f26 save). Draft removed, and the INCLUDE_RODATA
   D_mission_overlay_800A55C0 line deleted (the `color[4]` initializer emits it).
@@ -130,35 +130,35 @@ Declarations of the shared functions called here now agree with their definition
 
 `include/player.h` now types 0x178-0x1BF (`unk180` is a union of `u32 word` / `u16 flags`, plus `unk184`, `unk18C`, `unk198[3]`, `unk1BC`); the `INNER_*` cast macros and `u32 unk178[]` casts are gone. `nudgeCockpitSway` is now defined with the 3 parameters this file passes (the third is unused), declared in `mission_overlay/hangar_display_npc.h`. Object match.
 
-Not changed (C before 9543262): in `tryPlaySpatialSoundWithGates`, `scale` is unset if `unk0B4 > 8`. All craft ids 0-8 are listed, so valid inputs do not reach it. The target's jump-table range check skips the assignment; adding `default:` to the first case scores 1.
+Not changed (C before 9543262): in `handlePlayerCraftHit`, `scale` is unset if `unk0B4 > 8`. All craft ids 0-8 are listed, so valid inputs do not reach it. The target's jump-table range check skips the assignment; adding `default:` to the first case scores 1.
 
 ## Audit fixes, 2026-11-29
 
-- **B9** `computeCraftSelectTurnFromInput`: `pos = &arg0->posX; pos[2]` indexed past the `posX` field. The target
+- **B9** `steerCraftBackInsideFlightBounds`: `pos = &arg0->posX; pos[2]` indexed past the `posX` field. The target
   keeps `arg0 + 4` in `$s2` and reads it at +0/+4/+8 (writing `arg0->posX/posY/posZ` directly reads `4/8/12($s1)`
   and loses the match, score 30), so the original declared the position as an array. Added a local view
   `struct PlayerPosView { struct object_entry *object; Vec3f pos; }` and take `pos` from it: still matches. The real
   fix is in the shared `include/player.h` (`f32 posX, posY, posZ` -> `Vec3f pos`; SN gcc 2.8.1 has no anonymous
   unions, so all ~128 `posX/Y/Z` uses in 10 files would change); not done here.
-- **C5** `resetSpeechOncePerLevelFlag`: `D_mission_overlay_8010B780[var_v1] = var_v1 = 0;` was unsequenced. The
+- **C5** `resetSpeechOncePerLevelFlag`: `gOnceSpeechClipPlayed[var_v1] = var_v1 = 0;` was unsequenced. The
   target writes the element at the found index (`addu v0,v1,a1; sb zero,0(v0)`). Now
-  `D_mission_overlay_8010B780[var_v1] = 0; var_v1 = 0xE; break;` (the same shape as `playSpeechClipOncePerLevel`),
+  `gOnceSpeechClipPlayed[var_v1] = 0; var_v1 = 0xE; break;` (the same shape as `playSpeechClipOncePerLevel`),
   which matches. A plain `= 0; break;` or `return` lets gcc strength-reduce the loop (score 12).
-- **U5** `tryPlaySpatialSoundWithGates`: not a bug. `unk0B4` is the craft id: every craft init writes a constant
+- **U5** `handlePlayerCraftHit`: not a bug. `unk0B4` is the craft id: every craft init writes a constant
   (`playerXwingInit` ... `playerNabooStarfighterInit`, `playerAtStInit` = 0), all in 0-8, and the switch covers
   0-8. The target has no default (an out-of-range id would use the stale `$f20`); adding `default:` moves the
   jump-table branch target (score 1). Left as is with a comment.
 
-## Depth pass (giants wave): tickCutsceneObject, tickCinematicObjectStateMachine
+## Depth pass (giants wave): updateCraftGroundEffectsAndAltitudeLimits, damagePlayerCraft
 
-### tickCinematicObjectStateMachine (514): MATCH
+### damagePlayerCraft (514): MATCH
 The score-2 draft (incoming `mtc1 a1,$f6` scheduled after `move s1,a0`) matched once the shield test became a
 `static inline u8 isShieldActiveInline(arg0)` (the build-check fork's `tcInv`) used as
 `newHp = arg0->currentHealth - (isShieldActiveInline(arg0) ? 0.0f : arg1);`. With the test as an inline the incoming
 `mtc1 a1` lands before `addiu sp` as in the target. The rest of the earlier draft (gotos for the crossjumped tails,
 `playSpeechClipOncePerLevelInline`) is unchanged.
 
-### tickCutsceneObject (810, no earlier draft, fork has INCLUDE_ASM): new draft, score 4
+### updateCraftGroundEffectsAndAltitudeLimits (810, no earlier draft, fork has INCLUDE_ASM): new draft, score 4
 Signature from the caller in updatePlayerCraftPhysics: `(player, f32 dt, f32 *a2, f32 *a3, f32 *a4, u8 *a5, u8 *a6)`.
 What decided the structure (first compile 224 -> 4):
 - The first switch needs `case 0: case 1: break;` (jump table starts at 0, not 2).
@@ -173,7 +173,7 @@ What decided the structure (first compile 224 -> 4):
 - `57.295776f` (0x42652EE0), not `57.29578f` (0x42652EE1, used elsewhere in the file).
 - spawnGatedDistanceEffectPair is called with a `lhu` first argument: local prototype with `u16` (defined `s16` in
   main/explosion_effects.c; no header declares it). gPrimaryViewCamera is a local extern (pointer to a slot whose u16 at +4 is
-  compared to 3). D_mission_overlay_8010BC6C/8010BC70 are f32 (the old local `extern s32` in front of
+  compared to 3). gGroundPitchBlend/8010BC70 are f32 (the old local `extern s32` in front of
   initPlayerCraftMovementMode was removed; that function still matches with the float stores).
 Left: the 0.4f default (`a`, $f20) is scheduled before the `posX`/`posZ` argument loads of sampleTerrainHeightAtWorldXz
 instead of after them (0.7f is already after). sched1 picks it by "potential hazard"; tried: a/b order (5),
@@ -183,7 +183,7 @@ One 900 s permuter run (2 threads) found nothing better than base. The draft sit
 structs, externs and prototypes stay outside the `#if 0` (initPlayerCraftMovementMode now uses the f32 externs).
 When enabling it no INCLUDE_RODATA line has to go: the function's rodata is inside its `.s`.
 
-Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics, fake_func), OBJECT MATCH.
+Final state: 26 matched in C, 3 still asm (updateCraftGroundEffectsAndAltitudeLimits draft, updatePlayerCraftPhysics, fake_func), OBJECT MATCH.
 Nothing needed outside this file.
 
 ## Depth pass (giants wave): updatePlayerCraftPhysics
@@ -191,7 +191,7 @@ Nothing needed outside this file.
 ### updatePlayerCraftPhysics (1733): new draft, score 1 = instructions identical, blocked on one relocation
 No fork lead (INCLUDE_ASM there too). First full draft 614 (13 insns short), then 437 -> 225 -> 96 -> 64 -> 1.
 The only remaining diff is the `lw $v0, 0xB50($v0)` at rom 0xB37F0: its `lui` (0xB37EC) sits in a `bc1fl` delay
-slot, so spimdisasm left the `%lo` unpaired (the same problem integrateCraftVelocityAndCollide had). With the draft
+slot, so spimdisasm left the `%lo` unpaired (the same problem applyCraftPushVelocity had). With the draft
 enabled, `check_func.py` shows nothing else, no PROBLEM lines, and every other function still matches. To finish:
 add to `reloc_addrs.txt`
 
@@ -203,18 +203,18 @@ line has to go, the rodata and the 9-entry jump table are inside the `.s`).
 
 Structure (the function is the player craft's per-frame flight model): shield timer decay; stick x/y with dead zones
 (the y branch subtracts `unk0CC[23]`, the x dead zone, an original bug kept as is); squared response unless craft 3/4;
-`decayWeaponCooldownTimer` and `advancePitchTowardTarget` inlined (a `static inline` copy of the latter, which works on
+`decaySpeechCooldownTimer` and `regeneratePlayerCraftHealth` inlined (a `static inline` copy of the latter, which works on
 currentHealth/maxHealth); dispatch on the 0x08/0x10/0x20/0x40 player flags; roll/yaw/pitch rate accumulation; the bank
 angle (`-asin(side . up) * 180 / pi`, computed twice); auto-level and D_mission_overlay_801096B9 logic;
-`computeCraftSelectTurnFromInput`, `tickCutsceneObject`, `integrateCraftVelocityAndCollide`,
-`stepObjectOrientationTowardTarget` and its crash/scrape handling (inlined isShieldActiveInline and
+`steerCraftBackInsideFlightBounds`, `updateCraftGroundEffectsAndAltitudeLimits`, `applyCraftPushVelocity`,
+`deflectCraftFromCollisions` and its crash/scrape handling (inlined isShieldActiveInline and
 scheduleSceneFormatMessageTimedInline 7/4/5/6); bank auto-centering; `floatModulo` wraps; pitch limit; the 9-entry jump
 table (craft 3/4 rebuild the matrix from yaw/pitch, the others multiply by an euler delta); velocity, then the shared
 `updateCraftScaledMatrix` inline.
 
 Helpers added outside the `#if 0` (unused while it is off): `struct CraftFrame` (posX..unk030 as pos/fwd/up/vel,
 `arg0 + 4` is held in s6 from the prologue), local externs for gMissionDifficulty/80138838/80130B88 and prototypes for
-checkDatTriggerZoneCrossings and tickCutsceneObject, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
+checkDatTriggerZoneCrossings and updateCraftGroundEffectsAndAltitudeLimits, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
 `playCraftSound3DInline`.
 
 What decided it, in order of points:
@@ -249,16 +249,16 @@ What decided it, in order of points:
 - Not tried / not needed: permuter. Tried and dropped: one bank inline with pointer parameters (352), an inline for
   the hit/no-hit block (no change), `do {} while (0)` around the case-2 head (112, it ends the CSE region and loses s5).
 
-tickCutsceneObject left as it was (score 4); nothing here suggests a fix for its remaining 0.4f scheduling.
+updateCraftGroundEffectsAndAltitudeLimits left as it was (score 4); nothing here suggests a fix for its remaining 0.4f scheduling.
 
-Final state: 26 matched in C, 3 still asm (tickCutsceneObject draft, updatePlayerCraftPhysics score-1 draft,
+Final state: 26 matched in C, 3 still asm (updateCraftGroundEffectsAndAltitudeLimits draft, updatePlayerCraftPhysics score-1 draft,
 fake_func), OBJECT MATCH.
 
 **Orchestrator (2026-11-30):** the two `D_main_bss_80130B50` lines went into `reloc_addrs.txt`; after the re-split the draft matched unchanged and `updatePlayerCraftPhysics` (1733) MATCHES.
 
-## Depth pass (giants wave 14): tickCutsceneObject
+## Depth pass (giants wave 14): updateCraftGroundEffectsAndAltitudeLimits
 
-### tickCutsceneObject (810): MATCH
+### updateCraftGroundEffectsAndAltitudeLimits (810): MATCH
 The score-4 draft matched with one change: `a = 0.4f; b = 0.7f;` go **after** the
 `h = sampleTerrainHeightAtWorldXz(...) - arg0->posY;` call, not before it. Found from the `.sched` dump (cpp, then
 `cc1n64 -dsLtjflgcSR`), not by trial:
@@ -277,8 +277,8 @@ Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing nee
 
 ## Phase 4 trick cleanup, 2026-12-06
 
-- `populateCutsceneSubtitleTextIds`: the `do {why = var_v1;} while(0); // Permuter magic` is **gone**. The loop is
-  a plain `for (i = 0; i < 14; i++) D_mission_overlay_8010B780[i] = 0;`: gcc 2.8.1's loop reversal turns it into
+- `initOnceSpeechClips`: the `do {why = var_v1;} while(0); // Permuter magic` is **gone**. The loop is
+  a plain `for (i = 0; i < 14; i++) gOnceSpeechClipPlayed[i] = 0;`: gcc 2.8.1's loop reversal turns it into
   the target's count-down `bgez` loop with a decrementing address giv. The count-down source forms all score 4.
 - `loadPlayerStartPosition`: the `*(volatile f32 *)&item->margin` read is **gone**. Reading `item->margin` at each
   of its four uses (no `margin` local) gives the two loads of the target.
@@ -289,5 +289,5 @@ Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing nee
 `include/player.h` now declares 0x004-0x033 of `struct inner_player_struct` as `union PlayerFrame frame` (rows
 `v.pos`, `v.fwd`, `v.up`, `v.vel`; `m` as a `Mat4x3`; `f` as 12 floats), replacing `posX/posY/posZ` and
 `unk010`-`unk030` (ISSUES B9). The local `PlayerPosView` and `CraftFrame` views are gone:
-`computeCraftSelectTurnFromInput` reads `arg0->frame.v.pos` and the cutscene update uses `&arg0->frame.v`. The frame
+`steerCraftBackInsideFlightBounds` reads `arg0->frame.v.pos` and the cutscene update uses `&arg0->frame.v`. The frame
 functions take `arg0->frame.m`. Same code; the file is still `OBJECT MATCH`.

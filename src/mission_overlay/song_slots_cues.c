@@ -908,7 +908,7 @@ void stageSongFromRequestDescriptor(struct SongRequest *req) {
 extern u8 D_mission_overlay_8010C461;
 extern u8 D_mission_overlay_8010C460;
 extern u8 D_mission_overlay_8010C462;
-extern f32 D_mission_overlay_80109FE0;
+extern f32 gRadarNearbyNpcRadius;
 extern struct SongDesc D_mission_overlay_8010C110;
 extern u8 D_mission_overlay_8010C260;
 extern u8 D_mission_overlay_8010C264;
@@ -935,7 +935,7 @@ void resetMusicSubsystemState(u8 arg0) {
     D_mission_overlay_8010C461 = 0;
     D_mission_overlay_8010C460 = 0;
     D_mission_overlay_8010C462 = 0;
-    D_mission_overlay_80109FE0 = 0.7225f;
+    gRadarNearbyNpcRadius = 0.7225f;
     if (arg0) {
         D_mission_overlay_8010C110.unk0 = -1;
         D_mission_overlay_8010C0E0.unk0 = -1;

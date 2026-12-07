@@ -264,7 +264,7 @@ signatures of all non-static functions.
 | src/main/effect_objects.c:2433 | finishLevelDatCamera | `if ((s32)item2 > 0)` identical arms | **replaced** by `if (item2 != NULL)` (identical arms + depth-1 do/while kept, TODO(revisit)) | Without the do/while, or plain statements: 12 (item2/index swap v1/a0). Also 12: a `type` local, flags load moved, `item` reused for both lookups. Real NULL check: 21. |
 | src/main/controller_si_polling.c:196 | serviceRumblePakMotors | empty `do { } while (0);` after osMotorStop | **replaced by a statement macro** `STOP_RUMBLE_MOTOR(pfs)` = `do { osMotorStop(pfs); } while (0)` | Honest caveat: the macro's loop notes are still what match (without any do/while loop.c hoists 4 and &gSIEventMesgQueue, two more s-regs). It is now the standard macro-wrapper shape, not an empty loop; the comment says so. Owner may still class it as a barrier. |
 | src/mission_overlay/npc_actor_helpers.c:582 | resolveNpcAttachmentPos | empty `do {} while (0);` | **replaced** | `fabsfAsm(angle)` (approved helper, already in the file) in place of `fabsf(angle)`: the 0.1f literal then loads after abs.s. |
-| src/mission_overlay/player_craft_physics.c:281 | populateCutsceneSubtitleTextIds | `do {why = var_v1;} while(0); // Permuter magic` | **replaced** | `for (i = 0; i < 14; i++) D[i] = 0;` matches: gcc 2.8.1 loop reversal gives the count-down bgez loop. Count-down sources (for/while/do, pointer, inline, copies) all score 4. Unused `why`/`temp` removed. |
+| src/mission_overlay/player_craft_physics.c:281 | initOnceSpeechClips | `do {why = var_v1;} while(0); // Permuter magic` | **replaced** | `for (i = 0; i < 14; i++) D[i] = 0;` matches: gcc 2.8.1 loop reversal gives the count-down bgez loop. Count-down sources (for/while/do, pointer, inline, copies) all score 4. Unused `why`/`temp` removed. |
 | src/mission_overlay/player_craft_physics.c:803 | loadPlayerStartPosition | `*(volatile f32 *)&item->margin` | **replaced** | `item->margin` read at all four uses, no `margin` local. Other orders of a local scored 2-23. |
 | src/mission_overlay/npc_at_st.c:1235,1243 | updatePlayerAtStBehavior | `volatile f32 *row` + volatile sx read | **replaced** | Plain `stick = D[pad][1]; sx = D[pad][0];` matches in either order; the existing owner-approved dead `if (sx < 0.0f) k = sx;` keeps the dead sx load. Its comment updated. |
 | src/mission_overlay/hud_and_pause_menu.c:84,129,130 | updateHudHealthIndicator | local named `permuter` (and `magic`) | **replaced** | Renamed `flashPhase` / `flashPulse`. |
@@ -297,7 +297,7 @@ signatures of all non-static functions.
   wrong for its own example. Replace its first sentence with: "Target loads a field twice where yours reuses the
   first load: read the field at each use instead of caching it in a local; a store to a global in between makes gcc
   reload it (loadPlayerStartPosition, mission_overlay/player_craft_physics: no volatile needed)." Keep the
-  updateSplineCraftTransform half.
+  updateCraftDeathSpiral half.
 - No header, reloc, symbol or Makefile change needed.
 
 ### Final check_func.py lines
@@ -314,7 +314,7 @@ signatures of all non-static functions.
 ### Reusable lessons
 
 1. A count-down `bgez` loop with a decrementing address giv can be gcc 2.8.1 loop reversal of a plain count-up
-   `for (i = 0; i < N; i++) a[i] = 0;`. Try the count-up form before any barrier (populateCutsceneSubtitleTextIds).
+   `for (i = 0; i < N; i++) a[i] = 0;`. Try the count-up form before any barrier (initOnceSpeechClips).
 2. Target loads a field twice: read it at every use instead of through a local (loadPlayerStartPosition); volatile
    was never needed.
 3. Identical-arm ifs: the test is deleted with the cross-jumped branch, so any side-effect-free test of the same

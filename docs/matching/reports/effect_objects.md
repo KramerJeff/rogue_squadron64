@@ -165,7 +165,7 @@ Three of the five assigned functions match, one is down to a relocation name, on
   - `obj->unk0C` is read at every use, never cached: the target reloads it after each float store to `obj`.
   - New local declarations: `craftCockpitLookLimits` moved above it (with a comment on the a/b/c limits),
     `D_main_bss_80138838`, a second `extern u8 D_main_bss_80137CF4`, and local prototypes `u8
-    getHudSecondaryWeponCount(void)`, `u8 isHudSecondaryWeaponActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
+    getHudSecondaryWeaponCount(void)`, `u8 isBombSightActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
     agree with `include/mission_overlay/hud_targeting.h` and `hangar_display_npc.h`).
 
 ### Drafts
@@ -182,8 +182,8 @@ Three of the five assigned functions match, one is down to a relocation name, on
   - The matrix, the player and `unk250[12]` are all taken from `gPlayers`: `(u8 *)&gPlayers[idx] + 0x254`,
     `&gPlayers[idx]` and `(u8 *)&gPlayers[idx] + 0x284`. Only then does CSE derive the player from the matrix
     constant and `unk250[12]` from the player (`addiu v0,v0,-0x254` / `addiu v0,v0,0x284`), as the target does.
-    With `D_main_bss_8013800C` as the base, `unk250[12]` is derived from the matrix symbol itself (score 3).
-  - **Remaining:** the target names the first `%hi/%lo` pair `D_main_bss_8013800C`; mine is `gPlayers+0x254`.
+    With `gPlayerCraftMatrices` as the base, `unk250[12]` is derived from the matrix symbol itself (score 3).
+  - **Remaining:** the target names the first `%hi/%lo` pair `gPlayerCraftMatrices`; mine is `gPlayers+0x254`.
     Fix in `reloc_addrs.txt`, then re-split and snapshot:
     `rom:0x51CF4 reloc:MIPS_HI16 symbol:gPlayers addend:+0x254` and
     `rom:0x51CF8 reloc:MIPS_LO16 symbol:gPlayers addend:+0x254`. After that, switching the draft on should match

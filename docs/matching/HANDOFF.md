@@ -288,7 +288,7 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
 
 The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,
-`normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
+`normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isBombSightActive`,
 `dispatchAudioCommand`, `initActorTargeting`, `buildMat34FromFrame`, `createTypewriterText`,
 `extractTextBeforeFmtChar`) are fixed in the headers.
 

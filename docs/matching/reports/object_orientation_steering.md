@@ -2,7 +2,7 @@
 
 ## Depth pass
 
-`stepObjectOrientationTowardTarget` (956 instructions, the file's only function): **MATCHED**, file `OBJECT MATCH`.
+`deflectCraftFromCollisions` (956 instructions, the file's only function): **MATCHED**, file `OBJECT MATCH`.
 No fork lead (the fork has it as `INCLUDE_ASM`); written from the `.s` and the m2c draft.
 
 Compiler: the default gcc 2.8.1 -O2. `--try-compilers` on the score-16 draft: every gcc281 setting scored 16
@@ -10,15 +10,15 @@ Compiler: the default gcc 2.8.1 -O2. `--try-compilers` on the score-16 draft: ev
 
 What the function does: it moves the craft by `velocity * dt` in up to five steps. Each step copies the craft's
 0x30-byte frame (`posX` to `unk030`) into `probes[0]` and fills `probes[1..5]` from the mesh's `zt`/`zb`/`zl`/`zr`/`zf`
-hardpoints (`computeAttachPointTransform`; the name table `D_mission_overlay_8010B4F0` is in this file's `.data`, still
+hardpoints (`computeAttachPointTransform`; the name table `craftCollisionProbePointNames` is in this file's `.data`, still
 assembly, and points at the five string `INCLUDE_RODATA` lines, which therefore stay). It probes each point against
-the NPCs of the slot chains in `D_mission_overlay_8010B4EC` and then the terrain, keeps the nearest hit (by
+the NPCs of the slot chains in `craftCollisionNpcCategories` and then the terrain, keeps the nearest hit (by
 `SegmentSphereHit.t`) and turns away from it by `idx` (yaw for 3/4, pitch for 1/2, a slide/snap test on the surface
 normal for 0/5). Afterwards it clamps to the terrain height and sends a damage message (5) to the NPC it hit.
 
 Local types (in the `.c`): `ProbeFrame` (0x30), `ProbeHit` (0x2C: type, idx, npc, `SegmentSphereHit`), the 0xB query
 message, the type-6 owner message and the type-5 damage message (same shape as `SprayHitMsg` in `npc_cues_emitters`). Local
-externs: `gPrimaryViewCamera` (only `unk4` used), `D_main_bss_8013800C` (0x2A0 stride), and prototypes for
+externs: `gPrimaryViewCamera` (only `unk4` used), `gPlayerCraftMatrices` (0x2A0 stride), and prototypes for
 `raycastTerrain` / `sampleTerrainHeightAtWorldXz` (as in `effect_objects`).
 
 What moved the score (first compile 425):

@@ -1,3 +1,6 @@
+// Resets the player structs at mission start: identity craft matrix (gPlayers[i].inner.craftMatrix, aliased by
+// gPlayerCraftMatrices), cleared flags, player 0 marked present, and a set of mission-state bytes cleared.
+// Entry point: initPlayerStructs.
 #include "common.h"
 
 #include "main/player_struct_init.h"
@@ -17,11 +20,11 @@ void initPlayerStructs(void) {
 
     for (i = 0; i < 1; i++) {
         setMat34Identity((void *)((u8 *)&gPlayers[i] + 0x254));
-        gPlayers[i].unk000 = 0;
+        gPlayers[i].isPresent = 0;
         gPlayers[i].inner.unk294 = 0;
         gPlayers[i].inner.unk298 = 0;
     }
-    gPlayers[0].unk000 = 1;
+    gPlayers[0].isPresent = 1;
     D_main_bss_80137CF4 = 0;
     D_main_bss_80138890 = 0;
     D_main_bss_80138925 = 0;

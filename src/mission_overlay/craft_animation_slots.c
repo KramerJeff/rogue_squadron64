@@ -355,7 +355,7 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
         if (trailsAllowed) {
             switch (*(u16 *)(s->craft + 0xB4)) {
             case 0:
-                speedEffectsWanted = !isWeaponSlotReady(0);
+                speedEffectsWanted = !areXwingSFoilsOpen(0);
                 break;
             case 2:
                 speedEffectsWanted = 4.5f < *(f32 *)(s->craft + 0xE8);

@@ -1095,14 +1095,14 @@ void playerAtStInit(s32 player, s16 flags) {
     p->unk0CC[34] = 40.0f;
     p->unk0CC[23] = 0.2f;
     p->unk0CC[24] = 0.15f;
-    p->unk160[0] = 0.0f;
+    p->blasterTimers[0] = 0.0f;
     p->unk170[0] = 0.0f;
-    p->unk160[1] = 0.0f;
-    p->unk160[2] = 0.0f;
+    p->blasterTimers[1] = 0.0f;
+    p->blasterTimers[2] = 0.0f;
     p->unk170[1] = 0.0f;
     p->unk194 = 4;
     gGameSettings.unlockAndSettingsFlags[0] &= 0xFEFFFFFF;
-    p->unk178 = refreshPlayerSecondaryWeaponHud(0);
+    p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
 }
 
 typedef struct {
@@ -1446,11 +1446,11 @@ extern u8 gXWingCameraDefs[];
 extern u8 gAtStCameraDefs[];
 void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
-void resetTransientPlayerStateFlags(void);
+void resetTargetingHudStates(void);
 void teardownHudInstancesAndUnbindNpcs(void);
 void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
 
-static inline void setAtStCameraFollow(f32 dt) { setCameraFollowDistances(0, 0.046875f, 0.046875f, (f32 *)D_main_bss_8013800C, 1.0f, dt); }
+static inline void setAtStCameraFollow(f32 dt) { setCameraFollowDistances(0, 0.046875f, 0.046875f, (f32 *)gPlayerCraftMatrices, 1.0f, dt); }
 
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->ctx;
@@ -1478,8 +1478,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ps->npcSlot = self->slot;
         self->mesh = (u32)ps->object;
         self->frame = ps->frame.f;
-        gPlayers[0].unk002 = self->slot;
-        ps->unk0B8 = 0;
+        gPlayers[0].npcSlot = self->slot;
+        ps->playerIndex = 0;
         loadPlayerStartPosition(ps, NULL);
         playerAtStInit((s32)pl, 1);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
@@ -1490,7 +1490,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         path->unk10 = 0;
         path->unk04 = -0.08f;
         path->unk18 = 0.5f;
-        ps->unk0BC = path;
+        ps->craftShadow = path;
         pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (s32 *)&pl->headPart);
         pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (s32 *)&pl->chinPart);
         pl->headYaw = 0.0f;
@@ -1530,7 +1530,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
     case 12:
         loadPlayerStartPosition(ps, ps->frame.v.pos);
         playerAtStInit((s32)pl, 0x40);
-        resetTransientPlayerStateFlags();
+        resetTargetingHudStates();
         break;
     case 2:
         zmemcpy((u8 *)gXWingCameraDefs, (u8 *)pl->savedCameraDefs, 0x168);
@@ -1539,7 +1539,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         if (pl->savedSettingsBit80 != 0) {
             gGameSettings.unlockAndSettingsFlags[0] |= 0x80;
         }
-        rs_free(ps->unk0BC);
+        rs_free(ps->craftShadow);
         releaseMeshInstance((void *)ps->object);
         teardownHudInstancesAndUnbindNpcs();
         break;
@@ -1650,16 +1650,16 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         }
         pos = ps->frame.m;
         buildMat34FromFrame(ps->object->meshdef0[0].mtx, pos, 0.2f);
-        buildMat34FromFrame((f32 (*)[3])D_main_bss_8013800C, pos, 1.0f);
+        buildMat34FromFrame((f32 (*)[3])gPlayerCraftMatrices, pos, 1.0f);
         releaseMeshInstanceId(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
-            if (gSceneViewSlots[ps->unk0B8].camera->viewMode != 3) {
+            if (gSceneViewSlots[ps->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
                 if (pl->headDebrisSlot != 0xFFFF) {
                     slotDispatcherIter(pl->headDebrisSlot, 0xE, arg);
                 }
                 if (!(ps->unk180.flags & 0x80)) {
-                    updateCraftShadow(args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->unk0BC);
+                    updateCraftShadow(args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, args, ps->frame.f);

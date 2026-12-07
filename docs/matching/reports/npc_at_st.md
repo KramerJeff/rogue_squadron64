@@ -101,7 +101,7 @@ File ends at `OBJECT MATCH` (7 matched in C). All four drafts compile when enabl
   function scope), reordered/split products, constant locals before the switch (CSE folds them), inline helpers of
   several shapes, and one permuter run (900 s, no candidate).
 - **playerAtStUpdate (597), new draft, score 9**. Everything matches except case 3's
-  `setCameraFollowDistances(0, 0x3D400000, 0x3D400000, D_main_bss_8013800C, 1.0f, *dt)`: the target loads *dt
+  `setCameraFollowDistances(0, 0x3D400000, 0x3D400000, gPlayerCraftMatrices, 1.0f, *dt)`: the target loads *dt
   first and stores it (0x14) before the 1.0f (0x10, delay slot) - the same arg-order shape as
   updatePlayerAtStCameraFollow, so they probably share a cause. What mattered to get here:
   - `at` (case 5's first vec3) at function scope, the case-5 tmpl/pos and case-4 matrices block-scoped (stack layout).
@@ -187,7 +187,7 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
   comes out of an *inlined* call (in a normal call gcc precomputes the SF constant into a pseudo, which regclass
   puts in an FPR -> pool load + mfc1; in an inline expansion the constant is substituted directly into a1). So case 3
   is now `bootScaleInl(dt)` with `static inline void bootScaleInl(f32 *dt) { setCameraFollowDistances(0, 0.046875f,
-  0.046875f, D_main_bss_8013800C, 1.0f, *dt); }`. Left: the `*dt` load is late (`$f0` instead of `$f2`), and the two
+  0.046875f, gPlayerCraftMatrices, 1.0f, *dt); }`. Left: the `*dt` load is late (`$f0` instead of `$f2`), and the two
   stack stores come out 0x10 then 0x14 where the target has 0x14 before 0x10 with `move a2,a1` between them. A
   by-value `bootScaleInl(f32 dt)` gets the `$f2` load but a worse order (16). One permuter run (900 s) found
   nothing better. updatePlayerAtStCameraFollow is very likely the out-of-line copy of this same helper (it sits last in
@@ -233,7 +233,7 @@ Assigned: updatePlayerAtStBehavior, npcAtStHandleDestruction, updatePlayerAtStCa
 - **playerAtStUpdate, score 11 -> 4.** The gPlayers+4 reloc lines are in now, so only case 3 is left: `*dt` should
   be loaded first into `$f2` and stored to 0x14 before the 1.0f store to 0x10 (in the delay slot). Unscheduled
   output has the `*dt` load first; sched1 sinks it to just above its store (register-pressure rule), after the 1.0f
-  store, so both share `$f0`. Tried: helpers by value (`f32 dt`), with the player index (`&D_main_bss_8013800C[p]`),
+  store, so both share `$f0`. Tried: helpers by value (`f32 dt`), with the player index (`&gPlayerCraftMatrices[p]`),
   with the constants, the buffer or 1.0f as parameters, all six arguments as parameters, nested inlines, a local
   copy of `*dt` in the helper or the case, an if/else on the value, `return 1` instead of `break` (all 4 or 9).
   A non-static `inline updatePlayerAtStCameraFollow` called from case 3 gives the right `$f2` load but is emitted at

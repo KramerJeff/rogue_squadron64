@@ -633,7 +633,7 @@ u16 *getPlayerRecordTargetBuffer(s32 playerIdx) {
 }
 
 u16 getPlayerNpcSlot(s32 playerIdx) {
-    return gPlayers[playerIdx].unk002;
+    return gPlayers[playerIdx].npcSlot;
 }
 
 /* The ten bytes that follow the "pl_crafts/koelsch_HMT" literal (0x16 bytes) in the target's .rodata, up to the

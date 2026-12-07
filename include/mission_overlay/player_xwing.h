@@ -3,6 +3,6 @@
 
 #include "PR/ultratypes.h"
 
-u8 isWeaponSlotReady(u8);
+u8 areXwingSFoilsOpen(u8);
 
 #endif

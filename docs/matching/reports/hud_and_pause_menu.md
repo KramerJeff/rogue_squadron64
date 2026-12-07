@@ -3,7 +3,7 @@
 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final state: `OBJECT MATCH`.
 
-- `findHudElementExtremes` (121): matched unchanged. Local type HudPt (8 bytes). `out` is still `u8 *` with raw
+- `initCockpitPartFace` (121): matched unchanged. Local type HudPt (8 bytes). `out` is still `u8 *` with raw
   offsets; there is no C caller yet (handleHUD is asm).
 
 ## Legitimacy fixes
@@ -24,7 +24,7 @@ two inner labels.
 
 ## Depth pass
 
-### initOrUpdatePauseScreenDim (788 instructions): MATCH
+### updatePauseMenu (788 instructions): MATCH
 
 Ported from the build-check fork (`~/rs64_work/build-check-fork`, b470215) and matched on the first compile once
 the fork's byte offsets were mapped onto real fields. Changes from the fork:
@@ -55,7 +55,7 @@ Header notes for the orchestrator (not changed, worked around with the local vie
 (`u16[4]` + two `u8`) in `rest02`, `current_entry` (0xD68) is signed (`lh` compares), `unkD6C` is a `u8` (save delay),
 `unkD78`/`unkD7C` are `f32`, and the comment on `vertices` says 0xD58 where the field is at 0xD48.
 
-### runPauseMenuStateMachine (1401 instructions): MATCH
+### drawPauseMenu (1401 instructions): MATCH
 
 No fork lead (INCLUDE_ASM there too). Written from the m2c draft plus the `.s`, about 30 compile rounds, three
 permuter runs (one useful hint). First full draft compiled at score 341; structure fixes took it to 41, then
@@ -70,9 +70,9 @@ quad's matrix and spins the medal model. Arguments: a render context (`struct Pa
 Types added (all local, in the `.c`): `struct PauseMenuElem` (the 0x30 element; 0x00 is the forward link, 0x04
 the back link, the reverse of hud.h's `prev`/`next` names), `PauseMedalObj` (meshdef0_inner at +0xC),
 `PauseMedalModel`, `PauseRenderTarget`/`PauseRenderCtx`, `PauseCamera` (Mat4x3 at +0x28 of
-`gSceneViewSlots.cam`), `PauseLight` (`D_mission_overlay_80109F24`, Vec3f at +0x70, past its 0x58 symbol size).
+`gSceneViewSlots.cam`), `PauseLight` (`gPauseMedalLights`, Vec3f at +0x70, past its 0x58 symbol size).
 `struct PauseScreenHud` gained 0x38 `barTexId`, 0x250 `medal`, 0x254 `medalModel`, the element / texture-id /
-xy arrays at 0x264 / 0x564 / 0x7C6, and typed `mini_meshdef0` links; `initOrUpdatePauseScreenDim` still matches.
+xy arrays at 0x264 / 0x564 / 0x7C6, and typed `mini_meshdef0` links; `updatePauseMenu` still matches.
 `layoutFontText` has no header; a local prototype matching its definition in `main/font_and_player_anim.c` is used.
 `D_main_bss_80130B15/16` stay splat-named externs (the first loop reads them by those names; the second loop reads
 `gMissionState.hiddenObjectiveFlags` through `&gMissionState`). The trailing `INCLUDE_RODATA` of
@@ -128,7 +128,7 @@ What decided it, roughly by score:
   `s16` (f32 constants get substituted into `sw zero` stores; the target keeps 0.0 in a register), `hasXy = xy !=
   NULL;` as its own statement (else a branch, not sltu), colour stores through `hud->colors[idx]` (gives the
   `addiu vN, s2, idx*4` + 0x204 offsets). 741 -> 131.
-- `probeNumberedAssetFilename` and `setRenderObjectTargetOrClear` are expanded inline: static inline copies before
+- `probeNumberedAssetFilename` and `setCockpitPartTexture` are expanded inline: static inline copies before
   handleHUD. Making the originals `inline` does inline them, but their deferred out-of-line copies are then emitted
   after `fake_func_800C41AC`'s asm (and in first-declaration order), so the copies are the way. The probe body sets
   `var_a0 = 0;` before `var_s0 = arg0;` (delay-slot order in the expansions); the out-of-line one now reads the same
@@ -138,7 +138,7 @@ What decided it, roughly by score:
 - Unused strings `"gnrc_stuff/r_logo"` and `""` sit in the target's .rodata between the used ones: dead stores
   `name = "...";` at those points.
 - `fontTexIds[n]` sub-array (`lhu 24(v0)` indexing), `radarXy[i]` loop, msg 12 texIds statement first, `u16 step`.
-- `linkNpcIntoChain(D_main_bss_80139576[0], self)`: the symbol is element [11] of the NPC slot pool; read as an
+- `linkNpcIntoChain(gNpcCategoryHeadHud[0], self)`: the symbol is element [11] of the NPC slot pool; read as an
   array element (MEM_IN_STRUCT) the load is no longer scheduled above the preceding `barTexIds[1]` store.
 - `if ((hud->elems[4].count = (i < 10) ? 1 : 2) == 1)`: the assignment in the test gives the reload + `andi 0xffff`.
 - The draw-loop switch: case order 1, 4/5/6, 2/3/7/8, 0, default, and in case 4/5/6

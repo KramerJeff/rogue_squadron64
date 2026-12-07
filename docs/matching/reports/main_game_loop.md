@@ -15,7 +15,7 @@ Draft is under the `INCLUDE_ASM`. Structure that reproduces the target's hoistin
   labels INSIDE the `if (flags & 0x400) { ... }` body, after its `goto menuLoop`. The mission switch jumps to them.
 - Switch case order in source is 1, 2, 0, 3, 4/5 (case 0 falls into case 3; case 2 jumps to case 3 with `goto case3`).
 - `s32 mode` (not u8) for the `unk21 == 1 ? 1 : 2` argument, otherwise the constant 1 is hoisted into a register.
-- `D_main_bss_8013805C = D_main_bss_80137D00 = gGameSettings.unlockAndSettingsFlags[1] % 2;` for the first statement:
+- `D_main_bss_8013805C = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;` for the first statement:
   `& 1` is narrowed to an `lhu`, `% 2` on the u32 keeps the `lw; andi`.
 - `u8 *cine = D_main_bss_80130B1C;` assigned just before the mission loop is what makes gcc hoist the jump table and
   that address (s0 / s1).

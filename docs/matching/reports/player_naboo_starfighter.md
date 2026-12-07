@@ -4,7 +4,7 @@ Compiler: default (gcc 2.8.1 -O2), same as the sibling craft files. `--try-compi
 
 ## Matched except for relocation names
 
-`playerNabooStarfighterInit` (147), `tickPlayerCraftBlinkIndicator` (202) and `playerNabooStarfighterUpdate` (267)
+`playerNabooStarfighterInit` (147), `playerNabooStarfighterUpdateWeapons` (202) and `playerNabooStarfighterUpdate` (267)
 are instruction-for-instruction identical to the target. `check_func.py` reports `DIFF score=2` (Init, Blink) and
 `score=10` (Update) only because the target relocations are still named `D_main_bss_80137DBC` where the C says
 `gPlayers+0x4` (same address). Same situation as player_falcon. These `reloc_addrs.txt` lines fix it (after a re-split):
@@ -26,17 +26,17 @@ rom:0xBF72C reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
 rom:0xBF730 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 ```
 
-(If `triggerNabooEngineEffect` is ever enabled, also `rom:0xBEE8C` HI16 / `rom:0xBEE90` LO16, same symbol and addend.)
+(If `playerNabooStarfighterFireBlaster` is ever enabled, also `rom:0xBEE8C` HI16 / `rom:0xBEE90` LO16, same symbol and addend.)
 Until these are added the file ends `OBJECT DIFFERS` with only those name diffs; section sizes and rodata match.
 
 ## Notes per function
 
 - `playerNabooStarfighterInit`: modelled on `playerTieInterceptorInit` in player_tie_interceptor. The `unk0CC[11] = 1.6f` store has to
   sit right after `unk0CC[12] = 3.0f`; earlier or later placements swap `$f10`/`$f12` (scores 9 to 30).
-  `D_mission_overlay_8010BEA8` is declared locally (`f32 [4][0x10]`, as in player_hud_tracking.h) with a local
+  `gButtonHoldTime` is declared locally (`f32 [4][0x10]`, as in player_hud_tracking.h) with a local
   `gControllerBindings`. State layout: `[0]` player index, `+4` u8 toggle, `+6` u16 lock target, `+0x14/+0x18`
   the two material out-values, `+0x1C/+0x20` the `f_trns_l` / `f_trns_r` materials.
-- `tickPlayerCraftBlinkIndicator`: same shape as `spawnFalconEngineParticles`. Needs: `gPlayers[arg0->playerIdx].inner.fire_mode == 1`
+- `playerNabooStarfighterUpdateWeapons`: same shape as `playerFalconUpdateWeapons`. Needs: `gPlayers[arg0->playerIdx].inner.fire_mode == 1`
   (reading it through `gPlayers[...]` rather than `p` is what produces the target's separate `-4` base register),
   `f32 sp28[3]` declared before `u16 out[2]` (puts out at sp+0x38), the `(button & 0xFF) & (u8)fire_secondary` mask,
   and the `if (t != 0xFFFF) lockTarget = t; else lockTarget = 0xFFFF;` tail for the lock-on result.
@@ -47,21 +47,21 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
   (rs_free and releaseMeshInstance last). The trailing `INCLUDE_RODATA(D_mission_overlay_800A61D8)` is gone (the compiler
   emits `2.0f`); the file ends with `__asm__(".section .rodata\n.word 0x93C20012 ...")` for the padding word that was
   in that `.s` file, as the brief describes.
-- `triggerNabooEngineEffect` (160): DRAFT, score 47. Functionally correct. The target uses 8 saved registers (tmp
+- `playerNabooStarfighterFireBlaster` (160): DRAFT, score 47. Functionally correct. The target uses 8 saved registers (tmp
   vector pointer in s0, dirA in s1 and then re-used for the quat pointer, axis in s2, dirA re-addressed as `sp+0x2C`
   in the rotate calls); mine needs a 9th and a different numbering. Tried: one struct with pads, separate locals
   (worse, 81), pointer temporaries (50), inline `arg1 & 1`. Stack layout (pos 0x20, dirA 0x2C, dirB 0x38, tmp 0x50,
   axis 0x60, quat 0x70) and rodata (`"a_b"`, 57.29577637f, 0.8f, 0.4f, 15.0f) are right in the draft.
-- `buildNabooSubmodelTransform` (355, float): not attempted.
+- `playerNabooStarfighterUpdateFlight` (355, float): not attempted.
 
 ## Local declarations added (no header edits)
 
-`NabooCamSlot`, `NabooVec`, `NabooState`, `gSceneViewSlots` (u16 at `unk4->unk4`), `D_mission_overlay_80109AB4`,
-`D_mission_overlay_80109A60`, `gControllerBindings`, `D_mission_overlay_8010BEA8`, `D_mission_overlay_80109AAC`,
-`D_main_bss_80130B58`, and local prototypes for `accumulateVectorInObjectFrame`, `tickHudInstanceTargetingAndSpawns`,
-`dispatchHudInstanceWeaponEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `countTrailingZeros16`,
-`tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`, the two NPC handlers, `playerNabooStarfighterInit`,
-`buildNabooSubmodelTransform`.
+`NabooCamSlot`, `NabooVec`, `NabooState`, `gSceneViewSlots` (u16 at `unk4->unk4`), `gNabooStarfighterCockpitBlasterOffsets`,
+`gNabooStarfighterShotScale`, `gControllerBindings`, `gButtonHoldTime`, `gNabooStarfighterCraftAnimList`,
+`D_main_bss_80130B58`, and local prototypes for `accumulateVectorInObjectFrame`, `updateSecondaryWeaponFireState`,
+`fireSecondaryWeapon`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `countTrailingZeros16`,
+`handlePlayerCraftHit`, `updatePlayerHudFrame`, the two NPC handlers, `playerNabooStarfighterInit`,
+`playerNabooStarfighterUpdateFlight`.
 
 ## Header fixes wanted
 
@@ -70,9 +70,9 @@ mesh_objects.h takes `u8 *` for the name, so a string literal needs a `(u8 *)` c
 
 ## Depth pass 2 (2026-11-29)
 
-### triggerNabooEngineEffect: MATCHED (160)
+### playerNabooStarfighterFireBlaster: MATCHED (160)
 
-Rewritten like triggerTieInterceptorEffect (player_tie_interceptor): separate locals `Mat4x3 m; f32 dir[3], axis[3], quat[4]`
+Rewritten like playerTieInterceptorFireBlaster (player_tie_interceptor): separate locals `Mat4x3 m; f32 dir[3], axis[3], quat[4]`
 (sp+0x20/0x50/0x60/0x70) instead of one padded struct. Two things fixed the registers:
 - The `0.8f`/`0.4f` choice is one `quatFromAxisAngleSafe(quat, axis, ang * k)` call per arm
   (`if (... != 3) { call(.., ang * 0.4f) } else { call(.., ang * 0.8f) }`); jump2 cross-jumps the identical call
@@ -84,9 +84,9 @@ Rewritten like triggerTieInterceptorEffect (player_tie_interceptor): separate lo
 The same branch trick should fix playerXwingFireBlaster in mission_overlay/player_xwing (its draft note says "does not
 carry the &dir/&fwd address across the k branch").
 
-### buildNabooSubmodelTransform: NEW DRAFT (355) score 3
+### playerNabooStarfighterUpdateFlight: NEW DRAFT (355) score 3
 
-The craft-speed half is the same as computeFalconFlightTransform (player_falcon; see that report): the second
+The craft-speed half is the same as playerFalconUpdateFlight (player_falcon; see that report): the second
 `countTrailingZeros16` is `tmp = D_8010BEA8[idx][ctz(...)]; if (k < tmp) k = tmp;`, which jump2 deletes after
 flow has used it (this gives the BE18 `lui v0`/`addiu s1` split, the BEA8 `lui s0` before the call and the dead
 `k = 0.375f/0.0f` loads). The submodel half is a `static inline buildNabooSubmodelMatrix(mat, node, angle)` over
@@ -99,7 +99,7 @@ The `bea` pointer and `if (p->unk0CC || k)` dead-value trick used in the sibling
 
 ## Depth pass (2026-11-30)
 
-### buildNabooSubmodelTransform: MATCHED (355)
+### playerNabooStarfighterUpdateFlight: MATCHED (355)
 The `6.0f` clamp needed `$f2`. That happens when 3.0 and 6.0 live in the same pseudo (`tmp`), whose 3.0 life
 overlaps the `unk0CC[7]` load in `$f0`, so global alloc gives it `$f2`. But `p->unk0CC[7] < (tmp = 3.0f)` alone
 (score 2) puts the 3.0 load before the `unk0CC[7]` load: `tmp` is set more than once, so sched1 does not boost it,

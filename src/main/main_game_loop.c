@@ -47,7 +47,7 @@ void mainGameLoop(s32 *arg0) {
     setRngSeed(1);
     loadOverlay(1);
     runIdleFramesAndLoadSaveData();
-    D_main_bss_8013805C = D_main_bss_80137D00 = gGameSettings.unlockAndSettingsFlags[1] % 2;
+    D_main_bss_8013805C = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
     for (;;) {
         ms = &gMissionState;
         gs = &gGameSettings;
@@ -79,7 +79,7 @@ void mainGameLoop(s32 *arg0) {
         }
         menuOverlayInit(gs, mode, lvl);
         flags = gs->unlockAndSettingsFlags[1];
-        D_main_bss_8013805C = D_main_bss_80137D00 = flags & 1;
+        D_main_bss_8013805C = gHudHighResVariant = flags & 1;
         if (flags & 0x400) {
             gs->unlockAndSettingsFlags[1] = flags & ~0x800;
             loadOverlay(2);
@@ -145,7 +145,7 @@ void mainGameLoop(s32 *arg0) {
                 }
             }
             loadOverlay(0);
-            func_mission_overlay_800BF358();
+            saveSettingsForDemoMission();
             applyLevelScreenAndCameraSettings();
             runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
             gDataManifestSlot = loadDataBlockManifest("data");
@@ -215,7 +215,7 @@ void mainGameLoop(s32 *arg0) {
                 goto nextOuter;
             case 4:
             case 5:
-                func_mission_overlay_800BF3A4();
+                restoreSettingsAfterDemo();
                 ms->unk21 = 0;
                 cycleIdleDemoId();
                 goto nextOuter;

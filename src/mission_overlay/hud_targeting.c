@@ -1,3 +1,9 @@
+// Targeting HUD and secondary weapons of the player craft. gTargetingHuds[2] (struct hud_struct, viewed here as
+// struct HudInstance) holds per slot the weapon, ammo, trigger state, seeker lock and bomb sight, and the crosshair
+// ui_elements. Entry points: configurePlayerSecondaryWeaponHud / refreshPlayerSecondaryWeaponHud (setup),
+// updateSecondaryWeaponFireState (per-frame trigger and lock state machine, returns 1 to fire),
+// fireSecondaryWeapon (spawns the projectile cue), updatePlayerHudFrame (places the crosshair, lock
+// and bomb markers), and the reset/teardown helpers called by the player craft and mission code.
 #include "common.h"
 #include "main/terrain_sampling.h"
 #include "main/192E0.h"
@@ -26,30 +32,30 @@
 #include "mission_overlay/mission_flow.h"
 #include "mission_overlay/hud_targeting.h"
 
-static struct hud_struct D_mission_overlay_8010CA30[2];
+static struct hud_struct gTargetingHuds[2];
 
 // Interim Data externs
-extern char *D_mission_overlay_8010B424[];
+extern char *targetingHudTextureNames[];
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90B0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvMTrackTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90C0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvMTargetTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90D0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockBTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90DC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockTTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90E8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockRTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90F4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockLTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A9100);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockCTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A910C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvBombTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A9118);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvTrackTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A9124);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvTargetTexName);
 
 /* All ten crosshair ui_elements of a hud_struct (0x028..0x207), viewed as one array. */
 struct HudUiElementView {
@@ -57,20 +63,20 @@ struct HudUiElementView {
     struct ui_element elements[10];
 };
 
-u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
+u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAdvanced) {
     u32 i;
     struct hud_struct *hud;
 
-    hud = &D_mission_overlay_8010CA30[arg0];
-    hud->secondaryWeapon = arg1;
-    hud->secondaryWeaponCount = arg2;
-    hud->secondaryWeaponReset = arg2;
-    hud->secondaryWeaponIsAdvanced = arg3;
+    hud = &gTargetingHuds[hudIdx];
+    hud->secondaryWeapon = weapon;
+    hud->secondaryWeaponCount = ammoCount;
+    hud->secondaryWeaponReset = ammoCount;
+    hud->secondaryWeaponIsAdvanced = isAdvanced;
     hud->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
-    hud->unknown006 = (gMissionFlags >> 0xA) & 1;
+    hud->fireOnRelease = (gMissionFlags >> 0xA) & 1;
 
     for (i = 0; i < 10; i++) {
-        hud->texture_ids[i] = loadAndRelocateAsset(D_mission_overlay_8010B424[i], 0, 0x2000);
+        hud->texture_ids[i] = loadAndRelocateAsset(targetingHudTextureNames[i], 0, 0x2000);
     }
 
     hud->outerCrosshairRingElement.texture_count = 1;
@@ -100,7 +106,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
     hud->bombCrosshairRingElement.rgba.b = 0;
     hud->bombCrosshairRingElement.texture_id_pointer = &hud->texture_ids[2];
 
-    /* elements[i + 3] is hud_elements[i]; indexing from 0x28 gives the target's address arithmetic. */
+    /* elements[i + 3] is lockMarkerElements[i]; indexing from 0x28 gives the target's address arithmetic. */
     for (i = 0; i < 5; i++) {
         ((struct HudUiElementView *)hud)->elements[i + 3].texture_count = 1;
         ((struct HudUiElementView *)hud)->elements[i + 3].unknown0A = 1;
@@ -117,8 +123,8 @@ u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
         case SECONDARY_WEAPON_SEEKER_MISSILES:
         case SECONDARY_WEAPON_SEEKER_TORPEDOS:
             hud->secondaryWeaponState = 0;
-            hud->unk210 = 0;
-            hud->unk211 = 0;
+            hud->locked = 0;
+            hud->fireUnguided = 0;
             break;
         case SECONDARY_WEAPON_ION_CANNON:
         case SECONDARY_WEAPON_MISSLES:
@@ -128,54 +134,54 @@ u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
             break;
     }
 
-    if ((getPlayerVehicleId(0) == CRAFT_XWING) && !(isWeaponSlotReady(0))) {
+    if ((getPlayerVehicleId(0) == CRAFT_XWING) && !(areXwingSFoilsOpen(0))) {
         hud->alpha_scaling = 0.0f;
     } else {
         hud->alpha_scaling = 1.0f;
     }
 
     for (i = 0; i < 2; i++) {
-        D_mission_overlay_8010CA30[i].unk274 = 0;
+        gTargetingHuds[i].audioActive = 0;
     }
 
     return hud->secondaryWeapon;
 }
 
 void resetHudInstancesAndUnbindNpcs(void) {
-    u8 var_s1;
-    struct hud_struct *temp_s0;
-    struct hud_struct *temp_v1;
+    u8 i;
+    struct hud_struct *hud;
+    struct hud_struct *seekerHud;
 
-    for (var_s1 = 0; var_s1 < 2; var_s1++) {
-        temp_v1 = &D_mission_overlay_8010CA30[var_s1];
-        if ((temp_v1->secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES) || (temp_v1->secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS)) {
-            if (temp_v1->unk210 != 0) {
-                destroyNpcSlotChain(temp_v1->unk212);
+    for (i = 0; i < 2; i++) {
+        seekerHud = &gTargetingHuds[i];
+        if ((seekerHud->secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES) || (seekerHud->secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS)) {
+            if (seekerHud->locked != 0) {
+                destroyNpcSlotChain(seekerHud->lockSlot);
             }
         }
-        temp_s0 = &D_mission_overlay_8010CA30[var_s1];
-        if (temp_s0->unk274 != 0) {
-            factor5RemoveListNode(&D_mission_overlay_8010CA30[var_s1].node);
-            temp_s0->unk274 = 0;
+        hud = &gTargetingHuds[i];
+        if (hud->audioActive != 0) {
+            factor5RemoveListNode(&gTargetingHuds[i].node);
+            hud->audioActive = 0;
         }
-        switch (temp_s0->secondaryWeapon) {
+        switch (hud->secondaryWeapon) {
             case SECONDARY_WEAPON_SEEKER_MISSILES:
             case SECONDARY_WEAPON_SEEKER_TORPEDOS:
-                temp_s0->secondaryWeaponState = 0;
-                temp_s0->unk210 = 0;
-                temp_s0->unk211 = 0;
+                hud->secondaryWeaponState = 0;
+                hud->locked = 0;
+                hud->fireUnguided = 0;
                 break;
             case SECONDARY_WEAPON_ION_CANNON:
             case SECONDARY_WEAPON_MISSLES:
             case SECONDARY_WEAPON_BOMBS:
             case SECONDARY_WEAPON_PROTON_TORPEDOS:
-                temp_s0->secondaryWeaponState = 0;
+                hud->secondaryWeaponState = 0;
                 break;
         }
-        if ((getPlayerVehicleId(0) == CRAFT_XWING) && !(isWeaponSlotReady(0))) {
-            temp_s0->alpha_scaling = 0.0f;
+        if ((getPlayerVehicleId(0) == CRAFT_XWING) && !(areXwingSFoilsOpen(0))) {
+            hud->alpha_scaling = 0.0f;
         } else {
-            temp_s0->alpha_scaling = 1.0f;
+            hud->alpha_scaling = 1.0f;
         }
     }
 }
@@ -224,68 +230,68 @@ struct HudInstance {
 struct UnkMusyxGatedObject;
 s32 mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *);
 
-extern u16 D_mission_overlay_8010B4B4[];
+extern u16 seekerTargetCategories[];
 
 u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, struct HudInstance *hud, u8 *outGroup,
                                     f32 dt) {
-    struct HudVec3 d;
-    struct HudVec3 p;
+    struct HudVec3 dir;
+    struct HudVec3 npcPos;
     struct HudVec3 curPos;
     struct HudVec3 bestPos;
     struct findActiveNpcInSlotChain_arg1 iter;
     u8 bestGroup;
-    u16 best;
-    u8 found;
-    s32 k;
-    u16 n;
+    u16 bestIdx;
+    u8 foundCurrent;
+    s32 categoryIdx;
+    u16 npcIdx;
     u8 curGroup;
-    f32 len;
+    f32 dist;
     f32 bestDist;
     struct D_80130BB8_type *ctx;
 
-    best = 0xFFFF;
-    found = 0;
-    k = 0;
-    if (D_mission_overlay_8010B4B4[0] != 0xFFFF) {
+    bestIdx = 0xFFFF;
+    foundCurrent = 0;
+    categoryIdx = 0;
+    if (seekerTargetCategories[0] != 0xFFFF) {
         do {
-            for (n = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_8010B4B4[k]], &iter); n != 0xFFFF;
-                 n = revalidateNpcSlotIterator(&iter)) {
-                ctx = getNpcContextByIndex(n);
+            for (npcIdx = findActiveNpcInSlotChain(gNpcCategoryHeads[seekerTargetCategories[categoryIdx]], &iter); npcIdx != 0xFFFF;
+                 npcIdx = revalidateNpcSlotIterator(&iter)) {
+                ctx = getNpcContextByIndex(npcIdx);
                 if (ctx->flags & 0x100) {
                     continue;
                 }
                 if (ctx->mesh != 0) {
-                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, p.v);
+                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, npcPos.v);
                 } else {
-                    p = *(struct HudVec3 *)ctx->frame;
+                    npcPos = *(struct HudVec3 *)ctx->frame;
                 }
-                d.v[0] = p.v[0] - pos[0];
-                d.v[1] = p.v[1] - pos[1];
-                d.v[2] = p.v[2] - pos[2];
-                len = vec3Length(d.v);
-                if (0.0f < len && len < 20.0f) {
-                    d.v[0] /= len;
-                    d.v[1] /= len;
-                    d.v[2] /= len;
-                    if (vec3Dot(d.v, pos + 3) > 0.985f) {
-                        if (n == current) {
-                            found = 1;
-                            curPos = p;
-                            curGroup = k;
+                dir.v[0] = npcPos.v[0] - pos[0];
+                dir.v[1] = npcPos.v[1] - pos[1];
+                dir.v[2] = npcPos.v[2] - pos[2];
+                dist = vec3Length(dir.v);
+                if (0.0f < dist && dist < 20.0f) {
+                    dir.v[0] /= dist;
+                    dir.v[1] /= dist;
+                    dir.v[2] /= dist;
+                    if (vec3Dot(dir.v, pos + 3) > 0.985f) {
+                        if (npcIdx == current) {
+                            foundCurrent = 1;
+                            curPos = npcPos;
+                            curGroup = categoryIdx;
                         }
-                        if (best == 0xFFFF || !(bestDist < len)) {
-                            best = n;
-                            bestDist = len;
-                            bestPos = p;
-                            bestGroup = k;
+                        if (bestIdx == 0xFFFF || !(bestDist < dist)) {
+                            bestIdx = npcIdx;
+                            bestDist = dist;
+                            bestPos = npcPos;
+                            bestGroup = categoryIdx;
                         }
                     }
                 }
             }
-            k++;
-        } while (D_mission_overlay_8010B4B4[k] != 0xFFFF);
+            categoryIdx++;
+        } while (seekerTargetCategories[categoryIdx] != 0xFFFF);
     }
-    if (found && best != current) {
+    if (foundCurrent && bestIdx != current) {
         hud->switchTimer += dt;
         if (hud->switchTimer < 2.0f) {
             *out = curPos;
@@ -294,11 +300,11 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
         }
     }
     hud->switchTimer = 0.0f;
-    if (best != 0xFFFF) {
+    if (bestIdx != 0xFFFF) {
         *out = bestPos;
         *outGroup = bestGroup;
     }
-    return best;
+    return bestIdx;
 }
 
 /* Sizes of the two result buffers are taken from the stack layout; only the first three words are used here. */
@@ -350,39 +356,39 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct MeshI
     return 0;
 }
 
-u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstance *model, u8 fire,
+u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance *model, u8 fire,
                                      u16 *outTarget, u16 key) {
     struct HudInstance *h;
-    struct HudVec3 found;
+    struct HudVec3 foundPos;
     u8 group;
-    u8 ret;
-    u8 dis;
-    u16 n;
+    u8 fired;
+    u8 disabled;
+    u16 npcIdx;
     struct D_80130BB8_type *ctx;
-    u8 cnt;
-    f32 x;
+    u8 ammo;
+    f32 alpha;
 
-    ret = 0;
-    h = (struct HudInstance *)&D_mission_overlay_8010CA30[idx];
+    fired = 0;
+    h = (struct HudInstance *)&gTargetingHuds[idx];
     h->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
-    if (getPlayerVehicleId(0) == CRAFT_XWING && !isWeaponSlotReady(0)) {
-        dis = 1;
+    if (getPlayerVehicleId(0) == CRAFT_XWING && !areXwingSFoilsOpen(0)) {
+        disabled = 1;
         if (0.0f < h->alpha_scaling) {
-            x = h->alpha_scaling - dt * 4.0f;
-            h->alpha_scaling = x;
-            if (x < 0.0f) {
+            alpha = h->alpha_scaling - dt * 4.0f;
+            h->alpha_scaling = alpha;
+            if (alpha < 0.0f) {
                 h->alpha_scaling = 0.0f;
             }
         }
     } else {
         if (h->alpha_scaling < 1.0f) {
-            x = h->alpha_scaling + dt * 4.0f;
-            h->alpha_scaling = x;
-            if (1.0f < x) {
+            alpha = h->alpha_scaling + dt * 4.0f;
+            h->alpha_scaling = alpha;
+            if (1.0f < alpha) {
                 h->alpha_scaling = 1.0f;
             }
         }
-        dis = 0;
+        disabled = 0;
     }
     switch (h->secondaryWeapon) {
     case SECONDARY_WEAPON_SEEKER_MISSILES:
@@ -390,7 +396,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
         switch (h->secondaryWeaponState) {
         case 0:
             if (fire) {
-                if (h->secondaryWeaponCount != 0 && !dis) {
+                if (h->secondaryWeaponCount != 0 && !disabled) {
                     h->secondaryWeaponState = 1;
                     h->fade = 0;
                     h->released = 0;
@@ -403,7 +409,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             }
             break;
         case 1:
-            if (!dis) {
+            if (!disabled) {
                 h->chargeTime = h->chargeTime + dt;
                 h->timer = h->timer - dt;
                 if (0.0f < h->timer) {
@@ -418,7 +424,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                         }
                         if (h->chargeTime < 0.42f) {
                             h->released = 0;
-                            ret = 1;
+                            fired = 1;
                             h->unk211 = 1;
                         } else {
                             h->released = 0;
@@ -442,7 +448,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             h->secondaryWeaponState = 3;
             break;
         case 2:
-            if (dis) {
+            if (disabled) {
                 if (h->locked) {
                     destroyNpcSlotChain(h->lockSlot);
                 }
@@ -452,13 +458,13 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                 h->secondaryWeaponState = 3;
                 break;
             }
-            n = findNearestTargetableNpcInRange(aim, h->target, &found, h, &group, dt);
+            npcIdx = findNearestTargetableNpcInRange(aim, h->target, &foundPos, h, &group, dt);
             if (h->locked == 0) {
-                if (n != 0xFFFF && n == h->target) {
+                if (npcIdx != 0xFFFF && npcIdx == h->target) {
                     h->lockTimer = h->lockTimer - dt;
                     if (h->lockTimer < 0.0f) {
                         h->locked = 1;
-                        h->targetPos = found;
+                        h->targetPos = foundPos;
                         h->lockTimer = 2.5f;
                         h->lockSlot = createNpcReference(key, h->target);
                         if (group >= 4) {
@@ -468,10 +474,10 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                         }
                     }
                 } else {
-                    h->target = n;
+                    h->target = npcIdx;
                     h->lockTimer = 0.8f;
                 }
-            } else if (n != h->target) {
+            } else if (npcIdx != h->target) {
                 h->lockTimer = h->lockTimer - dt;
                 if (0.0f <= h->lockTimer) {
                     if (getNextNpcIndexInChain(h->lockSlot) != 0xFFFF) {
@@ -496,7 +502,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                     destroyNpcSlotChain(h->lockSlot);
                 }
             } else {
-                h->targetPos = found;
+                h->targetPos = foundPos;
                 h->lockTimer = 2.5f;
                 if (getNextNpcIndexInChain(h->lockSlot) == 0xFFFF) {
                     goto shortDrop;
@@ -517,7 +523,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             if (h->locked) {
                 *outTarget = h->target;
                 destroyNpcSlotChain(h->lockSlot);
-                ret = 1;
+                fired = 1;
             }
             h->target = 0xFFFF;
             h->locked = 0;
@@ -528,7 +534,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             h->timer = h->timer - dt;
             if (0.0f < h->timer) {
                 h->fade = (u32)(h->timer * 190.0f * 2.0f);
-                if (dis) {
+                if (disabled) {
                     break;
                 }
                 if (h->fireOnRelease == 0) {
@@ -564,7 +570,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
         switch (h->secondaryWeaponState) {
         case 0:
             if (fire) {
-                if (h->secondaryWeaponCount != 0 && !dis) {
+                if (h->secondaryWeaponCount != 0 && !disabled) {
                     if (0.0f < aim[7]) {
                         h->secondaryWeaponState = 1;
                         h->fade = 0;
@@ -578,7 +584,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             }
             break;
         case 1:
-            if (!dis) {
+            if (!disabled) {
                 h->timer = h->timer - dt;
                 if (0.0f < h->timer) {
                     h->fade = 200 - (u32)(h->timer * 200.0f * 2.0f);
@@ -592,11 +598,11 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                         h->released = 1;
                     } else if (h->released != 0) {
                         h->released = 0;
-                        ret = 1;
+                        fired = 1;
                         goto bombArmedTail;
                     }
                 } else if (!fire) {
-                    ret = 1;
+                    fired = 1;
                     goto bombArmedTail;
                 }
                 if (!(aim[7] <= 0.0f)) {
@@ -609,17 +615,17 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             break;
         case 2:
             h->hasImpact = projectForwardTerrainImpactPoint(&h->targetPos, aim, model);
-            if (!dis) {
+            if (!disabled) {
                 if (h->fireOnRelease != 0) {
                     if (!fire) {
-                        ret = 1;
+                        fired = 1;
                         goto bombReadyTail;
                     }
                 } else if (!fire) {
                     h->released = 1;
                 } else if (h->released != 0) {
                     h->released = 0;
-                    ret = 1;
+                    fired = 1;
                     goto bombReadyTail;
                 }
                 if (!(aim[7] <= 0.0f)) {
@@ -643,7 +649,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                 }
             }
             h->hasImpact = projectForwardTerrainImpactPoint(&h->targetPos, aim, model);
-            if (dis) {
+            if (disabled) {
                 break;
             }
             if (h->secondaryWeaponCount == 0) {
@@ -681,8 +687,8 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
         switch (h->secondaryWeaponState) {
         case 0:
             if (fire) {
-                if (h->secondaryWeaponCount != 0 && !dis) {
-                    ret = 1;
+                if (h->secondaryWeaponCount != 0 && !disabled) {
+                    fired = 1;
                 } else {
                     bsearchFactor5TableByU16Key(0x67, 0x5A, 0x40);
                 }
@@ -700,7 +706,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
         switch (h->secondaryWeaponState) {
         case 0:
             if (fire) {
-                if (h->secondaryWeaponCount != 0 && !dis) {
+                if (h->secondaryWeaponCount != 0 && !disabled) {
                     h->secondaryWeaponState = 1;
                     h->holdTime = 0.0f;
                     play3DSoundEvent((struct Unk3DAudioNode *)&h->node, (struct Unk3DVecCopy *)aim,
@@ -719,15 +725,15 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             if (1.0f < dt) {
                 dt = 1.0f;
             }
-            if (!fire || dis) {
+            if (!fire || disabled) {
                 factor5RemoveListNode(&h->node);
                 h->audioActive = 0;
-                if (dis) {
+                if (disabled) {
                     h->secondaryWeaponState = 2;
                 } else {
                     h->secondaryWeaponState = 0;
                     if (0.0f < h->holdTime) {
-                        ret = 1;
+                        fired = 1;
                     }
                 }
             } else {
@@ -745,11 +751,11 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
         }
         break;
     }
-    cnt = h->secondaryWeaponCount;
-    if (cnt != 0xFF && ret && cnt != 0) {
-        h->secondaryWeaponCount = cnt - 1;
+    ammo = h->secondaryWeaponCount;
+    if (ammo != 0xFF && fired && ammo != 0) {
+        h->secondaryWeaponCount = ammo - 1;
     }
-    return ret;
+    return fired;
 }
 
 
@@ -775,8 +781,8 @@ struct HudFloat2 {
     f32 x, y;
 };
 
-extern struct HudByte2 D_mission_overlay_8010B3F0[];
-extern struct HudFloat2 D_mission_overlay_8010B3FC[];
+extern struct HudByte2 lockMarkerPixelAnchors[];
+extern struct HudFloat2 lockMarkerOffsets[];
 u8 isCameraTransitionIdle(void);
 f32 cosf(f32);
 f32 sinf(f32);
@@ -807,15 +813,15 @@ static inline void setCrosshairRingColor(struct rgba *c, u8 on, u8 bomb, u8 seek
 
 /* Positions the crosshair rings (and the seeker lock and bomb markers) of HUD instance idx in the view *cam. */
 void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
-    f32 pts[3][3]; /* only two points are used; three set the frame layout (v at sp+0x38) */
-    Vec3f v;
+    f32 screenPts[3][3]; /* only two points are used; three set the frame layout (viewPos at sp+0x38) */
+    Vec3f viewPos;
     struct HudInstance *h;
-    f32 sx;
-    f32 sy;
-    f32 f;
-    f32 s;
-    f32 ys;
-    f32 *m;
+    f32 scaleX;
+    f32 scaleY;
+    f32 focal;
+    f32 markerScaleX;
+    f32 markerScaleY;
+    f32 *camMtx;
     u32 i;
     u8 seeker;
     u8 bomb;
@@ -823,62 +829,62 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
     if (gMissionFlags & 0x100) {
         return;
     }
-    h = (struct HudInstance *)&D_mission_overlay_8010CA30[idx];
+    h = (struct HudInstance *)&gTargetingHuds[idx];
     if (h->crosshairOnOff && getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER && !isCameraTransitionIdle()) {
         return;
     }
-    sx = (f32)(*cam)->width / 320.0f;
-    sy = (f32)(*cam)->height / 240.0f;
+    scaleX = (f32)(*cam)->width / 320.0f;
+    scaleY = (f32)(*cam)->height / 240.0f;
     if (h->crosshairOnOff || ((h->secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES ||
                                h->secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS) &&
                               h->secondaryWeaponState != 0)) {
         if (getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER) {
-            v[0] = aim[6] * 0.35f;
-            v[1] = aim[7] * 0.35f;
-            v[2] = aim[8] * 0.35f;
+            viewPos[0] = aim[6] * 0.35f;
+            viewPos[1] = aim[7] * 0.35f;
+            viewPos[2] = aim[8] * 0.35f;
         } else if (getPlayerVehicleId(0) == CRAFT_T16) {
-            v[0] = aim[6] * 0.7f;
-            v[1] = aim[7] * 0.7f;
-            v[2] = aim[8] * 0.7f;
+            viewPos[0] = aim[6] * 0.7f;
+            viewPos[1] = aim[7] * 0.7f;
+            viewPos[2] = aim[8] * 0.7f;
         } else {
-            v[0] = v[1] = v[2] = 0.0f;
+            viewPos[0] = viewPos[1] = viewPos[2] = 0.0f;
         }
         if (gSceneViewSlots[0].camera->viewMode != 3) {
-            pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
-            pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
-            pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
-            pts[1][0] = aim[0] + v[0] + aim[3] * 6.0f;
-            pts[1][1] = aim[1] + v[1] + aim[4] * 6.0f;
-            pts[1][2] = aim[2] + v[2] + aim[5] * 6.0f;
+            screenPts[0][0] = aim[0] + viewPos[0] * 0.3f + aim[3] * 2.0f;
+            screenPts[0][1] = aim[1] + viewPos[1] * 0.3f + aim[4] * 2.0f;
+            screenPts[0][2] = aim[2] + viewPos[2] * 0.3f + aim[5] * 2.0f;
+            screenPts[1][0] = aim[0] + viewPos[0] + aim[3] * 6.0f;
+            screenPts[1][1] = aim[1] + viewPos[1] + aim[4] * 6.0f;
+            screenPts[1][2] = aim[2] + viewPos[2] + aim[5] * 6.0f;
         } else {
-            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // original game bug, kept to match: if vehicle slot 0 is inactive, camMtx is never set and camMtx[9..11] is
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (gSceneViewSlots[i].active) {
-                    m = gSceneViewSlots[i].camera->mtx.m[0];
+                    camMtx = gSceneViewSlots[i].camera->mtx.m[0];
                     break;
                 }
             }
             if (getPlayerVehicleId(0) != CRAFT_SNOWSPEEDER) {
-                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
-                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f;
-                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+                screenPts[0][0] = screenPts[1][0] = camMtx[9] + aim[3] * 2.0f;
+                screenPts[0][1] = screenPts[1][1] = camMtx[10] + aim[4] * 2.0f;
+                screenPts[0][2] = screenPts[1][2] = camMtx[11] + aim[5] * 2.0f;
             } else {
-                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
-                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f + 0.2f;
-                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+                screenPts[0][0] = screenPts[1][0] = camMtx[9] + aim[3] * 2.0f;
+                screenPts[0][1] = screenPts[1][1] = camMtx[10] + aim[4] * 2.0f + 0.2f;
+                screenPts[0][2] = screenPts[1][2] = camMtx[11] + aim[5] * 2.0f;
             }
         }
-        f = (*cam)->fov * 0.008726646f;
-        f = cosf(f) / sinf(f);
+        focal = (*cam)->fov * 0.008726646f;
+        focal = cosf(focal) / sinf(focal);
         for (i = 0; i < 2; i++) {
-            transformVec3ByMat34((*cam)->mtx, pts[i], v);
-            pts[i][0] = v[0] * f / v[2] * 0.75f;
-            pts[i][1] = v[1] * f / v[2];
-            pts[i][2] = v[2];
+            transformVec3ByMat34((*cam)->mtx, screenPts[i], viewPos);
+            screenPts[i][0] = viewPos[0] * focal / viewPos[2] * 0.75f;
+            screenPts[i][1] = viewPos[1] * focal / viewPos[2];
+            screenPts[i][2] = viewPos[2];
         }
-        h->elements[0].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 16.0f;
-        h->elements[0].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 16.0f;
+        h->elements[0].xpos = (f32)((*cam)->width / 2) * screenPts[0][0] - scaleX * 16.0f;
+        h->elements[0].ypos = (f32)((*cam)->height / 2) * screenPts[0][1] - scaleY * 16.0f;
         h->elements[0].width_scale = (f32)(*cam)->width * 0.003125f;
         h->elements[0].height_scale = (f32)(*cam)->height * 0.004166667f;
         seeker = h->secondaryWeaponState != 0;
@@ -893,8 +899,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         }
         h->elements[0].next = NULL;
         (*cam)->tail = &h->elements[0];
-        h->elements[1].xpos = (f32)((*cam)->width / 2) * pts[1][0] - sx * 8.0f;
-        h->elements[1].ypos = (f32)((*cam)->height / 2) * pts[1][1] - sy * 8.0f;
+        h->elements[1].xpos = (f32)((*cam)->width / 2) * screenPts[1][0] - scaleX * 8.0f;
+        h->elements[1].ypos = (f32)((*cam)->height / 2) * screenPts[1][1] - scaleY * 8.0f;
         h->elements[1].width_scale = (f32)(*cam)->width * 0.003125f;
         h->elements[1].height_scale = (f32)(*cam)->height * 0.004166667f;
         seeker = h->secondaryWeaponState != 0;
@@ -917,41 +923,41 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             break;
         }
         if (gSceneViewSlots[0].camera->viewMode != 3) {
-            pts[0][0] = aim[0] + aim[3] * 2.0f;
-            pts[0][1] = aim[1] + aim[4] * 2.0f;
-            pts[0][2] = aim[2] + aim[5] * 2.0f;
-            pts[1][0] = aim[0] + aim[3] * 6.0f;
-            pts[1][1] = aim[1] + aim[4] * 6.0f;
-            pts[1][2] = aim[2] + aim[5] * 6.0f;
+            screenPts[0][0] = aim[0] + aim[3] * 2.0f;
+            screenPts[0][1] = aim[1] + aim[4] * 2.0f;
+            screenPts[0][2] = aim[2] + aim[5] * 2.0f;
+            screenPts[1][0] = aim[0] + aim[3] * 6.0f;
+            screenPts[1][1] = aim[1] + aim[4] * 6.0f;
+            screenPts[1][2] = aim[2] + aim[5] * 6.0f;
         } else {
-            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // original game bug, kept to match: if vehicle slot 0 is inactive, camMtx is never set and camMtx[9..11] is
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (gSceneViewSlots[i].active) {
-                    m = gSceneViewSlots[i].camera->mtx.m[0];
+                    camMtx = gSceneViewSlots[i].camera->mtx.m[0];
                     break;
                 }
             }
             if (getPlayerVehicleId(0) != CRAFT_SNOWSPEEDER) {
-                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
-                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f;
-                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+                screenPts[0][0] = screenPts[1][0] = camMtx[9] + aim[3] * 2.0f;
+                screenPts[0][1] = screenPts[1][1] = camMtx[10] + aim[4] * 2.0f;
+                screenPts[0][2] = screenPts[1][2] = camMtx[11] + aim[5] * 2.0f;
             } else {
-                pts[0][0] = pts[1][0] = m[9] + aim[3] * 2.0f;
-                pts[0][1] = pts[1][1] = m[10] + aim[4] * 2.0f + 0.2f;
-                pts[0][2] = pts[1][2] = m[11] + aim[5] * 2.0f;
+                screenPts[0][0] = screenPts[1][0] = camMtx[9] + aim[3] * 2.0f;
+                screenPts[0][1] = screenPts[1][1] = camMtx[10] + aim[4] * 2.0f + 0.2f;
+                screenPts[0][2] = screenPts[1][2] = camMtx[11] + aim[5] * 2.0f;
             }
         }
-        f = (*cam)->fov * 0.008726646f;
-        f = cosf(f) / sinf(f);
+        focal = (*cam)->fov * 0.008726646f;
+        focal = cosf(focal) / sinf(focal);
         for (i = 0; i < 2; i++) {
-            transformVec3ByMat34((*cam)->mtx, pts[i], v);
-            pts[i][0] = v[0] * f / v[2] * 0.75f;
-            pts[i][1] = v[1] * f / v[2];
-            pts[i][2] = v[2];
+            transformVec3ByMat34((*cam)->mtx, screenPts[i], viewPos);
+            screenPts[i][0] = viewPos[0] * focal / viewPos[2] * 0.75f;
+            screenPts[i][1] = viewPos[1] * focal / viewPos[2];
+            screenPts[i][2] = viewPos[2];
         }
-        h->elements[8].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 16.0f;
-        h->elements[8].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 16.0f;
+        h->elements[8].xpos = (f32)((*cam)->width / 2) * screenPts[0][0] - scaleX * 16.0f;
+        h->elements[8].ypos = (f32)((*cam)->height / 2) * screenPts[0][1] - scaleY * 16.0f;
         h->elements[8].width_scale = (f32)(*cam)->width * 0.003125f;
         h->elements[8].height_scale = (f32)(*cam)->height * 0.004166667f;
         h->elements[8].rgba.a = h->fade * h->alpha_scaling;
@@ -961,8 +967,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         }
         h->elements[8].next = NULL;
         (*cam)->tail = &h->elements[8];
-        h->elements[9].xpos = (f32)((*cam)->width / 2) * pts[1][0] - sx * 8.0f;
-        h->elements[9].ypos = (f32)((*cam)->height / 2) * pts[1][1] - sy * 8.0f;
+        h->elements[9].xpos = (f32)((*cam)->width / 2) * screenPts[1][0] - scaleX * 8.0f;
+        h->elements[9].ypos = (f32)((*cam)->height / 2) * screenPts[1][1] - scaleY * 8.0f;
         h->elements[9].width_scale = (f32)(*cam)->width * 0.003125f;
         h->elements[9].height_scale = (f32)(*cam)->height * 0.004166667f;
         h->elements[9].rgba.a = h->elements[8].rgba.a;
@@ -975,32 +981,32 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (!h->locked || getNextNpcIndexInChain(h->lockSlot) == 0xFFFF) {
             break;
         }
-        *(struct HudVec3 *)pts[0] = h->targetPos;
-        f = (*cam)->fov * 0.008726646f;
-        f = cosf(f) / sinf(f);
-        transformVec3ByMat34((*cam)->mtx, pts[0], v);
-        if (v[2] < 0.1f) {
+        *(struct HudVec3 *)screenPts[0] = h->targetPos;
+        focal = (*cam)->fov * 0.008726646f;
+        focal = cosf(focal) / sinf(focal);
+        transformVec3ByMat34((*cam)->mtx, screenPts[0], viewPos);
+        if (viewPos[2] < 0.1f) {
             goto lost;
         }
-        pts[0][0] = v[0] * f / v[2] * 0.75f;
-        pts[0][1] = v[1] * f / v[2];
-        pts[0][2] = v[2];
-        if (fabsfAsm(pts[0][0]) > 1.1f || fabsfAsm(pts[0][1]) > 1.1f) {
+        screenPts[0][0] = viewPos[0] * focal / viewPos[2] * 0.75f;
+        screenPts[0][1] = viewPos[1] * focal / viewPos[2];
+        screenPts[0][2] = viewPos[2];
+        if (fabsfAsm(screenPts[0][0]) > 1.1f || fabsfAsm(screenPts[0][1]) > 1.1f) {
         lost:
             destroyNpcSlotChain(h->lockSlot);
             h->locked = 0;
             h->target = 0xFFFF;
             break;
         }
-        s = f * 3.0f / pts[0][2];
-        s = (s < 1.0f) ? 1.0f : (s > 5.0f) ? 5.0f : s;
-        ys = s * (f32)(*cam)->height / 240.0f;
-        s = s * ((f32)(*cam)->width / 320.0f);
+        markerScaleX = focal * 3.0f / screenPts[0][2];
+        markerScaleX = (markerScaleX < 1.0f) ? 1.0f : (markerScaleX > 5.0f) ? 5.0f : markerScaleX;
+        markerScaleY = markerScaleX * (f32)(*cam)->height / 240.0f;
+        markerScaleX = markerScaleX * ((f32)(*cam)->width / 320.0f);
         for (i = 0; i < 5; i++) {
-            h->elements[i + 3].xpos = (f32)((*cam)->width / 2) * pts[0][0] + D_mission_overlay_8010B3FC[i].x * s -
-                                      D_mission_overlay_8010B3F0[i].x * sx;
-            h->elements[i + 3].ypos = (f32)((*cam)->height / 2) * pts[0][1] + D_mission_overlay_8010B3FC[i].y * ys -
-                                      D_mission_overlay_8010B3F0[i].y * sy;
+            h->elements[i + 3].xpos = (f32)((*cam)->width / 2) * screenPts[0][0] + lockMarkerOffsets[i].x * markerScaleX -
+                                      lockMarkerPixelAnchors[i].x * scaleX;
+            h->elements[i + 3].ypos = (f32)((*cam)->height / 2) * screenPts[0][1] + lockMarkerOffsets[i].y * markerScaleY -
+                                      lockMarkerPixelAnchors[i].y * scaleY;
             h->elements[i + 3].width_scale = (f32)(*cam)->width * 0.003125f;
             h->elements[i + 3].height_scale = (f32)(*cam)->height * 0.004166667f;
             h->elements[i + 3].prev = (*cam)->tail;
@@ -1015,15 +1021,15 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (h->secondaryWeaponState == 0 || !h->hasImpact) {
             break;
         }
-        f = (*cam)->fov * 0.008726646f;
-        f = cosf(f) / sinf(f);
-        transformVec3ByMat34((*cam)->mtx, h->targetPos.v, pts[0]);
-        if ((*cam)->nearZ < pts[0][2] && pts[0][2] < (*cam)->farZ) {
-            pts[0][0] = pts[0][0] * f / pts[0][2] * 0.75f;
-            pts[0][1] = pts[0][1] * f / pts[0][2];
-            if (fabsfAsm(pts[0][0]) < 1.1f && fabsfAsm(pts[0][1]) < 1.1f) {
-                h->elements[2].xpos = (f32)((*cam)->width / 2) * pts[0][0] - sx * 10.0f;
-                h->elements[2].ypos = (f32)((*cam)->height / 2) * pts[0][1] - sy * 10.0f;
+        focal = (*cam)->fov * 0.008726646f;
+        focal = cosf(focal) / sinf(focal);
+        transformVec3ByMat34((*cam)->mtx, h->targetPos.v, screenPts[0]);
+        if ((*cam)->nearZ < screenPts[0][2] && screenPts[0][2] < (*cam)->farZ) {
+            screenPts[0][0] = screenPts[0][0] * focal / screenPts[0][2] * 0.75f;
+            screenPts[0][1] = screenPts[0][1] * focal / screenPts[0][2];
+            if (fabsfAsm(screenPts[0][0]) < 1.1f && fabsfAsm(screenPts[0][1]) < 1.1f) {
+                h->elements[2].xpos = (f32)((*cam)->width / 2) * screenPts[0][0] - scaleX * 10.0f;
+                h->elements[2].ypos = (f32)((*cam)->height / 2) * screenPts[0][1] - scaleY * 10.0f;
                 h->elements[2].width_scale = (f32)(*cam)->width * 0.003125f;
                 h->elements[2].height_scale = (f32)(*cam)->height * 0.004166667f;
                 h->elements[2].rgba.a = h->fade;
@@ -1040,100 +1046,103 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
 }
 
 void teardownHudInstancesAndUnbindNpcs(void) {
-    struct factor5_list_node *var_s1_2;
-    struct hud_struct *var_s0;
-    struct hud_struct *var_s0_2;
-    u16 temp_a0;
-    u32 var_s1;
-    u8 temp_v0;
+    struct factor5_list_node *unusedNode;
+    struct hud_struct *unusedHud;
+    struct hud_struct *unusedHud2;
+    u16 unusedTexId;
+    u32 i;
+    u8 unusedByte;
 
-    for (var_s1 = 0; var_s1 < 10;  var_s1++) {
-        releaseMaterialSlot(D_mission_overlay_8010CA30[0].texture_ids[var_s1]);
+    for (i = 0; i < 10;  i++) {
+        releaseMaterialSlot(gTargetingHuds[0].texture_ids[i]);
     }
-    for (var_s1 = 0; var_s1 < 2;  var_s1++) {
-        if (((D_mission_overlay_8010CA30[var_s1].secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES)
-            || (D_mission_overlay_8010CA30[var_s1].secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS))
-            && (D_mission_overlay_8010CA30[var_s1].unk210 != 0)) {
-            destroyNpcSlotChain(D_mission_overlay_8010CA30[var_s1].unk212);
+    for (i = 0; i < 2;  i++) {
+        if (((gTargetingHuds[i].secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES)
+            || (gTargetingHuds[i].secondaryWeapon == SECONDARY_WEAPON_SEEKER_TORPEDOS))
+            && (gTargetingHuds[i].locked != 0)) {
+            destroyNpcSlotChain(gTargetingHuds[i].lockSlot);
         }
-        if (D_mission_overlay_8010CA30[var_s1].unk274 != 0) {
-            factor5RemoveListNode(&D_mission_overlay_8010CA30[var_s1].node);
+        if (gTargetingHuds[i].audioActive != 0) {
+            factor5RemoveListNode(&gTargetingHuds[i].node);
         }
     }
 }
 
-/* Argument block of the 0xA message sent to a spawned missile's slot chain (0x20 bytes on the stack). */
+/*
+ * Argument block of the 0xA message sent to a spawned missile's slot chain (0x20 bytes on the stack): the
+ * GuidedSetMsg of guided_effect_npcs.c. steerPeriod is an f32 there; this file only ever stores integer 0.
+ */
 struct HudCueArgs {
-    /* 0x00 */ s16 unk00;
+    /* 0x00 */ s16 id;
     /* 0x02 */ u16 target;
-    /* 0x04 */ s32 unk04;
-    /* 0x08 */ f32 speed;
-    /* 0x0C */ f32 unk0C;
-    /* 0x10 */ f32 unk10;
-    /* 0x14 */ u8 unk14;
+    /* 0x04 */ s32 steerPeriod;
+    /* 0x08 */ f32 lifetime;
+    /* 0x0C */ f32 maxSpeed;
+    /* 0x10 */ f32 turnRate;
+    /* 0x14 */ u8 avoidTerrain;
     /* 0x15 */ u8 pad15[0xB];
 };
 
-extern f32 D_mission_overlay_8010B44C[];
-extern f32 D_mission_overlay_8010B454[];
-extern f32 D_mission_overlay_8010B45C[];
-extern f32 D_mission_overlay_8010B464[];
-extern f32 D_mission_overlay_8010B46C[];
-extern f32 D_mission_overlay_8010B474[];
-extern f32 D_mission_overlay_8010B47C[];
-extern f32 D_mission_overlay_8010B484[];
-extern f32 D_mission_overlay_8010B48C[];
-extern f32 D_mission_overlay_8010B494[];
-extern f32 D_mission_overlay_8010B49C[];
-extern f32 D_mission_overlay_8010B4A4[];
-extern f32 D_mission_overlay_8010B4AC[];
-extern f32 D_mission_overlay_8010B4C0[];
-extern f32 D_mission_overlay_8010B4CC[];
+extern f32 missileSpeeds[];
+extern f32 missileStrengthScales[];
+extern f32 torpedoSpeeds[];
+extern f32 torpedoStrengthScales[];
+extern f32 seekerMissileMaxSpeeds[];
+extern f32 seekerMissileTurnRates[];
+extern f32 seekerMissileStrengthScales[];
+extern f32 seekerTorpedoMaxSpeeds[];
+extern f32 seekerTorpedoTurnRates[];
+extern f32 seekerTorpedoStrengthScales[];
+extern f32 clusterMissileSpeeds[];
+extern f32 clusterMissileStrengthScales[];
+extern f32 bombStrengthScales[];
+extern f32 secondaryProjectileScale[];
+extern f32 ionCannonCockpitOffset[];
 void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame);
 
-void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon,
+void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon,
                                      s32 side, u16 target) {
-    Mat4x3 xf;
+    Mat4x3 muzzleFrame;
     Mat4x3 rot;
     Mat4x3 basis;
     struct HudCueArgs args;
     f32 scale[3];
     struct hud_struct *h;
-    u16 cue;
+    u16 cueSlot;
     f32 one;
-    f32 t;
-    f32 u;
+    f32 charge;
+    f32 sizeCharge;
 
     switch (weapon) {
     case SECONDARY_WEAPON_SEEKER_MISSILES:
     case SECONDARY_WEAPON_SEEKER_TORPEDOS:
         {
-            struct hud_struct *huds = D_mission_overlay_8010CA30;
+            struct hud_struct *huds = gTargetingHuds;
 
             h = &huds[idx];
         }
-        if (h->unk211 != 0) {
-            h->unk211 = 0;
+        if (h->fireUnguided != 0) {
+            h->fireUnguided = 0;
             goto unguided;
         }
-        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
+        computeAttachPointTransform(model, "scnd", side, muzzleFrame[0], rot, 0);
         if (weapon == SECONDARY_WEAPON_SEEKER_MISSILES) {
-            cue = dispatchCueByCategory(0xA, owner, xf[0], D_mission_overlay_8010B4C0, 1, 4.0f,
-                                        D_mission_overlay_8010B47C[h->secondaryWeaponIsAdvanced]);
-            args.unk0C = D_mission_overlay_8010B46C[h->secondaryWeaponIsAdvanced];
-            args.unk10 = D_mission_overlay_8010B474[h->secondaryWeaponIsAdvanced];
+            cueSlot = dispatchCueByCategory(0xA, owner, muzzleFrame[0], secondaryProjectileScale, 1, 4.0f,
+                                        seekerMissileStrengthScales[h->secondaryWeaponIsAdvanced]);
+            args.maxSpeed = seekerMissileMaxSpeeds[h->secondaryWeaponIsAdvanced];
+            args.turnRate = seekerMissileTurnRates[h->secondaryWeaponIsAdvanced];
         } else {
-            cue = dispatchCueByCategory(0xD, owner, xf[0], D_mission_overlay_8010B4C0, 1, 4.0f,
-                                        D_mission_overlay_8010B494[h->secondaryWeaponIsAdvanced]);
-            args.unk0C = D_mission_overlay_8010B484[h->secondaryWeaponIsAdvanced];
-            args.unk10 = D_mission_overlay_8010B48C[h->secondaryWeaponIsAdvanced];
+            cueSlot = dispatchCueByCategory(0xD, owner, muzzleFrame[0], secondaryProjectileScale, 1, 4.0f,
+                                        seekerTorpedoStrengthScales[h->secondaryWeaponIsAdvanced]);
+            args.maxSpeed = seekerTorpedoMaxSpeeds[h->secondaryWeaponIsAdvanced];
+            args.turnRate = seekerTorpedoTurnRates[h->secondaryWeaponIsAdvanced];
         }
-        args.unk00 = 0;
+        args.id = 0;
         args.target = target;
-        args.unk04 = 0;
-        args.unk14 = 0;
-        args.speed = 10.0f;
-        slotDispatcherIter(cue, 0xA, &args);
+        args.steerPeriod = 0;
+        args.avoidTerrain = 0;
+        args.lifetime = 10.0f;
+        slotDispatcherIter(cueSlot, 0xA, &args);
         if (weapon == SECONDARY_WEAPON_SEEKER_MISSILES) {
             play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
@@ -1143,83 +1152,83 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct MeshIns
         }
         break;
     case SECONDARY_WEAPON_BOMBS:
-        computeAttachPointTransform(model, "zb", 0, xf[0], rot, 0);
-        xf[3][0] = aim[3] * 4.0f + aim[9];
-        xf[3][1] = aim[4] * 4.0f + aim[10] + 2.0f;
-        xf[3][2] = aim[5] * 4.0f + aim[11];
-        dispatchCueByCategory(8, owner, xf[0], NULL, 0, 0.0f,
-                              D_mission_overlay_8010B4AC[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced]);
+        computeAttachPointTransform(model, "zb", 0, muzzleFrame[0], rot, 0);
+        muzzleFrame[3][0] = aim[3] * 4.0f + aim[9];
+        muzzleFrame[3][1] = aim[4] * 4.0f + aim[10] + 2.0f;
+        muzzleFrame[3][2] = aim[5] * 4.0f + aim[11];
+        dispatchCueByCategory(8, owner, muzzleFrame[0], NULL, 0, 0.0f,
+                              bombStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x47, 0x78,
                          0);
         break;
     case SECONDARY_WEAPON_MISSLES:
     case SECONDARY_WEAPON_PROTON_TORPEDOS:
     unguided:
-        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
+        computeAttachPointTransform(model, "scnd", side, muzzleFrame[0], rot, 0);
         if (weapon == SECONDARY_WEAPON_MISSLES) {
-            dispatchCueByCategory(0xA, owner, xf[0], D_mission_overlay_8010B4C0, 1,
-                                  D_mission_overlay_8010B44C[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced],
-                                  D_mission_overlay_8010B454[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced]);
+            dispatchCueByCategory(0xA, owner, muzzleFrame[0], secondaryProjectileScale, 1,
+                                  missileSpeeds[gTargetingHuds[idx].secondaryWeaponIsAdvanced],
+                                  missileStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
             play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         } else {
-            dispatchCueByCategory(0xD, owner, xf[0], D_mission_overlay_8010B4C0, 1,
-                                  D_mission_overlay_8010B45C[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced],
-                                  D_mission_overlay_8010B464[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced]);
+            dispatchCueByCategory(0xD, owner, muzzleFrame[0], secondaryProjectileScale, 1,
+                                  torpedoSpeeds[gTargetingHuds[idx].secondaryWeaponIsAdvanced],
+                                  torpedoStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
             play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         }
         break;
     case SECONDARY_WEAPON_CLUSTER_MISSILES:
     case SECONDARY_WEAPON_SEEKER_CLUSTER_MISSILES:
-        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
-        cue = dispatchCueByCategory(0xE, owner, xf[0], D_mission_overlay_8010B4C0, 1,
-                                    D_mission_overlay_8010B49C[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced],
-                                    D_mission_overlay_8010B4A4[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced]);
+        computeAttachPointTransform(model, "scnd", side, muzzleFrame[0], rot, 0);
+        cueSlot = dispatchCueByCategory(0xE, owner, muzzleFrame[0], secondaryProjectileScale, 1,
+                                    clusterMissileSpeeds[gTargetingHuds[idx].secondaryWeaponIsAdvanced],
+                                    clusterMissileStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
         if (weapon == SECONDARY_WEAPON_SEEKER_CLUSTER_MISSILES) {
-            args.unk00 = 0;
-            slotDispatcherIter(cue, 0xA, &args);
+            args.id = 0;
+            slotDispatcherIter(cueSlot, 0xA, &args);
         }
         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46, 0x78,
                          0);
         break;
     case SECONDARY_WEAPON_ION_CANNON:
-        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
-        if (gSceneViewSlots[gPlayers[0].inner.unk0B8].camera->viewMode == 3 && gPlayers[0].inner.craftType == 1) {
-            accumulateVectorInObjectFrame(xf[0], D_mission_overlay_8010B4CC, (f32 *)&gPlayers[0].inner);
+        computeAttachPointTransform(model, "scnd", side, muzzleFrame[0], rot, 0);
+        if (gSceneViewSlots[gPlayers[0].inner.playerIndex].camera->viewMode == 3 && gPlayers[0].inner.craftType == 1) {
+            accumulateVectorInObjectFrame(muzzleFrame[0], ionCannonCockpitOffset, (f32 *)&gPlayers[0].inner);
         }
         one = 1.0f;
-        buildMat34FromFrame(basis, xf, one);
+        buildMat34FromFrame(basis, muzzleFrame, one);
         {
-            struct HudInstance *huds = (struct HudInstance *)D_mission_overlay_8010CA30;
+            struct HudInstance *huds = (struct HudInstance *)gTargetingHuds;
 
-            t = huds[idx].holdTime / 3.0f;
+            charge = huds[idx].holdTime / 3.0f;
         }
-        if (one < t) {
-            t = one;
+        if (one < charge) {
+            charge = one;
         }
-        u = t;
-        if (t < 0.25f) {
-            u = 0.25f;
+        sizeCharge = charge;
+        if (charge < 0.25f) {
+            sizeCharge = 0.25f;
         }
-        scale[0] = u * 3.0f;
-        scale[1] = u * 3.0f;
-        scale[2] = u * 5.0f;
-        t = t + 0.1f;
-        if (one < t) {
-            t = one;
+        scale[0] = sizeCharge * 3.0f;
+        scale[1] = sizeCharge * 3.0f;
+        scale[2] = sizeCharge * 5.0f;
+        charge = charge + 0.1f;
+        if (one < charge) {
+            charge = one;
         }
-        dispatchCueByCategory(0xC, owner, xf[0], scale, 1, 10.0f, t * 4.0f);
+        dispatchCueByCategory(0xC, owner, muzzleFrame[0], scale, 1, 10.0f, charge * 4.0f);
         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 20.0f, 0.2f, 0, 0x34, 0x78,
                          0x3C);
         break;
     }
 }
 
-u8 refreshPlayerSecondaryWeaponHud(u8 arg0) {
+u8 refreshPlayerSecondaryWeaponHud(u8 hudIdx) {
     s32 isAdvanced;
 
-    if (arg0 == SECONDARY_WEAPON_UNUSED) {
+    if (hudIdx == SECONDARY_WEAPON_UNUSED) {
         switch (gMissionState.secondaryWeapon) {
             case SECONDARY_WEAPON_MISSLES:
             case SECONDARY_WEAPON_SEEKER_MISSILES:
@@ -1239,44 +1248,44 @@ u8 refreshPlayerSecondaryWeaponHud(u8 arg0) {
     } else {
         isAdvanced = 0;
     }
-    return configurePlayerSecondaryWeaponHud(arg0, gMissionState.secondaryWeapon, gMissionState.secondaryWeaponMax, isAdvanced);
+    return configurePlayerSecondaryWeaponHud(hudIdx, gMissionState.secondaryWeapon, gMissionState.secondaryWeaponMax, isAdvanced);
 }
 
-void resetTransientPlayerStateFlags(void) {
-    u8 var_s1;
-    struct hud_struct *temp_s0;
+void resetTargetingHudStates(void) {
+    u8 i;
+    struct hud_struct *hud;
 
-    for (var_s1 = 0; var_s1 < 2;  var_s1++) {
-        temp_s0 = &D_mission_overlay_8010CA30[var_s1];
-        switch (temp_s0->secondaryWeapon) {
+    for (i = 0; i < 2;  i++) {
+        hud = &gTargetingHuds[i];
+        switch (hud->secondaryWeapon) {
         case SECONDARY_WEAPON_SEEKER_MISSILES:
         case SECONDARY_WEAPON_SEEKER_TORPEDOS:
-            temp_s0->secondaryWeaponState = 0;
-            temp_s0->unk210 = 0;
-            temp_s0->unk211 = 0;
+            hud->secondaryWeaponState = 0;
+            hud->locked = 0;
+            hud->fireUnguided = 0;
             break;
         case SECONDARY_WEAPON_ION_CANNON:
         case SECONDARY_WEAPON_MISSLES:
         case SECONDARY_WEAPON_BOMBS:
         case SECONDARY_WEAPON_PROTON_TORPEDOS:
-            temp_s0->secondaryWeaponState = 0;
+            hud->secondaryWeaponState = 0;
             break;
         }
         if (getPlayerVehicleId(0) != CRAFT_XWING) {
-            temp_s0->alpha_scaling = 1.0f;
-        } else if (!isWeaponSlotReady(0U)) {
-            temp_s0->alpha_scaling = 0.0f;
+            hud->alpha_scaling = 1.0f;
+        } else if (!areXwingSFoilsOpen(0U)) {
+            hud->alpha_scaling = 0.0f;
         } else {
-            temp_s0->alpha_scaling = 1.0f;
+            hud->alpha_scaling = 1.0f;
         }
     }
 }
 
 void resetSecondaryWeaponCount(void) {
-    u8 var_a0;
+    u8 i;
 
-    for (var_a0 = 0; var_a0 < 2; var_a0++) {
-        D_mission_overlay_8010CA30[var_a0].secondaryWeaponCount = D_mission_overlay_8010CA30[var_a0].secondaryWeaponReset;
+    for (i = 0; i < 2; i++) {
+        gTargetingHuds[i].secondaryWeaponCount = gTargetingHuds[i].secondaryWeaponReset;
     }
 }
 
@@ -1284,28 +1293,28 @@ struct UnkHudVec3Words {
     s32 v[3];
 };
 
-s32 getActiveHudInstanceTargetPosition(struct UnkHudVec3Words *arg0) {
-    struct hud_struct *hud = D_mission_overlay_8010CA30;
+s32 getBombImpactPoint(struct UnkHudVec3Words *out) {
+    struct hud_struct *hud = gTargetingHuds;
 
-    if (hud->secondaryWeapon == 4 && hud->secondaryWeaponState != 0 && hud->unk228 != 0) {
-        *arg0 = *(struct UnkHudVec3Words *)hud->unk21C;
+    if (hud->secondaryWeapon == 4 && hud->secondaryWeaponState != 0 && hud->hasImpact != 0) {
+        *out = *(struct UnkHudVec3Words *)hud->targetPos;
         return 1;
     }
     return 0;
 }
 
-u8 isHudSecondaryWeaponActive(void) {
-    s32 var_a0;
+u8 isBombSightActive(void) {
+    s32 active;
 
-    var_a0 = 0;
-    if (D_mission_overlay_8010CA30[0].secondaryWeapon == SECONDARY_WEAPON_BOMBS) {
-        var_a0 = D_mission_overlay_8010CA30[0].secondaryWeaponState > 0U;
+    active = 0;
+    if (gTargetingHuds[0].secondaryWeapon == SECONDARY_WEAPON_BOMBS) {
+        active = gTargetingHuds[0].secondaryWeaponState > 0U;
     }
-    return var_a0;
+    return active;
 }
 
-u8 getHudSecondaryWeponCount(void) {
-    return D_mission_overlay_8010CA30[0].secondaryWeaponCount;
+u8 getHudSecondaryWeaponCount(void) {
+    return gTargetingHuds[0].secondaryWeaponCount;
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_targeting", fake_func_800FEF04);

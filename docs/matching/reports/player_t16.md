@@ -2,13 +2,13 @@
 
 ## Port from build-check
 
-Matched `playerT16Init` (141), `playerT16Update` (266), `triggerT16Effect` (62).
+Matched `playerT16Init` (141), `playerT16Update` (266), `playerT16FireBlaster` (62).
 
 - `playerT16Update` needs a second local copy of `arg2` (`spawnArgs`); without it: score 47, three instructions short. Their duplicate `return 1` in case 5 was not needed.
 - Local types: `T16Player`, `T16Cell`, `T16SlotArgs`. `playerT16Init` still uses raw offsets into the player slot.
 - The `INCLUDE_RODATA` for `D_mission_overlay_800A60C8` is gone (the literal 0.2f is emitted); its padding word is `const u32 rodata_pad_0BD840`.
-- `D_mission_overlay_800A6074` ("a_b") stays `INCLUDE_RODATA` + `extern` because `playerT16MainUpdate` (still asm) uses it.
-- Not tried: `computeT16Transform` (tier C: register pins in their version) and `playerT16MainUpdate` (tier B).
+- `strT16BlasterAttach` ("a_b") stays `INCLUDE_RODATA` + `extern` because `playerT16UpdateWeapons` (still asm) uses it.
+- Not tried: `playerT16UpdateFlight` (tier C: register pins in their version) and `playerT16UpdateWeapons` (tier B).
 
 ## Legitimacy fixes
 
@@ -35,18 +35,18 @@ rom:0xBE598 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 
 ## Second pass
 
-- `playerT16MainUpdate` (183) matched. It is the Falcon `spawnFalconEngineParticles` shape (player_falcon) with the `triggerT16Effect` body inlined; locals must be declared `tex`, `args`, `out`, `p`, `q` to get the target stack layout. It takes `f32 dt` and the caller passes `*(f32 *)arg2`; it needs `mission_overlay/player_xwing.h` for the `f32` prototype of `tickHudInstanceTargetingAndSpawns`.
-- `computeT16Transform` stays asm with a draft (score 121). It is the simple form of player_xwing's `playWeaponFireSound` (same unresolved issue): the target keeps a dead `0.375f` in `$fs1` (zeroed on the braking path) and reloads it at the end. gcc drops the dead stores, so the frame is 8 bytes small and the constants/registers differ. Local `T16State {s32 idx; f32 f4;}`.
+- `playerT16UpdateWeapons` (183) matched. It is the Falcon `playerFalconUpdateWeapons` shape (player_falcon) with the `playerT16FireBlaster` body inlined; locals must be declared `tex`, `args`, `out`, `p`, `q` to get the target stack layout. It takes `f32 dt` and the caller passes `*(f32 *)arg2`; it needs `mission_overlay/player_xwing.h` for the `f32` prototype of `updateSecondaryWeaponFireState`.
+- `playerT16UpdateFlight` stays asm with a draft (score 121). It is the simple form of player_xwing's `playerXwingUpdateFlight` (same unresolved issue): the target keeps a dead `0.375f` in `$fs1` (zeroed on the braking path) and reloads it at the end. gcc drops the dead stores, so the frame is 8 bytes small and the constants/registers differ. Local `T16State {s32 idx; f32 f4;}`.
 
-## Third pass (computeT16Transform)
+## Third pass (playerT16UpdateFlight)
 
-Draft improved 121 -> 28 (same 248 instructions, frame matches). Tricks: never-false `if (p->unk0CC || fs1)` keeps the dead 0.375f alive; `bea = D_mission_overlay_8010BEA8` assigned early (a saved register for the BEA8 base); no `btn` temporaries; second speed test written un-negated. Left: saved-register numbering (target BE18=s3 BEA8=s0, ours swapped), dt `mtc1` position / idx reg (a2 vs a1), one `mul.s` operand order. For a matching build the function needs prototype `(T16State *, f32)` and the call `*(f32 *)arg2`.
+Draft improved 121 -> 28 (same 248 instructions, frame matches). Tricks: never-false `if (p->unk0CC || fs1)` keeps the dead 0.375f alive; `bea = gButtonHoldTime` assigned early (a saved register for the BEA8 base); no `btn` temporaries; second speed test written un-negated. Left: saved-register numbering (target BE18=s3 BEA8=s0, ours swapped), dt `mtc1` position / idx reg (a2 vs a1), one `mul.s` operand order. For a matching build the function needs prototype `(T16State *, f32)` and the call `*(f32 *)arg2`.
 
 ## Depth pass (2026-11-30)
 
-### computeT16Transform: MATCHED (248)
+### playerT16UpdateFlight: MATCHED (248)
 
-Rewritten in the shape of `computeFalconFlightTransform` (player_falcon): the `bea` pointer and the never-false
+Rewritten in the shape of `playerFalconUpdateFlight` (player_falcon): the `bea` pointer and the never-false
 `if (p->unk0CC || fs1)` trick are gone. Two constructs do the work:
 - `thr = D_8010BEA8[idx][countTrailingZeros16(...)]; if (k < thr) k = thr;` after the speed line (`k` = the dead
   0.375/0.0 value). Flow deletes `k = thr` and jump2 the empty branch after allocation; until then it splits the
@@ -59,8 +59,8 @@ Rewritten in the shape of `computeFalconFlightTransform` (player_falcon): the `b
   so 6.0 is the shorter-lived pseudo and local-alloc gives it `$f0`. With 6.0 in the multi-set `tmp` and the load
   in the multi-set `one`, neither is boosted, the load stays first, 6.0 lives longer and gets `$f2`. The Falcon
   worker's `tmp = 5.625f; tmp *= one` got the registers right but the load order wrong because `one` was set once.
-- Prototype is now `computeT16Transform(T16State *, f32)`; `playerT16Update` calls it with
+- Prototype is now `playerT16UpdateFlight(T16State *, f32)`; `playerT16Update` calls it with
   `((T16State *)state, *(f32 *)arg2)` and still matches. `T16State` moved out of the draft to file scope.
 
-The same 6.0 trick should finish `computeFalconFlightTransform` (player_falcon, its 5.625 clamp) and
-`buildNabooSubmodelTransform` (player_naboo_starfighter, its 6.0 clamp), both score 3 with exactly this difference.
+The same 6.0 trick should finish `playerFalconUpdateFlight` (player_falcon, its 5.625 clamp) and
+`playerNabooStarfighterUpdateFlight` (player_naboo_starfighter, its 6.0 clamp), both score 3 with exactly this difference.

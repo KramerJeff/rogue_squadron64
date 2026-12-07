@@ -190,7 +190,7 @@ static f32 jtbl_800A66F8[0x1E] = {
 }; /* const */
 static ? D_800A6638;                                /* unable to generate initializer: unknown type; const */
 
-void func_800C298C(void *arg0, struct func_800C0084_type *arg1) {
+void func_800C298C(void *arg0, struct HudContext *arg1) {
     u8 sp18;
     f32 sp68;
     f32 sp6C;

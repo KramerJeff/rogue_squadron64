@@ -19,7 +19,7 @@ Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `l
   instructions against 131).
 - The bug is in the original: `$s1` (`idx`) is written only by `addu $s1, $s0, $zero` at 800ADFD4, in the
   `len < best` arm. It is read by `andi $v0, $s1, 0xFF` at 800AE000, and before that the function only saves it.
-- The one caller (`tickCinematicEffectObject`) passes `maxDist` = 3.2f, so the game returns before the read.
+- The one caller (`playerSnowSpeederUpdateWeapons`) passes `maxDist` = 3.2f, so the game returns before the read.
 - Forms tried: initialiser, assignment before the loop, `for` comma and chained forms, `s32`/`u32` types, and guards
   on `best >= 1000.0f`. All add at least one instruction.
 
