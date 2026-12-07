@@ -37,7 +37,7 @@ SprayListOwner/SprayDrawMsg/SprayParamMsg/SprayHitMsg/SprayProbe/SprayHit, CueSp
 MissionStatsLocal (a local view of `missionStats` with only the first 3 u32 fields; the header's `struct mission_stats` has
 the same first fields).
 Prototypes declared locally: revalidateNpcSlotIterator, findSegmentObjectSphereHit, transformMeshPartIntoWorld,
-the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, play3DSoundEvent, sampleTerrainHeightAtWorldXz,
+the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, sndAddEmitter, sampleTerrainHeightAtWorldXz,
 isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, isSphereInViewFrustum, rs_malloc,
 getPlayerNpcSlot, func_mission_overlay_800EFD6C(s32) (it takes 0xFA here, but song_slots_cues.c defines it as `void(void)`),
 the three effect handlers, and the asset loaders used by loadWeaponsHobObjects.
@@ -105,7 +105,7 @@ Score history: first compiling draft 146 (1080 insns) -> 92 (1078) -> 59 -> 18 -
   * d; ...`. With `dx/dy/dz` (or the expression written out, or an inline) local-alloc ties the position load to
   the difference and square (`sub.s $f6,$f6,$f0`); the target has the load in f2 and the difference in f0. Found
   with a 60-line test file compiled by cc1n64 under wibo (three variants side by side, seconds).
-- Everything else (the two-call `play3DSoundEvent` with float immediates in a3, the shared
+- Everything else (the two-call `sndAddEmitter` with float immediates in a3, the shared
   `destroyNpcSlotByIndex(self->unk16); return 1;` cross-jumped into the expire block, the `goto sound` into the
   explosion block for the "hit absorbed" case, stack layout incl. the `big` byte spilled to sp+0xA0, the 0x30
   frame copy loop) came out right from the first draft.

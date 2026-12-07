@@ -245,12 +245,12 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     initSpeechSubsystem(0, D_main_bss_80130B62);
     D_menu_overlay_800CDFB0 = NULL;
     D_menu_overlay_800CDABF = 0;
-    parseLoadedSndSection(3);
-    loadSongAssetByName(gMainLoopWorkerId, 5);
-    playSimpleAudioCmd(0x74, 0, 0xFD);
-    playSimpleAudioCmd(0x7F, 0, 0xFE);
-    D_menu_overlay_800CDCE0 = playSongById(3, 5, findAudioChannelById(5), 0);
-    D_menu_overlay_800CDCE4 = bsearchFactor5TableByU16Key(0x2B, 0x3C, 0x40);
+    pushSndGroup(3);
+    loadSongFileById(gMainLoopWorkerId, 5);
+    sndVolume(0x74, 0, 0xFD);
+    sndVolume(0x7F, 0, 0xFE);
+    D_menu_overlay_800CDCE0 = sndSeqPlay(3, 5, findLoadedSongFile(5), 0);
+    D_menu_overlay_800CDCE4 = sndFXStart(0x2B, 0x3C, 0x40);
     D_menu_overlay_800CDAC8 = arg0;
     gFrameCounter = 0;
     gBridgeRenderCtxFull.lights = D_menu_overlay_800CDB20;
@@ -461,7 +461,7 @@ void handleCraftSelectInput(void) {
     switch (bridgeTransitionState) {
         case 0:
             if (bridgeMenuDisplayLevel != bridgeMenuDesiredLevel) {
-                safeLookup3DSoundEntry(bsearchFactor5TableByU16Key(0x2C, 0x51, 0x40), 0);
+                sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0);
                 D_menu_overlay_800CDB00 = 0.0f;
                 bridgeTransitionState = 1;
             }
@@ -495,7 +495,7 @@ void handleCraftSelectInput(void) {
                 if (D_menu_overlay_800CDABA == 0) {
                     layoutMenuTextRow(D_menu_overlay_800CDCDC, bridgeMenuDisplayLevel);
                 }
-                safeLookup3DSoundEntry(bsearchFactor5TableByU16Key(0x2C, 0x51, 0x40), 0x3000);
+                sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0x3000);
                 D_menu_overlay_800CDB00 = 0.0f;
                 D_menu_overlay_800CDABA = 0;
                 bridgeTransitionState = 3;
@@ -545,7 +545,7 @@ void handleCraftSelectInput(void) {
         } else {
             startTypewriterScroll(D_menu_overlay_800CDFAC);
             if (D_menu_overlay_800CC700 != -1) {
-                stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+                sndFXKeyOff(D_menu_overlay_800CC700);
                 D_menu_overlay_800CC700 = -1;
             }
             D_menu_overlay_800CDABC = 1;
@@ -579,7 +579,7 @@ void handleCraftSelectInput(void) {
                 bridgeMenuState = 2;
                 D_menu_overlay_800CDB00 = 0.0f;
                 bridgeTransitionState = 3;
-                safeLookup3DSoundEntry(bsearchFactor5TableByU16Key(0x2C, 0x51, 0x40), 0x3000);
+                sndFXPitchBend(sndFXStart(0x2C, 0x51, 0x40), 0x3000);
                 D_menu_overlay_800CE6A8 = 1.0f;
             }
             break;
@@ -596,16 +596,16 @@ void handleCraftSelectInput(void) {
                 }
             levelChanged:
                 if (bridgeMenuPreviousLevel != bridgeMenuDesiredLevel) {
-                    bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                    sndFXStart(0x17, 0x64, 0x40);
                     crossFadeToText(D_menu_overlay_800CDFA4, getGameOrFrontText(bridgeMenuDesiredLevel));
                     if (D_menu_overlay_800CDFB0 != NULL) {
-                        setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
+                        requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
                     }
                     D_menu_overlay_800CDB0C = 1.0f;
                     if (D_menu_overlay_800CDABB) {
                         startTypewriterScroll(D_menu_overlay_800CDFAC);
                         if (D_menu_overlay_800CC700 != -1) {
-                            stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+                            sndFXKeyOff(D_menu_overlay_800CC700);
                             D_menu_overlay_800CC700 = -1;
                         }
                         D_menu_overlay_800CDABC = 1;
@@ -626,13 +626,13 @@ void handleCraftSelectInput(void) {
                     if (D_menu_overlay_800CDABB) {
                         startTypewriterScroll(D_menu_overlay_800CDFAC);
                         if (D_menu_overlay_800CC700 != -1) {
-                            stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+                            sndFXKeyOff(D_menu_overlay_800CC700);
                             D_menu_overlay_800CC700 = -1;
                         }
                         D_menu_overlay_800CDABB = 0;
                         D_menu_overlay_800CDABC = 1;
                     }
-                    bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+                    sndFXStart(0x18, 0x5F, 0x40);
                     crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x3A));
                     ((void (*)(u8, u8)) printLevelSelectWeaponText)(bridgeMenuDesiredLevel, 0);
                     bridgeMenuState = 3;
@@ -648,15 +648,15 @@ void handleCraftSelectInput(void) {
                 if (D_menu_overlay_800CDABB) {
                     startTypewriterScroll(D_menu_overlay_800CDFAC);
                     if (D_menu_overlay_800CC700 != -1) {
-                        stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+                        sndFXKeyOff(D_menu_overlay_800CC700);
                         D_menu_overlay_800CC700 = -1;
                     }
                     D_menu_overlay_800CDABB = 0;
                     D_menu_overlay_800CDABC = 1;
                 }
-                bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
-                queueAudioVoiceCmd(0, 1000, D_menu_overlay_800CDCE0, 1);
-                playSimpleAudioCmd(0, 1000, 0xFE);
+                sndFXStart(0x18, 0x5F, 0x40);
+                sndSeqVolume(0, 1000, D_menu_overlay_800CDCE0, 1);
+                sndVolume(0, 1000, 0xFE);
                 D_menu_overlay_800CDAB9 = 1;
                 D_menu_overlay_800CDABA = 1;
                 bridgeMenuDisplayLevel = 0xFF;
@@ -753,7 +753,7 @@ void handleLevelSelectStartConfirm(void) {
         if (D_menu_overlay_800CDABB) {
             startTypewriterScroll(D_menu_overlay_800CDFAC);
             if (D_menu_overlay_800CC700 != -1) {
-                stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+                sndFXKeyOff(D_menu_overlay_800CC700);
                 D_menu_overlay_800CC700 = -1;
             }
             D_menu_overlay_800CDABB = 0;
@@ -761,7 +761,7 @@ void handleLevelSelectStartConfirm(void) {
         }
         if (D_menu_overlay_800CDAC7 == 1) {
             crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x39));
-            bsearchFactor5TableByU16Key(0x19, 0x5F, 0x40);
+            sndFXStart(0x19, 0x5F, 0x40);
             bridgeMenuState = 2;
             D_menu_overlay_800CDAC7 = 0;
             D_menu_overlay_800CE6A8 = 1.0f;
@@ -821,7 +821,7 @@ void runScriptedCraftCinematicEvent(f32 dt) {
         bridgeDisplayFlickerTimer = bridgeDisplayFlickerTimer - dt;
         if (bridgeDisplayFlickerTimer < 0.0f) {
             if (bridgeDisplayFlickerTimer + dt >= 0.0f) {
-                bsearchFactor5TableByU16Key(0x2D, 0x50, 0x40);
+                sndFXStart(0x2D, 0x50, 0x40);
             }
             D_menu_overlay_800CDD78->rgba.a = (s16) rand() % 63 + 0x50;
             if (bridgeDisplayFlickerTimer < -0.4f) {
@@ -1163,20 +1163,20 @@ void startSlotLoopAnimWithVoiceSync(f32 arg0) {
                 D_menu_overlay_800CDABF = temp_s0;
                 D_menu_overlay_800CDB0C = -10.0f;
             }
-            D_menu_overlay_800CC700 = bsearchFactor5TableByU16Key(0x43, 0x32, 0x40);
+            D_menu_overlay_800CC700 = sndFXStart(0x43, 0x32, 0x40);
             break;
         case 2:
-            stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+            sndFXKeyOff(D_menu_overlay_800CC700);
             D_menu_overlay_800CC700 = -1;
             break;
         case 3:
             if (D_menu_overlay_800CDFB0 != NULL) {
-                setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
+                requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
             }
-            stopVoiceByHandleLocked(D_menu_overlay_800CC700);
+            sndFXKeyOff(D_menu_overlay_800CC700);
             /* fallthrough */
         case 4:
-            bsearchFactor5TableByU16Key(0x42, 0x55, 0x40);
+            sndFXStart(0x42, 0x55, 0x40);
             break;
     }
     if (bridgeTransitionState == 0) {
@@ -1266,10 +1266,10 @@ void applyPlayerSlotAnimChannelKeyframe(u8 arg0, u8 arg1, f32 arg2) {
 }
 
 void drainAudioAndFinalizeSpeechBuffer(void) {
-    tickMusyXIfActive();
+    sndSilence();
     do {
 
-    } while (!(anyAudioSlotActive()));
+    } while (!(sndIsIdle()));
     bufferArbiterProducerScanWait();
     destroyPlayerShipRecord(D_menu_overlay_800CDCDC, &D_menu_overlay_800CDC80);
     shutdownFormatMessageWorker();
@@ -1291,10 +1291,10 @@ extern void *D_menu_overlay_800CDFB0;
 s32 requestViFlagsClear(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
-    queueAudioVoiceCmd(0, 400, D_menu_overlay_800CDCE0, 1);
-    playSimpleAudioCmd(0, 400, 0xFE);
+    sndSeqVolume(0, 400, D_menu_overlay_800CDCE0, 1);
+    sndVolume(0, 400, 0xFE);
     if (D_menu_overlay_800CDFB0 != NULL) {
-        setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
+        requestVoiceLineFadeOut(D_menu_overlay_800CDFB0);
     }
     setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
     setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);

@@ -394,10 +394,10 @@ void startCraftGroundWashSound(struct inner_player_struct *craft) {
         switch (surface) {
             case 0:
             default:
-                play3DSoundEvent((struct Unk3DAudioNode *)&craft->groundSoundNode, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
+                sndAddEmitter((struct SndEmitter *)&craft->groundSoundNode, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7E, 0x7D, 0x50);
                 break;
             case 1:
-                play3DSoundEvent((struct Unk3DAudioNode *)&craft->groundSoundNode, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
+                sndAddEmitter((struct SndEmitter *)&craft->groundSoundNode, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 18.0f, 0.6f, 15, 0x7F, 0x7D, 0x50);
                 break;
         }
     }
@@ -457,7 +457,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     rs_memset(buf, 0, 0xC);
     if (craft->groundSoundActive != 0 && D_mission_overlay_8010CA20 == 0 &&
         (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
-        updateActive3DAudioSource((struct Unk3DAudioSource *)&craft->groundSoundNode, (struct Unk3DVec *)craft->frame.v.pos,
+        sndUpdateEmitter((struct SndEmitterUpdateView *)&craft->groundSoundNode, (struct Unk3DVec *)craft->frame.v.pos,
                                   (struct Unk3DVec *)craft->frame.v.fwd, 0x7D);
     }
     heightAboveGround = sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, 0) - craft->frame.v.pos[1];
@@ -485,7 +485,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
                 startCraftGroundWashSound(craft);
             } else if (craft->groundSoundActive != 0) {
                 craft->groundSoundActive = 0;
-                factor5RemoveListNode(&craft->groundSoundNode);
+                sndRemoveEmitter(&craft->groundSoundNode);
             }
             groundEffectHeight = -10.0f;
             break;
@@ -514,7 +514,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
         startCraftGroundWashSound(craft);
     } else if (craft->groundSoundActive != 0) {
         craft->groundSoundActive = 0;
-        factor5RemoveListNode(&craft->groundSoundNode);
+        sndRemoveEmitter(&craft->groundSoundNode);
     }
     switch (craft->craftType) {
         case 3:
@@ -874,7 +874,7 @@ static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *c
     }
     if (craft->groundSoundActive != 0) {
         craft->groundSoundActive = 0U;
-        factor5RemoveListNode(&craft->groundSoundNode);
+        sndRemoveEmitter(&craft->groundSoundNode);
     }
 }
 
@@ -955,7 +955,7 @@ skip:
     }
     if (craft->groundSoundActive != 0) {
         craft->groundSoundActive = 0;
-        factor5RemoveListNode(&craft->groundSoundNode);
+        sndRemoveEmitter(&craft->groundSoundNode);
     }
     if (hitGround == 1 && isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) == 1) {
         spawnWaterSprayDebrisAndBurst(craft->frame.v.pos, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
@@ -1025,7 +1025,7 @@ void startPlayerCraftDeathSpiral(struct inner_player_struct *craft) {
     startPlayerRumblePatternInline(craft, 11);
     if (craft->groundSoundActive != 0) {
         craft->groundSoundActive = 0;
-        factor5RemoveListNode(&craft->groundSoundNode);
+        sndRemoveEmitter(&craft->groundSoundNode);
     }
 }
 
@@ -1079,9 +1079,9 @@ void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
     switch (collision) {
         case 1:
             if (hit == 0) {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
                 if (isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) != 1) {
                     craft->frame.v.fwd[1] = 0.0f;
                     normalize_vector(craft->frame.v.fwd);
@@ -1097,9 +1097,9 @@ void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
             break;
         case 2:
             if (hit == 0) {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
+                sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x3E, 0x7A, 0x28);
             } else {
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
+                sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 24.0f, 0.2f, 0, 0xC, 0x73, 0x28);
                 if (isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058) != 1) {
                     craft->frame.v.fwd[1] = 0.0f;
                     normalize_vector(craft->frame.v.fwd);
@@ -1326,11 +1326,11 @@ static inline void orthogonalizeCraftAxesInline(f32 *right, f32 *up, f32 *fwd) {
     normalize_vector(up);
 }
 
-/* play3DSoundEvent at the craft's position and velocity. As inline parameters the float constants reach the call
+/* sndAddEmitter at the craft's position and velocity. As inline parameters the float constants reach the call
  * directly (lui a3), so the two 24.0f arguments in case 2 are not CSE'd into one call-saved FPR. */
 static inline void playCraftSound3DInline(struct inner_player_struct *craft, f32 vol, f32 range, s32 arg5, u16 id, u8 arg7,
                                           u8 arg8) {
-    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, vol, range, arg5, id,
+    sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, vol, range, arg5, id,
                      arg7, arg8);
 }
 
@@ -1946,7 +1946,7 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSo
         return;
     }
     if (hitSource != NULL) {
-        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)craft->frame.v.pos, (struct Unk3DVecCopy *)craft->frame.v.vel, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
+        sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, 24.0f, 0.6f, 0, 0x1B, 0x7F, 0x5A);
         switch (craft->craftType) {
             case 0:
             case 2:
@@ -2121,7 +2121,7 @@ void destroySceneNpcsAndUnlink(struct inner_player_struct *craft) {
     }
     if (craft->groundSoundActive != 0) {
         craft->groundSoundActive = 0U;
-        factor5RemoveListNode(&craft->groundSoundNode);
+        sndRemoveEmitter(&craft->groundSoundNode);
     }
 }
 

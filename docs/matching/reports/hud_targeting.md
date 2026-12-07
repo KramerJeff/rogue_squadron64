@@ -49,7 +49,7 @@ about 15 minutes together.
   two per-level floats at 0xC/0x10).
 - `struct HudVehicleSlot` / `HudVehicleSlotState`: `gSceneViewSlots` (stride 0x144, only `state->mode` at +4
   read). effect_objects has the same object as `struct UnkSceneNode`, player_t16 as a byte view; no header declares it.
-- Local prototypes matching the definitions: `mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *)`,
+- Local prototypes matching the definitions: `sndEmitterVoiceID(struct UnkMusyxGatedObject *)`,
   `accumulateVectorInObjectFrame(f32 *, f32 *, f32 *)` (called with `(f32 *)&gPlayers[0].inner`, the frame the
   definition indexes from).
 - Casts only at calls whose prototypes use another file's struct for the same object: `(struct Unk3DAudioNode *)`,

@@ -243,7 +243,7 @@ What decided it, in order of points:
 - **The 24.0f in case 2** (64 -> 1, also fixed the 1.0f register and a 2-instruction shift): a direct call with a float
   constant in a register argument first loads it into a pseudo (calls.c precomputes "expensive" arguments). CSE then
   merged the two 24.0f of case 2 (head sound and hit sound) into one pseudo that lived in $f20 across the calls
-  (`lwc1` + `mfc1 a3`). Proved by perturbing one constant (score 22). Routing all five play3DSoundEvent calls through
+  (`lwc1` + `mfc1 a3`). Proved by perturbing one constant (score 22). Routing all five sndAddEmitter calls through
   `static inline playCraftSound3DInline(arg0, f32 vol, f32 range, ...)` passes the constants as inline parameters;
   substituted parameters skip the precompute pseudo, so each call gets `lui a3, 0x41c0` as in the target.
 - Not tried / not needed: permuter. Tried and dropped: one bank inline with pointer parameters (352), an inline for

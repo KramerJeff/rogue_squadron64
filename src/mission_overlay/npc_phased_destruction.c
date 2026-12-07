@@ -230,8 +230,8 @@ typedef struct {
     u8 subKind;
 } PhasedScriptMessage;
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 void rs_free(void *);
 f32 sinf(f32);
 extern PhasedCurveParams gPhasedCraftPathParams[];
@@ -298,22 +298,22 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             case 0:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                play3DSoundEventVariant(o->sound, o, (f32 *)&o->velocity, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
+                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
                 break;
             case 1:
                 o->soundId = 0x7D;
                 o->soundActive = 1;
-                play3DSoundEventVariant(o->sound, o, (f32 *)&o->velocity, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
+                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
                 break;
             case 2:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                play3DSoundEventVariant(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
+                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
                 break;
             case 3:
                 o->soundId = 0x7C;
                 o->soundActive = 1;
-                play3DSoundEventVariant(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
+                sndAddEmitterEx(o->sound, o, (f32 *)&o->velocity, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
                 break;
             }
         }
@@ -331,7 +331,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 2:
         if (o->soundActive == 1) {
             o->soundActive = 0;
-            factor5RemoveListNode(o->sound);
+            sndRemoveEmitter(o->sound);
         }
         if (o->curve != NULL) {
             rs_free(o->curve);
@@ -370,19 +370,19 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             spawnPhasedCraftDeathEffects(o);
             switch (o->variant) {
             case 0:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 20.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 1:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x23, 0x7F, 0x50);
                 break;
             case 2:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                 break;
             case 3:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
                 break;
             case 4:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.8f, 0, 0x24, 0x7F, 0x50);
                 break;
             }
             destroyNpcSlotByIndex(npc->slotIndex);
@@ -398,7 +398,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         return 1;
     case 4:
         if (o->soundActive != 0) {
-            updateActive3DAudioSource(o->sound, o, (f32 *)&o->velocity, o->soundId);
+            sndUpdateEmitter(o->sound, o, (f32 *)&o->velocity, o->soundId);
         }
         submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o, o->radius);
         if (o->curve != NULL) {
@@ -411,15 +411,15 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             extrapolateNpcPositionForCurrentMode(hit);
             switch (o->variant) {
             case 1:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                 break;
             case 3:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             case 0:
             case 2:
             case 4:
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)o, (struct SndFVector *)&o->velocity, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->damage) <= 0) {
@@ -434,7 +434,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
                 setObjectFlagBit4(npc);
                 if (o->soundActive == 1) {
                     o->soundActive = 0;
-                    factor5RemoveListNode(o->sound);
+                    sndRemoveEmitter(o->sound);
                 }
             }
         }

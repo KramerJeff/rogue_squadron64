@@ -211,7 +211,7 @@ void playerTieInterceptorFireBlaster(TieFire *state, u32 side) {
         }
     }
     dispatchCueByCategory(2, p->npcSlot, m[0], gTieInterceptorShotScale, 1, 12.5f, p->blasterDamageMultiplier);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
+    sndAddEmitter(0, (struct SndFVector *)m[0], (struct SndFVector *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
 
 extern union ControllerSettings gControllerBindings[4];

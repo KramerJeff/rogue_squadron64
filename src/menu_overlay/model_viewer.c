@@ -159,7 +159,7 @@ void setNewAndPreviousButtonsPressed(void);
 u32 getControllerNewButtonsPressed(u8);
 s32 isUnlockBitSet(u8);
 void setUnlockBitAndPersist(u8);
-void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
+void sndSeqVolume(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
 
 /* Push a mesh node onto the front of the view's draw list. */
 #define VIEW_PUSH(node)                                                                              \
@@ -302,7 +302,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         case 4:
             timer += dt;
             if (timer > 0.3f && !soundPlayed) {
-                bsearchFactor5TableByU16Key(0x25, 0x73, 0x40);
+                sndFXStart(0x25, 0x73, 0x40);
                 soundPlayed = 1;
             }
             for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
@@ -377,13 +377,13 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
             break;
         }
         if ((skip || done) && !isPlayerShipActive()) {
-            queueAudioVoiceCmd(0, 300, D_menu_overlay_800D00A8, 1);
-            playSimpleAudioCmd(0, 300, 0xFE);
+            sndSeqVolume(0, 300, D_menu_overlay_800D00A8, 1);
+            sndVolume(0, 300, 0xFE);
             updateTextOverlayLookupEntry(D_menu_overlay_800D0364, &D_menu_overlay_800D0370, 16.0f);
         }
     }
-    tickMusyXIfActive();
-    while (!anyAudioSlotActive()) {
+    sndSilence();
+    while (!sndIsIdle()) {
     }
     bufferArbiterProducerScanWait();
     destroyPlayerShipRecord(D_menu_overlay_800D0364, &D_menu_overlay_800D0370);
@@ -670,10 +670,10 @@ void runModelViewerSoundDemo(u8 craft) {
     u8 i;
 
     rs_memset((u8 *)vel, 0, 0xC);
-    parseLoadedSndSection(2);
-    loadSongAssetByName(gMainLoopWorkerId, 2);
-    playSimpleAudioCmd(0x7F, 0x32, 0xFE);
-    playSimpleAudioCmd(0x78, 0x32, 0xFD);
+    pushSndGroup(2);
+    loadSongFileById(gMainLoopWorkerId, 2);
+    sndVolume(0x7F, 0x32, 0xFE);
+    sndVolume(0x78, 0x32, 0xFD);
     D_menu_overlay_800CFFE0.unk00 = 0xA0;
     D_menu_overlay_800CFFE0.unk1A = 1;
     D_menu_overlay_800CFFE0.unk12 = 0x78;
@@ -685,7 +685,7 @@ void runModelViewerSoundDemo(u8 craft) {
     D_menu_overlay_800CFFE0.unk1C = 1;
     D_menu_overlay_800CFFE0.unk24 = 0x800;
     syncMusyXIfActive(&D_menu_overlay_800CFFE0);
-    D_menu_overlay_800D00A8 = playSongById(2, 2, findAudioChannelById(2), 0);
+    D_menu_overlay_800D00A8 = sndSeqPlay(2, 2, findLoadedSongFile(2), 0);
     m = NULL;
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
         pos = &gPostIntroCrawlCraft[i].unk50;
@@ -696,35 +696,35 @@ void runModelViewerSoundDemo(u8 craft) {
         }
         switch (name[0]) {
         case 'a':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 'x':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 's':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x5A;
             break;
         case 'v':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x64;
             break;
         case 'y':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x64;
             break;
         case 't':
-            play3DSoundEventVariant(gPostIntroCrawlCraft[i].unk08, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
+            sndAddEmitterEx(gPostIntroCrawlCraft[i].unk08, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
             gPostIntroCrawlCraft[i].unk4C = 0x7F;
             break;
         case 'f':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 'k':
-            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].unk08, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
             gPostIntroCrawlCraft[i].unk4C = 0x6E;
             break;
         }
@@ -741,7 +741,7 @@ void runModelViewerSoundDemo(u8 craft) {
     v3[0] = -m[1];
     v3[1] = -m[4];
     v3[2] = -m[7];
-    register3DAudioListenerNode(D_menu_overlay_800D0020, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    sndAddListener(D_menu_overlay_800D0020, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
 extern f32 D_menu_overlay_800CD508;
@@ -778,7 +778,7 @@ void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
     fw[0] = -m[1];
     fw[1] = -m[4];
     fw[2] = -m[7];
-    setMusyX3DProperties(D_menu_overlay_800D0020, &pos, &vel, up, fw, 0x7F);
+    sndUpdateListener(D_menu_overlay_800D0020, &pos, &vel, up, fw, 0x7F);
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
         struct Struct3f *a = &gPostIntroCrawlCraft[i].unk50;
         struct Struct3f *b = &gPostIntroCrawlCraft[i].unk68;
@@ -787,7 +787,7 @@ void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
         d.y = a->y - b->y;
         d.z = a->z - b->z;
         gPostIntroCrawlCraft[i].unk68 = gPostIntroCrawlCraft[i].unk50;
-        updateActive3DAudioSource(gPostIntroCrawlCraft[i].unk08, a, &d,
+        sndUpdateEmitter(gPostIntroCrawlCraft[i].unk08, a, &d,
                                   (u8)(u32)(gPostIntroCrawlCraft[i].unk4C * D_menu_overlay_800CD508));
     }
 }

@@ -50,7 +50,7 @@ done.
 | B9 | `struct inner_player_struct`, `include/player.h` | `pos = &arg0->posX; pos[2]` reached `posZ` through the `posX` field, and `&p->posX` was passed as a whole 4x3 frame. | **Fixed** (2026-12-06): 0x004-0x033 is `union PlayerFrame frame` (rows `v.pos`, `v.fwd`, `v.up`, `v.vel`; `m` as a `Mat4x3`; `f` as 12 floats for the HUD aim functions and the frame pointer weapon NPCs keep). The `PlayerPosView` and `CraftFrame` casts are gone. Same code. |
 | B10 | `bridgeLoadShipBlueprints`, `src/menu_overlay/craft_select_menus.c` | `bridgeShipBlueprintTextureIds` was declared `[8]`; the loop writes 9 entries (same in the original, `sltiu 9` at `0x800B17D0`; the symbol is 0x20 bytes). | **Fixed** (phase 4): declared `[9]`. |
 | B11 | `&v.x` / `&obj->unk010` (first float of an x,y,z triple) passed or indexed as a `Vec3f` | 205 GCC sites and 5 analyzer sites in 22 files (pattern P1 in [`phase4/triage.md`](phase4/triage.md#out-of-bounds-null-and-related-diagnostics)). | **Mostly fixed** (2026-12-06): the file-local triples are `{ f32 v[3]; }` structs or `f32[3]` members in 19 files, the player frame as B9, and `submitMeshInstanceIfVisible` takes the `Vec3f` it reads (it only transforms the position) with frame callers passing row 0. Left: `hangar_scene.c` (the bay table read through `D_menu_overlay_800CD714`, DIFF when retyped; `setMat34Identity(HANGAR_VIEW.unk2C)` over several globals, needs B12-style data layout), shared `struct Struct3f` (`include/common_types.h`) members passed as vectors, and 8 `submitMeshInstanceIfVisible` calls that pass a whole context (`textured_effect_npcs.c` 3, `npc_wingman.c` 2, `npc_phased_destruction.c`, `npc_tank_droid.c`, `unidentified_0E4C70.c`) whose position is the first member. Three GCC reports of 48 bytes in 12 (`npc_turret.c` `aimTurretAtTarget`, `npc_at_pt.c` `aimAtPtGunAtTarget`, `explosion_effects.c` beam matrix) pass a real `Mat4x3` member; GCC false positives. |
-| B12 | Globals declared smaller than the object they name, then cast to the real struct | 86 GCC `-Warray-bounds` + 2 writes: the song, cue and music-bank symbols in `song_slots_cues.c`, `gBridgeScenes` in `craft_select_menus.c` (pattern P6). | **Fixed 2026-12-06:** `D_mission_overlay_8010C110`/`8010C140` are `struct SongDesc`, `gMusicBank` is `struct MusicBankFull` (0x30), the interior symbols are members, and the song key is read through a `SongDescKey` view of the same descriptor; `D_menu_overlay_800CDCF0` is `struct BridgeSceneEntry[4]` (the 0x68 `UnkBridgeScene` was the same object). 88 warnings to 0. |
+| B12 | Globals declared smaller than the object they name, then cast to the real struct | 86 GCC `-Warray-bounds` + 2 writes: the song, cue and music-bank symbols in `song_slots_cues.c`, `gBridgeScenes` in `craft_select_menus.c` (pattern P6). | **Fixed 2026-12-06:** `gMusicRequestedSong`/`8010C140` are `struct SongDesc`, `gMusicBank` is `struct MusicBankFull` (0x30), the interior symbols are members, and the song key is read through a `SongDescKey` view of the same descriptor; `D_menu_overlay_800CDCF0` is `struct BridgeSceneEntry[4]` (the 0x68 `UnkBridgeScene` was the same object). 88 warnings to 0. |
 | B13 | One global's address computed from another | `display_list_builder.c` (`8011437C` from `80114300`; the fog colour at `8011A873` as `8011A8B8 - 0x45`; `8011A870`), `musyx_synth.c` (`8013ACA8 - 8`, removed in phase 4) (pattern P7). | **Fixed 2026-12-06:** the light loop clears `gLightCacheValidMask[d]`; `struct FrameRenderState` (0x4C, `include/main/bss_801128E0.h`) over `8011A870` is the only declaration of the fog, overlay, frame, scheduler (`sched`), SI callback, material count and bucket-count fields, used by `display_list_builder.c`, `video_scheduler.c`, `texture_loader.c`, `main_heap.c` and `render_mode_profiler.c`. |
 | B14 | Thread stack tops formed from unrelated small symbols | `PRE_NMI_STACK_TOP`, `VI_RETRACE_STACK_TOP` (pattern P8). | **Fixed 2026-12-06:** `preNmiThreadStack` (0x800) and `viRetraceThreadStack` (0x2000) are defined in `provisional.ld` (splat emits no bss label for an address no code references) and the C uses each array's end. |
 | B15 | `(&self->unk1C)[i]`, `src/main/resource_tracking.c` | Neighbouring scalar fields indexed as an array (pattern P9). | **Fixed 2026-12-06:** `unk14[2]` (the "eng_a"/"eng_b" nodes) and `unk1C[2]`. |
@@ -59,7 +59,7 @@ done.
 
 | ID | Where | Problem | Status |
 |---|---|---|---|
-| C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/song_slots_cues.c` | Calls `parseLoadedSndSection` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `cutscene_player.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
+| C15 | `preloadSceneReferencedSongs`, `src/mission_overlay/song_slots_cues.c` | Calls `pushSndGroup` through an `(s32 (*)(s16))` cast (signed load, unmasked); the real prototype takes `u16`, which `cutscene_player.c` needs. Marked `// AUDIT:`. | **Confirmed.** |
 | C16 | `processSceneNode` → `renderLitTexturedMeshFaces`, `src/main/display_list_builder.c` | Called with 3 arguments; the definition takes 4 and `transformAndEmitFaceVertices` dereferences the fourth (`ctx->lights`, `0x800189E0`). The original gets `ctx` by register coincidence (a3 untouched). | **Fixed** (phase 4): real prototype, `ctx` passed explicitly; same code. |
 | C17 | `checkComplexObjectives`, `src/mission_overlay/objective_tracking.c` | The level handlers were called through `s32 (*)(void)`; `lv8`, `lvb`, `lvc`, `lvf`, `lvg` take `f32 dt` and read it from `$f12`. | **Fixed** (phase 4): the table type is `s32 (*)(f32 dt)` (`include/level_objectives.h`), every `lv_*` handler takes `dt`, the call passes it. |
 | C18 | `gHudOpacity`, `src/mission_overlay/mission_flow.c` | An `f32` declared `s32` and set to integer 0 (correct only because 0 and 0.0f share their bits). | **Fixed** (phase 4): `f32`, `0.0f`. |
@@ -109,7 +109,7 @@ does not apply:
 | `updateDestructionDebrisNpc` | `src/main/craft_npc_spawning.c` | `case 9` falls into `case 11` and overwrites bytes 2-7 of the sender's message (inside its object). Not reached by current senders (P8-D2-2). |
 | `findNpcHitAlongVelocity`, `findNpcHitAlongVelocityExcluding` and the inline copies in the audio cue and spray handlers | `src/main/npc_cues_emitters.c` | Every candidate writes its hit into the caller's buffer, so the nearest NPC is sent a farther NPC's hit and part (P8-D1-2). Effects: the AT-AT reads the wrong part name; the coil handler (`npcPowerGeneratorUpdate`) computes `name[7] - '1'` as an index with no range check (always 0-7 in the shipped game: the only "cb_" parts in any model are the one power generator's "cb_trns1".."cb_trns8"); the Word Devastator looks up the wrong part's health. **Likely in normal play** whenever two NPCs on list 14 lie on the segment. |
 | `npcProbeDroid` | `src/mission_overlay/npc_probe_droid.c` | Its message-6 reply writes a byte at `+2` (`sb v0,2(s3)` at `0x800CB8D0`) of senders that pass a 2-byte slot id: stack padding in every sender checked, C-level out-of-object write (P8-D1-1). |
-| `tickSpeechSubsystem` | `src/main/speech_playback.c` | Was P5c. **Reached in normal play:** when a level script stops a playing objective line (`setHudEnableBit4`/`8`) and queues a zero-delay one in the same tick, the single stream slot is still stopping (5 retraces), so `enqueueSpeechClip` fails. The clip is dropped, not retried, and the subtitle is timed against `D_main_80139B80[-1]` (an unwritten padding word, 0); no crash. Sites: `lv_3.c`, `lv_4.c`, `lv_6.c`, `lv_c.c`, `lv_f.c`, `lv_g.c`. The crash and death lines in `player_craft_physics.c` are dropped the same way when they cut off a voice (`0x80067424`, `0x80067490`). The menu scenario first suspected cannot happen: this runs only in missions and cutscenes. |
+| `tickSpeechSubsystem` | `src/main/speech_playback.c` | Was P5c. **Reached in normal play:** when a level script stops a playing objective line (`setHudEnableBit4`/`8`) and queues a zero-delay one in the same tick, the single stream slot is still stopping (5 retraces), so `enqueueSpeechClip` fails. The clip is dropped, not retried, and the subtitle is timed against `gSpeechVoiceHandles[-1]` (an unwritten padding word, 0); no crash. Sites: `lv_3.c`, `lv_4.c`, `lv_6.c`, `lv_c.c`, `lv_f.c`, `lv_g.c`. The crash and death lines in `player_craft_physics.c` are dropped the same way when they cut off a voice (`0x80067424`, `0x80067490`). The menu scenario first suspected cannot happen: this runs only in missions and cutscenes. |
 | `freeTerrainTextureCache` | `src/main/grid_cell_cache.c` | Was P2a. Unregisters the HUD texture worker without waiting for an in-flight `setupAssetDma` reply; a late reply would fault in the event-queue worker (`osSendMesg` to 0x1D0) and hang the main thread. Not reached as far as timing shows: both teardown paths first wait in `bufferArbiterProducerScanWait` (at least one retrace), and the worker's backlog of at most 32 uncompressed 0x820-byte reads takes about 13-15 ms. |
 | `allocObjectPoolNode` | `src/mission_overlay/object_context_pool.c` | (a) **Reached, harmless:** the slot search is `i < 4 - n` (`0x800EC238`), so slot 3 of each 0x6C0-byte block is never used (0x1AC bytes lost per block) and the full-block list `gObjectPoolFullBlocks` is never used. (b) The block-growth `rs_malloc` (`0x800EC258`) is not checked; reach depends on running out of heap mid-level (section 5, A1-pool). |
 | `findProbeNpcHit` (in `deflectCraftFromCollisions`) | `src/mission_overlay/object_orientation_steering.c` | Was P8-D2-3. **Reached, harmless:** debris NPCs do join list 14 (`craft_npc_spawning.c`, `0x8006CE3C`), so every frame the player craft moves, each type-20 building in range (955 records in 18 levels) answers the 4-byte type query with an s32 at +4, one word past `q` (sp+0x474), which nothing reads. |
@@ -177,7 +177,7 @@ one from `349a37a`: delete the local copy and include the owning header. The rea
 **Status 2026-12-06 (roadmap step 1, high-class functions):** 26 of the 27 fixed. Each now has one prototype in its
 owning header (new headers `menu_overlay/jfif_handling.h`, `main/voice_decode.h`, `main/image_downscale.h`), the
 local copies in 54 files are gone, and callers that use a file-local view struct cast at the call. Definitions
-retyped as the triage proposed: `allocAndSetupModelInstance` takes `void *`, `playSongIfMusyXActive` the song
+retyped as the triage proposed: `allocAndSetupModelInstance` takes `void *`, `sndSeqCrossFade` the song
 command pointers, `spawnHeavyMechSubEffect` a `char *` name, `findMeshInstanceNodeByName` returns `void *`, the two
 `runMenu*Screen` take the unused `s32` their caller passes, and `findNpcHitAlongVelocityExcluding` takes the
 excluded index as `s32` and narrows it into a `u16` local (the caller in `guided_effect_npcs.c` passes an int).
@@ -191,8 +191,8 @@ Regenerated counts: 1 high, 26 medium, 88 low function symbols; 20 high, 27 low 
   keeps a `u32` prototype and hides the header's copy with a `#define`/`#undef` around `#include "main/mesh_objects.h"`.
 - `loadControllerModel` (`menu_screens.c`): the struct-pointer return of `instantiateHobObjectByName` gives DIFF 9 against a
   `void *` return, so that one call goes through a cast function pointer.
-- `startStreamedSampleVoice`'s callback is typed `u8 (*)(u16 *, u32, u16 *, u32, s32)`; `voice_pool.c` passes
-  `accumulateVoiceSampleOffset`, an `s32 (s32 x5)`, through a cast. The callee masks the `u8` it reads.
+- `sndStreamAlloc`'s callback is typed `u8 (*)(u16 *, u32, u16 *, u32, s32)`; `voice_pool.c` passes
+  `updateSpeechStreamCallback`, an `s32 (s32 x5)`, through a cast. The callee masks the `u8` it reads.
 - `initServiceRegistry` returns `s32` in the header; `boot_threads.c` casts the result to `u8`, which the original
   tests (medium class).
 
@@ -300,7 +300,7 @@ These do not affect the SN compiler that builds the ROM.
 - **Tranche 1, done 2026-12-06** (branch `claude/portability`; ROM hash and `check_all.sh` unchanged):
   - Every call now has a declaration in scope (was 37 sites). The owning header is included. New prototypes:
     `loadEffectModelInstancePool` and `submitCameraTrackedObjectToRender` (`cinematic_camera.h`),
-    `resetSpeechPlaybackState` (`dat_item_helpers.h`), and `fabsf` (`math_vec_trig.h`, the gcc builtin, as
+    `fadeOutSpeechForDatItem` (`dat_item_helpers.h`), and `fabsf` (`math_vec_trig.h`, the gcc builtin, as
     `math_vec_trig.c` already declares `fabs`). `craft_select_menus.c` declares `s32 getGlyphTextureIdA(s32, s32)`
     locally: the calls were implicit, and the header's `(u16, u8)` adds masking (C20).
   - Every function-pointer error is gone (was 21). NPC update handlers and `createAndInitObject` init callbacks take
@@ -323,13 +323,13 @@ These do not affect the SN compiler that builds the ROM.
     `spawnShockwaveAtFrame`, `advanceMeshGlowBlink`, `spawnEffectNpcWithRampedScale(Ext)`,
     `spawnRandomParticleWithParent`, `setupPlayerViewCamerasByCraft`, `dispatchSlotAction5IfActive`,
     `checkGunLineOfFireAhead`, `createHudSpritePair`, `loadDatFile` (`char *`), `walkMeshdef0TreeApplyAnimColors`,
-    `findAudioChannelById` (returns the `struct SNG_file_header *` it holds, as do the `unk10` fields of the three
+    `findLoadedSongFile` (returns the `struct SNG_file_header *` it holds, as do the `unk10` fields of the three
     song command structs). The spawn templates in `debris_npcs.c`, `random_effect_npcs.c` and
     `explosion_effects.c` hold `void *` positions.
   - Pattern B, NPC objects read as `*(s32 *)(npc + 0x38)`: the NPC files' private structs have pointer fields, raw
     reads are `*(void **)` or the callee's struct type, and the render message is read through the new
     `struct NpcRenderMsg` (`include/main/npc_slots.h`: `ctx` at 0, `path` at 8). Globals holding pointers are
-    pointers (`D_main_bss_80139B4C/50/54` sound files, `D_menu_overlay_800CD66C`/`800CDA7C` animation state,
+    pointers (`gSndSdirData/50/54` sound files, `D_menu_overlay_800CD66C`/`800CDA7C` animation state,
     `gDLPatchBlock` a block of words).
   - Patterns C and E: explicit casts (`osCreateThread` stack tops as `u8 *`, the HOB relocation fix-ups in
     `mesh_objects.c` cast back to their struct pointer, `findAssetAcrossSegments` results cast to `void *`).
@@ -364,7 +364,7 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `spawnTrailNpc`, `src/main/debris_npcs.c` (was U1) | `tmpl.unk04` is unset in the original too, but `trailNpcHandler` reads its copy (`data+0xB`, at `0x80070590`) only when `data+0xC >= 0`, and the wrapper sets `tmpl.unk08` (copied to `data+0xC`) to -1. |
 | `spawnWorldDevastatorVortices` / `npcVortexUpdate`, `src/main/textured_effect_npcs.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `gCinematicActive` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
 | `heavyRandomBurstNpcHandler`, `src/main/explosion_effects.c` (was C10) | `if (vis == NULL) vis = NULL;` emits no code; the original also dereferences the message pointer unconditionally for message 4, so the C behaves as the original for every input. It stays as a recorded codegen trick (it blocks `-fcse-skip-blocks`) for the phase 4 inventory. |
-| `update3DAudioFrame`, `src/main/streamed_voices_3d_audio.c` (was U4) | Nodes join the list only through `play3DSoundEvent` / `play3DSoundEventVariant`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
+| `s3dHandle`, `src/main/streamed_voices_3d_audio.c` (was U4) | Nodes join the list only through `sndAddEmitter` / `sndAddEmitterEx`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
 | `textureFormatToImageType` / `imageTypeToTextureFormat`, `src/main/texture_loader.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |
 | `handlePlayerCraftHit`, `src/mission_overlay/player_craft_physics.c` (was U5) | `unk0B4` is the craft id; every craft init stores a constant 0 to 8 and the switch covers all of them. The original has no default either. |
 | `dispatchSlotAction5IfActive`, `src/mission_overlay/slot_action_dispatch.c` (was P1) | No code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). **Corrected in phase 4:** `npcTurretUpdate` also reaches it by falling through from `case 9` (section 4), so "unreachable" holds only while no sender delivers message 9 to a turret. The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
@@ -472,7 +472,7 @@ sections of the per-file reports) removed three of the five and confirmed why th
 
 **Removed by the 2026-12-06 investigation:**
 
-- `musyxQuerySequenceLocked`, `spreadVoiceParamLockedVariant` (`musyx_synth.c`): the always-true `if (array)` with
+- `sndFXPedal`, `sndFXReverb` (`musyx_synth.c`): the always-true `if (array)` with
   duplicated arms. The value now goes through the MusyX 14-bit controller setter (`value << 7`, then `>> 7` /
   `& 0x7F`); its invariants, hoisted first, lower loop.c's move threshold so the loop-test `-1` stays in the loop.
 - `serviceRumblePakMotors` (`controller_si_polling.c`): the `STOP_RUMBLE_MOTOR` do/while macro. The common
@@ -481,7 +481,7 @@ sections of the per-file reports) removed three of the five and confirmed why th
 
 **Justified** (kept with a comment): 227 rows, mostly single `do {} while (0)` scheduling barriers (re-tested where
 listed in the fix reports), `volatile` on data really shared with an interrupt handler or another thread (the six
-scheduler fields, `dmaSlotMutex`, the voice slot table, `D_main_bss_8013ACF4`), and rodata padding: 15 files still end
+scheduler fields, `dmaSlotMutex`, the voice slot table, `synthIdleWaitActive`), and rodata padding: 15 files still end
 in an unnamed `__asm__(".section .rodata\n.word ...")` block, the form the worker brief prescribes for garbage words
 after the last literal (they define no symbol; a `const u32` array, as in `grid_cell_cache.c`, is the C alternative
 where the words must not move). The

@@ -255,7 +255,7 @@ extern u8 gCueAudioFreeCount;
 extern u8 gCueAudioFreeStack[4];
 extern u8 gCueCollisionPhase;
 extern s32 gLightsPalette;
-extern f32 D_main_bss_80139B58[3];
+extern f32 gAudioListenerPos[3];
 extern u8 D_main_bss_80138058[];
 void *rs_malloc(u32, u16);
 f32 cosf(f32);
@@ -413,7 +413,7 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
             destroyNpcSlotByIndex(s->light);
         }
         if (s->audio != 0xFF) {
-            factor5RemoveListNode(&gCueAudioNodes[s->audio].node);
+            sndRemoveEmitter(&gCueAudioNodes[s->audio].node);
             gCueAudioFreeStack[gCueAudioFreeCount++] = s->audio;
         }
         break;
@@ -529,9 +529,9 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
             v[1] = 0.0f;
             v[2] = 0.0f;
             if (big == 0) {
-                play3DSoundEvent(NULL, (void *)s->frame.m[0], (void *)v, 24.0f, 0.5f, 0, 0xC, 0x78, 0x1E);
+                sndAddEmitter(NULL, (void *)s->frame.m[0], (void *)v, 24.0f, 0.5f, 0, 0xC, 0x78, 0x1E);
             } else {
-                play3DSoundEvent(NULL, (void *)s->frame.m[0], (void *)v, 18.0f, 0.5f, 0, 0x74, 0x78, 0x1E);
+                sndAddEmitter(NULL, (void *)s->frame.m[0], (void *)v, 18.0f, 0.5f, 0, 0x74, 0x78, 0x1E);
             }
             destroyNpcSlotByIndex(self->slot);
             return 1;
@@ -556,26 +556,26 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
             f32 d2;
 
             /* one difference temporary reused for all three axes (register choice) */
-            d = s->frame.r.pos.x - D_main_bss_80139B58[0];
+            d = s->frame.r.pos.x - gAudioListenerPos[0];
             d2 = d * d;
-            d = s->frame.r.pos.y - D_main_bss_80139B58[1];
+            d = s->frame.r.pos.y - gAudioListenerPos[1];
             d2 += d * d;
-            d = s->frame.r.pos.z - D_main_bss_80139B58[2];
+            d = s->frame.r.pos.z - gAudioListenerPos[2];
             d2 += d * d;
 
             if (s->audio != 0xFF) {
                 if (d2 > 2.25f) {
-                    factor5RemoveListNode(&gCueAudioNodes[s->audio].node);
+                    sndRemoveEmitter(&gCueAudioNodes[s->audio].node);
                     gCueAudioFreeStack[gCueAudioFreeCount++] = s->audio;
                     s->audio = 0xFF;
                 } else {
-                    updateActive3DAudioSource((void *)&gCueAudioNodes[s->audio], (void *)s->frame.m[0],
+                    sndUpdateEmitter((void *)&gCueAudioNodes[s->audio], (void *)s->frame.m[0],
                                               (void *)s->frame.m[3], 0x50);
                     return 1;
                 }
             } else if (gCueAudioFreeCount != 0 && d2 < 2.25f) {
                 s->audio = gCueAudioFreeStack[--gCueAudioFreeCount];
-                play3DSoundEventVariant((void *)&gCueAudioNodes[s->audio], (void *)s->frame.m[0],
+                sndAddEmitterEx((void *)&gCueAudioNodes[s->audio], (void *)s->frame.m[0],
                                         (void *)s->frame.m[3], 1.5f, 0.5f, 0xF, 0x29, 0xA, 0x50, 0x14);
                 return 1;
             }
@@ -845,9 +845,9 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
             rs_memset(v, 0, 0xC);
             spawnScaledOrientedEffectTriple((f32 *)&s->pos, 1.0f);
             if (s->kind == 8) {
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&s->pos, (struct Unk3DVecCopy *)v, 24.0f, 0.4f, 0, 0x21, 0x78, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)&s->pos, (struct SndFVector *)v, 24.0f, 0.4f, 0, 0x21, 0x78, 0x50);
             } else {
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&s->pos, (struct Unk3DVecCopy *)v, 24.0f, 0.4f, 0, 0x6E, 0x78, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)&s->pos, (struct SndFVector *)v, 24.0f, 0.4f, 0, 0x6E, 0x78, 0x50);
             }
             return 1;
         }

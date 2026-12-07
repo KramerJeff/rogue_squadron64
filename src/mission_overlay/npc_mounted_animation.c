@@ -1,7 +1,7 @@
 // Music zones (the file name is historical: nothing here is about mounted animation). Each DAT item of subtype 0x10
 // (DAT_TYPE_6_MUSIC_RNG, items named MUSICRNG_*) spawns a zone NPC, musicZoneNpcHandler, which joins the
 // gNpcCategoryHeadMusicZones chain. Every frame, once the item's objective conditions hold, tickMusicZone checks the
-// first player's x/z against the zone box and sends a SongRequest to tickObjectSoundCueState (song_slots_cues.c) on
+// first player's x/z against the zone box and sends a SongRequest to applyMusicZoneRequest (song_slots_cues.c) on
 // entering and on leaving. resetMusicZones (from mission_flow) clears every zone's state with message 12.
 // Structs: TcSrc / CmSrc (the DAT item), TcData / CmData (the zone context), struct SongRequest.
 #include "common.h"
@@ -174,7 +174,7 @@ u8 tickMusicZone(TcData *zone, f32 dt) {
                 req.b2F = 1;
             }
         }
-        if ((u8)tickObjectSoundCueState(&req) == 1) {
+        if ((u8)applyMusicZoneRequest(&req) == 1) {
             ret = 1;
         }
     } else {
@@ -223,7 +223,7 @@ u8 tickMusicZone(TcData *zone, f32 dt) {
         req.b35 = src->b9F;
         req.w38 = src->wA0;
         req.b30 = 1;
-        if ((u8)tickObjectSoundCueState(&req) == 1) {
+        if ((u8)applyMusicZoneRequest(&req) == 1) {
             ret = 1;
         }
     }

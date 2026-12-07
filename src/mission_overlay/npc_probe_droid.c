@@ -95,8 +95,8 @@ void initProbeDroidObject(struct D_80130BB8_type *self, void *unused1, struct Un
     setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
 s32 fireProbeDroidShot(void *self) {
     f32 up[3] = { 0.0f, 1.0f, 0.0f };
@@ -126,7 +126,7 @@ s32 fireProbeDroidShot(void *self) {
     fired = checkGunLineOfFire(probe->obj, &frame, 0, &progress);
     if (fired == 1) {
         triggerCueWithSlotEffect(probe->obj, 3, &frame, 0, fired, 10.0f, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 20.0f, 0.5f, 0, 0x1D, 0x73, 0);
+        sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 20.0f, 0.5f, 0, 0x1D, 0x73, 0);
     }
     return 0;
 }
@@ -382,14 +382,14 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         probe->ctx = allocateCraftShadow(0.2f, 0.2f, 0xA);
         *(f32 *)((u8 *)probe->ctx + 0x14) = 7.0f;
         *(f32 *)((u8 *)probe->ctx + 0x10) = 0.2f;
-        play3DSoundEventVariant(probe->audio, probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
+        sndAddEmitterEx(probe->audio, probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
         probe->audioOn = 1;
         probe->soundTimer = 0.0f;
         createMeshGlows(probe->tree, probe->mesh);
         return 1;
     case 2:
         if (probe->audioOn == 1) {
-            factor5RemoveListNode(probe->audio);
+            sndRemoveEmitter(probe->audio);
         }
         if (probe->ctx != NULL) {
             rs_free(probe->ctx);
@@ -423,7 +423,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                     scratch.v.v[1] = p[1] - probe->pos.v[1];
                     scratch.v.v[2] = p[2] - probe->pos.v[2];
                     if (vec3Length(scratch.v.v) <= 10.0f) {
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 10.0f, 0.2f, 0, 0x1C, 0x78, 0x50);
+                        sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 10.0f, 0.2f, 0, 0x1C, 0x78, 0x50);
                     }
                 }
             }
@@ -458,7 +458,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
             }
             spawnExplosionSprite(probe, probe->radius * 4.0f);
             spawnTerrainPointLight(probe);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
             return 1;
         case 5:
@@ -477,7 +477,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
             }
             spawnWaterSprayDebrisAndBurst(probe, 0.05f, 0.8f, 0.8f, 1.0f, 1.0f);
             spawnTerrainPointLight(probe);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 20.0f, 0.4f, 0, 0x73, 0x7D, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 20.0f, 0.4f, 0, 0x73, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
             return 1;
         }
@@ -507,7 +507,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
             updateCraftShadow(((struct NpcRenderMsg *)renderMsg)->path, ((struct NpcRenderMsg *)renderMsg)->ctx, probe, probe->ctx);
         }
         if (probe->audioOn == 1) {
-            updateActive3DAudioSource(probe->audio, probe, &probe->vel, 0x6E);
+            sndUpdateEmitter(probe->audio, probe, &probe->vel, 0x6E);
         }
         return 1;
     case 6:
@@ -531,7 +531,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 normalize_vector(probe->axis);
                 probe->spin = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
                 spawnExplosionSprite(probe, 0.5f);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
                 {
                     s32 *h = (s32 *)(gMissionDifficulty * 4 + (s32)probe->rec);
                     if (h[0x6C / 4] > 0) {
@@ -566,7 +566,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         hitMsg = data;
         if (getNpcCurrentHealth(probe->obj) > 0) {
             extrapolateNpcPositionForCurrentMode(hitMsg);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 if (*(u8 **)(hitMsg + 8) != NULL) {
                     probe->vel.v[0] = *(f32 *)(*(u8 **)(hitMsg + 8) + 0xC) * 1.5f;
@@ -582,7 +582,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 probe->spin = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
                 if (probe->audioOn == 1) {
                     probe->audioOn = 0;
-                    factor5RemoveListNode(probe->audio);
+                    sndRemoveEmitter(probe->audio);
                 }
                 if (*(u16 *)(hitMsg + 4) != 0xC) {
                     switch (rand() & 3) {
@@ -599,24 +599,24 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                         probe->vel.v[1] *= 1.5f;
                         probe->vel.v[2] *= 1.5f;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         break;
                     case 2:
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         spawnDestructionEffectBurst(probe, *(u16 *)(self + 0x16), 1.5f, 0.7f, 1.2f, 1.0f);
                         break;
                     case 3:
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                        sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         spawnDirectionalDebrisBurst(probe, *(u16 *)(self + 0x16), 1.5f, 0.4f, 1.2f, 1.0f);
                         break;
                     }
                 } else {
                     probe->state = 2;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
+                    sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                 }
                 unregisterAndFreeNpcSlot(probe->slot8C, self);
                 unregisterAndFreeNpcSlot(probe->slot92, self);

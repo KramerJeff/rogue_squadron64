@@ -582,7 +582,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                 break;
             }
             spawnRandomScaleColoredEffectFromCaller(hit->src, 0.2f, 1.4f, sparkColor);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)d->frame[0], (struct Unk3DVecCopy *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)d->frame[0], (struct SndFVector *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
             if (d->phase == 0) {
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
@@ -749,7 +749,7 @@ s32 attachedShieldNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                     break;
                 }
                 spawnRandomScaleColoredEffectFromCaller(hit->src, 0.2f, 1.4f, sparkColor);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)d->frame[0], (struct Unk3DVecCopy *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)d->frame[0], (struct SndFVector *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
                     struct UnkColor4b *rippleColors;

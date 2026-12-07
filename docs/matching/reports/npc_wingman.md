@@ -37,7 +37,7 @@ Not attempted (tier B/C): `npcWingmanStateEffectShared`, `npcWingmanState1`, `np
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`play3DSoundEvent` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `rs_free` comes from `main/main_heap.h`. Object match.
+`sndAddEmitter` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `sndRemoveEmitter`); arguments are cast. `rs_free` comes from `main/main_heap.h`. Object match.
 
 ## Depth pass
 

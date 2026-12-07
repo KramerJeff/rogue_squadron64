@@ -140,7 +140,7 @@ Several matches depend on code that compiles to nothing (the techniques are unde
   accumulator nobody reads (`deadSum` in `main_game_loop`). Both functions went back to drafts; never commit a match
   that depends on either.
 - Nesting `do { } while (0)` many levels deep to inflate flow's loop-depth weights is **not approved** (owner
-  decision pending since 2026-12-03, `allocateSynthVoice` in main/musyx_synth; that function later matched without
+  decision pending since 2026-12-03, `voiceAllocate` in main/musyx_synth; that function later matched without
   it). One or two levels as a block boundary are fine; do not stack them as a weight.
 - Anything else of this kind goes to the owner through your report.
 
@@ -298,7 +298,7 @@ writing its shape:**
 - which registers are saved;
 - whether calls to ops that always return 0 still feed `v0` into the result.
 
-For `tickAudioChannel` these settled both MusyX leads before any C was written.
+For `macHandleActive` these settled both MusyX leads before any C was written.
 
 ## Rodata
 
@@ -543,7 +543,7 @@ Priorities:
   `if (best != -1) { if (a[i] != a[best]) { if (a[i] < a[best]) best = i; } else if (b[i] < b[best]) best = i; } else best = i;`.
   jump2 merges the identical arms after register allocation, so the extra references cost no code. This is the
   shape of the original library source, and it replaced 18 levels of `do { } while (0)` weights
-  (`allocateSynthVoice`, main/musyx_synth, MusyX phase 1, 2026-12-04). A related sign: `bne a,b,L` with `sltu` in its
+  (`voiceAllocate`, main/musyx_synth, MusyX phase 1, 2026-12-04). A related sign: `bne a,b,L` with `sltu` in its
   delay slot and `L: beqz` can be two merged `if (x < y) best = i;` tails, not a value-returning compare inline.
   Before guessing weights, work out the priorities from the `.lreg` "used N times across M insns" lines.
 - **Every `case` returning itself** (`destroyNpcSlotByIndex(self->unk16); return 1;` written out at each site) adds
@@ -592,7 +592,7 @@ One C variable or several:
   (`voice_decode`: about 35 instructions each).
 - **A pointer live across a whole loop body** (`sv = &pool[i]`) gets its own saved register (`move sN, fp`), while
   short-lived `&pool[i]` arguments stay `addu aN, s1, fp`. Use one long-lived local where the target has the saved
-  register, and write `&pool[i]` at each short use (`musyx_synth` `tickAllAudioChannels`).
+  register, and write `&pool[i]` at each short use (`musyx_synth` `synthHandleVoices`).
 - When the target keeps the **second** of two loads of one field in a saved register (`move s0,v0` in a delay slot),
   the named variable is probably the first, early load: set it before the stores and use the field directly
   elsewhere, so cse reloads it for the later use (`initAtPtObject`, mission_overlay/npc_at_pt: 3 -> 0).
@@ -607,7 +607,7 @@ One C variable or several:
   `return result;`. `*p -= d; result = *p;` gives `subu v0` + `move sN,v0`; `result = *p - d; *p = result;` puts the
   `subu` straight into sN.
 - gcc 2.7.2 sets v0 directly for `return 0;`/`return 1;` but sends a returned expression through a pseudo. To keep
-  v0 = 0 live from the first test, write `if (a && b && c) return 1; return 0;` (`isAudioFaderRampActive`,
+  v0 = 0 live from the first test, write `if (a && b && c) return 1; return 0;` (`synthIsFadeOutActive`,
   main/musyx_synth).
 
 Reload and spill registers:
@@ -675,7 +675,7 @@ Register births:
 
 - sched1 gives a pseudo that is set exactly once the "birthing" priority `0x7f000001` (in the `-dS` ready list); it
   wins ties it should lose, such as against a `lui aN` argument constant, and split constants (`lui`) never get it.
-  So a loaded value that must come after a `lui` needs a variable that is set twice (`tickAudioChannel`,
+  So a loaded value that must come after a `lui` needs a variable that is set twice (`macHandleActive`,
   main/musyx_synth): reuse an int local that held an earlier value in the same hard register, and pass it into the
   inline as a parameter. The second set must survive combine (`x = a; x *= k;` in one expression does not count)
   (`playerSnowSpeederUpdateFlight`, mission_overlay/player_snow_speeder).
@@ -986,7 +986,7 @@ Induction variables:
   Neither change alone does it (`hangarInitialize`, menu_overlay/hangar_scene, wave 17, after the sibling light-list
   loop in craft_select_menus).
 - One struct-array view over parallel per-field globals is a dead end in a loop: loop strength reduction turns the
-  shared base into a pointer (164 against 20, `allocateSynthVoice`).
+  shared base into a pointer (164 against 20, `voiceAllocate`).
 
 Loop shapes:
 
@@ -1174,7 +1174,7 @@ So that nobody pays for them twice:
 - Running the permuter on a draft that still has a missing or extra instruction. Its score barely moves.
 - Longer permuter runs on a draft that did not move at all in 40 minutes.
 - Changing a file's compiler or flags to fix one function.
-- The default-case cross-jump in `tickAudioChannel` (a separate `done = 0` block that jump2 always merges) survived
+- The default-case cross-jump in `macHandleActive` (a separate `done = 0` block that jump2 always merges) survived
   every C form tried.
 - A symbol size in `symbol_files` to fold a `sym+N` label, or a smaller size to make splat split a bss block: use
   `addend:` reloc lines.

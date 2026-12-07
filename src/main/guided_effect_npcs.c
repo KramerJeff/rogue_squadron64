@@ -123,18 +123,18 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *target, f32 dt) {
                 if (s->beepTimer <= lim) {
                     if (s->lockToneOn == 1) {
                         s->lockToneOn = 0;
-                        factor5RemoveListNode(&s->lockTone.node);
+                        sndRemoveEmitter(&s->lockTone.node);
                     }
                     s->beepTimer = targetDist / 25.0f;
-                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0],
-                                     (struct Unk3DVecCopy *)s->frame.m[3], 24.0f, 0.1f, 0, 0x40, 0x7F, 0x28);
+                    sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0],
+                                     (struct SndFVector *)s->frame.m[3], 24.0f, 0.1f, 0, 0x40, 0x7F, 0x28);
                 }
             } else {
                 s->beepTimer = lim;
                 if (s->lockToneOn == 0) {
                     s->lockToneOn = 1;
-                    play3DSoundEventVariant((struct Unk3DAudioNode *)&s->lockTone, (struct Unk3DVecCopy *)s->frame.m[0],
-                                            (struct Unk3DVecCopy *)s->frame.m[3], 24.0f, 0.1f, 7, 0x41, 1, 0x7F, 0x28);
+                    sndAddEmitterEx((struct SndEmitter *)&s->lockTone, (struct SndFVector *)s->frame.m[0],
+                                            (struct SndFVector *)s->frame.m[3], 24.0f, 0.1f, 7, 0x41, 1, 0x7F, 0x28);
                 }
             }
         }
@@ -434,7 +434,7 @@ extern s32 gLightsPalette;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern u16 D_main_bss_8013957C;
-extern f32 D_main_bss_80139B58[3];
+extern f32 gAudioListenerPos[3];
 
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     GuidedTrailTmpl tmpl;
@@ -536,10 +536,10 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
         }
         if (s->lockToneOn == 1) {
             s->lockToneOn = 0;
-            factor5RemoveListNode(&s->lockTone.node);
+            sndRemoveEmitter(&s->lockTone.node);
         }
         if (s->audio != 0xFF) {
-            factor5RemoveListNode(&gGuidedSoundNodes[s->audio].node);
+            sndRemoveEmitter(&gGuidedSoundNodes[s->audio].node);
             gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
         }
         if (s->homing == 1 && s->targetChain != 0xFFFF && findActiveNpcInSlotChain(s->targetChain, NULL) != 0xFFFF) {
@@ -562,7 +562,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->accel = 0.0f;
                 if (s->lockToneOn == 1) {
                     s->lockToneOn = 0;
-                    factor5RemoveListNode(&s->lockTone.node);
+                    sndRemoveEmitter(&s->lockTone.node);
                 }
                 if (s->event != 0xFFFF) {
                     sendSlotActionTwelve(s->event);
@@ -626,7 +626,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 v[1] = 0.0f;
                 v[2] = 0.0f;
                 spawnRandomScaleEffectDefault(s->frame.m[0]);
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)v, 24.0f, 0.5f, 0,
+                sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0], (struct SndFVector *)v, 24.0f, 0.5f, 0,
                                  0x21, 0x7D, 0x50);
                 spawnTerrainPointLight(s->frame.m[0]);
                 destroyNpcSlotByIndex(self->slot);
@@ -645,27 +645,27 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             f32 d;
             f32 d2;
 
-            d = s->frame.r.pos.v[0] - D_main_bss_80139B58[0];
+            d = s->frame.r.pos.v[0] - gAudioListenerPos[0];
             d2 = d * d;
-            d = s->frame.r.pos.v[1] - D_main_bss_80139B58[1];
+            d = s->frame.r.pos.v[1] - gAudioListenerPos[1];
             d2 += d * d;
-            d = s->frame.r.pos.v[2] - D_main_bss_80139B58[2];
+            d = s->frame.r.pos.v[2] - gAudioListenerPos[2];
             d2 += d * d;
 
             if (s->audio != 0xFF) {
                 if (d2 > 2.25f) {
-                    factor5RemoveListNode(&gGuidedSoundNodes[s->audio].node);
+                    sndRemoveEmitter(&gGuidedSoundNodes[s->audio].node);
                     gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
                     s->audio = 0xFF;
                 } else {
-                    updateActive3DAudioSource((struct Unk3DAudioSource *)&gGuidedSoundNodes[s->audio],
+                    sndUpdateEmitter((struct SndEmitterUpdateView *)&gGuidedSoundNodes[s->audio],
                                               (struct Unk3DVec *)s->frame.m[0], (struct Unk3DVec *)s->frame.m[3], 0x50);
                     return 1;
                 }
             } else if (gGuidedSoundFreeCount != 0 && d2 < 2.25f) {
                 s->audio = gGuidedSoundFreeList[--gGuidedSoundFreeCount];
-                play3DSoundEventVariant((struct Unk3DAudioNode *)&gGuidedSoundNodes[s->audio],
-                                        (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)s->frame.m[3],
+                sndAddEmitterEx((struct SndEmitter *)&gGuidedSoundNodes[s->audio],
+                                        (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[3],
                                         1.5f, 0.5f, 0xF, 0x33, 0xA, 0x50, 0x14);
                 return 1;
             }
@@ -676,7 +676,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
         buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
         submitMeshInstanceIfVisible(((GuidedDrawMsg *)arg)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
-            updateActive3DAudioSource((struct Unk3DAudioSource *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
+            sndUpdateEmitter((struct SndEmitterUpdateView *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
                                       (struct Unk3DVec *)s->frame.m[3], 0x28);
             return 1;
         }
@@ -751,7 +751,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             if (m->hit != NULL) {
                 spawnExplosionSprite(m->hit, 0.4f);
             }
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)s->frame.m[0], 20.0f,
+            sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[0], 20.0f,
                              0.4f, 0, 0x22, 0x78, 0x50);
             if (m->projectile != 0xFFFF) {
                 destroyNpcSlotByIndex(m->projectile);

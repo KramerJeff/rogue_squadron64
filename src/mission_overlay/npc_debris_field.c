@@ -281,7 +281,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 resetType1ActorTilt(ctx->object);
             }
             ctx->audioActive = 1;
-            play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0xF, 0x36, 1, 0x6E, 0x28);
+            sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0xF, 0x36, 1, 0x6E, 0x28);
         }
         ctx->unk48 = ctx->outOfRangeTicks = 0;
         if (ctx->secondaryHitPoints <= 0) {
@@ -293,7 +293,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         return 1;
     case 2:
         if (ctx->audioActive == 1) {
-            factor5RemoveListNode((void *)ctx->audio);
+            sndRemoveEmitter((void *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->object, getNpcCurrentHealth(ctx->object) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->object);
@@ -327,7 +327,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
                 spawnOrientedEffectIfBudgetOk((void *)ctx, NULL, 0, 2.5f, 1.0f);
                 spawnExplosionSprite(ctx, ctx->radius * 3.0f);
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x23, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x23, 0x7D, 0x50);
             }
             destroyNpcSlotByIndex(self->slot);
             return 1;
@@ -352,7 +352,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, arg2);
         }
         if (ctx->audioActive == 1) {
-            updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x6E);
+            sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x6E);
         }
         return 1;
     case 6:
@@ -382,7 +382,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     spawnRandomScaleColoredEffectAltVariant((s32)vec, 0.4f);
                 }
                 if (ctx->secondaryHitPoints > 0) {
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x35, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x35, 0x7D, 0x50);
                     if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                         func_mission_overlay_800EFD6C(500);
                     }
@@ -392,7 +392,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             *(gMissionDifficulty + ctx->tmpl->secondaryHitPoints) = 0;
                             initActorRenderDescriptorWithNpcVelocity(ctx->object, (void *)ctx->tmpl);
                         }
-                        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x44, 0x7E, 0x5A);
+                        sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x44, 0x7E, 0x5A);
                         {
                             struct NpcDebrisTemplate *t = ctx->tmpl;
                             datItemSetObjectiveBooleanCount(t->objective2.v[2], t->objective2.v[3], t->objective2.v[0],
@@ -406,7 +406,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
             } else if (getNpcCurrentHealth(ctx->object) > 0) {
                 extrapolateNpcPositionForCurrentMode((void *)hit);
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x4F, 0x78, 0x28);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x4F, 0x78, 0x28);
                 if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }

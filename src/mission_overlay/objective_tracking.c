@@ -346,14 +346,14 @@ f32 getObjectiveGlobalFloat(void) {
 void setHudEnableBit4(void) {
     if (D_mission_overlay_8010CA20 == 0) {
         D_mission_overlay_8010C9E0 |= 4;
-        initSpeechPlaybackState();
+        fadeOutSpeechAndLockQueue();
     }
 }
 
 void setHudEnableBit8(void) {
     if (D_mission_overlay_8010CA20 == 0) {
         D_mission_overlay_8010C9E0 |= 8;
-        initSpeechPlaybackState();
+        fadeOutSpeechAndLockQueue();
     }
 }
 

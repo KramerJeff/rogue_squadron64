@@ -36,7 +36,7 @@ npcWorldDevastatorUpdate (1129), worldDevastatorTurretNpcHandler (1218) - over 6
   fireWdTurretGuidedShot).
 
 ## Reusable tricks found
-- Two identical calls passing the same float constant in a GPR arg (play3DSoundEvent 25.0f twice): CSE keeps the
+- Two identical calls passing the same float constant in a GPR arg (sndAddEmitter 25.0f twice): CSE keeps the
   constant in a callee-saved FPR and emits mfc1. Wrapping the call in a `static inline` helper restores `lui a3`
   per call (updateWorldDevastatorFall).
 - `do { } while (0)` around a statement range moves float-constant loads (loop invariant hoisting) and changes
@@ -145,7 +145,7 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`play3DSoundEvent` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `zmemcpy` has a matching prototype. Object match.
+`sndAddEmitter` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `sndRemoveEmitter`); arguments are cast. `zmemcpy` has a matching prototype. Object match.
 
 ## Audit fixes, 2026-11-29
 

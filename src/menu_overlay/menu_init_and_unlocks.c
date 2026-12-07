@@ -93,8 +93,8 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
     zmemcpy(D_menu_overlay_800CFF60, (u8 *)&gBootConfig, 0x50);
     initNewAndPreviousButtonsPressed();
     do {
-        tickMusyXIfActive();
-        while (!anyAudioSlotActive()) {
+        sndSilence();
+        while (!sndIsIdle()) {
         }
         // needed to match: integer add keeps the offset as the first addu operand
         t = (struct MenuModeEntry *)(D_menu_overlay_800CFF50 * sizeof(struct MenuModeEntry) + (u32)base);
@@ -108,10 +108,10 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         x = t->u14;
         gBootConfig.unk2C.unk08 = x << 10;
         gBootConfig.unk2C.unk18 = t->u16;
-        gBootConfig.unk1C.unk04 = t->u8;
-        gBootConfig.unk1C.unk05 = t->u9;
+        gBootConfig.unk1C.voices = t->u8;
+        gBootConfig.unk1C.maxMusicVoices = t->u9;
         ((struct BootConfigBytes *)&gBootConfig)->u22 = t->uA;
-        gBootConfig.unk1C.unk00 = t->uC;
+        gBootConfig.unk1C.mixFrq = t->uC;
         ((struct BootConfigView *)&gBootConfig)->u18 = t->u18;
         e = t->uE; // needed to match: load uE before the 0x400/0x200 stores
         gBootConfig.unk2C.unk10 = 0x400;
@@ -225,7 +225,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
             break;
         }
         bufferArbiterProducerScanWait();
-        waitForAnyAudioSlot();
+        silenceAndFreeSndData();
         freeTxtFile();
         freeManifestSegmentAssets(gDataManifestSlot);
         stopSaveServiceWorker();

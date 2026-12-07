@@ -137,8 +137,8 @@ extern char strTransportAttachPointA[];
 extern struct NpcCueDef gGroundTransportGunParams[];
 extern struct NpcCueDef gCombatTransportTwinGunParams;
 
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strRohrTr2Node);
 
@@ -215,7 +215,7 @@ s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel) {
         actor->recoilTime[0] = 0.0f;
         triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
@@ -237,7 +237,7 @@ s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel) {
         actor->recoilTime[0] = 0.0f;
         triggerCueWithSlotEffect(actor->object, 2, buf, gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
@@ -265,7 +265,7 @@ s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel) {
                                  gCombatTransportTwinGunParams.val, progress);
         triggerCueWithSlotEffect(actor->object, 0, buf1, gCombatTransportTwinGunParams.scale, 0,
                                  gCombatTransportTwinGunParams.val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
@@ -287,7 +287,7 @@ s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel) {
         actor->recoilTime[0] = 0.0f;
         triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
     }
     return 0;
 }
@@ -459,16 +459,16 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                         st->unk44 = 0x2000;
                         switch (actor->kind) {
                         case 0:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 1:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 2:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         }
                     }
@@ -477,7 +477,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                 st = ((struct NpcObj *)actor->object)->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode((void *)st);
+                    sndRemoveEmitter((void *)st);
                 }
             }
         } else {
@@ -499,16 +499,16 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                         st->unk44 = 0x2000;
                         switch (actor->kind) {
                         case 0:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 1:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 2:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         }
                     }
@@ -534,7 +534,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                 st = ((struct NpcObj *)actor->object)->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode((void *)st);
+                    sndRemoveEmitter((void *)st);
                 }
             }
         }
@@ -770,15 +770,15 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
             ctx->unkCC = 0x2000;
             switch (ctx->kind) {
             case 0:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.4f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.4f, 0xF, 0x4C, 1,
                                         0x50, 0);
                 break;
             case 1:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.1f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.1f, 0xF, 0x4C, 1,
                                         0x50, 0);
                 break;
             case 2:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1,
                                         0x78, 0);
                 break;
             }
@@ -796,11 +796,11 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
         st = ((struct NpcObj *)ctx->object)->objState;
         if (st->turretAudioActive == 1) {
             st->turretAudioActive = 0;
-            factor5RemoveListNode((void *)st);
+            sndRemoveEmitter((void *)st);
         }
         if (ctx->engineAudioActive == 1) {
             ctx->engineAudioActive = 0;
-            factor5RemoveListNode((void *)ctx->audio);
+            sndRemoveEmitter((void *)ctx->audio);
         }
         releaseMeshGlows(&st->dat, ctx->mesh);
         if (ctx->path != NULL) {
@@ -898,13 +898,13 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
             spawnExplosionSprite(ctx, ctx->radius * 5.0f);
             switch (ctx->kind) {
             case 0:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
                 break;
             case 1:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
                 break;
             case 2:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x22, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x22, 0x7D, 0x50);
                 break;
             }
             destroyNpcSlotByIndex(self->slot);
@@ -927,10 +927,10 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
 
             st = ((struct NpcObj *)ctx->object)->objState;
             if (st->turretAudioActive != 0) {
-                updateActive3DAudioSource((void *)st, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
+                sndUpdateEmitter((void *)st, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
             }
             if (ctx->engineAudioActive != 0) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
             }
             if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
                 st->dat.glowType != 0xFF) {
@@ -949,13 +949,13 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
                 extrapolateNpcPositionForCurrentMode(data);
                 switch (ctx->kind) {
                 case 0:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 case 1:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 case 2:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 }
                 if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
@@ -984,12 +984,12 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
 
                         if (s->turretAudioActive == 1) {
                             s->turretAudioActive = 0;
-                            factor5RemoveListNode((void *)s);
+                            sndRemoveEmitter((void *)s);
                         }
                     }
                     if (ctx->engineAudioActive == 1) {
                         ctx->engineAudioActive = 0;
-                        factor5RemoveListNode((void *)ctx->audio);
+                        sndRemoveEmitter((void *)ctx->audio);
                     }
                 } else if (gCurrentLevel != 0x14 && hit->shooter != 0xFFFF && getObjectDetailLevel(ctx->object) == 0 &&
                            hit->shooter == getPlayerNpcSlot(0) && gGroundTransportNextHitSpeechTime < gMissionElapsedTime) {

@@ -16,7 +16,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
   tickMusicZone(TcData *, f32)`; the iterator out-param is this tree's
   `struct findActiveNpcInSlotChain_arg1` (6 bytes, same frame as the fork's `s32 out[2]`); the fork's `TcCue` became
   a local definition of `struct SongRequest` (same layout as in song_slots_cues.c, which the song_slots_cues.h prototype of
-  `tickObjectSoundCueState` takes); the handler's call casts `p` to `TcData *` and the old local prototype is gone.
+  `applyMusicZoneRequest` takes); the handler's call casts `p` to `TcData *` and the old local prototype is gone.
 - The `INCLUDE_RODATA` for `D_mission_overlay_800A8920` is deleted (the function's eight float literals now come
   from the compiler). The three garbage words after the last literal (`0x1043000B, 0, 0x0802A3CF`) are a `.word`
   `__asm__` block at the end of the file, as in grid_cell_mesh/font_and_player_anim/guided_effect_npcs.

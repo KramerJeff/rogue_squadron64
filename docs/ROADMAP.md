@@ -10,7 +10,7 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 
 - **3 of the 2,216 functions in the C files are left in assembly** (1,124 instructions), all near-miss drafts
   that dedicated passes could not close: `despawnCutsceneNpcSlot` (`cutscene_player.c`, score 8),
-  `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `tickAudioChannel` (`musyx_synth.c`, 58). Their notes are in the per-file reports
+  `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `macHandleActive` (`musyx_synth.c`, 58). Their notes are in the per-file reports
   under [`matching/reports/`](matching/reports/).
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
 - Both code audits are done; [`code_audit/ISSUES.md`](code_audit/ISSUES.md) lists what is still open.
@@ -68,14 +68,14 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
 differ from the first estimate written with this plan):
 
-| What | Before wave 0 | After wave 4 |
+| What | Before wave 0 | After wave 5 |
 |---|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 1,367 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 970 |
-| Functions still named `func_*` (referenced from C) | 237 | 223 |
-| `unkXX` struct fields (headers) | 616 | 411 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 8,594 |
-| `argN` parameters in `.c` files | 12,034 | 3,732 |
+| Data symbols still named `D_*` (linker map) | 2,168 | 1,095 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 698 |
+| Functions still named `func_*` (referenced from C) | 237 | 222 |
+| `unkXX` struct fields (headers) | 616 | 335 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 6,094 |
+| `argN` parameters in `.c` files | 12,034 | 1,923 |
 
 `naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
 `func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0

@@ -307,8 +307,8 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
             // leaves %hi(D_800B0AFC) in v0 and swaps the t0/t1 reloads; this way it is reloaded in t1 as in the target)
             cinematicInitializer(D_cinematic_overlay_800B0AFC, (struct CinematicViewport *)&ctx,
                                  D_main_bss_80130B38 != 0 ? 6.0f : 16.0f);
-            playSimpleAudioCmd(0, D_main_bss_80130B38 ? 0x546 : 0x12C, 0xFD);
-            playSimpleAudioCmd(0, 0x12C, 0xFE);
+            sndVolume(0, D_main_bss_80130B38 ? 0x546 : 0x12C, 0xFD);
+            sndVolume(0, 0x12C, 0xFE);
         }
         waitForPrevFrameDone();
         cue = spawnCutsceneEffectsAndCues(gCurrentCutsceneFile, D_cinematic_overlay_800B0B28, cue, t, 0);
@@ -351,7 +351,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     }
     bufferArbiterProducerScanWait();
     cinematicDeactivator(D_cinematic_overlay_800B0AFC, &ctx);
-    waitForAnyAudioSlot();
+    silenceAndFreeSndData();
     noopHandler_800AEB30(gCurrentCutsceneFile);
     cinematicShutdownAudioAndAssets();
     freeCutsceneResources();
@@ -1299,7 +1299,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                 if (silent == 0) {
                     e->unk14 &= 3;
                     D_cinematic_overlay_800B1A20[e->unk14] =
-                        bsearchFactor5TableByU16Key(D_cinematic_overlay_800AF6E8[e->unk08], e->unk0C ? (u8)e->unk0C : 0x7F,
+                        sndFXStart(D_cinematic_overlay_800AF6E8[e->unk08], e->unk0C ? (u8)e->unk0C : 0x7F,
                                                     e->unk10 ? (u8)e->unk10 : 0x40);
                 }
                 break;
@@ -1359,10 +1359,10 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                 if (h == -1) {
                     id = gCutsceneIdMappingTable[e->unk08].unk0;
                     mapped = lookupCutsceneIdMapping(id);
-                    r = playSongById(mapped, id, (struct SNG_file_header *)findAudioChannelById(id), NULL);
+                    r = sndSeqPlay(mapped, id, (struct SNG_file_header *)findLoadedSongFile(id), NULL);
                     if (r != h) {
                         D_cinematic_overlay_800B1A10[e->unk10] = r;
-                        queueAudioVoiceCmd(e->unk0C ? (u8)e->unk0C : 0x7F, D_cinematic_overlay_800AF6BE,
+                        sndSeqVolume(e->unk0C ? (u8)e->unk0C : 0x7F, D_cinematic_overlay_800AF6BE,
                                            D_cinematic_overlay_800B1A10[e->unk10], 0);
                         D_cinematic_overlay_800B1A30 = e->unk0C ? (u8)e->unk0C : 0x7F;
                     }
@@ -1374,7 +1374,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                     s32 v = D_cinematic_overlay_800B1A10[e->unk08];
 
                     if (v != -1) {
-                        queueAudioVoiceCmd(0, D_cinematic_overlay_800AF6BE, v, 1);
+                        sndSeqVolume(0, D_cinematic_overlay_800AF6BE, v, 1);
                         D_cinematic_overlay_800B1A10[e->unk08] = -1;
                     }
                 }
@@ -1425,7 +1425,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                             }
                         }
                         if (e->unk14 != 0) {
-                            bsearchFactor5TableByU16Key((u16)e->unk14, 0x7F, 0x40);
+                            sndFXStart((u16)e->unk14, 0x7F, 0x40);
                         }
                     }
                 }
@@ -1447,7 +1447,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                     s32 v = D_cinematic_overlay_800B1A20[e->unk08];
 
                     if (v != -1) {
-                        stopVoiceByHandleLocked(v);
+                        sndFXKeyOff(v);
                         D_cinematic_overlay_800B1A20[e->unk08] = -1;
                     }
                 }
@@ -1456,7 +1456,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                 CUE_ENTRY(e)->unk068 = (f32)e->unk0C / 10.0f;
                 break;
             case 14:
-                playSimpleAudioCmd((u8)e->unk08, (u16)e->unk0C, 0xFD);
+                sndVolume((u8)e->unk08, (u16)e->unk0C, 0xFD);
                 break;
             case 15:
                 spawnCutsceneDebrisField(e);
@@ -1547,7 +1547,7 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
                 }
             }
             id = (u16)r;
-            parseLoadedSndSection(id);
+            pushSndGroup(id);
             D_cinematic_overlay_800B1EE0++;
             for (j = i + 1; j < ((struct cuts_file_flags *)arg0)->unk0058_active_count; j++) {
                 if (((struct cuts_file_flags *)arg0)->unk0058[j].sub_type == 1) {
@@ -1569,7 +1569,7 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
         }
         if (!(e->unk08.w & 0x20000)) {
             id = gCutsceneIdMappingTable[e->unk08.w & 0xFFFF].unk0;
-            loadSongAssetByName(gMainLoopWorkerId, id);
+            loadSongFileById(gMainLoopWorkerId, id);
             D_cinematic_overlay_800B1EA0[D_cinematic_overlay_800B1EE4++] = id;
             for (j = i + 1; j < ((struct cuts_file_flags *)arg0)->unk0058_active_count; j++) {
                 if (((struct cuts_file_flags *)arg0)->unk0058[j].sub_type == 1) {
@@ -1580,8 +1580,8 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
             }
         }
     }
-    playSimpleAudioCmd(0x7B, 0xFA, 0xFE);
-    playSimpleAudioCmd(0x7F, 0xFA, 0xFD);
+    sndVolume(0x7B, 0xFA, 0xFE);
+    sndVolume(0x7F, 0xFA, 0xFD);
     for (i = 0; i < ((struct cuts_file_flags *)arg0)->unk0058_active_count; i++) {
         if (((struct cuts_file_flags *)arg0)->unk0058[i].sub_type == 1) {
             ((struct cuts_file_flags *)arg0)->unk0058[i].unk08.w = ((struct cuts_file_flags *)arg0)->unk0058[i].unk08.h.lo;
@@ -1692,10 +1692,10 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
         D_cinematic_overlay_800B09B8 *= 2;
     }
     gBootConfig.unk10.unk6 = 0x10;
-    gBootConfig.unk1C.unk04 = 0x10;
-    gBootConfig.unk1C.unk05 = 0xE;
-    gBootConfig.unk1C.unk06 = 7;
-    gBootConfig.unk1C.unk00 = 0x5622;
+    gBootConfig.unk1C.voices = 0x10;
+    gBootConfig.unk1C.maxMusicVoices = 0xE;
+    gBootConfig.unk1C.maxSfxVoices = 7;
+    gBootConfig.unk1C.mixFrq = 0x5622;
     gBootConfig.unk10.unk2 = 0x280;
     gBootConfig.unk10.unk8 = 2;
     h8 = D_cinematic_overlay_800B09B8;
@@ -1719,7 +1719,7 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
             gBootConfig.unk2C.unk12 = 0x800;
             gBootConfig.unk2C.unk10 = 0x800;
             gBootConfig.unk2C.unk04 += 0x20000;
-            gBootConfig.unk1C.unk0C |= 0x40000;
+            gBootConfig.unk1C.initFlags |= 0x40000;
         } while (0);
     }
     runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
@@ -1765,48 +1765,48 @@ void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
         gCutsceneEntries[i].unk0BC[0x44] = 0;
         switch (gCutsceneEntries[i].unk002) {
             case 0:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 15, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.3f, 15, 15, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 4:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.0f, 15, 19, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.0f, 15, 19, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 90;
                 break;
             case 1:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 18, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.3f, 15, 18, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 2:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.5f, 15, 14, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.5f, 15, 14, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 3:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.3f, 15, 17, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.3f, 15, 17, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 100;
                 break;
             case 5:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 12.0f, 0.6f, 15, 46, 120, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 12.0f, 0.6f, 15, 46, 120, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 6:
-                play3DSoundEvent((struct Unk3DAudioNode *)gCutsceneEntries[i].unk0BC, (struct Unk3DVecCopy *)gCutsceneEntries[i].unk070, (struct Unk3DVecCopy *)state, 10.0f, 0.7f, 15, 111, 90, 0);
+                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].unk070, (struct SndFVector *)state, 10.0f, 0.7f, 15, 111, 90, 0);
                 gCutsceneEntries[i].unk0BC[0x44] = 110;
                 break;
             case 7:
             case 8:
             case 9:
             case 10:
-                play3DSoundEventVariant(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 21.0f, 0.6f, 15, 7, 1, 127, 40);
+                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 21.0f, 0.6f, 15, 7, 1, 127, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
             case 15:
             case 16:
             case 17:
-                play3DSoundEventVariant(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.4f, 15, 57, 1, 90, 40);
+                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 10.0f, 0.4f, 15, 57, 1, 90, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 14:
-                play3DSoundEventVariant(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 34.0f, 0.8f, 15, 56, 1, 127, 80);
+                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].unk070, state, 34.0f, 0.8f, 15, 56, 1, 127, 80);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
         }
@@ -1820,7 +1820,7 @@ void emit3DSoundsForActiveNpcs(struct cuts_file_constant *arg0, Mat4x3 arg1) {
     fwd[0] = -arg1[0][1];
     fwd[1] = -arg1[1][1];
     fwd[2] = -arg1[2][1];
-    register3DAudioListenerNode(D_cinematic_overlay_800B1A50, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
+    sndAddListener(D_cinematic_overlay_800B1A50, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
     D_cinematic_overlay_800B1A40 = pos;
 }
 
@@ -1866,7 +1866,7 @@ void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f
     fwd[0] = -arg1[0][1];
     fwd[1] = -arg1[1][1];
     fwd[2] = -arg1[2][1];
-    setMusyX3DProperties(D_cinematic_overlay_800B1A50, &pos.x, vel, up, fwd, 0x7F);
+    sndUpdateListener(D_cinematic_overlay_800B1A50, &pos.x, vel, up, fwd, 0x7F);
     for (i = 0; i < arg0->unk13D8_active_count; i++) {
         if (gCutsceneEntries[i].unk003 & 2) {
             if (gCutsceneEntries[i].unk000 != 1) {
@@ -1884,7 +1884,7 @@ void updatePositionalAudioSource(struct cuts_file_constant *arg0, Mat4x3 arg1, f
                 rel[1] *= 1.0f / dt;
                 rel[2] *= 1.0f / dt;
             }
-            updateActive3DAudioSource(gCutsceneEntries[i].unk0BC, cur, rel, vol);
+            sndUpdateEmitter(gCutsceneEntries[i].unk0BC, cur, rel, vol);
             *(struct CinematicVec3 *)gCutsceneEntries[i].unk07C = *(struct CinematicVec3 *)gCutsceneEntries[i].unk070;
         }
     }
@@ -2495,7 +2495,7 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
                         pos[1] = s->unk04[1] + 1.5f;
                         pos[2] = s->unk04[2];
                         if (!(rand() & 1)) {
-                            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)snd, 24.0f, 0.2f, 0,
+                            sndAddEmitter(NULL, (struct SndFVector *)pos, (struct SndFVector *)snd, 24.0f, 0.2f, 0,
                                              !(rand() & 1) ? 0x35 : 0x30, 0x55, 0);
                         }
                         /* fallthrough */
@@ -2509,7 +2509,7 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
 
                             spawnNpcBurstAlongSegment(0, 6, s->unk04, &down.x);
                             if (!(rand() & 1)) {
-                                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)snd, 24.0f, 0.2f,
+                                sndAddEmitter(NULL, (struct SndFVector *)pos, (struct SndFVector *)snd, 24.0f, 0.2f,
                                                  0, 0xC, 0x78, 0);
                             }
                             s->unk28 = 0.0f;

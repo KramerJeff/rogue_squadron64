@@ -247,12 +247,12 @@ void playerNabooStarfighterUpdateWeapons(NabooState *state, f32 dt) {
                 p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[2];
                 playerNabooStarfighterFireBlaster(state, p->blaster_to_fire, NULL);
                 playerNabooStarfighterFireBlaster(state, p->blaster_to_fire + 1, NULL);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                sndAddEmitter(0, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             } else {
                 p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[1];
                 playerNabooStarfighterFireBlaster(state, p->blaster_to_fire, (NabooVec *)muzzlePos);
                 p->blaster_to_fire ^= 1;
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                sndAddEmitter(0, (struct SndFVector *)muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             }
         }
         if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[state->playerIndex].button & 0xFF) & (u8)gControllerBindings[state->playerIndex].asStruct.fire_secondary, secondaryTarget, p->npcSlot)) {

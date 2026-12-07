@@ -364,10 +364,10 @@ void applyVolumeSettingsToMixer(void) {
     if (speech == 0) {
         gs->unlockAndSettingsFlags[1] |= 8;
     }
-    applyMusicOrSfxVolume(music, 0, 1, 0);
-    applyMusicOrSfxVolume(sfx, 0, 0, 1);
+    sndMasterVolume(music, 0, 1, 0);
+    sndMasterVolume(sfx, 0, 0, 1);
     setSpeechVolume(speech);
-    setMusyXVoiceTickGate(((u8 *)gs)[0x13] & 0x80);
+    setMusyXMonoOutput(((u8 *)gs)[0x13] & 0x80);
 }
 
 

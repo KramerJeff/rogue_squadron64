@@ -1,3 +1,9 @@
+// MusyX (Factor 5's sound library) sample streams and 3D sound, in the shape of the GameCube MusyX stream.c and
+// snd3d.c. Streams: streamInfo[] (one per synth voice), sndStreamAlloc / sndStreamMixParameter / sndStreamFree, and
+// streamHandle / streamCorrectLoops, run from the audio frame. 3D sound: emitters (struct SndEmitter, MusyX
+// SND_EMITTER) on s3dEmitterRoot and listeners (struct SndListener, SND_LISTENER) on s3dListenerRoot.
+// Entry points: sndAddEmitter(Ex) / sndUpdateEmitter / sndRemoveEmitter / sndCheckEmitter / sndEmitterVoiceID,
+// sndAddListener / sndUpdateListener / sndRemoveListener, and s3dHandle (per frame: volume, pan, doppler, start lists).
 #include "common.h"
 
 #include "main/streamed_voices_3d_audio.h"
@@ -5,274 +11,274 @@
 #include "main/8F970.h"
 #include "main/vec3_matrix_utils.h"
 
-struct UnkStreamedVoice {
-    u8 unk00;
+struct StreamInfo {
+    u8 state;
     u8 pad01[3];
-    u8 (*unk04)(u16 *, u32, u16 *, u32, s32);
-    u16 *unk08;
-    u32 unk0C;
-    u32 unk10;
-    s32 unk14;
+    u8 (*updateFunction)(u16 *, u32, u16 *, u32, s32);
+    u16 *buffer;
+    u32 size;
+    u32 last;
+    s32 user;
 };
 
-extern u8 D_main_bss_80141AD0;
-extern struct UnkStreamedVoice D_main_bss_80152A20[];
+extern u8 synthInfoVoiceNum;
+extern struct StreamInfo streamInfo[];
 
-void clearStreamedVoiceFlags(void) {
+void streamInit(void) {
     s32 i;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        D_main_bss_80152A20[i].unk00 = 0;
+    for (i = 0; i < synthInfoVoiceNum; i++) {
+        streamInfo[i].state = 0;
     }
 }
 
-u32 getVoiceUserField(s32);
+u32 hwGetPos(s32);
 void writebackDCacheHalfwords(u16 *, u32);
 
-void serviceStreamedVoices(void) {
+void streamHandle(void) {
     s32 i;
     u32 cur;
     u32 prev;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        if (D_main_bss_80152A20[i].unk00 == 1) {
-            cur = getVoiceUserField(i);
-            prev = D_main_bss_80152A20[i].unk10;
+    for (i = 0; i < synthInfoVoiceNum; i++) {
+        if (streamInfo[i].state == 1) {
+            cur = hwGetPos(i);
+            prev = streamInfo[i].last;
             if (prev != cur) {
                 if (prev < cur) {
-                    if (D_main_bss_80152A20[i].unk04(D_main_bss_80152A20[i].unk08 + prev, cur - prev, NULL, 0, D_main_bss_80152A20[i].unk14)) {
-                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08 + D_main_bss_80152A20[i].unk10, cur - D_main_bss_80152A20[i].unk10);
+                    if (streamInfo[i].updateFunction(streamInfo[i].buffer + prev, cur - prev, NULL, 0, streamInfo[i].user)) {
+                        writebackDCacheHalfwords(streamInfo[i].buffer + streamInfo[i].last, cur - streamInfo[i].last);
                     }
                 } else {
-                    if (D_main_bss_80152A20[i].unk04(D_main_bss_80152A20[i].unk08 + prev, D_main_bss_80152A20[i].unk0C - prev, D_main_bss_80152A20[i].unk08, cur, D_main_bss_80152A20[i].unk14)) {
-                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08 + D_main_bss_80152A20[i].unk10, D_main_bss_80152A20[i].unk0C - D_main_bss_80152A20[i].unk10);
-                        writebackDCacheHalfwords(D_main_bss_80152A20[i].unk08, cur);
+                    if (streamInfo[i].updateFunction(streamInfo[i].buffer + prev, streamInfo[i].size - prev, streamInfo[i].buffer, cur, streamInfo[i].user)) {
+                        writebackDCacheHalfwords(streamInfo[i].buffer + streamInfo[i].last, streamInfo[i].size - streamInfo[i].last);
+                        writebackDCacheHalfwords(streamInfo[i].buffer, cur);
                     }
                 }
             }
-            D_main_bss_80152A20[i].unk10 = cur;
+            streamInfo[i].last = cur;
         }
     }
 }
 
 void copyFourHalfwordsWriteback(u16 *, u32);
 
-void flushStreamedVoiceBuffers(void) {
+void streamCorrectLoops(void) {
     s32 i;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        if (D_main_bss_80152A20[i].unk00 == 1) {
-            copyFourHalfwordsWriteback(D_main_bss_80152A20[i].unk08, D_main_bss_80152A20[i].unk0C);
+    for (i = 0; i < synthInfoVoiceNum; i++) {
+        if (streamInfo[i].state == 1) {
+            copyFourHalfwordsWriteback(streamInfo[i].buffer, streamInfo[i].size);
         }
     }
 }
 
-struct UnkStreamedSample {
-    u32 unk00;
-    u16 *unk04;
-    s32 unk08;
-    u32 unk0C;
-    s32 unk10;
-    u32 unk14;
-    u8 unk18;
+struct SampleInfo {
+    u32 info;
+    u16 *addr;
+    s32 offset;
+    u32 length;
+    s32 loop;
+    u32 loopLength;
+    u8 compType;
 };
 
-extern s32 D_main_bss_801440C0;
+extern s32 synthInfoMixFrq;
 void musyxSetVoicePitchBend(s32, u16);
 void setVoiceModulationParams(s32, s32, s32, s32, s32);
 void musyxTriggerVoiceAttack(s32);
 
-/* One view per symbol: the target reaches these D_main_bss_80152A20 fields through separate symbols. */
-extern struct { u8 (*v)(u16 *, u32, u16 *, u32, s32); u8 pad[0x14]; } D_main_bss_80152A24[];
-extern struct { u16 *v; u8 pad[0x14]; } D_main_bss_80152A28[];
-extern struct { u32 v; u8 pad[0x14]; } D_main_bss_80152A2C[];
-extern struct { u32 v; u8 pad[0x14]; } D_main_bss_80152A30[];
-extern struct { s32 v; u8 pad[0x14]; } D_main_bss_80152A34[];
+/* One view per symbol: the target reaches these streamInfo fields through separate symbols. */
+extern struct { u8 (*v)(u16 *, u32, u16 *, u32, s32); u8 pad[0x14]; } streamInfoUpdateFunction[];
+extern struct { u16 *v; u8 pad[0x14]; } streamInfoBuffer[];
+extern struct { u32 v; u8 pad[0x14]; } streamInfoSize[];
+extern struct { u32 v; u8 pad[0x14]; } streamInfoLast[];
+extern struct { s32 v; u8 pad[0x14]; } streamInfoUser[];
 
-s32 startStreamedSampleVoice(u8 key, u16 *buf, u32 len, u32 rate, u8 arg4, u8 arg5, u8 arg6, u8 arg7, u8 (*fn)(u16 *, u32, u16 *, u32, s32), s32 arg9) {
-    struct UnkStreamedSample sample;
+s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 span, u8 fxVol, u8 (*updateFunction)(u16 *, u32, u16 *, u32, s32), s32 user) {
+    struct SampleInfo sample;
     s32 voice;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        voice = stopVoiceByKey(key);
+        hwDisableIrq();
+        voice = voiceBlock(prio);
         if (voice != -1) {
-            D_main_bss_80152A28[voice].v = buf;
-            D_main_bss_80152A2C[voice].v = len;
-            D_main_bss_80152A24[voice].v = fn;
-            D_main_bss_80152A20[voice].unk00 = 1;
-            D_main_bss_80152A30[voice].v = 0;
-            D_main_bss_80152A34[voice].v = arg9;
-            sample.unk00 = rate | 0x400000;
-            sample.unk04 = buf;
-            sample.unk08 = 0;
-            sample.unk0C = len;
-            sample.unk10 = 0;
-            sample.unk14 = len;
-            sample.unk18 = 0;
+            streamInfoBuffer[voice].v = buffer;
+            streamInfoSize[voice].v = size;
+            streamInfoUpdateFunction[voice].v = updateFunction;
+            streamInfo[voice].state = 1;
+            streamInfoLast[voice].v = 0;
+            streamInfoUser[voice].v = user;
+            sample.info = frq | 0x400000;
+            sample.addr = buffer;
+            sample.offset = 0;
+            sample.length = size;
+            sample.loop = 0;
+            sample.loopLength = size;
+            sample.compType = 0;
             musyxInitVoiceFromSample(voice, &sample, 1);
-            musyxSetVoicePitchBend(voice, (u32)((f32)rate / (f32)D_main_bss_801440C0 * 4096.0f));
-            setVoiceModulationParams(voice, arg4 << 16, arg5 << 16, arg6 << 16, arg7 << 16);
+            musyxSetVoicePitchBend(voice, (u32)((f32)frq / (f32)synthInfoMixFrq * 4096.0f));
+            setVoiceModulationParams(voice, vol << 16, pan << 16, span << 16, fxVol << 16);
             musyxTriggerVoiceAttack(voice);
         }
-        factor5MutexRelease();
+        hwEnableIrq();
         return voice;
     }
     return -1;
 }
 
-s32 streamSampleCountToByteSize(s32 arg0) {
-    return (arg0 + 4) * 2;
+s32 sndStreamAllocLength(s32 num) {
+    return (num + 4) * 2;
 }
 
-void setVoiceVolumePanLocked(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u8 arg4) {
-    if ((gMusyXActiveFlag != 0) & (arg0 != -1)) {
-        factor5MutexAcquire();
-        setVoiceModulationParams(arg0, arg1 << 16, arg2 << 16, arg3 << 16, arg4 << 16);
-        factor5MutexRelease();
+void sndStreamMixParameter(s32 stid, u8 vol, u8 pan, u8 span, u8 fxVol) {
+    if ((gMusyXActiveFlag != 0) & (stid != -1)) {
+        hwDisableIrq();
+        setVoiceModulationParams(stid, vol << 16, pan << 16, span << 16, fxVol << 16);
+        hwEnableIrq();
     }
 }
 
 
-void stopStreamedVoice(s32 arg0) {
+void sndStreamFree(s32 stid) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (D_main_bss_80152A20[arg0].unk00 == 1) {
-            D_main_bss_80152A20[arg0].unk00 = 0;
-            silenceVoiceSlot(arg0);
+        hwDisableIrq();
+        if (streamInfo[stid].state == 1) {
+            streamInfo[stid].state = 0;
+            voiceUnblock(stid);
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
 }
 
-struct Unk3DVecCopy {
+struct SndFVector {
     f32 v[3];
 };
 
-struct Unk3DAudioNode {
-    struct Unk3DAudioNode *next;
-    struct Unk3DAudioNode *prev;
-    s32 unk8;
-    struct Unk3DVecCopy pos;
-    struct Unk3DVecCopy vel;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    s32 unk34;
-    s32 unk38;
-    u16 unk3C;
-    u16 unk3E;
-    f32 unk40;
+struct SndEmitter {
+    struct SndEmitter *next;
+    struct SndEmitter *prev;
+    s32 flags;
+    struct SndFVector pos;
+    struct SndFVector vel;
+    f32 maxDis;
+    f32 maxVol;
+    f32 minVol;
+    f32 volPush;
+    s32 vid;
+    s32 group;
+    u16 fxid;
+    u16 volLevelCnt;
+    f32 fade;
 };
 
-struct Unk3DListener {
-    struct Unk3DListener *next;
-    struct Unk3DListener *prev;
-    s32 unk8;
+struct SndListener {
+    struct SndListener *next;
+    struct SndListener *prev;
+    s32 flags;
     Vec3f pos;
     Vec3f vel;
     Vec3f up;
     Vec3f right;
     Vec3f back;
-    Mat4x3 unk48;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
+    Mat4x3 mat;
+    f32 surroundDisFront;
+    f32 surroundDisBack;
+    f32 soundSpeed;
+    f32 vol;
 };
 
-extern struct Unk3DListener *D_main_bss_80153418;
+extern struct SndListener *s3dListenerRoot;
 
-void compute3DSourceSpatialMix(struct Unk3DAudioNode *src, f32 *vol, f32 *dop, f32 *panX, f32 *panY, f32 *frontArg) {
-    f32 *front = frontArg;
-    Vec3f d;
-    Vec3f dv;
-    Vec3f out;
-    struct Unk3DListener *l;
+void CalcEmitter(struct SndEmitter *em, f32 *vol, f32 *doppler, f32 *xPan, f32 *yPan, f32 *zPanArg) {
+    f32 *zPan = zPanArg;
+    Vec3f delta;
+    Vec3f relVel;
+    Vec3f local;
+    struct SndListener *li;
     f32 dist;
-    f32 rel;
-    f32 k;
-    f32 r;
-    f32 f;
+    f32 relSpeed;
+    f32 frameTime;
+    f32 distRatio;
+    f32 zPanValue;
 
     *vol = 0.0f;
-    *dop = 1.0f;
-    k = 0.016666668f;
-    for (l = D_main_bss_80153418; l != NULL; l = l->next) {
-        d[0] = src->pos.v[0] - l->pos[0];
-        d[1] = src->pos.v[1] - l->pos[1];
-        d[2] = src->pos.v[2] - l->pos[2];
-        dist = sqrtf_recomp(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        if (dist <= src->unk24) {
-            r = dist / src->unk24;
-            *vol += l->unk84 * (src->unk2C + (src->unk28 - src->unk2C) * (1.0f - ((1.0f - src->unk30) * r + src->unk30 * r * r)));
-            if (!(src->unk8 & 0x80000)) {
-                if ((src->unk8 & 8) || (l->unk8 & 1)) {
-                    dv[0] = l->vel[0] - src->vel.v[0];
-                    dv[1] = l->vel[1] - src->vel.v[1];
-                    dv[2] = l->vel[2] - src->vel.v[2];
-                    rel = sqrtf_recomp(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
-                    if (0.0f < rel) {
-                        d[0] = (src->pos.v[0] + src->vel.v[0] * k) - (l->pos[0] + l->vel[0] * k);
-                        d[1] = (src->pos.v[1] + src->vel.v[1] * k) - (l->pos[1] + l->vel[1] * k);
-                        d[2] = (src->pos.v[2] + src->vel.v[2] * k) - (l->pos[2] + l->vel[2] * k);
-                        if (sqrtf_recomp(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) < dist) {
-                            *dop = l->unk80 / (l->unk80 - rel);
+    *doppler = 1.0f;
+    frameTime = 0.016666668f;
+    for (li = s3dListenerRoot; li != NULL; li = li->next) {
+        delta[0] = em->pos.v[0] - li->pos[0];
+        delta[1] = em->pos.v[1] - li->pos[1];
+        delta[2] = em->pos.v[2] - li->pos[2];
+        dist = sqrtf_recomp(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
+        if (dist <= em->maxDis) {
+            distRatio = dist / em->maxDis;
+            *vol += li->vol * (em->minVol + (em->maxVol - em->minVol) * (1.0f - ((1.0f - em->volPush) * distRatio + em->volPush * distRatio * distRatio)));
+            if (!(em->flags & 0x80000)) {
+                if ((em->flags & 8) || (li->flags & 1)) {
+                    relVel[0] = li->vel[0] - em->vel.v[0];
+                    relVel[1] = li->vel[1] - em->vel.v[1];
+                    relVel[2] = li->vel[2] - em->vel.v[2];
+                    relSpeed = sqrtf_recomp(relVel[0] * relVel[0] + relVel[1] * relVel[1] + relVel[2] * relVel[2]);
+                    if (0.0f < relSpeed) {
+                        delta[0] = (em->pos.v[0] + em->vel.v[0] * frameTime) - (li->pos[0] + li->vel[0] * frameTime);
+                        delta[1] = (em->pos.v[1] + em->vel.v[1] * frameTime) - (li->pos[1] + li->vel[1] * frameTime);
+                        delta[2] = (em->pos.v[2] + em->vel.v[2] * frameTime) - (li->pos[2] + li->vel[2] * frameTime);
+                        if (sqrtf_recomp(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]) < dist) {
+                            *doppler = li->soundSpeed / (li->soundSpeed - relSpeed);
                         } else {
-                            *dop = l->unk80 / (l->unk80 + rel);
+                            *doppler = li->soundSpeed / (li->soundSpeed + relSpeed);
                         }
                     }
                 }
-                transformVec3ByAffineMatrix(l->unk48, src->pos.v, out);
-                if (0.0f <= out[2]) {
-                    f = 1.0f;
-                    if (out[2] < l->unk78) {
-                        f = out[2] / l->unk78;
+                transformVec3ByAffineMatrix(li->mat, em->pos.v, local);
+                if (0.0f <= local[2]) {
+                    zPanValue = 1.0f;
+                    if (local[2] < li->surroundDisFront) {
+                        zPanValue = local[2] / li->surroundDisFront;
                     }
                 } else {
-                    f = -1.0f;
-                    if (-l->unk7C < out[2]) {
-                        f = out[2] / l->unk7C;
+                    zPanValue = -1.0f;
+                    if (-li->surroundDisBack < local[2]) {
+                        zPanValue = local[2] / li->surroundDisBack;
                     }
                 }
-                *front = f;
-                if (!(out[0] == 0.0 && out[1] == 0.0 && out[2] == 0.0f)) {
-                    normalizeVec3(out);
+                *zPan = zPanValue;
+                if (!(local[0] == 0.0 && local[1] == 0.0 && local[2] == 0.0f)) {
+                    normalizeVec3(local);
                 }
-                *panX = out[0];
-                *panY = out[1];
+                *xPan = local[0];
+                *yPan = local[1];
             }
         }
     }
 }
 
 
-static inline u8 clampMixByte(u8 value) {
+static inline u8 clip127(u8 value) {
     if (value > 0x7F) {
         return 0x7F;
     }
     return value;
 }
 
-static inline u16 clampMixPitch(u32 value) {
+static inline u16 clip3FFF(u32 value) {
     if (value > 0x3FFF) {
         return 0x3FFF;
     }
     return value;
 }
 
-void applyVoice3DMixParams(struct Unk3DAudioNode *node, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler) {
-    s32 voice = node->unk34;
+void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler) {
+    s32 vid = em->vid;
 
-    if (node->unk8 & 0x100000) {
-        spreadVoiceByteParamAcrossChain(voice, clampMixByte(node->unk40 * vol * 127.0f));
+    if (em->flags & 0x100000) {
+        synthFXVolume(vid, clip127(em->fade * vol * 127.0f));
     } else {
-        spreadVoiceByteParamAcrossChain(voice, clampMixByte(vol * 127.0f));
+        synthFXVolume(vid, clip127(vol * 127.0f));
     }
-    setVoiceParamByHandle(voice, clampMixByte((1.0f + xPan) * 64.0f));
-    applyVoiceCmdByHandle(voice, clampMixByte((1.0f - zPan) * 64.0f));
-    spreadVoiceKeyTransposeAcrossChain(voice, clampMixPitch(doppler * 8192.0f));
+    synthFXPanning(vid, clip127((1.0f + xPan) * 64.0f));
+    synthFXSurroundPanning(vid, clip127((1.0f - zPan) * 64.0f));
+    synthFXDoppler(vid, clip3FFF(doppler * 8192.0f));
 }
 
 struct Unk3DVec {
@@ -281,29 +287,29 @@ struct Unk3DVec {
     f32 z;
 };
 
-struct Unk3DAudioSource {
+struct SndEmitterUpdateView {
     u8 pad00[0xC];
     struct Unk3DVec pos;
     struct Unk3DVec vel;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 maxDis;
+    f32 maxVol;
+    f32 minVol;
 };
 
 
-s32 updateActive3DAudioSource(struct Unk3DAudioSource *arg0, struct Unk3DVec *arg1, struct Unk3DVec *arg2, u8 arg3) {
+s32 sndUpdateEmitter(struct SndEmitterUpdateView *em, struct Unk3DVec *pos, struct Unk3DVec *vel, u8 maxVol) {
     f32 volume;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        volume = arg3 / 127.0f;
-        arg0->pos = *arg1;
-        arg0->vel = *arg2;
-        arg0->unk28 = volume;
-        if (volume < arg0->unk2C) {
-            arg0->unk2C = volume;
+        hwDisableIrq();
+        volume = maxVol / 127.0f;
+        em->pos = *pos;
+        em->vel = *vel;
+        em->maxVol = volume;
+        if (volume < em->minVol) {
+            em->minVol = volume;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
         return 1;
     }
     return 0;
@@ -316,543 +322,544 @@ struct UnkActiveBits {
     u16 active : 1;
 };
 
-u8 isAudioVoiceActive(struct Unk3DAudioNode *arg0) {
+u8 sndCheckEmitter(struct SndEmitter *em) {
     u16 result;
 
     if (gMusyXActiveFlag == 0) {
         result = 0;
     } else {
-        result = ((struct UnkActiveBits *)arg0)->active;
+        result = ((struct UnkActiveBits *)em)->active;
     }
     return result;
 }
 
 
-extern struct Unk3DAudioNode *D_main_bss_80153414;
-extern struct Unk3DAudioNode D_main_bss_80152D20;
-void compute3DSourceSpatialMix(struct Unk3DAudioNode *, f32 *, f32 *, f32 *, f32 *, f32 *);
-void applyVoice3DMixParams(struct Unk3DAudioNode *, f32, f32, f32, f32, f32);
+extern struct SndEmitter *s3dEmitterRoot;
+extern struct SndEmitter tmp_em;
+void CalcEmitter(struct SndEmitter *, f32 *, f32 *, f32 *, f32 *, f32 *);
+void SetFXParameters(struct SndEmitter *, f32, f32, f32, f32, f32);
 
-s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, struct Unk3DVecCopy *arg2, f32 arg3, f32 arg4, s32 arg5, u16 arg6, u8 arg7, u8 arg8) {
-    struct Unk3DAudioNode *node;
-    s32 key;
+s32 sndAddEmitter(struct SndEmitter *emBuffer, struct SndFVector *pos, struct SndFVector *vel, f32 maxDis, f32 comp, s32 flags, u16 fxid, u8 maxVol, u8 minVol) {
+    struct SndEmitter *em;
+    s32 groupKey;
     f32 mix[5];
-    f32 gain1;
-    f32 gain2;
+    f32 maxVolScale;
+    f32 minVolScale;
 
     if (gMusyXActiveFlag != 0) {
-        key = arg6 | 0x80000000;
-        factor5MutexAcquire();
-        node = arg0;
-        if (node == NULL) {
-            node = &D_main_bss_80152D20;
+        groupKey = fxid | 0x80000000;
+        hwDisableIrq();
+        em = emBuffer;
+        if (em == NULL) {
+            em = &tmp_em;
         }
-        gain1 = arg7 / 127.0f;
-        gain2 = arg8 / 127.0f;
-        node->unk8 = arg5;
-        node->pos = *arg1;
-        node->vel = *arg2;
-        node->unk24 = arg3;
-        node->unk3C = arg6;
-        node->unk30 = arg4;
-        node->unk38 = key;
-        node->unk28 = gain1;
-        node->unk2C = gain2;
-        if (arg0 == NULL) {
-            compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+        maxVolScale = maxVol / 127.0f;
+        minVolScale = minVol / 127.0f;
+        em->flags = flags;
+        em->pos = *pos;
+        em->vel = *vel;
+        em->maxDis = maxDis;
+        em->fxid = fxid;
+        em->volPush = comp;
+        em->group = groupKey;
+        em->maxVol = maxVolScale;
+        em->minVol = minVolScale;
+        if (emBuffer == NULL) {
+            CalcEmitter(em, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             if (mix[0] != 0.0f) {
-                node->unk34 = bsearchFactor5TableByU16Key(node->unk3C, 0x7F, 0x40);
-                if (node->unk34 != -1) {
-                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
-                    factor5MutexRelease();
-                    return node->unk34;
+                em->vid = sndFXStart(em->fxid, 0x7F, 0x40);
+                if (em->vid != -1) {
+                    SetFXParameters(em, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                    hwEnableIrq();
+                    return em->vid;
                 }
             }
         } else {
-            node->next = D_main_bss_80153414;
-            if (D_main_bss_80153414 != NULL) {
-                D_main_bss_80153414->prev = node;
+            em->next = s3dEmitterRoot;
+            if (s3dEmitterRoot != NULL) {
+                s3dEmitterRoot->prev = em;
             }
-            node->unk34 = -1;
-            node->prev = NULL;
-            D_main_bss_80153414 = node;
-            node->unk3E = 0;
-            node->unk8 |= 0x30000;
+            em->vid = -1;
+            em->prev = NULL;
+            s3dEmitterRoot = em;
+            em->volLevelCnt = 0;
+            em->flags |= 0x30000;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return -1;
 }
 
-s32 play3DSoundEventVariant(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, struct Unk3DVecCopy *arg2, f32 arg3, f32 arg4, s32 arg5, u16 arg6, u16 arg7, u8 arg8, u8 arg9) {
-    struct Unk3DAudioNode *node;
+s32 sndAddEmitterEx(struct SndEmitter *emBuffer, struct SndFVector *pos, struct SndFVector *vel, f32 maxDis, f32 comp, s32 flags, u16 fxid, u16 groupId, u8 maxVol, u8 minVol) {
+    struct SndEmitter *em;
     f32 mix[5];
-    f32 gain1;
-    f32 gain2;
-    s32 key;
+    f32 maxVolScale;
+    f32 minVolScale;
+    s32 groupKey;
     s32 group;
 
     if (gMusyXActiveFlag != 0) {
-        /* Two copies on purpose: a single key = arg7 adds an andi that the target does not have. */
-        group = arg7;
-        key = group;
-        factor5MutexAcquire();
-        node = arg0;
-        if (node == NULL) {
-            node = &D_main_bss_80152D20;
+        /* Two copies on purpose: a single groupKey = groupId adds an andi that the target does not have. */
+        group = groupId;
+        groupKey = group;
+        hwDisableIrq();
+        em = emBuffer;
+        if (em == NULL) {
+            em = &tmp_em;
         }
-        gain1 = arg8 / 127.0f;
-        gain2 = arg9 / 127.0f;
-        node->unk8 = arg5;
-        node->pos = *arg1;
-        node->vel = *arg2;
-        node->unk24 = arg3;
-        node->unk3C = arg6;
-        node->unk30 = arg4;
-        node->unk38 = key;
-        node->unk28 = gain1;
-        node->unk2C = gain2;
-        if (arg0 == NULL) {
-            compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+        maxVolScale = maxVol / 127.0f;
+        minVolScale = minVol / 127.0f;
+        em->flags = flags;
+        em->pos = *pos;
+        em->vel = *vel;
+        em->maxDis = maxDis;
+        em->fxid = fxid;
+        em->volPush = comp;
+        em->group = groupKey;
+        em->maxVol = maxVolScale;
+        em->minVol = minVolScale;
+        if (emBuffer == NULL) {
+            CalcEmitter(em, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             if (mix[0] != 0.0f) {
-                node->unk34 = bsearchFactor5TableByU16Key(node->unk3C, 0x7F, 0x40);
-                if (node->unk34 != -1) {
-                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
-                    factor5MutexRelease();
-                    return node->unk34;
+                em->vid = sndFXStart(em->fxid, 0x7F, 0x40);
+                if (em->vid != -1) {
+                    SetFXParameters(em, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                    hwEnableIrq();
+                    return em->vid;
                 }
             }
         } else {
-            node->next = D_main_bss_80153414;
-            if (D_main_bss_80153414 != NULL) {
-                D_main_bss_80153414->prev = node;
+            em->next = s3dEmitterRoot;
+            if (s3dEmitterRoot != NULL) {
+                s3dEmitterRoot->prev = em;
             }
-            node->unk34 = -1;
-            node->prev = NULL;
-            D_main_bss_80153414 = node;
-            node->unk3E = 0;
-            node->unk8 |= 0x30000;
+            em->vid = -1;
+            em->prev = NULL;
+            s3dEmitterRoot = em;
+            em->volLevelCnt = 0;
+            em->flags |= 0x30000;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return -1;
 }
 
-s32 factor5RemoveListNode(struct factor5_list_node *node) {
-    struct Unk3DAudioNode *arg0 = (struct Unk3DAudioNode *)node;
+s32 sndRemoveEmitter(struct factor5_list_node *node) {
+    struct SndEmitter *em = (struct SndEmitter *)node;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (arg0->next != NULL) {
-            arg0->next->prev = arg0->prev;
+        hwDisableIrq();
+        if (em->next != NULL) {
+            em->next->prev = em->prev;
         }
-        if (arg0->prev != NULL) {
-            arg0->prev->next = arg0->next;
+        if (em->prev != NULL) {
+            em->prev->next = em->next;
         } else {
-            D_main_bss_80153414 = arg0->next;
+            s3dEmitterRoot = em->next;
         }
-        arg0->unk8 = (u16)arg0->unk8;
-        if (arg0->unk34 != -1) {
-            flagVoiceChainForStop(arg0->unk34);
+        em->flags = (u16)em->flags;
+        if (em->vid != -1) {
+            synthSendKeyOff(em->vid);
         }
-        factor5MutexRelease();
+        hwEnableIrq();
         return 1;
     }
     return 0;
 }
 
-struct UnkMusyxGatedObject {
+struct SndEmitterVoiceView {
     u8 pad00[8];
-    u32 unk08;
+    u32 flags;
     u8 pad0C[0x28];
-    s32 unk34;
+    s32 vid;
 };
 
-s32 mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *arg0) {
+s32 sndEmitterVoiceID(struct SndEmitterVoiceView *em) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (arg0->unk08 & 0x10000) {
-            result = arg0->unk34;
+        hwDisableIrq();
+        if (em->flags & 0x10000) {
+            result = em->vid;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return result;
 }
 
-void tickAndReap3DAudioVoices(void) {
-    struct Unk3DAudioNode *node = D_main_bss_80153414;
-    struct Unk3DAudioNode *next;
+void s3dKillAllEmitter(void) {
+    struct SndEmitter *em = s3dEmitterRoot;
+    struct SndEmitter *next;
 
-    while (node != NULL) {
-        next = node->next;
+    while (em != NULL) {
+        next = em->next;
         if (gMusyXActiveFlag != 0) {
-            factor5MutexAcquire();
-            if (node->next != NULL) {
-                node->next->prev = node->prev;
+            hwDisableIrq();
+            if (em->next != NULL) {
+                em->next->prev = em->prev;
             }
-            if (node->prev != NULL) {
-                node->prev->next = node->next;
+            if (em->prev != NULL) {
+                em->prev->next = em->next;
             } else {
-                D_main_bss_80153414 = node->next;
+                s3dEmitterRoot = em->next;
             }
-            node->unk8 = (u16)node->unk8;
-            if (node->unk34 != -1) {
-                flagVoiceChainForStop(node->unk34);
+            em->flags = (u16)em->flags;
+            if (em->vid != -1) {
+                synthSendKeyOff(em->vid);
             }
-            factor5MutexRelease();
+            hwEnableIrq();
         }
-        node = next;
+        em = next;
     }
 }
 
 
-s32 setMusyX3DProperties(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, u8 arg5) {
+s32 sndUpdateListener(struct SndListener *li, f32 *pos, f32 *vel, f32 *up, f32 *forward, u8 vol) {
     Mat4x3 m;
 
     if (gMusyXActiveFlag == 0) {
         goto fail;
     } else {
-        factor5MutexAcquire();
-        *(struct Unk3DVecCopy *)arg0->pos = *(struct Unk3DVecCopy *)arg1;
-        *(struct Unk3DVecCopy *)arg0->vel = *(struct Unk3DVecCopy *)arg2;
-        *(struct Unk3DVecCopy *)arg0->up = *(struct Unk3DVecCopy *)arg3;
-        arg0->back[0] = -arg4[0];
-        arg0->back[1] = -arg4[1];
-        arg0->back[2] = -arg4[2];
-        crossProductVec3(arg0->right, arg0->back, arg0->up);
-        m[0][0] = arg0->right[0];
-        m[1][0] = arg0->right[1];
-        m[2][0] = arg0->right[2];
-        m[0][1] = arg0->back[0];
-        m[1][1] = arg0->back[1];
-        m[2][1] = arg0->back[2];
-        m[0][2] = arg0->up[0];
-        m[1][2] = arg0->up[1];
-        m[2][2] = arg0->up[2];
-        m[3][0] = arg0->pos[0];
-        m[3][1] = arg0->pos[1];
-        m[3][2] = arg0->pos[2];
-        invertOrientationMatrix(arg0->unk48, m);
-        arg0->unk84 = arg5 / 127.0f;
-        factor5MutexRelease();
+        hwDisableIrq();
+        *(struct SndFVector *)li->pos = *(struct SndFVector *)pos;
+        *(struct SndFVector *)li->vel = *(struct SndFVector *)vel;
+        *(struct SndFVector *)li->up = *(struct SndFVector *)up;
+        li->back[0] = -forward[0];
+        li->back[1] = -forward[1];
+        li->back[2] = -forward[2];
+        crossProductVec3(li->right, li->back, li->up);
+        m[0][0] = li->right[0];
+        m[1][0] = li->right[1];
+        m[2][0] = li->right[2];
+        m[0][1] = li->back[0];
+        m[1][1] = li->back[1];
+        m[2][1] = li->back[2];
+        m[0][2] = li->up[0];
+        m[1][2] = li->up[1];
+        m[2][2] = li->up[2];
+        m[3][0] = li->pos[0];
+        m[3][1] = li->pos[1];
+        m[3][2] = li->pos[2];
+        invertOrientationMatrix(li->mat, m);
+        li->vol = vol / 127.0f;
+        hwEnableIrq();
     }
     return 1;
 fail:
     return 0;
 }
 
-s32 register3DAudioListenerNode(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, f32 arg5, f32 arg6, f32 arg7, s32 arg8, u8 arg9) {
+s32 sndAddListener(struct SndListener *li, f32 *pos, f32 *vel, f32 *up, f32 *forward, f32 surroundDisFront, f32 surroundDisBack, f32 soundSpeed, s32 flags, u8 vol) {
     Mat4x3 m;
 
     if (gMusyXActiveFlag == 0) {
         goto fail;
     } else {
-        factor5MutexAcquire();
-        arg0->next = D_main_bss_80153418;
-        if (D_main_bss_80153418 != NULL) {
-            D_main_bss_80153418->prev = arg0;
+        hwDisableIrq();
+        li->next = s3dListenerRoot;
+        if (s3dListenerRoot != NULL) {
+            s3dListenerRoot->prev = li;
         }
-        arg0->prev = NULL;
-        D_main_bss_80153418 = arg0;
-        *(struct Unk3DVecCopy *)arg0->pos = *(struct Unk3DVecCopy *)arg1;
-        *(struct Unk3DVecCopy *)arg0->vel = *(struct Unk3DVecCopy *)arg2;
-        *(struct Unk3DVecCopy *)arg0->up = *(struct Unk3DVecCopy *)arg3;
-        arg0->back[0] = -arg4[0];
-        arg0->back[1] = -arg4[1];
-        arg0->back[2] = -arg4[2];
-        arg0->unk78 = arg5;
-        arg0->unk7C = arg6;
-        arg0->unk80 = arg7;
-        crossProductVec3(arg0->right, arg0->back, arg0->up);
-        m[0][0] = arg0->right[0];
-        m[1][0] = arg0->right[1];
-        m[2][0] = arg0->right[2];
-        m[0][1] = arg0->back[0];
-        m[1][1] = arg0->back[1];
-        m[2][1] = arg0->back[2];
-        m[0][2] = arg0->up[0];
-        m[1][2] = arg0->up[1];
-        m[2][2] = arg0->up[2];
-        m[3][0] = arg0->pos[0];
-        m[3][1] = arg0->pos[1];
-        m[3][2] = arg0->pos[2];
-        invertOrientationMatrix(arg0->unk48, m);
-        arg0->unk8 = arg8;
-        arg0->unk84 = arg9 / 127.0f;
-        factor5MutexRelease();
+        li->prev = NULL;
+        s3dListenerRoot = li;
+        *(struct SndFVector *)li->pos = *(struct SndFVector *)pos;
+        *(struct SndFVector *)li->vel = *(struct SndFVector *)vel;
+        *(struct SndFVector *)li->up = *(struct SndFVector *)up;
+        li->back[0] = -forward[0];
+        li->back[1] = -forward[1];
+        li->back[2] = -forward[2];
+        li->surroundDisFront = surroundDisFront;
+        li->surroundDisBack = surroundDisBack;
+        li->soundSpeed = soundSpeed;
+        crossProductVec3(li->right, li->back, li->up);
+        m[0][0] = li->right[0];
+        m[1][0] = li->right[1];
+        m[2][0] = li->right[2];
+        m[0][1] = li->back[0];
+        m[1][1] = li->back[1];
+        m[2][1] = li->back[2];
+        m[0][2] = li->up[0];
+        m[1][2] = li->up[1];
+        m[2][2] = li->up[2];
+        m[3][0] = li->pos[0];
+        m[3][1] = li->pos[1];
+        m[3][2] = li->pos[2];
+        invertOrientationMatrix(li->mat, m);
+        li->flags = flags;
+        li->vol = vol / 127.0f;
+        hwEnableIrq();
     }
     return 1;
 fail:
     return 0;
 }
 
-s32 unlinkMusyXListNode(struct Unk3DListener *arg0) {
+s32 sndRemoveListener(struct SndListener *li) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (arg0->next != NULL) {
-            arg0->next->prev = arg0->prev;
+        hwDisableIrq();
+        if (li->next != NULL) {
+            li->next->prev = li->prev;
         }
-        if (arg0->prev != NULL) {
-            arg0->prev->next = arg0->next;
+        if (li->prev != NULL) {
+            li->prev->next = li->next;
         } else {
-            D_main_bss_80153418 = arg0->next;
+            s3dListenerRoot = li->next;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
         return 1;
     }
     return 0;
 }
 
-struct UnkPrioEntry {
-    struct UnkPrioEntry *next;
-    f32 prio;
-    struct Unk3DAudioNode *node;
+struct RunList {
+    struct RunList *next;
+    f32 vol;
+    struct SndEmitter *em;
 };
 
-struct UnkSpatialEntry {
-    struct UnkSpatialEntry *next;
-    f32 prio;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    struct Unk3DAudioNode *node;
+struct StartList {
+    struct StartList *next;
+    f32 vol;
+    f32 xPan;
+    f32 yPan;
+    f32 zPan;
+    f32 pitch;
+    struct SndEmitter *em;
 };
 
-struct UnkPrioGroup {
-    s32 key;
-    struct UnkSpatialEntry *spatial;
-    struct UnkPrioEntry *head;
+struct StartGroup {
+    s32 id;
+    struct StartList *list;
+    struct RunList *running;
 };
 
-extern struct UnkPrioGroup D_main_bss_80152D70[];
-extern u8 D_main_bss_80152EF0;
-extern struct UnkPrioEntry D_main_bss_80153290[];
-extern u8 D_main_bss_80153410;
+extern struct StartGroup startGroup[];
+extern u8 startGroupNum;
+extern struct RunList runList[];
+extern u8 runListNum;
 
-void enqueueSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1) {
+void AddRunningEmitter(struct SndEmitter *em, f32 vol) {
     s32 i;
-    struct UnkPrioEntry *cur;
-    struct UnkPrioEntry *prev;
+    struct RunList *cur;
+    struct RunList *prev;
 
-    for (i = 0; i < D_main_bss_80152EF0; i++) {
-        if (arg0->unk38 == D_main_bss_80152D70[i].key) {
+    for (i = 0; i < startGroupNum; i++) {
+        if (em->group == startGroup[i].id) {
             break;
         }
     }
-    if (i == D_main_bss_80152EF0) {
-        D_main_bss_80152D70[i].spatial = NULL;
-        D_main_bss_80152D70[i].head = NULL;
-        D_main_bss_80152EF0++;
-        D_main_bss_80152D70[i].key = arg0->unk38;
+    if (i == startGroupNum) {
+        startGroup[i].list = NULL;
+        startGroup[i].running = NULL;
+        startGroupNum++;
+        startGroup[i].id = em->group;
     }
     prev = NULL;
-    for (cur = D_main_bss_80152D70[i].head; cur != NULL; cur = cur->next) {
-        if (arg1 < cur->prio) {
+    for (cur = startGroup[i].running; cur != NULL; cur = cur->next) {
+        if (vol < cur->vol) {
             break;
         }
         prev = cur;
     }
     if (prev == NULL) {
-        D_main_bss_80152D70[i].head = &D_main_bss_80153290[D_main_bss_80153410];
+        startGroup[i].running = &runList[runListNum];
     } else {
-        prev->next = &D_main_bss_80153290[D_main_bss_80153410];
+        prev->next = &runList[runListNum];
     }
-    D_main_bss_80153290[D_main_bss_80153410].next = cur;
-    D_main_bss_80153290[D_main_bss_80153410].node = arg0;
-    D_main_bss_80153290[D_main_bss_80153410++].prio = arg1;
+    runList[runListNum].next = cur;
+    runList[runListNum].em = em;
+    runList[runListNum++].vol = vol;
 }
 
-extern struct UnkSpatialEntry D_main_bss_80152F00[];
-extern u8 D_main_bss_80153280;
+extern struct StartList startListNum[];
+extern u8 startListNumnum;
 
-u8 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+u8 AddStartingEmitter(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 pitch) {
     s32 i;
-    struct UnkSpatialEntry *cur;
+    struct StartList *cur;
 
-    for (i = 0; i < D_main_bss_80152EF0; i++) {
-        if (arg0->unk38 == D_main_bss_80152D70[i].key) {
+    for (i = 0; i < startGroupNum; i++) {
+        if (em->group == startGroup[i].id) {
             break;
         }
     }
-    if (i == D_main_bss_80152EF0) {
+    if (i == startGroupNum) {
         if (i == 32) {
             return 0;
         }
-        D_main_bss_80152D70[i].spatial = NULL;
-        D_main_bss_80152D70[i].head = NULL;
-        D_main_bss_80152EF0++;
-        D_main_bss_80152D70[i].key = arg0->unk38;
+        startGroup[i].list = NULL;
+        startGroup[i].running = NULL;
+        startGroupNum++;
+        startGroup[i].id = em->group;
     }
-    if (D_main_bss_80153280 == 32) {
+    if (startListNumnum == 32) {
         return 0;
     }
-    cur = D_main_bss_80152D70[i].spatial;
+    cur = startGroup[i].list;
     if (cur != NULL) {
         while (cur->next != NULL) {
-            if (cur->prio < arg1) {
+            if (cur->vol < vol) {
                 break;
             }
             cur = cur->next;
         }
-        D_main_bss_80152F00[D_main_bss_80153280].next = cur->next;
-        cur->next = &D_main_bss_80152F00[D_main_bss_80153280];
+        startListNum[startListNumnum].next = cur->next;
+        cur->next = &startListNum[startListNumnum];
     } else {
-        D_main_bss_80152F00[D_main_bss_80153280].next = NULL;
-        D_main_bss_80152D70[i].spatial = &D_main_bss_80152F00[D_main_bss_80153280];
+        startListNum[startListNumnum].next = NULL;
+        startGroup[i].list = &startListNum[startListNumnum];
     }
-    D_main_bss_80152F00[D_main_bss_80153280].node = arg0;
-    D_main_bss_80152F00[D_main_bss_80153280].unk14 = arg5;
-    D_main_bss_80152F00[D_main_bss_80153280].unk08 = arg2;
-    D_main_bss_80152F00[D_main_bss_80153280].unk0C = arg3;
-    D_main_bss_80152F00[D_main_bss_80153280].unk10 = arg4;
-    D_main_bss_80152F00[D_main_bss_80153280++].prio = arg1;
+    startListNum[startListNumnum].em = em;
+    startListNum[startListNumnum].pitch = pitch;
+    startListNum[startListNumnum].xPan = xPan;
+    startListNum[startListNumnum].yPan = yPan;
+    startListNum[startListNumnum].zPan = zPan;
+    startListNum[startListNumnum++].vol = vol;
     return 1;
 }
 
 
-void dispatchPrioritizedSoundQueue(void) {
+void StartContinousEmitters(void) {
     s32 i;
-    struct UnkSpatialEntry *e;
-    struct Unk3DAudioNode *node;
+    struct StartList *sl;
+    struct SndEmitter *em;
     f32 diff;
 
-    for (i = 0; i < D_main_bss_80152EF0; i++) {
-        for (e = D_main_bss_80152D70[i].spatial; e != NULL; e = e->next) {
-            if (D_main_bss_80152D70[i].head != NULL) {
-                diff = e->prio - D_main_bss_80152D70[i].head->prio;
+    for (i = 0; i < startGroupNum; i++) {
+        for (sl = startGroup[i].list; sl != NULL; sl = sl->next) {
+            if (startGroup[i].running != NULL) {
+                diff = sl->vol - startGroup[i].running->vol;
                 if (diff <= 0.08f) {
                     continue;
                 }
                 if (diff <= 0.15f) {
-                    if (++e->node->unk3E < 20) {
+                    if (++sl->em->volLevelCnt < 20) {
                         continue;
                     }
                 } else {
-                    e->node->unk3E = 0;
+                    sl->em->volLevelCnt = 0;
                 }
             }
-            node = e->node;
-            node->unk34 = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
-            if (node->unk34 == -1) {
-                if (!(node->unk8 & 2)) {
-                    node->unk8 = (node->unk8 | 0x40000) & ~0x20000;
+            em = sl->em;
+            em->vid = synthFXStart(em->fxid, 0x7F, 0x40);
+            if (em->vid == -1) {
+                if (!(em->flags & 2)) {
+                    em->flags = (em->flags | 0x40000) & ~0x20000;
                 }
                 continue;
             }
-            node->unk40 = 0;
-            node->unk8 |= 0x100000;
-            applyVoice3DMixParams(node, e->prio, e->unk08, e->unk0C, e->unk10, e->unk14);
-            node->unk8 &= ~0x20000;
-            if (D_main_bss_80152D70[i].head != NULL) {
-                D_main_bss_80152D70[i].head = D_main_bss_80152D70[i].head->next;
+            em->fade = 0;
+            em->flags |= 0x100000;
+            SetFXParameters(em, sl->vol, sl->xPan, sl->yPan, sl->zPan, sl->pitch);
+            em->flags &= ~0x20000;
+            if (startGroup[i].running != NULL) {
+                startGroup[i].running = startGroup[i].running->next;
             }
         }
     }
 }
 
-extern s32 D_main_bss_8015341C;
+extern s32 gS3dEmitterCount;
 extern f32 D_main_8003DEE0;
 
-void update3DAudioFrame(void) {
-    struct Unk3DAudioNode *node;
-    struct Unk3DAudioNode *next;
+void s3dHandle(void) {
+    struct SndEmitter *em;
+    struct SndEmitter *next;
     f32 mix[5];
 
-    D_main_bss_8015341C = 0;
-    D_main_bss_80152EF0 = 0;
-    D_main_bss_80153280 = 0;
-    D_main_bss_80153410 = 0;
-    for (node = D_main_bss_80153414; node != NULL; node = next) {
-        next = node->next;
-        D_main_bss_8015341C++;
-        if (node->unk8 & 0x40000) {
-            if (node->next != NULL) {
-                node->next->prev = node->prev;
+    gS3dEmitterCount = 0;
+    startGroupNum = 0;
+    startListNumnum = 0;
+    runListNum = 0;
+    for (em = s3dEmitterRoot; em != NULL; em = next) {
+        next = em->next;
+        gS3dEmitterCount++;
+        if (em->flags & 0x40000) {
+            if (em->next != NULL) {
+                em->next->prev = em->prev;
             }
-            if (node->prev != NULL) {
-                node->prev->next = node->next;
+            if (em->prev != NULL) {
+                em->prev->next = em->next;
             } else {
-                D_main_bss_80153414 = node->next;
+                s3dEmitterRoot = em->next;
             }
-            node->unk8 = (u16)node->unk8;
-            if (node->unk34 != -1) {
-                flagVoiceChainForStop(node->unk34);
+            em->flags = (u16)em->flags;
+            if (em->vid != -1) {
+                synthSendKeyOff(em->vid);
             }
         } else {
             /*
-             * mix[] is only filled when 0x20001 is set, but mix[0] is read below without that test (the
-             * original does the same). Never reached: nodes enter this list only through play3DSoundEvent /
-             * play3DSoundEventVariant with a non-NULL node, every such caller passes flags 7 or 0xF, and bit 0
-             * is never cleared while the node is listed, so the test is always true here.
+             * mix[] (vol, doppler, xPan, yPan, zPan, in CalcEmitter's order) is only filled when 0x20001 is set,
+             * but mix[0] is read below without that test (the original does the same). Never reached: emitters
+             * enter this list only through sndAddEmitter /
+             * sndAddEmitterEx with a non-NULL emitter, every such caller passes flags 7 or 0xF, and bit 0
+             * is never cleared while the emitter is listed, so the test is always true here.
              */
-            if (node->unk8 & 0x20001) {
-                compute3DSourceSpatialMix(node, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
+            if (em->flags & 0x20001) {
+                CalcEmitter(em, &mix[0], &mix[1], &mix[2], &mix[3], &mix[4]);
             }
-            if (!(node->unk8 & 0x80000)) {
-            if (node->unk8 & 0x20000) {
-                if (mix[0] == 0.0f && (node->unk8 & 4)) {
-                    node->unk8 = (node->unk8 | 0x80000) & ~0x20000;
-                } else if (node->unk8 & 1) {
-                    if (enqueueSpatialSoundInPriorityGroup(node, mix[0], mix[2], mix[3], mix[4], mix[1]) != 0) {
+            if (!(em->flags & 0x80000)) {
+            if (em->flags & 0x20000) {
+                if (mix[0] == 0.0f && (em->flags & 4)) {
+                    em->flags = (em->flags | 0x80000) & ~0x20000;
+                } else if (em->flags & 1) {
+                    if (AddStartingEmitter(em, mix[0], mix[2], mix[3], mix[4], mix[1]) != 0) {
                         continue;
                     }
                 } else {
-                    s32 handle = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
-                    node->unk34 = handle;
+                    s32 handle = synthFXStart(em->fxid, 0x7F, 0x40);
+                    em->vid = handle;
                     if (handle == -1) {
-                        if (node->unk8 & 2) {
+                        if (em->flags & 2) {
                             continue;
                         }
-                        node->unk8 = (node->unk8 | 0x40000) & ~0x20000;
+                        em->flags = (em->flags | 0x40000) & ~0x20000;
                     }
                 }
             } else {
-                s32 handle = validateVoiceHandle(node->unk34);
-                node->unk34 = handle;
+                s32 handle = sndFXCheck(em->vid);
+                em->vid = handle;
                 if (handle == -1) {
-                    if (node->unk8 & 2) {
-                        node->unk8 |= 0x20000;
+                    if (em->flags & 2) {
+                        em->flags |= 0x20000;
                     } else {
-                        node->unk8 |= 0x40000;
+                        em->flags |= 0x40000;
                     }
                 }
             }
-            if (node->unk34 != -1) {
-                if (node->unk8 & 1) {
-                    enqueueSoundInPriorityGroup(node, mix[0]);
+            if (em->vid != -1) {
+                if (em->flags & 1) {
+                    AddRunningEmitter(em, mix[0]);
                 }
-                if (mix[0] == 0.0f && (node->unk8 & 4)) {
-                    node->unk8 |= 0x80000;
-                    flagVoiceChainForStop(node->unk34);
-                    node->unk34 = -1;
+                if (mix[0] == 0.0f && (em->flags & 4)) {
+                    em->flags |= 0x80000;
+                    synthSendKeyOff(em->vid);
+                    em->vid = -1;
                 } else {
-                    applyVoice3DMixParams(node, mix[0], mix[2], mix[3], mix[4], mix[1]);
+                    SetFXParameters(em, mix[0], mix[2], mix[3], mix[4], mix[1]);
                 }
             }
-            if (node->unk8 & 0x100000) {
-                node->unk40 += 0.3f;
-                if (D_main_8003DEE0 <= node->unk40) {
-                    node->unk8 &= ~0x100000;
+            if (em->flags & 0x100000) {
+                em->fade += 0.3f;
+                if (D_main_8003DEE0 <= em->fade) {
+                    em->flags &= ~0x100000;
                 }
             }
             } else if (mix[0] != 0.0f) {
-                node->unk8 = (node->unk8 & ~0x80000) | 0x20000;
+                em->flags = (em->flags & ~0x80000) | 0x20000;
             }
         }
     }
-    dispatchPrioritizedSoundQueue();
+    StartContinousEmitters();
 }
 
 
-void reset3DAudioLists(void) {
-    D_main_bss_80153414 = NULL;
-    D_main_bss_80153418 = NULL;
+void s3dInit(void) {
+    s3dEmitterRoot = NULL;
+    s3dListenerRoot = NULL;
 }
 
-void noopHandler_80099C44(void) {
+void s3dExit(void) {
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/streamed_voices_3d_audio", D_main_8003DEE0);

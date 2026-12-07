@@ -223,7 +223,7 @@ s32 fireAssaultBoatTwinGun(struct CraftOwner *owner) {
                                      gWaterCraftGunShotParams[actor->kind].range[0], progress0);
             triggerCueWithSlotEffect(actor->obj, 2, muzzle1, gWaterCraftGunShotParams[actor->kind].shotScale[0], 0,
                                      gWaterCraftGunShotParams[actor->kind].range[0], progress1);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
         }
     }
     return 0;
@@ -246,7 +246,7 @@ s32 fireAssaultBoatSingleGun(struct CraftOwner *owner) {
         actor->recoilTimer[1] = 0.0f;
         triggerCueWithSlotEffect(actor->obj, 2, muzzle, gWaterCraftGun2ShotParams[actor->kind].shotScale, 1,
                                  ((f32 *)gWaterCraftGun2ShotParams)[actor->kind * 8 + 4], progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
@@ -274,7 +274,7 @@ s32 fireWaveskimmerGuns(struct CraftOwner *owner) {
                                      gWaterCraftGunShotParams[actor->kind].range[0], progress0);
             triggerCueWithSlotEffect(actor->obj, 2, muzzle1, gWaterCraftGunShotParams[actor->kind].shotScale[1], 0,
                                      gWaterCraftGunShotParams[actor->kind].range[1], progress1);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
         }
     }
     return 0;
@@ -616,10 +616,10 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         spawnTerrainPointLight(actor);
         switch (actor->kind) {
         case 0:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
         debrisCount = (s16)((s16)rand() % 3) + 4;
@@ -649,10 +649,10 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
         spawnTerrainPointLight(actor);
         switch (actor->kind) {
         case 0:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, effectScale * 0.75f, effectScale * 1.2f, 1.0f, 0.6f);
@@ -860,12 +860,12 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
             case 0:
                 ctx->audioOn = 1;
                 ctx->unkF9 = 0x78;
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             case 1:
                 ctx->audioOn = 1;
                 ctx->unkF9 = 0x78;
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             }
         }
@@ -885,7 +885,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
     case 2:
         if (ctx->audioOn == 1) {
             ctx->audioOn = 0;
-            factor5RemoveListNode((void *)ctx->audio);
+            sndRemoveEmitter((void *)ctx->audio);
         }
         if (ctx->path != NULL) {
             rs_free(ctx->path);
@@ -991,7 +991,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
             struct CraftDrawMsg *draw = data;
 
             if (ctx->audioOn != 0) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
             }
             mesh = ctx->mesh; /* see message 1 */
             if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, mesh, ctx->frame.m[0], ctx->radius) != 0 &&
@@ -1011,10 +1011,10 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 extrapolateNpcPositionForCurrentMode(data);
                 switch (ctx->kind) {
                 case 0:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                     break;
                 case 1:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.4f, 0, 0x2A, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.4f, 0, 0x2A, 0x7D, 0x50);
                     break;
                 }
                 if (getObjectDetailLevel(ctx->obj) == 1 && gCinematicActive == 0) {
@@ -1036,7 +1036,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                     setObjectFlagBit4((void *)self);
                     if (ctx->audioOn == 1) {
                         ctx->audioOn = 0;
-                        factor5RemoveListNode((void *)ctx->audio);
+                        sndRemoveEmitter((void *)ctx->audio);
                     }
                 }
             }

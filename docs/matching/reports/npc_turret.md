@@ -106,7 +106,7 @@ static inline; not pursued).
     before it plus an explicit `case 0: k = 0;` (the target keeps k in a0).
   - Callee prototypes: findMeshInstanceNodeByName `(void *, char *, s32 *)` like the siblings (result cast to the
     material type); `spawnTerrainPointLight(f32 *)` and `spawnTerrainPointLightColored(f32 *, u8)` match their
-    definitions in main/npc_cues_emitters.c; `mostlyMusyxFlagGatedHelper(void *)`. Added includes main/random_numbers.h, matrix_frame_math.h,
+    definitions in main/npc_cues_emitters.c; `sndEmitterVoiceID(void *)`. Added includes main/random_numbers.h, matrix_frame_math.h,
     random_effect_npcs.h, debris_npcs.h, explosion_effects.h, musyx_synth.h, mission_overlay/object_context_pool.h, slot_action_dispatch.h, levels.h (the file's three local mat34
     prototypes were dropped for matrix_frame_math.h).
   - `(s32)` casts at spawnRandomScaleEffectDefault / spawnExplosionSprite / spawnDebris1Npc (their headers

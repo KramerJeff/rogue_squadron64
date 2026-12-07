@@ -16,7 +16,7 @@ Notes:
   (score 2 in `check_func.py`). The old `#ifdef NONMATCHING_DATA` version is gone.
 - `runModelViewerSoundDemo` starts with `m = NULL` and reads through `m` after the loop. It would read a null
   pointer only if `gPostIntroCrawlNumCraft[craft]` were 0. `v1`-`v3` are `f32[4]` with three elements used, and
-  `v2` is passed twice to `register3DAudioListenerNode`.
+  `v2` is passed twice to `sndAddListener`.
 - Local types added: `UnkModelViewerView`, `UnkModelViewerSndCfg`; `UnkModelViewerCraft` (stride 0x90) now has the
   audio node at 0x8, volume byte at 0x4C and positions at 0x50 / 0x68.
 - Header declarations that are wrong: `main/musyx_synth.h` has `void syncMusyXIfActive(void)`, but the caller here passes

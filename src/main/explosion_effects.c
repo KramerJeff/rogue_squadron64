@@ -1712,7 +1712,7 @@ void updateSullustAmbientBursts(void) {
                 spawnDebris1Npc(ep, dir, 10.0f, a, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.8f);
             }
             fwd[0] = fwd[1] = fwd[2] = 0.0f;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)ep, (struct Unk3DVecCopy *)fwd, 18.0f, 0.5f, 0, 125, 90, 20);
+            sndAddEmitter(0, (struct SndFVector *)ep, (struct SndFVector *)fwd, 18.0f, 0.5f, 0, 125, 90, 20);
             gNextSullustBurstTime = gMissionElapsedTime +
                                   (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 0.5f) / ((f32)found / 3.0f);
         } else {
@@ -2391,7 +2391,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->outOfRange = 0;
             ctx->debris[0] = ctx->debris[1] = ctx->fx[0] = ctx->fx[1] = 0xFFFF;
             ctx->audioActive = 1;
-            play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
+            sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
                                     0x7F, 0x3C);
             if (gCinematicActive == 0) {
                 createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self,
@@ -2426,7 +2426,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 2:
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((void *)ctx->audio);
+            sndRemoveEmitter((void *)ctx->audio);
         }
         if (gCinematicActive == 0) {
             initActorRenderDescriptorIfUninit(ctx->obj, ctx->state == 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
@@ -2543,7 +2543,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
             }
             if (ctx->audioActive != 0) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 0x7F);
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 0x7F);
             }
         }
         return 1;
@@ -2568,7 +2568,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     idx = c7 - '1';
 
                     if (ctx->coilHealth[idx] > 0) {
-                        play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                        sndAddEmitter(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                         if ((ctx->coilHealth[idx] -= hit->damage) <= 0) {
                             tag[0] = c0;
                             tag[1] = c1;
@@ -2582,7 +2582,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             spawnOrientedNpc(3, (void *)m, NULL, 0, ctx->scale * 0.9f, ctx->scale * 2.2f, 0.8f,
                                              0.45f);
                             spawnExplosionSprite(m, ctx->scale * 4.0f);
-                            play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.6f, 0, 0x23, 0x7D, 0x50);
+                            sndAddEmitter(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.6f, 0, 0x23, 0x7D, 0x50);
                             if (ctx->coilSlot[idx] != 0xFFFF) {
                                 destroyNpcSlotByIndex(ctx->coilSlot[idx]);
                             }
@@ -2629,13 +2629,13 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 }
                                 if (ctx->audioActive == 1) {
                                     ctx->audioActive = 0;
-                                    factor5RemoveListNode((void *)ctx->audio);
+                                    sndRemoveEmitter((void *)ctx->audio);
                                 }
                             }
                         }
                     }
                 } else {
-                    play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 18.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                    sndAddEmitter(0, (void *)ctx, (void *)ctx->frame[3], 18.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 }
             }
             if (hit->slot != 0xFFFF) {

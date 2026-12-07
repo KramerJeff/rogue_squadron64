@@ -170,8 +170,8 @@ extern s32 gMissionDifficulty;
 struct UnkActorMotion;
 void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel);
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 extern f32 gAtStShotScale[];
 extern f32 gAtStWalkStepTimes[];
 extern u8 gAtStWalkStepSounds[];
@@ -274,9 +274,9 @@ void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
     }
     if (silent == 0 && ctx->stepPhase >= ctx->nextStepTime) {
         if (stepSounds[ctx->stepIdx++] == 0) {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 18.0f, 0.6f, 0, 5, 0x78, 0x32);
         } else {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 16.0f, 0.5f, 0, 6, 0x78, 0x32);
         }
         ctx->nextStepTime = stepTimes[ctx->stepIdx];
     }
@@ -305,7 +305,7 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
     hit = checkGunLineOfFire(actor->obj, (u8 *)muzzle, 0, &progress);
     if (hit == 1) {
         triggerCueWithSlotEffect(actor->obj, 3, (u8 *)muzzle, gAtStShotScale, hit, 10.0f, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
@@ -362,7 +362,7 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
         if (ang > 0.001f) {
             if (ang > 5.0f && ctx->servoSoundOn == 0) {
                 ctx->servoSoundOn = 1;
-                play3DSoundEventVariant(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
+                sndAddEmitterEx(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
             }
             maxStep = ctx->aimTurnRate * (dt * 30.0f);
             if (maxStep < ang) {
@@ -405,7 +405,7 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
             }
         } else if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            factor5RemoveListNode(ctx->servoSound);
+            sndRemoveEmitter(ctx->servoSound);
         }
     } else {
         f32 rot[12];
@@ -424,7 +424,7 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
         if (ang > 0.001f) {
             if (ang > 5.0f && ctx->servoSoundOn == 0) {
                 ctx->servoSoundOn = 1;
-                play3DSoundEventVariant(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
+                sndAddEmitterEx(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
             }
             maxStep = ctx->aimTurnRate * (dt * 30.0f);
             if (maxStep < ang) {
@@ -457,7 +457,7 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
             ctx->headPitch = pitch;
         } else if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            factor5RemoveListNode(ctx->servoSound);
+            sndRemoveEmitter(ctx->servoSound);
         }
     }
 }
@@ -497,7 +497,7 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
     fxScale = ctx->scale * 2.0f;
     spawnExplosionSprite(&pos, ctx->radius * 4.0f);
     spawnTerrainPointLight(ctx);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+    sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
     if (gGameSettings.unk23 != 0) {
 spawn:
         spawnOrientedNpc(0x8002, &pos, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
@@ -772,7 +772,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         }
         if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            factor5RemoveListNode((void *)ctx->servoSound);
+            sndRemoveEmitter((void *)ctx->servoSound);
         }
         if (ctx->path != NULL) {
             rs_free(ctx->path);
@@ -930,14 +930,14 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
             }
             if (ctx->servoSoundOn != 0) {
-                updateActive3DAudioSource((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
+                sndUpdateEmitter((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
             }
             buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
             mesh = ctx->mesh; /* see message 1 */
             submitMeshInstanceIfVisible(draw->render, (void *)mesh, ctx->frame.m[0], ctx->radius);
         } else {
             if (ctx->servoSoundOn != 0) {
-                updateActive3DAudioSource((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
+                sndUpdateEmitter((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
             }
             releaseMeshInstanceId((void *)ctx->mesh);
             buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
@@ -965,7 +965,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             extrapolateNpcPositionForCurrentMode(arg);
         }
         if (getNpcCurrentHealth(ctx->obj) > 0) {
-            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             if (getObjectDetailLevel(ctx->obj) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(500);
             }
@@ -996,7 +996,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
                 if (ctx->servoSoundOn == 1) {
                     ctx->servoSoundOn = 0;
-                    factor5RemoveListNode((void *)ctx->servoSound);
+                    sndRemoveEmitter((void *)ctx->servoSound);
                 }
             }
         }
@@ -1166,7 +1166,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
         }
         dispatchCueByCategory(3, pl->npcSlot, muzzle, &scale.x, 1, 10.0f, 1.0f);
     }
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+    sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     return 0;
 }
 
@@ -1320,37 +1320,37 @@ void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
     if (pl->speed > 0.5f) {
         if (pl->phase >= 0.0176f && pl->phase < 0.16f && pl->stepSoundA == 0) {
             pl->stepSoundA = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
             pl->stepSoundB = 0;
         } else if (pl->phase >= 0.16f && pl->phase < 0.545f && pl->stepSoundB == 0) {
             pl->stepSoundB = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
             pl->stepSoundA = 0;
         } else if (pl->phase >= 0.545f && pl->phase < 0.625f && pl->stepSoundA == 0) {
             pl->stepSoundA = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
             pl->stepSoundB = 0;
         } else if (pl->phase >= 0.625f && pl->phase < 1.0f && pl->stepSoundB == 0) {
             pl->stepSoundB = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
             pl->stepSoundA = 0;
         }
     } else if (pl->speed < -0.5f) {
         if (pl->phase < 1.0f && pl->phase > 0.625f && pl->stepSoundB == 0) {
             pl->stepSoundB = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
             pl->stepSoundA = 0;
         } else if (pl->phase < 0.59f && pl->phase > 0.545f && pl->stepSoundA == 0) {
             pl->stepSoundA = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
             pl->stepSoundB = 0;
         } else if (pl->phase < 0.53f && pl->phase > 0.16f && pl->stepSoundB == 0) {
             pl->stepSoundB = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 16.0f, 0.5f, 0, 6, 0x78, 0x32);
             pl->stepSoundA = 0;
         } else if (pl->phase < 0.12f && pl->phase > 0.0176f && pl->stepSoundA == 0) {
             pl->stepSoundA = 1;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 18.0f, 0.6f, 0, 5, 0x78, 0x32);
             pl->stepSoundB = 0;
         }
     }
@@ -1587,7 +1587,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 spawnTerrainPointLight((struct AtStActor *)pl);
                 spawnDestructionEffectBurst(&pos, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
                 spawnExplosionSprite(&pos, 3.0f);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)pl, (struct Unk3DVecCopy *)pl->moveVel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 buildRandomCameraFacingOrientation(NULL, tmpl.unk08, 0.0f, 5, -15, 1);
                 tmpl.unk08[0] *= -2.0f;
                 tmpl.unk08[1] *= -2.0f;

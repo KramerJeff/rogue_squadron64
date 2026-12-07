@@ -217,16 +217,16 @@ void playObjectiveVoiceLine2(u32 clip, f32 startTime) {
     playSpeechClip(clip, 0x73, startTime, 0x43);
 }
 
-void resetSpeechPlaybackState(void) {
-    initSpeechPlaybackState();
+void fadeOutSpeechForDatItem(void) {
+    fadeOutSpeechAndLockQueue();
 }
 
 void playStageMusicForNamedDatItem(u8 *name, s32 arg) {
     triggerStageMusicForNamedDatItem((char *)name, arg);
 }
 
-void playStageAmbientForNamedDatItem(u8 *name, s32 arg) {
-    triggerStageAmbientForNamedDatItem(name, arg);
+void switchStageMusicForDatItem(u8 *name, s32 arg) {
+    switchStageMusicForNamedDatItem(name, arg);
 }
 
 void triggerSoundCueByType(s32 cue) {

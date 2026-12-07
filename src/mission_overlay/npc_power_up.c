@@ -148,7 +148,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             delta[2] = craft[2] - npc->frame[0][2];
             if (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] <= npc->radius * npc->radius) {
                 missionStats.bonus_collected++;
-                play3DSoundEvent(NULL, (void *)npc->frame, (void *)npc->frame[3], 18.0f, 0.5f, 0, 0x18, 0x50, 0x14);
+                sndAddEmitter(NULL, (void *)npc->frame, (void *)npc->frame[3], 18.0f, 0.5f, 0, 0x18, 0x50, 0x14);
                 switch (npc->tmpl->kind) {
                 case 0:
                     gGameSettings.unlockAndSettingsFlags[0] |= 0x200;

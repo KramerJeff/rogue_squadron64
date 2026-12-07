@@ -865,7 +865,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                                         fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                     }
                 }
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(gMissionDifficulty + health) <= 0) {
                     f32 meshRadius;
                     f32 power;
@@ -932,7 +932,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
                     spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
                                                 clampedPower * 0.8f, k);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                     unregisterAndFreeNpcSlot(ctx->slot3C, self);
                     unregisterAndFreeNpcSlot(ctx->slot40, self);
                     if (ctx->slot42 != 0xFFFF) {

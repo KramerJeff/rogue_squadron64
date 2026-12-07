@@ -167,7 +167,7 @@ s32 lvb_checkComplexObjectives(f32 arg0) {
             triggerSoundCueByType(3);
             setObjectiveTimer(7, 9.0f);
             setHudFlagBit40AndStoreArg("FacilityCamera");
-            resetSpeechPlaybackState();
+            fadeOutSpeechForDatItem();
             playObjectiveVoiceLine2(0x21DU, 1.0f);
             return 0;
         } else {

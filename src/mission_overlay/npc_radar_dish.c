@@ -113,7 +113,7 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
 
             if (angle > 10.0f && npc->audioOn == 0) {
                 npc->audioOn = los;
-                play3DSoundEventVariant((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 8.0f, 0.1f, 7, 0x4B,
+                sndAddEmitterEx((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 8.0f, 0.1f, 7, 0x4B,
                                         los, 0x64, 0x28);
             }
             if (npc->turnSpeed * (dt * 30.0f) < angle) {
@@ -156,7 +156,7 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
             }
         } else if (npc->audioOn == los) {
             npc->audioOn = 0;
-            factor5RemoveListNode((void *)npc->audio);
+            sndRemoveEmitter((void *)npc->audio);
         }
     } else {
         npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
@@ -279,7 +279,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
     case 2:
         if (npc->audioOn == 1) {
             npc->audioOn = 0;
-            factor5RemoveListNode((void *)npc->audio);
+            sndRemoveEmitter((void *)npc->audio);
         }
         initActorRenderDescriptorIfUninit(npc->obj, getNpcCurrentHealth(npc->obj) < 1, (void *)npc->tmpl, 0,
                                           (void *)npc->tmpl->objective);
@@ -334,7 +334,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 }
                 walkerScale = npc->scale * 35.0f;
                 spawnStaticShadowNpc(npc, walkerScale, walkerScale, 0xC);
-                play3DSoundEvent(NULL, (void *)npc, (void *)npc->frame[3], 24.0f, 0.5f, 0, 0x26, 0x7F, 0x50);
+                sndAddEmitter(NULL, (void *)npc, (void *)npc->frame[3], 24.0f, 0.5f, 0, 0x26, 0x7F, 0x50);
             }
             destroyNpcSlotByIndex(self->slot);
             return 1;
@@ -359,7 +359,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
             queueMeshGlowsForDraw(&npc->dat, (void *)npc->mesh, data);
         }
         if (npc->audioOn != 0) {
-            updateActive3DAudioSource((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 0x64);
+            sndUpdateEmitter((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 0x64);
         }
         return 1;
     case 5:
@@ -368,7 +368,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
 
             if (getNpcCurrentHealth(npc->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(data);
-                play3DSoundEvent(NULL, (void *)npc, (void *)npc->frame[3], 20.0f, 0.5f, 0, 0x2A, 0x7F, 0x50);
+                sndAddEmitter(NULL, (void *)npc, (void *)npc->frame[3], 20.0f, 0.5f, 0, 0x2A, 0x7F, 0x50);
                 if (getObjectDetailLevel(npc->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
@@ -389,7 +389,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                     setObjectFlagBit4((void *)self);
                     if (npc->audioOn == 1) {
                         npc->audioOn = 0;
-                        factor5RemoveListNode((void *)npc->audio);
+                        sndRemoveEmitter((void *)npc->audio);
                     }
                 }
             }

@@ -118,7 +118,7 @@ s32 lv8_initializeObjectTracking(void) {
 s32 lv8_80104E64(void) {
     D_mission_overlay_8010D0C8 = 0;
     D_mission_overlay_8010D0C0 = 0;
-    playStageAmbientForNamedDatItem(lv_8_musicrng_levelsettings, 0);
+    switchStageMusicForDatItem(lv_8_musicrng_levelsettings, 0);
     return 0;
 }
 

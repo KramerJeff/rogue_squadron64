@@ -53,7 +53,7 @@ struct AttachState {
     u8 engineAudio[0x44]; /* 0x6C: engine audio node */
     u8 turretAudioActive; /* 0xB0 */
     u8 engineAudioActive; /* 0xB1 */
-    u8 unkB2;       /* 0xB2: last argument of updateActive3DAudioSource for engineAudio */
+    u8 unkB2;       /* 0xB2: last argument of sndUpdateEmitter for engineAudio */
     u8 hatchOpen;       /* 0xB3: the engine hatch gate passed and its animation started */
     u8 guidedGunChannel[4]; /* 0xB4: anim channel of gun 2 (initGunFireCycle) */
 };
@@ -215,8 +215,8 @@ extern struct AttachCueDef gTrainCarGunParams[];
    table as rows of 12 floats from pos[1]: [k] is ABA0[k].scale[1] and [k][7] is ABA0[k].val[1]. */
 extern f32 gTrainCarGunParamsGun1[][12];
 
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strArmTrnNode);
 
@@ -328,7 +328,7 @@ s32 fireTrainEngineGunA(struct D_80130BB8_type *self, s32 point) {
     if (checkGunLineOfFire(actor->object, buf, 0, &progress) == 1) {
         triggerCueWithSlotEffect(actor->object, 2, buf, gTrainCarGunParams[actor->kind].scale[0], 0,
                                  gTrainCarGunParams[actor->kind].val[0], progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 15.0f, 0.31f, 0, 0x1D, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.31f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
 }
@@ -355,7 +355,7 @@ s32 fireTrainEngineGunB(struct D_80130BB8_type *self, s32 point) {
         triggerCueWithSlotEffect(actor->object, 2, buf, gTrainCarGunParamsGun1[actor->kind], 0,
                                  /* index-first, for the target's addu order */
                                  (actor->kind + gTrainCarGunParamsGun1)[0][7], progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
     return 0;
 }
@@ -387,7 +387,7 @@ s32 fireTrainEngineGuidedShot(struct D_80130BB8_type *self) {
         if (slot != 0xFFFF) {
             slotDispatcherIter(slot, 0xA, &event);
         }
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
     }
     return 0;
 }
@@ -431,7 +431,7 @@ s32 fireTrainDefenseTwinGuns(struct D_80130BB8_type *self, s32 point, s32 mode) 
                                  gTrainCarGunParams[actor->kind].val[mode], progress0);
         triggerCueWithSlotEffect(actor->object, 2, buf1, gTrainCarGunParams[actor->kind].scale[mode], 0,
                                  gTrainCarGunParams[actor->kind].val[mode], progress1);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
     return 0;
 }
@@ -460,7 +460,7 @@ s32 fireTrainDefenseGuidedShot(struct D_80130BB8_type *self) {
     if (hit == 1) {
         triggerCueWithSlotEffect(actor->object, 0xB, buf, NULL, 0, gTrainCarGunParams[actor->kind].val[2],
                                  progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
     }
     return 0;
 }
@@ -684,14 +684,14 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        play3DSoundEventVariant(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
             } else {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode(st->turretAudio);
+                    sndRemoveEmitter(st->turretAudio);
                 }
             }
         } else {
@@ -704,7 +704,7 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        play3DSoundEventVariant(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
                 limit = state->turretTurnRate * (dt * 30.0f);
@@ -728,7 +728,7 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode(st->turretAudio);
+                    sndRemoveEmitter(st->turretAudio);
                 }
             }
         }
@@ -863,14 +863,14 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        play3DSoundEventVariant(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
             } else {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode(st->turretAudio);
+                    sndRemoveEmitter(st->turretAudio);
                 }
             }
         } else {
@@ -889,7 +889,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        play3DSoundEventVariant(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
                 limit = state->turretTurnRate * (dt * 30.0f);
@@ -913,7 +913,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    factor5RemoveListNode(st->turretAudio);
+                    sndRemoveEmitter(st->turretAudio);
                 }
             }
         }
@@ -1285,12 +1285,12 @@ static inline void trainCarStopAudio(struct AttachActor *ctx) {
     st = ctx->object->objState;
     if (st->turretAudioActive == 1) {
         st->turretAudioActive = 0;
-        factor5RemoveListNode((void *)st->turretAudio);
+        sndRemoveEmitter((void *)st->turretAudio);
     }
     st = ctx->object->objState;
     if (st->engineAudioActive == 1) {
         st->engineAudioActive = 0;
-        factor5RemoveListNode((void *)st->engineAudio);
+        sndRemoveEmitter((void *)st->engineAudio);
     }
 }
 
@@ -1404,7 +1404,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 if (ctx->kind == 0 || ctx->kind == 3) {
                     s->engineAudioActive = 1;
                     s->unkB2 = 0x78;
-                    play3DSoundEventVariant((void *)s->engineAudio, (void *)ctx, (void *)ctx->velocity, 10.0f, 0.6f, 0xF, 0x45, 1,
+                    sndAddEmitterEx((void *)s->engineAudio, (void *)ctx, (void *)ctx->velocity, 10.0f, 0.6f, 0xF, 0x45, 1,
                                             0x78, 0);
                 }
             }
@@ -1486,10 +1486,10 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                         pos[1] = ctx->pos[1] - 0.6f;
                         pos[2] = ctx->pos[2] + ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
                         spawnExplosionSprite(pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f);
-                        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
+                        sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
                     } else {
                         spawnExplosionSprite(ctx, ctx->radius * 3.0f);
-                        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
+                        sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
                         if (ctx->kind == 0 || ctx->kind == 3) {
                             ctx->readyToFall = 1;
                         } else {
@@ -1545,7 +1545,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                     frame[0][2] += pos[2];
                     spawnShockwaveAtFrame(2, frame, 0, ctx->radius * 0.7f, ctx->radius * 1.1f, 0.5f);
                     spawnExplosionSprite(ctx, ctx->radius * 3.5f);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
                     destroyNpcSlotByIndex(self->slot);
                     return 1;
                 }
@@ -1574,10 +1574,10 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
 
             st = ctx->object->objState;
             if (st->turretAudioActive != 0) {
-                updateActive3DAudioSource((void *)st->turretAudio, (void *)ctx, (void *)ctx->velocity, 0x6E);
+                sndUpdateEmitter((void *)st->turretAudio, (void *)ctx, (void *)ctx->velocity, 0x6E);
             }
             if (st->engineAudioActive != 0) {
-                updateActive3DAudioSource((void *)st->engineAudio, (void *)ctx, (void *)ctx->velocity, st->unkB2);
+                sndUpdateEmitter((void *)st->engineAudio, (void *)ctx, (void *)ctx->velocity, st->unkB2);
             }
             submitMeshInstanceIfVisible(draw->render, ctx->mesh, (void *)ctx, ctx->radius);
             if (ctx->path != NULL) {
@@ -1631,7 +1631,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                     vec3ExtrapolateFirstOrder(hit->impact, 0, pos, 0.05f);
                     spawnRandomScaleColoredEffectAltVariant((s32)pos, 0.4f);
                 }
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->velocity, 18.0f, 0.3f, 0, 0x35, 0x78, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 18.0f, 0.3f, 0, 0x35, 0x78, 0x50);
                 if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
@@ -1660,7 +1660,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
             default:
                 if (getNpcCurrentHealth((struct UnkNpcHealth *)ctx->object) > 0) {
                     extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
                     if (ctx->kind == 0) {
                         struct CraftTemplate *t = ctx->tmpl;
 

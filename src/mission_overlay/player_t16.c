@@ -198,7 +198,7 @@ void playerT16UpdateWeapons(s32 *state, f32 dt) {
             slotArgs.unk0 = 1;
             slotArgs.unk18 = 0.7f;
             slotDispatcherIter(cue, 10, &slotArgs);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)muzzleMtx, (struct Unk3DVecCopy *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+            sndAddEmitter(0, (struct SndFVector *)muzzleMtx, (struct SndFVector *)craft->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
             p->blaster_to_fire ^= 1;
         }
         if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[*state].button & 0xFF) & (u8)gControllerBindings[*state].asStruct.fire_secondary, hudTarget, p->npcSlot)) {
@@ -312,7 +312,7 @@ void playerT16FireBlaster(s32 *state, s32 side) {
     slotArgs.unk0 = 1;
     slotArgs.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &slotArgs);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)muzzleMtx, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
+    sndAddEmitter(0, (struct SndFVector *)muzzleMtx, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
 }
 
 const u32 rodata_pad_0BD840 = 0x8FBE0030;

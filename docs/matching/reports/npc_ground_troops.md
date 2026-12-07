@@ -84,7 +84,7 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
 - Tick tail: `if (tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(pos) != 0) counter = 0; else if (++counter >=
   0x15) { destroy; return 1; }` then `destroyObjectOwnedNpcSlot`. Here it compiled to the target's `beql` form first
   time (counter is an `s8` field here, `s32` in the debris field).
-- Hit: play3DSoundEvent, detail level 1 && `gCinematicActive == 0` -> `func_mission_overlay_800EFD6C(500)`,
+- Hit: sndAddEmitter, detail level 1 && `gCinematicActive == 0` -> `func_mission_overlay_800EFD6C(500)`,
   `dealDamageToNpc <= 0` -> unregister the four slots, `linkNpcIntoChain(gNpcCategoryHeads[10])`,
   `datItemSetObjectiveBooleanCount(t->v[2], t->v[3], t->v[0], t->v[1], t->v[4], ctx->tmpl->v[5])`,
   `tallyMidDetailObject`, `setObjectFlagBit4`; then destroy the projectile slot if not 0xFFFF.

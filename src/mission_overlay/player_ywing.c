@@ -296,7 +296,7 @@ void playerYwingUpdateWeapons(YwingState *state, f32 dt) {
                 fireYwingBlasterInline(&state->playerIndex, p->blaster_to_fire, &muzzlePos, &scratch);
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 1;
             }
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)&muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
         }
         if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[state->playerIndex].button & 0xFF) & (u8)gControllerBindings[state->playerIndex].asStruct.fire_secondary, &out, p->npcSlot)) {
             fireSecondaryWeapon(0, p->npcSlot, p->frame.f, (void *)p->object, p->secondaryWeaponHud, p->blaster_to_fire, out.half[0]);

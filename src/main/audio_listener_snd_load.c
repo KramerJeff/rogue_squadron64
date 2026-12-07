@@ -1,3 +1,8 @@
+// Sound data loading and the 3D audio listener. loadSndFiles loads proj_SND, pool_SND and sdir_SND, finds
+// samp_SND in ROM and pushes the base sound group (0x24); pushSndGroup pushes further groups.
+// loadSongFileById / findLoadedSongFile / freeLoadedSongFile keep up to 16 loaded SNG song files
+// (gLoadedSongFiles, names in songAssetNames). The listener (gAudioListener) follows gPrimaryViewCamera:
+// initAudioListenerFromCamera adds it, updateAudioListenerVelocity updates it each frame.
 #include "common.h"
 
 #include "common_types.h"
@@ -13,14 +18,14 @@
 #include "main/snd_file_parsing.h"
 #include "main/scene_slots.h"
 
-struct D_main_8009FCD4_type {
+struct SongAssetName {
     u32 songId;
     char *songName;
 };
 
-void *D_main_8009FCD0 = NULL;
+void *gSndSampleAsset = NULL;
 
-struct D_main_8009FCD4_type D_main_8009FCD4[] = {
+struct SongAssetName songAssetNames[] = {
     {0x00000006, "c1l1_theme"},
     {0x00000007, "c1l1_spc01"},
     {0x00000008, "c1l1_spc02"},
@@ -123,19 +128,19 @@ struct D_main_8009FCD4_type D_main_8009FCD4[] = {
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 u32 data_pad_66FB0 = 0x8FC20040;
 
-struct UnkAudioChannelEntry {
-    s32 id;
-    struct SNG_file_header *channel; /* the loaded song file */
+struct LoadedSongFile {
+    s32 songId;                   /* -1 when the slot is empty */
+    struct SNG_file_header *file; /* the loaded song (arr) file */
 };
 
-extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
+extern struct LoadedSongFile gLoadedSongFiles[];
 
 extern OSId gMainLoopWorkerId;
 extern s32 gDataManifestSlot;
-extern u8 *D_main_bss_80139B4C;
-extern u8 *D_main_bss_80139B50;
-extern u8 *D_main_bss_80139B54;
-extern u8 D_main_bss_80139A80[];
+extern u8 *gSndSdirData;
+extern u8 *gSndPoolData;
+extern u8 *gSndProjData;
+extern u8 gAudioListener[];
 
 int sprintf(char *, const char *, ...);
 
@@ -145,19 +150,19 @@ void loadSndFiles(void) {
 
     /* the named constant fixes the order of the two li instructions */
     for (i = 15; i >= 0; i--) {
-        D_main_bss_80139A00[i].id = none;
+        gLoadedSongFiles[i].songId = none;
     }
-    D_main_bss_80139B54 = load_asset_with_malloc_flags("sound/proj_SND", 0);
-    D_main_bss_80139B50 = load_asset_with_malloc_flags("sound/pool_SND", 0);
-    D_main_bss_80139B4C = load_asset_with_malloc_flags("sound/sdir_SND", 0);
-    D_main_8009FCD0 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, 0, gDataManifestSlot, "sound/samp_SND", 0);
-    parseSndFiles(D_main_bss_80139B54, 0x24, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
-    playSimpleAudioCmd(0, 0, 0xFE);
-    playSimpleAudioCmd(0, 0, 0xFD);
+    gSndProjData = load_asset_with_malloc_flags("sound/proj_SND", 0);
+    gSndPoolData = load_asset_with_malloc_flags("sound/pool_SND", 0);
+    gSndSdirData = load_asset_with_malloc_flags("sound/sdir_SND", 0);
+    gSndSampleAsset = (void *)findAssetAcrossSegments(gMainLoopWorkerId, 0, gDataManifestSlot, "sound/samp_SND", 0);
+    sndPushGroup(gSndProjData, 0x24, gSndSampleAsset, gSndSdirData, gSndPoolData);
+    sndVolume(0, 0, 0xFE);
+    sndVolume(0, 0, 0xFD);
     applyVolumeSettingsToMixer();
 }
 
-struct UnkListenerSource {
+struct ListenerCameraView {
     u8 pad00[0x2C];
     f32 unk2C;
     f32 unk30;
@@ -167,60 +172,60 @@ struct UnkListenerSource {
     u8 pad40[4];
     f32 unk44;
     f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
+    f32 posX;
+    f32 posY;
+    f32 posZ;
 };
 
-extern Vec3f D_main_bss_80139B10;
-extern Vec3f D_main_bss_80139B58;
-extern Vec3f D_main_bss_80139B30;
-extern Vec3f D_main_bss_80139B40;
+extern Vec3f gAudioListenerPrevPos;
+extern Vec3f gAudioListenerPos;
+extern Vec3f gAudioListenerHeading;
+extern Vec3f gAudioListenerUp;
 
 void initAudioListenerFromCamera(void) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
 
-    D_main_bss_80139B58[0] = src->unk4C;
-    D_main_bss_80139B58[1] = src->unk50;
-    D_main_bss_80139B58[2] = src->unk54;
-    D_main_bss_80139B30[0] = src->unk30;
-    D_main_bss_80139B30[1] = src->unk3C;
-    D_main_bss_80139B30[2] = src->unk48;
-    D_main_bss_80139B40[0] = -src->unk2C;
-    D_main_bss_80139B40[1] = -src->unk38;
-    D_main_bss_80139B40[2] = -src->unk44;
-    register3DAudioListenerNode(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B30, D_main_bss_80139B30, D_main_bss_80139B40, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    gAudioListenerPos[0] = camera->posX;
+    gAudioListenerPos[1] = camera->posY;
+    gAudioListenerPos[2] = camera->posZ;
+    gAudioListenerHeading[0] = camera->unk30;
+    gAudioListenerHeading[1] = camera->unk3C;
+    gAudioListenerHeading[2] = camera->unk48;
+    gAudioListenerUp[0] = -camera->unk2C;
+    gAudioListenerUp[1] = -camera->unk38;
+    gAudioListenerUp[2] = -camera->unk44;
+    sndAddListener(gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
-s32 loadSongAssetByName(OSId arg0, s32 arg1) {
+s32 loadSongFileById(OSId workerId, s32 songId) {
     char path[0x28];
-    struct UnkAudioChannelEntry *p;
+    struct LoadedSongFile *entry;
     s32 i;
     s32 j;
     s32 size;
-    s32 handle;
+    s32 romAsset;
 
     i = 0;
-    p = D_main_bss_80139A00;
+    entry = gLoadedSongFiles;
     do {
-        if (p->id == arg1) {
+        if (entry->songId == songId) {
             return 1;
         }
         i++;
-        p++;
+        entry++;
     } while (i < 0x10);
     i = 0;
     do {
-        if (D_main_bss_80139A00[i].id == -1) {
-            for (j = 0; D_main_8009FCD4[j].songId != -1; j++) {
-                if (D_main_8009FCD4[j].songId == arg1) {
-                    sprintf(path, "sound/%s_SNG", D_main_8009FCD4[j].songName);
+        if (gLoadedSongFiles[i].songId == -1) {
+            for (j = 0; songAssetNames[j].songId != -1; j++) {
+                if (songAssetNames[j].songId == songId) {
+                    sprintf(path, "sound/%s_SNG", songAssetNames[j].songName);
                     size = get_asset_size_extra(gDataManifestSlot, path);
-                    D_main_bss_80139A00[i].channel = rs_malloc(size, 0);
-                    handle = findAssetAcrossSegments(arg0, 0, gDataManifestSlot, path, 0);
-                    setupAssetDma(arg0, 0, (void *)handle, 0, size, (void *)D_main_bss_80139A00[i].channel);
-                    teardownAssetDma(arg0, (void *)handle);
-                    D_main_bss_80139A00[i].id = arg1;
+                    gLoadedSongFiles[i].file = rs_malloc(size, 0);
+                    romAsset = findAssetAcrossSegments(workerId, 0, gDataManifestSlot, path, 0);
+                    setupAssetDma(workerId, 0, (void *)romAsset, 0, size, (void *)gLoadedSongFiles[i].file);
+                    teardownAssetDma(workerId, (void *)romAsset);
+                    gLoadedSongFiles[i].songId = songId;
                     return 1;
                 }
             }
@@ -230,105 +235,105 @@ s32 loadSongAssetByName(OSId arg0, s32 arg1) {
     return 0;
 }
 
-struct UnkListenerVec {
+struct ListenerVec3Copy {
     f32 x;
     f32 y;
     f32 z;
 };
 
-extern Vec3f D_main_bss_80139B20;
+extern Vec3f gAudioListenerVelocity;
 
-void updateAudioListenerVelocity(f32 arg0) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
+void updateAudioListenerVelocity(f32 frameTime) {
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
     f32 len;
     f32 scale;
 
-    D_main_bss_80139B58[0] = src->unk4C;
-    D_main_bss_80139B58[1] = src->unk50;
-    D_main_bss_80139B58[2] = src->unk54;
-    if (arg0 > 0.0f) {
-        D_main_bss_80139B20[0] = (D_main_bss_80139B58[0] - D_main_bss_80139B10[0]) / arg0;
-        D_main_bss_80139B20[1] = (D_main_bss_80139B58[1] - D_main_bss_80139B10[1]) / arg0;
-        D_main_bss_80139B20[2] = (D_main_bss_80139B58[2] - D_main_bss_80139B10[2]) / arg0;
+    gAudioListenerPos[0] = camera->posX;
+    gAudioListenerPos[1] = camera->posY;
+    gAudioListenerPos[2] = camera->posZ;
+    if (frameTime > 0.0f) {
+        gAudioListenerVelocity[0] = (gAudioListenerPos[0] - gAudioListenerPrevPos[0]) / frameTime;
+        gAudioListenerVelocity[1] = (gAudioListenerPos[1] - gAudioListenerPrevPos[1]) / frameTime;
+        gAudioListenerVelocity[2] = (gAudioListenerPos[2] - gAudioListenerPrevPos[2]) / frameTime;
     } else {
-        D_main_bss_80139B20[0] = D_main_bss_80139B20[1] = D_main_bss_80139B20[2] = 0.0f;
+        gAudioListenerVelocity[0] = gAudioListenerVelocity[1] = gAudioListenerVelocity[2] = 0.0f;
     }
-    len = vec3Length(D_main_bss_80139B20);
+    len = vec3Length(gAudioListenerVelocity);
     if (len > 37.5f) {
         len /= 0.75f;
         scale = 50.0f / len;
-        D_main_bss_80139B20[0] *= scale;
-        D_main_bss_80139B20[1] *= scale;
-        D_main_bss_80139B20[2] *= scale;
+        gAudioListenerVelocity[0] *= scale;
+        gAudioListenerVelocity[1] *= scale;
+        gAudioListenerVelocity[2] *= scale;
     }
-    *(struct UnkListenerVec *)D_main_bss_80139B10 = *(struct UnkListenerVec *)D_main_bss_80139B58;
-    D_main_bss_80139B30[0] = src->unk30;
-    D_main_bss_80139B30[1] = src->unk3C;
-    D_main_bss_80139B30[2] = src->unk48;
-    D_main_bss_80139B40[0] = -src->unk2C;
-    D_main_bss_80139B40[1] = -src->unk38;
-    D_main_bss_80139B40[2] = -src->unk44;
-    setMusyX3DProperties(D_main_bss_80139A80, D_main_bss_80139B58, D_main_bss_80139B20, D_main_bss_80139B30, D_main_bss_80139B40, 0x7F);
+    *(struct ListenerVec3Copy *)gAudioListenerPrevPos = *(struct ListenerVec3Copy *)gAudioListenerPos;
+    gAudioListenerHeading[0] = camera->unk30;
+    gAudioListenerHeading[1] = camera->unk3C;
+    gAudioListenerHeading[2] = camera->unk48;
+    gAudioListenerUp[0] = -camera->unk2C;
+    gAudioListenerUp[1] = -camera->unk38;
+    gAudioListenerUp[2] = -camera->unk44;
+    sndUpdateListener(gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
 }
 
 
 void teardownAudioListenerNode(void) {
-    unlinkMusyXListNode(D_main_bss_80139A80);
+    sndRemoveListener(gAudioListener);
 }
 
-void waitForAnyAudioSlot(void) {
-    tickMusyXIfActive();
-    while (!anyAudioSlotActive()) {
+void silenceAndFreeSndData(void) {
+    sndSilence();
+    while (!sndIsIdle()) {
     }
     if (gCinematicActive == 0) {
-        rs_free((void *)D_main_bss_80139B54);
-        rs_free((void *)D_main_bss_80139B50);
-        rs_free((void *)D_main_bss_80139B4C);
+        rs_free((void *)gSndProjData);
+        rs_free((void *)gSndPoolData);
+        rs_free((void *)gSndSdirData);
     }
 }
 
-s32 parseLoadedSndSection(u16 arg0) {
-    parseSndFiles(D_main_bss_80139B54, arg0, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
+s32 pushSndGroup(u16 gid) {
+    sndPushGroup(gSndProjData, gid, gSndSampleAsset, gSndSdirData, gSndPoolData);
     return 1;
 }
 
-void freeAudioCacheEntry(s32 arg0) {
+void freeLoadedSongFile(s32 songId) {
     s32 i;
 
-    if (arg0 == -1) {
+    if (songId == -1) {
         for (i = 0; i < 16; i++) {
-            if (D_main_bss_80139A00[i].id != -1) {
-                rs_free((void *)D_main_bss_80139A00[i].channel);
-                D_main_bss_80139A00[i].id = -1;
+            if (gLoadedSongFiles[i].songId != -1) {
+                rs_free((void *)gLoadedSongFiles[i].file);
+                gLoadedSongFiles[i].songId = -1;
             }
         }
     } else {
         for (i = 0; i < 16; i++) {
-            if (D_main_bss_80139A00[i].id == arg0) {
-                rs_free((void *)D_main_bss_80139A00[i].channel);
-                D_main_bss_80139A00[i].id = -1;
+            if (gLoadedSongFiles[i].songId == songId) {
+                rs_free((void *)gLoadedSongFiles[i].file);
+                gLoadedSongFiles[i].songId = -1;
             }
         }
     }
 }
 
 
-struct SNG_file_header *findAudioChannelById(s32 arg0) {
+struct SNG_file_header *findLoadedSongFile(s32 songId) {
     s32 i;
 
     for (i = 0; i < 16; i++) {
-        if (D_main_bss_80139A00[i].id == arg0) {
-            return D_main_bss_80139A00[i].channel;
+        if (gLoadedSongFiles[i].songId == songId) {
+            return gLoadedSongFiles[i].file;
         }
     }
     return 0;
 }
 
 
-void updateAudioListenerPosFromPlayer(void) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
+void resetAudioListenerPosition(void) {
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
 
-    D_main_bss_80139B58[0] = D_main_bss_80139B10[0] = src->unk4C;
-    D_main_bss_80139B58[1] = D_main_bss_80139B10[1] = src->unk50;
-    D_main_bss_80139B58[2] = D_main_bss_80139B10[2] = src->unk54;
+    gAudioListenerPos[0] = gAudioListenerPrevPos[0] = camera->posX;
+    gAudioListenerPos[1] = gAudioListenerPrevPos[1] = camera->posY;
+    gAudioListenerPos[2] = gAudioListenerPrevPos[2] = camera->posZ;
 }

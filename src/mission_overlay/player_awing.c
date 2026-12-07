@@ -426,15 +426,15 @@ void playerAwingUpdateWeapons(AwingState *state, f32 dt) {
             if (gPlayers[state->playerIndex].inner.fire_mode == 1) {
                 p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[2];
                 playerAwingFireBlaster((u8 *)state, p->blaster_to_fire, &muzzlePos);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                sndAddEmitter(0, (struct SndFVector *)&muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 playerAwingFireBlaster((u8 *)state, p->blaster_to_fire + 1, &muzzlePos);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                sndAddEmitter(0, (struct SndFVector *)&muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 p->blaster_to_fire ^= 2;
             } else {
                 p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[1];
                 playerAwingFireBlaster((u8 *)state, p->blaster_to_fire, &muzzlePos);
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 1;
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                sndAddEmitter(0, (struct SndFVector *)&muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
             }
         }
         if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[state->playerIndex].button & 0xFF) & (u8)gControllerBindings[state->playerIndex].asStruct.fire_secondary, out, p->npcSlot)) {

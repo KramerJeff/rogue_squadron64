@@ -550,7 +550,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             break;
         case 2:
             spawnExplosionSprite(ctx, ctx->radius * 3.0f);
-            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x4E, 0x78, 0x3C);
+            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x4E, 0x78, 0x3C);
             destroyNpcSlotByIndex(self->slot);
             return 1;
         }
@@ -578,7 +578,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             struct GtHitMsg *hit = arg;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0xC, 0x78, 0x3C);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0xC, 0x78, 0x3C);
                 if (getObjectDetailLevel(ctx->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
@@ -630,7 +630,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
                 return 1;
             case 9:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x4E, 0x78, 0x3C);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x4E, 0x78, 0x3C);
                 {
                     struct GtTemplate *t = ctx->tmpl;
                     datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
@@ -661,7 +661,7 @@ s32 tickGroundTroopFireEffect(void *owner) {
     hit = checkGunLineOfFire(*(void **)(npc + 0x38), &mtx, 0, &progress);
     if (hit == 1) {
         triggerCueWithSlotEffect(*(void **)(npc + 0x38), 6, &mtx, gGroundTroopShotScale, hit, 10.0f, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
 }

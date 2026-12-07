@@ -204,7 +204,7 @@ s32 fireTurretTwinLasers(u8 *self) {
             triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
             triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
             *(s32 *)(npc + 0x7C) = 0;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         }
     }
     return 0;
@@ -294,7 +294,7 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
         }
     }
     if ((u16)idA != 0xFFFF || (u16)idB != 0xFFFF) {
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 19.0f, 0.5f, 0, 0x30,
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 19.0f, 0.5f, 0, 0x30,
                          0x7F, 0x28);
     }
     return result;
@@ -333,7 +333,7 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         }
         triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
         triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
         if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
@@ -388,7 +388,7 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
             }
         }
         if ((u16)idA != 0xFFFF || (u16)idB != 0xFFFF) {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
         }
     }
     return 0;
@@ -516,15 +516,15 @@ void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
                 if (ctx->audioActive == 0) {
                     ctx->audioActive = 1;
                     ctx->soundId = 0x2000;
-                    play3DSoundEventVariant((struct Unk3DAudioNode *)ctx->audio, (struct Unk3DVecCopy *)ctx,
-                                            (struct Unk3DVecCopy *)ctx->frame.m[3], 8.0f, 0.1f, 7, 0x27, 1, 100, 0x28);
+                    sndAddEmitterEx((struct SndEmitter *)ctx->audio, (struct SndFVector *)ctx,
+                                            (struct SndFVector *)ctx->frame.m[3], 8.0f, 0.1f, 7, 0x27, 1, 100, 0x28);
                 }
                 return;
             }
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
         }
     }
 }
@@ -758,7 +758,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
     case 2:
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, 0, (struct UnkActorRenderDesc *)ctx->tmpl, 0,
                                           &ctx->tmpl->u6C.objective.args);
@@ -811,7 +811,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                 pos.v[1] = ctx->frame.m[0][1] - fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f * 4.0f);
                 pos.v[2] = ctx->frame.m[0][2] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
                 spawnRandomScaleEffectDefault(&pos);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
+                sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (--ctx->bursts <= 0) {
                     TurretVec3 at;
@@ -819,7 +819,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
 
                     spawnExplosionSprite(ctx, ctx->radius * 3.0f);
                     spawnTerrainPointLight(ctx->frame.m[0]);
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 25.0f, 0.8f,
+                    sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 25.0f, 0.8f,
                                      0, 0x26, 0x7F, 0x5A);
                     ctx->state = 3;
                     swapTurretToDestroyedModel(ctx);
@@ -908,9 +908,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
             turretBoneEnd(m, bone);
         }
         if (ctx->audioActive != 0) {
-            updateActive3DAudioSource((struct Unk3DAudioSource *)ctx->audio, (struct Unk3DVec *)ctx,
+            sndUpdateEmitter((struct SndEmitterUpdateView *)ctx->audio, (struct Unk3DVec *)ctx,
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
-            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)ctx->audio), ctx->soundId);
+            sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->audio), ctx->soundId);
         }
         submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
@@ -920,12 +920,12 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(payload);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
+                sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+                        sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
                     }
                     ctx->state = 2;
                     ctx->timer = 0.0f;
@@ -999,7 +999,7 @@ s32 fireTurretSingleLaser(u8 *self) {
     state = checkGunLineOfFire(*(void **)(npc + 0x38), emit, 0, &progress);
     if (state == 1) {
         triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit, gTurretShotScale, state, 10.0f, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
     }
     return 0;
 }

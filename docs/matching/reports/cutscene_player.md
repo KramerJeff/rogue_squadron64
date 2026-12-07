@@ -334,7 +334,7 @@ What decided it:
   Rule worth remembering: threshold starts at 61 (loop with calls), drops 3 per moved register; for a candidate
   already moved by an inner loop `insn_count` doubles and stays doubled.
 - **Separate locals per case** for the `D_800B1A10`/`D_800B1A20` handle in cases 2 and 12 (block `s32 v`), and a
-  separate `r` for the `playSongById` result in case 1. With one shared `h` the handle sat in a saved register and
+  separate `r` for the `sndSeqPlay` result in case 1. With one shared `h` the handle sat in a saved register and
   `e` lost s2. 161 -> 17.
 - `u8 ret = cue;` copied from the parameter (not the parameter itself) puts `silent` at spill slot 0xA8 and `ret` at
   0xA9 as in the target.

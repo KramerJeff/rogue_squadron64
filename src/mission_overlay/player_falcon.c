@@ -206,7 +206,7 @@ void playerFalconFireBlasters(s32 *state, s32 pair) {
     dispatchCueByCategory(0, p->npcSlot, (f32 *)pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     computeAttachPointTransform(p->object, *name, 1, pos, dir, 1);
     dispatchCueByCategory(0, p->npcSlot, (f32 *)pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
+    sndAddEmitter(0, (struct SndFVector *)pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     clip = 0x28C;
     if (gGameSettings.currentLevel != 0xF) {
         clip = 0x133;

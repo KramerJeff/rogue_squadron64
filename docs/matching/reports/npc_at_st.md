@@ -75,7 +75,7 @@ File ends at `OBJECT MATCH` (7 matched in C). All four drafts compile when enabl
 - **spawnPlayerAtStCannonFire (204)**: three changes. `fabsfAsm` for the |ang| test (fixed the abs.s/0.01f order);
   `cone.unk28 = arg0->unk72;` before `cone.unk2A = 0;`; and the no-target path written as its own call:
   `if (acquire(&cone) == 0) { dispatchCueByCategory(...buf...); } else { ...; dispatchCueByCategory(...buf...); }`
-  with the play3DSoundEvent/return after the if. The two identical dispatch calls are cross-jumped, which gives the
+  with the sndAddEmitter/return after the if. The two identical dispatch calls are cross-jumped, which gives the
   target's `bnez; j; move a2,s0` (with &buf kept in s0). The D_mission_overlay_800A721C INCLUDE_RODATA is gone.
 - **aimAtStHeadAtTarget (419)**: the then-branch vectors (axis, cr, kf, af) are 16-byte types (`AtStVec3P`,
   a vec3 padded with a w). gcc 2.8 temp-slot reuse works on the *requested* sizes: with 12-byte vectors the freed

@@ -586,61 +586,61 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
             D_menu_overlay_800CD780[i] = ((struct HangarDatItem *)getDatItemByName(hangarDatFilePointer, buf))->pos;
         }
     }
-    parseLoadedSndSection(3);
-    loadSongAssetByName(gMainLoopWorkerId, 3);
-    loadSongAssetByName(gMainLoopWorkerId, 4);
-    D_menu_overlay_800CD96C = playSongById(3, 3, (struct SNG_file_header *)findAudioChannelById(3), NULL);
-    playSimpleAudioCmd(0x7A, 0xFA, 0xFE);
-    playSimpleAudioCmd(0x7A, 0x1964, 0xFD);
-    D_menu_overlay_800CD974 = bsearchFactor5TableByU16Key(0x15, 0x50, 0x40);
+    pushSndGroup(3);
+    loadSongFileById(gMainLoopWorkerId, 3);
+    loadSongFileById(gMainLoopWorkerId, 4);
+    D_menu_overlay_800CD96C = sndSeqPlay(3, 3, (struct SNG_file_header *)findLoadedSongFile(3), NULL);
+    sndVolume(0x7A, 0xFA, 0xFE);
+    sndVolume(0x7A, 0x1964, 0xFD);
+    D_menu_overlay_800CD974 = sndFXStart(0x15, 0x50, 0x40);
     for (i = 1; i < 9; i++) {
         switch (hangarMap1ToCraftIdMap[i]) {
             case CRAFT_AWING:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xF, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xF, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_SNOWSPEEDER:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x13, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x13, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_VWING:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x12, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x12, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_XWING:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xE, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xE, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_YWING:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x11, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x11, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_FALCON:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x2E, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x2E, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_KOELSCH:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x6F, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x6F, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_TIEINTER:
-                play3DSoundEvent((struct Unk3DAudioNode *)gHangarBayDescriptorArrayPtr[i].audio,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].pos,
-                                 (struct Unk3DVecCopy *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 7, 0x5A, 0);
+                sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
+                                 (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 7, 0x5A, 0);
                 gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
                 break;
             case CRAFT_T16:
@@ -742,11 +742,11 @@ s32 runHangarSelectionFrame(u8 arg0) {
     drawFrameProfilerBars();
     submitGfxFrame();
     if ((getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x4000) && !isPlayerShipActive()) {
-        playSimpleAudioCmd(0, 0x190, 0xFD);
-        playSimpleAudioCmd(0, 0x190, 0xFE);
+        sndVolume(0, 0x190, 0xFD);
+        sndVolume(0, 0x190, 0xFE);
         D_menu_overlay_800CD6D4 = 0xFFFFFE;
         if (D_menu_overlay_800CDA18 != NULL) {
-            setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+            requestVoiceLineFadeOut(D_menu_overlay_800CDA18);
         }
         updateTextOverlayLookupEntry(D_menu_overlay_800CD668, &HANGAR_DRAW_LIST, 24.0f);
     }
@@ -842,7 +842,7 @@ void composeNpcOrientationMatrix(void) {
     }
 }
 
-struct Unk3DListener;
+struct SndListener;
 struct HangarSongCmd {
     s32 unk0;
     u8 pad04[0xC];
@@ -856,7 +856,7 @@ struct HangarMaterial {
     u8 pad00[0x10];
     struct HangarMaterialLink *unk10;
 };
-void queueAudioVoiceCmd(u8, u16, s32, u8);
+void sndSeqVolume(u8, u16, s32, u8);
 s32 requestViFlagsClear(s32);
 s32 requestViFlagsSet(s32);
 void rs_memset(u8 *, u8, u32);
@@ -902,7 +902,7 @@ extern Vec3f D_menu_overlay_800CD860;
 extern Vec3f D_menu_overlay_800CD870;
 extern Vec3f D_menu_overlay_800CD880;
 extern s32 D_menu_overlay_800CD970;
-extern struct Unk3DListener D_menu_overlay_800CD980;
+extern struct SndListener D_menu_overlay_800CD980;
 extern u16 D_menu_overlay_800CDA58;
 
 #define ABSDIFF(a, b) (((a) < (b)) ? ((b) - (a)) : ((a) - (b)))
@@ -1085,31 +1085,31 @@ void updateHangarBayScene(u8 level) {
             }
             if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
                 if (!(D_menu_overlay_800CD6D8 & (1 << hangarBaytoCraftNameMap[hangarDesiredBay]))) {
-                    bsearchFactor5TableByU16Key(0x19, 0x5F, 0x40);
+                    sndFXStart(0x19, 0x5F, 0x40);
                 } else if (hangarCameraState == 3) {
                 select:
-                    bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+                    sndFXStart(0x18, 0x5F, 0x40);
                 startSelect:
                     initCraftSelectVectors((struct UnkCraftVec3Words *)D_menu_overlay_800CD810, (struct UnkCraftVec3Words *)D_menu_overlay_800CD800);
                     D_menu_overlay_800CD714 = 0.0f;
                     setMeshInstanceFlags((struct UnkMeshTree *)HBAY(D_menu_overlay_800CDA58).model, NULL, 0x10000000, 0x20000000);
                     hangarCameraState = 5;
                     if (D_menu_overlay_800CDA18 != NULL) {
-                        setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+                        requestVoiceLineFadeOut(D_menu_overlay_800CDA18);
                     }
                     D_menu_overlay_800CC46C.unk0 = D_menu_overlay_800CD96C;
-                    D_menu_overlay_800CC46C.unk10 = findAudioChannelById(4);
-                    playSongIfMusyXActive((struct SongCmd *)&D_menu_overlay_800CC46C, &D_menu_overlay_800CD970);
+                    D_menu_overlay_800CC46C.unk10 = findLoadedSongFile(4);
+                    sndSeqCrossFade((struct SongCmd *)&D_menu_overlay_800CC46C, &D_menu_overlay_800CD970);
                     if (D_main_bss_80130B60 >= 0x6F) {
-                        stopVoiceByHandleLocked(D_menu_overlay_800CD974);
+                        sndFXKeyOff(D_menu_overlay_800CD974);
                     }
                     for (i = 1; i < 9; i++) {
                         if ((HBAY(i).unk230 != 0) && (i != gHangarCurrentBayCraft)) {
-                            factor5RemoveListNode((struct factor5_list_node *)HBAY(i).audio);
+                            sndRemoveEmitter((struct factor5_list_node *)HBAY(i).audio);
                         }
                     }
                 } else {
-                    bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+                    sndFXStart(0x18, 0x5F, 0x40);
                     D_menu_overlay_800CD6CC = 1;
                 }
             }
@@ -1128,7 +1128,7 @@ void updateHangarBayScene(u8 level) {
                 } while (((hangarBaytoCraftNameMap[hangarDesiredBay] == 5) && !hangarMilleniumFalconAvailable) ||
                          ((hangarBaytoCraftNameMap[hangarDesiredBay] == 8) && !hangarNabooStarfighterAvailable));
             moveSound:
-                bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                sndFXStart(0x17, 0x64, 0x40);
             setState2:
                 hangarCameraState = 2;
                 D_menu_overlay_800CDA14 = 0.0f;
@@ -1147,7 +1147,7 @@ void updateHangarBayScene(u8 level) {
                     D_menu_overlay_800CD860[0] += D_menu_overlay_800CD890[5].pos->v[0];
                     D_menu_overlay_800CD860[1] += D_menu_overlay_800CD890[5].pos->v[1];
                     D_menu_overlay_800CD860[2] += D_menu_overlay_800CD890[5].pos->v[2];
-                    bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                    sndFXStart(0x17, 0x64, 0x40);
                     hangarDesiredBay = 7;
                     hangarSettledBay = 7;
                     D_menu_overlay_800CD6FC = 0.0f;
@@ -1155,7 +1155,7 @@ void updateHangarBayScene(u8 level) {
                     initCraftSelectVectors((struct UnkCraftVec3Words *)D_menu_overlay_800CD810, (struct UnkCraftVec3Words *)D_menu_overlay_800CD800);
                     if (D_menu_overlay_800CDA18 != NULL) {
                         D_menu_overlay_800CDA11 = hangarBaytoMap1Map[6];
-                        setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+                        requestVoiceLineFadeOut(D_menu_overlay_800CDA18);
                     }
                     hangarCameraState = 4;
                     D_menu_overlay_800CDA14 = 9.0f;
@@ -1192,7 +1192,7 @@ void updateHangarBayScene(u8 level) {
                     } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x9000) {
                         goto select;
                     } else if (getControllerNewButtonsPressed(gAvailableCraftBitsForLevel) & 0x100400) {
-                        bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
+                        sndFXStart(0x17, 0x64, 0x40);
                         D_menu_overlay_800CD700 = -1.0f;
                     }
                 } else if (D_menu_overlay_800CD6FC == 0.0f) {
@@ -1214,8 +1214,8 @@ void updateHangarBayScene(u8 level) {
                 if (!isPlayerShipActive()) {
                     D_menu_overlay_800CD6D4 = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
                     updateTextOverlayLookupEntry(D_menu_overlay_800CD668, (struct TextOverlayDims *)&D_menu_overlay_800CD670, 24.0f);
-                    queueAudioVoiceCmd(0, 0x15E, D_menu_overlay_800CD970, 1);
-                    playSimpleAudioCmd(0, 0x15E, 0xFE);
+                    sndSeqVolume(0, 0x15E, D_menu_overlay_800CD970, 1);
+                    sndVolume(0, 0x15E, 0xFE);
                     hangarCameraState = 8;
                     break;
                 }
@@ -1311,8 +1311,8 @@ void updateHangarBayScene(u8 level) {
             if ((D_menu_overlay_800CD714 > 0.95f) && !isPlayerShipActive()) {
                 D_menu_overlay_800CD6D4 = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
                 updateTextOverlayLookupEntry(D_menu_overlay_800CD668, (struct TextOverlayDims *)&D_menu_overlay_800CD670, 24.0f);
-                queueAudioVoiceCmd(0, 0x190, D_menu_overlay_800CD970, 1);
-                playSimpleAudioCmd(0, 0x190, 0xFE);
+                sndSeqVolume(0, 0x190, D_menu_overlay_800CD970, 1);
+                sndVolume(0, 0x190, 0xFE);
             }
             if (D_menu_overlay_800CC3E8 < 3.0f) {
                 D_menu_overlay_800CC3E8 += D_menu_overlay_800CD604 / 3.0f;
@@ -1399,11 +1399,11 @@ void updateHangarBayScene(u8 level) {
     D_menu_overlay_800CC4A0[1] = -mtx[1][1];
     D_menu_overlay_800CC4A0[2] = -mtx[2][1];
     if (D_menu_overlay_800CD968 == 0) {
-        register3DAudioListenerNode(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
+        sndAddListener(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
                                     D_menu_overlay_800CC4A0, 2.0f, 2.0f, 200.0f, 0, 0x7F);
         D_menu_overlay_800CD968 = 1;
     }
-    setMusyX3DProperties(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
+    sndUpdateListener(&D_menu_overlay_800CD980, D_menu_overlay_800CC494, D_menu_overlay_800CC4AC, D_menu_overlay_800CC4AC,
                          D_menu_overlay_800CC4A0, 0x7F);
     mat3x3InverseInto(D_menu_overlay_800CD69C, mtx);
     render = 0;
@@ -1463,7 +1463,7 @@ static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, s
 
 static inline void hangarUpdateBayAudio(struct HangarBayDescriptor *d) {
     hangarSubVec3(&d->vel, &d->pos, &d->prevPos);
-    updateActive3DAudioSource(d->audio, d->pos.v, d->vel.v, d->unk273);
+    sndUpdateEmitter(d->audio, d->pos.v, d->vel.v, d->unk273);
 }
 
 void hangarTickCameraOrbit(void) {
@@ -1530,7 +1530,7 @@ void hangarTickCameraOrbit(void) {
                                                (i == gHangarCurrentBayCraft) ? D_menu_overlay_800CD70C : 3.0f);
             }
             if (BAY(i).unk230 != 0) {
-                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)BAY(i).audio), BAY(i).soundId);
+                sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)BAY(i).audio), BAY(i).soundId);
                 hangarUpdateBayAudio(&BAY(i));
             }
         }
@@ -1674,7 +1674,7 @@ void craftSelectionVoiceLineHelper(void) {
         if (D_menu_overlay_800CDA18 == NULL) {
             D_menu_overlay_800CDA14 = 5.0f;
         } else if (craft != D_menu_overlay_800CDA11) {
-            setVoiceLineLoopFlag(D_menu_overlay_800CDA18);
+            requestVoiceLineFadeOut(D_menu_overlay_800CDA18);
             D_menu_overlay_800CDA10 = 1;
         }
     }
@@ -1770,10 +1770,10 @@ char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft cra
 void gracefulMenuShutdown(void) {
     s32 var_v0;
 
-    tickMusyXIfActive();
+    sndSilence();
     do {
 
-    } while (!(anyAudioSlotActive()));
+    } while (!(sndIsIdle()));
     bufferArbiterProducerScanWait();
     destroyPlayerShipRecord(D_menu_overlay_800CD668, &D_menu_overlay_800CD670);
     for (var_v0 = 7; var_v0 >= 0; var_v0--) {}

@@ -467,7 +467,7 @@ No `INCLUDE_RODATA` line has to change.
   ahead of the list-head load.
 - `musicState = 1;` comes **after** `sendServiceMessage(...)`. This puts `move a3,zero` right after `move a2,s0`.
   None of the six orders of the three request stores did that, and neither did an inline request builder.
-- Smaller orders: `queueAudioVoiceCmd(...); state = 3;` (the state set goes into the call's delay slot);
+- Smaller orders: `sndSeqVolume(...); state = 3;` (the state set goes into the call's delay slot);
   `next = view->unk05; state = 2;`; `selected = -1; musicState = 0;`; `wait = fade` after the first
   `insertLookupEntry`; request stores `unk14, unk18, unk1C`. Declaration order `done, musicStarted, fadedIn,
   selected, next, bank, wait, prevFade, backdrop` gives the target's stack slots 0x2F..0x48.

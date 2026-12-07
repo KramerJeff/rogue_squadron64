@@ -232,7 +232,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
             soundDir.x = m[2];
             soundDir.y = m[5];
             soundDir.z = m[8];
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&soundPos, (struct Unk3DVecCopy *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
+            sndAddEmitter(0, (struct SndFVector *)&soundPos, (struct SndFVector *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
             m = (f32 *)gPlayerCraftMatrices[st->slot].mtx.m;
             soundDir.x = 0.0f;
             soundDir.y = 0.0f;
@@ -241,7 +241,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
             soundDir.x = m[2];
             soundDir.y = m[5];
             soundDir.z = m[8];
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)&soundPos, (struct Unk3DVecCopy *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
+            sndAddEmitter(0, (struct SndFVector *)&soundPos, (struct SndFVector *)&soundDir, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12B : 0x20F, 9);
             startPlayerRumblePattern(p, 8);
             setCraftAnimationSlotParams(0, 2, 10.799999f);
@@ -372,7 +372,7 @@ void playerVwingUpdateWeapons(struct VwingState *st, f32 dt) {
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12E : 0x212, 1);
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12F : 0x213, 1);
                         }
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        sndAddEmitter(0, (struct SndFVector *)&pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {
@@ -391,7 +391,7 @@ void playerVwingUpdateWeapons(struct VwingState *st, f32 dt) {
                         p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[1];
                         playerVwingFireBlaster(st, p->blaster_to_fire, 0.0f, 1, &pos);
                         p->blaster_to_fire ^= 1;
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        sndAddEmitter(0, (struct SndFVector *)&pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {

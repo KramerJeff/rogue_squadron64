@@ -30,7 +30,7 @@ extern u8 main_bss_BSS_SIZE[];
 
 extern s32 submitDmaRequestBatch(struct PiDmaBatchRequest *, s32, OSMesgQueue *);
 extern void installPeriodicCallback(void (*)(void), s32);
-extern s32 setDisplayMode(s32, u8, u8, u8, u16, s32);
+extern s32 sndInit(s32, u8, u8, u8, u16, s32);
 extern void loadDebugAssets(OSId);
 extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
@@ -39,8 +39,8 @@ extern u8 D_80100400[];
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);
-extern s32 reapplyDisplayMode(s32, u8, u8, u8, u16, s32);
-extern void musyxNoopStub(void);
+extern s32 reinitMusyXSound(s32, u8, u8, u8, u16, s32);
+extern void quitMusyXAfterAudioTask(void);
 extern struct FramebufferPartition D_main_bss_8010D208;
 extern OSMesgQueue D_main_8010D580;
 extern OSThread D_main_8010DDA0;
@@ -106,9 +106,9 @@ void mainBootstrapWorker(s32 *arg0) {
         installPeriodicCallback(D_main_bss_8010FCB0->unk08, D_main_bss_8010FCB0->unk0C);
     }
     D_main_bss_8010D211 = 0;
-    if (D_main_bss_8010FCB0->unk1C.unk04 != 0 &&
-        setDisplayMode(D_main_bss_8010FCB0->unk1C.unk00, D_main_bss_8010FCB0->unk1C.unk04, D_main_bss_8010FCB0->unk1C.unk05,
-                       D_main_bss_8010FCB0->unk1C.unk06, D_main_bss_8010FCB0->unk1C.unk08, D_main_bss_8010FCB0->unk1C.unk0C) == 0) {
+    if (D_main_bss_8010FCB0->unk1C.voices != 0 &&
+        sndInit(D_main_bss_8010FCB0->unk1C.mixFrq, D_main_bss_8010FCB0->unk1C.voices, D_main_bss_8010FCB0->unk1C.maxMusicVoices,
+                       D_main_bss_8010FCB0->unk1C.maxSfxVoices, D_main_bss_8010FCB0->unk1C.mixerParam, D_main_bss_8010FCB0->unk1C.initFlags) == 0) {
         D_main_bss_8010D211 = 1;
     }
     D_main_bss_8010FCB0->unk04(arg0);
@@ -302,7 +302,7 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
     u16 width, height, depth, sx, sy;
     s32 ret;
 
-    musyxNoopStub();
+    quitMusyXAfterAudioTask();
     depth = mode->unk6;
     width = mode->unk2;
     height = mode->unk4;
@@ -323,8 +323,8 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
                           D_main_bss_801163D8[4], (fb->unk04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],
                           D_main_bss_801163D8[8], (fb->unk0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
                           (fb->unk08 + 0xF) & ~0xF, fb->unk18, mode->unk8, fb->unk10, fb->unk12)) {
-        if (D_main_bss_8010D211 != 0 && disp->unk04 != 0) {
-            if (reapplyDisplayMode(disp->unk00, disp->unk04, disp->unk05, disp->unk06, disp->unk08, disp->unk0C) != 0) {
+        if (D_main_bss_8010D211 != 0 && disp->voices != 0) {
+            if (reinitMusyXSound(disp->mixFrq, disp->voices, disp->maxMusicVoices, disp->maxSfxVoices, disp->mixerParam, disp->initFlags) != 0) {
                 return 0;
             }
             ret = 1;

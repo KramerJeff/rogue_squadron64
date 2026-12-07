@@ -193,9 +193,9 @@ void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
     }
     if (silent == 0 && ctx->nextStepTime <= t) {
         if (stepSounds[(s16)ctx->stepIdx++] == 0) {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
         } else {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
         }
         ctx->nextStepTime = stepTimes[(s16)ctx->stepIdx];
     }
@@ -230,7 +230,7 @@ s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
         msg.c = 5.0f;
         msg.d = *(gMissionDifficulty + ctx->tmpl->unkD8); /* index first: addu (idx, base) */
         slotDispatcherIter(triggerCueWithSlotEffect(ctx->obj, 4, (f32 *)muzzle, gAtPtShotScale, hit, 10.0f, -1.0f), 0xA, (void *)&msg);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
@@ -663,7 +663,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 transformMeshPartIntoWorld(ctx->mesh, &center.x);
                 spawnExplosionSprite(&center, ctx->radius * 3.0f);
                 spawnTerrainPointLight(ctx->frame.m[0]);
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 /* The level test sits after the spawns in the target and jumps back into them. */
                 if (gGameSettings.unk23 != 0) {
                 spawnFire:
@@ -781,7 +781,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode((void *)hit);
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     ctx->state = 2;
                     unregisterAndFreeNpcSlot(ctx->slot7A, self);

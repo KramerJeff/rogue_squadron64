@@ -140,7 +140,7 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 action, void *arg
                 datItemSetObjectiveBooleanCount(*(s32 *)(rec + 0x7C), *(s32 *)(rec + 0x80), *(s32 *)(rec + 0x74), *(s32 *)(rec + 0x78), *(s32 *)(rec + 0x84), *(s32 *)(rec + 0x88));
             } else {
                 extrapolateNpcPositionForCurrentMode(msg);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)((u8 *)npc + 4), (struct Unk3DVecCopy *)((u8 *)npc + 0x28), 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)((u8 *)npc + 4), (struct SndFVector *)((u8 *)npc + 0x28), 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(u16 *)npc->datRecord == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerNpcSlot(0) && npc->speechPlayed == 0) {
                     npc->speechPlayed = 1;
                     playSpeechClip(0x15B, 0x73, 0, 8);

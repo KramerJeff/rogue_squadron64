@@ -1009,9 +1009,9 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
         s->vertices[1].z = 0;
         s->vertices[0].z = 0;
         s->face.flags |= 2;
-        musyxSetSequenceParamLocked(0x18, 0xA);
-        musyxSetSequenceParamLocked(0x17, 0xA);
-        playSimpleAudioCmd(0x7F, 0, 0xA);
+        sndFXAssignVolGroup2FXId(0x18, 0xA);
+        sndFXAssignVolGroup2FXId(0x17, 0xA);
+        sndVolume(0x7F, 0, 0xA);
         s->objectiveSpeechIdx = 0;
         s->objective_highlight_countdown = 8.0f;
         for (i = 0; i < 4; i++) {
@@ -1042,8 +1042,8 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
         if (f <= 0.0f) {
             s->dimState = 0;
             D_mission_overlay_8010C9E0 |= 0x20;
-            musyxSetSequenceParamLocked(0x18, 0xFE);
-            musyxSetSequenceParamLocked(0x17, 0xFE);
+            sndFXAssignVolGroup2FXId(0x18, 0xFE);
+            sndFXAssignVolGroup2FXId(0x17, 0xFE);
             for (i = 0; i < 4; i++) {
                 gPressOnlyButtonMask[i] = s->savedPressOnlyMasks[i];
             }
@@ -1186,7 +1186,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             } else if (fl & 0x40) {
                 s->dimState = 2;
             }
-            bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+            sndFXStart(0x18, 0x5F, 0x40);
         }
     } else {
         s->inputLatch = 0;
@@ -1241,7 +1241,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             if (t < 0) {
                 s->current_entry = cnt - 1;
             }
-            bsearchFactor5TableByU16Key(0x17, 0x5F, 0x40);
+            sndFXStart(0x17, 0x5F, 0x40);
         }
     } else if ((u8)evalPauseMenuInputMode(s->player, 1) ||
                (cur->action == 0x31 && (u8)evalPauseMenuInputMode(s->player, 3))) {
@@ -1255,7 +1255,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
             if (t >= cnt) {
                 s->current_entry = 0;
             }
-            bsearchFactor5TableByU16Key(0x17, 0x5F, 0x40);
+            sndFXStart(0x17, 0x5F, 0x40);
         }
     } else {
         s->repeatTimer = 0.0f;
@@ -1276,7 +1276,7 @@ struct PauseLight {
 };
 
 extern struct PauseLight gPauseMedalLights;
-extern u16 D_main_bss_80139014;
+extern u16 gSubtitleFontId;
 extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
 extern u8 D_main_bss_80130B16; // gMissionState.hiddenObjectiveFlags
 // Defined in main/font_and_player_anim.c; no header declares it yet.
@@ -1349,15 +1349,15 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         elem->rgba.b = 0;
         elem->rgba.a = 0xFF;
         if (lineH == 0) {
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
             lineH = elem->xy[elem->count - 1].y;
         }
         if (onOffW == 0) {
             sprintf(buf, "%sA", getGameOrFrontText(0x2C));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             onOffW = elem->xy[elem->count - 1].x;
             sprintf(buf, "%sA", getGameOrFrontText(0x2D));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (onOffW < elem->xy[elem->count - 1].x) {
                 onOffW = elem->xy[elem->count - 1].x;
             }
@@ -1436,7 +1436,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
                 elem->rgba.g = 0xE1;
                 elem->rgba.b = 0x46;
             }
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             for (k = 0; k <= elem->count; k++) {
@@ -1467,23 +1467,23 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
                 tmp = 0;
             }
             sprintf(buf, "%s  A", getGameOrFrontText(menu->action));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (maxw < elem->xy[elem->count - 1].x + onOffW) {
                 maxw = elem->xy[elem->count - 1].x + onOffW;
             }
             sprintf(buf, "%s\n%sAAA", getGameOrFrontText(menu->action), getGameOrFrontText(tmp ? 0x2C : 0x2D));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
         } else if (fl & 0x400) {
             sprintf(buf, "%sAA\nA%sAA", getGameOrFrontText(0x36), getGameOrFrontText(0x37));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             y -= elem->xy[elem->count + 1].y;
         } else if (fl & 0x800) {
             sprintf(buf, "O\nAA");
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             *elem->texIds = s->barTexId;
             elem->ypos = y;
             if (menu->arg == 0) {
@@ -1518,7 +1518,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
             elem->count -= 2;
         } else {
             sprintf(buf, "%sA\nA", getGameOrFrontText(menu->action));
-            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->count -= 2;
             if (menu->action == 0x31) {
                 elem->xpos = -(getBootConfigField12() * 50) / 320;

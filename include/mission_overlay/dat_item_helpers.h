@@ -13,8 +13,8 @@ void setHomingCueTurnRate(f32);
 void playObjectiveVoiceLine1(u32);
 void playObjectiveVoiceLine2(u32, f32);
 void playStageMusicForNamedDatItem(u8*, s32);
-void playStageAmbientForNamedDatItem(u8*, s32);
+void switchStageMusicForDatItem(u8*, s32);
 void triggerSoundCueByType(s32);
-void resetSpeechPlaybackState(void);
+void fadeOutSpeechForDatItem(void);
 
 #endif

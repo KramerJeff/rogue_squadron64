@@ -1,27 +1,29 @@
 # Subtitles
 
-There are 16 subtitle "slots".
-Each slot is a 12 byte struct, and they are stored in the array `subtitleSlots`.
-The array operates similar to a queue, although `head` and `tail` index numbers rather than pointers.
+Speech clips wait in a 16-entry queue, `gSpeechClipQueue` (`src/main/speech_playback.c`). Each entry is a 12 byte
+struct. The array is a ring: `head` and `tail` are indices rather than pointers. `tickSpeechSubsystem` starts the
+head entry in one of 8 voice slots once its delay has run out; the entry gets a subtitle only when `flags & 1`
+(`setActiveVoiceLine`, `src/main/voice_subtitles.c`).
 
 ```cpp
-struct subtitle_context {
-    /* 0x00 */ f32 unk00;
-    /* 0x04 */ u16 voiceId;
-    /* 0x06 */ u16 flags;
-    /* 0x08 */ u8  unk08;
+struct SpeechQueueEntry {
+    /* 0x00 */ f32 delay;   // seconds to wait before this clip starts
+    /* 0x04 */ u16 clip;    // voice id, mapped to its text id by voiceIdtoTextIdMap
+    /* 0x06 */ u16 flags;   // 1 subtitle, 6 duck the music, 8 only into an empty queue, 0x10 cut the current clip,
+                            // 0x20 lock the queue, 0x40 accepted while locked, 0x80 may start while the queue is held
+    /* 0x08 */ u8  volume;
     // 3 bytes of padding here
 }; // size = 0x0C
 
-u32 D_80139B80[8];
-u8  D_80139BA0[8];
+s32 gSpeechVoiceHandles[8];   // 0x80139B80, voice handle per slot 1..8, -1 = free
+u8  gSpeechSlotVolumes[8];    // 0x80139BA0
 // RAM addresses 0x80139C70 - 0x80139C73
-u8  subtitleSlotHead;
-u8  subtitleSlotTail;
-u8  subtitleSlotsAvailable;
-u8  D_80139C73;
+u8  gSpeechClipQueueHead;
+u8  gSpeechClipQueueTail;
+u8  gSpeechClipQueueFree;     // 16 = empty
+u8  gCurrentSpeechSlot;       // 1..8, 0 = none
 // RAM address 0x80139BB0
-struct subtitle_context subtitleSlots[16];
+struct SpeechQueueEntry gSpeechClipQueue[16];
 
 // RAM address 0x80154670
 u32   numSpeechSamples;
@@ -33,9 +35,9 @@ void *speechFile;
 // RAM address 0x8009FFE0
 u16 voiceIdtoTextIdMap[0x2F4];
 // RAM address 0x800A5120
-u8 speechSampleOffsetsLoaded;
+u8 speechSampleOffsetsAllocated;
 // RAM address 0x800A5121
-u8 speechFileLoaded;
+u8 gSpeechActive;
 ```
 
 ## Speech File

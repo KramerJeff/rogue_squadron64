@@ -182,7 +182,7 @@ void func_mission_overlay_800FA250(void) {
     initAudioListenerFromCamera();
     initLevelMusicBank();
     preloadSceneSongsWrapper();
-    playSimpleAudioCmd(0x7A, 1000, 0xFE);
+    sndVolume(0x7A, 1000, 0xFE);
     gMissionElapsedTime = 0.0f;
     D_mission_overlay_8010C9E4 = 0.0f;
     for (i = 0; i < 8; i++) {
@@ -467,7 +467,7 @@ void flashMissionAlertObjectsAndPrint(void) {
 #include "mission_state.h"
 
 extern u8 D_mission_overlay_8010C9F1;
-extern u8 D_main_bss_80139C8F;
+extern u8 gSpeechMusicDucked;
 extern u8 D_main_bss_80130B14;
 extern u8 D_mission_overlay_8010CA18;
 void serviceRumblePakMotors(void);
@@ -490,10 +490,10 @@ s32 beginMissionEndTransition(void) {
     D_mission_overlay_8010C9F1 = ((gMissionFlags >> 8) ^ 1) & 1;
     gMissionFlags |= 0x100;
     serviceRumblePakMotors();
-    setAudioFaderRampLocked(0x32, 500, 0xFD);
-    setAudioFaderRampLocked(0, 500, 0xFE);
-    beginSpeechTimingWindow();
-    D_main_bss_80139C8F = 0;
+    sndPauseVolume(0x32, 500, 0xFD);
+    sndPauseVolume(0, 500, 0xFE);
+    holdSpeechQueue();
+    gSpeechMusicDucked = 0;
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
@@ -517,9 +517,9 @@ s32 endMissionEndTransition(void) {
         }
         D_main_bss_80137CF4 = 0;
         D_main_bss_80138925 = 0;
-        setAudioFaderRampLocked(0x7F, 500, 0xFD);
-        setAudioFaderRampLocked(0x7F, 500, 0xFE);
-        endSpeechTimingWindow();
+        sndPauseVolume(0x7F, 500, 0xFD);
+        sndPauseVolume(0x7F, 500, 0xFE);
+        releaseSpeechQueue();
         for (i = 0; i < 1; i++) {
             if (gPlayers[i].isPresent != 0 && D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
                 gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
@@ -759,7 +759,7 @@ void endMissionCleanup(void) {
     destroyNpcContextArrays();
     freeParticlePool();
     teardownAudioListenerNode();
-    waitForAnyAudioSlot();
+    silenceAndFreeSndData();
     freeAnimationPhasePool();
     freeAllHobFiles();
     freeNpcSlotArray();
@@ -775,7 +775,7 @@ extern u8 D_main_bss_80130B14;
 extern u8 D_mission_overlay_8010CA18;
 
 void requestSpeechResponseMode2(void) {
-    if (D_mission_overlay_8010C9F0 == 0 && isSpeechBusyOrQueued()) {
+    if (D_mission_overlay_8010C9F0 == 0 && isSpeechIdle()) {
         D_main_bss_80130B14 = 2;
         D_mission_overlay_8010C9E0 |= 1;
         D_mission_overlay_8010C9F0 += 1;
@@ -783,7 +783,7 @@ void requestSpeechResponseMode2(void) {
 }
 
 void requestSpeechResponseMode1(void) {
-    if (D_mission_overlay_8010C9F0 == 0 && isSpeechBusyOrQueued()) {
+    if (D_mission_overlay_8010C9F0 == 0 && isSpeechIdle()) {
         D_main_bss_80130B14 = 1;
         D_mission_overlay_8010C9E0 |= 1;
         D_mission_overlay_8010C9F0 += 1;
@@ -842,7 +842,7 @@ s32 clearMissionObjectiveFlagsAndEnterPhaseSix(void) {
     }
     if (D_mission_overlay_8010CA20 != 6) {
         D_mission_overlay_8010CA20 = 6;
-        playSimpleAudioCmd(0U, 0x3E8U, 0xFFU);
+        sndVolume(0U, 0x3E8U, 0xFFU);
         D_mission_overlay_8010C9EC = 1.1f;
     }
     return 1;

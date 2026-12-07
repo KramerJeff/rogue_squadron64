@@ -1,3 +1,8 @@
+// Speech playback: a 16-entry queue of pending speech clips (gSpeechClipQueue, SpeechQueueEntry) drained by
+// tickSpeechSubsystem into 8 streamed voice slots (gSpeechVoiceHandles, numbered 1..8, 0 = none). Each started clip
+// can show its subtitle through setActiveVoiceLine; music is ducked while speech plays. Entry points:
+// initSpeechSubsystem, playSpeechClip / queueSpeechClipWithPriority (queue a clip), tickSpeechSubsystem (per frame),
+// enqueueSpeechClip (play a clip now, used by menus), the volume setters and finalizeCurrentSpeechBuffer.
 #include "common.h"
 
 #include "main/speech_playback.h"
@@ -106,25 +111,25 @@ u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0000, 0x0220, 0x0221,
 };
 
-char *D_main_800A05C8[] = {
+char *speechAssetNames[] = {
     "speech",
 };
 
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 u32 data_pad_67690 = 0x10400019;
 
-extern s32 D_main_80139B80[];
-extern u8 subtitleSlotHead;
-extern u8 subtitleSlotTail;
-extern u8 subtitleSlotsAvailable;
-extern u8 D_main_80139C73;
-extern f32 D_main_bss_80139C78;
-extern f32 D_main_bss_80139C7C;
-extern u8 D_main_bss_80139C8C;
-extern u8 D_main_bss_80139C8E;
+extern s32 gSpeechVoiceHandles[];
+extern u8 gSpeechClipQueueHead;
+extern u8 gSpeechClipQueueTail;
+extern u8 gSpeechClipQueueFree;
+extern u8 gCurrentSpeechSlot;
+extern f32 gSpeechQueueTimer;
+extern f32 gSpeechFadeOutLevel;
+extern u8 gSpeechQueueLocked;
+extern u8 gSpeechDisabled;
 
 static inline void stopSpeechHandleInline(u8 idx) {
-    s32 *base = D_main_80139B80;
+    s32 *base = gSpeechVoiceHandles;
     s32 *handle = &base[idx];
 
     if (*handle != -1) {
@@ -142,29 +147,29 @@ static inline void stopSpeechSlotInline(u8 slot) {
 }
 
 static inline void resetSpeechStateInline(void) {
-    subtitleSlotTail = 0;
-    subtitleSlotHead = 0;
-    subtitleSlotsAvailable = 16;
-    D_main_80139C73 = 0;
-    D_main_bss_80139C78 = 0.0f;
-    D_main_bss_80139C7C = 0.0f;
+    gSpeechClipQueueTail = 0;
+    gSpeechClipQueueHead = 0;
+    gSpeechClipQueueFree = 16;
+    gCurrentSpeechSlot = 0;
+    gSpeechQueueTimer = 0.0f;
+    gSpeechFadeOutLevel = 0.0f;
 }
 
-extern f32 D_main_bss_80139C80;
-extern f32 D_main_bss_80139C84;
-extern f32 D_main_bss_80139C88;
-extern void *D_main_bss_80139B74;
-extern void *D_main_bss_80139B70;
-extern s16 D_main_bss_80139BA8;
-extern u8 D_main_bss_80139C8D;
-extern u8 D_main_bss_80139C8F;
+extern f32 gSpeechBaseVolume;
+extern f32 gSpeechEffectiveVolume;
+extern f32 gSpeechVolumeScale;
+extern void *gSpeechAssetBuffer;
+extern void *gSpeechAssetDma;
+extern s16 gSpeechRingIndex;
+extern u8 gSpeechQueueHeld;
+extern u8 gSpeechMusicDucked;
 void *load_asset(char *);
 
 static inline void clearSpeechHandlesInline(void) {
     s32 i;
 
     for (i = 0; i < 8; i++) {
-        D_main_80139B80[i] = -1;
+        gSpeechVoiceHandles[i] = -1;
     }
 }
 
@@ -172,62 +177,62 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
     void *asset;
     u8 ret;
 
-    initMusyXVoiceTable();
+    initSpeechStreams();
     resetSpeechStateInline();
-    D_main_bss_80139C80 = D_main_bss_80139C84 = volume / 127.0f;
-    D_main_bss_80139C88 = 1.0f;
+    gSpeechBaseVolume = gSpeechEffectiveVolume = volume / 127.0f;
+    gSpeechVolumeScale = 1.0f;
     if (mode == 0) {
-        asset = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, D_main_800A05C8[0], 1);
-        D_main_bss_80139B70 = asset;
-        D_main_bss_80139B74 = NULL;
+        asset = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, speechAssetNames[0], 1);
+        gSpeechAssetDma = asset;
+        gSpeechAssetBuffer = NULL;
         ret = loadSpeechFile((s32)asset, gMainLoopWorkerId);
     } else {
-        asset = load_asset(D_main_800A05C8[mode]);
-        D_main_bss_80139B74 = asset;
+        asset = load_asset(speechAssetNames[mode]);
+        gSpeechAssetBuffer = asset;
         ret = loadSpeechFile((s32)asset, gMainLoopWorkerId);
     }
     clearSpeechHandlesInline();
-    D_main_bss_80139BA8 = 0;
-    D_main_bss_80139C8F = 0;
-    D_main_bss_80139C8C = 0;
-    D_main_bss_80139C8D = 0;
-    D_main_bss_80139C8E = 0;
+    gSpeechRingIndex = 0;
+    gSpeechMusicDucked = 0;
+    gSpeechQueueLocked = 0;
+    gSpeechQueueHeld = 0;
+    gSpeechDisabled = 0;
     return ret;
 }
 
-extern u8 D_main_80139BA0[];
+extern u8 gSpeechSlotVolumes[];
 
 u8 enqueueSpeechClip(u32 clip, u8 vol) {
     s32 handle;
 
     if (clip < 0x2F4) {
-        D_main_bss_80139BA8 = (D_main_bss_80139BA8 + 1) % 8;
+        gSpeechRingIndex = (gSpeechRingIndex + 1) % 8;
         /* the target reads the ring index's low byte (big-endian, +1) with lbu where it passes or returns a u8 */
-        stopSpeechHandleInline(((u8 *)&D_main_bss_80139BA8)[1]);
+        stopSpeechHandleInline(((u8 *)&gSpeechRingIndex)[1]);
         handle = allocAndConfigureNewVoice((s16)voiceIdtoTextIdMap[clip], 0, 0xFF,
-                                           (u8)(D_main_bss_80139C84 * vol), 0x40, 0, 0);
+                                           (u8)(gSpeechEffectiveVolume * vol), 0x40, 0, 0);
         if (handle != -1) {
-            s32 *base = D_main_80139B80;
-            s16 idx = D_main_bss_80139BA8;
+            s32 *base = gSpeechVoiceHandles;
+            s16 idx = gSpeechRingIndex;
 
             base[idx] = handle;
-            D_main_80139BA0[idx] = vol;
-            return ((u8 *)&D_main_bss_80139BA8)[1] + 1;
+            gSpeechSlotVolumes[idx] = vol;
+            return ((u8 *)&gSpeechRingIndex)[1] + 1;
         }
     }
     return 0;
 }
 
-extern u8 D_main_80139BA0[];
-extern f32 D_main_bss_80139C80;
-extern f32 D_main_bss_80139C84;
-extern f32 D_main_bss_80139C88;
+extern u8 gSpeechSlotVolumes[];
+extern f32 gSpeechBaseVolume;
+extern f32 gSpeechEffectiveVolume;
+extern f32 gSpeechVolumeScale;
 
-static inline u8 isSpeechSlotActiveInline2(u8 arg0) {
+static inline u8 isSpeechSlotActiveInline2(u8 slot) {
     s32 handle;
 
-    if (arg0 != 0) {
-        handle = D_main_80139B80[arg0 - 1];
+    if (slot != 0) {
+        handle = gSpeechVoiceHandles[slot - 1];
         if (handle == -1) {
             return 0;
         }
@@ -237,7 +242,7 @@ static inline u8 isSpeechSlotActiveInline2(u8 arg0) {
 }
 
 static inline void setSpeechSlotMixInline(u8 slot, u8 vol) {
-    s32 *base = D_main_80139B80;
+    s32 *base = gSpeechVoiceHandles;
     s32 idx = slot - 1;
     s32 *handle = &base[idx];
 
@@ -249,207 +254,207 @@ static inline void setSpeechSlotMixInline(u8 slot, u8 vol) {
 void applySpeechVolumeScalar(f32 scalar) {
     u8 i;
 
-    D_main_bss_80139C88 = scalar;
-    D_main_bss_80139C84 = D_main_bss_80139C80 * scalar;
+    gSpeechVolumeScale = scalar;
+    gSpeechEffectiveVolume = gSpeechBaseVolume * scalar;
     for (i = 1; i < 9; i++) {
         if (isSpeechSlotActiveInline2(i) == 1) {
-            setSpeechSlotMixInline(i, D_main_80139BA0[i - 1] * D_main_bss_80139C84);
+            setSpeechSlotMixInline(i, gSpeechSlotVolumes[i - 1] * gSpeechEffectiveVolume);
         }
     }
 }
 
-typedef struct SubtitleSlot {
-    /* 0x0 */ f32 time;
+typedef struct SpeechQueueEntry {
+    /* 0x0 */ f32 delay; /* seconds to wait before this clip starts */
     /* 0x4 */ u16 clip;
     /* 0x6 */ u16 flags;
-    /* 0x8 */ u8 arg1;
+    /* 0x8 */ u8 volume;
     /* 0x9 */ u8 pad9[3];
-} SubtitleSlot; // size 0xC
+} SpeechQueueEntry; // size 0xC
 
-extern SubtitleSlot subtitleSlots[16];
+extern SpeechQueueEntry gSpeechClipQueue[16];
 
-void playSpeechClip(s32 clip, u8 arg1, f32 time, u16 flags) {
-    SubtitleSlot *slot;
-    SubtitleSlot *base;
+void playSpeechClip(s32 clip, u8 volume, f32 delay, u16 flags) {
+    SpeechQueueEntry *entry;
+    SpeechQueueEntry *base;
 
-    if (clip < 0x2F4 && D_main_bss_80139C8E == 0 && (D_main_bss_80139C8C == 0 || (flags & 0x40)) &&
-        (subtitleSlotsAvailable == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8) && clip != 0x28C) {
+    if (clip < 0x2F4 && gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8) && clip != 0x28C) {
         if (flags & 0x10) {
-            stopSpeechSlotInline(D_main_80139C73);
+            stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
         }
-        if (subtitleSlotsAvailable != 0) {
-            if (subtitleSlotsAvailable == 16) {
-                if (time < 0.5f && D_main_bss_80139C8F == 0 && (flags & 6)) {
-                    time = 0.5f;
+        if (gSpeechClipQueueFree != 0) {
+            if (gSpeechClipQueueFree == 16) {
+                if (delay < 0.5f && gSpeechMusicDucked == 0 && (flags & 6)) {
+                    delay = 0.5f;
                 }
-                D_main_bss_80139C78 = time;
+                gSpeechQueueTimer = delay;
             }
-            base = subtitleSlots;
-            slot = &base[subtitleSlotTail];
-            slot->arg1 = arg1;
-            slot->clip = clip;
-            slot->flags = flags;
-            base[subtitleSlotTail].time = time;
-            subtitleSlotTail = (subtitleSlotTail + 1) % 16;
-            subtitleSlotsAvailable--;
+            base = gSpeechClipQueue;
+            entry = &base[gSpeechClipQueueTail];
+            entry->volume = volume;
+            entry->clip = clip;
+            entry->flags = flags;
+            base[gSpeechClipQueueTail].delay = delay;
+            gSpeechClipQueueTail = (gSpeechClipQueueTail + 1) % 16;
+            gSpeechClipQueueFree--;
         }
         if (flags & 0x20) {
-            D_main_bss_80139C8C = 1;
+            gSpeechQueueLocked = 1;
         }
     }
 }
 
-void queueSpeechClipWithPriority(u32 clip, u8 arg1, f32 time, u16 flags) {
+void queueSpeechClipWithPriority(u32 clip, u8 volume, f32 delay, u16 flags) {
     s32 head;
 
-    if (D_main_bss_80139C8E == 0 && (D_main_bss_80139C8C == 0 || (flags & 0x40)) &&
-        (subtitleSlotsAvailable == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8)) {
+    if (gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(D_main_bss_80130B50 & 8)) {
         if (flags & 0x10) {
-            stopSpeechSlotInline(D_main_80139C73);
+            stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
         }
-        if (subtitleSlotsAvailable != 0) {
-            head = (subtitleSlotHead + 15) % 16;
-            if (time < 0.5f && D_main_bss_80139C8F == 0 && (flags & 6)) {
-                time = 0.5f;
+        if (gSpeechClipQueueFree != 0) {
+            head = (gSpeechClipQueueHead + 15) % 16;
+            if (delay < 0.5f && gSpeechMusicDucked == 0 && (flags & 6)) {
+                delay = 0.5f;
             }
-            D_main_bss_80139C78 = time;
-            subtitleSlots[head].clip = clip;
-            subtitleSlots[head].flags = flags;
-            subtitleSlots[head].arg1 = arg1;
-            subtitleSlots[head].time = time;
-            subtitleSlotHead = head;
-            subtitleSlotsAvailable--;
+            gSpeechQueueTimer = delay;
+            gSpeechClipQueue[head].clip = clip;
+            gSpeechClipQueue[head].flags = flags;
+            gSpeechClipQueue[head].volume = volume;
+            gSpeechClipQueue[head].delay = delay;
+            gSpeechClipQueueHead = head;
+            gSpeechClipQueueFree--;
         }
         if (flags & 0x20) {
-            D_main_bss_80139C8C = 1;
+            gSpeechQueueLocked = 1;
         }
     }
 }
 
-extern u16 D_main_bss_80139C74;
+extern u16 gCurrentSpeechClip;
 void setActiveVoiceLine(u16, u32);
 void clearActiveVoiceLine(void);
 
 void tickSpeechSubsystem(f32 dt) {
-    SubtitleSlot *slot;
+    SpeechQueueEntry *entry;
 
-    if (subtitleSlotTail != subtitleSlotHead || subtitleSlotsAvailable != 16) {
-        if (!isSpeechSlotActiveInline2(D_main_80139C73)) {
-            if (D_main_bss_80139C8D == 0 ||
-                (D_main_bss_80139C7C <= 0.0f && (subtitleSlots[subtitleSlotHead].flags & 0x80))) {
-                if (D_main_bss_80139C78 <= 0.0f) {
+    if (gSpeechClipQueueTail != gSpeechClipQueueHead || gSpeechClipQueueFree != 16) {
+        if (!isSpeechSlotActiveInline2(gCurrentSpeechSlot)) {
+            if (gSpeechQueueHeld == 0 ||
+                (gSpeechFadeOutLevel <= 0.0f && (gSpeechClipQueue[gSpeechClipQueueHead].flags & 0x80))) {
+                if (gSpeechQueueTimer <= 0.0f) {
                     // original game bug, kept to match: if enqueueSpeechClip fails (the one stream slot is still
-                    // stopping after a stop in the same tick), the clip is dropped, not retried, and D_main_80139C73
-                    // is 0, so the subtitle below is timed against D_main_80139B80[-1]
-                    D_main_80139C73 = enqueueSpeechClip(subtitleSlots[subtitleSlotHead].clip,
-                                                        subtitleSlots[subtitleSlotHead].arg1);
-                    slot = &subtitleSlots[subtitleSlotHead];
-                    D_main_bss_80139C74 = slot->clip;
-                    if ((slot->flags & 1) && !(D_main_bss_80130B50 & 0x10)) {
-                        setActiveVoiceLine(voiceIdtoTextIdMap[slot->clip], D_main_80139B80[D_main_80139C73 - 1]);
+                    // stopping after a stop in the same tick), the clip is dropped, not retried, and gCurrentSpeechSlot
+                    // is 0, so the subtitle below is timed against gSpeechVoiceHandles[-1]
+                    gCurrentSpeechSlot = enqueueSpeechClip(gSpeechClipQueue[gSpeechClipQueueHead].clip,
+                                                        gSpeechClipQueue[gSpeechClipQueueHead].volume);
+                    entry = &gSpeechClipQueue[gSpeechClipQueueHead];
+                    gCurrentSpeechClip = entry->clip;
+                    if ((entry->flags & 1) && !(D_main_bss_80130B50 & 0x10)) {
+                        setActiveVoiceLine(voiceIdtoTextIdMap[entry->clip], gSpeechVoiceHandles[gCurrentSpeechSlot - 1]);
                     }
-                    subtitleSlotHead = (subtitleSlotHead + 1) % 16;
-                    subtitleSlotsAvailable++;
-                    if (subtitleSlotTail != subtitleSlotHead) {
-                        D_main_bss_80139C78 = subtitleSlots[subtitleSlotHead].time;
+                    gSpeechClipQueueHead = (gSpeechClipQueueHead + 1) % 16;
+                    gSpeechClipQueueFree++;
+                    if (gSpeechClipQueueTail != gSpeechClipQueueHead) {
+                        gSpeechQueueTimer = gSpeechClipQueue[gSpeechClipQueueHead].delay;
                     } else {
-                        D_main_bss_80139C78 = 0.0f;
+                        gSpeechQueueTimer = 0.0f;
                     }
-                } else if (D_main_bss_80139C8F == 0 && (subtitleSlots[subtitleSlotHead].flags & 6)) {
-                    D_main_bss_80139C78 -= dt;
-                    if (D_main_bss_80139C78 < 0.5f) {
-                        setAudioFaderRampLocked(0x46, 0x258, 0xFD);
-                        setAudioFaderRampLocked(0x5A, 0x258, 0xFE);
-                        D_main_bss_80139C8F = 1;
+                } else if (gSpeechMusicDucked == 0 && (gSpeechClipQueue[gSpeechClipQueueHead].flags & 6)) {
+                    gSpeechQueueTimer -= dt;
+                    if (gSpeechQueueTimer < 0.5f) {
+                        sndPauseVolume(0x46, 0x258, 0xFD);
+                        sndPauseVolume(0x5A, 0x258, 0xFE);
+                        gSpeechMusicDucked = 1;
                     }
                 } else {
-                    D_main_bss_80139C78 -= dt;
-                    if (D_main_bss_80139C78 < 0.0f) {
-                        D_main_bss_80139C78 = 0.0f;
+                    gSpeechQueueTimer -= dt;
+                    if (gSpeechQueueTimer < 0.0f) {
+                        gSpeechQueueTimer = 0.0f;
                     }
                 }
             }
         }
-    } else if (D_main_bss_80139C8F != 0 && !isSpeechSlotActiveInline2(D_main_80139C73)) {
-        D_main_bss_80139C78 += dt;
-        if (D_main_bss_80139C78 >= 0.25f) {
-            setAudioFaderRampLocked(0x7F, 0x12C, 0xFF);
-            D_main_bss_80139C8F = 0;
+    } else if (gSpeechMusicDucked != 0 && !isSpeechSlotActiveInline2(gCurrentSpeechSlot)) {
+        gSpeechQueueTimer += dt;
+        if (gSpeechQueueTimer >= 0.25f) {
+            sndPauseVolume(0x7F, 0x12C, 0xFF);
+            gSpeechMusicDucked = 0;
         }
     }
-    if (D_main_bss_80139C7C > 0.0f) {
-        D_main_bss_80139C7C -= dt + dt;
-        if (D_main_bss_80139C7C < 0.0f) {
-            D_main_bss_80139C7C = 0.0f;
-            stopSpeechSlotInline(D_main_80139C73);
+    if (gSpeechFadeOutLevel > 0.0f) {
+        gSpeechFadeOutLevel -= dt + dt;
+        if (gSpeechFadeOutLevel < 0.0f) {
+            gSpeechFadeOutLevel = 0.0f;
+            stopSpeechSlotInline(gCurrentSpeechSlot);
             clearActiveVoiceLine();
         }
-        if (isSpeechSlotActiveInline2(D_main_80139C73)) {
-            setSpeechSlotMixInline(D_main_80139C73,
-                                   D_main_80139BA0[D_main_80139C73 - 1] * D_main_bss_80139C84 * D_main_bss_80139C7C);
+        if (isSpeechSlotActiveInline2(gCurrentSpeechSlot)) {
+            setSpeechSlotMixInline(gCurrentSpeechSlot,
+                                   gSpeechSlotVolumes[gCurrentSpeechSlot - 1] * gSpeechEffectiveVolume * gSpeechFadeOutLevel);
         }
     }
 }
 
 void resetSpeechSubsystem(void) {
-    stopSpeechSlotInline(D_main_80139C73);
+    stopSpeechSlotInline(gCurrentSpeechSlot);
     resetSpeechStateInline();
-    D_main_bss_80139C8E = 1;
+    gSpeechDisabled = 1;
 }
 
-extern void *D_main_bss_80139B74;
-extern void *D_main_bss_80139B70;
+extern void *gSpeechAssetBuffer;
+extern void *gSpeechAssetDma;
 
 s32 finalizeCurrentSpeechBuffer(void) {
-    shutdownMusyXVoices();
-    if (D_main_bss_80139B74 != NULL) {
-        rs_free(D_main_bss_80139B74);
+    shutdownSpeechStreams();
+    if (gSpeechAssetBuffer != NULL) {
+        rs_free(gSpeechAssetBuffer);
     } else {
-        teardownAssetDma(gMainLoopWorkerId, D_main_bss_80139B70);
+        teardownAssetDma(gMainLoopWorkerId, gSpeechAssetDma);
     }
     return 1;
 }
 
-void initSpeechPlaybackState(void) {
-    u8 saved = D_main_80139C73;
+void fadeOutSpeechAndLockQueue(void) {
+    u8 saved = gCurrentSpeechSlot;
 
     resetSpeechStateInline();
-    D_main_bss_80139C8C = 1;
-    D_main_80139C73 = saved;
-    D_main_bss_80139C7C = 1.0f;
+    gSpeechQueueLocked = 1;
+    gCurrentSpeechSlot = saved;
+    gSpeechFadeOutLevel = 1.0f;
 }
 
-extern u8 D_main_bss_80139C8C;
-extern u8 D_main_bss_80139C8E;
+extern u8 gSpeechQueueLocked;
+extern u8 gSpeechDisabled;
 
 void clearSpeechActiveFlags(void) {
-    D_main_bss_80139C8C = 0;
-    D_main_bss_80139C8E = 0;
+    gSpeechQueueLocked = 0;
+    gSpeechDisabled = 0;
 }
 
-extern u8 D_main_bss_80139C8D;
-extern f32 D_main_bss_80139C7C;
+extern u8 gSpeechQueueHeld;
+extern f32 gSpeechFadeOutLevel;
 
-void beginSpeechTimingWindow(void) {
-    D_main_bss_80139C8D = 1;
-    D_main_bss_80139C7C = 1.0f;
+void holdSpeechQueue(void) {
+    gSpeechQueueHeld = 1;
+    gSpeechFadeOutLevel = 1.0f;
 }
 
-void endSpeechTimingWindow(void) {
-    D_main_bss_80139C8D = 0;
+void releaseSpeechQueue(void) {
+    gSpeechQueueHeld = 0;
 }
 
-extern u8 D_main_80139C73;
-extern u16 D_main_bss_80139C74;
-extern s32 D_main_80139B80[];
+extern u8 gCurrentSpeechSlot;
+extern u16 gCurrentSpeechClip;
+extern s32 gSpeechVoiceHandles[];
 
-static inline u8 isSpeechSlotActiveInline(u8 arg0) {
+static inline u8 isSpeechSlotActiveInline(u8 slot) {
     s32 handle;
 
-    if (arg0 != 0) {
-        handle = D_main_80139B80[arg0 - 1];
+    if (slot != 0) {
+        handle = gSpeechVoiceHandles[slot - 1];
         if (handle == -1) {
             return 0;
         }
@@ -458,51 +463,51 @@ static inline u8 isSpeechSlotActiveInline(u8 arg0) {
     return 0;
 }
 
-s32 getSpeechPlaybackElapsedTime(f32 *arg0) {
+s32 getSpeechPlaybackElapsedTime(f32 *out) {
     f32 total; /* original game bug, kept to match: unset if the voice slot is freed between the two calls below */
 
-    if (!isSpeechSlotActiveInline(D_main_80139C73)) {
+    if (!isSpeechSlotActiveInline(gCurrentSpeechSlot)) {
         return -1;
     }
-    if (arg0 != NULL) {
+    if (out != NULL) {
         /*
          * getVoicePlaybackProgressByKey writes total only if the handle's slot is still found. The check above
          * makes that true unless serviceVoicePoolFrame (an SI callback, another thread) frees the slot between
          * the two unlocked calls; total is then an unset stack value. The original never initialises it either
          * (initialising it adds a store); it stays unset here too.
          */
-        f32 progress = getVoicePlaybackProgressByKey(D_main_80139B80[D_main_80139C73 - 1], &total);
+        f32 progress = getVoicePlaybackProgressByKey(gSpeechVoiceHandles[gCurrentSpeechSlot - 1], &total);
 
-        *arg0 = total - progress;
+        *out = total - progress;
     }
-    return D_main_bss_80139C74;
+    return gCurrentSpeechClip;
 }
 
-extern u8 subtitleSlotTail;
-extern u8 subtitleSlotHead;
+extern u8 gSpeechClipQueueTail;
+extern u8 gSpeechClipQueueHead;
 
-s32 isSpeechBusyOrQueued(void) {
-    if (subtitleSlotTail == subtitleSlotHead && !isSpeechSlotActiveInline(D_main_80139C73)) {
+s32 isSpeechIdle(void) {
+    if (gSpeechClipQueueTail == gSpeechClipQueueHead && !isSpeechSlotActiveInline(gCurrentSpeechSlot)) {
         return 1;
     }
     return 0;
 }
 
-extern f32 D_main_bss_80139C80;
-extern f32 D_main_bss_80139C88;
+extern f32 gSpeechBaseVolume;
+extern f32 gSpeechVolumeScale;
 
-void setSpeechVolume(u8 arg0) {
-    D_main_bss_80139C80 = arg0 / 127.0f;
-    applySpeechVolumeScalar(D_main_bss_80139C88);
+void setSpeechVolume(u8 volume) {
+    gSpeechBaseVolume = volume / 127.0f;
+    applySpeechVolumeScalar(gSpeechVolumeScale);
 }
 
-extern s32 D_main_80139B80[];
+extern s32 gSpeechVoiceHandles[];
 
-u8 isSpeechSlotActive(u8 arg0) {
+u8 isSpeechSlotActive(u8 slot) {
     s32 handle;
 
-    if (arg0 != 0) {
-        handle = D_main_80139B80[arg0 - 1];
+    if (slot != 0) {
+        handle = gSpeechVoiceHandles[slot - 1];
         if (handle == -1) {
             return 0;
         }
@@ -515,14 +520,14 @@ void stopSpeechSlotIfActive(u8 slot) {
     stopSpeechSlotInline(slot);
 }
 
-extern s16 D_main_bss_80139BA8;
+extern s16 gSpeechRingIndex;
 
 void stopAllSpeechSlots(void) {
     s32 *handle;
     u8 i;
 
     for (i = 0; i < 8; i++) {
-        handle = &D_main_80139B80[i];
+        handle = &gSpeechVoiceHandles[i];
         if (*handle != -1) {
             if (isVoiceHandleActive(*handle)) {
                 stopVoiceByHandle(*handle);
@@ -530,25 +535,25 @@ void stopAllSpeechSlots(void) {
             *handle = -1;
         }
     }
-    D_main_bss_80139BA8 = 0;
+    gSpeechRingIndex = 0;
 }
 
-extern u8 D_main_bss_80139BA9;
+extern u8 gSpeechRingIndexLowByte;
 
-void advanceSpeechRingAndStopHead(void) {
-    stopSpeechHandleInline(D_main_bss_80139BA9);
-    if (--D_main_bss_80139BA8 < 0) {
-        D_main_bss_80139BA8 += 8;
+void stopNewestSpeechSlot(void) {
+    stopSpeechHandleInline(gSpeechRingIndexLowByte);
+    if (--gSpeechRingIndex < 0) {
+        gSpeechRingIndex += 8;
     }
 }
 
 extern s32 D_8010CA20;
-extern u8 subtitleSlotsAvailable;
+extern u8 gSpeechClipQueueFree;
 
-void playSpeechClipGated(u32 arg0, u8 arg1, f32 arg2, u8 arg3) {
+void playSpeechClipGated(u32 clip, u8 volume, f32 delay, u8 onlyWhenQueueEmpty) {
     if (D_8010CA20 == 0) {
-        if (arg3 == 0 || subtitleSlotsAvailable == 16) {
-            playSpeechClip(arg0, arg1, arg2, (arg3 != 0) << 3);
+        if (onlyWhenQueueEmpty == 0 || gSpeechClipQueueFree == 16) {
+            playSpeechClip(clip, volume, delay, (onlyWhenQueueEmpty != 0) << 3);
         }
     }
 }

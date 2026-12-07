@@ -1415,3 +1415,11 @@ fields. The commit message of each wave lists its global renames.
   is static structures, `player_hud_tracking.c` is controller input and demo playback, and the rumble patterns.
   Lessons: per-craft workers each invent a scheme, so unify them at review; symbols that alias fields of
   `gMissionState`/`gGameSettings` are named `g<Struct><Field>` (applied in wave 6).
+- **Wave 5, audio** (14 files, 5 workers). 516 globals and functions from phase 1, 27 wrong function names from
+  phase 2, and the fields and tags of the song sequencer (`include/sng.h`: `SeqInstance`, `SeqTrack`, `SeqPattern`,
+  `SeqNote` and the SNG file records), the boot audio config (`game_config_0x1C`), the MusyX 3D-audio types
+  (`SndEmitter`, `SndListener`, `SndFVector`), the speech streams and `VoiceLineSequence`. The audio files are
+  Factor 5's MusyX, so most names are the SDK's (`synthHandle`, `macHandleActive`, `hwDisableIrq`, `HandleNotes`,
+  the SYNTH_VOICE fields). Finds: `voice_decode.c` is a GSM 06.10 decoder, `sndInit`'s argument is the voice count
+  (the symbol comments still called it a display mode), `isSpeechBusyOrQueued` returned 1 when idle (now
+  `isSpeechIdle`), and `applyQueuedLevelSong` assigns inside an `if` (possibly an original bug).

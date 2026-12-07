@@ -95,8 +95,8 @@ struct NpcTexEffectOwner {
 };
 
 extern char gTurretMuzzleAttachPoint[];
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
 struct TexEffTmpl_7CEA0 {
     u8 pad00[0x60];
@@ -218,7 +218,7 @@ s32 fireWdTurretTwinShot(struct NpcTexEffectOwner *self) {
                                  gTurretTypeParams[ctx->type].shotSpeed, t0);
         triggerCueWithSlotEffect(ctx->actor, 2, buf1, gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t1);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -241,7 +241,7 @@ s32 fireWdTurretTwinShotType2(struct NpcTexEffectOwner *self) {
                                  gTurretTypeParams[ctx->type].shotSpeed, t0);
         triggerCueWithSlotEffect(ctx->actor, 2, buf1, gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t1);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -261,7 +261,7 @@ s32 fireWdTurretTripleMuzzleShot(struct NpcTexEffectOwner *self, s32 muzzle) {
     if (checkGunLineOfFireAhead(ctx->actor, buf, 0.5f, 0, &t) == 1) {
         triggerCueWithSlotEffect(ctx->actor, 2, buf, gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -281,7 +281,7 @@ s32 fireWdTurretAlternatingShot(struct NpcTexEffectOwner *self, s32 muzzle) {
     if (checkGunLineOfFireAhead(ctx->actor, buf, 0.5f, 0, &t) == 1) {
         triggerCueWithSlotEffect(ctx->actor, 2, buf, gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -376,7 +376,7 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
         ev.unk18 = ctx->tmpl->unkB8;
         slotDispatcherIter(slot, 0xA, &ev);
     }
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+    sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
     if (--ctx->shotsLeft == 0) {
         done = 1;
     }
@@ -1155,7 +1155,7 @@ struct WalkerEvent_7CEA0 {
 
 
 static inline void walkerStepSound(struct WalkerCtx_7CEA0 *wd, s32 sfx) {
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)wd, (struct Unk3DVecCopy *)wd->vel, 25.0f, 0.8f, 0, sfx, 0x7F, 0x64);
+    sndAddEmitter(0, (struct SndFVector *)wd, (struct SndFVector *)wd->vel, 25.0f, 0.8f, 0, sfx, 0x7F, 0x64);
 }
 
 void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
@@ -1646,7 +1646,7 @@ static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct D_80130BB8_ty
         ctx->state = 2;
         if (ctx->audio2Active == 1) {
             ctx->audio2Active = 0;
-            factor5RemoveListNode((void *)ctx->audio2);
+            sndRemoveEmitter((void *)ctx->audio2);
         }
         {
             struct WdTemplate_7CEA0 *t = ctx->tmpl;
@@ -1729,10 +1729,10 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
         }
         ctx->audio1Active = 1;
-        play3DSoundEventVariant((void *)ctx->audio1, (void *)ctx, (void *)ctx->frame.m[3], 34.0f, 0.8f, 7, 0x38, 1,
+        sndAddEmitterEx((void *)ctx->audio1, (void *)ctx, (void *)ctx->frame.m[3], 34.0f, 0.8f, 7, 0x38, 1,
                                 0x7F, 0x50);
         ctx->audio2Active = 1;
-        play3DSoundEventVariant((void *)ctx->audio2, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.6f, 7, 0x14, 1,
+        sndAddEmitterEx((void *)ctx->audio2, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.6f, 7, 0x14, 1,
                                 0x78, 0x28);
         createMeshGlows(&ctx->dat, (void *)ctx->mesh);
         return 1;
@@ -1754,10 +1754,10 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             destroyNpcSlotByIndex(ctx->shieldGen);
         }
         if (ctx->audio1Active == 1) {
-            factor5RemoveListNode((void *)ctx->audio1);
+            sndRemoveEmitter((void *)ctx->audio1);
         }
         if (ctx->audio2Active == 1) {
-            factor5RemoveListNode((void *)ctx->audio2);
+            sndRemoveEmitter((void *)ctx->audio2);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0,
                                           &ctx->tmpl->objective);
@@ -1796,7 +1796,7 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             break;
         case 4:
             spawnExplosionSprite(ctx, ctx->radius * 3.0f);
-            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
             destroyNpcSlotByIndex(self->slot);
             return 1;
         }
@@ -1823,11 +1823,11 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             if (ctx->audio1Active != 0) {
                 transformMeshPartIntoWorld(ctx->mesh, v);
-                updateActive3DAudioSource((void *)ctx->audio1, (void *)v, (void *)ctx->frame.m[3], 0x7F);
+                sndUpdateEmitter((void *)ctx->audio1, (void *)v, (void *)ctx->frame.m[3], 0x7F);
             }
             if (ctx->audio2Active != 0) {
                 computeAttachPointTransform(ctx->mesh, (u8 *)"vacu0", 0, node[0], NULL, 0);
-                updateActive3DAudioSource((void *)ctx->audio2, (void *)node[0], (void *)ctx->frame.m[3], 0x78);
+                sndUpdateEmitter((void *)ctx->audio2, (void *)node[0], (void *)ctx->frame.m[3], 0x78);
             }
             for (j = 0; j < 4; j++) {
                 if (ctx->unk11C[j] != 0xFFFF) {
@@ -1843,13 +1843,13 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             if (hit->src != NULL) {
                 if (ctx->shieldUp == 0) {
                     extrapolateNpcPositionForCurrentMode((void *)hit);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x2A, 0x7F, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x2A, 0x7F, 0x50);
                 } else {
                     f32 at[3];
 
                     vec3ExtrapolateFirstOrder(hit->src->pos, 0, at, 0.2f);
                     spawnRandomScaleColoredEffectFromCaller(at, 0.2f, 0.8f, NULL);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
                 }
                 if (ctx->state < 3) {
                     char *name = hit->src->part;
@@ -1927,7 +1927,7 @@ s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     pos = done->pos;
                     spawnExplosionSprite(&pos, 15.0f);
                     spawnTerrainPointLight(&pos.x);
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
                     /* 3.6000001f: the rodata word is 0x40666667, one ulp above 3.6f (probably a folded product in the original). */
                     spawnOrientedNpc(2, (void *)&pos, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
                     spawnOrientedNpc(1, (void *)&pos, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
@@ -2218,12 +2218,12 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 if (obj->timer <= 0.0f) {
                     if (--obj->count <= 0) {
                         spawnExplosionSprite((f32 *)obj, obj->radius * 5.0f);
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
+                        sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
                         destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
                         return 1;
                     }
                     obj->timer = (s16)((s16)rand() % 3) * 0.033333335f;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                    sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                     tmp.pos[0] = obj->pos.x + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
                     tmp.pos[1] = obj->pos.y - fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f)));
                     tmp.pos[2] = obj->pos.z + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
@@ -2283,7 +2283,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *hit = arg;
             if (getNpcCurrentHealth(obj->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(arg);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                 if (dealDamageToNpc(obj->obj, *(u16 *)(arg + 6)) <= 0) {
                     obj->state = 1;
                     obj->count = 3;
@@ -2459,11 +2459,11 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             transformVec3ByMat34(inv, s->tex.up, out[2]);
             buildMat34FromFrame(s->localFrame, out, 1.0f);
             s->audioActive = 1;
-            play3DSoundEventVariant(s->audio, s, s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
+            sndAddEmitterEx(s->audio, s, s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
             return 1;
         case 2:
             if (s->audioActive == 1) {
-                factor5RemoveListNode(s->audio);
+                sndRemoveEmitter(s->audio);
             }
             clearPendingAndDestroyChildNpc(&s->actor);
             releaseMeshInstance((struct MeshInstance *)s->mesh);
@@ -2497,7 +2497,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
                 spawnOrientedNpc(2, (f32 *)s, 0, 0, s->scale * 25.0f, s->scale * 30.0f, 1.0f, 1.0f);
                 spawnOrientedNpc(3, (f32 *)s, 0, 0, s->scale * 22.0f, s->scale * 34.0f, 1.0f, 0.8f);
                 spawnExplosionSprite((f32 *)s, s->radius * 4.0f);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.vel, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
                 destroyNpcSlotByIndex(self->index);
                 return 1;
             }
@@ -2507,14 +2507,14 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])s, s->scale);
             submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s, s->radius);
             if (s->audioActive != 0) {
-                updateActive3DAudioSource(s->audio, s, s->tex.vel, 0x7D);
+                sndUpdateEmitter(s->audio, s, s->tex.vel, 0x7D);
             }
             break;
         case 5:
             msg = arg;
             if (msg->weaponType != 7 || getNpcCurrentHealth(s->actor) >= 0) {
                 extrapolateNpcPositionForCurrentMode(msg);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 if (dealDamageToNpc(s->actor, msg->strength) <= 0) {
                     s->state = 1;
                     unregisterAndFreeNpcSlot(s->unk78, self);
@@ -2526,7 +2526,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
                     ev.kind = 1;
                     slotDispatcherIter(s->parent, 9, &ev);
                     if (s->audioActive == 1) {
-                        factor5RemoveListNode(s->audio);
+                        sndRemoveEmitter(s->audio);
                     }
                     s->audioActive = 0;
                 }
@@ -2582,7 +2582,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             s->index = v->idx;
             s->audioActive = 1;
             s->spinAngle = 0.0f;
-            play3DSoundEventVariant(s->audio, s, s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
+            sndAddEmitterEx(s->audio, s, s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
             spray[0] = s->scale * 0.9f;
             spray[1] = s->scale * 0.6f;
             spray[2] = s->scale * 0.9f;
@@ -2590,7 +2590,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             break;
         case 2:
             if (s->audioActive == 1) {
-                factor5RemoveListNode(s->audio);
+                sndRemoveEmitter(s->audio);
             }
             releaseMeshInstance((struct MeshInstance *)s->mesh);
             break;
@@ -2658,14 +2658,14 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s, 100.0f);
             }
             if (s->audioActive != 0) {
-                updateActive3DAudioSource(s->audio, s, s->tex.vel, 0x78);
+                sndUpdateEmitter(s->audio, s, s->tex.vel, 0x78);
             }
             break;
         case 5:
             if (((struct VortexKill_7CEA0 *)arg)->hit != 0) {
                 spawnRandomScaleColoredEffectAltVariant(((struct VortexKill_7CEA0 *)arg)->hit, 0.4f);
             }
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
             if (((struct VortexKill_7CEA0 *)arg)->projectile != 0xFFFF) {
                 destroyNpcSlotByIndex(((struct VortexKill_7CEA0 *)arg)->projectile);
             }

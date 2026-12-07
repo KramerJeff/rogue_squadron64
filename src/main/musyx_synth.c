@@ -1,3 +1,9 @@
+// MusyX synth core (Factor 5's sound SDK): the MIDI controller tables, the data tables of loaded macros, keymaps,
+// layers, curves, sample directories and sound effects, the voice-id list and voice allocator, the sound macro
+// interpreter (the mcmd* ops and macHandleActive), the per-frame voice and fader update (synthHandleVoices)
+// and the snd* API. The 0x17C-byte SYNTH_VOICE pool synthVoice[] is reached through partial Unk*Voice views and the
+// single-field synthVoice* symbols. Entry points: sndInit / sndQuit, sndFXStart and the sndFX* setters,
+// sndVolume / sndPauseVolume, and synthHandle once per audio frame.
 #include "common.h"
 
 #include "main/main_heap.h"
@@ -8,8 +14,8 @@
 #include "main/song_sequencer.h"
 
 u8  gMusyXActiveFlag  = 0;
-u32 D_main_800A0F54   = 1;
-u16 D_main_800A0F58[1024] = {
+u32 last_rnd   = 1;
+u16 sndSintab[1024] = {
     0x0000, 0x0006, 0x000C, 0x0012, 0x0019, 0x001F, 0x0025, 0x002B, 0x0032, 0x0038, 0x003E, 0x0045, 0x004B, 0x0051, 0x0057, 0x005E,
     0x0064, 0x006A, 0x0071, 0x0077, 0x007D, 0x0083, 0x008A, 0x0090, 0x0096, 0x009D, 0x00A3, 0x00A9, 0x00AF, 0x00B6, 0x00BC, 0x00C2,
     0x00C8, 0x00CF, 0x00D5, 0x00DB, 0x00E2, 0x00E8, 0x00EE, 0x00F4, 0x00FB, 0x0101, 0x0107, 0x010D, 0x0114, 0x011A, 0x0120, 0x0127,
@@ -81,221 +87,221 @@ u32 data_pad_84830[] ={
     0x46001386,
 };
 
-void *audioSeqMallocZero(u32 size) {
+void *salMalloc(u32 size) {
     return rs_malloc(size, 0U);
 }
 
-void audioSeqFree(void *arg0) {
-    rs_free(arg0);
+void salFree(void *addr) {
+    rs_free(addr);
 }
 
-inline u16 inlinedRand(void) {
-    u32 temp_lo;
+inline u16 sndRand(void) {
+    u32 unused;
 
-    D_main_800A0F54 *= 0xA8351D63;
-    return (D_main_800A0F54 >> 6);
+    last_rnd *= 0xA8351D63;
+    return (last_rnd >> 6);
 }
 
-s16 lookupSineFromAngleTable(s32 arg0) {
-    u32 temp_v1;
+s16 sndSin(s32 angle) {
+    u32 idx;
 
-    temp_v1 = arg0 & 0xFFF;
-    if (temp_v1 < 0x400U) {
-        return D_main_800A0F58[temp_v1];
+    idx = angle & 0xFFF;
+    if (idx < 0x400U) {
+        return sndSintab[idx];
     }
-    if (temp_v1 < 0x800U) {
-        return D_main_800A0F58[~arg0 & 0x3FF];
+    if (idx < 0x800U) {
+        return sndSintab[~angle & 0x3FF];
     }
-    if (temp_v1 < 0xC00U) {
-        return D_main_800A0F58[arg0 & 0x3FF] * -1;
+    if (idx < 0xC00U) {
+        return sndSintab[angle & 0x3FF] * -1;
     } else {
-        return D_main_800A0F58[~arg0 & 0x3FF] * -1;
+        return sndSintab[~angle & 0x3FF] * -1;
     }
 }
 
-extern u32 D_main_bss_8013ACD0[];
+extern u32 synthTicksPerSecond[];
 
-void setTrackVoiceTickBudget(u32 arg0, u8 arg1) {
-    if (arg1 == 0xFF) {
-        arg1 = 8;
+void synthSetBpm(u32 bpm, u8 set) {
+    if (set == 0xFF) {
+        set = 8;
     }
-    D_main_bss_8013ACD0[arg1] = (arg0 * 0x600) / 240;
+    synthTicksPerSecond[set] = (bpm * 0x600) / 240;
 }
 
 struct UnkTickVoice {
     u8 pad00[0x4F];
-    u8 unk4F;
+    u8 midiSet;
 };
 
-inline u32 getTrackVoiceTickBudget(struct UnkTickVoice *arg0) {
-    u32 *tbl = D_main_bss_8013ACD0;
+inline u32 synthGetTicksPerSecond(struct UnkTickVoice *svoice) {
+    u32 *tbl = synthTicksPerSecond;
     u32 *p;
 
-    if (arg0->unk4F != 0xFF) {
-        p = &tbl[arg0->unk4F];
+    if (svoice->midiSet != 0xFF) {
+        p = &tbl[svoice->midiSet];
     } else {
         p = &tbl[8];
     }
     return *p;
 }
 
-extern u8 D_main_bss_801440C8[][16][134];
-extern u8 D_main_bss_80140A10[][134];
+extern u8 midi_ctrl[][16][134];
+extern u8 fx_ctrl[][134];
 
-void setChannelNoteCell(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
-    if (arg2 != 0xFF) {
-        D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
+void inpSetMidiCtrl(u8 ctrl, u8 channel, u8 set, u8 value) {
+    if (set != 0xFF) {
+        midi_ctrl[set][channel][ctrl] = value & 0x7F;
     } else {
-        D_main_bss_80140A10[arg1][arg0] = arg3 & 0x7F;
+        fx_ctrl[channel][ctrl] = value & 0x7F;
     }
 }
 
-static inline void setChannelNoteCellInline(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
-    if (arg2 != 0xFF) {
-        D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
+static inline void setMidiCtrlInline(u8 ctrl, u8 channel, u8 set, u8 value) {
+    if (set != 0xFF) {
+        midi_ctrl[set][channel][ctrl] = value & 0x7F;
     } else {
-        D_main_bss_80140A10[arg1][arg0] = arg3 & 0x7F;
+        fx_ctrl[channel][ctrl] = value & 0x7F;
     }
 }
 
 /* MusyX inpSetMidiCtrl14: a 14-bit controller value; the hi-res controllers get an MSB/LSB pair, the others the MSB */
-static inline void setChannelNoteCell14Inline(u8 ctrl, u8 channel, u8 set, u16 value) {
+static inline void inpSetMidiCtrl14(u8 ctrl, u8 channel, u8 set, u16 value) {
     if (ctrl < 0x40) {
-        setChannelNoteCellInline(ctrl & 0x1F, channel, set, value >> 7);
-        setChannelNoteCellInline((ctrl & 0x1F) + 0x20, channel, set, value & 0x7F);
+        setMidiCtrlInline(ctrl & 0x1F, channel, set, value >> 7);
+        setMidiCtrlInline((ctrl & 0x1F) + 0x20, channel, set, value & 0x7F);
     } else if (ctrl == 0x80 || ctrl == 0x81) {
-        setChannelNoteCellInline(ctrl & 0xFE, channel, set, value >> 7);
-        setChannelNoteCellInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
+        setMidiCtrlInline(ctrl & 0xFE, channel, set, value >> 7);
+        setMidiCtrlInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
     } else if (ctrl == 0x84 || ctrl == 0x85) {
-        setChannelNoteCellInline(ctrl & 0xFE, channel, set, value >> 7);
-        setChannelNoteCellInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
+        setMidiCtrlInline(ctrl & 0xFE, channel, set, value >> 7);
+        setMidiCtrlInline((ctrl & 0xFE) + 1, channel, set, value & 0x7F);
     } else {
-        setChannelNoteCellInline(ctrl, channel, set, value >> 7);
+        setMidiCtrlInline(ctrl, channel, set, value >> 7);
     }
 }
 
-extern u8 D_main_bss_8013C460[];
-extern u8 D_main_bss_80142040[][16];
+extern u8 fx_lastNote[];
+extern u8 midi_lastNote[][16];
 
-inline void setChannelByteParam(u8 arg0, u8 arg1, s32 arg2) {
-    if (arg1 != 0xFF) {
-        D_main_bss_80142040[arg1][arg0] = arg2;
+inline void inpSetMidiLastNote(u8 channel, u8 set, s32 note) {
+    if (set != 0xFF) {
+        midi_lastNote[set][channel] = note;
     } else {
-        D_main_bss_8013C460[arg0] = arg2;
+        fx_lastNote[channel] = note;
     }
 }
 
-inline u8 getChannelByteParam(u8 arg0, u8 arg1) {
-    if (arg1 != 0xFF) {
-        return D_main_bss_80142040[arg1][arg0];
+inline u8 inpGetMidiLastNote(u8 channel, u8 set) {
+    if (set != 0xFF) {
+        return midi_lastNote[set][channel];
     }
-    return D_main_bss_8013C460[arg0];
+    return fx_lastNote[channel];
 }
 
-extern u8 D_main_bss_80142018[];
-extern u8 D_main_bss_801483D0[][16];
+extern u8 fx_portstate[];
+extern u8 midi_portstate[][16];
 
-void setChannelByteParamAlt(u8 arg0, u8 arg1, s32 arg2) {
-    if (arg1 != 0xFF) {
-        D_main_bss_801483D0[arg1][arg0] = arg2;
+void inpSetMidiPortState(u8 channel, u8 set, s32 state) {
+    if (set != 0xFF) {
+        midi_portstate[set][channel] = state;
     } else {
-        D_main_bss_80142018[arg0] = arg2;
+        fx_portstate[channel] = state;
     }
 }
 
-inline u8 getChannelByteParamAlt(u8 arg0, u8 arg1) {
-    if (arg1 != 0xFF) {
-        return D_main_bss_801483D0[arg1][arg0];
+inline u8 inpGetMidiPortState(u8 channel, u8 set) {
+    if (set != 0xFF) {
+        return midi_portstate[set][channel];
     }
-    return D_main_bss_80142018[arg0];
+    return fx_portstate[channel];
 }
 
-/* setChannelByteParam with a u8 value: needed to match, an s32 value is CSEd with the 0xFF compare */
-static inline void setChannelParamReset(u8 arg0, u8 arg1, u8 arg2) {
-    if (arg1 != 0xFF) {
-        D_main_bss_80142040[arg1][arg0] = arg2;
+/* inpSetMidiLastNote with a u8 value: needed to match, an s32 value is CSEd with the 0xFF compare */
+static inline void setMidiLastNoteInline(u8 channel, u8 set, u8 note) {
+    if (set != 0xFF) {
+        midi_lastNote[set][channel] = note;
     } else {
-        D_main_bss_8013C460[arg0] = arg2;
+        fx_lastNote[channel] = note;
     }
 }
 
-static inline void setChannelParamAltReset(u8 arg0, u8 arg1, s32 arg2) {
-    if (arg1 != 0xFF) {
-        D_main_bss_801483D0[arg1][arg0] = arg2;
+static inline void setMidiPortStateInline(u8 channel, u8 set, s32 state) {
+    if (set != 0xFF) {
+        midi_portstate[set][channel] = state;
     } else {
-        D_main_bss_80142018[arg0] = arg2;
+        fx_portstate[channel] = state;
     }
 }
 
-/* setChannelNoteCellInline for one constant controller */
-static inline void resetChannelCtrl(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
-    if (arg2 != 0xFF) {
-        D_main_bss_801440C8[arg2][arg1][arg0] = arg3 & 0x7F;
+/* setMidiCtrlInline for one constant controller */
+static inline void resetMidiCtrlInline(u8 ctrl, u8 channel, u8 set, u8 value) {
+    if (set != 0xFF) {
+        midi_ctrl[set][channel][ctrl] = value & 0x7F;
     } else {
-        D_main_bss_80140A10[arg1][arg0] = arg3 & 0x7F;
+        fx_ctrl[channel][ctrl] = value & 0x7F;
     }
 }
 
-void resetChannelStateRecord(u8 chan, u8 set) {
+void inpResetMidiCtrl(u8 chan, u8 set) {
     u32 i;
 
     if (set != 0xFF) {
         for (i = 0; i < 0x86; i++) {
-            D_main_bss_801440C8[set][chan][i] = 0;
+            midi_ctrl[set][chan][i] = 0;
         }
     } else {
         for (i = 0; i < 0x86; i++) {
-            D_main_bss_80140A10[chan][i] = 0;
+            fx_ctrl[chan][i] = 0;
         }
     }
-    resetChannelCtrl(0x07, chan, set, 0x7F);
-    resetChannelCtrl(0x0A, chan, set, 0x40);
-    resetChannelCtrl(0x80, chan, set, 0x40);
-    resetChannelCtrl(0x81, chan, set, 0);
-    resetChannelCtrl(0x40, chan, set, 0);
-    resetChannelCtrl(0x41, chan, set, 0);
-    resetChannelCtrl(0x5B, chan, set, 0);
-    resetChannelCtrl(0x83, chan, set, 0);
-    resetChannelCtrl(0x84, chan, set, 0x40);
-    resetChannelCtrl(0x85, chan, set, 0);
-    setChannelParamReset(chan, set, 0xFF);
-    setChannelParamAltReset(chan, set, 0);
+    resetMidiCtrlInline(0x07, chan, set, 0x7F);
+    resetMidiCtrlInline(0x0A, chan, set, 0x40);
+    resetMidiCtrlInline(0x80, chan, set, 0x40);
+    resetMidiCtrlInline(0x81, chan, set, 0);
+    resetMidiCtrlInline(0x40, chan, set, 0);
+    resetMidiCtrlInline(0x41, chan, set, 0);
+    resetMidiCtrlInline(0x5B, chan, set, 0);
+    resetMidiCtrlInline(0x83, chan, set, 0);
+    resetMidiCtrlInline(0x84, chan, set, 0x40);
+    resetMidiCtrlInline(0x85, chan, set, 0);
+    setMidiLastNoteInline(chan, set, 0xFF);
+    setMidiPortStateInline(chan, set, 0);
 }
 
-s32 getChannelControllerValue(u8 arg0, u8 arg1, u8 arg2) {
-    if (arg2 != 0xFF) {
-        if (arg0 < 0x40) {
-            return D_main_bss_801440C8[arg2][arg1][(arg0 & 0x1F) + 0x20] | (D_main_bss_801440C8[arg2][arg1][arg0 & 0x1F] << 7);
-        } else if ((u8)(arg0 + 0x80) < 2) {
-            return D_main_bss_801440C8[arg2][arg1][(arg0 & 0xFE) + 1] | (D_main_bss_801440C8[arg2][arg1][arg0 & 0xFE] << 7);
-        } else if (arg0 < 0x46) {
-            return D_main_bss_801440C8[arg2][arg1][arg0] >= 0x40 ? 0x3FFF : 0;
-        } else if ((u8)(arg0 - 0x60) < 6) {
+s32 inpGetMidiCtrl(u8 ctrl, u8 channel, u8 set) {
+    if (set != 0xFF) {
+        if (ctrl < 0x40) {
+            return midi_ctrl[set][channel][(ctrl & 0x1F) + 0x20] | (midi_ctrl[set][channel][ctrl & 0x1F] << 7);
+        } else if ((u8)(ctrl + 0x80) < 2) {
+            return midi_ctrl[set][channel][(ctrl & 0xFE) + 1] | (midi_ctrl[set][channel][ctrl & 0xFE] << 7);
+        } else if (ctrl < 0x46) {
+            return midi_ctrl[set][channel][ctrl] >= 0x40 ? 0x3FFF : 0;
+        } else if ((u8)(ctrl - 0x60) < 6) {
             return 0;
         } else {
-            return D_main_bss_801440C8[arg2][arg1][arg0] << 7;
+            return midi_ctrl[set][channel][ctrl] << 7;
         }
     } else {
-        if (arg0 < 0x40) {
-            return D_main_bss_80140A10[arg1][(arg0 & 0x1F) + 0x20] | (D_main_bss_80140A10[arg1][arg0 & 0x1F] << 7);
-        } else if ((u8)(arg0 + 0x80) < 2) {
-            return D_main_bss_80140A10[arg1][(arg0 & 0xFE) + 1] | (D_main_bss_80140A10[arg1][arg0 & 0xFE] << 7);
-        } else if (arg0 < 0x46) {
-            return D_main_bss_80140A10[arg1][arg0] >= 0x40 ? 0x3FFF : 0;
-        } else if ((u8)(arg0 - 0x60) < 6) {
+        if (ctrl < 0x40) {
+            return fx_ctrl[channel][(ctrl & 0x1F) + 0x20] | (fx_ctrl[channel][ctrl & 0x1F] << 7);
+        } else if ((u8)(ctrl + 0x80) < 2) {
+            return fx_ctrl[channel][(ctrl & 0xFE) + 1] | (fx_ctrl[channel][ctrl & 0xFE] << 7);
+        } else if (ctrl < 0x46) {
+            return fx_ctrl[channel][ctrl] >= 0x40 ? 0x3FFF : 0;
+        } else if ((u8)(ctrl - 0x60) < 6) {
             return 0;
         } else {
-            return D_main_bss_80140A10[arg1][arg0] << 7;
+            return fx_ctrl[channel][ctrl] << 7;
         }
     }
 }
 
 struct UnkVoiceModRecord {
-    u8 type;
-    u8 unk1;
-    u16 unk2;
+    u8 ctrl;
+    u8 combine;
+    u16 scale;
     u8 pad4[0xC];
-    u8 unk10;
+    u8 numSource;
     u8 pad11;
 };
 
@@ -304,43 +310,43 @@ struct UnkModVoice {
     struct UnkVoiceModRecord rec[9];
 };
 
-inline void initVoiceModulatorRecords(struct UnkModVoice *arg0) {
-    arg0->rec[0].type = 0x7;
-    arg0->rec[0].unk1 = 0;
-    arg0->rec[0].unk2 = 0x100;
-    arg0->rec[0].unk10 = 1;
-    arg0->rec[1].type = 0xA;
-    arg0->rec[1].unk1 = 0;
-    arg0->rec[1].unk2 = 0x100;
-    arg0->rec[1].unk10 = 1;
-    arg0->rec[2].type = 0x83;
-    arg0->rec[2].unk1 = 0;
-    arg0->rec[2].unk2 = 0x100;
-    arg0->rec[2].unk10 = 1;
-    arg0->rec[3].type = 0x80;
-    arg0->rec[3].unk1 = 0;
-    arg0->rec[3].unk2 = 0x100;
-    arg0->rec[3].unk10 = 1;
-    arg0->rec[5].type = 0x1;
-    arg0->rec[5].unk1 = 0;
-    arg0->rec[5].unk2 = 0x100;
-    arg0->rec[5].unk10 = 1;
-    arg0->rec[6].type = 0x40;
-    arg0->rec[6].unk1 = 0;
-    arg0->rec[6].unk2 = 0x100;
-    arg0->rec[6].unk10 = 1;
-    arg0->rec[7].type = 0x41;
-    arg0->rec[7].unk1 = 0;
-    arg0->rec[7].unk2 = 0x100;
-    arg0->rec[7].unk10 = 1;
-    arg0->rec[8].type = 0x5B;
-    arg0->rec[8].unk1 = 0;
-    arg0->rec[8].unk2 = 0x100;
-    arg0->rec[8].unk10 = 1;
-    arg0->rec[4].type = 0x84;
-    arg0->rec[4].unk1 = 0;
-    arg0->rec[4].unk2 = 0x100;
-    arg0->rec[4].unk10 = 1;
+inline void inpInit(struct UnkModVoice *svoice) {
+    svoice->rec[0].ctrl = 0x7;
+    svoice->rec[0].combine = 0;
+    svoice->rec[0].scale = 0x100;
+    svoice->rec[0].numSource = 1;
+    svoice->rec[1].ctrl = 0xA;
+    svoice->rec[1].combine = 0;
+    svoice->rec[1].scale = 0x100;
+    svoice->rec[1].numSource = 1;
+    svoice->rec[2].ctrl = 0x83;
+    svoice->rec[2].combine = 0;
+    svoice->rec[2].scale = 0x100;
+    svoice->rec[2].numSource = 1;
+    svoice->rec[3].ctrl = 0x80;
+    svoice->rec[3].combine = 0;
+    svoice->rec[3].scale = 0x100;
+    svoice->rec[3].numSource = 1;
+    svoice->rec[5].ctrl = 0x1;
+    svoice->rec[5].combine = 0;
+    svoice->rec[5].scale = 0x100;
+    svoice->rec[5].numSource = 1;
+    svoice->rec[6].ctrl = 0x40;
+    svoice->rec[6].combine = 0;
+    svoice->rec[6].scale = 0x100;
+    svoice->rec[6].numSource = 1;
+    svoice->rec[7].ctrl = 0x41;
+    svoice->rec[7].combine = 0;
+    svoice->rec[7].scale = 0x100;
+    svoice->rec[7].numSource = 1;
+    svoice->rec[8].ctrl = 0x5B;
+    svoice->rec[8].combine = 0;
+    svoice->rec[8].scale = 0x100;
+    svoice->rec[8].numSource = 1;
+    svoice->rec[4].ctrl = 0x84;
+    svoice->rec[4].combine = 0;
+    svoice->rec[4].scale = 0x100;
+    svoice->rec[4].numSource = 1;
 }
 
 struct UnkModSource {
@@ -374,32 +380,32 @@ static inline u32 clampUnipolar(u32 x) {
     return r;
 }
 
-s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
+s32 inpGetInputValue(u8 *svoice, u8 *inp) {
     u32 i;
     s32 value = 0;
     s32 v;
     u8 ctrl;
 
-    for (i = 0; i < arg1[0x10]; i++) {
-        ctrl = ((struct UnkModSource *)arg1)[i].ctrl;
+    for (i = 0; i < inp[0x10]; i++) {
+        ctrl = ((struct UnkModSource *)inp)[i].ctrl;
         if (ctrl == 0x80 || ctrl == 1 || ctrl == 0xA || ctrl == 0xA0 || ctrl == 0xA1 || ctrl == 0x83 || ctrl == 0x84) {
             value -= 0x2000;
             switch (ctrl) {
                 case 0xA0:
-                    v = *(s16 *)(arg0 + 0x16C) * 2;
+                    v = *(s16 *)(svoice + 0x16C) * 2;
                     break;
                 case 0xA1:
-                    v = *(s16 *)(arg0 + 0x178) * 2;
+                    v = *(s16 *)(svoice + 0x178) * 2;
                     break;
                 default:
-                    v = (u16)getChannelControllerValue(ctrl, arg0[0x4E], arg0[0x4F]) - 0x2000;
+                    v = (u16)inpGetMidiCtrl(ctrl, svoice[0x4E], svoice[0x4F]) - 0x2000;
                     break;
             }
-            v = (v * ((struct UnkModSource *)arg1)[i].scale) >> 8;
+            v = (v * ((struct UnkModSource *)inp)[i].scale) >> 8;
             v = clampBipolar(v);
             // case 0 first and the -0x2000 arm last in both clamps: that is the order in which cross-jumping
             // merges case 2's -0x2000 arm into case 1's and case 1's upper test into case 2's, as in the target
-            switch (((struct UnkModSource *)arg1)[i].combine) {
+            switch (((struct UnkModSource *)inp)[i].combine) {
                 case 0:
                     value = v;
                     break;
@@ -432,11 +438,11 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
             }
             value += 0x2000;
         } else {
-            v = ((u16)getChannelControllerValue(ctrl, arg0[0x4E], arg0[0x4F]) * ((struct UnkModSource *)arg1)[i].scale) >> 8;
+            v = ((u16)inpGetMidiCtrl(ctrl, svoice[0x4E], svoice[0x4F]) * ((struct UnkModSource *)inp)[i].scale) >> 8;
             if (v >= 0x4000) {
                 v = 0x3FFF;
             }
-            switch (((struct UnkModSource *)arg1)[i].combine) {
+            switch (((struct UnkModSource *)inp)[i].combine) {
                 case 0:
                     value = v;
                     break;
@@ -454,42 +460,42 @@ s32 evaluateVoiceModulatorRecord(u8 *arg0, u8 *arg1) {
     return (u16)value;
 }
 
-s32 evaluateVoiceModulatorRecord(u8 *, u8 *);
+s32 inpGetInputValue(u8 *, u8 *);
 
-inline u16 evaluateVoiceModulatorRecordZero(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xC0);
+inline u16 inpGetVolume(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0xC0);
 }
 
-inline u16 evaluateVoiceModulatorRecordOne(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xD2);
+inline u16 inpGetPanning(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0xD2);
 }
 
-inline u16 evaluateVoiceModulatorRecordTwo(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xE4);
+inline u16 inpGetSurPanning(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0xE4);
 }
 
-inline u16 evaluateVoiceModulatorRecordThree(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0xF6);
+inline u16 inpGetPitchBend(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0xF6);
 }
 
-inline u16 evaluateVoiceModulatorRecordFour(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x108);
+inline u16 inpGetDoppler(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0x108);
 }
 
-inline u16 evaluateVoiceModulatorRecordFive(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x11A);
+inline u16 inpGetModulation(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0x11A);
 }
 
-inline u16 evaluateVoiceModulatorRecordSix(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x12C);
+inline u16 inpGetPedal(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0x12C);
 }
 
-inline u16 evaluateVoiceModulatorRecordSeven(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x13E);
+inline u16 inpGetPortamento(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0x13E);
 }
 
-inline u16 evaluateVoiceModulatorRecordEight(u8 *arg0) {
-    return evaluateVoiceModulatorRecord(arg0, arg0 + 0x150);
+inline u16 inpGetReverb(u8 *svoice) {
+    return inpGetInputValue(svoice, svoice + 0x150);
 }
 
 struct UnkSortedValueEntry {
@@ -498,62 +504,62 @@ struct UnkSortedValueEntry {
     u16 pad;
 };
 
-extern s32 D_main_bss_8013AF0C;
-extern s32 D_main_bss_8013C450;
-extern struct UnkSortedValueEntry D_main_bss_80148C68[];
-extern struct UnkSortedValueEntry D_main_bss_8013BC48[];
+extern s32 dataCurveNum;
+extern s32 dataKeymapNum;
+extern struct UnkSortedValueEntry dataCurveTab[];
+extern struct UnkSortedValueEntry dataKeymapTab[];
 
-s32 factor5SortedTableInsertValue(u16 arg0, s32 arg1) {
+s32 dataInsertKeymap(u16 id, s32 keymap) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013C450; i++) {
-        if (D_main_bss_8013BC48[i].key >= arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataKeymapNum; i++) {
+        if (dataKeymapTab[i].key >= id) {
             break;
         }
     }
-    if (i < D_main_bss_8013C450) {
-        if (D_main_bss_8013BC48[i].key == arg0 || D_main_bss_8013C450 >= 0x100) {
+    if (i < dataKeymapNum) {
+        if (dataKeymapTab[i].key == id || dataKeymapNum >= 0x100) {
             goto fail;
         }
-        for (j = D_main_bss_8013C450 - 1; j >= i; j--) {
-            D_main_bss_8013BC48[j + 1] = D_main_bss_8013BC48[j];
+        for (j = dataKeymapNum - 1; j >= i; j--) {
+            dataKeymapTab[j + 1] = dataKeymapTab[j];
         }
-        D_main_bss_8013C450++;
+        dataKeymapNum++;
     } else {
-        if (D_main_bss_8013C450 >= 0x100) {
+        if (dataKeymapNum >= 0x100) {
         fail:
-            factor5MutexRelease();
+            hwEnableIrq();
             return 0;
         }
-        D_main_bss_8013C450++;
+        dataKeymapNum++;
     }
-    D_main_bss_8013BC48[i].key = arg0;
-    D_main_bss_8013BC48[i].value = arg1;
-    factor5MutexRelease();
+    dataKeymapTab[i].key = id;
+    dataKeymapTab[i].value = keymap;
+    hwEnableIrq();
     return 1;
 }
 
-s32 factor5SortedTableRemoveValue(u16 arg0) {
+s32 dataRemoveKeymap(u16 id) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013C450; i++) {
-        if (D_main_bss_8013BC48[i].key == arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataKeymapNum; i++) {
+        if (dataKeymapTab[i].key == id) {
             break;
         }
     }
-    if (i != D_main_bss_8013C450) {
-        for (j = i + 1; j < D_main_bss_8013C450; j++) {
-            D_main_bss_8013BC48[j - 1] = D_main_bss_8013BC48[j];
+    if (i != dataKeymapNum) {
+        for (j = i + 1; j < dataKeymapNum; j++) {
+            dataKeymapTab[j - 1] = dataKeymapTab[j];
         }
-        D_main_bss_8013C450--;
-        factor5MutexRelease();
+        dataKeymapNum--;
+        hwEnableIrq();
         return 1;
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
@@ -563,364 +569,364 @@ struct UnkSortedTaggedEntry {
     u16 tag;
 };
 
-extern s32 D_main_bss_8013AF08;
-extern struct UnkSortedTaggedEntry D_main_bss_80148450[];
+extern s32 dataLayerNum;
+extern struct UnkSortedTaggedEntry dataLayerTab[];
 
-s32 factor5SortedTableInsertTaggedValue(u16 arg0, s32 arg1, u16 arg2) {
+s32 dataInsertLayer(u16 id, s32 layer, u16 num) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013AF08; i++) {
-        if (D_main_bss_80148450[i].key >= arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataLayerNum; i++) {
+        if (dataLayerTab[i].key >= id) {
             break;
         }
     }
-    if (i < D_main_bss_8013AF08) {
-        if (D_main_bss_80148450[i].key == arg0 || D_main_bss_8013AF08 >= 0x100) {
+    if (i < dataLayerNum) {
+        if (dataLayerTab[i].key == id || dataLayerNum >= 0x100) {
             goto fail;
         }
-        for (j = D_main_bss_8013AF08 - 1; j >= i; j--) {
-            D_main_bss_80148450[j + 1] = D_main_bss_80148450[j];
+        for (j = dataLayerNum - 1; j >= i; j--) {
+            dataLayerTab[j + 1] = dataLayerTab[j];
         }
-        D_main_bss_8013AF08++;
+        dataLayerNum++;
     } else {
-        if (D_main_bss_8013AF08 >= 0x100) {
+        if (dataLayerNum >= 0x100) {
         fail:
-            factor5MutexRelease();
+            hwEnableIrq();
             return 0;
         }
-        D_main_bss_8013AF08++;
+        dataLayerNum++;
     }
-    D_main_bss_80148450[i].key = arg0;
-    D_main_bss_80148450[i].value = arg1;
-    D_main_bss_80148450[i].tag = arg2;
-    factor5MutexRelease();
+    dataLayerTab[i].key = id;
+    dataLayerTab[i].value = layer;
+    dataLayerTab[i].tag = num;
+    hwEnableIrq();
     return 1;
 }
 
-s32 factor5SortedTableRemoveTaggedValue(u16 arg0) {
+s32 dataRemoveLayer(u16 id) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013AF08; i++) {
-        if (D_main_bss_80148450[i].key == arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataLayerNum; i++) {
+        if (dataLayerTab[i].key == id) {
             break;
         }
     }
-    if (i != D_main_bss_8013AF08) {
-        for (j = i + 1; j < D_main_bss_8013AF08; j++) {
-            D_main_bss_80148450[j - 1] = D_main_bss_80148450[j];
+    if (i != dataLayerNum) {
+        for (j = i + 1; j < dataLayerNum; j++) {
+            dataLayerTab[j - 1] = dataLayerTab[j];
         }
-        D_main_bss_8013AF08--;
-        factor5MutexRelease();
+        dataLayerNum--;
+        hwEnableIrq();
         return 1;
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
-s32 factor5SecondSortedTableInsertValue(u16 arg0, s32 arg1) {
+s32 dataInsertCurve(u16 id, s32 curve) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013AF0C; i++) {
-        if (D_main_bss_80148C68[i].key >= arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataCurveNum; i++) {
+        if (dataCurveTab[i].key >= id) {
             break;
         }
     }
-    if (i < D_main_bss_8013AF0C) {
-        if (D_main_bss_80148C68[i].key == arg0 || D_main_bss_8013AF0C >= 0x100) {
+    if (i < dataCurveNum) {
+        if (dataCurveTab[i].key == id || dataCurveNum >= 0x100) {
             goto fail;
         }
-        for (j = D_main_bss_8013AF0C - 1; j >= i; j--) {
-            D_main_bss_80148C68[j + 1] = D_main_bss_80148C68[j];
+        for (j = dataCurveNum - 1; j >= i; j--) {
+            dataCurveTab[j + 1] = dataCurveTab[j];
         }
-        D_main_bss_8013AF0C++;
+        dataCurveNum++;
     } else {
-        if (D_main_bss_8013AF0C >= 0x100) {
+        if (dataCurveNum >= 0x100) {
         fail:
-            factor5MutexRelease();
+            hwEnableIrq();
             return 0;
         }
-        D_main_bss_8013AF0C++;
+        dataCurveNum++;
     }
-    D_main_bss_80148C68[i].key = arg0;
-    D_main_bss_80148C68[i].value = arg1;
-    factor5MutexRelease();
+    dataCurveTab[i].key = id;
+    dataCurveTab[i].value = curve;
+    hwEnableIrq();
     return 1;
 }
 
-s32 factor5SecondSortedTableRemoveValue(u16 arg0) {
+s32 dataRemoveCurve(u16 id) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013AF0C; i++) {
-        if (D_main_bss_80148C68[i].key == arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataCurveNum; i++) {
+        if (dataCurveTab[i].key == id) {
             break;
         }
     }
-    if (i != D_main_bss_8013AF0C) {
-        for (j = i + 1; j < D_main_bss_8013AF0C; j++) {
-            D_main_bss_80148C68[j - 1] = D_main_bss_80148C68[j];
+    if (i != dataCurveNum) {
+        for (j = i + 1; j < dataCurveNum; j++) {
+            dataCurveTab[j - 1] = dataCurveTab[j];
         }
-        D_main_bss_8013AF0C--;
-        factor5MutexRelease();
+        dataCurveNum--;
+        hwEnableIrq();
         return 1;
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
 struct UnkSortedWideEntry {
-    s32 unk0;
-    s32 unk4;
+    s32 data;
+    s32 base;
     u16 key;
     u16 pad;
 };
 
-extern s32 D_main_bss_8013C44C;
-extern struct UnkSortedWideEntry D_main_bss_8013B048[];
+extern s32 dataSmpSDirNum;
+extern struct UnkSortedWideEntry dataSmpSDirs[];
 
-s32 factor5SortedTableInsertWidePair(u16 arg0, s32 arg1, s32 arg2) {
+s32 dataInsertSDir(u16 id, s32 data, s32 base) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013C44C; i++) {
-        if (D_main_bss_8013B048[i].key >= arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataSmpSDirNum; i++) {
+        if (dataSmpSDirs[i].key >= id) {
             break;
         }
     }
-    if (i < D_main_bss_8013C44C) {
-        if (D_main_bss_8013B048[i].key == arg0 || D_main_bss_8013C44C >= 0x100) {
+    if (i < dataSmpSDirNum) {
+        if (dataSmpSDirs[i].key == id || dataSmpSDirNum >= 0x100) {
             goto fail;
         }
-        for (j = D_main_bss_8013C44C - 1; j >= i; j--) {
-            D_main_bss_8013B048[j + 1] = D_main_bss_8013B048[j];
+        for (j = dataSmpSDirNum - 1; j >= i; j--) {
+            dataSmpSDirs[j + 1] = dataSmpSDirs[j];
         }
-        D_main_bss_8013C44C++;
+        dataSmpSDirNum++;
     } else {
-        if (D_main_bss_8013C44C >= 0x100) {
+        if (dataSmpSDirNum >= 0x100) {
         fail:
-            factor5MutexRelease();
+            hwEnableIrq();
             return 0;
         }
-        D_main_bss_8013C44C++;
+        dataSmpSDirNum++;
     }
-    D_main_bss_8013B048[i].key = arg0;
-    D_main_bss_8013B048[i].unk0 = arg1;
-    D_main_bss_8013B048[i].unk4 = arg2;
-    factor5MutexRelease();
+    dataSmpSDirs[i].key = id;
+    dataSmpSDirs[i].data = data;
+    dataSmpSDirs[i].base = base;
+    hwEnableIrq();
     return 1;
 }
 
-s32 factor5SortedTableRemoveWidePair(u16 arg0) {
+s32 dataRemoveSDir(u16 id) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_8013C44C; i++) {
-        if (D_main_bss_8013B048[i].key == arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataSmpSDirNum; i++) {
+        if (dataSmpSDirs[i].key == id) {
             break;
         }
     }
-    if (i != D_main_bss_8013C44C) {
-        for (j = i + 1; j < D_main_bss_8013C44C; j++) {
-            D_main_bss_8013B048[j - 1] = D_main_bss_8013B048[j];
+    if (i != dataSmpSDirNum) {
+        for (j = i + 1; j < dataSmpSDirNum; j++) {
+            dataSmpSDirs[j - 1] = dataSmpSDirs[j];
         }
-        D_main_bss_8013C44C--;
-        factor5MutexRelease();
+        dataSmpSDirNum--;
+        hwEnableIrq();
         return 1;
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
 struct UnkSortedVoiceEntry {
     u16 key;
-    u16 unk2;
-    u8 unk4;
-    u8 unk5;
-    u8 unk6;
-    u8 unk7;
-    u8 unk8;
-    u8 unk9;
+    u16 macro;
+    u8 maxVoices;
+    u8 priority;
+    u8 volume;
+    u8 panning;
+    u8 note;
+    u8 vGroup;
     u8 padA[2];
 };
 
-extern s32 D_main_bss_80140800;
-extern struct UnkSortedVoiceEntry D_main_bss_8013CC80[];
+extern s32 dataFXNum;
+extern struct UnkSortedVoiceEntry dataFXTab[];
 
-s32 factor5SortedTableInsertVoiceRecord(u16 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6) {
+s32 dataInsertFX(u16 id, u16 macro, u8 panning, u8 volume, u8 priority, u8 maxVoices, u8 note) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_80140800; i++) {
-        if (D_main_bss_8013CC80[i].key >= arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataFXNum; i++) {
+        if (dataFXTab[i].key >= id) {
             break;
         }
     }
-    if (i < D_main_bss_80140800) {
-        if (D_main_bss_8013CC80[i].key != arg0) {
-            if (D_main_bss_80140800 >= 0x100) {
+    if (i < dataFXNum) {
+        if (dataFXTab[i].key != id) {
+            if (dataFXNum >= 0x100) {
                 goto fail;
             }
-            for (j = D_main_bss_80140800 - 1; j >= i; j--) {
-                D_main_bss_8013CC80[j + 1] = D_main_bss_8013CC80[j];
+            for (j = dataFXNum - 1; j >= i; j--) {
+                dataFXTab[j + 1] = dataFXTab[j];
             }
-            D_main_bss_80140800++;
+            dataFXNum++;
         }
     } else {
-        if (D_main_bss_80140800 >= 0x100) {
+        if (dataFXNum >= 0x100) {
         fail:
-            factor5MutexRelease();
+            hwEnableIrq();
             return 0;
         }
-        D_main_bss_80140800++;
+        dataFXNum++;
     }
-    D_main_bss_8013CC80[i].key = arg0;
-    D_main_bss_8013CC80[i].unk2 = arg1;
-    D_main_bss_8013CC80[i].unk7 = arg2;
-    D_main_bss_8013CC80[i].unk6 = arg3;
-    D_main_bss_8013CC80[i].unk5 = arg4;
-    D_main_bss_8013CC80[i].unk4 = arg5;
-    D_main_bss_8013CC80[i].unk8 = arg6;
-    D_main_bss_8013CC80[i].unk9 = 0x1F;
-    factor5MutexRelease();
+    dataFXTab[i].key = id;
+    dataFXTab[i].macro = macro;
+    dataFXTab[i].panning = panning;
+    dataFXTab[i].volume = volume;
+    dataFXTab[i].priority = priority;
+    dataFXTab[i].maxVoices = maxVoices;
+    dataFXTab[i].note = note;
+    dataFXTab[i].vGroup = 0x1F;
+    hwEnableIrq();
     return 1;
 }
 
-s32 factor5SortedTableRemoveVoiceRecord(u16 arg0) {
+s32 dataRemoveFX(u16 id) {
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    for (i = 0; i < D_main_bss_80140800; i++) {
-        if (D_main_bss_8013CC80[i].key == arg0) {
+    hwDisableIrq();
+    for (i = 0; i < dataFXNum; i++) {
+        if (dataFXTab[i].key == id) {
             break;
         }
     }
-    if (i != D_main_bss_80140800) {
-        for (j = i + 1; j < D_main_bss_80140800; j++) {
-            D_main_bss_8013CC80[j - 1] = D_main_bss_8013CC80[j];
+    if (i != dataFXNum) {
+        for (j = i + 1; j < dataFXNum; j++) {
+            dataFXTab[j - 1] = dataFXTab[j];
         }
-        D_main_bss_80140800--;
-        factor5MutexRelease();
+        dataFXNum--;
+        hwEnableIrq();
         return 1;
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
 struct UnkSequencerPair {
-    u16 unk0;
-    u16 unk2;
+    u16 num;
+    u16 subTabIndex;
 };
 
-extern struct UnkSequencerPair D_main_bss_8013C480[];
-extern struct UnkSortedValueEntry D_main_bss_801420C0[];
-extern s32 D_main_bss_80148C50;
+extern struct UnkSequencerPair dataMacMainTab[];
+extern struct UnkSortedValueEntry dataMacSubTabmem[];
+extern s32 dataMacTotal;
 
-s32 factor5BucketedTableInsertEntry(u16 arg0, s32 arg1) {
+s32 dataInsertMacro(u16 id, s32 macro) {
     u32 bucket;
     s32 start;
     s32 pos;
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    bucket = arg0 >> 6;
-    if (D_main_bss_8013C480[bucket].unk0 == 0) {
-        start = pos = D_main_bss_8013C480[bucket].unk2 = D_main_bss_80148C50;
+    hwDisableIrq();
+    bucket = id >> 6;
+    if (dataMacMainTab[bucket].num == 0) {
+        start = pos = dataMacMainTab[bucket].subTabIndex = dataMacTotal;
     } else {
-        start = D_main_bss_8013C480[bucket].unk2;
-        for (i = 0; i < D_main_bss_8013C480[bucket].unk0; i++) {
-            if (D_main_bss_801420C0[start + i].key >= arg0) {
+        start = dataMacMainTab[bucket].subTabIndex;
+        for (i = 0; i < dataMacMainTab[bucket].num; i++) {
+            if (dataMacSubTabmem[start + i].key >= id) {
                 break;
             }
         }
-        if (i < D_main_bss_8013C480[bucket].unk0) {
+        if (i < dataMacMainTab[bucket].num) {
             pos = start + i;
-            if (D_main_bss_801420C0[pos].key == arg0) {
+            if (dataMacSubTabmem[pos].key == id) {
                 goto fail;
             }
         } else {
             pos = start + i;
         }
     }
-    if (D_main_bss_80148C50 >= 0x400) {
+    if (dataMacTotal >= 0x400) {
         goto fail;
     }
     for (j = 0; j < 0x200; j++) {
-        if (start < D_main_bss_8013C480[j].unk2) {
-            D_main_bss_8013C480[j].unk2++;
+        if (start < dataMacMainTab[j].subTabIndex) {
+            dataMacMainTab[j].subTabIndex++;
         }
     }
-    for (i = D_main_bss_80148C50 - 1; i >= pos; i--) {
-        D_main_bss_801420C0[i + 1] = D_main_bss_801420C0[i];
+    for (i = dataMacTotal - 1; i >= pos; i--) {
+        dataMacSubTabmem[i + 1] = dataMacSubTabmem[i];
     }
-    D_main_bss_801420C0[pos].key = arg0;
-    D_main_bss_801420C0[pos].value = arg1;
-    D_main_bss_8013C480[bucket].unk0++;
-    D_main_bss_80148C50++;
-    factor5MutexRelease();
+    dataMacSubTabmem[pos].key = id;
+    dataMacSubTabmem[pos].value = macro;
+    dataMacMainTab[bucket].num++;
+    dataMacTotal++;
+    hwEnableIrq();
     return 1;
 fail:
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
-s32 factor5BucketedTableRemoveEntry(u16 arg0) {
+s32 dataRemoveMacro(u16 id) {
     u32 bucket;
     s32 start;
     s32 i;
     s32 j;
 
-    factor5MutexAcquire();
-    bucket = arg0 >> 6;
-    if (D_main_bss_8013C480[bucket].unk0 != 0) {
-        start = D_main_bss_8013C480[bucket].unk2;
-        for (i = 0; i < D_main_bss_8013C480[bucket].unk0; i++) {
-            if (D_main_bss_801420C0[start + i].key == arg0) {
+    hwDisableIrq();
+    bucket = id >> 6;
+    if (dataMacMainTab[bucket].num != 0) {
+        start = dataMacMainTab[bucket].subTabIndex;
+        for (i = 0; i < dataMacMainTab[bucket].num; i++) {
+            if (dataMacSubTabmem[start + i].key == id) {
                 break;
             }
         }
-        if (i < D_main_bss_8013C480[bucket].unk0) {
-            for (i = start + i + 1; i < D_main_bss_80148C50; i++) {
-                D_main_bss_801420C0[i - 1] = D_main_bss_801420C0[i];
+        if (i < dataMacMainTab[bucket].num) {
+            for (i = start + i + 1; i < dataMacTotal; i++) {
+                dataMacSubTabmem[i - 1] = dataMacSubTabmem[i];
             }
             for (j = 0; j < 0x200; j++) {
-                if (start < D_main_bss_8013C480[j].unk2) {
-                    D_main_bss_8013C480[j].unk2--;
+                if (start < dataMacMainTab[j].subTabIndex) {
+                    dataMacMainTab[j].subTabIndex--;
                 }
             }
-            D_main_bss_8013C480[bucket].unk0--;
-            D_main_bss_80148C50--;
+            dataMacMainTab[bucket].num--;
+            dataMacTotal--;
         }
     }
-    factor5MutexRelease();
+    hwEnableIrq();
     return 0;
 }
 
-inline void *binarySearchWithComparator(void *arg0, u8 *arg1, u32 arg2, s32 arg3, s32 (*arg4)(void *, void *)) {
+inline void *sndBSearch(void *key, u8 *base, u32 num, s32 len, s32 (*cmpFunc)(void *, void *)) {
     s32 lo;
     s32 hi;
     s32 mid;
     s32 cmp;
     u8 *entry;
 
-    if (arg2 != 0) {
+    if (num != 0) {
         lo = 1;
-        hi = arg2;
+        hi = num;
         do {
             mid = (lo + hi) >> 1;
-            entry = arg1 + arg3 * (mid - 1);
-            cmp = arg4(arg0, entry);
+            entry = base + len * (mid - 1);
+            cmp = cmpFunc(key, entry);
             if (cmp == 0) {
                 return entry;
             }
@@ -934,26 +940,26 @@ inline void *binarySearchWithComparator(void *arg0, u8 *arg1, u32 arg2, s32 arg3
     return NULL;
 }
 
-s32 func_main_80085CD8(u8 *arg0, u8 *arg1) {
-    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+s32 maccmp(u8 *a, u8 *b) {
+    return *(u16 *)(a + 4) - *(u16 *)(b + 4);
 }
 
-extern u32 D_main_bss_8013AC24;
-extern u16 D_main_bss_8013AC2C;
-extern u8 D_main_bss_8013AC28[];
-extern s32 D_main_bss_8013AC20;
-extern u8 **D_main_bss_8013AC30;
+extern u32 dataGetMacroMain;
+extern u16 dataGetMacroKeyId;
+extern u8 dataGetMacroKey[];
+extern s32 dataGetMacroBase;
+extern u8 **dataGetMacroResult;
 
-u8 *factor5BucketedTableLookupValue(u16 arg0) {
-    u32 bucket = arg0 >> 6;
+u8 *dataGetMacro(u16 id) {
+    u32 bucket = id >> 6;
     u8 **entry;
 
-    D_main_bss_8013AC24 = bucket;
-    if (D_main_bss_8013C480[bucket].unk0 != 0) {
-        D_main_bss_8013AC2C = arg0;
-        D_main_bss_8013AC20 = D_main_bss_8013C480[bucket].unk2;
-        entry = binarySearchWithComparator(D_main_bss_8013AC28, (u8 *)&D_main_bss_801420C0[D_main_bss_8013AC20], D_main_bss_8013C480[bucket].unk0, 8, (s32 (*)(void *, void *))func_main_80085CD8);
-        D_main_bss_8013AC30 = entry;
+    dataGetMacroMain = bucket;
+    if (dataMacMainTab[bucket].num != 0) {
+        dataGetMacroKeyId = id;
+        dataGetMacroBase = dataMacMainTab[bucket].subTabIndex;
+        entry = sndBSearch(dataGetMacroKey, (u8 *)&dataMacSubTabmem[dataGetMacroBase], dataMacMainTab[bucket].num, 8, (s32 (*)(void *, void *))maccmp);
+        dataGetMacroResult = entry;
         if (entry != NULL) {
             return *entry;
         }
@@ -961,127 +967,127 @@ u8 *factor5BucketedTableLookupValue(u16 arg0) {
     return NULL;
 }
 
-s32 compareHalfwordAtOffset8(u8 *arg0, u8 *arg1) {
-    return *(u16 *)(arg0 + 8) - *(u16 *)(arg1 + 8);
+s32 smpcmp(u8 *a, u8 *b) {
+    return *(u16 *)(a + 8) - *(u16 *)(b + 8);
 }
 
 struct UnkWidePairSource {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
-    s32 unkC;
+    s32 info;
+    s32 length;
+    s32 loopOffset;
+    s32 loopLength;
 };
 
 struct UnkWidePairEntry {
-    struct UnkWidePairSource *unk0;
-    s32 unk4;
+    struct UnkWidePairSource *data;
+    s32 base;
 };
 
 struct UnkWidePairRecord {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
-    s32 unk10;
-    s32 unk14;
-    u8 unk18;
+    s32 info;
+    s32 addr;
+    s32 offset;
+    s32 length;
+    s32 loop;
+    s32 loopLength;
+    u8 compType;
 };
 
-extern u16 D_main_bss_8013AC48;
-extern u8 D_main_bss_8013AC40[];
-extern struct UnkWidePairEntry *D_main_bss_8013AC4C;
-extern struct UnkWidePairSource *D_main_bss_8013AC50;
+extern u16 dataGetSampleKeyId;
+extern u8 dataGetSampleKey[];
+extern struct UnkWidePairEntry *dataGetSampleResult;
+extern struct UnkWidePairSource *dataGetSampleHeader;
 
-s32 factor5SortedTableLookupWidePairRecord(u16 arg0, struct UnkWidePairRecord *arg1) {
+s32 dataGetSample(u16 id, struct UnkWidePairRecord *newsmp) {
     struct UnkWidePairEntry *entry;
     struct UnkWidePairSource *src;
 
-    D_main_bss_8013AC48 = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC40, (u8 *)D_main_bss_8013B048, D_main_bss_8013C44C, 12, (s32 (*)(void *, void *))compareHalfwordAtOffset8);
-    D_main_bss_8013AC4C = entry;
+    dataGetSampleKeyId = id;
+    entry = sndBSearch(dataGetSampleKey, (u8 *)dataSmpSDirs, dataSmpSDirNum, 12, (s32 (*)(void *, void *))smpcmp);
+    dataGetSampleResult = entry;
     if (entry == NULL) {
         goto fail;
     } else {
-        src = entry->unk0;
-        arg1->unk00 = src->unk0;
-        arg1->unk04 = entry->unk4;
-        arg1->unk08 = 0;
-        arg1->unk10 = src->unk8;
-        arg1->unk0C = src->unk4 & 0xFFFFFF;
-        D_main_bss_8013AC50 = src;
-        arg1->unk14 = src->unkC;
-        arg1->unk18 = ((u8 *)src)[4];
+        src = entry->data;
+        newsmp->info = src->info;
+        newsmp->addr = entry->base;
+        newsmp->offset = 0;
+        newsmp->loop = src->loopOffset;
+        newsmp->length = src->length & 0xFFFFFF;
+        dataGetSampleHeader = src;
+        newsmp->loopLength = src->loopLength;
+        newsmp->compType = ((u8 *)src)[4];
     }
     return 0;
 fail:
     return -1;
 }
 
-s32 compareHalfwordAtOffset4_v2(u8 *arg0, u8 *arg1) {
-    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+s32 curvecmp(u8 *a, u8 *b) {
+    return *(u16 *)(a + 4) - *(u16 *)(b + 4);
 }
 
-extern u16 D_main_bss_8013AC5C;
-extern u8 D_main_bss_8013AC58[];
-extern s32 *D_main_bss_8013AC60;
-extern u16 D_main_bss_8013AC6C;
-extern u8 D_main_bss_8013AC68[];
-extern s32 *D_main_bss_8013AC70;
+extern u16 dataGetCurveKeyId;
+extern u8 dataGetCurveKey[];
+extern s32 *dataGetCurveResult;
+extern u16 dataGetKeymapKeyId;
+extern u8 dataGetKeymapKey[];
+extern s32 *dataGetKeymapResult;
 
-inline s32 factor5SecondSortedTableLookupValue(u16 arg0) {
+inline s32 dataGetCurve(u16 id) {
     s32 *entry;
 
-    D_main_bss_8013AC5C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC58, (u8 *)D_main_bss_80148C68, D_main_bss_8013AF0C, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
-    D_main_bss_8013AC60 = entry;
+    dataGetCurveKeyId = id;
+    entry = sndBSearch(dataGetCurveKey, (u8 *)dataCurveTab, dataCurveNum, 8, (s32 (*)(void *, void *))curvecmp);
+    dataGetCurveResult = entry;
     if (entry != NULL) {
         return *entry;
     }
     return 0;
 }
 
-inline s32 factor5SortedTableLookupValue(u16 arg0) {
+inline s32 dataGetKeymap(u16 id) {
     s32 *entry;
 
-    D_main_bss_8013AC6C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC68, (u8 *)D_main_bss_8013BC48, D_main_bss_8013C450, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v2);
-    D_main_bss_8013AC70 = entry;
+    dataGetKeymapKeyId = id;
+    entry = sndBSearch(dataGetKeymapKey, (u8 *)dataKeymapTab, dataKeymapNum, 8, (s32 (*)(void *, void *))curvecmp);
+    dataGetKeymapResult = entry;
     if (entry != NULL) {
         return *entry;
     }
     return 0;
 }
 
-s32 compareHalfwordAtOffset4_v3(u8 *arg0, u8 *arg1) {
-    return *(u16 *)(arg0 + 4) - *(u16 *)(arg1 + 4);
+s32 layercmp(u8 *a, u8 *b) {
+    return *(u16 *)(a + 4) - *(u16 *)(b + 4);
 }
 
-extern u16 D_main_bss_8013AC7C;
-extern u8 D_main_bss_8013AC78[];
-extern s32 *D_main_bss_8013AC80;
+extern u16 dataGetLayerKeyId;
+extern u8 dataGetLayerKey[];
+extern s32 *dataGetLayerResult;
 
-inline s32 factor5SortedTableLookupTaggedValue(u16 arg0, u16 *arg1) {
+inline s32 dataGetLayer(u16 id, u16 *n) {
     s32 *entry;
 
-    D_main_bss_8013AC7C = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC78, (u8 *)D_main_bss_80148450, D_main_bss_8013AF08, 8, (s32 (*)(void *, void *))compareHalfwordAtOffset4_v3);
-    D_main_bss_8013AC80 = entry;
+    dataGetLayerKeyId = id;
+    entry = sndBSearch(dataGetLayerKey, (u8 *)dataLayerTab, dataLayerNum, 8, (s32 (*)(void *, void *))layercmp);
+    dataGetLayerResult = entry;
     if (entry != NULL) {
-        *arg1 = ((u16 *)entry)[3];
-        return *D_main_bss_8013AC80;
+        *n = ((u16 *)entry)[3];
+        return *dataGetLayerResult;
     }
     return 0;
 }
 
-s32 cmpU16ByValue(u16 *arg0, u16 *arg1) {
-    return *arg0 - *arg1;
+s32 fxcmp(u16 *a, u16 *b) {
+    return *a - *b;
 }
 
-extern u16 D_main_bss_8013AC90;
+extern u16 dataGetFXKey;
 
-inline struct UnkSortedVoiceEntry *musyxSortedInsertByU16(u16 arg0) {
-    D_main_bss_8013AC90 = arg0;
-    return binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
+inline struct UnkSortedVoiceEntry *dataGetFX(u16 id) {
+    dataGetFXKey = id;
+    return sndBSearch(&dataGetFXKey, (u8 *)dataFXTab, dataFXNum, 12, (s32 (*)(void *, void *))fxcmp);
 }
 
 struct UnkVoiceListNode {
@@ -1092,31 +1098,31 @@ struct UnkVoiceListNode {
 };
 
 struct UnkVoicePoolEntry {
-    s32 unk00;
+    s32 addr;
     u8 pad04[0xC];
-    s32 unk10;
-    s32 unk14;
-    struct UnkVoiceListNode *unk18;
+    s32 child;
+    s32 parent;
+    struct UnkVoiceListNode *vidList;
     u8 pad1C[8];
-    u32 unk24;
-    s32 unk28;
+    u32 cFlags;
+    s32 age;
     u8 pad2C[2];
-    u8 unk2E;
+    u8 prio;
     u8 pad2F[0x15];
     s32 sweepOff[2];
     u8 sweepNum[2];
     u8 pad4E[2];
-    u8 unk50;
+    u8 fxFlag;
     u8 pad51[3];
-    u16 unk54;
+    u16 curNote;
     u8 pad56[0xE];
-    s32 unk64;
+    s32 id;
     u8 pad68[0x1C];
     s32 sweepAdd[2];
     u8 pad8C[0x20];
     u8 sweepCnt[2];
     u8 padAE[0xB];
-    u8 unkB9;
+    u8 block;
     u8 padBA[0xC2];
 };
 
@@ -1124,107 +1130,107 @@ extern struct UnkVoicePoolEntry synthVoice[];
 
 /* Single-field views of the 0x17C-byte voice pool, under the names the target relocations use. */
 struct UnkPoolWord {
-    s32 unk00;
+    s32 value;
     u8 pad04[0x178];
 };
 
 struct UnkPoolHalf {
-    u16 unk00;
+    u16 value;
     u8 pad02[0x17A];
 };
 
 struct UnkPoolByte {
-    u8 unk00;
+    u8 value;
     u8 pad01[0x17B];
 };
 
-extern struct UnkPoolWord D_main_bss_8013D8E4[]; /* +0x64 */
-extern struct UnkPoolWord D_main_bss_8013D8A4[]; /* +0x24 */
-extern struct UnkPoolWord D_main_bss_8013D890[]; /* +0x10 */
-extern struct UnkPoolHalf D_main_bss_8013D93E[]; /* +0xBE */
-extern struct UnkPoolByte D_main_bss_8013D8D9[]; /* +0x59 */
-extern struct UnkPoolByte D_main_bss_8013D8CF[]; /* +0x4F */
-extern struct UnkVoiceListNode *D_main_bss_8013AF00;
-extern struct UnkVoiceListNode *D_main_bss_8013AF04;
+extern struct UnkPoolWord synthVoiceId[]; /* +0x64 */
+extern struct UnkPoolWord synthVoiceCFlags[]; /* +0x24 */
+extern struct UnkPoolWord synthVoiceChild[]; /* +0x10 */
+extern struct UnkPoolHalf synthVoiceCurOutputVolume[]; /* +0xBE */
+extern struct UnkPoolByte synthVoiceSetupMidiSet[]; /* +0x59 */
+extern struct UnkPoolByte synthVoiceMidiSet[]; /* +0x4F */
+extern struct UnkVoiceListNode *vidRoot;
+extern struct UnkVoiceListNode *vidFree;
 struct UnkSynthVoice;
 
-void freeSynthVoiceFromActiveList(struct UnkSynthVoice *arg0) {
-    struct UnkVoicePoolEntry *voice = (struct UnkVoicePoolEntry *)arg0;
+void vidRemoveVoiceReferences(struct UnkSynthVoice *svoice) {
+    struct UnkVoicePoolEntry *voice = (struct UnkVoicePoolEntry *)svoice;
     struct UnkVoiceListNode *node;
     struct UnkVoiceListNode *free;
     s32 prev;
 
-    if (voice->unk64 != -1) {
-        prev = voice->unk14;
+    if (voice->id != -1) {
+        prev = voice->parent;
         if (prev != -1) {
-            synthVoice[prev & 0xFF].unk10 = voice->unk10;
-            if (voice->unk10 != -1) {
-                synthVoice[voice->unk10 & 0xFF].unk14 = voice->unk14;
+            synthVoice[prev & 0xFF].child = voice->child;
+            if (voice->child != -1) {
+                synthVoice[voice->child & 0xFF].parent = voice->parent;
             }
-        } else if (voice->unk10 != prev) {
-            voice->unk18->slot = voice->unk10;
-            synthVoice[voice->unk10 & 0xFF].unk14 = prev;
-            synthVoice[voice->unk10 & 0xFF].unk18 = voice->unk18;
+        } else if (voice->child != prev) {
+            voice->vidList->slot = voice->child;
+            synthVoice[voice->child & 0xFF].parent = prev;
+            synthVoice[voice->child & 0xFF].vidList = voice->vidList;
         } else {
-            if (voice->unk18->prev != NULL) {
-                voice->unk18->prev->next = voice->unk18->next;
+            if (voice->vidList->prev != NULL) {
+                voice->vidList->prev->next = voice->vidList->next;
             } else {
-                D_main_bss_8013AF00 = voice->unk18->next;
+                vidRoot = voice->vidList->next;
             }
-            node = voice->unk18;
+            node = voice->vidList;
             if (node->next != NULL) {
                 node->next->prev = node->prev;
-                node = voice->unk18;
+                node = voice->vidList;
             }
-            free = D_main_bss_8013AF04;
+            free = vidFree;
             node->next = free;
             if (free != NULL) {
-                free->prev = voice->unk18;
+                free->prev = voice->vidList;
             }
-            voice->unk18->prev = NULL;
-            D_main_bss_8013AF04 = voice->unk18;
+            voice->vidList->prev = NULL;
+            vidFree = voice->vidList;
         }
     }
 }
 
-extern u32 D_main_bss_8013ACF8;
+extern u32 vidCurrentId;
 
-static inline u32 nextVoiceHandle(void) {
+static inline u32 get_newvid(void) {
     u32 handle;
 
     do {
-        handle = D_main_bss_8013ACF8++;
+        handle = vidCurrentId++;
     } while (handle == -1);
     return handle;
 }
 
-u32 allocVoiceHandleNode(struct UnkVoicePoolEntry *arg0) {
+u32 vidMakeNew(struct UnkVoicePoolEntry *svoice) {
     u32 handle;
     struct UnkVoiceListNode *node;
     struct UnkVoiceListNode *prev;
     struct UnkVoiceListNode *new;
 
-    handle = nextVoiceHandle();
+    handle = get_newvid();
     prev = NULL;
-    for (node = D_main_bss_8013AF00; node != NULL; node = node->next) {
+    for (node = vidRoot; node != NULL; node = node->next) {
         if (handle < node->handle) {
             break;
         }
         if (node->handle == handle) {
-            handle = nextVoiceHandle();
+            handle = get_newvid();
         }
         prev = node;
     }
-    new = D_main_bss_8013AF04;
+    new = vidFree;
     if (new == NULL) {
         return -1;
     }
-    D_main_bss_8013AF04 = new->next;
-    if (D_main_bss_8013AF04 != NULL) {
-        D_main_bss_8013AF04->prev = NULL;
+    vidFree = new->next;
+    if (vidFree != NULL) {
+        vidFree->prev = NULL;
     }
     if (prev == NULL) {
-        D_main_bss_8013AF00 = new;
+        vidRoot = new;
     } else {
         prev->next = new;
     }
@@ -1234,30 +1240,30 @@ u32 allocVoiceHandleNode(struct UnkVoicePoolEntry *arg0) {
         node->prev = new;
     }
     new->handle = handle;
-    new->slot = arg0->unk64;
-    arg0->unk18 = new;
+    new->slot = svoice->id;
+    svoice->vidList = new;
     return handle;
 }
 
-static inline struct UnkVoiceListNode *findVoiceNodeByHandle(u32 arg0) {
+static inline struct UnkVoiceListNode *get_vidlist(u32 vid) {
     struct UnkVoiceListNode *node;
 
-    for (node = D_main_bss_8013AF00; node != NULL; node = node->next) {
-        if (node->handle == arg0) {
+    for (node = vidRoot; node != NULL; node = node->next) {
+        if (node->handle == vid) {
             return node;
         }
-        if (node->handle > arg0) {
+        if (node->handle > vid) {
             return NULL;
         }
     }
     return NULL;
 }
 
-static inline s32 resolveVoiceSlotInline(s32 arg0) {
+static inline s32 vidGetInternalIdInline(s32 vid) {
     struct UnkVoiceListNode *node;
 
-    if (arg0 != -1) {
-        node = findVoiceNodeByHandle(arg0);
+    if (vid != -1) {
+        node = get_vidlist(vid);
         if (node != NULL) {
             return node->slot;
         }
@@ -1265,11 +1271,11 @@ static inline s32 resolveVoiceSlotInline(s32 arg0) {
     return -1;
 }
 
-s32 resolveVoiceSlotByHandle(s32 arg0) {
+s32 vidGetInternalId(s32 vid) {
     struct UnkVoiceListNode *node;
 
-    if (arg0 != -1) {
-        node = findVoiceNodeByHandle(arg0);
+    if (vid != -1) {
+        node = get_vidlist(vid);
         if (node != NULL) {
             return node->slot;
         }
@@ -1277,22 +1283,22 @@ s32 resolveVoiceSlotByHandle(s32 arg0) {
     return -1;
 }
 
-/* MusyX synthIdleWaitActive: set around the voice scan in anyAudioSlotActive (sndIsIdle), which the menus poll
+/* MusyX synthIdleWaitActive: set around the voice scan in sndIsIdle (sndIsIdle), which the menus poll
    from the game thread, and read by the voice allocator on the audio side; volatile for that sharing (the target
    keeps the stores in initMusyXEngine out of delay slots, as a volatile access must be). */
-extern volatile u8 D_main_bss_8013ACF4;
-extern u8 D_main_bss_80141AD0;
-extern u8 D_main_bss_80141AD1;
-extern u8 D_main_bss_8013B038;
-extern struct UnkPoolWord D_main_bss_8013D8A8[]; /* +0x28 */
-extern struct UnkPoolByte D_main_bss_8013D8AE[]; /* +0x2E */
-extern struct UnkPoolByte D_main_bss_8013D8D0[]; /* +0x50 */
-extern struct UnkPoolHalf D_main_bss_8013D936[]; /* +0xB6 */
-extern struct UnkPoolByte D_main_bss_8013D939[]; /* +0xB9 */
+extern volatile u8 synthIdleWaitActive;
+extern u8 synthInfoVoiceNum;
+extern u8 synthInfoMaxMusic;
+extern u8 synthInfoMaxSFX;
+extern struct UnkPoolWord synthVoiceAge[]; /* +0x28 */
+extern struct UnkPoolByte synthVoicePrio[]; /* +0x2E */
+extern struct UnkPoolByte synthVoiceFxFlag[]; /* +0x50 */
+extern struct UnkPoolHalf synthVoiceAllocId[]; /* +0xB6 */
+extern struct UnkPoolByte synthVoiceBlock[]; /* +0xB9 */
 
 /* MusyX voiceAllocate: the best-candidate updates are written as nested ifs with one `best = i` per arm, as in the
    MusyX source; jump2 cross-jumps the arms afterwards, but the extra stores give i the weight that puts it in t0. */
-s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
+s32 voiceAllocate(u8 prio, u8 maxVoices, u16 allocId, u8 fxFlag) {
     s32 limit;
     s32 keyCount;
     s32 groupCount;
@@ -1300,37 +1306,37 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
     s32 groupBest;
     s32 i;
 
-    if (D_main_bss_8013ACF4 == 0) {
-        if (arg3) {
-            limit = D_main_bss_8013B038;
+    if (synthIdleWaitActive == 0) {
+        if (fxFlag) {
+            limit = synthInfoMaxSFX;
         } else {
-            limit = D_main_bss_80141AD1;
+            limit = synthInfoMaxMusic;
         }
-        if (arg1 < D_main_bss_80141AD0) {
+        if (maxVoices < synthInfoVoiceNum) {
             goto search;
         }
-        if (limit < D_main_bss_80141AD0) {
+        if (limit < synthInfoVoiceNum) {
         search:
             keyCount = 0;
             groupCount = 0;
             keyBest = -1;
             groupBest = -1;
-            for (i = 0; i < D_main_bss_80141AD0; i++) {
-                if (D_main_bss_8013D939[i].unk00 != 0) {
+            for (i = 0; i < synthInfoVoiceNum; i++) {
+                if (synthVoiceBlock[i].value != 0) {
                     continue;
                 }
-                if (synthVoice[i].unk00 == 0) {
+                if (synthVoice[i].addr == 0) {
                     continue;
                 }
-                if (D_main_bss_8013D8D0[i].unk00 == arg3) {
+                if (synthVoiceFxFlag[i].value == fxFlag) {
                     groupCount++;
-                    if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                    if (!(synthVoiceCFlags[i].value & 1)) {
                         if (groupBest != -1) {
-                            if (D_main_bss_8013D8AE[i].unk00 != D_main_bss_8013D8AE[groupBest].unk00) {
-                                if (D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[groupBest].unk00) {
+                            if (synthVoicePrio[i].value != synthVoicePrio[groupBest].value) {
+                                if (synthVoicePrio[i].value < synthVoicePrio[groupBest].value) {
                                     groupBest = i;
                                 }
-                            } else if ((u32)D_main_bss_8013D8A8[i].unk00 < (u32)D_main_bss_8013D8A8[groupBest].unk00) {
+                            } else if ((u32)synthVoiceAge[i].value < (u32)synthVoiceAge[groupBest].value) {
                                 groupBest = i;
                             }
                         } else {
@@ -1338,15 +1344,15 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
                         }
                     }
                 }
-                if (D_main_bss_8013D936[i].unk00 == arg2) {
+                if (synthVoiceAllocId[i].value == allocId) {
                     keyCount++;
-                    if (!(D_main_bss_8013D8A4[i].unk00 & 1)) {
+                    if (!(synthVoiceCFlags[i].value & 1)) {
                         if (keyBest != -1) {
-                            if (D_main_bss_8013D8AE[i].unk00 != D_main_bss_8013D8AE[keyBest].unk00) {
-                                if (D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[keyBest].unk00) {
+                            if (synthVoicePrio[i].value != synthVoicePrio[keyBest].value) {
+                                if (synthVoicePrio[i].value < synthVoicePrio[keyBest].value) {
                                     keyBest = i;
                                 }
-                            } else if ((u32)D_main_bss_8013D8A8[i].unk00 < (u32)D_main_bss_8013D8A8[keyBest].unk00) {
+                            } else if ((u32)synthVoiceAge[i].value < (u32)synthVoiceAge[keyBest].value) {
                                 keyBest = i;
                             }
                         } else {
@@ -1355,115 +1361,115 @@ s32 allocateSynthVoice(u8 arg0, u8 arg1, u16 arg2, u8 arg3) {
                     }
                 }
             }
-            if (keyCount >= arg1) {
-                if (keyBest != -1 && arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
+            if (keyCount >= maxVoices) {
+                if (keyBest != -1 && prio >= synthVoicePrio[keyBest].value) {
                     return keyBest;
                 }
                 return -1;
             }
             if (groupCount >= limit) {
-                if (groupBest != -1 && arg0 >= D_main_bss_8013D8AE[groupBest].unk00) {
+                if (groupBest != -1 && prio >= synthVoicePrio[groupBest].value) {
                     return groupBest;
                 }
                 return -1;
             }
         }
         keyBest = -1;
-        for (i = 0; i < D_main_bss_80141AD0; i++) {
-            if (D_main_bss_8013D8A4[i].unk00 & 1) {
+        for (i = 0; i < synthInfoVoiceNum; i++) {
+            if (synthVoiceCFlags[i].value & 1) {
                 continue;
             }
-            if (D_main_bss_8013D939[i].unk00 != 0) {
+            if (synthVoiceBlock[i].value != 0) {
                 continue;
             }
             if (keyBest != -1) {
-                if (D_main_bss_8013D8AE[i].unk00 < D_main_bss_8013D8AE[keyBest].unk00) {
+                if (synthVoicePrio[i].value < synthVoicePrio[keyBest].value) {
                     keyBest = i;
-                } else if (D_main_bss_8013D8AE[keyBest].unk00 == D_main_bss_8013D8AE[i].unk00 &&
-                     (u32)D_main_bss_8013D8A8[keyBest].unk00 > (u32)D_main_bss_8013D8A8[i].unk00) {
+                } else if (synthVoicePrio[keyBest].value == synthVoicePrio[i].value &&
+                     (u32)synthVoiceAge[keyBest].value > (u32)synthVoiceAge[i].value) {
                     keyBest = i;
                 }
             } else {
                 keyBest = i;
             }
         }
-        if (keyBest != -1 && arg0 >= D_main_bss_8013D8AE[keyBest].unk00) {
+        if (keyBest != -1 && prio >= synthVoicePrio[keyBest].value) {
             return keyBest;
         }
     }
     return -1;
 }
 
-s32 allocateSynthVoice(u8, u8, u16, u8);
+s32 voiceAllocate(u8, u8, u16, u8);
 
 struct UnkSynthVoice;
 
-s32 stopVoiceByKey(u8 arg0) {
-    s32 slot = allocateSynthVoice(arg0, 0xFF, 0xFFFF, 1);
+s32 voiceBlock(u8 prio) {
+    s32 slot = voiceAllocate(prio, 0xFF, 0xFFFF, 1);
 
     if (slot != -1) {
-        synthVoice[slot].unkB9 = 1;
-        freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&synthVoice[slot]);
-        synthVoice[slot].unk64 = -1;
-        if (isAudioSlotActive(slot)) {
-            stopVoiceMarkRetrigger(slot);
+        synthVoice[slot].block = 1;
+        vidRemoveVoiceReferences((struct UnkSynthVoice *)&synthVoice[slot]);
+        synthVoice[slot].id = -1;
+        if (hwIsActive(slot)) {
+            hwBreak(slot);
         }
-        synthVoice[slot].unk00 = 0;
-        synthVoice[slot].unk2E = 0;
+        synthVoice[slot].addr = 0;
+        synthVoice[slot].prio = 0;
     }
     return slot;
 }
 
-void silenceVoiceSlot(s32 arg0) {
-    if (arg0 != -1) {
-        if (isAudioSlotActive(arg0)) {
-            stopVoiceMarkRetrigger(arg0);
+void voiceUnblock(s32 voice) {
+    if (voice != -1) {
+        if (hwIsActive(voice)) {
+            hwBreak(voice);
         }
-        D_main_bss_8013D939[arg0].unk00 = 0;
+        synthVoiceBlock[voice].value = 0;
     }
 }
 
 struct UnkGlideVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x48];
-    u32 unk70;
+    u32 curPitch;
     u8 pad74[0x20];
-    u32 unk94;
-    u32 unk98;
-    u32 unk9C;
+    u32 portTime;
+    u32 portDuration;
+    u32 portStartPitch;
 };
 
-extern s32 D_main_bss_8013ACC8;
+extern s32 gSynthDeltaTime;
 
-static inline u32 computeVoiceGlidePitchInline(struct UnkGlideVoice *arg0) {
+static inline u32 computeVoiceGlidePitchInline(struct UnkGlideVoice *svoice) {
     u32 pos;
     u32 end;
     u32 t;
 
-    if (arg0->unk24 & 0x800) {
-        pos = arg0->unk94;
-        end = arg0->unk98;
+    if (svoice->cFlags & 0x800) {
+        pos = svoice->portTime;
+        end = svoice->portDuration;
         if (pos < end) {
             t = (pos << 8) / (end >> 8);
-            arg0->unk94 = pos + D_main_bss_8013ACC8;
-            return t * (arg0->unk70 >> 16) + (0x10000 - t) * (arg0->unk9C >> 16);
+            svoice->portTime = pos + gSynthDeltaTime;
+            return t * (svoice->curPitch >> 16) + (0x10000 - t) * (svoice->portStartPitch >> 16);
         }
     }
-    return arg0->unk70;
+    return svoice->curPitch;
 }
 
-u32 computeVoiceGlidePitch(struct UnkGlideVoice *arg0) {
-    return computeVoiceGlidePitchInline(arg0);
+u32 computeVoiceGlidePitch(struct UnkGlideVoice *svoice) {
+    return computeVoiceGlidePitchInline(svoice);
 }
 
-u16 queryVoicePlayPositionByHandle(s32 arg0) {
-    s32 slot = resolveVoiceSlotInline(arg0);
+u16 synthGetVolume(s32 vid) {
+    s32 slot = vidGetInternalIdInline(vid);
 
     if (slot != -1) {
-        if (D_main_bss_8013D8E4[slot & 0xFF].unk00 == slot) {
-            if (!(D_main_bss_8013D8A4[slot & 0xFF].unk00 & 2)) {
-                return D_main_bss_8013D93E[slot & 0xFF].unk00;
+        if (synthVoiceId[slot & 0xFF].value == slot) {
+            if (!(synthVoiceCFlags[slot & 0xFF].value & 2)) {
+                return synthVoiceCurOutputVolume[slot & 0xFF].value;
             }
         }
         return 0;
@@ -1471,44 +1477,44 @@ u16 queryVoicePlayPositionByHandle(s32 arg0) {
     return 0;
 }
 
-extern struct UnkPoolByte D_main_bss_8013D8CE[]; /* +0x4E */
-extern struct UnkPoolHalf D_main_bss_8013D8D4[]; /* +0x54 */
-extern struct UnkPoolWord D_main_bss_8013D8E0[]; /* +0x60 */
-extern struct UnkPoolWord D_main_bss_8013D8F0[]; /* +0x70 */
-extern struct UnkPoolWord D_main_bss_8013D894[]; /* +0x14 */
-extern struct UnkPoolWord D_main_bss_8013D914[]; /* +0x94 */
-extern struct UnkPoolWord D_main_bss_8013D91C[]; /* +0x9C */
-extern struct UnkPoolByte D_main_bss_8013D93D[]; /* +0xBD */
+extern struct UnkPoolByte synthVoiceMidi[]; /* +0x4E */
+extern struct UnkPoolHalf synthVoiceCurNote[]; /* +0x54 */
+extern struct UnkPoolWord synthVoiceSInfo[]; /* +0x60 */
+extern struct UnkPoolWord synthVoiceCurPitch[]; /* +0x70 */
+extern struct UnkPoolWord synthVoiceParent[]; /* +0x14 */
+extern struct UnkPoolWord synthVoicePortTime[]; /* +0x94 */
+extern struct UnkPoolWord synthVoicePortStartPitch[]; /* +0x9C */
+extern struct UnkPoolByte synthVoiceLastNote[]; /* +0xBD */
 s32 musyxComputeNotePlaybackRate(u8, s32);
 
-/* Inline copy of allocVoiceHandleNode, which the original inlines here. */
-static inline u32 allocVoiceHandleNodeInline(struct UnkVoicePoolEntry *arg0) {
+/* Inline copy of vidMakeNew, which the original inlines here. */
+static inline u32 vidMakeNewInline(struct UnkVoicePoolEntry *svoice) {
     u32 handle;
     struct UnkVoiceListNode *node;
     struct UnkVoiceListNode *prev;
     struct UnkVoiceListNode *new;
 
-    handle = nextVoiceHandle();
+    handle = get_newvid();
     prev = NULL;
-    for (node = D_main_bss_8013AF00; node != NULL; node = node->next) {
+    for (node = vidRoot; node != NULL; node = node->next) {
         if (handle < node->handle) {
             break;
         }
         if (node->handle == handle) {
-            handle = nextVoiceHandle();
+            handle = get_newvid();
         }
         prev = node;
     }
-    new = D_main_bss_8013AF04;
+    new = vidFree;
     if (new == NULL) {
         return -1;
     }
-    D_main_bss_8013AF04 = new->next;
-    if (D_main_bss_8013AF04 != NULL) {
-        D_main_bss_8013AF04->prev = NULL;
+    vidFree = new->next;
+    if (vidFree != NULL) {
+        vidFree->prev = NULL;
     }
     if (prev == NULL) {
-        D_main_bss_8013AF00 = new;
+        vidRoot = new;
     } else {
         prev->next = new;
     }
@@ -1518,8 +1524,8 @@ static inline u32 allocVoiceHandleNodeInline(struct UnkVoicePoolEntry *arg0) {
         node->prev = new;
     }
     new->handle = handle;
-    new->slot = arg0->unk64;
-    arg0->unk18 = new;
+    new->slot = svoice->id;
+    svoice->vidList = new;
     return handle;
 }
 
@@ -1527,7 +1533,7 @@ static inline u32 allocVoiceHandleNodeInline(struct UnkVoicePoolEntry *arg0) {
    in the original: gcc then sees the halfword store and the following byte load of +0x55 (the low byte, from the
    u16 passed as a u8) as overlapping, and keeps the two link stores in source order. Its relocations name
    synthVoice+off where splat's names are D_main_bss_8013D8xx: same addresses, same ROM bytes. */
-s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
+s32 do_voice_portamento(u8 key, u8 midi, u8 midiSet) {
     s32 handle = -1;
     u32 i;
     struct UnkVoicePoolEntry *voice;
@@ -1536,15 +1542,15 @@ s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
     s32 oldKey;
     u32 flags;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
+    for (i = 0; i < synthInfoVoiceNum; i++) {
         voice = &synthVoice[i];
-        if (D_main_bss_8013D8CE[i].unk00 != arg1) {
+        if (synthVoiceMidi[i].value != midi) {
             continue;
         }
-        if (D_main_bss_8013D8CF[i].unk00 != arg2) {
+        if (synthVoiceMidiSet[i].value != midiSet) {
             continue;
         }
-        flags = D_main_bss_8013D8A4[i].unk00;
+        flags = synthVoiceCFlags[i].value;
         if (!(flags & 0x10)) {
             continue;
         }
@@ -1553,44 +1559,44 @@ s32 findActiveVoiceByKeyPair(u8 arg0, u8 arg1, u8 arg2) {
                 continue;
             }
         }
-        if (!isAudioSlotActive(i)) {
+        if (!hwIsActive(i)) {
             continue;
         }
         pitch = computeVoiceGlidePitchInline((struct UnkGlideVoice *)voice);
-        oldKey = synthVoice[i].unk54;
-        synthVoice[i].unk54 = arg0;
-        D_main_bss_8013D91C[i].unk00 = pitch;
-        D_main_bss_8013D914[i].unk00 = 0;
-        D_main_bss_8013D93D[i].unk00 = oldKey;
-        D_main_bss_8013D8F0[i].unk00 = musyxComputeNotePlaybackRate(synthVoice[i].unk54, D_main_bss_8013D8E0[i].unk00) << 16;
-        freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&synthVoice[i]);
+        oldKey = synthVoice[i].curNote;
+        synthVoice[i].curNote = key;
+        synthVoicePortStartPitch[i].value = pitch;
+        synthVoicePortTime[i].value = 0;
+        synthVoiceLastNote[i].value = oldKey;
+        synthVoiceCurPitch[i].value = musyxComputeNotePlaybackRate(synthVoice[i].curNote, synthVoiceSInfo[i].value) << 16;
+        vidRemoveVoiceReferences((struct UnkSynthVoice *)&synthVoice[i]);
         if (handle == -1) {
-            D_main_bss_8013D890[i].unk00 = -1;
-            D_main_bss_8013D894[i].unk00 = -1;
-            handle = allocVoiceHandleNodeInline(&synthVoice[i]);
+            synthVoiceChild[i].value = -1;
+            synthVoiceParent[i].value = -1;
+            handle = vidMakeNewInline(&synthVoice[i]);
         } else {
-            synthVoice[prev & 0xFF].unk10 = D_main_bss_8013D8E4[i].unk00;
-            synthVoice[i].unk14 = prev;
+            synthVoice[prev & 0xFF].child = synthVoiceId[i].value;
+            synthVoice[i].parent = prev;
         }
-        prev = D_main_bss_8013D8E4[i].unk00;
+        prev = synthVoiceId[i].value;
     }
     if (handle != -1) {
-        if (D_main_bss_8013D8CF[i].unk00 != 0xFF) {
-            D_main_bss_80142040[D_main_bss_8013D8CF[i].unk00][arg1] = arg0;
+        if (synthVoiceMidiSet[i].value != 0xFF) {
+            midi_lastNote[synthVoiceMidiSet[i].value][midi] = key;
         } else {
-            D_main_bss_8013C460[arg1] = arg0;
+            fx_lastNote[midi] = key;
         }
     }
     return handle;
 }
 
-s32 findActiveVoiceByKeyPair(u8, u8, u8);
+s32 do_voice_portamento(u8, u8, u8);
 
-inline s32 findVoiceForNote(u8 arg0, u8 arg1, u8 arg2) {
+inline s32 check_portamento(u8 key, u8 midi, u8 midiSet) {
     s32 voice;
 
-    if (arg1 != 0xFF && getChannelByteParamAlt(arg1, arg2) != 0) {
-        voice = findActiveVoiceByKeyPair(arg0 & 0x7F, arg1, arg2);
+    if (midi != 0xFF && inpGetMidiPortState(midi, midiSet) != 0) {
+        voice = do_voice_portamento(key & 0x7F, midi, midiSet);
         if (voice != -1) {
             return voice;
         }
@@ -1598,72 +1604,72 @@ inline s32 findVoiceForNote(u8 arg0, u8 arg1, u8 arg2) {
     return -1;
 }
 
-extern struct UnkPoolWord D_main_bss_8013D884[]; /* +0x04 */
-extern struct UnkPoolWord D_main_bss_8013D888[]; /* +0x08 */
-extern struct UnkPoolHalf D_main_bss_8013D8AC[]; /* +0x2C */
-extern struct UnkPoolWord D_main_bss_8013D8C0[]; /* +0x40 */
-extern struct UnkPoolHalf D_main_bss_8013D8D2[]; /* +0x52 */
-extern struct UnkPoolByte D_main_bss_8013D8D6[]; /* +0x56 */
-extern struct UnkPoolByte D_main_bss_8013D8D7[]; /* +0x57 */
-extern struct UnkPoolByte D_main_bss_8013D8D8[]; /* +0x58 */
-extern struct UnkPoolByte D_main_bss_8013D8DA[]; /* +0x5A */
-extern struct UnkPoolHalf D_main_bss_8013D8E8[]; /* +0x68 */
-extern struct UnkPoolByte D_main_bss_8013D93B[]; /* +0xBB */
-extern struct UnkPoolByte D_main_bss_8013D93C[]; /* +0xBC */
-void resetChannelStateRecord(u8, u8);
+extern struct UnkPoolWord synthVoiceCurAddr[]; /* +0x04 */
+extern struct UnkPoolWord synthVoiceCallStackAddr[]; /* +0x08 */
+extern struct UnkPoolHalf synthVoiceAgeSpeed[]; /* +0x2C */
+extern struct UnkPoolWord synthVoiceWait[]; /* +0x40 */
+extern struct UnkPoolHalf synthVoiceOrgNote[]; /* +0x52 */
+extern struct UnkPoolByte synthVoiceSetupVol[]; /* +0x56 */
+extern struct UnkPoolByte synthVoiceSetupPan[]; /* +0x57 */
+extern struct UnkPoolByte synthVoiceSetupMidi[]; /* +0x58 */
+extern struct UnkPoolByte synthVoiceSetupTrack[]; /* +0x5A */
+extern struct UnkPoolHalf synthVoiceMacroId[]; /* +0x68 */
+extern struct UnkPoolByte synthVoiceSetupVGroup[]; /* +0xBB */
+extern struct UnkPoolByte synthVoiceCurDetune[]; /* +0xBC */
+void inpResetMidiCtrl(u8, u8);
 
-s32 startNoteOnVoice(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6, u16 arg7, u16 arg8, u8 arg9, u8 arg10) {
-    u8 prio = arg0 >> 8;
-    u8 lo = arg0; /* needed to match: a u8 copy of arg0 is what lives across the first call */
-    u32 id = arg0 >> 16;
-    u8 note = arg2;
+s32 macStart(u32 macKey, u16 allocId, u8 key, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 step, u16 trackId, u8 newVid, u8 vGroup) {
+    u8 prio = macKey >> 8;
+    u8 maxVoices = macKey; /* needed to match: a u8 copy of macKey is what lives across the first call */
+    u32 id = macKey >> 16;
+    u8 note = key;
     u8 *table;
     s32 slot;
 
-    table = factor5BucketedTableLookupValue(id);
+    table = dataGetMacro(id);
     if (table != NULL) {
-        slot = allocateSynthVoice(prio, lo, arg1, note >> 7);
+        slot = voiceAllocate(prio, maxVoices, allocId, note >> 7);
         if (slot != -1) {
-            freeSynthVoiceFromActiveList((struct UnkSynthVoice *)&synthVoice[slot]);
-            D_main_bss_8013D8A4[slot].unk00 = (D_main_bss_8013D8A4[slot].unk00 & 0x10) | 2;
-            if (isAudioSlotActive(slot)) {
-                D_main_bss_8013D8A4[slot].unk00 |= 1;
+            vidRemoveVoiceReferences((struct UnkSynthVoice *)&synthVoice[slot]);
+            synthVoiceCFlags[slot].value = (synthVoiceCFlags[slot].value & 0x10) | 2;
+            if (hwIsActive(slot)) {
+                synthVoiceCFlags[slot].value |= 1;
             }
-            D_main_bss_8013D8C0[slot].unk00 = 0;
-            if (arg2 & 0x80) {
-                note = arg2 & 0x7F;
-                D_main_bss_8013D8D0[slot].unk00 = 1;
-                resetChannelStateRecord(slot, 0xFF);
-                D_main_bss_8013D8D8[slot].unk00 = slot;
-                D_main_bss_8013D8D9[slot].unk00 = 0xFF;
+            synthVoiceWait[slot].value = 0;
+            if (key & 0x80) {
+                note = key & 0x7F;
+                synthVoiceFxFlag[slot].value = 1;
+                inpResetMidiCtrl(slot, 0xFF);
+                synthVoiceSetupMidi[slot].value = slot;
+                synthVoiceSetupMidiSet[slot].value = 0xFF;
             } else {
-                D_main_bss_8013D8D0[slot].unk00 = 0;
-                D_main_bss_8013D8D8[slot].unk00 = arg5;
-                D_main_bss_8013D8D9[slot].unk00 = arg6;
+                synthVoiceFxFlag[slot].value = 0;
+                synthVoiceSetupMidi[slot].value = midi;
+                synthVoiceSetupMidiSet[slot].value = midiSet;
             }
-            D_main_bss_8013D8AE[slot].unk00 = prio;
-            D_main_bss_8013D8A8[slot].unk00 = 0xEA600000;
-            D_main_bss_8013D8E8[slot].unk00 = id;
-            D_main_bss_8013D936[slot].unk00 = arg1;
-            D_main_bss_8013D8AC[slot].unk00 = 0x10;
-            synthVoice[slot].unk00 = (s32)table;
-            D_main_bss_8013D884[slot].unk00 = (s32)(table + arg7 * 8);
-            D_main_bss_8013D8D2[slot].unk00 = note;
-            D_main_bss_8013D8D4[slot].unk00 = note;
-            D_main_bss_8013D93C[slot].unk00 = 0;
-            D_main_bss_8013D8D6[slot].unk00 = arg3;
-            D_main_bss_8013D8D7[slot].unk00 = arg4;
+            synthVoicePrio[slot].value = prio;
+            synthVoiceAge[slot].value = 0xEA600000;
+            synthVoiceMacroId[slot].value = id;
+            synthVoiceAllocId[slot].value = allocId;
+            synthVoiceAgeSpeed[slot].value = 0x10;
+            synthVoice[slot].addr = (s32)table;
+            synthVoiceCurAddr[slot].value = (s32)(table + step * 8);
+            synthVoiceOrgNote[slot].value = note;
+            synthVoiceCurNote[slot].value = note;
+            synthVoiceCurDetune[slot].value = 0;
+            synthVoiceSetupVol[slot].value = vol;
+            synthVoiceSetupPan[slot].value = pan;
             /* needed to match: written before D890 (the scheduler puts it after D888) */
-            D_main_bss_8013D8DA[slot].unk00 = arg8;
-            D_main_bss_8013D890[slot].unk00 = -1;
-            D_main_bss_8013D894[slot].unk00 = -1;
-            D_main_bss_8013D888[slot].unk00 = 0;
-            D_main_bss_8013D93B[slot].unk00 = arg10;
-            D_main_bss_8013D8E4[slot].unk00 = (id << 16) | (note << 8) | slot;
-            if (arg9 != 0) {
-                return allocVoiceHandleNodeInline(&synthVoice[slot]);
+            synthVoiceSetupTrack[slot].value = trackId;
+            synthVoiceChild[slot].value = -1;
+            synthVoiceParent[slot].value = -1;
+            synthVoiceCallStackAddr[slot].value = 0;
+            synthVoiceSetupVGroup[slot].value = vGroup;
+            synthVoiceId[slot].value = (id << 16) | (note << 8) | slot;
+            if (newVid != 0) {
+                return vidMakeNewInline(&synthVoice[slot]);
             }
-            return D_main_bss_8013D8E4[slot].unk00;
+            return synthVoiceId[slot].value;
         }
     }
     return -1;
@@ -1680,7 +1686,7 @@ struct UnkKeymapEntry {
     u8 pad9[3];
 };
 
-s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6, u16 arg7, u16 arg8, u8 arg9) {
+s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi, u8 midiSet, u16 step, u16 trackId, u8 vGroup) {
     u16 count;
     struct UnkKeymapEntry *base;
     struct UnkKeymapEntry *entry;
@@ -1696,14 +1702,14 @@ s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5
     u8 vol;
     u32 key;
 
-    base = (struct UnkKeymapEntry *)factor5SortedTableLookupTaggedValue(arg0 >> 16, &count);
+    base = (struct UnkKeymapEntry *)dataGetLayer(layerKey >> 16, &count);
     if (base != NULL) {
         for (i = 0; i < count; i++) {
             entry = &base[i];
-            if (entry->id != 0xFFFF && (arg2 & 0x7F) >= entry->lo && entry->hi >= (arg2 & 0x7F)) {
-                note = (arg2 & 0x7F) + entry->transpose;
+            if (entry->id != 0xFFFF && (inKey & 0x7F) >= entry->lo && entry->hi >= (inKey & 0x7F)) {
+                note = (inKey & 0x7F) + entry->transpose;
                 note = (note < 0x80) ? ((note < 0) ? 0 : note) : 0x7F;
-                voice = findVoiceForNote(note, arg5, arg6);
+                voice = check_portamento(note, midi, midiSet);
                 if (voice != -1) {
                     return voice;
                 }
@@ -1711,7 +1717,7 @@ s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5
                 if (!(entry->pan & 0x80)) {
                     /* needed to match: the subtraction as its own statement, the clamp through t */
                     pan = entry->pan - 0x40;
-                    pan = arg4 + pan;
+                    pan = inPan + pan;
                     if (pan >= 0) {
                         t = 0x7F;
                         if (pan < 0x80) {
@@ -1722,26 +1728,26 @@ s32 applyNoteEventToGroup(u32 arg0, u16 arg1, u8 arg2, u8 arg3, u8 arg4, u8 arg5
                     }
                     pan = t;
                 }
-                vol = (arg3 * entry->volume) / 127;
-                /* needed to match: in one expression the arg0 byte is hoisted out of the loop */
-                prio = (arg0 >> 8) & 0xFF;
+                vol = (inVol * entry->volume) / 127;
+                /* needed to match: in one expression the layerKey byte is hoisted out of the loop */
+                prio = (layerKey >> 8) & 0xFF;
                 prio += entry->prio;
                 prio = (prio < 0x100) ? ((prio < 0) ? 0 : prio) : 0xFF;
                 /* needed to match: built in steps, or the ors are reassociated */
-                key = arg0 & 0xFF;
+                key = layerKey & 0xFF;
                 key |= prio << 8;
                 key |= entry->id << 16;
                 if (!(entry->id & 0xC000)) {
                     if (handle == -1) {
-                        prev = startNoteOnVoice(key, arg1, note | (arg2 & 0x80), vol, pan, arg5, arg6, arg7, arg8, 0, arg9);
+                        prev = macStart(key, allocId, note | (inKey & 0x80), vol, pan, midi, midiSet, step, trackId, 0, vGroup);
                         if (prev != -1) {
-                            handle = allocVoiceHandleNodeInline(&synthVoice[prev & 0xFF]);
+                            handle = vidMakeNewInline(&synthVoice[prev & 0xFF]);
                         }
                     } else {
-                        next = startNoteOnVoice(key, arg1, note | (arg2 & 0x80), vol, pan, arg5, arg6, arg7, arg8, 0, arg9);
+                        next = macStart(key, allocId, note | (inKey & 0x80), vol, pan, midi, midiSet, step, trackId, 0, vGroup);
                         if (next != -1) {
-                            synthVoice[prev & 0xFF].unk10 = next;
-                            synthVoice[next & 0xFF].unk14 = prev;
+                            synthVoice[prev & 0xFF].child = next;
+                            synthVoice[next & 0xFF].parent = prev;
                             prev = next;
                         }
                     }
@@ -1760,7 +1766,7 @@ struct UnkKeymapNote {
     u8 pad6[2];
 };
 
-s32 dispatchSequencerNoteEvent(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 arg6, u16 arg7, u8 arg8, s16 arg9) {
+s32 synthStartSound(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 step, u16 trackId, u8 vGroup, s16 prioOffset) {
     u16 id = key >> 16;
     s32 prio;
     s32 voice;
@@ -1769,7 +1775,7 @@ s32 dispatchSequencerNoteEvent(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 mid
     s32 p;
     s32 idx;
 
-    prio = ((key >> 8) & 0xFF) + arg9;
+    prio = ((key >> 8) & 0xFF) + prioOffset;
     if (prio >= 0) {
         p = 0xFF;
         if (prio < 0x100) {
@@ -1782,13 +1788,13 @@ s32 dispatchSequencerNoteEvent(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 mid
     key = (key & 0xFFFF00FF) | (prio << 8);
     switch (id & 0xC000) {
         case 0:
-            voice = findVoiceForNote(note, midi, midiSet);
+            voice = check_portamento(note, midi, midiSet);
             if (voice != -1) {
                 return voice;
             }
-            return startNoteOnVoice(key, key >> 16, note, vol, pan, midi, midiSet, arg6, arg7, 1, arg8);
+            return macStart(key, key >> 16, note, vol, pan, midi, midiSet, step, trackId, 1, vGroup);
         case 0x4000:
-            table = (struct UnkKeymapNote *)factor5SortedTableLookupValue(id);
+            table = (struct UnkKeymapNote *)dataGetKeymap(id);
             if (table == NULL) {
                 return -1;
             }
@@ -1818,472 +1824,472 @@ s32 dispatchSequencerNoteEvent(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 mid
             key |= prio << 8;
             key |= table[idx].id << 16;
             if (!(table[idx].id & 0xC000)) {
-                voice = findVoiceForNote(n, midi, midiSet);
+                voice = check_portamento(n, midi, midiSet);
                 if (voice != -1) {
                     return voice;
                 }
-                return startNoteOnVoice(key, id, n | (note & 0x80), vol, pan, midi, midiSet, arg6, arg7, 1, arg8);
+                return macStart(key, id, n | (note & 0x80), vol, pan, midi, midiSet, step, trackId, 1, vGroup);
             }
-            return applyNoteEventToGroup(key, id, n | (note & 0x80), vol, pan, midi, midiSet, arg6, arg7, arg8);
+            return StartLayer(key, id, n | (note & 0x80), vol, pan, midi, midiSet, step, trackId, vGroup);
         case 0x8000:
-            return applyNoteEventToGroup(key, key >> 16, note, vol, pan, midi, midiSet, arg6, arg7, arg8);
+            return StartLayer(key, key >> 16, note, vol, pan, midi, midiSet, step, trackId, vGroup);
     }
     return -1;
 }
 
 
-inline s32 musyxNoteEventLockedDispatch(u16 key, u8 a, u8 b) {
+inline s32 synthFXStart(u16 fid, u8 vol, u8 pan) {
     struct UnkSortedVoiceEntry *entry;
     s32 ret = -1;
 
-    D_main_bss_8013AC90 = key;
-    entry = binarySearchWithComparator(&D_main_bss_8013AC90, (u8 *)D_main_bss_8013CC80, D_main_bss_80140800, 12, (s32 (*)(void *, void *))cmpU16ByValue);
+    dataGetFXKey = fid;
+    entry = sndBSearch(&dataGetFXKey, (u8 *)dataFXTab, dataFXNum, 12, (s32 (*)(void *, void *))fxcmp);
     if (entry != NULL) {
-        if (a == 0xFF) {
-            a = entry->unk6;
+        if (vol == 0xFF) {
+            vol = entry->volume;
         }
-        if (b == 0xFF) {
-            b = entry->unk7;
+        if (pan == 0xFF) {
+            pan = entry->panning;
         }
-        ret = dispatchSequencerNoteEvent((entry->unk2 << 16) | (entry->unk5 << 8) | entry->unk4, entry->unk8 | 0x80, a, b, 0xFF, 0xFF, 0, 0xFF, entry->unk9, 0);
+        ret = synthStartSound((entry->macro << 16) | (entry->priority << 8) | entry->maxVoices, entry->note | 0x80, vol, pan, 0xFF, 0xFF, 0, 0xFF, entry->vGroup, 0);
     }
     return ret;
 }
 
 
-s32 bsearchFactor5TableByU16Key(u16 arg0, u8 arg1, u8 arg2) {
+s32 sndFXStart(u16 fid, u8 vol, u8 pan) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        result = musyxNoteEventLockedDispatch(arg0, arg1, arg2);
-        factor5MutexRelease();
+        hwDisableIrq();
+        result = synthFXStart(fid, vol, pan);
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 validateVoiceHandle(s32 arg0) {
-    if (resolveVoiceSlotInline(arg0) != -1) {
-        return arg0;
+s32 sndFXCheck(s32 vid) {
+    if (vidGetInternalIdInline(vid) != -1) {
+        return vid;
     }
     return -1;
 }
 
-void musyxSetSequenceParamLocked(u16 arg0, u8 arg1) {
+void sndFXAssignVolGroup2FXId(u16 fid, u8 vGroup) {
     struct UnkSortedVoiceEntry *entry;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        entry = musyxSortedInsertByU16(arg0);
+        hwDisableIrq();
+        entry = dataGetFX(fid);
         if (entry != NULL) {
-            if (arg1 != 0xFE) {
-                entry->unk9 = arg1;
-                setAudioFaderState(arg1, 3);
+            if (vGroup != 0xFE) {
+                entry->vGroup = vGroup;
+                synthSetMusicVolumeType(vGroup, 3);
             } else {
-                entry->unk9 = 0x1F;
+                entry->vGroup = 0x1F;
             }
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
 }
 
-s32 musyxQuerySequenceLocked(s32 arg0, u8 arg1) {
+s32 sndFXPedal(s32 vid, u8 pedal) {
     s32 result = -1;
     u32 idx;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        arg0 = resolveVoiceSlotInline(arg0);
-        while (arg0 != -1) {
-            idx = arg0 & 0xFF;
-            if (D_main_bss_8013D8E4[idx].unk00 != arg0) {
+        hwDisableIrq();
+        vid = vidGetInternalIdInline(vid);
+        while (vid != -1) {
+            idx = vid & 0xFF;
+            if (synthVoiceId[idx].value != vid) {
                 break;
             }
-            if (D_main_bss_8013D8A4[idx].unk00 & 2) {
+            if (synthVoiceCFlags[idx].value & 2) {
                 // The 7-bit value goes through the 14-bit setter (MusyX synthFXSetCtrl14). Its value arithmetic,
                 // hoisted out of the loop, is what keeps loop.c from also hoisting the loop-test -1; the plain
                 // 7-bit setter hoists it (score 6).
-                setChannelNoteCell14Inline(0x40, idx, D_main_bss_8013D8D9[idx].unk00, arg1 << 7);
+                inpSetMidiCtrl14(0x40, idx, synthVoiceSetupMidiSet[idx].value, pedal << 7);
             } else {
-                setChannelNoteCell14Inline(0x40, idx, D_main_bss_8013D8CF[idx].unk00, arg1 << 7);
+                inpSetMidiCtrl14(0x40, idx, synthVoiceMidiSet[idx].value, pedal << 7);
             }
             result = 0;
-            arg0 = D_main_bss_8013D890[idx].unk00;
+            vid = synthVoiceChild[idx].value;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 setVoiceParamByHandle(s32 arg0, u8 arg1) {
+s32 synthFXPanning(s32 vid, u8 value) {
     s32 ret = -1;
-    s32 slot = resolveVoiceSlotInline(arg0);
+    s32 slot = vidGetInternalIdInline(vid);
     u32 idx;
 
     while (slot != -1) {
         idx = slot & 0xFF;
-        if (D_main_bss_8013D8E4[idx].unk00 != slot) {
+        if (synthVoiceId[idx].value != slot) {
             break;
         }
-        if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-            setChannelNoteCellInline(10, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+        if (synthVoiceCFlags[idx].value & 2) {
+            setMidiCtrlInline(10, idx, synthVoiceSetupMidiSet[idx].value, value);
         } else {
-            setChannelNoteCellInline(10, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
+            setMidiCtrlInline(10, idx, synthVoiceMidiSet[idx].value, value);
         }
         ret = 0;
-        slot = D_main_bss_8013D890[idx].unk00;
+        slot = synthVoiceChild[idx].value;
     }
     return ret;
 }
 
-s32 setVoiceParamByHandleLocked(s32 arg0, u8 arg1) {
-    s32 var_s0;
+s32 sndFXPanning(s32 vid, u8 value) {
+    s32 ret;
 
-    var_s0 = -1;
+    ret = -1;
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        var_s0 = setVoiceParamByHandle(arg0, arg1);
-        factor5MutexRelease();
-    }
-    return var_s0;
-}
-
-s32 applyVoiceCmdByHandle(s32 arg0, u8 arg1) {
-    s32 ret = -1;
-    s32 slot = resolveVoiceSlotInline(arg0);
-    u32 idx;
-
-    while (slot != -1) {
-        idx = slot & 0xFF;
-        if (D_main_bss_8013D8E4[idx].unk00 != slot) {
-            break;
-        }
-        if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-            setChannelNoteCellInline(0x83, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-        } else {
-            setChannelNoteCellInline(0x83, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
-        }
-        ret = 0;
-        slot = D_main_bss_8013D890[idx].unk00;
+        hwDisableIrq();
+        ret = synthFXPanning(vid, value);
+        hwEnableIrq();
     }
     return ret;
 }
 
-s32 applyVoiceCmdByHandleLocked(s32 arg0, u8 arg1) {
-    s32 var_s0;
+s32 synthFXSurroundPanning(s32 vid, u8 value) {
+    s32 ret = -1;
+    s32 slot = vidGetInternalIdInline(vid);
+    u32 idx;
 
-    var_s0 = -1;
+    while (slot != -1) {
+        idx = slot & 0xFF;
+        if (synthVoiceId[idx].value != slot) {
+            break;
+        }
+        if (synthVoiceCFlags[idx].value & 2) {
+            setMidiCtrlInline(0x83, idx, synthVoiceSetupMidiSet[idx].value, value);
+        } else {
+            setMidiCtrlInline(0x83, idx, synthVoiceMidiSet[idx].value, value);
+        }
+        ret = 0;
+        slot = synthVoiceChild[idx].value;
+    }
+    return ret;
+}
+
+s32 sndFXSurroundPanning(s32 vid, u8 value) {
+    s32 ret;
+
+    ret = -1;
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        var_s0 = applyVoiceCmdByHandle(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        ret = synthFXSurroundPanning(vid, value);
+        hwEnableIrq();
     }
-    return var_s0;
+    return ret;
 }
 
-s32 spreadVoiceKeyTransposeAcrossChain(u32 arg0, u16 arg1) {
+s32 synthFXDoppler(u32 vid, u16 value) {
     u32 idx;
     s32 ret = -1;
-    s32 slot = resolveVoiceSlotInline(arg0);
+    s32 slot = vidGetInternalIdInline(vid);
 
     while (slot != -1) {
         idx = slot & 0xFF;
-        if (D_main_bss_8013D8E4[idx].unk00 != slot) {
+        if (synthVoiceId[idx].value != slot) {
             break;
         }
-        if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-            setChannelNoteCellInline(0x84, idx, D_main_bss_8013D8D9[idx].unk00, arg1 >> 7);
-            setChannelNoteCellInline(0x85, idx, D_main_bss_8013D8D9[idx].unk00, arg1 & 0x7F);
+        if (synthVoiceCFlags[idx].value & 2) {
+            setMidiCtrlInline(0x84, idx, synthVoiceSetupMidiSet[idx].value, value >> 7);
+            setMidiCtrlInline(0x85, idx, synthVoiceSetupMidiSet[idx].value, value & 0x7F);
         } else {
-            setChannelNoteCellInline(0x84, idx, D_main_bss_8013D8CF[idx].unk00, arg1 >> 7);
-            setChannelNoteCellInline(0x85, idx, D_main_bss_8013D8CF[idx].unk00, arg1 & 0x7F);
+            setMidiCtrlInline(0x84, idx, synthVoiceMidiSet[idx].value, value >> 7);
+            setMidiCtrlInline(0x85, idx, synthVoiceMidiSet[idx].value, value & 0x7F);
         }
         ret = 0;
-        slot = D_main_bss_8013D890[idx].unk00;
+        slot = synthVoiceChild[idx].value;
     }
     return ret;
 }
 
 
-s32 spreadVoiceKeyTransposeLocked(u32 arg0, u16 arg1) {
+s32 sndFXDoppler(u32 vid, u16 value) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        result = spreadVoiceKeyTransposeAcrossChain(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        result = synthFXDoppler(vid, value);
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 spreadVoicePanVolumeAcrossChain(u32 arg0, u16 arg1) {
+s32 synthFXPitchBend(u32 vid, u16 value) {
     u32 idx;
     s32 ret = -1;
-    s32 slot = resolveVoiceSlotInline(arg0);
+    s32 slot = vidGetInternalIdInline(vid);
 
     while (slot != -1) {
         idx = slot & 0xFF;
-        if (D_main_bss_8013D8E4[idx].unk00 != slot) {
+        if (synthVoiceId[idx].value != slot) {
             break;
         }
-        if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-            setChannelNoteCellInline(0x80, idx, D_main_bss_8013D8D9[idx].unk00, arg1 >> 7);
-            setChannelNoteCellInline(0x81, idx, D_main_bss_8013D8D9[idx].unk00, arg1 & 0x7F);
+        if (synthVoiceCFlags[idx].value & 2) {
+            setMidiCtrlInline(0x80, idx, synthVoiceSetupMidiSet[idx].value, value >> 7);
+            setMidiCtrlInline(0x81, idx, synthVoiceSetupMidiSet[idx].value, value & 0x7F);
         } else {
-            setChannelNoteCellInline(0x80, idx, D_main_bss_8013D8CF[idx].unk00, arg1 >> 7);
-            setChannelNoteCellInline(0x81, idx, D_main_bss_8013D8CF[idx].unk00, arg1 & 0x7F);
+            setMidiCtrlInline(0x80, idx, synthVoiceMidiSet[idx].value, value >> 7);
+            setMidiCtrlInline(0x81, idx, synthVoiceMidiSet[idx].value, value & 0x7F);
         }
         ret = 0;
-        slot = D_main_bss_8013D890[idx].unk00;
+        slot = synthVoiceChild[idx].value;
     }
     return ret;
 }
 
-s32 safeLookup3DSoundEntry(s32 arg0, u16 arg1) {
-    s32 var_s0;
+s32 sndFXPitchBend(s32 vid, u16 value) {
+    s32 ret;
 
-    var_s0 = -1;
+    ret = -1;
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        var_s0 = spreadVoicePanVolumeAcrossChain(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        ret = synthFXPitchBend(vid, value);
+        hwEnableIrq();
     }
-    return var_s0;
+    return ret;
 }
 
-s32 spreadVoiceParamPairLocked(s32 arg0, u8 arg1) {
+s32 sndFXModulation(s32 vid, u8 value) {
     s32 result = -1;
     u32 idx;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        arg0 = resolveVoiceSlotInline(arg0);
-        while (arg0 != -1) {
-            idx = arg0 & 0xFF;
-            if (D_main_bss_8013D8E4[idx].unk00 != arg0) {
+        hwDisableIrq();
+        vid = vidGetInternalIdInline(vid);
+        while (vid != -1) {
+            idx = vid & 0xFF;
+            if (synthVoiceId[idx].value != vid) {
                 break;
             }
-            if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                setChannelNoteCellInline(1, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
-                setChannelNoteCellInline(0x21, idx, D_main_bss_8013D8D9[idx].unk00, 0);
+            if (synthVoiceCFlags[idx].value & 2) {
+                setMidiCtrlInline(1, idx, synthVoiceSetupMidiSet[idx].value, value);
+                setMidiCtrlInline(0x21, idx, synthVoiceSetupMidiSet[idx].value, 0);
             } else {
-                setChannelNoteCellInline(1, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
-                setChannelNoteCellInline(0x21, idx, D_main_bss_8013D8CF[idx].unk00, 0);
+                setMidiCtrlInline(1, idx, synthVoiceMidiSet[idx].value, value);
+                setMidiCtrlInline(0x21, idx, synthVoiceMidiSet[idx].value, 0);
             }
             result = 0;
-            arg0 = D_main_bss_8013D890[idx].unk00;
+            vid = synthVoiceChild[idx].value;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 spreadVoiceByteParamAcrossChain(u32 arg0, u8 arg1) {
+s32 synthFXVolume(u32 vid, u8 value) {
     s32 ret = -1;
-    s32 slot = resolveVoiceSlotInline(arg0);
+    s32 slot = vidGetInternalIdInline(vid);
     u32 idx;
 
     while (slot != -1) {
         idx = slot & 0xFF;
-        if (D_main_bss_8013D8E4[idx].unk00 != slot) {
+        if (synthVoiceId[idx].value != slot) {
             break;
         }
-        if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-            setChannelNoteCellInline(7, idx, D_main_bss_8013D8D9[idx].unk00, arg1);
+        if (synthVoiceCFlags[idx].value & 2) {
+            setMidiCtrlInline(7, idx, synthVoiceSetupMidiSet[idx].value, value);
         } else {
-            setChannelNoteCellInline(7, idx, D_main_bss_8013D8CF[idx].unk00, arg1);
+            setMidiCtrlInline(7, idx, synthVoiceMidiSet[idx].value, value);
         }
         ret = 0;
-        slot = D_main_bss_8013D890[idx].unk00;
+        slot = synthVoiceChild[idx].value;
     }
     return ret;
 }
 
 
-s32 spreadVoiceByteParamLocked(u32 arg0, u8 arg1) {
+s32 sndFXVolume(u32 vid, u8 value) {
     s32 result = -1;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        result = spreadVoiceByteParamAcrossChain(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        result = synthFXVolume(vid, value);
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 spreadVoiceParamLockedVariant(s32 arg0, u8 arg1) {
+s32 sndFXReverb(s32 vid, u8 value) {
     s32 result = -1;
     u32 idx;
 
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        arg0 = resolveVoiceSlotInline(arg0);
-        while (arg0 != -1) {
-            idx = arg0 & 0xFF;
-            if (D_main_bss_8013D8E4[idx].unk00 != arg0) {
+        hwDisableIrq();
+        vid = vidGetInternalIdInline(vid);
+        while (vid != -1) {
+            idx = vid & 0xFF;
+            if (synthVoiceId[idx].value != vid) {
                 break;
             }
-            if (D_main_bss_8013D8A4[idx].unk00 & 2) {
-                // The 14-bit setter, as in musyxQuerySequenceLocked.
-                setChannelNoteCell14Inline(0x5B, idx, D_main_bss_8013D8D9[idx].unk00, arg1 << 7);
+            if (synthVoiceCFlags[idx].value & 2) {
+                // The 14-bit setter, as in sndFXPedal.
+                inpSetMidiCtrl14(0x5B, idx, synthVoiceSetupMidiSet[idx].value, value << 7);
             } else {
-                setChannelNoteCell14Inline(0x5B, idx, D_main_bss_8013D8CF[idx].unk00, arg1 << 7);
+                inpSetMidiCtrl14(0x5B, idx, synthVoiceMidiSet[idx].value, value << 7);
             }
             result = 0;
-            arg0 = D_main_bss_8013D890[idx].unk00;
+            vid = synthVoiceChild[idx].value;
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
     return result;
 }
 
-s32 flagVoiceChainForStop(u32 arg0) {
+s32 synthSendKeyOff(u32 vid) {
     s32 ret = -1;
     s32 slot;
 
     if (gMusyXActiveFlag != 0) {
-        slot = resolveVoiceSlotInline(arg0);
+        slot = vidGetInternalIdInline(vid);
         if (slot != -1) {
             do {
-                if (D_main_bss_8013D8E4[slot & 0xFF].unk00 == slot) {
-                    D_main_bss_8013D8A4[slot & 0xFF].unk00 |= 8;
+                if (synthVoiceId[slot & 0xFF].value == slot) {
+                    synthVoiceCFlags[slot & 0xFF].value |= 8;
                     ret = 0;
                 }
-                slot = D_main_bss_8013D890[slot & 0xFF].unk00;
+                slot = synthVoiceChild[slot & 0xFF].value;
             } while (slot != -1);
         }
     }
     return ret;
 }
 
-s32 stopVoiceByHandleLocked(u32 arg0) {
-    s32 var_s0;
+s32 sndFXKeyOff(u32 vid) {
+    s32 ret;
 
-    var_s0 = -1;
+    ret = -1;
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        var_s0 = flagVoiceChainForStop(arg0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        ret = synthSendKeyOff(vid);
+        hwEnableIrq();
     }
-    return var_s0;
+    return ret;
 }
 
-void shiftChannelStreamLeft8(u32 *arg0) {
-    *arg0 <<= 8;
+void sndConvertMs(u32 *time) {
+    *time <<= 8;
 }
 
-void computeChannelTempoStepFromTable(u32 *arg0, struct UnkTickVoice *arg1) {
-    *arg0 = *arg0 * 32000 / getTrackVoiceTickBudget(arg1) << 3;
+void sndConvertTicks(u32 *time, struct UnkTickVoice *svoice) {
+    *time = *time * 32000 / synthGetTicksPerSecond(svoice) << 3;
 }
 
 struct UnkSoundMacroVoice;
 
 struct UnkWaitVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x18];
-    u32 unk40;
+    u32 wait;
     u8 pad44[0xB];
-    u8 unk4F;
+    u8 midiSet;
     u8 pad50[0x17];
-    u8 unk67;
+    u8 idSlot;
 };
 
-static inline void scaleWaitTimeToTicks(struct UnkWaitVoice *arg0, u32 *time) {
-    *time = (*time * 32000 / getTrackVoiceTickBudget((struct UnkTickVoice *)arg0)) << 3;
+static inline void scaleWaitTimeToTicks(struct UnkWaitVoice *svoice, u32 *time) {
+    *time = (*time * 32000 / synthGetTicksPerSecond((struct UnkTickVoice *)svoice)) << 3;
 }
 
-s32 computeChannelWaitDuration(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
-    struct UnkWaitVoice *voice = (struct UnkWaitVoice *)arg0;
+s32 mcmdWait(struct UnkSoundMacroVoice *svoice, u8 *cstep) {
+    struct UnkWaitVoice *voice = (struct UnkWaitVoice *)svoice;
     u32 seed;
 
-    if ((*(u32 *)arg1 >> 8) & 1) {
-        if (!(voice->unk24 & 0x30)) {
+    if ((*(u32 *)cstep >> 8) & 1) {
+        if (!(voice->cFlags & 0x30)) {
             return 0;
         }
-        voice->unk24 |= 4;
+        voice->cFlags |= 4;
     } else {
-        voice->unk24 &= ~4;
+        voice->cFlags &= ~4;
     }
-    if (arg1[0] & 1) {
-        if (!(voice->unk24 & 0x20) && !(isAudioSlotActive(voice->unk67) & 0xFF)) {
+    if (cstep[0] & 1) {
+        if (!(voice->cFlags & 0x20) && !(hwIsActive(voice->idSlot) & 0xFF)) {
             return 0;
         }
-        voice->unk24 |= 0x80000;
+        voice->cFlags |= 0x80000;
     } else {
-        voice->unk24 &= ~0x80000;
+        voice->cFlags &= ~0x80000;
     }
-    if (*(u16 *)arg1 & 1) {
-        seed = D_main_800A0F54 * 0xA8351D63;
-        voice->unk40 = (u16)(seed >> 6) % *(u16 *)(arg1 + 4);
-        D_main_800A0F54 = seed;
+    if (*(u16 *)cstep & 1) {
+        seed = last_rnd * 0xA8351D63;
+        voice->wait = (u16)(seed >> 6) % *(u16 *)(cstep + 4);
+        last_rnd = seed;
     } else {
-        voice->unk40 = *(u16 *)(arg1 + 4);
+        voice->wait = *(u16 *)(cstep + 4);
     }
-    if (voice->unk40 != 0xFFFF) {
-        if ((*(u32 *)(arg1 + 4) >> 8) & 1) {
-            voice->unk40 <<= 8;
+    if (voice->wait != 0xFFFF) {
+        if ((*(u32 *)(cstep + 4) >> 8) & 1) {
+            voice->wait <<= 8;
         } else {
-            scaleWaitTimeToTicks(voice, &voice->unk40);
+            scaleWaitTimeToTicks(voice, &voice->wait);
         }
     }
-    return voice->unk40 != 0;
+    return voice->wait != 0;
 }
 
 
-/* The wait op without the byte mask of its return value; tickAudioChannel uses the wait result as is. */
-static inline s32 waitTicksInline(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
-    arg1[5] = 1;
-    return computeChannelWaitDuration(arg0, arg1);
+/* The wait op without the byte mask of its return value; macHandleActive uses the wait result as is. */
+static inline s32 waitTicksInline(struct UnkSoundMacroVoice *svoice, u8 *cstep) {
+    cstep[5] = 1;
+    return mcmdWait(svoice, cstep);
 }
 
-s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *arg0, u8 *arg1) {
-    return waitTicksInline(arg0, arg1) & 0xFF;
+s32 soundMacroOpWaitTicks(struct UnkSoundMacroVoice *svoice, u8 *cstep) {
+    return waitTicksInline(svoice, cstep) & 0xFF;
 }
 
 struct UnkSynthVoice {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
+    s32 addr;
+    s32 curAddr;
+    s32 retAddr;
+    s32 retCurAddr;
     u8 pad10[0xC];
-    u8 *unk1C;
-    u8 *unk20;
-    u32 unk24;
-    s32 unk28;
-    u16 unk2C;
-    u8 unk2E;
+    u8 *trapEventAddr;
+    u8 *trapEventCurAddr;
+    u32 cFlags;
+    s32 age;
+    u16 ageSpeed;
+    u8 prio;
     u8 pad2F[1];
-    u16 unk30;
+    u16 volumeHi;
     u8 pad32[0x1C];
-    u8 unk4E;
+    u8 midi;
     u8 pad4F[5];
-    u16 unk54;
+    u16 curNote;
     u8 pad56[0xE];
-    s32 unk64;
+    s32 id;
     u8 pad68[8];
-    s32 unk70;
+    s32 curPitch;
 };
 
 
-inline s32 soundMacroOpStopVoice(struct UnkSynthVoice *arg0) {
-    arg0->unk00 = 0;
-    arg0->unk2E = 0;
-    freeSynthVoiceFromActiveList(arg0);
-    arg0->unk64 = -1;
+inline s32 mcmdEndOfMacro(struct UnkSynthVoice *svoice) {
+    svoice->addr = 0;
+    svoice->prio = 0;
+    vidRemoveVoiceReferences(svoice);
+    svoice->id = -1;
     return 1;
 }
 
-inline s32 soundMacroOpReturnFromGosub(struct UnkSynthVoice *arg0, u8 *arg1) {
-    if (arg1[2] == 0 || arg0->unk08 == 0) {
-        arg0->unk00 = 0;
-        arg0->unk2E = 0;
-        freeSynthVoiceFromActiveList(arg0);
-        arg0->unk64 = -1;
+inline s32 mcmdReturn(struct UnkSynthVoice *svoice, u8 *cstep) {
+    if (cstep[2] == 0 || svoice->retAddr == 0) {
+        svoice->addr = 0;
+        svoice->prio = 0;
+        vidRemoveVoiceReferences(svoice);
+        svoice->id = -1;
         return 1;
     }
-    arg0->unk00 = arg0->unk08;
-    arg0->unk04 = arg0->unk0C;
+    svoice->addr = svoice->retAddr;
+    svoice->curAddr = svoice->retCurAddr;
     return 0;
 }
 
@@ -2297,153 +2303,153 @@ typedef struct MacroStep {
 static inline void macroGotoStep(struct UnkSynthVoice *voice, MacroStep *step) {
     MacroStep *macro;
 
-    if ((macro = (MacroStep *)factor5BucketedTableLookupValue((u16)(step->para[0] >> 16))) != NULL) {
-        voice->unk00 = (s32)macro;
-        voice->unk04 = (s32)(macro + (u16)step->para[1]);
+    if ((macro = (MacroStep *)dataGetMacro((u16)(step->para[0] >> 16))) != NULL) {
+        voice->addr = (s32)macro;
+        voice->curAddr = (s32)(macro + (u16)step->para[1]);
     }
 }
 
-inline s32 soundMacroOpGosubLoopCounterFiftyFour(struct UnkSynthVoice *voice, MacroStep *step) {
-    if (voice->unk54 >= (u8)(step->para[0] >> 8)) {
+inline s32 mcmdIfKey(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->curNote >= (u8)(step->para[0] >> 8)) {
         macroGotoStep(voice, step);
     }
     return 0;
 }
 
-inline s32 soundMacroOpGosubLoopCounterThirty(struct UnkSynthVoice *voice, MacroStep *step) {
-    if (voice->unk30 >= (u8)(step->para[0] >> 8)) {
+inline s32 mcmdIfVelocity(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->volumeHi >= (u8)(step->para[0] >> 8)) {
         macroGotoStep(voice, step);
     }
     return 0;
 }
 
-inline s32 soundMacroOpGosubModulatorLoop(struct UnkSynthVoice *arg0, u8 *arg1) {
-    MacroStep *step = (MacroStep *)arg1;
+inline s32 mcmdIfModulation(struct UnkSynthVoice *svoice, u8 *cstep) {
+    MacroStep *step = (MacroStep *)cstep;
 
-    if (arg0->unk4E != 0xFF) {
-        u8 level = (u32)evaluateVoiceModulatorRecord((u8 *)arg0, (u8 *)arg0 + 0x11A) >> 7;
+    if (svoice->midi != 0xFF) {
+        u8 level = (u32)inpGetInputValue((u8 *)svoice, (u8 *)svoice + 0x11A) >> 7;
 
         if (level >= (u8)(step->para[0] >> 8)) {
-            macroGotoStep(arg0, step);
+            macroGotoStep(svoice, step);
         }
     }
     return 0;
 }
 
-inline s32 soundMacroOpGosubRandomLoop(struct UnkSynthVoice *voice, MacroStep *step) {
-    if (voice->unk4E != 0xFF) {
-        if ((inlinedRand() & 0xFF) >= (u8)(step->para[0] >> 8)) {
+inline s32 mcmdIfRandom(struct UnkSynthVoice *voice, MacroStep *step) {
+    if (voice->midi != 0xFF) {
+        if ((sndRand() & 0xFF) >= (u8)(step->para[0] >> 8)) {
             macroGotoStep(voice, step);
         }
     }
     return 0;
 }
 
-inline s32 soundMacroOpGosub(struct UnkSynthVoice *arg0, u16 *arg1) {
-    u8 *table = factor5BucketedTableLookupValue(arg1[0]);
+inline s32 mcmdGosub(struct UnkSynthVoice *svoice, u16 *cstep) {
+    u8 *table = dataGetMacro(cstep[0]);
 
     if (table != NULL) {
-        arg0->unk08 = arg0->unk00;
-        arg0->unk0C = arg0->unk04;
-        arg0->unk00 = (s32)table;
-        arg0->unk04 = (s32)(table + arg1[3] * 8);
+        svoice->retAddr = svoice->addr;
+        svoice->retCurAddr = svoice->curAddr;
+        svoice->addr = (s32)table;
+        svoice->curAddr = (s32)(table + cstep[3] * 8);
         return 0;
     }
-    arg0->unk00 = 0;
-    arg0->unk2E = 0;
-    freeSynthVoiceFromActiveList(arg0);
-    arg0->unk64 = -1;
+    svoice->addr = 0;
+    svoice->prio = 0;
+    vidRemoveVoiceReferences(svoice);
+    svoice->id = -1;
     return 1;
 }
 
-inline s32 soundMacroOpGosubAltReturnFrame(struct UnkSynthVoice *arg0, u16 *arg1) {
-    u8 *table = factor5BucketedTableLookupValue(arg1[0]);
+inline s32 mcmdTrapEvent(struct UnkSynthVoice *svoice, u16 *cstep) {
+    u8 *table = dataGetMacro(cstep[0]);
 
     if (table != NULL) {
-        arg0->unk1C = table;
-        arg0->unk20 = table + arg1[3] * 8;
+        svoice->trapEventAddr = table;
+        svoice->trapEventCurAddr = table + cstep[3] * 8;
     }
     return 0;
 }
 
-inline s32 clearChannelFieldsAt1Cand20(struct UnkSynthVoice *arg0) {
-    arg0->unk20 = NULL;
-    arg0->unk1C = NULL;
+inline s32 mcmdUntrapEvent(struct UnkSynthVoice *svoice) {
+    svoice->trapEventCurAddr = NULL;
+    svoice->trapEventAddr = NULL;
     return 0;
 }
 
 struct UnkLoopVoice {
-    s32 unk00;
-    s32 unk04;
+    s32 addr;
+    s32 curAddr;
     u8 pad08[0x1C];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x44];
-    u16 unk6C;
+    u16 loop;
 };
 
-inline s32 soundMacroOpLoopRandomCount(struct UnkLoopVoice *arg0, u8 *arg1) {
+inline s32 mcmdLoop(struct UnkLoopVoice *svoice, u8 *cstep) {
     u32 seed;
     u16 count;
 
-    if (arg0->unk6C == 0) {
-        if (*(u16 *)arg1 & 1) {
-            seed = D_main_800A0F54 * 0xA8351D63;
-            count = (u16)(seed >> 6) % *(u16 *)(arg1 + 4);
-            D_main_800A0F54 = seed;
-            arg0->unk6C = count;
+    if (svoice->loop == 0) {
+        if (*(u16 *)cstep & 1) {
+            seed = last_rnd * 0xA8351D63;
+            count = (u16)(seed >> 6) % *(u16 *)(cstep + 4);
+            last_rnd = seed;
+            svoice->loop = count;
         } else {
-            arg0->unk6C = *(u16 *)(arg1 + 4);
+            svoice->loop = *(u16 *)(cstep + 4);
         }
-        if (arg0->unk6C == 0xFFFF) {
+        if (svoice->loop == 0xFFFF) {
             goto loop;
         }
-        arg0->unk6C++;
+        svoice->loop++;
     }
-    if (--arg0->unk6C == 0) {
+    if (--svoice->loop == 0) {
         goto end;
     }
 loop:
-    if ((*(u32 *)arg1 >> 8) & 1) {
-        if (!(arg0->unk24 & 0x4000000)) {
-            if (arg0->unk24 & 8) {
-                arg0->unk6C = 0;
+    if ((*(u32 *)cstep >> 8) & 1) {
+        if (!(svoice->cFlags & 0x4000000)) {
+            if (svoice->cFlags & 8) {
+                svoice->loop = 0;
                 return 0;
             }
         }
     }
-    arg0->unk04 = arg0->unk00 + *(u16 *)(arg1 + 6) * 8;
+    svoice->curAddr = svoice->addr + *(u16 *)(cstep + 6) * 8;
 end:
     return 0;
 }
 
 struct UnkKeyOnVoice {
     u8 pad00[0x10];
-    s32 unk10;
+    s32 child;
     u8 pad14[0x1B];
-    u8 unk2F;
+    u8 track;
     u8 pad30;
-    u8 unk31;
+    u8 volumeInt;
     u8 pad32[7];
-    u8 unk39;
+    u8 panningInt;
     u8 pad3A[0x14];
-    u8 unk4E;
-    u8 unk4F;
-    u8 unk50;
+    u8 midi;
+    u8 midiSet;
+    u8 fxFlag;
     u8 pad51;
-    u16 unk52;
+    u16 orgNote;
     u8 pad54[0x10];
-    s32 unk64;
+    s32 id;
     u8 pad68[0x4E];
-    u16 unkB6;
+    u16 allocId;
     u8 padB8[2];
-    u8 unkBA;
+    u8 vGroup;
 };
 
 
-s32 soundMacroOpKeyOnNote(struct UnkKeyOnVoice *arg0, u8 *arg1) {
-    u32 word = *(u32 *)arg1;
-    s32 note = arg0->unk52 + (s8)(word >> 8);
-    u32 key = ((word >> 16) << 16) | (arg1[5] << 8) | arg1[6];
+s32 mcmdPlayMacro(struct UnkKeyOnVoice *svoice, u8 *cstep) {
+    u32 word = *(u32 *)cstep;
+    s32 note = svoice->orgNote + (s8)(word >> 8);
+    u32 key = ((word >> 16) << 16) | (cstep[5] << 8) | cstep[6];
     s32 value;
     s32 slot;
     s32 pad[2];
@@ -2458,139 +2464,139 @@ s32 soundMacroOpKeyOnNote(struct UnkKeyOnVoice *arg0, u8 *arg1) {
         value = 0;
     }
     note = value;
-    if (arg0->unk50 != 0) {
+    if (svoice->fxFlag != 0) {
         note |= 0x80;
     }
-    slot = startNoteOnVoice(key, arg0->unkB6, note, arg0->unk31, arg0->unk39, arg0->unk4E, arg0->unk4F, *(u16 *)(arg1 + 6), arg0->unk2F, 0, arg0->unkBA);
-    arg0->unk10 = slot;
-    synthVoice[slot & 0xFF].unk14 = arg0->unk64;
+    slot = macStart(key, svoice->allocId, note, svoice->volumeInt, svoice->panningInt, svoice->midi, svoice->midiSet, *(u16 *)(cstep + 6), svoice->track, 0, svoice->vGroup);
+    svoice->child = slot;
+    synthVoice[slot & 0xFF].parent = svoice->id;
     return 0;
 }
 
-extern u8 D_main_bss_80141AD0;
+extern u8 synthInfoVoiceNum;
 
-static inline void flagVoiceForStop(s32 slot) {
+static inline void SendSingleKeyOff(s32 slot) {
     if (gMusyXActiveFlag != 0) {
         if (slot != -1) {
-            if (D_main_bss_8013D8E4[slot & 0xFF].unk00 == slot) {
-                D_main_bss_8013D8A4[slot & 0xFF].unk00 |= 8;
+            if (synthVoiceId[slot & 0xFF].value == slot) {
+                synthVoiceCFlags[slot & 0xFF].value |= 8;
             }
         }
     }
 }
 
-inline s32 soundMacroOpKeyOffByNote(struct UnkKeyOnVoice *arg0, MacroStep *arg1) {
+inline s32 mcmdSendKeyOff(struct UnkKeyOnVoice *svoice, MacroStep *cstep) {
     u32 key;
     u32 i;
 
-    key = arg0->unk52 + ((u8)(arg1->para[0] >> 8) << 8) | ((u16)(arg1->para[0] >> 16) << 16);
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        if (D_main_bss_8013D8E4[i].unk00 == (key | i)) {
-            flagVoiceForStop(D_main_bss_8013D8E4[i].unk00);
+    key = svoice->orgNote + ((u8)(cstep->para[0] >> 8) << 8) | ((u16)(cstep->para[0] >> 16) << 16);
+    for (i = 0; i < synthInfoVoiceNum; i++) {
+        if (synthVoiceId[i].value == (key | i)) {
+            SendSingleKeyOff(synthVoiceId[i].value);
         }
     }
     return 0;
 }
 
-inline s32 soundMacroOpAddPitchBend(struct UnkSynthVoice *arg0, s16 *arg1) {
-    s32 bend = ((u32)arg0->unk28 >> 16) + arg1[0];
+inline s32 mcmdAddAgeCounter(struct UnkSynthVoice *svoice, s16 *cstep) {
+    s32 bend = ((u32)svoice->age >> 16) + cstep[0];
 
     if (bend < 0) {
-        arg0->unk28 = 0;
+        svoice->age = 0;
     } else if (bend > 0xFFFF) {
-        arg0->unk28 = 0xFFFF0000;
+        svoice->age = 0xFFFF0000;
     } else {
-        arg0->unk28 = bend << 16;
+        svoice->age = bend << 16;
     }
     return 0;
 }
 
-inline s32 setChannelProgHalfwordAt28(struct UnkSynthVoice *arg0, u16 *arg1) {
-    arg0->unk28 = arg1[0] << 16;
+inline s32 mcmdSetAgeCounter(struct UnkSynthVoice *svoice, u16 *cstep) {
+    svoice->age = cstep[0] << 16;
     return 0;
 }
 
-inline s32 soundMacroOpSetPitchBendGlide(struct UnkSynthVoice *arg0, u32 *arg1) {
-    if (arg1[1] != 0) {
-        arg0->unk2C = ((u32)arg0->unk28 >> 8) / arg1[1];
+inline s32 mcmdSetAgeCounterSpeed(struct UnkSynthVoice *svoice, u32 *cstep) {
+    if (cstep[1] != 0) {
+        svoice->ageSpeed = ((u32)svoice->age >> 8) / cstep[1];
     } else {
-        arg0->unk2C = 0;
+        svoice->ageSpeed = 0;
     }
     return 0;
 }
 
-inline s32 soundMacroOpAddKeyByte(struct UnkSynthVoice *arg0, u16 *arg1) {
-    u16 add = arg1[0];
-    s16 key = arg0->unk2E + add;
+inline s32 mcmdAddPriority(struct UnkSynthVoice *svoice, u16 *cstep) {
+    u16 add = cstep[0];
+    s16 key = svoice->prio + add;
 
     if (key < 0) {
-        arg0->unk2E = 0;
+        svoice->prio = 0;
     } else if (key > 0xFF) {
-        arg0->unk2E = 0xFF;
+        svoice->prio = 0xFF;
     } else {
-        arg0->unk2E = key;
+        svoice->prio = key;
     }
     return 0;
 }
 
-inline s32 setChannelProgByteAt2E(struct UnkSynthVoice *arg0, u32 *arg1) {
-    arg0->unk2E = arg1[0] >> 8;
+inline s32 mcmdSetPriority(struct UnkSynthVoice *svoice, u32 *cstep) {
+    svoice->prio = cstep[0] >> 8;
     return 0;
 }
 
-extern u8 D_main_bss_80148C58[16];
+extern u8 synthGlobalVariable[16];
 
-inline s32 soundMacroOpStoreGlobalRegister(void *arg0, u8 *arg1) {
-    MacroStep *step = (MacroStep *)arg1;
+inline s32 mcmdSendFlag(void *svoice, u8 *cstep) {
+    MacroStep *step = (MacroStep *)cstep;
 
-    D_main_bss_80148C58[(u8)(step->para[0] >> 8)] = step->para[0] >> 16;
+    synthGlobalVariable[(u8)(step->para[0] >> 8)] = step->para[0] >> 16;
     return 0;
 }
 
 struct UnkSoundMacroVoice {
-    u8 unk00[0x24];
-    u32 unk24;
-    u8 unk28[0x3F];
-    u8 unk67;
-    u8 unk68[6];
-    u8 unk6E;
-    u8 unk6F;
+    u8 pad00[0x24];
+    u32 cFlags;
+    u8 pad28[0x3F];
+    u8 idSlot;
+    u8 pad68[6];
+    u8 pbLowerKeyRange;
+    u8 pbUpperKeyRange;
 };
 
-inline s32 setChannelKeyOffsetAt6E(struct UnkSoundMacroVoice *arg0, u32 *arg1) {
-    arg0->unk6E = arg1[0] >> 16;
-    arg0->unk6F = arg1[0] >> 8;
+inline s32 mcmdSetPitchWheelRange(struct UnkSoundMacroVoice *svoice, u32 *cstep) {
+    svoice->pbLowerKeyRange = cstep[0] >> 16;
+    svoice->pbUpperKeyRange = cstep[0] >> 8;
     return 0;
 }
 
-s32 soundMacroOpPortamentoStartWait(struct UnkSynthVoice *arg0, u8 *arg1) {
-    arg0->unk70 <<= 16;
-    *(s32 *)arg1 = 4;
-    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+s32 soundMacroOpPortamentoStartWait(struct UnkSynthVoice *svoice, u8 *cstep) {
+    svoice->curPitch <<= 16;
+    *(s32 *)cstep = 4;
+    return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
 }
 
 struct UnkSweepVoice {
     u8 pad00[0x52];
-    u16 unk52;
-    u16 unk54;
+    u16 orgNote;
+    u16 curNote;
     u8 pad56[0xA];
-    s32 unk60;
+    s32 sInfo;
     u8 pad64[0xC];
-    s32 unk70;
+    s32 curPitch;
     u8 pad74[0x48];
-    s8 unkBC;
-    u8 unkBD;
+    s8 curDetune;
+    u8 lastNote;
 };
 
 u16 scaleFixedPointByRatioA(u16);
 u16 scaleFixedPointByRatioB(u16);
 
-inline s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
-    if (arg0->unkBC != 0) {
-        if (arg0->unkBC > 0) {
-            return (scaleFixedPointByRatioA(arg0->unk70) - arg0->unk70) * arg0->unkBC / 100;
+inline s32 computeChannelPitchSweepStep(struct UnkSweepVoice *svoice) {
+    if (svoice->curDetune != 0) {
+        if (svoice->curDetune > 0) {
+            return (scaleFixedPointByRatioA(svoice->curPitch) - svoice->curPitch) * svoice->curDetune / 100;
         } else {
-            return (arg0->unk70 - scaleFixedPointByRatioB(arg0->unk70)) * arg0->unkBC / 100;
+            return (svoice->curPitch - scaleFixedPointByRatioB(svoice->curPitch)) * svoice->curDetune / 100;
         }
     }
     return 0;
@@ -2598,95 +2604,95 @@ inline s32 computeChannelPitchSweepStep(struct UnkSweepVoice *arg0) {
 
 s32 musyxComputeNotePlaybackRate(u8, s32);
 
-s32 soundMacroOpStartNoteAbsoluteSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
-    u8 note = arg1[2];
+s32 mcmdSetKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+    u8 note = cstep[2];
 
-    arg0->unk54 = note;
-    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(note, arg0->unk60);
-    arg0->unkBC = *(u16 *)arg1;
-    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
-    *(s32 *)arg1 = 4;
-    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+    svoice->curNote = note;
+    svoice->curPitch = (u16)musyxComputeNotePlaybackRate(note, svoice->sInfo);
+    svoice->curDetune = *(u16 *)cstep;
+    svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+    *(s32 *)cstep = 4;
+    return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
 }
 
-s32 soundMacroOpStartNoteRelativeSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
-    u32 word = *(u32 *)arg1;
+s32 mcmdAddKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+    u32 word = *(u32 *)cstep;
     u16 base;
 
     if ((word >> 24) == 0) {
-        base = arg0->unk54;
+        base = svoice->curNote;
     } else {
-        base = arg0->unk52;
+        base = svoice->orgNote;
     }
     base += (u8)(word >> 8);
-    arg0->unk54 = base;
-    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(((u8 *)&arg0->unk54)[1], arg0->unk60);
-    arg0->unkBC = *(u16 *)arg1;
-    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
-    *(s32 *)arg1 = 4;
-    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+    svoice->curNote = base;
+    svoice->curPitch = (u16)musyxComputeNotePlaybackRate(((u8 *)&svoice->curNote)[1], svoice->sInfo);
+    svoice->curDetune = *(u16 *)cstep;
+    svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+    *(s32 *)cstep = 4;
+    return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
 }
 
-s32 soundMacroOpStartNoteTransposedSweep(struct UnkSweepVoice *arg0, u8 *arg1) {
-    s32 note = arg0->unkBD + arg1[2];
+s32 mcmdLastKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+    s32 note = svoice->lastNote + cstep[2];
 
-    arg0->unk54 = note;
-    arg0->unk70 = (u16)musyxComputeNotePlaybackRate(note, arg0->unk60);
-    arg0->unkBC = *(u16 *)arg1;
-    arg0->unk70 = (arg0->unk70 + computeChannelPitchSweepStep(arg0)) << 16;
-    *(s32 *)arg1 = 4;
-    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+    svoice->curNote = note;
+    svoice->curPitch = (u16)musyxComputeNotePlaybackRate(note, svoice->sInfo);
+    svoice->curDetune = *(u16 *)cstep;
+    svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+    *(s32 *)cstep = 4;
+    return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
 }
 
 /* The static sample record the keymap lookup fills and musyxInitVoiceFromSample reads (MusyX SAMPLE_INFO, the
    static `newsmp` of mcmdStartSample); the same layout as the stack record in streamed_voices_3d_audio.c. */
 struct UnkSampleInfo {
-    u32 unk00; /* info */
-    u32 unk04; /* addr */
-    u32 unk08; /* offset */
-    u32 unk0C; /* length */
-    u32 unk10; /* loop */
-    u32 unk14; /* loopLength */
-    u8 unk18;  /* compType */
+    u32 info;
+    u32 addr;
+    u32 offset;
+    u32 length;
+    u32 loop;
+    u32 loopLength;
+    u8 compType;
 };
 
-extern struct UnkSampleInfo D_main_bss_8013ACA0;
+extern struct UnkSampleInfo mcmdStartSampleNewSmp;
 
 struct UnkSampleVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[8];
-    u16 unk30;
+    u16 volumeHi;
     u8 pad32[0x2A];
-    s32 unk5C;
-    s32 unk60;
+    s32 sampleAddr;
+    s32 sInfo;
     u8 pad64[3];
-    u8 unk67;
+    u8 idSlot;
     u8 pad68[0x34];
-    s32 unk9C;
+    s32 portStartPitch;
     u8 padA0[0x1D];
-    u8 unkBD;
+    u8 lastNote;
 };
 
-static inline s32 lookupSampleRecordInline(u16 arg0) {
+static inline s32 lookupSampleRecordInline(u16 sampleId) {
     struct UnkWidePairEntry *entry;
     struct UnkWidePairSource *src;
 
-    D_main_bss_8013AC48 = arg0;
-    entry = binarySearchWithComparator(D_main_bss_8013AC40, (u8 *)D_main_bss_8013B048, D_main_bss_8013C44C, 12, (s32 (*)(void *, void *))compareHalfwordAtOffset8);
-    D_main_bss_8013AC4C = entry;
+    dataGetSampleKeyId = sampleId;
+    entry = sndBSearch(dataGetSampleKey, (u8 *)dataSmpSDirs, dataSmpSDirNum, 12, (s32 (*)(void *, void *))smpcmp);
+    dataGetSampleResult = entry;
     if (entry == NULL) {
         goto fail;
     } else {
-        src = entry->unk0;
-        D_main_bss_8013ACA0.unk00 = src->unk0;
-        D_main_bss_8013ACA0.unk04 = entry->unk4;
-        D_main_bss_8013ACA0.unk08 = 0;
-        D_main_bss_8013ACA0.unk10 = src->unk8;
-        D_main_bss_8013ACA0.unk0C = src->unk4 & 0xFFFFFF;
-        D_main_bss_8013AC50 = src;
-        D_main_bss_8013ACA0.unk14 = src->unkC;
-        D_main_bss_8013ACA0.unk18 = ((u8 *)src)[4];
+        src = entry->data;
+        mcmdStartSampleNewSmp.info = src->info;
+        mcmdStartSampleNewSmp.addr = entry->base;
+        mcmdStartSampleNewSmp.offset = 0;
+        mcmdStartSampleNewSmp.loop = src->loopOffset;
+        mcmdStartSampleNewSmp.length = src->length & 0xFFFFFF;
+        dataGetSampleHeader = src;
+        mcmdStartSampleNewSmp.loopLength = src->loopLength;
+        mcmdStartSampleNewSmp.compType = ((u8 *)src)[4];
     }
     return 0;
 fail:
@@ -2697,41 +2703,41 @@ fail:
    separate inline it also ends the block: the sample info read after it gets its own address (lui) instead of
    sharing one register with the read for the call. */
 static inline void setVoicePlaybackRateInline(struct UnkSampleVoice *v, u32 info) {
-    v->unk9C = musyxComputeNotePlaybackRate(v->unkBD, info) << 16;
+    v->portStartPitch = musyxComputeNotePlaybackRate(v->lastNote, info) << 16;
 }
 
-s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
+s32 mcmdStartSample(struct UnkSampleVoice *svoice, u8 *cstep) {
     s32 flag;
     u8 slot;
 
-    if (lookupSampleRecordInline(*(u32 *)arg1 >> 8) == 0) {
-        if (arg1[0] == 0) {
-            D_main_bss_8013ACA0.unk08 = *(u32 *)(arg1 + 4);
+    if (lookupSampleRecordInline(*(u32 *)cstep >> 8) == 0) {
+        if (cstep[0] == 0) {
+            mcmdStartSampleNewSmp.offset = *(u32 *)(cstep + 4);
         } else {
-            D_main_bss_8013ACA0.unk08 = ((0x7F - arg0->unk30) * *(u32 *)(arg1 + 4)) / 127;
+            mcmdStartSampleNewSmp.offset = ((0x7F - svoice->volumeHi) * *(u32 *)(cstep + 4)) / 127;
         }
-        if (D_main_bss_8013ACA0.unk08 >= D_main_bss_8013ACA0.unk0C) {
-            D_main_bss_8013ACA0.unk08 = D_main_bss_8013ACA0.unk0C - 1;
+        if (mcmdStartSampleNewSmp.offset >= mcmdStartSampleNewSmp.length) {
+            mcmdStartSampleNewSmp.offset = mcmdStartSampleNewSmp.length - 1;
         }
-        slot = arg0->unk67;
+        slot = svoice->idSlot;
         // TODO(revisit): two calls (merged by cross-jumping) give the target's branchy third argument. The MusyX
         // form, one call with `(flags & 0x200) == 0`, and a flag set in an if/else both give sltiu/xori code and
         // keep the record address in s0 (score 20).
-        if (!(arg0->unk24 & 0x200)) {
-            musyxInitVoiceFromSample(slot, &D_main_bss_8013ACA0, 1);
+        if (!(svoice->cFlags & 0x200)) {
+            musyxInitVoiceFromSample(slot, &mcmdStartSampleNewSmp, 1);
         } else {
-            musyxInitVoiceFromSample(slot, &D_main_bss_8013ACA0, 0);
+            musyxInitVoiceFromSample(slot, &mcmdStartSampleNewSmp, 0);
         }
-        setVoicePlaybackRateInline(arg0, D_main_bss_8013ACA0.unk00);
-        arg0->unk60 = D_main_bss_8013ACA0.unk00;
-        arg0->unk5C = D_main_bss_8013ACA0.unk04;
-        arg0->unk24 |= 0x20;
-        flag = arg0->unk24 & 0x100;
+        setVoicePlaybackRateInline(svoice, mcmdStartSampleNewSmp.info);
+        svoice->sInfo = mcmdStartSampleNewSmp.info;
+        svoice->sampleAddr = mcmdStartSampleNewSmp.addr;
+        svoice->cFlags |= 0x20;
+        flag = svoice->cFlags & 0x100;
         if (!flag) {
-            ((struct UnkSweepVoice *)arg0)->unk70 = (u16)musyxComputeNotePlaybackRate(((u8 *)&((struct UnkSweepVoice *)arg0)->unk54)[1], ((struct UnkSweepVoice *)arg0)->unk60);
-            ((struct UnkSweepVoice *)arg0)->unk70 = (((struct UnkSweepVoice *)arg0)->unk70 + computeChannelPitchSweepStep((struct UnkSweepVoice *)arg0)) << 16;
-            *(s32 *)arg1 = 4;
-            return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, arg1) & 0xFF;
+            ((struct UnkSweepVoice *)svoice)->curPitch = (u16)musyxComputeNotePlaybackRate(((u8 *)&((struct UnkSweepVoice *)svoice)->curNote)[1], ((struct UnkSweepVoice *)svoice)->sInfo);
+            ((struct UnkSweepVoice *)svoice)->curPitch = (((struct UnkSweepVoice *)svoice)->curPitch + computeChannelPitchSweepStep((struct UnkSweepVoice *)svoice)) << 16;
+            *(s32 *)cstep = 4;
+            return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
         }
     }
     return 0;
@@ -2739,100 +2745,100 @@ s32 soundMacroOpPlaySampleKeymap(struct UnkSampleVoice *arg0, u8 *arg1) {
 
 void musyxStartVoiceRelease(u8, s32);
 
-inline s32 soundMacroOpKeyOff(struct UnkSoundMacroVoice *arg0) {
-    musyxStartVoiceRelease(arg0->unk67, 1);
+inline s32 mcmdKeyOff(struct UnkSoundMacroVoice *svoice) {
+    musyxStartVoiceRelease(svoice->idSlot, 1);
     return 0;
 }
 
-inline s32 setChannelFlag24Bit80(struct UnkSynthVoice *arg0) {
-    arg0->unk24 |= 0x80;
+inline s32 setChannelFlag24Bit80(struct UnkSynthVoice *svoice) {
+    svoice->cFlags |= 0x80;
     return 0;
 }
 
 struct UnkMacroVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[8];
-    u32 unk30;
+    u32 volume;
     u8 pad34[0x1B];
-    u8 unk4F;
+    u8 midiSet;
     u8 pad50[0x24];
-    u32 unk74;
-    u32 unk78;
+    u32 vibCurTime;
+    u32 vibPeriod;
     u8 pad7C[4];
-    u8 unk80;
-    u8 unk81;
+    u8 vibKeyRange;
+    u8 vibCentRange;
     u8 pad82[0xA];
-    s32 unk8C;
-    u32 unk90;
+    s32 envDelta;
+    u32 envTarget;
     u8 pad94[0x1C];
-    u32 unkB0;
+    u32 envTime;
 };
 
-static inline void scaleMacroTimeToTicks(struct UnkMacroVoice *arg0, u32 *time) {
-    *time = (*time * 32000 / getTrackVoiceTickBudget((struct UnkTickVoice *)arg0)) << 3;
+static inline void scaleMacroTimeToTicks(struct UnkMacroVoice *svoice, u32 *time) {
+    *time = (*time * 32000 / synthGetTicksPerSecond((struct UnkTickVoice *)svoice)) << 3;
 }
 
-s32 soundMacroOpSetPanSweep(struct UnkMacroVoice *arg0, u8 *arg1) {
+s32 mcmdVibrato(struct UnkMacroVoice *svoice, u8 *cstep) {
     u32 time;
     u32 flag;
     u32 word;
     s8 depth;
 
-    if (arg1[0] & 3) {
-        arg0->unk24 |= 0x4000;
+    if (cstep[0] & 3) {
+        svoice->cFlags |= 0x4000;
     } else {
-        arg0->unk24 &= ~0x4000;
+        svoice->cFlags &= ~0x4000;
     }
-    flag = *(u32 *)(arg1 + 4);
-    time = *(u16 *)(arg1 + 4);
+    flag = *(u32 *)(cstep + 4);
+    time = *(u16 *)(cstep + 4);
     if ((flag >> 8) & 1) {
         time <<= 8;
     } else {
-        scaleMacroTimeToTicks(arg0, &time);
+        scaleMacroTimeToTicks(svoice, &time);
     }
     if (time != 0) {
-        arg0->unk78 = time;
-        arg0->unk24 |= 0x2000;
-        word = *(u32 *)arg1;
-        arg0->unk81 = word >> 16;
+        svoice->vibPeriod = time;
+        svoice->cFlags |= 0x2000;
+        word = *(u32 *)cstep;
+        svoice->vibCentRange = word >> 16;
         depth = word >> 8;
         if (depth < 0) {
-            arg0->unk80 = -depth;
-            arg0->unk74 = arg0->unk78 >> 1;
+            svoice->vibKeyRange = -depth;
+            svoice->vibCurTime = svoice->vibPeriod >> 1;
         } else {
-            arg0->unk80 = depth;
-            arg0->unk74 = 0;
+            svoice->vibKeyRange = depth;
+            svoice->vibCurTime = 0;
         }
     } else {
-        arg0->unk24 &= ~0x2000;
+        svoice->cFlags &= ~0x2000;
     }
     return 0;
 }
 
 struct UnkProgTableEntry {
-    s32 unk0;
-    s32 unk4;
-    s32 unk8;
+    s32 time;
+    s32 period;
+    s32 value;
 };
 
 struct UnkProgTableVoice {
     u8 pad00[0x164];
-    s32 unk164;
-    s32 unk168;
+    s32 lfoTime;
+    s32 lfoPeriod;
 };
 
 static inline void setProgTableEntry(struct UnkProgTableVoice *e, s32 *val) {
-    if (e->unk168 != 0) {
-        e->unk164 = 0;
+    if (e->lfoPeriod != 0) {
+        e->lfoTime = 0;
     }
-    e->unk168 = *val;
+    e->lfoPeriod = *val;
 }
 
-inline s32 soundMacroOpSetProgramTableValue(u8 *arg0, u32 *arg1) {
-    u32 word = *arg1;
+inline s32 mcmdSetupLFO(u8 *svoice, u32 *cstep) {
+    u32 word = *cstep;
     s32 val = (word >> 16) << 8;
-    struct UnkProgTableVoice *e = (struct UnkProgTableVoice *)(arg0 + (u8)(word >> 8) * 12);
+    struct UnkProgTableVoice *e = (struct UnkProgTableVoice *)(svoice + (u8)(word >> 8) * 12);
 
     setProgTableEntry(e, &val);
     return 0;
@@ -2840,23 +2846,23 @@ inline s32 soundMacroOpSetProgramTableValue(u8 *arg0, u32 *arg1) {
 
 s32 divideByMixerBaseFrequency(u16);
 
-inline s32 soundMacroOpStartPitchEnvelope(struct UnkSynthVoice *arg0, u32 *arg1) {
-    arg0->unk24 |= 0x100;
-    arg0->unk70 = divideByMixerBaseFrequency(((MacroStep *)arg1)->para[0] >> 8) << 16;
+inline s32 mcmdSetPitch(struct UnkSynthVoice *svoice, u32 *cstep) {
+    svoice->cFlags |= 0x100;
+    svoice->curPitch = divideByMixerBaseFrequency(((MacroStep *)cstep)->para[0] >> 8) << 16;
     return 0;
 }
 
 struct UnkAdsrVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x3F];
-    u8 unk67;
+    u8 idSlot;
 };
 
 void musyxStoreVoiceAdsrParams(u8, u16 *);
 
-s32 musyxSetVoiceAdsrFromTable(struct UnkAdsrVoice *arg0, u32 *arg1) {
-    u16 *src = (u16 *)factor5SecondSortedTableLookupValue(*arg1 >> 8);
+s32 mcmdSetADSR(struct UnkAdsrVoice *svoice, u32 *cstep) {
+    u16 *src = (u16 *)dataGetCurve(*cstep >> 8);
     u16 adsr[4];
 
     if (src != NULL) {
@@ -2864,85 +2870,85 @@ s32 musyxSetVoiceAdsrFromTable(struct UnkAdsrVoice *arg0, u32 *arg1) {
         adsr[1] = (src[1] >> 8) | (src[1] << 8);
         adsr[2] = (src[2] >> 8) | (src[2] << 8);
         adsr[3] = (src[3] >> 8) | (src[3] << 8);
-        musyxStoreVoiceAdsrParams(arg0->unk67, adsr);
-        arg0->unk24 |= 0x200;
+        musyxStoreVoiceAdsrParams(svoice->idSlot, adsr);
+        svoice->cFlags |= 0x200;
     }
     return 0;
 }
 
 struct UnkVibratoVoice {
     u8 pad00[0x44];
-    s32 unk44[2];
-    u8 unk4C[2];
+    s32 sweepOff[2];
+    u8 sweepNum[2];
     u8 pad4E[0x36];
-    s32 unk84[2];
+    s32 sweepAdd[2];
     u8 pad8C[0x20];
-    u8 unkAC[2];
+    u8 sweepCnt[2];
 };
 
-/* soundMacroOpStartVibrato without the u8 return; tickAudioChannel uses the wait result as is. */
-static inline s32 startVibratoInline(struct UnkVibratoVoice *arg0, u8 *arg1, s32 arg2) {
-    MacroStep *step = (MacroStep *)arg1;
+/* mcmdPitchSweep without the u8 return; macHandleActive uses the wait result as is. */
+static inline s32 startVibratoInline(struct UnkVibratoVoice *svoice, u8 *cstep, s32 num) {
+    MacroStep *step = (MacroStep *)cstep;
     u8 rate;
 
-    arg0->unk44[arg2] = 0;
+    svoice->sweepOff[num] = 0;
     rate = step->para[0] >> 8;
-    arg0->unkAC[arg2] = arg0->unk4C[arg2] = rate;
-    arg0->unk84[arg2] = divideByMixerBaseFrequency((u16)(step->para[0] >> 16)) << 16;
+    svoice->sweepCnt[num] = svoice->sweepNum[num] = rate;
+    svoice->sweepAdd[num] = divideByMixerBaseFrequency((u16)(step->para[0] >> 16)) << 16;
     step->para[0] = 0;
-    return computeChannelWaitDuration((struct UnkSoundMacroVoice *)arg0, (u8 *)step);
+    return mcmdWait((struct UnkSoundMacroVoice *)svoice, (u8 *)step);
 }
 
-u8 soundMacroOpStartVibrato(struct UnkVibratoVoice *arg0, u8 *arg1, s32 arg2) {
-    return startVibratoInline(arg0, arg1, arg2);
+u8 mcmdPitchSweep(struct UnkVibratoVoice *svoice, u8 *cstep, s32 num) {
+    return startVibratoInline(svoice, cstep, num);
 }
 
 struct UnkRampVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x10];
-    s32 unk38;
-    s32 unk3C;
+    s32 panning;
+    s32 panDelta;
     u8 pad40[0x64];
-    s32 unkA4;
-    s32 unkA8;
+    s32 panTime;
+    s32 panTarget;
 };
 
-inline s32 soundMacroOpSetVolumeRamp(struct UnkRampVoice *arg0, u8 *arg1) {
-    MacroStep *step = (MacroStep *)arg1;
+inline s32 mcmdSetPanning(struct UnkRampVoice *svoice, u8 *cstep) {
+    MacroStep *step = (MacroStep *)cstep;
     u16 duration;
     s32 start;
     s32 delta;
 
-    arg0->unk24 |= 0x8000;
+    svoice->cFlags |= 0x8000;
     duration = step->para[0] >> 16;
-    arg0->unkA4 = duration << 8;
+    svoice->panTime = duration << 8;
     start = (u8)(step->para[0] >> 8) << 16;
     delta = (s8)step->para[1] << 16;
-    arg0->unk38 = start;
-    arg0->unkA8 = delta + start;
-    if (arg0->unkA4 != 0) {
-        arg0->unk3C = (u32)delta / duration;
+    svoice->panning = start;
+    svoice->panTarget = delta + start;
+    if (svoice->panTime != 0) {
+        svoice->panDelta = (u32)delta / duration;
     } else {
-        arg0->unk3C = delta;
+        svoice->panDelta = delta;
     }
     return 0;
 }
 
 struct UnkPitchVoice {
     u8 pad00[0x38];
-    s32 unk38;
+    s32 panning;
     u8 pad3C[0x18];
-    u16 unk54;
+    u16 curNote;
 };
 
-inline s32 soundMacroOpSetPitchRelativeToNote(struct UnkPitchVoice *arg0, u8 *arg1) {
-    MacroStep *step = (MacroStep *)arg1;
+inline s32 mcmdSetPianoPanning(struct UnkPitchVoice *svoice, u8 *cstep) {
+    MacroStep *step = (MacroStep *)cstep;
     u32 word;
     s32 pitch;
 
     word = step->para[0];
-    pitch = (arg0->unk54 - (u8)(step->para[0] >> 16)) << 16;
+    pitch = (svoice->curNote - (u8)(step->para[0] >> 16)) << 16;
     pitch = pitch * (s8)(word >> 8) / 128;
     pitch += (word >> 24) << 16;
     if (pitch < 0) {
@@ -2950,84 +2956,84 @@ inline s32 soundMacroOpSetPitchRelativeToNote(struct UnkPitchVoice *arg0, u8 *ar
     } else if (pitch > 0x7F0000) {
         pitch = 0x7F0000;
     }
-    arg0->unk38 = pitch;
+    svoice->panning = pitch;
     return 0;
 }
 
-inline u32 evaluateSoundMacroCurveTable(u32 arg0, u8 arg1) {
+inline u32 TranslateVolume(u32 volume, u8 curveId) {
     u32 table;
     u32 idx;
     u32 frac;
     u32 next;
     u32 cur;
 
-    if (arg1 != 0) {
-        table = factor5SecondSortedTableLookupValue(arg1);
+    if (curveId != 0) {
+        table = dataGetCurve(curveId);
         if (table != 0) {
-            idx = arg0 >> 16;
-            frac = arg0 & 0xFFFF;
+            idx = volume >> 16;
+            frac = volume & 0xFFFF;
             if (idx < 0x7F) {
                 next = *(u8 *)(idx + table + 1);
                 cur = *(u8 *)(idx + table);
-                arg0 = (cur << 16) + (next - cur) * frac;
+                volume = (cur << 16) + (next - cur) * frac;
             } else {
-                arg0 = *(u8 *)(table + idx) << 16;
+                volume = *(u8 *)(table + idx) << 16;
             }
         }
     }
-    return arg0;
+    return volume;
 }
 
 struct UnkVolumeVoice {
     u8 pad00[0x30];
-    u32 unk30;
-    u32 unk34;
+    u32 volume;
+    u32 orgVolume;
 };
 
-s32 soundMacroSetVoiceVolume(struct UnkVolumeVoice *arg0, u8 *arg1) {
-    if (arg1[6] == 0) {
-        arg0->unk30 = (arg0->unk30 * arg1[2]) >> 7;
+s32 mcmdScaleVolume(struct UnkVolumeVoice *svoice, u8 *cstep) {
+    if (cstep[6] == 0) {
+        svoice->volume = (svoice->volume * cstep[2]) >> 7;
     } else {
-        arg0->unk30 = (arg0->unk34 * arg1[2]) >> 7;
+        svoice->volume = (svoice->orgVolume * cstep[2]) >> 7;
     }
-    arg0->unk30 += arg1[1] << 16;
-    if (arg0->unk30 > 0x7F0000) {
-        arg0->unk30 = 0x7F0000;
+    svoice->volume += cstep[1] << 16;
+    if (svoice->volume > 0x7F0000) {
+        svoice->volume = 0x7F0000;
     }
-    arg0->unk30 = evaluateSoundMacroCurveTable(arg0->unk30, arg1[0]);
+    svoice->volume = TranslateVolume(svoice->volume, cstep[0]);
     return 0;
 }
 
-s32 soundMacroSetupVolumeRamp(struct UnkMacroVoice *arg0, u8 *arg1) {
+s32 mcmdEnvelope(struct UnkMacroVoice *svoice, u8 *cstep) {
     s32 pad[4];
     s32 steps;
     u32 target;
     u32 word;
 
-    arg0->unkB0 = *(u16 *)(arg1 + 4);
-    if ((*(u32 *)(arg1 + 4) >> 8) & 1) {
-        arg0->unkB0 <<= 8;
+    svoice->envTime = *(u16 *)(cstep + 4);
+    if ((*(u32 *)(cstep + 4) >> 8) & 1) {
+        svoice->envTime <<= 8;
     } else {
-        scaleMacroTimeToTicks(arg0, &arg0->unkB0);
+        scaleMacroTimeToTicks(svoice, &svoice->envTime);
     }
-    steps = arg0->unkB0 >> 8;
+    steps = svoice->envTime >> 8;
     if (steps == 0) {
         steps = 1;
     }
-    target = ((arg0->unk30 * arg1[2]) >> 7) + (arg1[1] << 16);
-    word = *(u32 *)arg1;
+    target = ((svoice->volume * cstep[2]) >> 7) + (cstep[1] << 16);
+    word = *(u32 *)cstep;
     if (target > 0x7F0000) {
         target = 0x7F0000;
     }
-    target = evaluateSoundMacroCurveTable(target, word >> 24);
-    arg0->unk8C = (s32)(target - arg0->unk30) / steps;
-    arg0->unk90 = target;
-    arg0->unk24 |= 0x10000;
+    target = TranslateVolume(target, word >> 24);
+    svoice->envDelta = (s32)(target - svoice->volume) / steps;
+    svoice->envTarget = target;
+    svoice->cFlags |= 0x10000;
     return 0;
 }
 
-s32 soundMacroPlayRandomKeyNote(struct UnkSweepVoice *arg0, u8 *arg1) {
-    u32 *step = (u32 *)arg1;
+s32 mcmdRandomKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+    u32 *step = (u32 *)cstep;
     u8 k1;
     u8 k2;
     u8 t;
@@ -3044,29 +3050,29 @@ s32 soundMacroPlayRandomKeyNote(struct UnkSweepVoice *arg0, u8 *arg1) {
             k2 = t;
         }
     } else {
-        i1 = arg0->unk54 - (u8)(step[0] >> 8);
-        i2 = arg0->unk54 + (u8)(step[0] >> 24);
+        i1 = svoice->curNote - (u8)(step[0] >> 8);
+        i2 = svoice->curNote + (u8)(step[0] >> 24);
         k1 = i1 < 0 ? 0 : i1 > 127 ? 127 : i1;
         k2 = i2 < 0 ? 0 : i2 > 127 ? 127 : i2;
     }
     if ((u8)step[1]) {
-        detune = (inlinedRand() % 201) - 100;
+        detune = (sndRand() % 201) - 100;
     } else {
         detune = (u8)(step[0] >> 16);
     }
-    step[0] = ((u8)detune << 16) | 0x19 | ((k1 + (inlinedRand() % ((k2 - k1) + 1))) * 0x100);
+    step[0] = ((u8)detune << 16) | 0x19 | ((k1 + (sndRand() % ((k2 - k1) + 1))) * 0x100);
     step[1] = 0;
-    soundMacroOpStartNoteAbsoluteSweep((void *)arg0, (void *)step);
+    mcmdSetKey((void *)svoice, (void *)step);
     return 0;
 }
 
-inline s32 soundMacroSetFlagBitVibrato(struct UnkSoundMacroVoice *arg0) {
-    arg0->unk24 |= 0x20000;
+inline s32 soundMacroSetFlagBitVibrato(struct UnkSoundMacroVoice *svoice) {
+    svoice->cFlags |= 0x20000;
     return 0;
 }
 
-inline s32 soundMacroSetFlagBitTremolo(struct UnkSoundMacroVoice *arg0) {
-    arg0->unk24 |= 0x40000;
+inline s32 soundMacroSetFlagBitTremolo(struct UnkSoundMacroVoice *svoice) {
+    svoice->cFlags |= 0x40000;
     return 0;
 }
 
@@ -3083,20 +3089,20 @@ struct UnkEffectQueue {
 
 struct UnkEffectVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x98];
     struct UnkEffectQueue queues[9];
 };
 
 /* MusyX inpAddCtrl: count the new source in, translate its controller number (inpTranslateExCtrl) and store
    it. The seqCmdHandler4x callers (MusyX SelectSource) inline it. */
-inline void soundMacroPushEffectEvent(struct UnkEffectQueue *arg0, u8 *arg1) {
+inline void inpAddCtrl(struct UnkEffectQueue *dest, u8 *cstep) {
     u8 n;
     u32 type;
 
-    if (arg0->count < 4) {
-        n = arg0->count++;
-        type = *(u32 *)arg1 >> 8;
+    if (dest->count < 4) {
+        n = dest->count++;
+        type = *(u32 *)cstep >> 8;
         switch (type & 0xFF) {
             case 0x80:
                 type = 0x80;
@@ -3117,162 +3123,162 @@ inline void soundMacroPushEffectEvent(struct UnkEffectQueue *arg0, u8 *arg1) {
                 type = 0x84;
                 break;
         }
-        arg0->events[n].type = type;
-        arg0->events[n].value = *(u32 *)(arg1 + 4);
-        arg0->events[n].amount = (*(s16 *)arg1 << 8) / 100;
+        dest->events[n].type = type;
+        dest->events[n].value = *(u32 *)(cstep + 4);
+        dest->events[n].amount = (*(s16 *)cstep << 8) / 100;
     }
 }
 
-s32 seqCmdHandler40(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x100000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x100000;
-        arg0->queues[0].count = 0;
+s32 mcmdVolumeSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x100000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x100000;
+        svoice->queues[0].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[0], arg1);
+    inpAddCtrl(&svoice->queues[0], cstep);
     return 0;
 }
 
-s32 seqCmdHandler41(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x200000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x200000;
-        arg0->queues[1].count = 0;
+s32 mcmdPanningSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x200000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x200000;
+        svoice->queues[1].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[1], arg1);
+    inpAddCtrl(&svoice->queues[1], cstep);
     return 0;
 }
 
-s32 seqCmdHandler42(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x400000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x400000;
-        arg0->queues[3].count = 0;
+s32 mcmdPitchWheelSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x400000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x400000;
+        svoice->queues[3].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[3], arg1);
+    inpAddCtrl(&svoice->queues[3], cstep);
     return 0;
 }
 
-s32 seqCmdHandler43(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x800000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x800000;
-        arg0->queues[5].count = 0;
+s32 mcmdModWheelSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x800000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x800000;
+        svoice->queues[5].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[5], arg1);
+    inpAddCtrl(&svoice->queues[5], cstep);
     return 0;
 }
 
-s32 seqCmdHandler44(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x2000000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x2000000;
-        arg0->queues[6].count = 0;
+s32 mcmdPedalSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x2000000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x2000000;
+        svoice->queues[6].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[6], arg1);
+    inpAddCtrl(&svoice->queues[6], cstep);
     return 0;
 }
 
-s32 seqCmdHandler45(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x2000000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x2000000;
-        arg0->queues[7].count = 0;
+s32 mcmdPortamentoSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x2000000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x2000000;
+        svoice->queues[7].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[7], arg1);
+    inpAddCtrl(&svoice->queues[7], cstep);
     return 0;
 }
 
-s32 seqCmdHandler46(struct UnkEffectVoice *arg0, u8 *arg1) {
-    if (!(arg0->unk24 & 0x1000000) | (arg1[7] == 0)) {
-        arg0->unk24 |= 0x1000000;
-        arg0->queues[8].count = 0;
+s32 mcmdReverbSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+    if (!(svoice->cFlags & 0x1000000) | (cstep[7] == 0)) {
+        svoice->cFlags |= 0x1000000;
+        svoice->queues[8].count = 0;
     }
-    soundMacroPushEffectEvent(&arg0->queues[8], arg1);
+    inpAddCtrl(&svoice->queues[8], cstep);
     return 0;
 }
 
 struct UnkPlaybackVoice {
     u8 pad00[0x4E];
-    u8 unk4E;
-    u8 unk4F;
+    u8 midi;
+    u8 midiSet;
     u8 pad50[0x10];
-    s32 unk60;
+    s32 sInfo;
     u8 pad64[0x30];
-    s32 unk94;
-    s32 unk98;
-    s32 unk9C;
-    u8 unkA0;
+    s32 portTime;
+    s32 portDuration;
+    s32 portStartPitch;
+    u8 portType;
     u8 padA1[0x1C];
-    u8 unkBD;
+    u8 lastNote;
 };
 
 s32 musyxComputeNotePlaybackRate(u8, s32);
 
-static inline void setChannelByteParamAltInline(u8 arg0, u8 arg1, s32 arg2) {
-    if (arg1 != 0xFF) {
-        D_main_bss_801483D0[arg1][arg0] = arg2;
+static inline void setMidiPortStateInlineB(u8 channel, u8 set, s32 state) {
+    if (set != 0xFF) {
+        midi_portstate[set][channel] = state;
     } else {
-        D_main_bss_80142018[arg0] = arg2;
+        fx_portstate[channel] = state;
     }
 }
 
-inline void refreshVoicePlaybackRate(struct UnkPlaybackVoice *arg0) {
-    if (arg0->unkA0 != 1) {
-        arg0->unk94 = arg0->unk98;
+inline void refreshVoicePlaybackRate(struct UnkPlaybackVoice *svoice) {
+    if (svoice->portType != 1) {
+        svoice->portTime = svoice->portDuration;
     } else {
-        arg0->unk94 = 0;
+        svoice->portTime = 0;
     }
-    arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, arg0->unk60) << 16;
-    if (arg0->unk4E != 0xFF) {
-        setChannelByteParamAltInline(arg0->unk4E, arg0->unk4F, 1);
+    svoice->portStartPitch = musyxComputeNotePlaybackRate(svoice->lastNote, svoice->sInfo) << 16;
+    if (svoice->midi != 0xFF) {
+        setMidiPortStateInlineB(svoice->midi, svoice->midiSet, 1);
     }
 }
 
 struct UnkPitchTargetVoice {
     u8 pad00[0x24];
-    u32 unk24;
+    u32 cFlags;
     u8 pad28[0x26];
-    u8 unk4E;
-    u8 unk4F;
+    u8 midi;
+    u8 midiSet;
     u8 pad50[0x10];
-    s32 unk60;
+    s32 sInfo;
     u8 pad64[0x30];
-    s32 unk94;
-    s32 unk98;
-    s32 unk9C;
-    u8 unkA0;
+    s32 portTime;
+    s32 portDuration;
+    s32 portStartPitch;
+    u8 portType;
     u8 padA1[0x1C];
-    u8 unkBD;
+    u8 lastNote;
 };
 
-s32 soundMacroSetPitchTarget(struct UnkPitchTargetVoice *arg0, u8 *arg1) {
+s32 mcmdPortamento(struct UnkPitchTargetVoice *svoice, u8 *cstep) {
     u32 time;
     u32 flag;
 
-    arg0->unkA0 = *(u16 *)arg1;
-    flag = *(u32 *)(arg1 + 4);
-    time = *(u16 *)(arg1 + 4);
+    svoice->portType = *(u16 *)cstep;
+    flag = *(u32 *)(cstep + 4);
+    time = *(u16 *)(cstep + 4);
     if ((flag >> 8) & 1) {
         time <<= 8;
     } else {
-        scaleMacroTimeToTicks((struct UnkMacroVoice *)arg0, &time);
+        scaleMacroTimeToTicks((struct UnkMacroVoice *)svoice, &time);
     }
-    arg0->unk98 = time;
-    switch (arg1[2]) {
+    svoice->portDuration = time;
+    switch (cstep[2]) {
         case 0:
-            arg0->unk24 = (arg0->unk24 & ~0x800) | 0x1000;
-            if (arg0->unk4E != 0xFF) {
-                setChannelByteParamAltInline(arg0->unk4E, arg0->unk4F, 0);
+            svoice->cFlags = (svoice->cFlags & ~0x800) | 0x1000;
+            if (svoice->midi != 0xFF) {
+                setMidiPortStateInlineB(svoice->midi, svoice->midiSet, 0);
             }
             break;
         case 1:
-            if (!(arg0->unk24 & 0x800)) {
-                if (arg0->unkA0 != 1) {
-                    arg0->unk94 = arg0->unk98;
+            if (!(svoice->cFlags & 0x800)) {
+                if (svoice->portType != 1) {
+                    svoice->portTime = svoice->portDuration;
                 } else {
-                    arg0->unk94 = 0;
+                    svoice->portTime = 0;
                 }
-                arg0->unk9C = musyxComputeNotePlaybackRate(arg0->unkBD, arg0->unk60) << 16;
-                if (arg0->unk4E != 0xFF) {
-                    setChannelByteParamAltInline(arg0->unk4E, arg0->unk4F, 1);
+                svoice->portStartPitch = musyxComputeNotePlaybackRate(svoice->lastNote, svoice->sInfo) << 16;
+                if (svoice->midi != 0xFF) {
+                    setMidiPortStateInlineB(svoice->midi, svoice->midiSet, 1);
                 }
             }
-            arg0->unk24 = 0x1800;
+            svoice->cFlags = 0x1800;
             break;
     }
     return 0;
@@ -3280,167 +3286,167 @@ s32 soundMacroSetPitchTarget(struct UnkPitchTargetVoice *arg0, u8 *arg1) {
 
 /* The macro step being executed (MusyX's static cstep); the ops get its address. */
 extern MacroStep cstep;
-extern s32 D_main_bss_8013C448;
-extern s32 D_main_bss_8013C458;
+extern s32 gSynthMacroStepsThisFrame;
+extern s32 gSynthMacroVoicesThisFrame;
 
 struct UnkLfoEntry {
-    s32 unk0;
-    s32 unk4;
-    u16 unk8;
+    s32 time;
+    s32 period;
+    u16 value;
     u8 padA[2];
 };
 
 struct UnkChannelVoice {
-    s32 unk00;
-    MacroStep *unk04;
-    s32 unk08;
-    s32 unk0C;
+    s32 addr;
+    MacroStep *curAddr;
+    s32 retAddr;
+    s32 retCurAddr;
     u8 pad10[0xC];
-    s32 unk1C;
-    s32 unk20;
-    u32 unk24;
+    s32 trapEventAddr;
+    s32 trapEventCurAddr;
+    u32 cFlags;
     u8 pad28[6];
-    u8 unk2E;
-    u8 unk2F;
-    u32 unk30;
-    u32 unk34;
-    s32 unk38;
+    u8 prio;
+    u8 track;
+    u32 volume;
+    u32 orgVolume;
+    s32 panning;
     u8 pad3C[4];
-    s32 unk40;
-    s32 unk44;
-    s32 unk48;
-    u8 unk4C;
-    u8 unk4D;
-    u8 unk4E;
-    u8 unk4F;
+    s32 wait;
+    s32 sweepOff0;
+    s32 sweepOff1;
+    u8 sweepNum0;
+    u8 sweepNum1;
+    u8 midi;
+    u8 midiSet;
     u8 pad50[2];
-    u16 unk52;
+    u16 orgNote;
     u8 pad54[2];
-    u8 unk56;
-    u8 unk57;
-    u8 unk58;
-    u8 unk59;
-    u8 unk5A;
+    u8 setupVol;
+    u8 setupPan;
+    u8 setupMidi;
+    u8 setupMidiSet;
+    u8 setupTrack;
     u8 pad5B[5];
-    s32 unk60;
+    s32 sInfo;
     u8 pad64[3];
-    u8 unk67;
+    u8 idSlot;
     u8 pad68[4];
-    u16 unk6C;
-    u8 unk6E;
-    u8 unk6F;
-    s32 unk70;
+    u16 loop;
+    u8 pbLowerKeyRange;
+    u8 pbUpperKeyRange;
+    s32 curPitch;
     u8 pad74[0x20];
-    s32 unk94;
-    s32 unk98;
-    s32 unk9C;
-    u8 unkA0;
+    s32 portTime;
+    s32 portDuration;
+    s32 portStartPitch;
+    u8 portType;
     u8 padA1[0x13];
-    u16 unkB4;
+    u16 pbLast;
     u8 padB6[4];
-    u8 unkBA;
-    u8 unkBB;
+    u8 vGroup;
+    u8 setupVGroup;
     u8 padBC;
-    u8 unkBD;
-    u16 unkBE;
+    u8 lastNote;
+    u16 curOutputVolume;
     struct UnkVoiceModRecord rec[9];
     u8 pad162[2];
     struct UnkLfoEntry lfo[2];
 };
 
-INCLUDE_ASM("asm/nonmatchings/main/musyx_synth", tickAudioChannel);
+INCLUDE_ASM("asm/nonmatchings/main/musyx_synth", macHandleActive);
 
 #if 0
-// NON_MATCHING: score 58 - default "done = 0" block must sit last at C8E4 without cases 2/3/A cross-jumping into it (needs an invisible insn after it; an asm barrier gives score 2, a struct-init CLOBBER gives 10 but grows the frame by 8); also loop-top para[0] load is in a1 not v0 (a block-local fixes it but makes the unkBB load birthing and moves it after the lui)
-void tickAudioChannel(struct UnkChannelVoice *voice) {
+// NON_MATCHING: score 58 - default "done = 0" block must sit last at C8E4 without cases 2/3/A cross-jumping into it (needs an invisible insn after it; an asm barrier gives score 2, a struct-init CLOBBER gives 10 but grows the frame by 8); also loop-top para[0] load is in a1 not v0 (a block-local fixes it but makes the setupVGroup load birthing and moves it after the lui)
+void macHandleActive(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;
     u32 word;
     s32 done;
 
-    D_main_bss_8013C458++;
-    flags = voice->unk24;
+    gSynthMacroVoicesThisFrame++;
+    flags = voice->cFlags;
     if (flags & 3) {
         if (flags & 1) {
-            voice->unk24 = flags & ~1;
-            stopVoiceMarkRetrigger(voice->unk67);
+            voice->cFlags = flags & ~1;
+            hwBreak(voice->idSlot);
         }
-        voice->unk40 -= D_main_bss_8013ACC8;
-        if (voice->unk40 > 0) {
+        voice->wait -= gSynthDeltaTime;
+        if (voice->wait > 0) {
             return;
         }
-        voice->unk40 = 0;
-        if (!(voice->unk24 & 0x40)) {
-            initVoiceModulatorRecords((struct UnkModVoice *)voice);
-            voice->unk38 = voice->unk57 << 16;
-            t = voice->unk56 << 16;
-            voice->unk4E = voice->unk58;
-            voice->unk4F = voice->unk59;
-            voice->unk30 = t;
-            voice->unk34 = t;
-            voice->unk2F = voice->unk5A;
-            if (getChannelByteParam(voice->unk4E, voice->unk4F) != 0xFF) {
-                voice->unkBD = getChannelByteParam(voice->unk4E, voice->unk4F);
+        voice->wait = 0;
+        if (!(voice->cFlags & 0x40)) {
+            inpInit((struct UnkModVoice *)voice);
+            voice->panning = voice->setupPan << 16;
+            t = voice->setupVol << 16;
+            voice->midi = voice->setupMidi;
+            voice->midiSet = voice->setupMidiSet;
+            voice->volume = t;
+            voice->orgVolume = t;
+            voice->track = voice->setupTrack;
+            if (inpGetMidiLastNote(voice->midi, voice->midiSet) != 0xFF) {
+                voice->lastNote = inpGetMidiLastNote(voice->midi, voice->midiSet);
             } else {
-                voice->unkBD = voice->unk52;
+                voice->lastNote = voice->orgNote;
             }
-            setChannelParamReset(voice->unk4E, voice->unk4F, voice->unk52);
-            voice->unk98 = 0x1F4;
-            voice->unk6E = 2;
-            voice->unk6F = 2;
-            voice->unk94 = 0;
-            voice->unkA0 = 0;
-            voice->unk6C = 0;
-            voice->unk4C = 0;
-            voice->unk4D = 0;
-            voice->unk44 = 0;
-            voice->unk48 = 0;
-            voice->lfo[0].unk4 = 0;
-            voice->lfo[0].unk8 = 0;
-            voice->lfo[1].unk4 = 0;
-            voice->lfo[1].unk8 = 0;
-            voice->unk1C = 0;
-            voice->unk20 = 0;
+            setMidiLastNoteInline(voice->midi, voice->midiSet, voice->orgNote);
+            voice->portDuration = 0x1F4;
+            voice->pbLowerKeyRange = 2;
+            voice->pbUpperKeyRange = 2;
+            voice->portTime = 0;
+            voice->portType = 0;
+            voice->loop = 0;
+            voice->sweepNum0 = 0;
+            voice->sweepNum1 = 0;
+            voice->sweepOff0 = 0;
+            voice->sweepOff1 = 0;
+            voice->lfo[0].period = 0;
+            voice->lfo[0].value = 0;
+            voice->lfo[1].period = 0;
+            voice->lfo[1].value = 0;
+            voice->trapEventAddr = 0;
+            voice->trapEventCurAddr = 0;
             {
                 u32 f2;
 
-                word = voice->unkBB;
-                f2 = voice->unk24;
-                voice->unk60 = 0x4000AC44;
-                voice->unkB4 = 0x2000;
-                voice->unkBE = 0;
-                voice->unkBA = word;
+                word = voice->setupVGroup;
+                f2 = voice->cFlags;
+                voice->sInfo = 0x4000AC44;
+                voice->pbLast = 0x2000;
+                voice->curOutputVolume = 0;
+                voice->vGroup = word;
                 f2 &= 8;
-                voice->unk24 = f2;
+                voice->cFlags = f2;
             }
         } else {
-            voice->unk2E = 0;
-            voice->unk00 = 0;
-            voice->unk24 = 0;
+            voice->prio = 0;
+            voice->addr = 0;
+            voice->cFlags = 0;
             return;
         }
     }
-    if (voice->unk20 != 0) {
-        flags = voice->unk24;
+    if (voice->trapEventCurAddr != 0) {
+        flags = voice->cFlags;
         if (!(flags & 0x4000000)) {
             if (flags & 8) {
-                voice->unk04 = (MacroStep *)voice->unk20;
-                voice->unk40 = 0;
-                voice->unk20 = 0;
-                voice->unk00 = voice->unk1C;
-                voice->unk1C = 0;
+                voice->curAddr = (MacroStep *)voice->trapEventCurAddr;
+                voice->wait = 0;
+                voice->trapEventCurAddr = 0;
+                voice->addr = voice->trapEventAddr;
+                voice->trapEventAddr = 0;
             }
         }
     }
-    if (voice->unk40 == 0) {
+    if (voice->wait == 0) {
         do {
             /* The counter first and para[0] through a local: this keeps the &cstep register's life short
                enough (10 luids) that loop.c does not hoist it into s2 (threshold 61 x life vs 658 insns). */
-            D_main_bss_8013C448++;
-            word = voice->unk04->para[0];
+            gSynthMacroStepsThisFrame++;
+            word = voice->curAddr->para[0];
             cstep.para[0] = word;
-            cstep.para[1] = voice->unk04->para[1];
-            voice->unk04++;
+            cstep.para[1] = voice->curAddr->para[1];
+            voice->curAddr++;
             switch (cstep.para[0] & 0x7F) {
                 /* The target has this block last, at the loop test, but there jump2 cross-jumps every
                    "done = 0; break" tail into it; written first it is merged into case 5's copy instead. */
@@ -3448,82 +3454,82 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
                     done = 0;
                     break;
                 case 1:
-                    done = soundMacroOpReturnFromGosub((struct UnkSynthVoice *)voice, (u8 *)&cstep);
+                    done = mcmdReturn((struct UnkSynthVoice *)voice, (u8 *)&cstep);
                     break;
                 case 2:
-                    done = soundMacroOpGosubLoopCounterFiftyFour((struct UnkSynthVoice *)voice, &cstep);
+                    done = mcmdIfKey((struct UnkSynthVoice *)voice, &cstep);
                     break;
                 case 3:
-                    done = soundMacroOpGosubLoopCounterThirty((struct UnkSynthVoice *)voice, &cstep);
+                    done = mcmdIfVelocity((struct UnkSynthVoice *)voice, &cstep);
                     break;
                 case 4:
-                    done = computeChannelWaitDuration((struct UnkSoundMacroVoice *)voice, (u8 *)&cstep);
+                    done = mcmdWait((struct UnkSoundMacroVoice *)voice, (u8 *)&cstep);
                     break;
                 case 5:
-                    done = soundMacroOpLoopRandomCount((struct UnkLoopVoice *)voice, (u8 *)&cstep);
+                    done = mcmdLoop((struct UnkLoopVoice *)voice, (u8 *)&cstep);
                     break;
                 case 6:
-                    done = soundMacroOpGosub((struct UnkSynthVoice *)voice, (u16 *)&cstep);
+                    done = mcmdGosub((struct UnkSynthVoice *)voice, (u16 *)&cstep);
                     break;
                 case 0:
-                    done = soundMacroOpStopVoice((struct UnkSynthVoice *)voice);
+                    done = mcmdEndOfMacro((struct UnkSynthVoice *)voice);
                     break;
                 case 7:
                     done = waitTicksInline((struct UnkSoundMacroVoice *)voice, (u8 *)&cstep);
                     break;
                 case 8:
-                    done = soundMacroOpKeyOnNote((struct UnkKeyOnVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPlayMacro((struct UnkKeyOnVoice *)voice, (u8 *)&cstep);
                     break;
                 case 9:
-                    done = soundMacroOpKeyOffByNote((struct UnkKeyOnVoice *)voice, &cstep);
+                    done = mcmdSendKeyOff((struct UnkKeyOnVoice *)voice, &cstep);
                     break;
                 case 0xA:
-                    done = soundMacroOpGosubModulatorLoop((struct UnkSynthVoice *)voice, (u8 *)&cstep);
+                    done = mcmdIfModulation((struct UnkSynthVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0xB:
-                    done = soundMacroOpSetPitchRelativeToNote((struct UnkPitchVoice *)voice, (u8 *)&cstep);
+                    done = mcmdSetPianoPanning((struct UnkPitchVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0xC:
-                    done = musyxSetVoiceAdsrFromTable((struct UnkAdsrVoice *)voice, (u32 *)&cstep);
+                    done = mcmdSetADSR((struct UnkAdsrVoice *)voice, (u32 *)&cstep);
                     break;
                 case 0xD:
-                    done = soundMacroSetVoiceVolume((struct UnkVolumeVoice *)voice, (u8 *)&cstep);
+                    done = mcmdScaleVolume((struct UnkVolumeVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0xE:
-                    done = soundMacroOpSetVolumeRamp((struct UnkRampVoice *)voice, (u8 *)&cstep);
+                    done = mcmdSetPanning((struct UnkRampVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0xF:
-                    done = soundMacroSetupVolumeRamp((struct UnkMacroVoice *)voice, (u8 *)&cstep);
+                    done = mcmdEnvelope((struct UnkMacroVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x10:
-                    done = soundMacroOpPlaySampleKeymap((struct UnkSampleVoice *)voice, (u8 *)&cstep);
+                    done = mcmdStartSample((struct UnkSampleVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x11:
-                    done = soundMacroOpKeyOff((struct UnkSoundMacroVoice *)voice);
+                    done = mcmdKeyOff((struct UnkSoundMacroVoice *)voice);
                     break;
                 case 0x12:
                     done = setChannelFlag24Bit80((struct UnkSynthVoice *)voice);
                     break;
                 case 0x13:
-                    done = soundMacroOpGosubRandomLoop((struct UnkSynthVoice *)voice, &cstep);
+                    done = mcmdIfRandom((struct UnkSynthVoice *)voice, &cstep);
                     break;
                 case 0x17:
-                    done = soundMacroPlayRandomKeyNote((struct UnkSweepVoice *)voice, (u8 *)&cstep);
+                    done = mcmdRandomKey((struct UnkSweepVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x18:
-                    done = soundMacroOpStartNoteRelativeSweep((struct UnkSweepVoice *)voice, (u8 *)&cstep);
+                    done = mcmdAddKey((struct UnkSweepVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x19:
-                    done = soundMacroOpStartNoteAbsoluteSweep((struct UnkSweepVoice *)voice, (u8 *)&cstep);
+                    done = mcmdSetKey((struct UnkSweepVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x1A:
-                    done = soundMacroOpStartNoteTransposedSweep((struct UnkSweepVoice *)voice, (u8 *)&cstep);
+                    done = mcmdLastKey((struct UnkSweepVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x1B:
-                    done = soundMacroSetPitchTarget((struct UnkPitchTargetVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPortamento((struct UnkPitchTargetVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x1C:
-                    done = soundMacroOpSetPanSweep((struct UnkMacroVoice *)voice, (u8 *)&cstep);
+                    done = mcmdVibrato((struct UnkMacroVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x1D:
                     done = startVibratoInline((struct UnkVibratoVoice *)voice, (u8 *)&cstep, 0);
@@ -3532,25 +3538,25 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
                     done = startVibratoInline((struct UnkVibratoVoice *)voice, (u8 *)&cstep, 1);
                     break;
                 case 0x1F:
-                    done = soundMacroOpStartPitchEnvelope((struct UnkSynthVoice *)voice, (u32 *)&cstep);
+                    done = mcmdSetPitch((struct UnkSynthVoice *)voice, (u32 *)&cstep);
                     break;
                 case 0x28:
-                    done = soundMacroOpGosubAltReturnFrame((struct UnkSynthVoice *)voice, (u16 *)&cstep);
+                    done = mcmdTrapEvent((struct UnkSynthVoice *)voice, (u16 *)&cstep);
                     break;
                 case 0x29:
-                    done = clearChannelFieldsAt1Cand20((struct UnkSynthVoice *)voice);
+                    done = mcmdUntrapEvent((struct UnkSynthVoice *)voice);
                     break;
                 case 0x30:
-                    done = soundMacroOpAddPitchBend((struct UnkSynthVoice *)voice, (s16 *)&cstep);
+                    done = mcmdAddAgeCounter((struct UnkSynthVoice *)voice, (s16 *)&cstep);
                     break;
                 case 0x31:
-                    done = setChannelProgHalfwordAt28((struct UnkSynthVoice *)voice, (u16 *)&cstep);
+                    done = mcmdSetAgeCounter((struct UnkSynthVoice *)voice, (u16 *)&cstep);
                     break;
                 case 0x32:
-                    done = soundMacroOpStoreGlobalRegister(voice, (u8 *)&cstep);
+                    done = mcmdSendFlag(voice, (u8 *)&cstep);
                     break;
                 case 0x33:
-                    done = setChannelKeyOffsetAt6E((struct UnkSoundMacroVoice *)voice, (u32 *)&cstep);
+                    done = mcmdSetPitchWheelRange((struct UnkSoundMacroVoice *)voice, (u32 *)&cstep);
                     break;
                 case 0x34:
                     done = soundMacroSetFlagBitTremolo((struct UnkSoundMacroVoice *)voice);
@@ -3559,59 +3565,59 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
                     done = soundMacroSetFlagBitVibrato((struct UnkSoundMacroVoice *)voice);
                     break;
                 case 0x36:
-                    done = setChannelProgByteAt2E((struct UnkSynthVoice *)voice, (u32 *)&cstep);
+                    done = mcmdSetPriority((struct UnkSynthVoice *)voice, (u32 *)&cstep);
                     break;
                 case 0x37:
-                    done = soundMacroOpAddKeyByte((struct UnkSynthVoice *)voice, (u16 *)&cstep);
+                    done = mcmdAddPriority((struct UnkSynthVoice *)voice, (u16 *)&cstep);
                     break;
                 case 0x38:
-                    done = soundMacroOpSetPitchBendGlide((struct UnkSynthVoice *)voice, (u32 *)&cstep);
+                    done = mcmdSetAgeCounterSpeed((struct UnkSynthVoice *)voice, (u32 *)&cstep);
                     break;
                 case 0x40:
-                    done = seqCmdHandler40((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdVolumeSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x41:
-                    done = seqCmdHandler41((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPanningSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x42:
-                    done = seqCmdHandler42((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPitchWheelSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x43:
-                    done = seqCmdHandler43((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdModWheelSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x44:
-                    done = seqCmdHandler44((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPedalSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x45:
-                    done = seqCmdHandler45((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdPortamentoSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x46:
-                    done = seqCmdHandler46((struct UnkEffectVoice *)voice, (u8 *)&cstep);
+                    done = mcmdReverbSelect((struct UnkEffectVoice *)voice, (u8 *)&cstep);
                     break;
                 case 0x50:
-                    done = soundMacroOpSetProgramTableValue((u8 *)voice, (u32 *)&cstep);
+                    done = mcmdSetupLFO((u8 *)voice, (u32 *)&cstep);
                     break;
             }
         } while (!(done & 0xFF));
         return;
     }
-    flags = voice->unk24;
+    flags = voice->cFlags;
     if (flags & 4) {
         if (!(flags & 0x4000000)) {
             if (flags & 8) {
-                voice->unk24 = flags & ~4;
-                voice->unk40 = 0;
+                voice->cFlags = flags & ~4;
+                voice->wait = 0;
             }
         }
     }
-    if ((voice->unk24 & 0x80000) && !(isAudioSlotActive(voice->unk67) & 0xFF)) {
-        voice->unk40 = 0;
-        voice->unk24 &= ~0x80000;
+    if ((voice->cFlags & 0x80000) && !(hwIsActive(voice->idSlot) & 0xFF)) {
+        voice->wait = 0;
+        voice->cFlags &= ~0x80000;
     }
-    if (voice->unk40 != 0xFFFF) {
-        voice->unk40 -= D_main_bss_8013ACC8;
-        if (voice->unk40 < 0) {
-            voice->unk40 = 0;
+    if (voice->wait != 0xFFFF) {
+        voice->wait -= gSynthDeltaTime;
+        if (voice->wait < 0) {
+            voice->wait = 0;
         }
     }
 }
@@ -3619,39 +3625,39 @@ void tickAudioChannel(struct UnkChannelVoice *voice) {
 
 
 struct UnkAudioFader {
-    u8 unk00;
-    u8 unk01[0x27];
+    u8 value;
+    u8 pad01[0x27];
 };
 
-extern struct UnkAudioFader D_main_bss_80141B2C[];
+extern struct UnkAudioFader synthMasterFaderType[];
 
 struct UnkAudioFaderWord {
-    s32 unk00;
+    s32 value;
     u8 pad04[0x24];
 };
 
-extern struct UnkAudioFaderWord D_main_bss_80141B24[];
+extern struct UnkAudioFaderWord synthMasterFaderTime[];
 
 struct UnkFaderWordB {
-    s32 unk00;
+    s32 value;
     u8 pad04[0x24];
 };
 
-extern struct UnkFaderWordB D_main_bss_80141B18[];
-extern struct UnkFaderWordB D_main_bss_80141B1C[];
-extern struct UnkFaderWordB D_main_bss_80141B30[];
-extern struct UnkAudioFaderWord D_main_bss_80141B20[];
+extern struct UnkFaderWordB synthMasterFader[];
+extern struct UnkFaderWordB synthMasterFaderTarget[];
+extern struct UnkFaderWordB synthMasterFaderPauseVol[];
+extern struct UnkAudioFaderWord synthMasterFaderDelta[];
 
-extern struct UnkFaderWordB D_main_bss_80141B28[];
-extern struct UnkAudioFader D_main_bss_80141B2D[];
+extern struct UnkFaderWordB synthMasterFaderSeqId[];
+extern struct UnkAudioFader synthMasterFaderSeqMode[];
 
-extern u8 D_main_bss_801483C8;
+extern u8 synthIsMono;
 
-/* tickAllAudioChannels: MusyX's per-frame voice handler (LFOs, vibrato, sweeps, portamento, pitch bend, volume
+/* synthHandleVoices: MusyX's per-frame voice handler (LFOs, vibrato, sweeps, portamento, pitch bend, volume
    and pan sweeps, then the 32 faders). Field views of the voice pool and the fader table. */
 struct UnkPoolLfoWord {
     struct {
-        u32 unk0;
+        u32 value;
         u8 pad4[8];
     } e[2];
     u8 pad18[0x164];
@@ -3659,48 +3665,48 @@ struct UnkPoolLfoWord {
 
 struct UnkPoolLfoHalf {
     struct {
-        s16 unk0;
+        s16 value;
         u8 pad2[0xA];
     } e[2];
     u8 pad18[0x164];
 };
 
 struct UnkPoolUWord {
-    u32 unk00;
+    u32 value;
     u8 pad04[0x178];
 };
 
-extern struct UnkPoolLfoWord D_main_bss_8013D9E4[]; /* +0x164 */
-extern struct UnkPoolLfoWord D_main_bss_8013D9E8[]; /* +0x168 */
-extern struct UnkPoolLfoHalf D_main_bss_8013D9EC[]; /* +0x16C */
-extern struct UnkPoolUWord D_main_bss_8013D8F4[]; /* +0x74 */
-extern struct UnkPoolUWord D_main_bss_8013D8F8[]; /* +0x78 */
-extern struct UnkPoolWord D_main_bss_8013D8FC[]; /* +0x7C */
-extern struct UnkPoolWord D_main_bss_8013D8C4[]; /* +0x44 */
-extern struct UnkPoolWord D_main_bss_8013D8C8[]; /* +0x48 */
-extern struct UnkPoolUWord D_main_bss_8013D924[]; /* +0xA4 */
-extern struct UnkPoolWord D_main_bss_8013D8BC[]; /* +0x3C */
-extern struct UnkPoolWord D_main_bss_8013D928[]; /* +0xA8 */
-extern struct UnkPoolWord D_main_bss_8013D8B8[]; /* +0x38 */
-extern struct UnkPoolHalf D_main_bss_8013D934[]; /* +0xB4 */
-extern struct UnkPoolByte D_main_bss_8013D8EE[]; /* +0x6E */
-extern struct UnkPoolByte D_main_bss_8013D8EF[]; /* +0x6F */
-extern struct UnkPoolByte D_main_bss_8013D900[]; /* +0x80 */
-extern struct UnkPoolByte D_main_bss_8013D901[]; /* +0x81 */
-extern struct UnkPoolWord D_main_bss_8013D930[]; /* +0xB0 */
-extern struct UnkPoolWord D_main_bss_8013D90C[]; /* +0x8C */
-extern struct UnkPoolWord D_main_bss_8013D910[]; /* +0x90 */
-extern struct UnkPoolWord D_main_bss_8013D8B0[]; /* +0x30 */
-extern struct UnkPoolByte D_main_bss_8013D93A[]; /* +0xBA */
-extern struct UnkPoolByte D_main_bss_8013D8AF[]; /* +0x2F */
-extern u8 D_main_bss_80141AD8[];
-extern struct UnkFaderWordB D_main_bss_80141B34[];
-extern struct UnkFaderWordB D_main_bss_80141B38[];
-extern struct UnkFaderWordB D_main_bss_80141B3C[];
-extern s32 D_main_bss_8013B03C;
-extern s32 D_main_bss_8013C454;
+extern struct UnkPoolLfoWord synthVoiceLfoTime[]; /* +0x164 */
+extern struct UnkPoolLfoWord synthVoiceLfoPeriod[]; /* +0x168 */
+extern struct UnkPoolLfoHalf synthVoiceLfoValue[]; /* +0x16C */
+extern struct UnkPoolUWord synthVoiceVibCurTime[]; /* +0x74 */
+extern struct UnkPoolUWord synthVoiceVibPeriod[]; /* +0x78 */
+extern struct UnkPoolWord synthVoiceVibCurOffset[]; /* +0x7C */
+extern struct UnkPoolWord synthVoiceSweepOff0[]; /* +0x44 */
+extern struct UnkPoolWord synthVoiceSweepOff1[]; /* +0x48 */
+extern struct UnkPoolUWord synthVoicePanTime[]; /* +0xA4 */
+extern struct UnkPoolWord synthVoicePanDelta[]; /* +0x3C */
+extern struct UnkPoolWord synthVoicePanTarget[]; /* +0xA8 */
+extern struct UnkPoolWord synthVoicePanning[]; /* +0x38 */
+extern struct UnkPoolHalf synthVoicePbLast[]; /* +0xB4 */
+extern struct UnkPoolByte synthVoicePbLowerKeyRange[]; /* +0x6E */
+extern struct UnkPoolByte synthVoicePbUpperKeyRange[]; /* +0x6F */
+extern struct UnkPoolByte synthVoiceVibKeyRange[]; /* +0x80 */
+extern struct UnkPoolByte synthVoiceVibCentRange[]; /* +0x81 */
+extern struct UnkPoolWord synthVoiceEnvTime[]; /* +0xB0 */
+extern struct UnkPoolWord synthVoiceEnvDelta[]; /* +0x8C */
+extern struct UnkPoolWord synthVoiceEnvTarget[]; /* +0x90 */
+extern struct UnkPoolWord synthVoiceVolume[]; /* +0x30 */
+extern struct UnkPoolByte synthVoiceVGroup[]; /* +0xBA */
+extern struct UnkPoolByte synthVoiceTrack[]; /* +0x2F */
+extern u8 synthTrackVolume[];
+extern struct UnkFaderWordB synthMasterFaderPauseTarget[];
+extern struct UnkFaderWordB synthMasterFaderPauseDelta[];
+extern struct UnkFaderWordB synthMasterFaderPauseTime[];
+extern s32 gSynthVoiceStartsThisFrame;
+extern s32 gSynthVoiceStopsThisFrame;
 
-void tickAudioChannel(struct UnkChannelVoice *);
+void macHandleActive(struct UnkChannelVoice *);
 void musyxTriggerVoiceAttack(s32);
 void musyxStopVoice(s32);
 void noopHandler_80092388(s32);
@@ -3716,12 +3722,12 @@ static inline u32 portamentoPitchInline(struct UnkChannelVoice *sv) {
     u32 p;
     u32 r;
 
-    if ((sv->unk24 & 0x800) && (u32)sv->unk94 < (u32)sv->unk98) {
-        p = ((u32)sv->unk94 << 8) / ((u32)sv->unk98 >> 8);
-        sv->unk94 += D_main_bss_8013ACC8;
-        r = p * ((u32)sv->unk70 >> 16) + (0x10000 - p) * ((u32)sv->unk9C >> 16);
+    if ((sv->cFlags & 0x800) && (u32)sv->portTime < (u32)sv->portDuration) {
+        p = ((u32)sv->portTime << 8) / ((u32)sv->portDuration >> 8);
+        sv->portTime += gSynthDeltaTime;
+        r = p * ((u32)sv->curPitch >> 16) + (0x10000 - p) * ((u32)sv->portStartPitch >> 16);
     } else {
-        r = sv->unk70;
+        r = sv->curPitch;
     }
     return r;
 }
@@ -3731,18 +3737,18 @@ static inline s16 sineLookupInline(u32 a) {
     u32 x = a & 0xFFF;
 
     if (x < 0x400) {
-        return D_main_800A0F58[x];
+        return sndSintab[x];
     }
     if (x < 0x800) {
-        return D_main_800A0F58[0x3FF - (a & 0x3FF)];
+        return sndSintab[0x3FF - (a & 0x3FF)];
     }
     if (x < 0xC00) {
-        return -D_main_800A0F58[a & 0x3FF];
+        return -sndSintab[a & 0x3FF];
     }
-    return -D_main_800A0F58[0x3FF - (a & 0x3FF)];
+    return -sndSintab[0x3FF - (a & 0x3FF)];
 }
 
-void tickAllAudioChannels(void) {
+void synthHandleVoices(void) {
     s32 i;
     u32 mp;
     u32 mv;
@@ -3766,26 +3772,26 @@ void tickAllAudioChannels(void) {
     u32 flags;
     u8 idx;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
+    for (i = 0; i < synthInfoVoiceNum; i++) {
         sv = (struct UnkChannelVoice *)&synthVoice[i]; // a long-lived giv (s5); the short &synthVoice[i] uses stay s1 + fp
-        if (synthVoice[i].unk00 != 0) {
-            tickAudioChannel(sv);
+        if (synthVoice[i].addr != 0) {
+            macHandleActive(sv);
         }
-        if (D_main_bss_8013D939[i].unk00 != 0) {
+        if (synthVoiceBlock[i].value != 0) {
             continue;
         }
         for (j = 0; j < 2; j++) {
-            if (D_main_bss_8013D9E8[i].e[j].unk0 != 0) {
-                D_main_bss_8013D9E4[i].e[j].unk0 += D_main_bss_8013ACC8;
-                D_main_bss_8013D9EC[i].e[j].unk0 = sineLookupInline(
-                    ((D_main_bss_8013D9E4[i].e[j].unk0 % D_main_bss_8013D9E8[i].e[j].unk0) << 4) /
-                    (D_main_bss_8013D9E8[i].e[j].unk0 >> 8));
+            if (synthVoiceLfoPeriod[i].e[j].value != 0) {
+                synthVoiceLfoTime[i].e[j].value += gSynthDeltaTime;
+                synthVoiceLfoValue[i].e[j].value = sineLookupInline(
+                    ((synthVoiceLfoTime[i].e[j].value % synthVoiceLfoPeriod[i].e[j].value) << 4) /
+                    (synthVoiceLfoPeriod[i].e[j].value >> 8));
             }
         }
-        if (D_main_bss_8013D8A4[i].unk00 & 0x2000) {
-            D_main_bss_8013D8F4[i].unk00 += D_main_bss_8013ACC8;
-            D_main_bss_8013D8FC[i].unk00 = sineLookupInline(
-                ((D_main_bss_8013D8F4[i].unk00 % D_main_bss_8013D8F8[i].unk00) << 4) / (D_main_bss_8013D8F8[i].unk00 >> 8));
+        if (synthVoiceCFlags[i].value & 0x2000) {
+            synthVoiceVibCurTime[i].value += gSynthDeltaTime;
+            synthVoiceVibCurOffset[i].value = sineLookupInline(
+                ((synthVoiceVibCurTime[i].value % synthVoiceVibPeriod[i].value) << 4) / (synthVoiceVibPeriod[i].value >> 8));
         }
         // through the pool symbol itself: cse anchors the four field addresses on synthVoice+0x4C
         for (j = 0; j < 2; j++) {
@@ -3798,83 +3804,83 @@ void tickAllAudioChannels(void) {
                 }
             }
         }
-        if (D_main_bss_8013D8CE[i].unk00 != 0xFF && evaluateVoiceModulatorRecordSix((u8 *)&synthVoice[i]) > 0x1F80) {
-            D_main_bss_8013D8A4[i].unk00 |= 0x4000000;
+        if (synthVoiceMidi[i].value != 0xFF && inpGetPedal((u8 *)&synthVoice[i]) > 0x1F80) {
+            synthVoiceCFlags[i].value |= 0x4000000;
         } else {
-            D_main_bss_8013D8A4[i].unk00 &= ~0x4000000;
+            synthVoiceCFlags[i].value &= ~0x4000000;
         }
         // nested ifs: with && the two flag tests are folded into one andi 0x1010
-        flags = D_main_bss_8013D8A4[i].unk00;
+        flags = synthVoiceCFlags[i].value;
         if (!(flags & 0x1000)) {
             if (!(flags & 0x10)) {
-                if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
-                    if (evaluateVoiceModulatorRecordSeven((u8 *)&synthVoice[i]) <= 0x1F80) {
-                        D_main_bss_8013D8A4[i].unk00 &= ~0x800;
-                        setChannelByteParamAltInline(D_main_bss_8013D8CE[i].unk00, D_main_bss_8013D8CF[i].unk00, 0);
+                if (synthVoiceMidi[i].value != 0xFF) {
+                    if (inpGetPortamento((u8 *)&synthVoice[i]) <= 0x1F80) {
+                        synthVoiceCFlags[i].value &= ~0x800;
+                        setMidiPortStateInlineB(synthVoiceMidi[i].value, synthVoiceMidiSet[i].value, 0);
                     } else {
-                        if (!(D_main_bss_8013D8A4[i].unk00 & 0x800)) {
+                        if (!(synthVoiceCFlags[i].value & 0x800)) {
                             refreshVoicePlaybackRate((struct UnkPlaybackVoice *)&synthVoice[i]);
                         }
-                        D_main_bss_8013D8A4[i].unk00 |= 0x800;
+                        synthVoiceCFlags[i].value |= 0x800;
                     }
                 }
             }
         }
-        flags = D_main_bss_8013D8A4[i].unk00;
+        flags = synthVoiceCFlags[i].value;
         if (flags & 0x20) {
-            D_main_bss_8013D8A4[i].unk00 = (flags & ~0x20) | 0x10;
+            synthVoiceCFlags[i].value = (flags & ~0x20) | 0x10;
             musyxTriggerVoiceAttack(i);
-            D_main_bss_8013B03C++;
+            gSynthVoiceStartsThisFrame++;
         }
-        flags = D_main_bss_8013D8A4[i].unk00;
+        flags = synthVoiceCFlags[i].value;
         if (flags & 0x80) {
             if (!(flags & 0x4000000)) {
-                D_main_bss_8013D8A4[i].unk00 = flags & ~0x90;
+                synthVoiceCFlags[i].value = flags & ~0x90;
                 musyxStopVoice(i);
-                D_main_bss_8013C454++;
+                gSynthVoiceStopsThisFrame++;
             }
         }
-        flags = D_main_bss_8013D8A4[i].unk00;
+        flags = synthVoiceCFlags[i].value;
         if (flags & 0x40000) {
-            D_main_bss_8013D8A4[i].unk00 = flags & ~0x40000;
+            synthVoiceCFlags[i].value = flags & ~0x40000;
             noopHandler_80092388(i);
         }
-        if (D_main_bss_8013D8A8[i].unk00 != 0) {
-            D_main_bss_8013D8A8[i].unk00 -= D_main_bss_8013D8AC[i].unk00 * D_main_bss_8013ACC8;
+        if (synthVoiceAge[i].value != 0) {
+            synthVoiceAge[i].value -= synthVoiceAgeSpeed[i].value * gSynthDeltaTime;
         }
-        if (D_main_bss_8013D8A4[i].unk00 & 0x8000) {
-            D_main_bss_8013D8B8[i].unk00 = D_main_bss_8013D928[i].unk00 - (D_main_bss_8013D924[i].unk00 >> 8) * D_main_bss_8013D8BC[i].unk00;
-            if (D_main_bss_8013D8B8[i].unk00 < 0) {
-                D_main_bss_8013D8B8[i].unk00 = 0;
+        if (synthVoiceCFlags[i].value & 0x8000) {
+            synthVoicePanning[i].value = synthVoicePanTarget[i].value - (synthVoicePanTime[i].value >> 8) * synthVoicePanDelta[i].value;
+            if (synthVoicePanning[i].value < 0) {
+                synthVoicePanning[i].value = 0;
             }
-            if ((u32)D_main_bss_8013D8B8[i].unk00 > 0x7F0000) {
-                D_main_bss_8013D8B8[i].unk00 = 0x7F0000;
+            if ((u32)synthVoicePanning[i].value > 0x7F0000) {
+                synthVoicePanning[i].value = 0x7F0000;
             }
-            D_main_bss_8013D924[i].unk00 -= D_main_bss_8013ACC8;
-            if (D_main_bss_8013D924[i].unk00 == 0) {
-                D_main_bss_8013D8A4[i].unk00 &= ~0x8000;
-                D_main_bss_8013D8B8[i].unk00 = D_main_bss_8013D928[i].unk00;
+            synthVoicePanTime[i].value -= gSynthDeltaTime;
+            if (synthVoicePanTime[i].value == 0) {
+                synthVoiceCFlags[i].value &= ~0x8000;
+                synthVoicePanning[i].value = synthVoicePanTarget[i].value;
             }
         }
         pitch = portamentoPitchInline(sv);
-        if (D_main_bss_8013D8A4[i].unk00 & 0x20010) {
-            if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
-                bend = D_main_bss_8013D934[i].unk00 = evaluateVoiceModulatorRecordThree((u8 *)&synthVoice[i]);
+        if (synthVoiceCFlags[i].value & 0x20010) {
+            if (synthVoiceMidi[i].value != 0xFF) {
+                bend = synthVoicePbLast[i].value = inpGetPitchBend((u8 *)&synthVoice[i]);
             } else {
                 goto noBend; // bend = 0x2000 is not threaded past the test below as in the target
             }
         } else {
-            bend = D_main_bss_8013D934[i].unk00;
+            bend = synthVoicePbLast[i].value;
         }
         if (bend != 0x2000) {
             bend -= 0x2000;
             if (bend < 0) {
-                bend = -bend * D_main_bss_8013D8EE[i].unk00;
+                bend = -bend * synthVoicePbLowerKeyRange[i].value;
                 frac = bend & 0x7F;
                 computeNoteRatePairFromTableB(bend >> 7, &lo, &hi, pitch >> 16);
                 pitch = lo - (((lo - hi) * frac) >> 7);
             } else {
-                bend = bend * D_main_bss_8013D8EF[i].unk00;
+                bend = bend * synthVoicePbUpperKeyRange[i].value;
                 frac = bend & 0x7F;
                 computeNoteRatePairFromTableA(bend >> 7, &lo, &hi, pitch >> 16);
                 pitch = lo + (((hi - lo) * frac) >> 7);
@@ -3888,23 +3894,23 @@ void tickAllAudioChannels(void) {
             }
         }
     noBend:
-        if (D_main_bss_8013D8A4[i].unk00 & 0x2000) {
+        if (synthVoiceCFlags[i].value & 0x2000) {
             base = pitch >> 16;
-            if (D_main_bss_8013D8FC[i].unk00 < 0) {
-                v = scaleByPitchTableB(base, D_main_bss_8013D900[i].unk00);
-                if (D_main_bss_8013D901[i].unk00 != 0) {
-                    v -= ((v - scaleFixedPointByRatioB(v)) * D_main_bss_8013D901[i].unk00) / 100;
+            if (synthVoiceVibCurOffset[i].value < 0) {
+                v = scaleByPitchTableB(base, synthVoiceVibKeyRange[i].value);
+                if (synthVoiceVibCentRange[i].value != 0) {
+                    v -= ((v - scaleFixedPointByRatioB(v)) * synthVoiceVibCentRange[i].value) / 100;
                 }
-                vib = (D_main_bss_8013D8FC[i].unk00 * (s32)(base - v)) >> 12;
+                vib = (synthVoiceVibCurOffset[i].value * (s32)(base - v)) >> 12;
             } else {
-                v = scaleByPitchTableA(base, D_main_bss_8013D900[i].unk00);
-                if (D_main_bss_8013D901[i].unk00 != 0) {
-                    v += ((scaleFixedPointByRatioA(v) - v) * D_main_bss_8013D901[i].unk00) / 100;
+                v = scaleByPitchTableA(base, synthVoiceVibKeyRange[i].value);
+                if (synthVoiceVibCentRange[i].value != 0) {
+                    v += ((scaleFixedPointByRatioA(v) - v) * synthVoiceVibCentRange[i].value) / 100;
                 }
-                vib = (D_main_bss_8013D8FC[i].unk00 * (s32)(v - base)) >> 12;
+                vib = (synthVoiceVibCurOffset[i].value * (s32)(v - base)) >> 12;
             }
-            if ((D_main_bss_8013D8A4[i].unk00 & 0x4000) && D_main_bss_8013D8CE[i].unk00 != 0xFF) {
-                m = evaluateVoiceModulatorRecordFive((u8 *)&synthVoice[i]) >> 7;
+            if ((synthVoiceCFlags[i].value & 0x4000) && synthVoiceMidi[i].value != 0xFF) {
+                m = inpGetModulation((u8 *)&synthVoice[i]) >> 7;
             } else {
                 m = 0x40;
             }
@@ -3917,171 +3923,171 @@ void tickAllAudioChannels(void) {
                 pitch = 0;
             }
         }
-        pitch += D_main_bss_8013D8C4[i].unk00 + D_main_bss_8013D8C8[i].unk00;
-        if (D_main_bss_8013D8CE[i].unk00 != 0xFF) {
+        pitch += synthVoiceSweepOff0[i].value + synthVoiceSweepOff1[i].value;
+        if (synthVoiceMidi[i].value != 0xFF) {
             // the modulator values go through their own locals: the target masks them before the other operand
-            mp = evaluateVoiceModulatorRecordFour((u8 *)&synthVoice[i]);
+            mp = inpGetDoppler((u8 *)&synthVoice[i]);
             pitch = ((pitch >> 16) * mp) >> 13;
         } else {
             pitch >>= 16;
         }
         musyxSetVoicePitchBend(i, pitch);
-        if (D_main_bss_8013D8A4[i].unk00 & 0x10000) {
-            D_main_bss_8013D8B0[i].unk00 = D_main_bss_8013D910[i].unk00 - ((u32)D_main_bss_8013D930[i].unk00 >> 8) * D_main_bss_8013D90C[i].unk00;
-            if (D_main_bss_8013D8B0[i].unk00 < 0) {
-                D_main_bss_8013D8B0[i].unk00 = 0;
+        if (synthVoiceCFlags[i].value & 0x10000) {
+            synthVoiceVolume[i].value = synthVoiceEnvTarget[i].value - ((u32)synthVoiceEnvTime[i].value >> 8) * synthVoiceEnvDelta[i].value;
+            if (synthVoiceVolume[i].value < 0) {
+                synthVoiceVolume[i].value = 0;
             }
-            if (D_main_bss_8013D8B0[i].unk00 > 0x7F0000) {
-                D_main_bss_8013D8B0[i].unk00 = 0x7F0000;
+            if (synthVoiceVolume[i].value > 0x7F0000) {
+                synthVoiceVolume[i].value = 0x7F0000;
             }
-            D_main_bss_8013D930[i].unk00 -= D_main_bss_8013ACC8;
-            if (D_main_bss_8013D930[i].unk00 <= 0) {
-                D_main_bss_8013D8A4[i].unk00 &= ~0x10000;
-                D_main_bss_8013D8B0[i].unk00 = D_main_bss_8013D910[i].unk00;
+            synthVoiceEnvTime[i].value -= gSynthDeltaTime;
+            if (synthVoiceEnvTime[i].value <= 0) {
+                synthVoiceCFlags[i].value &= ~0x10000;
+                synthVoiceVolume[i].value = synthVoiceEnvTarget[i].value;
             }
         }
-        idx = D_main_bss_8013D93A[i].unk00;
-        vol = D_main_bss_8013D8B0[i].unk00;
-        vol = (vol >> 7) * (s16)(D_main_bss_80141B30[idx].unk00 >> 16);
-        vol = (vol >> 7) * (s16)(D_main_bss_80141B18[idx].unk00 >> 16);
-        pan = D_main_bss_8013D8B8[i].unk00;
-        midi = D_main_bss_8013D8CE[i].unk00;
-        vol = (vol >> 7) * (s16)(D_main_bss_80141B18[D_main_bss_8013D8D0[i].unk00 ? 22 : 21].unk00 >> 16);
-        if (D_main_bss_8013D8AF[i].unk00 != 0xFF) {
-            vol = (vol >> 7) * D_main_bss_80141AD8[D_main_bss_8013D8AF[i].unk00];
+        idx = synthVoiceVGroup[i].value;
+        vol = synthVoiceVolume[i].value;
+        vol = (vol >> 7) * (s16)(synthMasterFaderPauseVol[idx].value >> 16);
+        vol = (vol >> 7) * (s16)(synthMasterFader[idx].value >> 16);
+        pan = synthVoicePanning[i].value;
+        midi = synthVoiceMidi[i].value;
+        vol = (vol >> 7) * (s16)(synthMasterFader[synthVoiceFxFlag[i].value ? 22 : 21].value >> 16);
+        if (synthVoiceTrack[i].value != 0xFF) {
+            vol = (vol >> 7) * synthTrackVolume[synthVoiceTrack[i].value];
         }
         if (midi != 0xFF) {
-            mv = evaluateVoiceModulatorRecordZero((u8 *)&synthVoice[i]);
+            mv = inpGetVolume((u8 *)&synthVoice[i]);
             vol = (vol >> 7) * (mv >> 7);
             if (pan != 0x800000) {
-                pan += ((evaluateVoiceModulatorRecordOne((u8 *)&synthVoice[i]) >> 7) - 0x40) << 16;
+                pan += ((inpGetPanning((u8 *)&synthVoice[i]) >> 7) - 0x40) << 16;
                 pan = (pan < 0) ? 0 : (pan > 0x7F0000) ? 0x7F0000 : pan;
             }
-            span = evaluateVoiceModulatorRecordTwo((u8 *)sv) << 9;
+            span = inpGetSurPanning((u8 *)sv) << 9;
             if (span > 0x7F0000) {
                 span = 0x7F0000;
             }
         } else {
             span = 0;
         }
-        if (D_main_bss_801483C8 != 0) {
+        if (synthIsMono != 0) {
             pan = 0x400000;
             span = 0;
         }
         if (midi != 0xFF) {
-            fx = ((evaluateVoiceModulatorRecordEight((u8 *)sv) >> 7) * vol) >> 7;
+            fx = ((inpGetReverb((u8 *)sv) >> 7) * vol) >> 7;
             if (fx > 0x7F0000) {
                 fx = 0x7F0000;
             }
         } else {
             fx = 0;
         }
-        D_main_bss_8013D93E[i].unk00 = vol >> 8;
+        synthVoiceCurOutputVolume[i].value = vol >> 8;
         setVoiceModulationParams(i, vol, pan, span, fx);
     }
     for (i = 0; i < 0x20; i++) {
-        if (D_main_bss_80141B24[i].unk00 != 0) {
-            D_main_bss_80141B18[i].unk00 = D_main_bss_80141B1C[i].unk00 - (D_main_bss_80141B24[i].unk00 >> 8) * D_main_bss_80141B20[i].unk00;
-            if (D_main_bss_80141B18[i].unk00 < 0) {
-                D_main_bss_80141B18[i].unk00 = 0;
+        if (synthMasterFaderTime[i].value != 0) {
+            synthMasterFader[i].value = synthMasterFaderTarget[i].value - (synthMasterFaderTime[i].value >> 8) * synthMasterFaderDelta[i].value;
+            if (synthMasterFader[i].value < 0) {
+                synthMasterFader[i].value = 0;
             }
-            D_main_bss_80141B24[i].unk00 -= D_main_bss_8013ACC8;
-            if (D_main_bss_80141B24[i].unk00 <= 0) {
-                D_main_bss_80141B24[i].unk00 = 0;
-                D_main_bss_80141B18[i].unk00 = D_main_bss_80141B1C[i].unk00;
-                switch (D_main_bss_80141B2D[i].unk00) {
+            synthMasterFaderTime[i].value -= gSynthDeltaTime;
+            if (synthMasterFaderTime[i].value <= 0) {
+                synthMasterFaderTime[i].value = 0;
+                synthMasterFader[i].value = synthMasterFaderTarget[i].value;
+                switch (synthMasterFaderSeqMode[i].value) {
                     case 1:
-                        tickSongSequence(D_main_bss_80141B28[i].unk00);
+                        seqStop(synthMasterFaderSeqId[i].value);
                         break;
                     case 2:
-                        stopSongByHandle(D_main_bss_80141B28[i].unk00);
+                        seqPause(synthMasterFaderSeqId[i].value);
                         break;
                     case 3:
-                        setSongParamPairCmd(D_main_bss_80141B28[i].unk00, 0, 0);
+                        seqMute(synthMasterFaderSeqId[i].value, 0, 0);
                         break;
                 }
             }
         }
-        if (D_main_bss_80141B3C[i].unk00 != 0) {
-            D_main_bss_80141B30[i].unk00 = D_main_bss_80141B34[i].unk00 - (D_main_bss_80141B3C[i].unk00 >> 8) * D_main_bss_80141B38[i].unk00;
-            if (D_main_bss_80141B30[i].unk00 < 0) {
-                D_main_bss_80141B30[i].unk00 = 0;
+        if (synthMasterFaderPauseTime[i].value != 0) {
+            synthMasterFaderPauseVol[i].value = synthMasterFaderPauseTarget[i].value - (synthMasterFaderPauseTime[i].value >> 8) * synthMasterFaderPauseDelta[i].value;
+            if (synthMasterFaderPauseVol[i].value < 0) {
+                synthMasterFaderPauseVol[i].value = 0;
             }
-            D_main_bss_80141B3C[i].unk00 -= D_main_bss_8013ACC8;
-            if (D_main_bss_80141B3C[i].unk00 <= 0) {
-                D_main_bss_80141B3C[i].unk00 = 0;
-                D_main_bss_80141B30[i].unk00 = D_main_bss_80141B34[i].unk00;
+            synthMasterFaderPauseTime[i].value -= gSynthDeltaTime;
+            if (synthMasterFaderPauseTime[i].value <= 0) {
+                synthMasterFaderPauseTime[i].value = 0;
+                synthMasterFaderPauseVol[i].value = synthMasterFaderPauseTarget[i].value;
             }
         }
     }
 }
 
-extern s32 D_main_bss_8013ACC8;
-extern s32 D_main_bss_8013C448;
-extern s32 D_main_bss_8013C458;
-extern s32 D_main_bss_8013B03C;
-extern s32 D_main_bss_8013C454;
-extern s32 D_main_bss_80142038;
-extern s32 D_main_bss_801440C0;
-void tickAllAudioChannels(void);
+extern s32 gSynthDeltaTime;
+extern s32 gSynthMacroStepsThisFrame;
+extern s32 gSynthMacroVoicesThisFrame;
+extern s32 gSynthVoiceStartsThisFrame;
+extern s32 gSynthVoiceStopsThisFrame;
+extern s32 synthInfoNumSamples;
+extern s32 synthInfoMixFrq;
+void synthHandleVoices(void);
 
-void tickAudioSequencerFrame(void) {
-    D_main_bss_8013C448 = 0;
-    D_main_bss_8013C458 = 0;
-    D_main_bss_8013B03C = 0;
-    D_main_bss_8013C454 = 0;
-    if (D_main_bss_80142038 != 0) {
-        D_main_bss_8013ACC8 = (D_main_bss_80142038 * 32000 / D_main_bss_801440C0) << 3;
-        tickAllAudioChannels();
+void synthHandle(void) {
+    gSynthMacroStepsThisFrame = 0;
+    gSynthMacroVoicesThisFrame = 0;
+    gSynthVoiceStartsThisFrame = 0;
+    gSynthVoiceStopsThisFrame = 0;
+    if (synthInfoNumSamples != 0) {
+        gSynthDeltaTime = (synthInfoNumSamples * 32000 / synthInfoMixFrq) << 3;
+        synthHandleVoices();
     }
 }
 
-void tickMusyXIfActive(void) {
+void sndSilence(void) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        tickActiveSongs();
-        tickAndReap3DAudioVoices();
-        stopAllSynthVoices(0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqKillAllInstances();
+        s3dKillAllEmitter();
+        synthKillAllVoices(0);
+        hwEnableIrq();
     }
 }
 
-void releaseSynthVoice(struct UnkSynthVoice *arg0) {
-    freeSynthVoiceFromActiveList(arg0);
-    arg0->unk64 = -1;
-    arg0->unk00 = 0;
-    arg0->unk2E = 0;
-    arg0->unk28 = 0;
-    arg0->unk24 &= ~3;
+void releaseSynthVoice(struct UnkSynthVoice *svoice) {
+    vidRemoveVoiceReferences(svoice);
+    svoice->id = -1;
+    svoice->addr = 0;
+    svoice->prio = 0;
+    svoice->age = 0;
+    svoice->cFlags &= ~3;
 }
 
 void beginVoiceFadeRelease(s32);
 
 static inline void releasePoolVoice(struct UnkVoicePoolEntry *voice) {
-    freeSynthVoiceFromActiveList((struct UnkSynthVoice *)voice);
-    voice->unk64 = -1;
-    voice->unk00 = 0;
-    voice->unk2E = 0;
-    voice->unk28 = 0;
-    voice->unk24 &= ~3;
+    vidRemoveVoiceReferences((struct UnkSynthVoice *)voice);
+    voice->id = -1;
+    voice->addr = 0;
+    voice->prio = 0;
+    voice->age = 0;
+    voice->cFlags &= ~3;
 }
 
-s32 stopVoicesByHandle(s32 arg0) {
+s32 voiceKillSound(s32 vid) {
     s32 ret = -1;
     u32 idx;
 
     if (gMusyXActiveFlag != 0) {
-        arg0 = resolveVoiceSlotInline(arg0);
-        while (arg0 != -1) {
-            idx = arg0 & 0xFF;
-            if (D_main_bss_8013D8E4[idx].unk00 == arg0) {
-                if (synthVoice[idx].unk00 != 0) {
+        vid = vidGetInternalIdInline(vid);
+        while (vid != -1) {
+            idx = vid & 0xFF;
+            if (synthVoiceId[idx].value == vid) {
+                if (synthVoice[idx].addr != 0) {
                     releasePoolVoice(&synthVoice[idx]);
                 }
                 beginVoiceFadeRelease(idx);
                 ret = 0;
             }
-            arg0 = D_main_bss_8013D890[idx].unk00;
+            vid = synthVoiceChild[idx].value;
         }
     }
     return ret;
@@ -4089,36 +4095,36 @@ s32 stopVoicesByHandle(s32 arg0) {
 
 void beginVoiceFadeRelease(s32);
 
-void stopAllSynthVoices(u8 arg0) {
+void synthKillAllVoices(u8 musicOnly) {
     s32 i;
 
-    for (i = 0; i < D_main_bss_80141AD0; i++) {
-        if (synthVoice[i].unk00 != 0) {
-            if (arg0 != 0 && synthVoice[i].unk50 != 0) {
+    for (i = 0; i < synthInfoVoiceNum; i++) {
+        if (synthVoice[i].addr != 0) {
+            if (musicOnly != 0 && synthVoice[i].fxFlag != 0) {
                 continue;
             }
             releasePoolVoice(&synthVoice[i]);
-            synthVoice[i].unk00 = 0;
-            synthVoice[i].unk24 &= ~3;
-            synthVoice[i].unk2E = 0;
-            synthVoice[i].unk28 = 0;
+            synthVoice[i].addr = 0;
+            synthVoice[i].cFlags &= ~3;
+            synthVoice[i].prio = 0;
+            synthVoice[i].age = 0;
         }
         beginVoiceFadeRelease(i);
     }
 }
 
-extern u8 D_main_bss_80148C58[16];
+extern u8 synthGlobalVariable[16];
 
-u8 getMusyXChannelSlotByte(s32 arg0) {
-    return D_main_bss_80148C58[arg0 & 0xF];
+u8 sndReadFlag(s32 num) {
+    return synthGlobalVariable[num & 0xF];
 }
 
-void setMusyXChannelSlotByte(s32 arg0, s32 arg1) {
-    D_main_bss_80148C58[arg0 & 0xF] = arg1;
+void sndWriteFlag(s32 num, s32 value) {
+    synthGlobalVariable[num & 0xF] = value;
 }
 
-void setMusyXVoiceTickGate(u8 arg0) {
-    D_main_bss_801483C8 = arg0;
+void setMusyXMonoOutput(u8 mono) {
+    synthIsMono = mono;
 }
 
 
@@ -4126,34 +4132,34 @@ void setMusyXVoiceTickGate(u8 arg0) {
 static inline void setFaderRampA(u32 idx, u8 vol, u32 *time, u16 dur) {
     s32 step; // needed to match: the -1 store comes after the division
 
-    D_main_bss_80141B1C[idx].unk00 = vol << 16;
-    D_main_bss_80141B24[idx].unk00 = *time;
-    step = (D_main_bss_80141B1C[idx].unk00 - D_main_bss_80141B18[idx].unk00) / dur;
-    D_main_bss_80141B28[idx].unk00 = -1;
-    D_main_bss_80141B20[idx].unk00 = step;
+    synthMasterFaderTarget[idx].value = vol << 16;
+    synthMasterFaderTime[idx].value = *time;
+    step = (synthMasterFaderTarget[idx].value - synthMasterFader[idx].value) / dur;
+    synthMasterFaderSeqId[idx].value = -1;
+    synthMasterFaderDelta[idx].value = step;
 }
 
-void dispatchAudioCommand(u8 arg0, u16 arg1, u8 arg2, u8 arg3, s32 arg4) {
+void synthVolume(u8 vol, u16 duration, u8 vGroup, u8 seqMode, s32 seqId) {
     u32 i;
     u32 time;
     u8 type;
 
-    if (arg1 == 0) {
-        arg1++;
+    if (duration == 0) {
+        duration++;
     }
-    time = arg1 << 8;
-    switch (arg2) {
+    time = duration << 8;
+    switch (vGroup) {
         case 0xFF:
             for (i = 0; i < 0x20; i++) {
-                if (D_main_bss_80141B2C[i].unk00 < 2) {
-                    setFaderRampA(i, arg0, &time, arg1);
+                if (synthMasterFaderType[i].value < 2) {
+                    setFaderRampA(i, vol, &time, duration);
                 }
             }
             break;
         case 0xFC:
             for (i = 0; i < 0x20; i++) {
-                if ((u32)(D_main_bss_80141B2C[i].unk00 - 2) < 2) {
-                    setFaderRampA(i, arg0, &time, arg1);
+                if ((u32)(synthMasterFaderType[i].value - 2) < 2) {
+                    setFaderRampA(i, vol, &time, duration);
                 }
             }
             break;
@@ -4170,248 +4176,248 @@ void dispatchAudioCommand(u8 arg0, u16 arg1, u8 arg2, u8 arg3, s32 arg4) {
             type = 1;
         setType:
             for (i = 0; i < 0x20; i++) {
-                if (D_main_bss_80141B2C[i].unk00 == type) {
-                    setFaderRampA(i, arg0, &time, arg1);
+                if (synthMasterFaderType[i].value == type) {
+                    setFaderRampA(i, vol, &time, duration);
                 }
             }
             break;
         default:
-            D_main_bss_80141B1C[arg2].unk00 = arg0 << 16;
-            D_main_bss_80141B24[arg2].unk00 = time;
-            D_main_bss_80141B2D[arg2].unk00 = arg3;
-            D_main_bss_80141B28[arg2].unk00 = arg4;
-            D_main_bss_80141B20[arg2].unk00 = (D_main_bss_80141B1C[arg2].unk00 - D_main_bss_80141B18[arg2].unk00) / arg1;
+            synthMasterFaderTarget[vGroup].value = vol << 16;
+            synthMasterFaderTime[vGroup].value = time;
+            synthMasterFaderSeqMode[vGroup].value = seqMode;
+            synthMasterFaderSeqId[vGroup].value = seqId;
+            synthMasterFaderDelta[vGroup].value = (synthMasterFaderTarget[vGroup].value - synthMasterFader[vGroup].value) / duration;
             break;
     }
 }
 
-void playSimpleAudioCmd(u8 arg0, u16 arg1, u8 arg2) {
+void sndVolume(u8 vol, u16 duration, u8 vGroup) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        dispatchAudioCommand(arg0, arg1, arg2, 0U, 0U);
-        factor5MutexRelease();
+        hwDisableIrq();
+        synthVolume(vol, duration, vGroup, 0U, 0U);
+        hwEnableIrq();
     }
 }
 
-void applyMusicOrSfxVolume(u8 arg0, u16 arg1, u8 arg2, u8 arg3) {
+void sndMasterVolume(u8 vol, u16 duration, u8 music, u8 fx) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        if (arg2) {
-            dispatchAudioCommand(arg0, arg1, 0x15U, 0U, 0U);
+        hwDisableIrq();
+        if (music) {
+            synthVolume(vol, duration, 0x15U, 0U, 0U);
         }
-        if (arg3) {
-            dispatchAudioCommand(arg0, arg1, 0x16U, 0U, 0U);
+        if (fx) {
+            synthVolume(vol, duration, 0x16U, 0U, 0U);
         }
-        factor5MutexRelease();
+        hwEnableIrq();
     }
 }
 
-u32 isAudioFaderRampActive(u8 arg0) {
+u32 synthIsFadeOutActive(u8 vGroup) {
     // The constant returns set v0 directly (a returned expression goes through a pseudo), and jump.c turns the
     // last test plus `return 1` into the srl store-flag, so v0 = 0 stays live from the first test.
-    if (D_main_bss_80141B2C[arg0].unk00 != 4 && D_main_bss_80141B24[arg0].unk00 != 0 &&
-        D_main_bss_80141B20[arg0].unk00 < 0) {
+    if (synthMasterFaderType[vGroup].value != 4 && synthMasterFaderTime[vGroup].value != 0 &&
+        synthMasterFaderDelta[vGroup].value < 0) {
         return 1;
     }
     return 0;
 }
 
-extern struct UnkFaderWordB D_main_bss_80141B34[];
-extern struct UnkFaderWordB D_main_bss_80141B38[];
-extern struct UnkFaderWordB D_main_bss_80141B3C[];
+extern struct UnkFaderWordB synthMasterFaderPauseTarget[];
+extern struct UnkFaderWordB synthMasterFaderPauseDelta[];
+extern struct UnkFaderWordB synthMasterFaderPauseTime[];
 
 static inline void setFaderRampEntry(u8 idx, u8 vol, u32 *time, u16 dur) {
-    D_main_bss_80141B34[idx].unk00 = vol << 16;
-    D_main_bss_80141B3C[idx].unk00 = *time;
-    D_main_bss_80141B38[idx].unk00 = (D_main_bss_80141B34[idx].unk00 - D_main_bss_80141B30[idx].unk00) / dur;
+    synthMasterFaderPauseTarget[idx].value = vol << 16;
+    synthMasterFaderPauseTime[idx].value = *time;
+    synthMasterFaderPauseDelta[idx].value = (synthMasterFaderPauseTarget[idx].value - synthMasterFaderPauseVol[idx].value) / dur;
 }
 
-void setupAudioFaderRamp(u8 arg0, u16 arg1, u8 arg2) {
+void synthPauseVolume(u8 vol, u16 duration, u8 vGroup) {
     u32 i;
     u32 time;
 
-    if (arg1 == 0) {
-        arg1++;
+    if (duration == 0) {
+        duration++;
     }
-    time = arg1 << 8;
-    switch (arg2) {
+    time = duration << 8;
+    switch (vGroup) {
         case 0xFF:
             for (i = 0; i < 0x20; i++) {
-                D_main_bss_80141B34[i].unk00 = arg0 << 16;
-                D_main_bss_80141B3C[i].unk00 = time;
-                D_main_bss_80141B38[i].unk00 = (D_main_bss_80141B34[i].unk00 - D_main_bss_80141B30[i].unk00) / arg1;
+                synthMasterFaderPauseTarget[i].value = vol << 16;
+                synthMasterFaderPauseTime[i].value = time;
+                synthMasterFaderPauseDelta[i].value = (synthMasterFaderPauseTarget[i].value - synthMasterFaderPauseVol[i].value) / duration;
             }
             break;
         case 0xFD:
             for (i = 0; i < 0x20; i++) {
-                if (D_main_bss_80141B2C[i].unk00 == 0) {
-                    D_main_bss_80141B34[i].unk00 = arg0 << 16;
-                    D_main_bss_80141B3C[i].unk00 = time;
-                    D_main_bss_80141B38[i].unk00 = (D_main_bss_80141B34[i].unk00 - D_main_bss_80141B30[i].unk00) / arg1;
+                if (synthMasterFaderType[i].value == 0) {
+                    synthMasterFaderPauseTarget[i].value = vol << 16;
+                    synthMasterFaderPauseTime[i].value = time;
+                    synthMasterFaderPauseDelta[i].value = (synthMasterFaderPauseTarget[i].value - synthMasterFaderPauseVol[i].value) / duration;
                 }
             }
             break;
         case 0xFE:
             for (i = 0; i < 0x20; i++) {
-                if (D_main_bss_80141B2C[i].unk00 == 1) {
-                    D_main_bss_80141B34[i].unk00 = arg0 << 16;
-                    D_main_bss_80141B3C[i].unk00 = time;
-                    D_main_bss_80141B38[i].unk00 = (D_main_bss_80141B34[i].unk00 - D_main_bss_80141B30[i].unk00) / arg1;
+                if (synthMasterFaderType[i].value == 1) {
+                    synthMasterFaderPauseTarget[i].value = vol << 16;
+                    synthMasterFaderPauseTime[i].value = time;
+                    synthMasterFaderPauseDelta[i].value = (synthMasterFaderPauseTarget[i].value - synthMasterFaderPauseVol[i].value) / duration;
                 }
             }
             break;
         default:
-            setFaderRampEntry(arg2, arg0, &time, arg1);
+            setFaderRampEntry(vGroup, vol, &time, duration);
             break;
     }
 }
 
-void setAudioFaderRampLocked(u8 arg0, u16 arg1, u8 arg2) {
+void sndPauseVolume(u8 vol, u16 duration, u8 vGroup) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        setupAudioFaderRamp(arg0, arg1, arg2);
-        factor5MutexRelease();
+        hwDisableIrq();
+        synthPauseVolume(vol, duration, vGroup);
+        hwEnableIrq();
     }
 }
 
-void setAudioFaderState(u8 arg0, u8 arg1) {
+void synthSetMusicVolumeType(u8 vGroup, u8 type) {
     if (gMusyXActiveFlag != 0) {
-        D_main_bss_80141B2C[arg0].unk00 = arg1;
+        synthMasterFaderType[vGroup].value = type;
     }
 }
 
 
-u8 anyAudioSlotActive(void) {
+u8 sndIsIdle(void) {
     u8 active = 0;
     s32 i;
 
     if (gMusyXActiveFlag != 0) {
-        D_main_bss_8013ACF4 = 1;
-        if (!(audioStubReturnZero() & 0xFF)) {
-            for (i = 0; i < D_main_bss_80141AD0; i++) {
-                active |= isAudioSlotActive(i);
+        synthIdleWaitActive = 1;
+        if (!(hwGlobalActivity() & 0xFF)) {
+            for (i = 0; i < synthInfoVoiceNum; i++) {
+                active |= hwIsActive(i);
             }
         } else {
             active = 1;
         }
-        D_main_bss_8013ACF4 = 0;
+        synthIdleWaitActive = 0;
     }
     return active == 0;
 }
 
 struct UnkPoolPtr {
-    void *unk00;
+    void *value;
     u8 pad04[0x178];
 };
 
 struct UnkListNodeView {
-    void *unk00;
+    void *prev;
     u8 pad04[0xC];
 };
 
 extern s32 D_main_bss_8013B040;
 extern s32 D_main_bss_8013ACF0;
-extern struct UnkPoolWord D_main_bss_8013D8A8[];
-extern struct UnkPoolByte D_main_bss_8013D8AE[];
-extern struct UnkPoolHalf D_main_bss_8013D8EC[];
-extern struct UnkPoolByte D_main_bss_8013D8CE[];
-extern struct UnkPoolWord D_main_bss_8013D8B0[];
-extern struct UnkPoolWord D_main_bss_8013D8B8[];
-extern struct UnkPoolWord D_main_bss_8013D8C4[];
-extern struct UnkPoolWord D_main_bss_8013D8C8[];
-extern struct UnkPoolByte D_main_bss_8013D8CC[];
-extern struct UnkPoolByte D_main_bss_8013D8CD[];
-extern struct UnkPoolByte D_main_bss_8013D93A[];
-extern struct UnkPoolLfoWord D_main_bss_8013D9E8[];
-extern struct UnkPoolLfoHalf D_main_bss_8013D9EC[];
-extern struct UnkPoolWord D_main_bss_8013D9F4[];
-extern struct UnkPoolHalf D_main_bss_8013D9F8[];
-extern struct UnkPoolWord D_main_bss_8013D914[];
-extern struct UnkPoolByte D_main_bss_8013D920[];
+extern struct UnkPoolWord synthVoiceAge[];
+extern struct UnkPoolByte synthVoicePrio[];
+extern struct UnkPoolHalf synthVoiceLoop[];
+extern struct UnkPoolByte synthVoiceMidi[];
+extern struct UnkPoolWord synthVoiceVolume[];
+extern struct UnkPoolWord synthVoicePanning[];
+extern struct UnkPoolWord synthVoiceSweepOff0[];
+extern struct UnkPoolWord synthVoiceSweepOff1[];
+extern struct UnkPoolByte synthVoiceSweepNum0[];
+extern struct UnkPoolByte synthVoiceSweepNum1[];
+extern struct UnkPoolByte synthVoiceVGroup[];
+extern struct UnkPoolLfoWord synthVoiceLfoPeriod[];
+extern struct UnkPoolLfoHalf synthVoiceLfoValue[];
+extern struct UnkPoolWord synthVoiceLfo1Period[];
+extern struct UnkPoolHalf synthVoiceLfo1Value[];
+extern struct UnkPoolWord synthVoicePortTime[];
+extern struct UnkPoolByte synthVoicePortType[];
 extern u8 D_main_bss_80142004;
-extern s32 D_main_bss_80141E60;
-extern s32 D_main_bss_80141E88;
-extern struct UnkVoiceListNode D_main_bss_8013AD00[];
-extern struct UnkListNodeView D_main_bss_8013AD04[];
+extern s32 synthMasterFaderMusicVolume;
+extern s32 synthMasterFaderSfxVolume;
+extern struct UnkVoiceListNode vidList[];
+extern struct UnkListNodeView vidListPrev[];
 
-void resetMusyXEngineState(s32 arg0) {
+void synthInit(s32 mixFrq) {
     s32 i;
     struct UnkVoiceListNode *prev;
 
     D_main_bss_8013B040 = 0x2800;
-    D_main_bss_801440C0 = arg0;
+    synthInfoMixFrq = mixFrq;
     D_main_bss_8013ACF0 = 0x300;
-    D_main_bss_801483C8 = 0;
+    synthIsMono = 0;
     for (i = 0; i < 0x20; i++) {
-        D_main_bss_8013D8E4[i].unk00 = -1;
-        synthVoice[i].unk00 = 0;
-        D_main_bss_8013D8A4[i].unk00 = 0;
-        D_main_bss_8013D8A8[i].unk00 = 0;
-        D_main_bss_8013D8AE[i].unk00 = 0;
-        D_main_bss_8013D8EC[i].unk00 = 0;
-        D_main_bss_8013D8CE[i].unk00 = 0xFF;
-        D_main_bss_8013D8B0[i].unk00 = 0;
-        D_main_bss_8013D8B8[i].unk00 = 0x3F0000;
-        D_main_bss_8013D8C4[i].unk00 = 0;
-        D_main_bss_8013D8C8[i].unk00 = 0;
-        D_main_bss_8013D8CC[i].unk00 = 0;
-        D_main_bss_8013D8CD[i].unk00 = 0;
-        D_main_bss_8013D939[i].unk00 = 0;
-        D_main_bss_8013D93A[i].unk00 = 0x17;
-        D_main_bss_8013D9E8[i].e[0].unk0 = 0;
-        D_main_bss_8013D9EC[i].e[0].unk0 = 0;
-        D_main_bss_8013D9F4[i].unk00 = 0;
-        D_main_bss_8013D9F8[i].unk00 = 0;
-        D_main_bss_8013D914[i].unk00 = 0x1F4;
-        D_main_bss_8013D920[i].unk00 = 0;
+        synthVoiceId[i].value = -1;
+        synthVoice[i].addr = 0;
+        synthVoiceCFlags[i].value = 0;
+        synthVoiceAge[i].value = 0;
+        synthVoicePrio[i].value = 0;
+        synthVoiceLoop[i].value = 0;
+        synthVoiceMidi[i].value = 0xFF;
+        synthVoiceVolume[i].value = 0;
+        synthVoicePanning[i].value = 0x3F0000;
+        synthVoiceSweepOff0[i].value = 0;
+        synthVoiceSweepOff1[i].value = 0;
+        synthVoiceSweepNum0[i].value = 0;
+        synthVoiceSweepNum1[i].value = 0;
+        synthVoiceBlock[i].value = 0;
+        synthVoiceVGroup[i].value = 0x17;
+        synthVoiceLfoPeriod[i].e[0].value = 0;
+        synthVoiceLfoValue[i].e[0].value = 0;
+        synthVoiceLfo1Period[i].value = 0;
+        synthVoiceLfo1Value[i].value = 0;
+        synthVoicePortTime[i].value = 0x1F4;
+        synthVoicePortType[i].value = 0;
     }
     for (i = 0; i < 0x20; i++) {
-        D_main_bss_80141B18[i].unk00 = 0;
-        D_main_bss_80141B1C[i].unk00 = 0;
-        D_main_bss_80141B24[i].unk00 = 0;
-        D_main_bss_80141B2C[i].unk00 = 4;
-        D_main_bss_80141B30[i].unk00 = 0x7F0000;
+        synthMasterFader[i].value = 0;
+        synthMasterFaderTarget[i].value = 0;
+        synthMasterFaderTime[i].value = 0;
+        synthMasterFaderType[i].value = 4;
+        synthMasterFaderPauseVol[i].value = 0x7F0000;
     }
     D_main_bss_80142004 = 1;
     for (i = 7; i >= 0; i--) {
-        D_main_bss_80141B2C[i + 23].unk00 = 0;
+        synthMasterFaderType[i + 23].value = 0;
     }
-    D_main_bss_80141E60 = 0x7F0000;
-    D_main_bss_80141E88 = 0x7F0000;
-    D_main_bss_8013ACF8 = 0;
-    D_main_bss_8013AF00 = NULL;
-    D_main_bss_8013AF04 = D_main_bss_8013AD00;
+    synthMasterFaderMusicVolume = 0x7F0000;
+    synthMasterFaderSfxVolume = 0x7F0000;
+    vidCurrentId = 0;
+    vidRoot = NULL;
+    vidFree = vidList;
     prev = NULL;
     for (i = 0; i < 0x20; i++) {
-        D_main_bss_8013AD04[i].unk00 = prev;
+        vidListPrev[i].prev = prev;
         if (prev != NULL) {
-            prev->next = &D_main_bss_8013AD00[i];
+            prev->next = &vidList[i];
         }
-        prev = &D_main_bss_8013AD00[i];
+        prev = &vidList[i];
     }
     prev->next = NULL;
 }
 
 
-inline void clearMusyXSequencerState(void) {
+inline void dataInit(void) {
     s32 i;
 
-    D_main_bss_8013C44C = 0;
-    D_main_bss_8013AF0C = 0;
-    D_main_bss_8013C450 = 0;
-    D_main_bss_8013AF08 = 0;
-    D_main_bss_80148C50 = 0;
+    dataSmpSDirNum = 0;
+    dataCurveNum = 0;
+    dataKeymapNum = 0;
+    dataLayerNum = 0;
+    dataMacTotal = 0;
     for (i = 0; i < 0x200; i++) {
-        D_main_bss_8013C480[i].unk0 = 0;
-        D_main_bss_8013C480[i].unk2 = 0;
+        dataMacMainTab[i].num = 0;
+        dataMacMainTab[i].subTabIndex = 0;
     }
 }
 
-extern u8 D_main_bss_80140808[];
+extern u8 synthInfoPbInfo[];
 
-u8 *getMusyXStateTableIfActive(void) {
+u8 *sndGetPlayBackInfo(void) {
     if (gMusyXActiveFlag != 0) {
-        return D_main_bss_80140808;
+        return synthInfoPbInfo;
     }
     return 0;
 }
@@ -4424,70 +4430,70 @@ void syncMusyXIfActive(void *songCfg) {
 
 void runMusyXTaskLocked(void) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
+        hwDisableIrq();
         freeAudioScratchBuffer();
-        factor5MutexRelease();
+        hwEnableIrq();
     }
 }
 
-extern u8 D_main_bss_80148C58[];
+extern u8 synthGlobalVariable[];
 
-inline s32 initMusyXEngine(s32 arg0) {
+inline s32 initMusyXEngine(s32 mixFrq) {
     s32 i;
     u8 *p;
 
-    resetSongSubsystemCounter();
-    p = D_main_bss_80148C58;
+    dataInitStack();
+    p = synthGlobalVariable;
     for (i = 15; i >= 0; i--) {
         p[i] = 0;
     }
-    clearMusyXSequencerState();
-    initSongSequencerPools();
-    D_main_bss_8013ACF4 = 0;
-    resetMusyXEngineState(arg0);
-    clearStreamedVoiceFlags();
-    reset3DAudioLists();
+    dataInit();
+    seqInit();
+    synthIdleWaitActive = 0;
+    synthInit(mixFrq);
+    streamInit();
+    s3dInit();
     gMusyXActiveFlag = 1;
     return 0;
 }
 
-extern u8 D_main_bss_8013B038;
-extern u8 D_main_bss_80141AD1;
+extern u8 synthInfoMaxSFX;
+extern u8 synthInfoMaxMusic;
 s32 initAudioSubsystem(s32 *, u8, u16, s32);
 s32 reapplyAudioConfig(s32 *, u8, u16, s32);
 
-s32 setDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) {
+s32 sndInit(s32 mixFrq, u8 voices, u8 music, u8 sfx, u16 mixerParam, s32 flags) {
     s32 result;
 
     gMusyXActiveFlag = 0;
-    if (arg1 < 0x21) {
-        D_main_bss_80141AD0 = arg1;
+    if (voices < 0x21) {
+        synthInfoVoiceNum = voices;
     } else {
-        D_main_bss_80141AD0 = 0x20;
+        synthInfoVoiceNum = 0x20;
     }
-    D_main_bss_8013B038 = arg3;
-    D_main_bss_80141AD1 = arg2;
-    result = initAudioSubsystem(&arg0, D_main_bss_80141AD0, arg4, arg5);
+    synthInfoMaxSFX = sfx;
+    synthInfoMaxMusic = music;
+    result = initAudioSubsystem(&mixFrq, synthInfoVoiceNum, mixerParam, flags);
     if (result == 0) {
-        result = initMusyXEngine(arg0);
+        result = initMusyXEngine(mixFrq);
     }
     return result;
 }
 
-s32 reapplyDisplayMode(s32 arg0, u8 arg1, u8 arg2, u8 arg3, u16 arg4, s32 arg5) {
+s32 reinitMusyXSound(s32 mixFrq, u8 voices, u8 music, u8 sfx, u16 mixerParam, s32 flags) {
     s32 result;
 
     gMusyXActiveFlag = 0;
-    if (arg1 < 0x21) {
-        D_main_bss_80141AD0 = arg1;
+    if (voices < 0x21) {
+        synthInfoVoiceNum = voices;
     } else {
-        D_main_bss_80141AD0 = 0x20;
+        synthInfoVoiceNum = 0x20;
     }
-    D_main_bss_8013B038 = arg3;
-    D_main_bss_80141AD1 = arg2;
-    result = reapplyAudioConfig(&arg0, D_main_bss_80141AD0, arg4, arg5);
+    synthInfoMaxSFX = sfx;
+    synthInfoMaxMusic = music;
+    result = reapplyAudioConfig(&mixFrq, synthInfoVoiceNum, mixerParam, flags);
     if (result == 0) {
-        result = initMusyXEngine(arg0);
+        result = initMusyXEngine(mixFrq);
     }
     return result;
 }
@@ -4499,29 +4505,29 @@ extern void *volatile D_main_bss_8013AF14;
 void shutdownAudioEngine(void);
 void rs_free(void *);
 
-void shutdownMusyXEngine(void) {
+void sndQuit(void) {
     if (gMusyXActiveFlag != 0) {
         shutdownAudioEngine();
         if (D_main_bss_8013AF14 != NULL) {
             rs_free(D_main_bss_8013AF14);
         }
-        noopHandler_80099C44();
+        s3dExit();
         gMusyXActiveFlag = 0;
     }
 }
 
-void musyxNoopStub(void) {
+void quitMusyXAfterAudioTask(void) {
     if (gMusyXActiveFlag != 0) {
         waitForMusyXAudioTaskDone();
         if (D_main_bss_8013AF14 != NULL) {
             rs_free(D_main_bss_8013AF14);
         }
-        noopHandler_80099C44();
+        s3dExit();
         gMusyXActiveFlag = 0;
     }
 }
 
-u8 isMusyXActive(void) {
+u8 sndIsInstalled(void) {
     return gMusyXActiveFlag;
 }
 
@@ -4587,7 +4593,7 @@ INCLUDE_RODATA("asm/nonmatchings/main/musyx_synth", D_main_8003DE10);
 
 INCLUDE_RODATA("asm/nonmatchings/main/musyx_synth", D_main_8003DE18);
 
-INCLUDE_RODATA("asm/nonmatchings/main/musyx_synth", D_main_8003DE1C);
+INCLUDE_RODATA("asm/nonmatchings/main/musyx_synth", gRspMixerVersionText);
 
 INCLUDE_RODATA("asm/nonmatchings/main/musyx_synth", D_main_8003DE30);
 

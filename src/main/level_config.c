@@ -379,7 +379,7 @@ void applyLevelScreenAndCameraSettings(void) {
     if (gGameSettings.unk23 != 0) {
         gBootConfig.unk2C.unk08 = 0x40000;
         gBootConfig.unk2C.unk0C = 0x100000;
-        gBootConfig.unk1C.unk0C = 0x40000;
+        gBootConfig.unk1C.initFlags = 0x40000;
         gBootConfig.unk2C.unk10 = 0x7D0;
         gBootConfig.unk2C.unk12 = 0x7D0;
         gBootConfig.unk2C.unk04 += 0x4B000;
@@ -389,13 +389,13 @@ L_F4:
     if (isCraftAvailableByIdx(5) == 0) {
         gBootConfig.unk2C.unk0C -= 0xB400;
     }
-    gBootConfig.unk1C.unk0C = 0;
+    gBootConfig.unk1C.initFlags = 0;
     switch (gGameSettings.currentLevel) {
     case 3:
     case 6:
     case 9:
     case 12:
-        gBootConfig.unk1C.unk0C = 0x80000;
+        gBootConfig.unk1C.initFlags = 0x80000;
         break;
     }
 }

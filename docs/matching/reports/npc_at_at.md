@@ -123,7 +123,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   braces and through `los = 0;`, and the inner cases are braced blocks so nothing at the switch level moves it further.
   The frame copy then does not fit in the remaining 0x20 bytes of message 1's freed slots and goes to sp+0x68, as in
   the target. Message 4's matrices and vectors are carved from the freed 0x70 (matrices declared first), its `tex` is
-  new at sp+0xB8 and freed (its block ends in `return 1`); `if (unk93 != 0) updateActive3DAudioSource(...);` without
+  new at sp+0xB8 and freed (its block ends in `return 1`); `if (unk93 != 0) sndUpdateEmitter(...);` without
   braces moves the matrices out to the switch level, so message 5's `ht` goes on top of them at sp+0xB8.
 - **The LOS test is not an inline here**: the target clears the flag in the delay slot of the seek call, two calls
   before isPendingChildNpcActive, so `los = 0;` comes before the seek and the frame save / lookup("a") / restore is a

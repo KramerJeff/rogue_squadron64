@@ -101,7 +101,7 @@ static inline void startSceneNodeTransitionInline(s32 idx, struct CameraObject *
         to->speed = to->baseSpeed;
         to->maxSpeed = to->baseSpeed;
         gSceneViewSlots[idx].camera = trans;
-        updateAudioListenerPosFromPlayer();
+        resetAudioListenerPosition();
     }
 }
 
@@ -396,7 +396,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
         obj->mtx.m[3][1] = obj->pos.f[1];
         obj->mtx.m[3][2] = obj->pos.f[2];
         if (obj == gSceneViewSlots[obj->playerIndex].camera) {
-            updateAudioListenerPosFromPlayer();
+            resetAudioListenerPosition();
         }
         break;
     }
@@ -444,7 +444,7 @@ skip:
             obj->pos.f[0] = obj->mtx.m[3][0];
             obj->pos.f[1] = obj->mtx.m[3][1];
             obj->pos.f[2] = obj->mtx.m[3][2];
-            updateAudioListenerPosFromPlayer();
+            resetAudioListenerPosition();
         }
     }
     keepCameraAboveTerrain(obj);
@@ -493,7 +493,7 @@ void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
                 obj->mtx.m[3][1] = obj->pos.f[1];
                 obj->mtx.m[3][2] = obj->pos.f[2];
                 keepCameraAboveTerrain(obj);
-                updateAudioListenerPosFromPlayer();
+                resetAudioListenerPosition();
                 obj->unkB4 = 0.0f;
             }
         } else {
@@ -508,7 +508,7 @@ void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
                     obj->pos.f[1] = obj->pos.f[1] - dt;
                     obj->mtx.m[3][1] = obj->pos.f[1];
                     keepCameraAboveTerrain(obj);
-                    updateAudioListenerPosFromPlayer();
+                    resetAudioListenerPosition();
                 }
             } else {
                 obj->unkB4 = 0.0f;
@@ -872,7 +872,7 @@ void switchToPlayerViewCamera(s32 idx, s32 view, u8 copy) {
         dt = 0.033333335f;
         updateCameraPosition(nw, dt);
         updateCameraOrientation(&gSceneViewSlots[nw->playerIndex], nw, dt);
-        updateAudioListenerPosFromPlayer();
+        resetAudioListenerPosition();
     }
 }
 
@@ -917,7 +917,7 @@ void switchToPlayerAuxCamera(s32 idx, s32 view, u8 copy) {
         dt = 0.033333335f;
         updateCameraPosition(nw, dt);
         updateCameraOrientation(&gSceneViewSlots[nw->playerIndex], nw, dt);
-        updateAudioListenerPosFromPlayer();
+        resetAudioListenerPosition();
     }
 }
 
@@ -1331,7 +1331,7 @@ void handleCameraViewButtons(void) {
                 switchToPlayerViewCamera(i, obj->slotIndex, 0);
                 D_8010CA1C |= 0x100;
             }
-            updateAudioListenerPosFromPlayer();
+            resetAudioListenerPosition();
             D_8010BEA8[i][countTrailingZeros16(D_8010BE18[i].asStruct.drop_camera)] = 0;
         } else if (buttons & D_8010BE18[i].asStruct.switch_view) {
             if (cur->viewMode == 0) {
@@ -1515,7 +1515,7 @@ void resetPlayerCameras(s32 player) {
         obj->unkB4 = 0.0f;
         obj->minGroundClearance = 0.3515625f;
     }
-    updateAudioListenerPosFromPlayer();
+    resetAudioListenerPosition();
     gCableCamActive = 0;
     gNpcTrackCameraTarget = 0xFFFF;
     setMat34Identity((void *)&gNpcTrackCameraEyeMtx);
@@ -1643,7 +1643,7 @@ void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused
         keepCameraAboveTerrain(obj);
     }
     transitionFromDropCamera(idx);
-    updateAudioListenerPosFromPlayer();
+    resetAudioListenerPosition();
     gCableCamActive = 0;
     gNpcTrackCameraTarget = 0xFFFF;
     setMat34Identity((void *)&gNpcTrackCameraEyeMtx);

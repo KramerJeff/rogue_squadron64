@@ -13,16 +13,18 @@ struct game_config_0x10 {
     u8  unk9; /* 0x9 */
 }; // size 0xA
 
-// The display mode arguments passed to setDisplayMode / reapplyDisplayMode.
+// The MusyX sound init arguments passed to sndInit / reinitMusyXSound: mixFrq the mixer output rate,
+// voices the voice count, maxMusicVoices / maxSfxVoices the music / sfx voice limits, mixerParam a mixer
+// parameter passed on to initN64RspMixer, initFlags the init flags tested in initAudioSubsystem.
 struct game_config_0x1C {
-    s32 unk00; /* 0x00 */
-    u8  unk04; /* 0x04 */
-    u8  unk05; /* 0x05 */
-    u8  unk06; /* 0x06 */
+    s32 mixFrq;         /* 0x00 */
+    u8  voices;         /* 0x04 */
+    u8  maxMusicVoices; /* 0x05 */
+    u8  maxSfxVoices;   /* 0x06 */
     u8  pad07;
-    u16 unk08; /* 0x08 */
+    u16 mixerParam;     /* 0x08 */
     u16 pad0A;
-    s32 unk0C; /* 0x0C */
+    s32 initFlags;      /* 0x0C */
 }; // size 0x10
 
 struct game_config_0x2C {

@@ -44,6 +44,11 @@ per item, and `tickMusicZone` checks the player's x/z against the box (size at i
 change on entering (song selector at +0x3E) and on leaving (+0x4A), once the item's objective boolean/count conditions
 hold.
 
+Song fields (`song_slots_cues.c`, which walks every level DAT item, not only type 6): items with flag 0x80 at 0x34 carry four song indices (u32 at 0x3C, 0x40, 0x44,
+0x48; 0 = silence, 1 = the base song, n >= 2 = `musicSongTable[n - 2]`), and `preloadSceneReferencedSongs` loads
+every song they name. `triggerStageMusicForNamedDatItem` / `switchStageMusicForNamedDatItem` (item name, which 0-3)
+make one of them the level song, with the fade-in seconds at 0x50 and the fade-out seconds at 0x54.
+
 There are A LOT of sub-types for this data type, no idea what any of them are.
 
 Items with flag 0x80 at 0x34 get an NPC handler from `setupNpcUpdateFunctions` (main/dat_npc_setup.c). Subtypes `DAT_TYPE_6_HIGH_LOD_BOX` and `DAT_TYPE_6_LOW_LOD_BOX` mark grid cells for the high or low LOD models (`markHighLodCellsInGrid`, `markLowLodCellsInGrid`); the box is position (0x10) plus size (0x28, 0x2C, 0x30).

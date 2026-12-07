@@ -401,7 +401,7 @@ void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f3
     soundPos.v[0] = (muzzle.r0.v[0] + soundPos.v[0]) * 0.5f;
     soundPos.v[1] = (muzzle.r0.v[1] + soundPos.v[1]) * 0.5f;
     soundPos.v[2] = (muzzle.r0.v[2] + soundPos.v[2]) * 0.5f;
-    play3DSoundEvent(0, (void *)&soundPos, (void *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    sndAddEmitter(0, (void *)&soundPos, (void *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_snow_speeder", strSnowSpeederCableAttach);
@@ -472,7 +472,7 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
                     st->wrapTimer = 0.0f;
                     st->cableLaps = 0;
                     *(EffectV3 *)st->attachPos = *(EffectV3 *)p->frame.v.pos;
-                    play3DSoundEvent(0, (void *)st->legPoints, (void *)st->legPoints[3], 20.0f, 0.2f, 0, 0x6A, 0x78, 0x3C);
+                    sndAddEmitter(0, (void *)st->legPoints, (void *)st->legPoints[3], 20.0f, 0.2f, 0, 0x6A, 0x78, 0x3C);
                     startPlayerRumblePattern(p, 9);
                     startNpcTrackCamera(p->playerIndex, st->targetAtAt);
                     event.type = 0xC;
@@ -484,7 +484,7 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
                     st->cableAttached = 0;
                 }
             }
-            bsearchFactor5TableByU16Key(0x67, 0x5A, 0xFF);
+            sndFXStart(0x67, 0x5A, 0xFF);
             goto L_B70;
 L_B04:
             if (st->towing == 0) {

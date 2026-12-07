@@ -58,17 +58,17 @@ flight?
 1. `endMissionCleanup` (`mission_flow.c:823`). It runs after `func_mission_overlay_800FA6A4` (the mission loop)
    returns. The loop's last frame sends HUD requests during its render dispatch, then calls `submitGfxFrame`. The
    loop then exits and calls `bufferArbiterProducerScanWait()` (`mission_flow.c:477`). In `endMissionCleanup`,
-   `freeTxtFile` makes one synchronous `teardownAssetDma` before the teardown; `waitForAnyAudioSlot` is a spin and
+   `freeTxtFile` makes one synchronous `teardownAssetDma` before the teardown; `silenceAndFreeSndData` is a spin and
    does not block.
 2. `cinematicShutdownAudioAndAssets` (`cutscene_player.c:3640`). The cutscene loop also loads grid cells and
    renders each frame, then calls `bufferArbiterProducerScanWait()` (`:353`), `cinematicDeactivator`,
-   `waitForAnyAudioSlot` (spin), and then the teardown.
+   `silenceAndFreeSndData` (spin), and then the teardown.
 
 #### Why it is not reached
 
 - The main thread and the HUD worker are both priority 10 (`mainBootstrapWorker` is registered with 0xA,
   `boot_threads.c:304`). libultra does not time-slice, so the HUD worker runs only while the main thread is
-  blocked. A spin such as `waitForAnyAudioSlot` gives it no time.
+  blocked. A spin such as `silenceAndFreeSndData` gives it no time.
 - `bufferArbiterProducerScanWait` blocks the main thread on the RDP-done message for the frame just submitted,
   then loops on `lockFbArbiter` until no framebuffer is in state 3 or 4. A buffer goes from 3 to 4 at one
   retrace (`viRetraceHandlerThread` swaps it) and from 4 to 5 at the next. So the main thread is blocked for the
@@ -137,34 +137,34 @@ All 5 shutdowns follow their own init on every path, so the `-1` (the `.data` in
 
 #### Question
 
-When `enqueueSpeechClip` returns 0, `D_main_80139C73` becomes 0 and `setActiveVoiceLine(...,
-D_main_80139B80[D_main_80139C73 - 1])` reads index -1 (0x80139B7C). When can the enqueue fail in the shipped
+When `enqueueSpeechClip` returns 0, `gCurrentSpeechSlot` becomes 0 and `setActiveVoiceLine(...,
+gSpeechVoiceHandles[gCurrentSpeechSlot - 1])` reads index -1 (0x80139B7C). When can the enqueue fail in the shipped
 game?
 
 #### When `enqueueSpeechClip` fails
 
 It returns 0 if `clip >= 0x2F4` (excluded, section 8) or if `allocAndConfigureNewVoice` returns -1. In a mission
-that means the **single** stream slot `D_main_bss_80154620[0].unk0` is not 0: state 1 (starting), 2 (playing) or 3
+that means the **single** stream slot `gSpeechSlots[0].unk0` is not 0: state 1 (starting), 2 (playing) or 3
 (stopping).
 
 - **The menu voice-line scenario in ISSUES.md is not possible.** `tickSpeechSubsystem` is called only from the
   mission loop (`mission_flow.c:377`) and the cutscene loop (`cutscene_player.c:345`). `menu_voice_lines.c` is in
   the menu overlay, which shares vram with both. Each mode also calls `initSpeechSubsystem` ->
-  `initMusyXVoiceTable`, which zeroes the slot state and the handle counter.
+  `initSpeechStreams`, which zeroes the slot state and the handle counter.
 - **The real cause is a stop that drops the handle while the slot is still stopping.** `stopSpeechSlotInline`
   calls `stopVoiceByHandle` -> `stopVoiceSlotSynced`, which moves a playing voice to state 3 with a countdown of 4
-  (`unk1218`), and then sets `D_main_80139B80[C73-1] = -1`. `serviceVoicePoolFrame` frees the slot only on its
+  (`unk1218`), and then sets `gSpeechVoiceHandles[C73-1] = -1`. `serviceVoicePoolFrame` frees the slot only on its
   5th call after that, and it is a retrace callback: it is in the `siCallbacks` table run by
   `viRetraceHandlerThread` (`video_scheduler.c:128`) once per VI retrace, so that takes 5 retraces, 83 ms on NTSC.
   Meanwhile `isSpeechSlotActiveInline2(C73)` sees handle -1 and reports "inactive" at once. So if the queue head is
-  due (`D_main_bss_80139C78 <= 0`), the very next game tick tries to enqueue. The next tick is 2-3 retraces later
+  due (`gSpeechQueueTimer <= 0`), the very next game tick tries to enqueue. The next tick is 2-3 retraces later
   at 20-30 fps, and the slot is still in state 3.
 - **A stop like that happens before the next clip is queued:**
-  - `initSpeechPlaybackState`, reached through `setHudEnableBit4` / `setHudEnableBit8` (`objective_tracking.c:349,
-    356`) and `resetSpeechPlaybackState` (`dat_item_helpers.c:218`). It resets the queue, sets `C8C = 1` (only
+  - `fadeOutSpeechAndLockQueue`, reached through `setHudEnableBit4` / `setHudEnableBit8` (`objective_tracking.c:349,
+    356`) and `fadeOutSpeechForDatItem` (`dat_item_helpers.c:218`). It resets the queue, sets `C8C = 1` (only
     0x40-flagged clips are accepted after that) and `C7C = 1.0`. `tickSpeechSubsystem` then fades the voice over
     0.5 s and stops it at `:383`.
-  - `beginSpeechTimingWindow` (pause, `mission_flow.c:539`): the same fade and stop.
+  - `holdSpeechQueue` (pause, `mission_flow.c:539`): the same fade and stop.
   - Clips with flag 0x10 (`0x30` at `player_craft_physics.c:1044, 1678, 1727`): they stop the voice and reset the
     queue.
 - **The clip queued after the stop must be due at once.** `playSpeechClip` raises a delay below 0.5 s to 0.5 s
@@ -189,16 +189,16 @@ that means the **single** stream slot `D_main_bss_80154620[0].unk0` is not 0: st
 
 #### Target assembly
 
-`tickSpeechSubsystem`: `jal enqueueSpeechClip` (0x80067424), `sb v0, D_main_80139C73` (0x80067434), then
-`lbu v0, D_main_80139C73` / `addiu v0,v0,-1` / `sll v0,v0,2` / `addu v0,v0,&D_main_80139B80` / `lw a1,0(v0)` /
+`tickSpeechSubsystem`: `jal enqueueSpeechClip` (0x80067424), `sb v0, gCurrentSpeechSlot` (0x80067434), then
+`lbu v0, gCurrentSpeechSlot` / `addiu v0,v0,-1` / `sll v0,v0,2` / `addu v0,v0,&gSpeechVoiceHandles` / `lw a1,0(v0)` /
 `jal setActiveVoiceLine` (0x80067490-0x800674A8). There is no check for 0, as in the C.
 
 #### Effect
 
-- 0x80139B7C is the alignment gap between `D_main_bss_80139B74` and `D_main_80139B80` (`build/tyler.elf.map`: no
+- 0x80139B7C is the alignment gap between `gSpeechAssetBuffer` and `gSpeechVoiceHandles` (`build/tyler.elf.map`: no
   symbol at 0x80139B78-0x80139B7F). No code writes it, so it holds its zeroed-bss value 0.
-- The subtitle is therefore keyed to handle 0. `initMusyXVoiceTable` resets the handle counter
-  (`D_main_bss_80154648 = 0`, `voice_pool.c:424`) each time a mission or cutscene starts, so handle 0 is the first
+- The subtitle is therefore keyed to handle 0. `initSpeechStreams` resets the handle counter
+  (`gSpeechNextHandle = 0`, `voice_pool.c:424`) each time a mission or cutscene starts, so handle 0 is the first
   voice of that mission. That voice has long finished, or is the one now stopping (state 3).
   `getVoicePlaybackProgressByKey(0)` then returns 0 (handle not found, or not state 2). So
   `tickVoiceSubtitleDisplay` lays out the text but never starts its timer (`unk03` stays 0, `voice_subtitles.c:179-187`).
@@ -214,14 +214,14 @@ stops the old voice with the slot left in state 3 for 5 retraces. The next tick'
 new line is not played, and its subtitle is keyed to handle 0, the bss word at 0x80139B7C, so it never starts.
 
 Suggested comment for `tickSpeechSubsystem` (`speech_playback.c:348`):
-`// original game bug, kept to match: if enqueueSpeechClip failed (slot still stopping) D_main_80139C73 is 0 and this reads D_main_80139B80[-1]`
+`// original game bug, kept to match: if enqueueSpeechClip failed (slot still stopping) gCurrentSpeechSlot is 0 and this reads gSpeechVoiceHandles[-1]`
 
 ### Also found
 
 #### AF1: dropped speech clips when the stream slot is still stopping (`tickSpeechSubsystem`)
 
 **What happens.** The P5c mechanism also drops clips that have no subtitle bit. Each time, the queue head advances
-past a failed `enqueueSpeechClip`, the clip is never played, and `D_main_80139C73` becomes 0.
+past a failed `enqueueSpeechClip`, the clip is never played, and `gCurrentSpeechSlot` becomes 0.
 
 **Where it happens.**
 - The `0x30` crash or death line (`player_craft_physics.c:1044, 1678, 1727`), when the voice it interrupts was
@@ -495,7 +495,7 @@ byte of the 84-byte table (row 20 is `FF FF FF FF`, "no line").
 #### Question
 
 `npcWingmanUpdate` spawns the emitter with `kind = s0->type + 9`, which indexes the 18-entry
-`D_mission_overlay_80109B00` without a bound (`0x800BF510`). Types 0..8 are in range. Which types do the levels use?
+`attachedSoundEmitterDescs` without a bound (`0x800BF510`). Types 0..8 are in range. Which types do the levels use?
 
 #### What was checked
 
@@ -524,7 +524,7 @@ A `mode` outside 0..10 matches no `case`, leaves `ids[0]` unset and uses it as a
 are not 6. All stores to +0x12C / +0x12D in the ROM (`objdump` of `build/tyler.elf`, `sb` to offsets 300 / 301):
 `createAndInitObject` (6 and 6) and `runActorEffectCommand` `case 0x20` (`scripted_actor_effects.c`), which takes
 them from a level DAT type-7 command (`gLevelDat->cmds`, DAT header +0x3C) of subtype 0x20, words at +0x44
-and +0x48, stored as `s8`. The two hits in `initVoiceModulatorRecords` / `tickAudioChannel` are other structs.
+and +0x48, stored as `s8`. The two hits in `inpInit` / `macHandleActive` are other structs.
 
 The arguments, per caller, are words of the NPC's own DAT record (the same record via `setupNpcUpdateFunctions` or
 `spawnDatStructureNpcByType`), checked in every level DAT for the subtypes that reach that call:

@@ -465,7 +465,7 @@ runMusyXTaskWrapper                = 0x800CBD6C; // segment:menu_overlay
 appendNodeToListTail               = 0x800CBD88; // segment:menu_overlay
 appendNodeToListHead               = 0x800CBDC4; // segment:menu_overlay
 tickMultiPartVoiceLine             = 0x800CBE00; // segment:menu_overlay
-setVoiceLineLoopFlag               = 0x800CC02C; // segment:menu_overlay
+requestVoiceLineFadeOut               = 0x800CC02C; // segment:menu_overlay was setVoiceLineLoopFlag
 
 // Fake Function Fixing
 fake_func_800AEC54 = 0x800AEC54; // segment:menu_overlay type:u32

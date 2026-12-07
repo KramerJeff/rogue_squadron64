@@ -4,12 +4,12 @@
 #include "PR/ultratypes.h"
 
 void waitForMusyXAudioTaskDone(void);
-void factor5MutexAcquire(void);
-void factor5MutexRelease(void);
+void hwDisableIrq(void);
+void hwEnableIrq(void);
 void shutdownAudioEngine(void);
-void stopVoiceMarkRetrigger(s32);
-u8   isAudioSlotActive(s32);
-s32  audioStubReturnZero();
+void hwBreak(s32);
+u8   hwIsActive(s32);
+s32  hwGlobalActivity();
 void tickAudioBufferUpdate(void*);
 void musyxInitVoiceFromSample(s32, void*, u8);
 void freeAudioScratchBuffer(void);

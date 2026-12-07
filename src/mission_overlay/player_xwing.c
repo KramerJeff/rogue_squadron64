@@ -216,12 +216,12 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
             if (state->sFoilProgress == 0.0f) {
                 if (gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.special) {
                     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
-                        bsearchFactor5TableByU16Key(0x4D, 0x78, 0x40);
+                        sndFXStart(0x4D, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
+                        sndAddEmitter(NULL, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
                     }
                     state->sFoilProgress = state->sFoilProgress + dt;
-                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
+                    sndAddEmitter(NULL, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
                     startPlayerRumblePattern(p, 8);
                     setCraftAnimationSlotParams(0, 2, 1.5f);
                 }
@@ -237,9 +237,9 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
             if (state->sFoilProgress == 1.0f) {
                 if ((gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.special) || (gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1)) {
                     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
-                        bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
+                        sndFXStart(0x37, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
+                        sndAddEmitter(NULL, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
                     }
                     state->sFoilProgress = state->sFoilProgress - dt;
                 }
@@ -351,19 +351,19 @@ void playerXwingUpdateWeapons(XwState *state, f32 dt) {
                     playerXwingFireBlaster(state, p->blaster_to_fire, 0);
                     playerXwingFireBlaster(state, p->blaster_to_fire + 1, 0);
                     p->blaster_to_fire ^= 2;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
+                    sndAddEmitter(0, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
                 } else if (mode == 2) {
                     p->blasterTimers[0] = (f32)((f64)cooldown + (f64)p->blasterTimers[2] * 1.5);
                     playerXwingFireBlaster(state, 0, 0);
                     playerXwingFireBlaster(state, 1, 0);
                     playerXwingFireBlaster(state, 2, 0);
                     playerXwingFireBlaster(state, 3, 0);
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
+                    sndAddEmitter(0, (struct SndFVector *)p->frame.v.pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
                 } else {
                     p->blasterTimers[0] = cooldown + p->blasterTimers[1];
                     playerXwingFireBlaster(state, p->blaster_to_fire, muzzlePos);
                     p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)muzzlePos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                    sndAddEmitter(0, (struct SndFVector *)muzzlePos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 }
             } else if (state->foilWarningGiven == 0) {
                 state->foilWarningGiven = foilsClosed;

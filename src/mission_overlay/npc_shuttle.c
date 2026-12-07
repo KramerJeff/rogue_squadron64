@@ -261,7 +261,7 @@ s32 fireShuttleGunsA(struct D_80130BB8_type *self, s32 barrel) {
         return 0;
     }
     triggerCueWithSlotEffect(ctx->object, 2, buf[0], gShuttleShotScaleA, result, 10.0f, progress);
-    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
+    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
     return 0;
 }
 
@@ -305,7 +305,7 @@ s32 fireShuttleGunsB(struct D_80130BB8_type *self, s32 barrel) {
         return 0;
     }
     triggerCueWithSlotEffect(ctx->object, 2, buf[0], gShuttleShotScaleB, result, 10.0f, progress);
-    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
+    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x48, 0x6E, 0x28);
     return 0;
 }
 
@@ -341,7 +341,7 @@ s32 fireShuttleSecondary(struct D_80130BB8_type *self) {
     event.unk10 = -1.0f;
     event.npcTypeId = getObjectNpcTypeId(ctx->object);
     slotDispatcherIter(cue, 0xA, &event);
-    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
+    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
     return 0;
 }
 
@@ -647,16 +647,16 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
         ctx->wingRate = 0.0f;
         if (ctx->type != 3) {
             ctx->audioOn = 1;
-            play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.4f, 0xF, 0x39, 1, 0x78, 0x28);
+            sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.4f, 0xF, 0x39, 1, 0x78, 0x28);
         } else {
             ctx->audioOn = 1;
-            play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.6f, 0xF, 0x53, 1, 0x7F, 0x28);
+            sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.6f, 0xF, 0x53, 1, 0x7F, 0x28);
         }
         createMeshGlows(&ctx->dat, (void *)ctx->mesh);
         return 1;
     case 2:
         if (ctx->audioOn == 1) {
-            factor5RemoveListNode((void *)ctx->audio);
+            sndRemoveEmitter((void *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->object, getNpcCurrentHealth(ctx->object) < 1, (void *)ctx->tmpl, 0,
                                           &ctx->tmpl->objective);
@@ -763,9 +763,9 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                 spawnShockwaveAtFrame(2, transform, 0, scale * 0.8f, scale * 1.2f, 0.5f);
                 spawnExplosionSprite(ctx->frame.m[0], ctx->radius * 4.0f);
                 if (ctx->type != 3) {
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x22, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x22, 0x7D, 0x50);
                 } else {
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                 }
             }
             /* fall through */
@@ -809,7 +809,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                 queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
             if (ctx->audioOn == 1) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x6E);
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x6E);
             }
         }
         return 1;
@@ -849,9 +849,9 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                     }
                 }
                 if (ctx->type != 3) {
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.1f, 0, 0x4F, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.1f, 0, 0x4F, 0x78, 0x50);
                 } else {
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x4F, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x4F, 0x78, 0x50);
                 }
                 if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
@@ -892,13 +892,13 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                     if ((s32)set->unk04.asFloat == 0) {
                         ctx->wingRate = -1.0f / set->unk08.asFloat;
                         if (ctx->type != 3) {
-                            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
+                            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
                                              0x28);
                         }
                     } else {
                         ctx->wingRate = 1.0f / set->unk08.asFloat;
                         if (ctx->type != 3) {
-                            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
+                            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
                                              0x28);
                         }
                     }

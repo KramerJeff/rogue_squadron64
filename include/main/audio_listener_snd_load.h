@@ -6,16 +6,16 @@
 
 void loadSndFiles(void);
 void initAudioListenerFromCamera(void);
-s32  loadSongAssetByName(OSId, s32);
+s32  loadSongFileById(OSId, s32);
 void teardownAudioListenerNode(void);
-void waitForAnyAudioSlot(void);
-s32  parseLoadedSndSection(u16);
-void freeAudioCacheEntry(s32);
+void silenceAndFreeSndData(void);
+s32  pushSndGroup(u16);
+void freeLoadedSongFile(s32);
 
 /* Definitions in main/audio_listener_snd_load.c. */
-void updateAudioListenerVelocity(f32 arg0);
+void updateAudioListenerVelocity(f32 frameTime);
 struct SNG_file_header;
-struct SNG_file_header *findAudioChannelById(s32 arg0);
-void updateAudioListenerPosFromPlayer(void);
+struct SNG_file_header *findLoadedSongFile(s32 songId);
+void resetAudioListenerPosition(void);
 
 #endif

@@ -109,7 +109,7 @@ fake_func padding), OBJECT MATCH. All four assigned functions matched; no change
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`play3DSoundEvent` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `initGunFireCycle` is declared in `mission_overlay/npc_actor_helpers.h`. Object match.
+`sndAddEmitter` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `sndRemoveEmitter`); arguments are cast. `initGunFireCycle` is declared in `mission_overlay/npc_actor_helpers.h`. Object match.
 
 ## Depth pass (2026-11-30): giant npcTrainCarUpdate
 
@@ -163,7 +163,7 @@ whole handler written in one go with typed structs about 25 minutes (compiled fi
   ternary argument gives `lui v0` + `addiu a0,v0` and a reordered reload.
 - **Separate loop counters.** One function-level `i` for the init, particle, dead-car-send and debris loops put them
   all in one pseudo (s1). Block-local `k` for the last three and `i` only for the init loop gives the target's s7/s0.
-- `trainCarStopAudio` inline (the two `if (st->unkB0 == 1) { ...; factor5RemoveListNode }` blocks, teardown and
+- `trainCarStopAudio` inline (the two `if (st->unkB0 == 1) { ...; sndRemoveEmitter }` blocks, teardown and
   death): with the function-wide `st` the pointer went to s0 instead of a0.
 - Message 5 speech: target tests `kind < 0`, `kind < 3` (case A), `kind < 5` (case B) and skips the check for other
   kinds; the check itself is shared. `if (kind >= 0) { if (kind < 3) A else if (kind < 5) B else goto speechDone;
@@ -236,7 +236,7 @@ Left as-is:
   `unk0/unkC/unk18/unk24` access); commented in the code.
 - Casts at calls into other files' functions (their prototypes use other structs): `(void *)ctx` / `actor` as a
   Mat4x3 (setFrameFromEulerAngles, buildMat34FromFrame and orthonormalizeFrame via loose local prototypes,
-  submitMeshInstanceIfVisible, updateCraftShadow, play3DSoundEvent*, updateActive3DAudioSource), `ctx->unk38` as
+  submitMeshInstanceIfVisible, updateCraftShadow, sndAddEmitter*, sndUpdateEmitter), `ctx->unk38` as
   the various `Unk*` object views of npc_actor_helpers/object_context_pool etc., `(struct meshdef0_inner *)findMeshInstanceNodeByName(...)`
   (returns `u8 *`) with `(s32 *)&ctx->unk60[i]` (its out-param is `s32 *`), `(struct MovingPoint *)ctx`,
   `(s32)pos` arguments, `(void *)initTrainCarObject` for createAndInitObject.

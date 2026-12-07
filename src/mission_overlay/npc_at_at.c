@@ -188,8 +188,8 @@ struct UnkCueEvent {
 };
 
 extern f32 atAtShotScale[3];
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
 s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
     struct UnkSpawnActor *actor = owner->actor;
@@ -211,7 +211,7 @@ s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
         event.unk10 = 10.0f;
         slotDispatcherIter(triggerCueWithSlotEffect(actor->obj, 5, gunFrame, atAtShotScale, fired, 10.0f, -1.0f),
                            0xA, (UNIDENTIFIED_TYPE *)&event);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->velocity, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
@@ -400,11 +400,11 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             if (angle > 5.0f) {
                 if (actor->audioActive == 0) {
                     actor->audioActive = targetOk;
-                    play3DSoundEventVariant(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, targetOk, 0x6E, 0x28);
+                    sndAddEmitterEx(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, targetOk, 0x6E, 0x28);
                 }
             } else if (actor->audioActive == targetOk) {
                 actor->audioActive = 0;
-                factor5RemoveListNode(actor->audioNode);
+                sndRemoveEmitter(actor->audioNode);
             }
             maxStep = actor->headTurnSpeed * dt;
             if (maxStep < angle) {
@@ -447,7 +447,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             }
         } else if (actor->audioActive == targetOk) {
             actor->audioActive = 0;
-            factor5RemoveListNode(actor->audioNode);
+            sndRemoveEmitter(actor->audioNode);
         }
     } else {
         f32 m2[12];
@@ -467,11 +467,11 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             if (angle > 5.0f) {
                 if (actor->audioActive == 0) {
                     actor->audioActive = 1;
-                    play3DSoundEventVariant(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, 1, 0x6E, 0x28);
+                    sndAddEmitterEx(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, 1, 0x6E, 0x28);
                 }
             } else if (actor->audioActive == 1) {
                 actor->audioActive = 0;
-                factor5RemoveListNode(actor->audioNode);
+                sndRemoveEmitter(actor->audioNode);
             }
             maxStep = actor->headTurnSpeed * dt;
             if (maxStep < angle) {
@@ -504,7 +504,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             actor->headPitch = pitch;
         } else if (actor->audioActive == 1) {
             actor->audioActive = 0;
-            factor5RemoveListNode(actor->audioNode);
+            sndRemoveEmitter(actor->audioNode);
         }
     }
 }
@@ -521,7 +521,7 @@ void startAtAtDeathAnimation(struct UnkAtAtActor *actor) {
     t = actor->cycleDuration * actor->cycleRate;
     actor->cycleRate = 0.1012200043f / actor->scale;
     actor->cycleDuration = 1.0f / t;
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.8f, 0, 0x60, 0x7F, 0x7F);
+    sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.8f, 0, 0x60, 0x7F, 0x7F);
     actor->deathStep = 0;
     initActorRenderDescriptorWithNpcVelocity(actor->obj, (void *)actor->tmpl);
     ten = 10.0f;
@@ -620,7 +620,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         spawnEffectNpcWithRampedScale(&center, 0xFFFF, size * 10.0f, size * 30.0f, 0.5f);
         spawnExplosionSprite(&center, actor->radius * 4.0f);
         spawnTerrainPointLight(actor);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         if (gGameSettings.unk23 != 0) {
             debrisCount = 80;
         spawn:
@@ -660,7 +660,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         computeAttachPointTransform(actor->mesh, strAtAtHeadAttach, 0, (u8 *)&tex, 0, 0);
         center = *(struct AtAtVec3 *)tex.pos;
         size = actor->scale * 23.7107296f;
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         i = 0;
         center.y -= 0.5f;
         spawnExplosionSprite(&center, size * 3.0f);
@@ -880,9 +880,9 @@ static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u
                                                         load after the stepPhase store */
     } else if (ctx->nextStepTime <= ctx->stepPhase) {
         if (kinds[ctx->stepSoundIdx++] == 0) {
-            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 8, 0x7F, 0x5A);
+            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 8, 0x7F, 0x5A);
         } else {
-            play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 15.0f, 0.6f, 0, 9, 0x78, 0x28);
+            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 15.0f, 0.6f, 0, 9, 0x78, 0x28);
         }
         ctx->nextStepTime = times[ctx->stepSoundIdx];
     }
@@ -1047,7 +1047,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((void *)ctx->audioNode);
+            sndRemoveEmitter((void *)ctx->audioNode);
         }
         rs_free(ctx->path);
         if (ctx->bodyChild != 0xFFFF) {
@@ -1132,13 +1132,13 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             case 0:
                 if (ctx->animTime > 0.42f) {
                     ctx->deathStep++;
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x61, 0x7F, 0x7F);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x61, 0x7F, 0x7F);
                 }
                 break;
             case 1:
                 if (ctx->animTime > 0.68f) {
                     ctx->deathStep++;
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x61, 0x7F, 0x7F);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x61, 0x7F, 0x7F);
                 }
                 break;
             case 2:
@@ -1149,7 +1149,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             case 3:
                 if (ctx->animTime > 0.92f) {
                     ctx->deathStep++;
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.6f, 0, 0x77, 0x7D, 0x7D);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.6f, 0, 0x77, 0x7D, 0x7D);
                 }
                 break;
             }
@@ -1291,7 +1291,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         /* no braces: the call is a statement of this block, which moves the matrices above out to the switch level
            (message 5's ht then goes above them, at sp+0xB8) */
         if (ctx->audioActive != 0)
-            updateActive3DAudioSource((void *)ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
+            sndUpdateEmitter((void *)ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
         if (ctx->path != NULL) {
             struct UnkHmtTexInfo tex;
 
@@ -1308,7 +1308,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         s32 standing;
 
         extrapolateNpcPositionForCurrentMode(arg);
-        play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+        sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
         if (getNpcCurrentHealth(ctx->obj) > 0) {
             weakSpot = 0;
             if (hit->part != NULL && hit->part->name != NULL && rs_strcmp(hit->part->name, "body") != 0) {
@@ -1354,7 +1354,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
 
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        factor5RemoveListNode((void *)ctx->audioNode);
+                        sndRemoveEmitter((void *)ctx->audioNode);
                     }
                     npcAtAtHandleDestruction(ctx, 1);
                     setRandomPartLaunch((void *)&ht);

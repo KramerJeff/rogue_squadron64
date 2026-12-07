@@ -20,7 +20,7 @@ and stores `unk14` twice; all of it is overwritten.
 Not attempted: `transformMeshVerticesForNpc` (their version uses a register pin and an alias), `npcShieldUpdate`
 (no C there).
 
-Local declarations (no header declares them): `instantiateHobObjectByName`, `play3DSoundEvent`,
+Local declarations (no header declares them): `instantiateHobObjectByName`, `sndAddEmitter`,
 `spawnRandomScaleColoredEffectFromCaller`, `isMeshSphereVisible`, `transformMeshVerticesForNpc`,
 `shieldHitRippleThreshold/84/88`, `gShieldPalette`. Local types: `HaSlot`, `HaBlk48`, `HaV3`, `HaMesh`.
 

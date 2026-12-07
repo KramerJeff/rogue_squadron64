@@ -161,7 +161,7 @@ void resetHudInstancesAndUnbindNpcs(void) {
         }
         hud = &gTargetingHuds[i];
         if (hud->audioActive != 0) {
-            factor5RemoveListNode(&gTargetingHuds[i].node);
+            sndRemoveEmitter(&gTargetingHuds[i].node);
             hud->audioActive = 0;
         }
         switch (hud->secondaryWeapon) {
@@ -227,8 +227,8 @@ struct HudInstance {
     /* 0x274 */ u8 audioActive;
 }; // size 0x278
 
-struct UnkMusyxGatedObject;
-s32 mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *);
+struct SndEmitterVoiceView;
+s32 sndEmitterVoiceID(struct SndEmitterVoiceView *);
 
 extern u16 seekerTargetCategories[];
 
@@ -403,7 +403,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                     h->chargeTime = 0.0f;
                     h->timer = 0.5f;
                 } else {
-                    bsearchFactor5TableByU16Key(0x67, 0x5A, 0x40);
+                    sndFXStart(0x67, 0x5A, 0x40);
                     h->secondaryWeaponState = 4;
                 }
             }
@@ -468,9 +468,9 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                         h->lockTimer = 2.5f;
                         h->lockSlot = createNpcReference(key, h->target);
                         if (group >= 4) {
-                            bsearchFactor5TableByU16Key(0x69, 0x6E, 0xFF);
+                            sndFXStart(0x69, 0x6E, 0xFF);
                         } else {
-                            bsearchFactor5TableByU16Key(0x68, 0x6E, 0xFF);
+                            sndFXStart(0x68, 0x6E, 0xFF);
                         }
                     }
                 } else {
@@ -578,7 +578,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                         h->timer = 0.5f;
                     }
                 } else {
-                    bsearchFactor5TableByU16Key(0x67, 0x5A, 0x40);
+                    sndFXStart(0x67, 0x5A, 0x40);
                     h->secondaryWeaponState = 4;
                 }
             }
@@ -690,7 +690,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                 if (h->secondaryWeaponCount != 0 && !disabled) {
                     fired = 1;
                 } else {
-                    bsearchFactor5TableByU16Key(0x67, 0x5A, 0x40);
+                    sndFXStart(0x67, 0x5A, 0x40);
                 }
                 h->secondaryWeaponState = 1;
             }
@@ -709,12 +709,12 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                 if (h->secondaryWeaponCount != 0 && !disabled) {
                     h->secondaryWeaponState = 1;
                     h->holdTime = 0.0f;
-                    play3DSoundEvent((struct Unk3DAudioNode *)&h->node, (struct Unk3DVecCopy *)aim,
-                                     (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 7, 0x3A, 0x64, 0x3C);
-                    safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)&h->node), 0);
+                    sndAddEmitter((struct SndEmitter *)&h->node, (struct SndFVector *)aim,
+                                     (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 7, 0x3A, 0x64, 0x3C);
+                    sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)&h->node), 0);
                     h->audioActive = 1;
                 } else {
-                    bsearchFactor5TableByU16Key(0x67, 0x5A, 0x40);
+                    sndFXStart(0x67, 0x5A, 0x40);
                     h->secondaryWeaponState = 2;
                 }
             }
@@ -726,7 +726,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                 dt = 1.0f;
             }
             if (!fire || disabled) {
-                factor5RemoveListNode(&h->node);
+                sndRemoveEmitter(&h->node);
                 h->audioActive = 0;
                 if (disabled) {
                     h->secondaryWeaponState = 2;
@@ -737,9 +737,9 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                     }
                 }
             } else {
-                updateActive3DAudioSource((struct Unk3DAudioSource *)&h->node, (struct Unk3DVec *)aim,
+                sndUpdateEmitter((struct SndEmitterUpdateView *)&h->node, (struct Unk3DVec *)aim,
                                           (struct Unk3DVec *)(aim + 9), 0x64);
-                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)&h->node),
+                sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)&h->node),
                                        (u32)(dt * 16383.0f));
             }
             break;
@@ -1063,7 +1063,7 @@ void teardownHudInstancesAndUnbindNpcs(void) {
             destroyNpcSlotChain(gTargetingHuds[i].lockSlot);
         }
         if (gTargetingHuds[i].audioActive != 0) {
-            factor5RemoveListNode(&gTargetingHuds[i].node);
+            sndRemoveEmitter(&gTargetingHuds[i].node);
         }
     }
 }
@@ -1144,10 +1144,10 @@ void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model
         args.lifetime = 10.0f;
         slotDispatcherIter(cueSlot, 0xA, &args);
         if (weapon == SECONDARY_WEAPON_SEEKER_MISSILES) {
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
+            sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         } else {
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
+            sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         }
         break;
@@ -1158,7 +1158,7 @@ void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model
         muzzleFrame[3][2] = aim[5] * 4.0f + aim[11];
         dispatchCueByCategory(8, owner, muzzleFrame[0], NULL, 0, 0.0f,
                               bombStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
-        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x47, 0x78,
+        sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x47, 0x78,
                          0);
         break;
     case SECONDARY_WEAPON_MISSLES:
@@ -1169,13 +1169,13 @@ void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model
             dispatchCueByCategory(0xA, owner, muzzleFrame[0], secondaryProjectileScale, 1,
                                   missileSpeeds[gTargetingHuds[idx].secondaryWeaponIsAdvanced],
                                   missileStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
+            sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         } else {
             dispatchCueByCategory(0xD, owner, muzzleFrame[0], secondaryProjectileScale, 1,
                                   torpedoSpeeds[gTargetingHuds[idx].secondaryWeaponIsAdvanced],
                                   torpedoStrengthScales[gTargetingHuds[idx].secondaryWeaponIsAdvanced]);
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
+            sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x46,
                              0x78, 0);
         }
         break;
@@ -1189,7 +1189,7 @@ void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model
             args.id = 0;
             slotDispatcherIter(cueSlot, 0xA, &args);
         }
-        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 18.0f, 0.2f, 0, 0x46, 0x78,
+        sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 18.0f, 0.2f, 0, 0x46, 0x78,
                          0);
         break;
     case SECONDARY_WEAPON_ION_CANNON:
@@ -1219,7 +1219,7 @@ void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model
             charge = one;
         }
         dispatchCueByCategory(0xC, owner, muzzleFrame[0], scale, 1, 10.0f, charge * 4.0f);
-        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)aim, (struct Unk3DVecCopy *)(aim + 9), 20.0f, 0.2f, 0, 0x34, 0x78,
+        sndAddEmitter(NULL, (struct SndFVector *)aim, (struct SndFVector *)(aim + 9), 20.0f, 0.2f, 0, 0x34, 0x78,
                          0x3C);
         break;
     }

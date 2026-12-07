@@ -25,7 +25,7 @@ Matched `playerXwingUpdateWeapons` (312) and `playerXwingUpdate` (266).
 - Not changed: `playerXwingUpdate` still writes `((u16 *)D_main_bss_80137DBC[i])[-1]`, which is
   `gPlayers[i].unk002`.
 
-`playerXwingUpdateWeapons` uses the real `play3DSoundEvent`, `playSpeechClipOncePerLevel` and `findLockOnTarget` prototypes; `found` is `u16`. Object match. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+`playerXwingUpdateWeapons` uses the real `sndAddEmitter`, `playSpeechClipOncePerLevel` and `findLockOnTarget` prototypes; `found` is `u16`. Object match. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 `D_main_bss_80137DBC` is gone from the C: every use is now `gPlayers[i].inner` with the real `struct inner_player_struct` (the local views of it are deleted), and the store that indexed before the array is `gPlayers[i].unk002`. The only differences left are relocation names (same address).
 
