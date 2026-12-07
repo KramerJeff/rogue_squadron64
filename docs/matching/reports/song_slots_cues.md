@@ -166,3 +166,9 @@ Every music object is now declared once with its real type and every part of it 
   getCurrentMusicVolume differ from `build/ref` only in relocation names (`D_mission_overlay_8010C14C` ->
   `gMusicPendingSong+0xC`, same address). Needs a full build + hash and a re-snapshot.
 - Left alone (same-size pun, not B12): `gActiveSongSlotCount` = `*(s8 *)&gMusicSongSlotCount` (declared `u8`).
+
+## Original game bug in applyQueuedLevelSong (2026-12-07)
+
+The zone stack loop assigns where it should compare (`sh` then `beqz` at `0x800EDE28`): every one of the 8
+entries takes the new level song, not only those holding the old one. The C keeps it with an
+`// original game bug, kept to match` comment; listed in `docs/code_audit/ISSUES.md` section 4.

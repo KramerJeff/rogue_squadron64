@@ -113,6 +113,7 @@ does not apply:
 | `freeTerrainTextureCache` | `src/main/grid_cell_cache.c` | Was P2a. Unregisters the HUD texture worker without waiting for an in-flight `setupAssetDma` reply; a late reply would fault in the event-queue worker (`osSendMesg` to 0x1D0) and hang the main thread. Not reached as far as timing shows: both teardown paths first wait in `bufferArbiterProducerScanWait` (at least one retrace), and the worker's backlog of at most 32 uncompressed 0x820-byte reads takes about 13-15 ms. |
 | `allocObjectPoolNode` | `src/mission_overlay/object_context_pool.c` | (a) **Reached, harmless:** the slot search is `i < 4 - n` (`0x800EC238`), so slot 3 of each 0x6C0-byte block is never used (0x1AC bytes lost per block) and the full-block list `gObjectPoolFullBlocks` is never used. (b) The block-growth `rs_malloc` (`0x800EC258`) is not checked; reach depends on running out of heap mid-level (section 5, A1-pool). |
 | `findProbeNpcHit` (in `deflectCraftFromCollisions`) | `src/mission_overlay/object_orientation_steering.c` | Was P8-D2-3. **Reached, harmless:** debris NPCs do join list 14 (`craft_npc_spawning.c`, `0x8006CE3C`), so every frame the player craft moves, each type-20 building in range (955 records in 18 levels) answers the 4-byte type query with an s32 at +4, one word past `q` (sp+0x474), which nothing reads. |
+| `applyQueuedLevelSong` | `src/mission_overlay/song_slots_cues.c` | Found 2026-12-07. The loop that should replace the old level song in the music zone stack assigns instead of comparing (`sh` then `beqz` at `0x800EDE28`), so all 8 entries, used or not, take the new level song, including one saved for an outer music zone; if the old level song's group were 0, every entry's group would be cleared instead. **Reached** when a level script switches to stage music (`triggerStageMusicForNamedDatItem`); audible only if the player is inside nested music zones at that moment (leaving the inner zone then plays the new level song, not the outer zone's). |
 | `freeNpcDataBlock` | `src/main/npc_slots.c` | Clears only bits 0-1 of the context flags (`0x8003ED60`), so bit 8 (deferred destroy) survives the free; a stale send to the context would destroy it again and push it onto the pool twice. Needs a stale send, i.e. eviction (section 5, P10). Also: with no evictable context `spawnNpcOfType` reads `gNpcContextArrayPtrs[-1]` (`0x80040088`); that needs all 192 contexts mid-dispatch, not reached. |
 
 Found by the host sanitizer run ([`phase4/host_sanitizers.md`](phase4/host_sanitizers.md): the portable C built for
@@ -215,8 +216,8 @@ is a `struct rgba`, and `terrain_grid_raster.c` uses `gGameSettings.unlockAndSet
 `include/main/scene_slots.h`, with the camera block as a sub-struct (`initSceneViewSlots` keeps a pointer
 to it) and `struct CameraObject` moved there from `effect_objects.c`; the 18 per-file views are gone. Left for the
 low class: `gPrimaryViewCamera`, `80138D20` and `80138D24` are separately declared symbols inside that slot
-(`camera`, `cam`, `cam.lights`), `80138D1C` with its own view in 16 files. Possible bug to check:
-`requestCableCam` tests `camera->unk08 == 3` where every other site tests the view mode at `unk04`.
+(`camera`, `cam`, `cam.lights`), `80138D1C` with its own view in 16 files. `requestCableCam`'s test of `unk08` (now `slotIndex`) was checked
+2026-12-07 and is intended (section 8).
 
 **Status 2026-12-06 (medium class):** 26 of the 27 fixed; the regenerated list has 0 high, 1 medium, 85 low function
 symbols and 1 high, 27 low globals. The one left is `load_hmt_and_hob` (the hangar copy above). Each symbol has one
@@ -396,6 +397,8 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | Unchecked HOB lookups (was P11) | Every name looked up without a check ("sb", "sh", "a", "b", "sf1".."sf4", the AT-AT leg names, "shld", "01".."04", "vacu0", "cb1".."cb8", "03") is present in every model the lookup can run against (all 347 objects of the 172 HOB files and the NPC records of all 21 levels checked). |
 | `shutdownBackdropDecodeWorker` (menu overlay, was half of P2a) | Its 4 inits and 5 shutdowns pair up inside single `menuOverlayInit` cases with no early return, so the `-1` initial id never reaches `unregisterServiceWorker`. The in-flight reply race is section 5, AF2. |
 | P8-D2-5 (two message 0x1000 payloads) | All five senders of the 4-byte payload take the id from a burst spawned in the same call or from the cutscene's anchor, re-checked every frame; `resolveNpcContextByIndex` has no callers. The reverse direction needs eviction (section 5, P10) and is harmless. |
+| `initSpeechSubsystem`, `src/main/speech_playback.c` (GCC: subscript above the bounds of `char *[1]`, checked 2026-12-07) | `speechAssetNames` has one entry (`size:0x4`), and the `mode != 0` branch would index it with `mode`. All six callers pass 0, so that branch is unused code. |
+| `requestCableCam`, `src/main/effect_objects.c` (checked 2026-12-07) | It tests the camera's `slotIndex` (0x08, the player's view camera 0-4) against 3, not the view mode at 0x04. That is intended: camera 3 is tested the same way at five other sites in the file, and line 2106 tests the inverse condition (`(flags & 0x10) && slotIndex != 3`). |
 
 The first audit also dismissed the unset `mm[9..11]` values in `attachedShieldNpcHandler`. **That was
 wrong**; see section 4.
