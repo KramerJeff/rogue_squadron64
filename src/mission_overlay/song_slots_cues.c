@@ -432,6 +432,9 @@ void applyQueuedLevelSong(s32 requestChange) {
         sndSeqStop(slot->seqId);
         slot->key = -1;
     }
+    // original game bug, kept to match: the two tests assign instead of compare (sh then beqz at 0x800EDE28),
+    // so every one of the 8 zone stack entries, used or not, takes the new level song, including entries saved
+    // for another music zone; the intent was to replace only entries that hold the old level song.
     for (i = 0; i < 8; i++) {
         entry = &gMusicZoneStack[i];
         if ((entry->groupId = gMusicLevelSong.groupId) != 0) {
