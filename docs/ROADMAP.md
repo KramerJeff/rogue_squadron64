@@ -50,7 +50,8 @@ In rough order of value.
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
    - Data and bss in C instead of splat's assembly.
-   - libultra: link the 115 identified files from `ultralib` sources instead of split assembly; settle the version.
+   - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
+     sources, all 121 files (`HISTORY.md`, "libultra from source").
    - The four hand-written assembly blocks in `main` stay assembly; document them.
    - Asset extraction for the data blob, using the format notes in `docs/` (the section 5 investigators' parsers
      for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in WSL, are a start).

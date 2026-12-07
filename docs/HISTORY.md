@@ -1468,3 +1468,19 @@ made `Struct3f` vectors unions with `f32 v[3]`, and laid `gHangarView` out as on
 indexed from their real base. GCC bounds diagnostics 26 to 11 (the rest are `Mat4x3` false positives and one
 unrelated `char *[1]` read); clang `-Wincompatible-pointer-types` 1,164 to 1,044. Hash, `check_all.sh` (157 files,
 0 failing) and the decls audit pass. Lessons: `matching/HANDOFF.md`, "A declaration wave".
+
+## libultra from source (2026-12-07)
+
+Branch `claude/libultra`. libultra is compiled from the `ultralib` submodule instead of splat's assembly: version
+2.0I, the final-ROM build (`-D_FINALROM`, with `-DF3DEX_GBI`), IDO 5.3 (`ido-static-recomp`, downloaded by the
+`Makefile` into `tools/compilers/ido5.3`), with ultralib's version-I flags and its modern-linker fix-ups
+(`set_o32abi_bit.py`, `strip -N`, no `.mdebug`). How it was settled: every one of the 115 code files was compiled
+and its `.text` compared with splat's object. With 2.0I and plain flags, 65 were identical; the `_FINALROM` build
+removed the partner-tools code from `exceptasm`, `initialize` and `timerintr`, and `F3DEX_GBI` gave `sptask`'s
+yield size (0xC00); after that, 66 were identical and 48 differed only in relocations (constants for hardware
+registers, section-relative references, `__osContPifRam+0x3C` against a splat label). `mtxutil` is followed by 96
+zero bytes the 2.0I source does not produce (an `. += 0x60` in `provisional.ld`). The bss needed no new layout:
+each object's `.bss` replaces the per-file `.bss` splat already split, in the same order (`kdebugserver` holds
+only `__osThreadSave` in a final-ROM build). `provisional.ld` names `build/ultralib/<dir>/<file>.o` for all 121
+files (115 with code, six data-only); the Makefile builds exactly those and no longer assembles `asm/libultra`
+or `asm/data/libultra`. Clean build hash and `check_all.sh` (157 files, 0 failing) unchanged.
