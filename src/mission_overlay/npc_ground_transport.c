@@ -852,20 +852,20 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
                         pos[1] += ctx->frame.m[0][1] + ctx->frame.m[1][1] * ctx->unk5C / 1.5f;
                         pos[2] += ctx->frame.m[0][2] + ctx->frame.m[1][2] * ctx->unk5C / 1.5f;
                         scaleVec3ByRandomRange(vel, 3.0f, 4.0f);
-                        spawnDebris1Npc((s32)pos, (s32)vel, 30.0f, 0.8f, 0.3f);
+                        spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                         composeRandomRotationMatrix(pos, vel, ctx->unk5C * 0.5f, 0x5A, 0, 0);
                         pos[0] += ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->unk5C / 1.5f;
                         pos[1] += ctx->frame.m[0][1] - ctx->frame.m[1][1] * ctx->unk5C / 1.5f;
                         pos[2] += ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->unk5C / 1.5f;
                         scaleVec3ByRandomRange(vel, 3.0f, 4.0f);
-                        spawnDebris1Npc((s32)pos, (s32)vel, 30.0f, 0.8f, 0.3f);
+                        spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
                     zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
                     mat.m[3][0] = ctx->unk5C * 0.4f;
                     mat.m[3][1] = ctx->unk5C * 0.4f;
                     mat.m[3][2] = ctx->unk5C * 0.9f;
-                    gameStateByteGatedNpcHelper(2, (s32)&mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
+                    gameStateByteGatedNpcHelper(2, &mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
                     spawnSplineWalkerCraft(ctx, D_mission_overlay_8010A970[ctx->unkCF].unk0C * ctx->unk60 * 4.0f,
                                            D_mission_overlay_8010A970[ctx->unkCF].unk08 * ctx->unk60 * 1.5f, 0xC);
                     break;
@@ -877,20 +877,20 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
                         pos[1] += ctx->frame.m[0][1];
                         pos[2] += ctx->frame.m[0][2];
                         scaleVec3ByRandomRange(vel, 3.0f, 4.0f);
-                        spawnDebris1Npc((s32)pos, (s32)vel, 30.0f, 0.8f, 0.3f);
+                        spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
                     zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
                     mat.m[3][0] = ctx->unk5C * 0.8f;
                     mat.m[3][1] = ctx->unk5C * 0.4f;
                     mat.m[3][2] = ctx->unk5C * 0.8f;
-                    gameStateByteGatedNpcHelper(2, (s32)&mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
+                    gameStateByteGatedNpcHelper(2, &mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
                     spawnSplineWalkerCraft(ctx, D_mission_overlay_8010A970[ctx->unkCF].unk0C * ctx->unk60 * 2.5f,
                                            D_mission_overlay_8010A970[ctx->unkCF].unk08 * ctx->unk60 * 1.5f, 0xC);
                     break;
                 }
             }
-            spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk5C * 5.0f);
+            spawnNpcType0xAFromTemplate(ctx, ctx->unk5C * 5.0f);
             switch (ctx->unkCF) {
             case 0:
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
@@ -913,7 +913,7 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
         }
         destroyObjectOwnedNpcSlot(ctx->unk38);
         if (st->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&st->dat, (s32)ctx->unk30, *(f32 *)arg2);
+            walkDatTreeAndScaleLeafByFloat(&st->dat, ctx->unk30, *(f32 *)arg2);
         }
         return 1;
     case 4:
@@ -1031,7 +1031,7 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

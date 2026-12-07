@@ -2,6 +2,7 @@
 #define MAIN_MATH_VEC_TRIG_H
 
 #include "common_types.h"
+f32  fabsf(f32); /* gcc builtin, expanded inline (no fabsf is linked) */
 
 f32  sinfApprox(f32);
 f32  constMinusSinfApprox(f32);

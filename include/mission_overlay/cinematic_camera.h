@@ -32,6 +32,8 @@ struct D_mission_overlay_8010B6E8_type {
 void computeTrackedObjectWorldAnchor(struct D_mission_overlay_8010B6E8_type*);
 void resetEffectSequenceState(void);
 void freeEffectModelInstancePool(void);
+void loadEffectModelInstancePool(void);
+void submitCameraTrackedObjectToRender(s32 *);
 void requestCameraSnapToTrackedAnchor(void);
 void beginCameraTrackedTransition(void);
 u8   isCameraTransitionIdle(void);

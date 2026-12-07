@@ -43,7 +43,7 @@ s32 pollServiceMessageByte(u8 *arg0);
 void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOverlayDims *arg1, f32 arg2);
 void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3);
 void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3);
-void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, s32 arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6);
+void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, struct ui_element *arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6);
 void layoutHudSpriteScreenRect(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, struct HudSpritePair *arg2, f32 arg3);
 
 #endif

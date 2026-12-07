@@ -345,7 +345,7 @@ s32 playAttachmentMaterialSoundVariantB(struct D_80130BB8_type *arg0, s32 arg1) 
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010ABA0[actor->unkB2].val[1], weight);
     }
-    if (tickProgressChannel(actor->unk38, buf, (void *)1, &progress) == 1) {
+    if (tickProgressChannel(actor->unk38, buf, 1, &progress) == 1) {
         triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010ABAC[actor->unkB2], 0,
                                  /* index-first, for the target's addu order */
                                  (actor->unkB2 + D_mission_overlay_8010ABAC)[0][7], progress);
@@ -367,7 +367,7 @@ s32 playAttachmentCueWithSlotIter(struct D_80130BB8_type *arg0) {
 
     lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7FC0, actor->unkB6, buf, 0, 0);
     actor->unkB6 = (actor->unkB6 + 1) % 5;
-    hit = tickProgressChannel(actor->unk38, buf, state->unkB4, &progress);
+    hit = tickProgressChannel(actor->unk38, buf, (s32)state->unkB4, &progress);
     if (hit == 1) {
         event.unk0 = 0;
         event.unk2 = getObjectNpcTypeId((struct UnkObjectNpcOwner *)actor->unk38);
@@ -399,9 +399,9 @@ s32 playDualTextureAttachmentCue(struct D_80130BB8_type *arg0, s32 arg1, s32 mod
     u8 ok;
 
     lookupHmtTextureByName(actor->unk30, (mode == 0) ? D_mission_overlay_800A7FB0 : D_mission_overlay_800A7FB8, 0, buf0,
-                           (s32)extra, 0);
+                           extra, 0);
     lookupHmtTextureByName(actor->unk30, (mode == 0) ? D_mission_overlay_800A7FB0 : D_mission_overlay_800A7FB8, 1, buf1,
-                           (s32)extra, 1);
+                           extra, 1);
     weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010ABA0[actor->unkB2].val[mode], weight);
@@ -415,8 +415,8 @@ s32 playDualTextureAttachmentCue(struct D_80130BB8_type *arg0, s32 arg1, s32 mod
         actor->unkC.v[0] = -actor->unkC.v[0];
         actor->unkC.v[1] = -actor->unkC.v[1];
         actor->unkC.v[2] = -actor->unkC.v[2];
-        ok = tickProgressChannel(actor->unk38, buf0, (void *)1, &progress0) == 1 &&
-             tickProgressChannel(actor->unk38, buf1, (void *)1, &progress1) == 1;
+        ok = tickProgressChannel(actor->unk38, buf0, 1, &progress0) == 1 &&
+             tickProgressChannel(actor->unk38, buf1, 1, &progress1) == 1;
         actor->unkC = saved;
     }
     if (ok == 1) {
@@ -448,7 +448,7 @@ s32 playAttachmentMaterialSoundSimple(struct D_80130BB8_type *arg0) {
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010ABA0[actor->unkB2].val[2], weight);
     }
-    hit = tickProgressChannel(actor->unk38, buf, state->unkB4, &progress);
+    hit = tickProgressChannel(actor->unk38, buf, (s32)state->unkB4, &progress);
     actor->unkC = saved;
     actor->unkB6 ^= 1;
     if (hit == 1) {
@@ -1478,10 +1478,10 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         pos[0] = ctx->unk0[0] + ((f32)(rand() & 0x7F) - 64.0f) / 640.0f;
                         pos[1] = ctx->unk0[1] - 0.6f;
                         pos[2] = ctx->unk0[2] + ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
-                        spawnNpcType0xAFromTemplate((s32)pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f);
+                        spawnNpcType0xAFromTemplate(pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f);
                         play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
                     } else {
-                        spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk84 * 3.0f);
+                        spawnNpcType0xAFromTemplate(ctx, ctx->unk84 * 3.0f);
                         play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
                         if (ctx->unkB2 == 0 || ctx->unkB2 == 3) {
                             ctx->unkC6 = 1;
@@ -1527,7 +1527,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         a += 20.0f;
                         b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f);
                         b += 2.0f;
-                        spawnDebris1Npc((s32)pos, (s32)dir, a, b,
+                        spawnDebris1Npc(pos, dir, a, b,
                                         fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                     }
                     spawnDestructionEffectBurst((f32 *)ctx, 0xFFFF, 2.0f, 1.5f, 1.2f, 0.8f);
@@ -1536,8 +1536,8 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     frame[0][0] += pos[0];
                     frame[0][1] += pos[1];
                     frame[0][2] += pos[2];
-                    gameStateByteGatedNpcHelper(2, (s32)frame, 0, ctx->unk84 * 0.7f, ctx->unk84 * 1.1f, 0.5f);
-                    spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk84 * 3.5f);
+                    gameStateByteGatedNpcHelper(2, frame, 0, ctx->unk84 * 0.7f, ctx->unk84 * 1.1f, 0.5f);
+                    spawnNpcType0xAFromTemplate(ctx, ctx->unk84 * 3.5f);
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 24.0f, 0.5f, 0, 0x23, 0x7D, 0x50);
                     destroyNpcSlotByIndex(self->unk16);
                     return 1;
@@ -1753,7 +1753,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

@@ -122,7 +122,7 @@ int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);    /* main/mesh_objects */
 
-struct dat_file_header *loadDatFile(s32 levelDir) {
+struct dat_file_header *loadDatFile(char *levelDir) {
     char path[40];
     Vec3f mn;
     Vec3f mx;
@@ -724,7 +724,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
                 return 1;
             }
             if (ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, arg->dt);
+                walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, arg->dt);
             }
             return 1;
         case 5:

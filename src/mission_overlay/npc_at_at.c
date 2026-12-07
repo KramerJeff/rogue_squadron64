@@ -751,7 +751,7 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.unk54 = 0.8f;
     params.unk58 = 1.0f;
     params.unk5C = 0;
-    params.unk64 = (s32)D_main_bss_80130C08 + 0x1C;
+    params.unk64 = D_main_bss_80130C08 + 0x1C;
     params.unk6C = 1;
     params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)D_main_bss_80139920 : (u8 *)D_main_bss_801398C0;
     params.unk6D = 0x10;
@@ -1419,7 +1419,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         break;
     }
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

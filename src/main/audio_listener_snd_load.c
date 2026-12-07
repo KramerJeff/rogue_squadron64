@@ -125,16 +125,16 @@ u32 data_pad_66FB0 = 0x8FC20040;
 
 struct UnkAudioChannelEntry {
     s32 id;
-    s32 channel;
+    struct SNG_file_header *channel; /* the loaded song file */
 };
 
 extern struct UnkAudioChannelEntry D_main_bss_80139A00[];
 
 extern OSId D_main_bss_80138920;
 extern s32 D_main_bss_80137CFC;
-extern s32 D_main_bss_80139B4C;
-extern s32 D_main_bss_80139B50;
-extern s32 D_main_bss_80139B54;
+extern u8 *D_main_bss_80139B4C;
+extern u8 *D_main_bss_80139B50;
+extern u8 *D_main_bss_80139B54;
 extern u8 D_main_bss_80139A80[];
 
 int sprintf(char *, const char *, ...);
@@ -147,9 +147,9 @@ void loadSndFiles(void) {
     for (i = 15; i >= 0; i--) {
         D_main_bss_80139A00[i].id = none;
     }
-    D_main_bss_80139B54 = (s32)load_asset_with_malloc_flags("sound/proj_SND", 0);
-    D_main_bss_80139B50 = (s32)load_asset_with_malloc_flags("sound/pool_SND", 0);
-    D_main_bss_80139B4C = (s32)load_asset_with_malloc_flags("sound/sdir_SND", 0);
+    D_main_bss_80139B54 = load_asset_with_malloc_flags("sound/proj_SND", 0);
+    D_main_bss_80139B50 = load_asset_with_malloc_flags("sound/pool_SND", 0);
+    D_main_bss_80139B4C = load_asset_with_malloc_flags("sound/sdir_SND", 0);
     D_main_8009FCD0 = (void *)findAssetAcrossSegments(D_main_bss_80138920, 0, D_main_bss_80137CFC, "sound/samp_SND", 0);
     parseSndFiles(D_main_bss_80139B54, 0x24, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
     playSimpleAudioCmd(0, 0, 0xFE);
@@ -216,7 +216,7 @@ s32 loadSongAssetByName(OSId arg0, s32 arg1) {
                 if (D_main_8009FCD4[j].songId == arg1) {
                     sprintf(path, "sound/%s_SNG", D_main_8009FCD4[j].songName);
                     size = get_asset_size_extra(D_main_bss_80137CFC, path);
-                    D_main_bss_80139A00[i].channel = (s32)rs_malloc(size, 0);
+                    D_main_bss_80139A00[i].channel = rs_malloc(size, 0);
                     handle = findAssetAcrossSegments(arg0, 0, D_main_bss_80137CFC, path, 0);
                     setupAssetDma(arg0, 0, (void *)handle, 0, size, (void *)D_main_bss_80139A00[i].channel);
                     teardownAssetDma(arg0, (void *)handle);
@@ -313,7 +313,7 @@ void freeAudioCacheEntry(s32 arg0) {
 }
 
 
-s32 findAudioChannelById(s32 arg0) {
+struct SNG_file_header *findAudioChannelById(s32 arg0) {
     s32 i;
 
     for (i = 0; i < 16; i++) {

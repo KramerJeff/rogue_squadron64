@@ -802,7 +802,7 @@ struct UnkReticleBounds {
 
 struct UnkReticleMesh {
     u8 pad00[0xC];
-    s32 unkC;
+    struct ui_element *unkC;
     struct UnkReticleBounds *unk10;
     u8 pad14[0xC];
     u8 unk20[1];
@@ -812,7 +812,7 @@ struct HudSpritePair;
 
 void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3) {
     struct UnkReticleBounds *bounds = arg1->unk10;
-    s32 c = arg1->unkC;
+    struct ui_element *c = arg1->unkC;
 
     createHudSpritePair(arg0, (struct HudSpritePair *)arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
 }
@@ -831,7 +831,7 @@ struct HudSpritePair {
     u16 unk12;
 };
 
-void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, s32 arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6) {
+void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, struct ui_element *arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6) {
     struct ui_element *a;
     struct ui_element *b;
 
@@ -841,7 +841,7 @@ void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, s32 arg2, s32 a
     arg1->unk4 = b;
     rs_memset(a, 0U, sizeof(struct ui_element));
     rs_memset(b, 0U, sizeof(struct ui_element));
-    arg1->unk8 = (struct ui_element *)arg2;
+    arg1->unk8 = arg2;
     arg1->unk10 = arg3;
     arg1->unkC = arg5;
     arg1->unk12 = arg4;

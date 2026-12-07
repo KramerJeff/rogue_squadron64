@@ -10,6 +10,6 @@ typedef struct Emitter3DSpawn {
     u16 descIdx;
 } Emitter3DSpawn;
 
-s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, Emitter3DSpawn *spawn);
+s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, void *spawn);
 
 #endif

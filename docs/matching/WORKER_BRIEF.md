@@ -1151,6 +1151,18 @@ short:
 
 **Permuting a matched -O3 function:** see "The permuter".
 
+**Portability fixes on matched code (2026-12-06, ISSUES section 7):** a callback whose parameters are typed
+differently from the function pointer it is registered through (an NPC handler as `npc_update`, an init callback for
+`createAndInitObject`) gets the pointer's signature, with the private type in a first local
+(`DebrisMsg *arg = argp;`). This matched in 9 of 11 functions. In two large handlers the extra local changed register
+allocation (DIFF 3 and 21); for those, keep the definition and cast at the registration (`(npc_update)fn`). A missing
+prototype is fixed by including the owning header; where the header's `u8`/`u16` parameters add masking that the
+original implicit call did not have, declare a local `s32 f(s32, s32)`, which is what an implicit call passes.
+A pointer held in an `s32` (a struct field, a global, a parameter, `*(s32 *)(npc + 0x38)`) can be retyped to the
+pointer it holds without changing code; in tranche 2 (about 60 files) every such retype matched. Mind arithmetic on
+the retyped value: `ctx + 0x10` on an `s32` becomes `(u8 *)ctx + 0x10` on a pointer. When counting clang errors,
+pass `-ferror-limit=0` (the audit does): by default clang stops after 20 errors in a file.
+
 ## Known dead ends
 
 So that nobody pays for them twice:

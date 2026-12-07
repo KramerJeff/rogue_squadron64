@@ -383,7 +383,7 @@ void preNmiResetThread(void) {
 void idle_thread_handle(void) {
     osCreateViManager(0xFE);
     osViBlack(1U);
-    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u32)&D_main_bss_801143B0 + sizeof(D_main_bss_801143B0), 9);
+    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&D_main_bss_801143B0 + sizeof(D_main_bss_801143B0), 9);
     osStartThread(&gVideoThread);
     osSetThreadPri(NULL, 0);
     while(1);

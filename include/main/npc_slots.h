@@ -8,6 +8,17 @@ struct D_80130BB8_type;
 
 typedef s32 (*npc_update)(struct D_80130BB8_type *self, u16 arg1, void *arg2);
 
+/* The argument of the render message an npc_update handler receives (the one that calls addNpcToVisibilityBucket
+   and advanceNpcOnCurvedPath): the scene's render context and the path list. Handlers used to read it as
+   `*(s32 *)arg2` and `((s32 *)arg2)[2]`. */
+struct UnkRenderCtx;
+struct CraftNode;
+struct NpcRenderMsg {
+    struct UnkRenderCtx *ctx; /* 0x0 */
+    u32 unk4;                 /* 0x4 */
+    struct CraftNode **path;  /* 0x8 */
+};
+
 struct D_80130BB8_type {
     npc_update update_func;   /* 0x00 */
     UNIDENTIFIED_TYPE *unk04; /* 0x04 */

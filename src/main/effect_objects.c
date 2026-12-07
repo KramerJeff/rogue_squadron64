@@ -2428,8 +2428,8 @@ void refreshEffectObjectCamerasAndState(void) {
     }
 }
 
-void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2) {
-    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, (void *)arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
+void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, void *arg2) {
+    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
 }
 
 struct UnkSceneShakeState {

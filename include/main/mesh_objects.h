@@ -31,7 +31,7 @@ void freeAllHobFiles(void);
 struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entry*, struct D_main_bss_801394E8_type*);
 void setMaterialFlagByIdInMeshTree(struct meshdef1*, u16, u16);
 void recursivelyReleaseMeshTree(struct meshdef0*);
-void walkMeshdef0TreeApplyAnimColors(struct meshdef0*, u32);
+void walkMeshdef0TreeApplyAnimColors(struct meshdef0*, f32 *animColors);
 void walkListAndUpdateFlagsAt0xC(struct meshdef1*, u32, u32);
 void applyFlagsToMeshdef1List(struct meshdef0*, u32, u32);
 s32  lookupHmtTextureByName(struct D_main_bss_801394E8_type *, u8 *, s32, f32 *, Mat4x3, s32);

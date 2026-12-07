@@ -267,7 +267,7 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
                 initVec4TripletFromArgs(m, f, f, 1.0f);
                 /* the destination is the matrix at 0x28 inside the mesh instance unk40 */
                 mat3x4Multiply(inst->unk10, m, (f32 (*)[3])((u8 *)inst + 0x68));
-                addNpcToVisibilityBucket(*arg0, &inst->unk40, pos, 0.33f);
+                addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg0, &inst->unk40, pos, 0.33f);
             }
             i++;
         } while (i < st->unk02);

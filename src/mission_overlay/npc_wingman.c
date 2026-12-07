@@ -39,14 +39,15 @@ s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
 s32 npcWingmanStateNoop(void);
 
-void npcWingmanResetState(void *arg0) {
+void npcWingmanResetState(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);
 
     rs_memset(npc + 0x68, 0, 0x30);
-    if (setNpcHealth(*(s32 *)(npc + 0x38), def + 0x6C, def) > 0) {
+    if (setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), def + 0x6C, def) > 0) {
         initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[D_main_bss_80137CE4], ((f32 *)(def + 0xC4))[D_main_bss_80137CE4], ((f32 *)(def + 0xC8))[D_main_bss_80137CE4], ((f32 *)(def + 0xCC))[D_main_bss_80137CE4]);
-        setObjectDetailLevel(*(s32 *)(npc + 0x38), *(s32 *)(def + 0xAC));
+        setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(def + 0xAC));
         npc[0x5C] = 0;
     } else {
         npc[0x5C] = 4;
@@ -322,7 +323,7 @@ typedef struct {
             st->t0 = D_main_bss_80130BA4;                             \
             st->iv = 1000000.0f;                                      \
         }                                                             \
-        if (st->hurt == 0 && getNpcHealthPercentage(*(s32 *)(npc + 0x38)) <= 50.0f) { \
+        if (st->hurt == 0 && getNpcHealthPercentage(*(struct UnkNpcHealth **)(npc + 0x38)) <= 50.0f) { \
             st->hurt = 1;                                             \
             s2 = c;                                                   \
         }                                                             \
@@ -684,8 +685,8 @@ void npcWingmanUpdateEngineAudio(u8 *arg0, f32 arg1) {
         }
         *(f32 *)(arg0 + 0xE4) = (1.0f - ((cosf(*(f32 *)(arg0 + 0xE8) * 3.1415927f) + 1.0f) * 0.5f)) * 10.0f;
     }
-    buildRotationMatrixSlot2(*(s32 *)(arg0 + 0x98) + 0x1C, *(f32 *)(arg0 + 0xE4));
-    buildRotationMatrixSlot2(*(s32 *)(arg0 + 0x9C) + 0x1C, -*(f32 *)(arg0 + 0xE4));
+    buildRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(arg0 + 0x98) + 0x1C), *(f32 *)(arg0 + 0xE4));
+    buildRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(arg0 + 0x9C) + 0x1C), -*(f32 *)(arg0 + 0xE4));
     temp_s1 = arg0 + 0xA0;
     if (arg0[0xF0] != 0) {
         temp_v0 = isAudioVoiceActive(temp_s1);
@@ -705,8 +706,8 @@ typedef struct {
     f32 vel[3];
     u8 **mesh;
     u8 *rec;
-    s32 obj;
-    s32 ctx;
+    void *obj;
+    struct CraftNpcCtx *ctx;
     f32 radius;
     f32 scale;
     u16 slot48;
@@ -797,15 +798,15 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         *(u8 ***)(((u8 *)arg0) + 0xC) = s0->mesh;
         s0->radius = *(f32 *)(*s0->mesh + 0x44) * *(f32 *)(s0->rec + 0x28);
         /* matching artifact: act is always 1 here, so the last argument is always 0 */
-        createAndInitObject(&s0->obj, 0, ((u8 *)arg0), npcWingmanResetState, (u16)act != 1 ? (s32)rec : 0);
+        createAndInitObject(&s0->obj, 0, ((u8 *)arg0), npcWingmanResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)rec : 0);
         s0->type = ((u8 *)arg2)[0x8F];
         func_mission_overlay_800D7974((u8 *)s0);
         if (s0->mode != 4) {
             name = (char *)(*(s32 *)(((u8 *)arg2) + 0x94) + (s32)((u8 *)arg2));
             if (*name != '-') {
-                s32 item = getLevelDatItemByName(name);
+                struct UnkType1Src *item = getLevelDatItemByName(name);
                 u8 *r = s0->rec;
-                initActorAsType1((struct UnkType1Actor *)s0->obj, (struct UnkType1Src *)item, *(f32 *)(r + 0x98), *(f32 *)(r + 0xA8), *(f32 *)(r + 0xA0), *(f32 *)(s0->rec + 0xA4), 1.5f);
+                initActorAsType1((struct UnkType1Actor *)s0->obj, item, *(f32 *)(r + 0x98), *(f32 *)(r + 0xA8), *(f32 *)(r + 0xA0), *(f32 *)(s0->rec + 0xA4), 1.5f);
                 setType1ActorVelocity((struct UnkType1Actor *)s0->obj, *(f32 *)(s0->rec + 0x9C), 2.0f, 10.0f);
                 s0->mode = 1;
             }
@@ -929,9 +930,9 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         destroyObjectOwnedNpcSlot(s0->obj);
         return 1;
     case 4:
-        addNpcToVisibilityBucket(*(s32 *)((u8 *)arg2), s0->mesh, s0, s0->radius);
+        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s0->mesh, s0, s0->radius);
         if (s0->ctx != 0) {
-            advanceNpcOnCurvedPath(*(s32 *)(((u8 *)arg2) + 8), *(s32 *)((u8 *)arg2), s0, s0->ctx);
+            advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, s0, s0->ctx);
         }
         return 1;
     case 6:
@@ -1344,9 +1345,9 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
                     *(f32 *)(tex + 0x28) = *(f32 *)(arg0 + 0x28) + 4.0f;
                     *(f32 *)(tex + 0x2C) = *(f32 *)(arg0 + 0x2C);
                 }
-                inten = getEffectIntensity(*(s32 *)(arg0 + 0x38));
+                inten = getEffectIntensity(*(struct UnkEffectIntensity **)(arg0 + 0x38));
                 setEffectIntensity((struct UnkEffectIntensity *)*(s32 *)(arg0 + 0x38), *(f32 *)(arg0 + 0xB0));
-                h = triggerCueWithSlotEffect(*(s32 *)(arg0 + 0x38), 9, tex, 0, 0, 0, -1.0f);
+                h = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(arg0 + 0x38), 9, tex, 0, 0, 0, -1.0f);
                 setEffectIntensity((struct UnkEffectIntensity *)*(s32 *)(arg0 + 0x38), inten);
                 msg.kind = 6;
                 msg.val = *(f32 *)(arg0 + 0xB4);
@@ -1387,7 +1388,7 @@ void npcTieVariantHandleDestruction(u8 *s, u16 a, u16 b, s32 c) {
     }
     switch (mode) {
     case 0:
-        spawnNpcType0xAFromTemplate((s32)s, TF(0x8C) * 4.0f);
+        spawnNpcType0xAFromTemplate(s, TF(0x8C) * 4.0f);
         buildRandomCameraFacingOrientation(NULL, dir, 0.0f, 0, 5, 1);
         spawnOrientedNpc(1, (struct UnkVec3 *)s, (struct UnkVec3 *)dir, 0, 0.1f, 0.7f, 0.15f, 1.0f);
         s[0x87] = 5;
@@ -1403,7 +1404,7 @@ void npcTieVariantHandleDestruction(u8 *s, u16 a, u16 b, s32 c) {
                 scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
                 da = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 16.0f;
                 db = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 106.666664f) + 0.9f;
-                spawnDebris1Npc((s32)pos, (s32)dir, da, db, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                spawnDebris1Npc(pos, dir, da, db, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
             }
         }
         break;
@@ -1457,8 +1458,8 @@ typedef struct {
     f32 vel[3];
     u8 *mesh;
     u8 *def;
-    s32 obj;
-    s32 ctx;
+    void *obj;
+    struct CraftNpcCtx *ctx;
     u8 audio[0x44];
     u16 snd;
     u8 audioOn;
@@ -1484,7 +1485,7 @@ typedef struct {
 
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A930[];
-void npcRadarDishInit(void *);
+void npcRadarDishInit(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *);
 
 s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
     s32 act = action;
@@ -1586,7 +1587,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 s1->slot96 = 0xFFFF;
             }
         }
-        createAndInitObject(&s1->obj, 0, ((u8 *)arg0), npcRadarDishInit, (u16)act != 1 ? (s32)src : 0);
+        createAndInitObject(&s1->obj, 0, ((u8 *)arg0), npcRadarDishInit, (u16)act != 1 ? (struct UnkObjectSpawnData *)src : 0);
         s1->kind = kind;
         s1->audioOn = 0;
         if (*name == '+') {
@@ -1607,9 +1608,9 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             s1->snd = 0x2000;
             play3DSoundEventVariant(s1->audio, s1, s1->vel, 21.0f, 0.6f, 0xF, 7, 1, 0x7F, 0x28);
         } else if (*name != '-') {
-            s32 item = getLevelDatItemByName(name);
+            struct UnkType1Src *item = getLevelDatItemByName(name);
             u8 *d = s1->def;
-            initActorAsType1((struct UnkType1Actor *)s1->obj, (struct UnkType1Src *)item, ((f32 *)(d + 0x90))[D_main_bss_80137CE4], *(f32 *)(d + 0xA0), *(f32 *)(d + 0x98), *(f32 *)(s1->def + 0x9C), 2.0f);
+            initActorAsType1((struct UnkType1Actor *)s1->obj, item, ((f32 *)(d + 0x90))[D_main_bss_80137CE4], *(f32 *)(d + 0xA0), *(f32 *)(d + 0x98), *(f32 *)(s1->def + 0x9C), 2.0f);
             setType1ActorVelocity((struct UnkType1Actor *)s1->obj, *(f32 *)(s1->def + 0x94), 2.0f, 10.0f);
             if (kind != 4) {
                 s1->audioOn = 1;
@@ -1641,8 +1642,8 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             break;
         }
         if (s1->ctx != 0) {
-            *(f32 *)(s1->ctx + 0x14) = 7.0f;
-            *(f32 *)(s1->ctx + 0x10) = 1.0f;
+            *(f32 *)((u8 *)s1->ctx + 0x14) = 7.0f;
+            *(f32 *)((u8 *)s1->ctx + 0x10) = 1.0f;
         }
         s1->outCount = 0;
         s1->radius = *(f32 *)(*(u8 **)s1->mesh + 0x44) * *(f32 *)(s1->def + 0x28);
@@ -1741,9 +1742,9 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 updateActive3DAudioSource(s1->audio, s1, s1->vel, 0x7F);
             }
         }
-        addNpcToVisibilityBucket(*(s32 *)((u8 *)arg2), s1->mesh, s1, s1->radius);
+        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, s1, s1->radius);
         if (s1->ctx != 0) {
-            advanceNpcOnCurvedPath(*(s32 *)(((u8 *)arg2) + 8), *(s32 *)((u8 *)arg2), s1, s1->ctx);
+            advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, s1, s1->ctx);
         }
         return 1;
     case 6:
@@ -1879,16 +1880,17 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
 
 s32 npcTieVariantTickEffects(void *, s32);
 
-void npcRadarDishInit(void *arg0) {
+void npcRadarDishInit(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);
 
     npc[0x87] = 0;
     npc[0xBA] = 0;
     *(s16 *)(npc + 0x88) = 0;
-    setNpcHealth(*(s32 *)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
+    setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
     initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[D_main_bss_80137CE4], ((f32 *)(def + 0xC4))[D_main_bss_80137CE4], ((f32 *)(def + 0xC8))[D_main_bss_80137CE4], ((f32 *)(def + 0xCC))[D_main_bss_80137CE4]);
-    setObjectDetailLevel(*(s32 *)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xB4));
+    setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xB4));
     initObjectAnimSubstruct((u8 *)*(s32 *)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), npcTieVariantTickEffects, 0, 10.0f, 15.0f, 0);
 }
 

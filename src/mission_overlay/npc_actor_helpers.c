@@ -1586,14 +1586,14 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 
 }
 
 
-u8 stepAndTickProgressChannel(void *arg0, u8 *arg1, f32 arg2, s32 arg3, s32 arg4) {
+u8 stepAndTickProgressChannel(void *arg0, u8 *arg1, f32 arg2, s32 arg3, f32 *arg4) {
     f32 m[4][3];
 
     zmemcpy((u8 *)m, arg1, 0x30);
     m[0][0] += m[1][0] * arg2;
     m[0][1] += m[1][1] * arg2;
     m[0][2] += m[1][2] * arg2;
-    return tickProgressChannel(arg0, m[0], arg3, (f32 *)arg4);
+    return tickProgressChannel(arg0, m[0], arg3, arg4);
 }
 
 struct UnkEffectIntensity {

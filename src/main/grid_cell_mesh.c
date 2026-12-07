@@ -981,7 +981,8 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
     }
 }
 
-s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, DebrisMsg *arg) {
+s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, void *argp) {
+    DebrisMsg *arg = argp;
     s32 msg = arg1 & 0xFFFF;
     DebrisData *data;
     s32 idx;

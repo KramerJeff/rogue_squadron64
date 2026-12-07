@@ -201,7 +201,7 @@ u16 loadAndRelocateAsset(char *arg0, char *arg1, u32 arg2) {
 
     temp_v0 = load_asset(arg0);
     why = &temp_v0->ent;
-    base_addr = why->pixel_offsets;
+    base_addr = (u32)why->pixel_offsets;
     for(var_a0 = 0; var_a0 < 8; var_a0++) {
         if (why->pixel_offsets[var_a0] != NULL) {
             why->pixel_offsets[var_a0] += base_addr;

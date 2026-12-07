@@ -36,7 +36,7 @@ typedef struct {
     ProbeVec3 vel;      /* 0x24 */
     u8 *mesh;           /* 0x30 */
     u8 *rec;            /* 0x34, level dat item */
-    s32 obj;            /* 0x38 */
+    void *obj;          /* 0x38 */
     void *ctx;          /* 0x3C */
     f32 scale;          /* 0x40 */
     f32 radius;         /* 0x44 */
@@ -75,7 +75,8 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 s32 spawnProbeDroidGroundImpactEffect(void *arg0);
 
-void initNpcActorVariant(void *arg0) {
+void initNpcActorVariant(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     Probe *probe = *(Probe **)((u8 *)arg0 + 4);
     u8 *rec;
 
@@ -499,7 +500,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         }
         probe->pos = sp28.v;
         if (probe->ctx != NULL) {
-            advanceNpcOnCurvedPath(*(s32 *)(m4 + 8), *(s32 *)m4, probe, probe->ctx);
+            advanceNpcOnCurvedPath(((struct NpcRenderMsg *)m4)->path, ((struct NpcRenderMsg *)m4)->ctx, probe, probe->ctx);
         }
         if (probe->audioOn == 1) {
             updateActive3DAudioSource(probe->audio, probe, &probe->vel, 0x6E);

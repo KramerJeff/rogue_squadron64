@@ -732,7 +732,8 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
                 if (p->inner.vehicleId == CRAFT_VWING && (gGameSettings.cheatCodeFlags[0] & 2)) {
                     strcpy(path, "pl_crafts/rmobil");
                 }
-                load_hmt_and_hob(path, p->inner.vehicleId == CRAFT_KOELSCH ? gGameSettings.nabooStarfighterCheatHash : 0,
+                /* The Naboo starfighter passes its cheat hash word in the animColors slot (as the original does). */
+                load_hmt_and_hob(path, p->inner.vehicleId == CRAFT_KOELSCH ? (f32 *)gGameSettings.nabooStarfighterCheatHash : NULL,
                                  p->inner.vehicleId == CRAFT_KOELSCH ? -0x7FFF : 1, 0x10000);
             }
             pos[0] = i;

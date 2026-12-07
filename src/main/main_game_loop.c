@@ -23,6 +23,7 @@
 #include "menu_overlay/menu_init_and_unlocks.h"
 #include "mission_overlay/player_hud_tracking.h"
 #include "mission_overlay/mission_flow.h"
+#include "main/boot_threads.h"
 
 // Interim BSS externs
 extern u8 D_main_bss_80137CE0;

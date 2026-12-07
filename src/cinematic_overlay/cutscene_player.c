@@ -55,6 +55,11 @@ struct account_data;
 #include "main/model_animation.h"
 #include "main/boot_threads.h"
 #include "main/snd_file_parsing.h"
+#include "main/matrix_frame_math.h"
+#include "main/textured_effect_npcs.h"
+#include "main/texture_loader.h"
+#include "main/text_files.h"
+#include "main/asset_dma_manifest.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;
@@ -1306,20 +1311,20 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                 }
                 switch (e->unk10) {
                     case 0:
-                        spawnNpcType0xAFromTemplate((s32)CUE_ENTRY(e)->unk070, f);
+                        spawnNpcType0xAFromTemplate(CUE_ENTRY(e)->unk070, f);
                         spawnByteAnimDebrisDefault(CUE_ENTRY(e)->unk070);
                         break;
                     case 1:
-                        spawnRandomParticleWithParent((s32)CUE_ENTRY(e)->unk070, 0xFFFF, f, 0);
+                        spawnRandomParticleWithParent(CUE_ENTRY(e)->unk070, 0xFFFF, f, 0);
                         break;
                     case 2:
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, &col,
                                          0.5f, f, 1.5f, 0.7f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, &col,
                                          0.5f, f, 1.5f, 1.4f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, (s32)&col,
+                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->unk070, (struct UnkVec3 *)&up, &col,
                                          0.5f, f, 1.5f, 2.1f);
                         break;
                     case 3:
@@ -1331,7 +1336,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                             // main/random_numbers.h); the u16 form makes the loop one insn shorter and loop.c then hoists 75
                             a = ((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f + 14.0f;
                             b = ((f32)((s16)rand() & 0x7F) - 64.0f) * 0.00390625f + 0.7f;
-                            spawnDebris1Npc((s32)CUE_ENTRY(e)->unk070, (s32)dir, a, b, 0.8f);
+                            spawnDebris1Npc(CUE_ENTRY(e)->unk070, dir, a, b, 0.8f);
                         }
                         break;
                     case 4:
@@ -2208,10 +2213,10 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->unk08;
                 p.pos.y -= 3.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 12.0f, 0.75f,
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 12.0f, 0.75f,
                                  0.25f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
             }
@@ -2221,9 +2226,9 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
                 p.pos = *(struct CinematicVec3 *)ctx->unk08;
                 p.name = "cb_trns8";
                 p.pos.y -= 6.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
                 for (i = 0; i < 12; i++) {
                     composeRandomRotationMatrix(v30, v40, 1.5f, 120, 0, 0);
                     v30[0] = p.pos.x + v30[0];
@@ -2233,7 +2238,7 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
                     a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f) * 3.0f + 6.0f;
                     c = (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.6f) * 1.5f;
-                    spawnDebris1Npc((s32)v30, (s32)v40, a, b, c);
+                    spawnDebris1Npc(v30, v40, a, b, c);
                 }
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
             }
@@ -2242,10 +2247,10 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->unk08;
                 p.pos.y -= 7.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, (s32)&col, 0.5f, 8.0f, 0.75f,
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 8.0f, 0.75f,
                                  0.35f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
                 v40[0] = 0.0f;
@@ -2297,12 +2302,12 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
 
                     a5 = ((rand() & 0x7F) - 64.0f) * 0.125f + 11.0f;
                     b5 = ((rand() & 0x7F) - 64.0f) * 0.00390625f + 1.25f;
-                    spawnDebris1Npc((s32)&pos, (s32)v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
+                    spawnDebris1Npc(&pos, v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
                 }
             }
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
+            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
             s.unk00 = 2;
             *(struct CinematicVec3 *)s.unk04 = pos;
             s.unk24 = 3.0f;
@@ -2345,17 +2350,17 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
             v40[1] = 0.1f;
             v40[2] = 0.1f;
             normalize_vector(v40);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 22.0f, 1.5f, 1.2f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 21.0f, 1.5f, 2.4f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 20.0f, 1.5f, 3.6f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 19.0f, 1.5f, 4.8f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
+            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
             break;
         case 7:
             pos.x = DEBRIS_SPOS().x - 1.25f;
             pos.y = DEBRIS_SPOS().y;
             pos.z = DEBRIS_SPOS().z + 0.5f;
             pos.y += 2.9f;
-            spawnEffectNpcWithRampedScaleExt((s32)&pos, 0xFFFF, 10.0f, 20.0f, 1.0f, 3.0f, 2.0f, 0.45f, 0.5f, 0.2f);
+            spawnEffectNpcWithRampedScaleExt(&pos, 0xFFFF, 10.0f, 20.0f, 1.0f, 3.0f, 2.0f, 0.45f, 0.5f, 0.2f);
             pos.y -= 2.9f;
             col.r = 0x8C;
             col.g = 0x1E;
@@ -2364,8 +2369,8 @@ void spawnCutsceneDebrisField(struct cuts_0058_type *e) {
             v40[0] = 1.0f;
             v40[1] = 0.1f;
             v40[2] = 0.1f;
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 6.0f, 6.5f, 1.5f);
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, (s32)&col, 0.5f, 5.0f, 5.0f, 1.0f);
+            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
+            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
             break;
         case 8:
             s.unk28 = 0;
@@ -2444,7 +2449,7 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
                     spawn[0] = s->unk04[0] + RAND_SPREAD() / (64.0f / s->unk10[0]);
                     spawn[1] = s->unk04[1] + RAND_SPREAD() / (64.0f / s->unk10[1]);
                     spawn[2] = s->unk04[2] + RAND_SPREAD() / (64.0f / s->unk10[2]);
-                    spawnNpcType0xAFromTemplate((s32)spawn, s->unk1C + RAND_SPREAD() / (64.0f / s->unk20));
+                    spawnNpcType0xAFromTemplate(spawn, s->unk1C + RAND_SPREAD() / (64.0f / s->unk20));
                 }
                 break;
             case 2:
@@ -2455,7 +2460,7 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
                         scaleVec3ByRandomRange(dir, spread, 8.0f);
                         a = RAND_SPREAD() / 12.8f + 14.0f;
                         b = (RAND_SPREAD() * 0.00390625f + 1.25f) * scale;
-                        spawnDebris1Npc((s32)s->unk04, (s32)dir, a, b, RAND_SPREAD() / 320.0f + 0.6f);
+                        spawnDebris1Npc(s->unk04, dir, a, b, RAND_SPREAD() / 320.0f + 0.6f);
                     }
                 }
                 break;
@@ -2470,12 +2475,12 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
                     dir[0] = 0.0f;
                     dir[1] = 1.0f;
                     dir[2] = 0.0f;
-                    spawnOrientedNpc(2, (struct UnkVec3 *)pos, (struct UnkVec3 *)dir, (s32)&col, 0.5f, 3.0f, 1.0f, 0.35f);
+                    spawnOrientedNpc(2, (struct UnkVec3 *)pos, (struct UnkVec3 *)dir, &col, 0.5f, 3.0f, 1.0f, 0.35f);
                     for (j = 0; j < 8; j++) {
                         spawn[0] = pos[0] + RAND_SPREAD() / 42.666668f;
                         spawn[1] = pos[1];
                         spawn[2] = pos[2] + RAND_SPREAD() / 25.6f;
-                        spawnNpcType0xAFromTemplate((s32)spawn, RAND_SPREAD() / 28.444445f + 4.0f);
+                        spawnNpcType0xAFromTemplate(spawn, RAND_SPREAD() / 28.444445f + 4.0f);
                     }
                     s->unk10[0] = 0.0f;
                 }
@@ -2620,7 +2625,7 @@ struct CutsceneBurstTemplate {
     f32 unk5C;  /* 0x5C */
     s32 unk60;  /* 0x60 */
     void *unk64; /* 0x64 */
-    s32 unk68;  /* 0x68 */
+    u8 *unk68;  /* 0x68: effect table entry */
     u8 unk6C;   /* 0x6C */
     u8 unk6D;   /* 0x6D */
     s16 unk6E;  /* 0x6E */
@@ -2825,7 +2830,7 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.unk6C = 1;
             t.unk64 = D_main_bss_80130C08 + 0x20;
             t.unk6E = 0;
-            t.unk68 = (s32)D_cinematic_overlay_800B1AE0[(s16)((s16)rand() % 3)];
+            t.unk68 = D_cinematic_overlay_800B1AE0[(s16)((s16)rand() % 3)];
             t.unk6D = 0x20;
             t.unk7C |= 8;
             t.unk72 = 1;

@@ -149,7 +149,7 @@ s32 getDatItemHealth(u8 *arg0) {
 
     if (item != NULL) {
         if (item->unk6 != 0xFFFF) {
-            npc = getNpcContextByIndex(item->unk6)->unk10;
+            npc = (void *)(getNpcContextByIndex(item->unk6)->unk10);
             if (npc != NULL) {
                 return getNpcCurrentHealth(npc);
             }
@@ -172,7 +172,7 @@ f32 getDatItemHealthPercentage(u8 *arg0) {
     void *npc;
 
     if (item != NULL && item->unk6 != 0xFFFF) {
-        npc = getNpcContextByIndex(item->unk6)->unk10;
+        npc = (void *)(getNpcContextByIndex(item->unk6)->unk10);
         if (npc != NULL) {
             return getNpcHealthPercentage(npc);
         }

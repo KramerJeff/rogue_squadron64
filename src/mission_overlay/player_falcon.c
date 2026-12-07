@@ -185,21 +185,21 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", D_mission_overl
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", D_mission_overlay_800A5E04);
 
-extern s32 D_mission_overlay_80109998[];
+extern u8 *D_mission_overlay_80109998[];
 extern f32 D_mission_overlay_801099A0[3];
 
 
 void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     u8 pos[0x30];
     u8 dir[0x30];
-    s32 *table = D_mission_overlay_80109998; /* separate local: sets the address load order */
-    s32 *name = table + (u8)arg1;
+    u8 **table = D_mission_overlay_80109998; /* separate local: sets the address load order */
+    u8 **name = table + (u8)arg1;
     struct inner_player_struct *p = &gPlayers[*arg0].inner;
     s32 clip;
 
-    lookupHmtTextureByName((s32)p->object, *name, 0, pos, dir, 0);
+    lookupHmtTextureByName(p->object, *name, 0, pos, dir, 0);
     dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
-    lookupHmtTextureByName((s32)p->object, *name, 1, pos, dir, 1);
+    lookupHmtTextureByName(p->object, *name, 1, pos, dir, 1);
     dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
     play3DSoundEvent(0, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     clip = 0x28C;
@@ -474,12 +474,12 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        enqueueMeshTypeForCleanup((s32)p->object);
+        enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
-                addNpcToVisibilityBucket(arg2[0], (s32)p->object, p->frame.v.pos, 1.0f);
+                addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(arg2[2], arg2[0], (struct BankingBasis *)&p->frame, p->unk0BC);
+                    advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);

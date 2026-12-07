@@ -85,7 +85,7 @@ s32 submitDmaSlot(u8 *arg0, u8 *arg1, s32 arg2) {
     }
     dmaSlotMutex = 0;
     osWritebackDCache(arg1, var_s1);
-    osPiStartDma(&D_main_801107E0[temp_s2], 0, 0, arg0, arg1, var_s1, &dmaSlotMesgQueue[temp_s2]);
+    osPiStartDma(&D_main_801107E0[temp_s2], 0, 0, (u32)arg0, arg1, var_s1, &dmaSlotMesgQueue[temp_s2]);
     dmaSlotMutex = 1;
     dmaSlotsAvailable -= 1;
     osSendMesg(&gDmaSlotLockQueue, (void *)1, 1);
@@ -117,7 +117,7 @@ void waitDmaSlotComplete(s32 arg0) {
             yieldThreadRet1(D_main_bss_80110D54);
         }
         osWritebackDCache(temp_s1, var_s0);
-        osPiStartDma(&D_main_801107E0[arg0], 0, 0, temp_s2, temp_s1, var_s0, &dmaSlotMesgQueue[arg0]);
+        osPiStartDma(&D_main_801107E0[arg0], 0, 0, (u32)temp_s2, temp_s1, var_s0, &dmaSlotMesgQueue[arg0]);
         dmaSlotMutex = 1;
     } while(dmaSlotTxRemaning[arg0] != 0);
     dmaSlotsAvailable += 1;
@@ -148,7 +148,7 @@ s32 pollDmaSlotStep(s32 arg0) {
                 yieldThreadRet1(D_main_bss_80110D54);
             }
             osWritebackDCache(temp_s1_2, var_s0);
-            osPiStartDma(&D_main_801107E0[arg0], 0, 0, temp_s2, temp_s1_2, var_s0, &dmaSlotMesgQueue[arg0]);
+            osPiStartDma(&D_main_801107E0[arg0], 0, 0, (u32)temp_s2, temp_s1_2, var_s0, &dmaSlotMesgQueue[arg0]);
             dmaSlotMutex = 1;
             return 0;
         } else {

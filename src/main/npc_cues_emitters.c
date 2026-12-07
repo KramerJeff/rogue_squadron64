@@ -498,7 +498,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
             hmsg.hit = &hit;
             slotDispatcherIter(found, 5, &hmsg);
             if (hmsg.unk0 == 0xFFFF) {
-                spawnRandomScaleEffectDefault((s32)&hit);
+                spawnRandomScaleEffectDefault(&hit);
                 goto sound;
             }
         }

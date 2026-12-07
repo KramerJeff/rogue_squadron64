@@ -357,7 +357,7 @@ void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 arg1, s32 arg2, s32 damage
     i = (damageType == 0xC) * 2;
     switch (i) {
     case 0:
-        spawnNpcType0xAFromTemplate((s32)ctx->frame.m[0], ctx->radius * 4.0f);
+        spawnNpcType0xAFromTemplate(ctx->frame.m[0], ctx->radius * 4.0f);
         ctx->state = 4;
         zmemcpy((u8 *)transform, (u8 *)&ctx->frame, 0x30);
         if (ctx->type == 0) {
@@ -370,7 +370,7 @@ void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 arg1, s32 arg2, s32 damage
             transform[11] = ctx->radius * 0.6f;
         }
         scale = ctx->radius;
-        gameStateByteGatedNpcHelper(2, (s32)transform, 0, scale * 0.8f, scale * 1.2f, 0.5f);
+        gameStateByteGatedNpcHelper(2, transform, 0, scale * 0.8f, scale * 1.2f, 0.5f);
         spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
         count = (s16)((s16)rand() % 5) + 5;
         for (i = 0; i < count; i++) {
@@ -381,7 +381,7 @@ void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 arg1, s32 arg2, s32 damage
             scaleVec3ByRandomRange(velocity, 3.0f, 4.0f);
             speed = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f * 5.0f) + 40.0f;
             size = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f;
-            spawnDebris1Npc((s32)position, (s32)velocity, speed, size,
+            spawnDebris1Npc(position, velocity, speed, size,
                             fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
         }
         break;
@@ -739,7 +739,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     scaleVec3ByRandomRange(u.v, 3.0f, 4.0f);
                     speed = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f * 5.0f) + 40.0f;
                     size = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f;
-                    spawnDebris1Npc((s32)v, (s32)u.v, speed, size,
+                    spawnDebris1Npc(v, u.v, speed, size,
                                     fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                 }
                 spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 2.0f, 1.5f, 1.2f, 0.8f);
@@ -755,8 +755,8 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     transform[11] = ctx->radius * 0.6f;
                 }
                 scale = ctx->radius;
-                gameStateByteGatedNpcHelper(2, (s32)transform, 0, scale * 0.8f, scale * 1.2f, 0.5f);
-                spawnNpcType0xAFromTemplate((s32)ctx->frame.m[0], ctx->radius * 4.0f);
+                gameStateByteGatedNpcHelper(2, transform, 0, scale * 0.8f, scale * 1.2f, 0.5f);
+                spawnNpcType0xAFromTemplate(ctx->frame.m[0], ctx->radius * 4.0f);
                 if (ctx->type != 3) {
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x22, 0x7D, 0x50);
                 } else {
@@ -776,7 +776,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         destroyObjectOwnedNpcSlot(ctx->object);
         if (ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, *(f32 *)arg2);
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, *(f32 *)arg2);
         }
         return 1;
     case 4:
@@ -838,7 +838,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     vec3ExtrapolateFirstOrder(hit->unk08, 0, v, s);
                     if (hit->unk04 != 0xC) {
                         distanceAndDopplerNpcHelper(v, 0.05f, s);
-                        spawnNpcType0xAFromTemplate((s32)v, s);
+                        spawnNpcType0xAFromTemplate(v, s);
                     } else {
                         spawnRandomScaleColoredEffectAltVariant((s32)v, 0.4f);
                     }
@@ -947,7 +947,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

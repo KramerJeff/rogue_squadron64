@@ -30,6 +30,7 @@
 #include "main/effect_objects.h"
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/craft_animation_slots.h"
+#include "main/string_utils.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
 #include "main/bss_80130BD0.h"

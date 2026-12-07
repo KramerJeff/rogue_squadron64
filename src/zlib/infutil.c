@@ -3,6 +3,7 @@
 #include "zlib/zlib.h"
 #include "zlib/infutil.h"
 #include "zlib/forward_declares.h"
+#include "main/192E0.h"
 
 /* And'ing with mask[n] masks the lower n bits */
 u32 inflate_mask[17] = {

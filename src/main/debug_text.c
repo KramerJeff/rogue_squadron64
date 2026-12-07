@@ -151,12 +151,12 @@ void loadDebugAssets(OSId arg0) {
     if (temp_v0 != -1) {
         temp_v0_2 = get_asset_size_extra(temp_v0, dbgfont);
         temp_s0_2 = rs_malloc(temp_v0_2, 8U);
-        temp_v0_3 = findAssetAcrossSegments(arg0, NULL, temp_v0, dbgfont, 0U);
+        temp_v0_3 = (void *)findAssetAcrossSegments(arg0, NULL, temp_v0, dbgfont, 0U);
         setupAssetDma(arg0, NULL, temp_v0_3, 0U, temp_v0_2, temp_s0_2);
         teardownAssetDma(arg0, temp_v0_3);
         // This is hacky on my part, but it works and can't really be done any other way
-        sp40.pixel_offsets[0] = (u32)temp_s0_2 + 0x3C;
-        sp40.plte_offset      = (u32)temp_s0_2 + 0xC;
+        sp40.pixel_offsets[0] = (void *)((u32)temp_s0_2 + 0x3C);
+        sp40.plte_offset = (void *)((u32)temp_s0_2 + 0xC);
         sp40.texture_name_offset = dbgfonttext;
         sp40.width = temp_s0_2->image_pixel_width;
         sp40.height = temp_s0_2->image_pixel_height;

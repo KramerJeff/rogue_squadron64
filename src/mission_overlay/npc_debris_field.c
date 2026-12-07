@@ -318,10 +318,10 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     scaleVec3ByRandomRange(vel, 2.0f, 4.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 32.0f * 5.0f) + 20.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f) + 2.0f;
-                    spawnDebris1Npc((s32)vec, (s32)vel, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                    spawnDebris1Npc(vec, vel, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                 }
                 spawnOrientedEffectIfBudgetOk((void *)ctx, NULL, 0, 2.5f, 1.0f);
-                spawnNpcType0xAFromTemplate((s32)ctx, ctx->unk3C * 3.0f);
+                spawnNpcType0xAFromTemplate(ctx, ctx->unk3C * 3.0f);
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x23, 0x7D, 0x50);
             }
             destroyNpcSlotByIndex(self->unk16);
@@ -337,7 +337,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             return 1;
         }
         if (ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, *(f32 *)arg2);
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, *(f32 *)arg2);
         }
         destroyObjectOwnedNpcSlot(ctx->object);
         return 1;
@@ -464,7 +464,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;
