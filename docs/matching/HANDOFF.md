@@ -191,6 +191,27 @@ global types against the table's "Reference" column before phase B ends: a worke
 for a struct pointer, `u8[]` for a 2-D array) makes every user cast. After the gate, regenerate the list: files no
 worker owned (users the old list did not name) show up there.
 
+What closed the last kept copies (2026-12-07):
+
+- **Callers that need a wider parameter than the definition**: widen the definition's parameter and narrow it
+  into a local of the old type (`getGlyphTextureIdA(u16, s32 charCode)` with `u8 c = charCode`), or just widen it
+  when the callee only passes it on (`pushSndGroup(s32 gid)`). Check every caller: one that relies on the narrow
+  type's conversion breaks (a `u16` or `s32` `load_hmt_and_hob` broke `mission_flow.c` and `cutscene_player.c`,
+  which pass `-0x7FFF` as an `s16`). When callers really disagree, keep one prototype and cast the function pointer
+  at the odd call, with a comment.
+- **A global that is an alias of a struct member**: read the member (`gGameSettings.cheatCodeFlags[0]` for
+  `gGameSettingsCheatCodeFlags`). gcc treats a member like an array element (in-struct memory), so it gets the
+  schedule the array copy had and the scalar alias did not.
+- **Only relocation names differ**: code reached through the real base (`gHangarView.mtx` for `gHangarViewMatrix`,
+  `table[i - 1]` for a symbol at `table - 0xC`) leaves `check_func.py` at a small DIFF whose lines differ only in
+  the relocation (`sym` against `base+0x18`). Bytes are equal after linking. Leave the symbol files alone (code still
+  in assembly may use the old name), run the full build and hash, then snapshot: the file is `OBJECT MATCH` against
+  the new reference.
+- **An object passed whole as its frame or position** (B11): give it a frame member at offset 0 (`union PlayerFrame`,
+  or a file-local union with `{ f32 v[3]; }` rows where a row is copied as a struct) and pass `frame.v.pos` /
+  `frame.m`; cast only a member, to the callee's view type of the same bytes. Five workers (Opus for the large
+  handlers and the hangar, Sonnet for the rest) fixed 11 files in about five minutes each without a fallback.
+
 ## A naming wave
 
 How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); the worker side is
@@ -315,9 +336,8 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | Declaration | Where worked around | What differs |
 |---|---|---|
 | `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (`include/main/npc_slots.h`, return `u16`) | `cinematic_overlay/cutscene_player.c` | `spawnCutsceneDebrisField`'s target masks the index at every use, not after the call: it saw an `s32` return |
-| `getGlyphTextureIdA(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
 | `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
-| `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
+| `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (one call through a cast function pointer) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1), while `mission_flow.c` and `cutscene_player.c` need the `s16`; ISSUES C20 |
 | `updateActorTargetSelection(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
 | `printLevelSelectUpgradeText(u8)`, `initLevelArrowsAndMedals(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |

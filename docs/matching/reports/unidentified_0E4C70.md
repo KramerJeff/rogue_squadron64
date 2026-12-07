@@ -16,3 +16,9 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## B11 fix, 2026-12-07
+
+`StaticStructureNpc` has `union PlayerFrame frame;` at 0x04 (replaces posX/posY/posZ, axes[0x18], velX/Y/Z; the
+`datRecord` member stays at 0x34). Callees get `frame.m`, `frame.f`, `frame.v.pos` or a cast of `frame.v.pos` /
+`frame.v.vel` instead of `(u8 *)npc + 4`. OBJECT MATCH.

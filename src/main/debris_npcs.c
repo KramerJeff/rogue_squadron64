@@ -290,7 +290,7 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
         case 4:
             if (s->mesh != NULL) {
                 buildMat34FromFrame(s->mesh->mtx, (f32 (*)[3])s, s->meshScale);
-                submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
+                submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, s->pos.v, 1.0f);
             }
             break;
     }

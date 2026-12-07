@@ -21,12 +21,7 @@
 #include "main/texture_loader.h"
 #include "main/asset_subchunk_loading.h"
 #include "main/text_files.h"
-#define getGlyphTextureIdA findCharEntryAltValueByKey_hdr
 #include "main/font_and_player_anim.h"
-#undef getGlyphTextureIdA
-/* AUDIT (C20): the header prototype (u16, u8) adds masking the original call does not have, so the calls
-   use this int form, which is what an unprototyped call passes. */
-s32 getGlyphTextureIdA(s32, s32);
 #include "main/controller_si_polling.h"
 #include "main/controller_input.h"
 #include "main/video_scheduler.h"

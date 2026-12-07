@@ -12,21 +12,17 @@ How to read it: the reference is the definition, or for a symbol still in assemb
 
 None.
 
-## Medium class functions (1 symbols)
+## Medium class functions (0 symbols)
 
-| Symbol | Reference | Differing declarations: difference |
-|---|---|---|
-| `load_hmt_and_hob` | main/mesh_objects.c:107 | menu_overlay/hangar_scene.c:262: p1 void* against float*; p2 decl unsigned long def short |
+None.
 
 ## Low class functions (0 symbols)
 
 None.
 
-## Globals with conflicting types, high class (1)
+## Globals with conflicting types, high class (0)
 
-| Symbol | Reference | Differing declarations: difference |
-|---|---|---|
-| `gGameSettingsCheatCodeFlags` | include/main/bss_80130B10.h:12 *(no C definition)* | mission_overlay/attached_sound_emitter.c:46: long[] / long |
+None.
 
 ## Globals with conflicting types, low class (0)
 

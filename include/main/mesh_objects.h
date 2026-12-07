@@ -19,7 +19,7 @@ void initMeshObjectTables(void);
 struct UnkRenderCtx;
 s32  selectMeshLodAndSubmitForRender(struct UnkRenderCtx *, struct MeshInstance *, Mat4x3, f32, f32);
 s32  submitMeshInstanceIfVisible(struct UnkRenderCtx *, struct MeshInstance *, Vec3f pos, f32);
-void load_hmt_and_hob(char*, Vec3f, s16, u32);
+void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags);
 u8   isHobObjectLoaded(char*);
 void applyRgbaTintToMeshVertices(struct MeshInstance*, struct rgba*);
 void releaseMeshInstance(struct MeshInstance*);

@@ -167,3 +167,7 @@ complete.
   helper) in place of `fabsf(angle)` keeps the 0.1f literal load after the abs.s, as in the target.
 - `updateActorTargetSelection`: comment on cases 7-10 (they set flags and fall through into 0-3; not duplicates).
 - Final: `49 matched in C, 0 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## B11 fix, 2026-12-07
+
+computeTurnAxisTowardTarget, computeTurnVectorTowardTarget, computeTurnVectorAndDistanceToTarget: local axis is now union { Vec3f v; struct Struct3f s; } passed as axis.v; copy out via axis.s. Object still matches.

@@ -22,7 +22,7 @@ void setTextLineStartCallback(s16 (*)(s16));
 void setFontTextColor(u16, u16, struct rgba*);
 void clearFontTabStops(u16);
 u16  getGlyphTextureIdS(u16, u8);
-u16  getGlyphTextureIdA(u16, u8);
+u16  getGlyphTextureIdA(u16 fontId, s32 charCode);
 s16  getGlyphWidth(u16, u8);
 s16  getFontTextureHeight(u16);
 s16  getFontTextHeight(u16, u16);

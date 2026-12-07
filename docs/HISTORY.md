@@ -1455,3 +1455,16 @@ fields. The commit message of each wave lists its global renames.
   type change (packed medals, `hud_struct.unknown_words208`...), listed for later. Finds: several globals are
   aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions - 0xC`), `GameSettings.languageSelect`
   sits at the wrong offset (the code uses 0xA8), and the NPC context member called `path` is the craft shadow.
+
+## Last declaration copies, C15, C20 and B11 (2026-12-07)
+
+Branch `claude/issues-2-4`. The generated `declaration_mismatches.md` is empty: `attached_sound_emitter.c` reads
+`gGameSettings.cheatCodeFlags[0]` (a member keeps the array copy's schedule), and `load_hmt_and_hob` has one
+prototype, with the hangar's one `0x8000` call through a cast function pointer because the original files disagree
+on the parameter's width. C15: `pushSndGroup` takes `s32`, so the song preload calls it plainly. C20:
+`getGlyphTextureIdA` takes the character as `s32` and narrows it. B11: five workers gave the objects that lead with
+a frame a frame member (wingman and TIE contexts, phased craft, static structures, the World Devastator family),
+made `Struct3f` vectors unions with `f32 v[3]`, and laid `gHangarView` out as one 0x5C struct with the camera tables
+indexed from their real base. GCC bounds diagnostics 26 to 11 (the rest are `Mat4x3` false positives and one
+unrelated `char *[1]` read); clang `-Wincompatible-pointer-types` 1,164 to 1,044. Hash, `check_all.sh` (157 files,
+0 failing) and the decls audit pass. Lessons: `matching/HANDOFF.md`, "A declaration wave".

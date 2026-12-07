@@ -38,13 +38,11 @@ In rough order of value.
    - Section 5: five questions that need an emulator measurement (whether the 192-context NPC pool ever fills,
      World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object
      pool). Each row says what to measure.
-   - Section 6: the declaration mismatches. All three classes are done (2026-12-06) except two kept copies
-     (`load_hmt_and_hob` in `hangar_scene.c`, `gGameSettingsCheatCodeFlags[]` in `attached_sound_emitter.c`), listed in
-     [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md). The method is "A declaration
-     wave" in [`matching/HANDOFF.md`](matching/HANDOFF.md). Call sites that still pass a differently typed pointer
-     without a cast warn under `-W`; that belongs with section 7.
-   - C15 and C20 (prototypes that differ from the callee), the B11 leftovers, and section 7 (portability to current
-     compilers).
+   - Section 6 (declaration mismatches), C15, C20 and the B11 leftovers are done (2026-12-07): the generated
+     [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md) is empty. One call keeps a cast
+     function pointer because the original files disagreed (`load_hmt_and_hob`'s `0x8000` in `hangar_scene.c`, C20).
+     Call sites that still pass a differently typed pointer without a cast warn under `-W`; that belongs with section 7.
+   - Section 7 (portability to current compilers): the clang warnings.
    - The 21 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
      identical-arms branches.
 2. **The three drafts.** Each has been through a dedicated pass and the permuter; only a new idea is worth a

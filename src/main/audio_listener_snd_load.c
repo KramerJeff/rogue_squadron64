@@ -292,7 +292,7 @@ void silenceAndFreeSndData(void) {
     }
 }
 
-s32 pushSndGroup(u16 gid) {
+s32 pushSndGroup(s32 gid) {
     sndPushGroup(gSndProjData, gid, gSndSampleAsset, gSndSdirData, gSndPoolData);
     return 1;
 }

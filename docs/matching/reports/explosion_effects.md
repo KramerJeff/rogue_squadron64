@@ -411,3 +411,7 @@ Nothing needed outside the file.
 ## Vec3f cleanup, 2026-12-06
 
 In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2548/2549 `buildMat34FromFrameScaled3` / `submitMeshInstanceIfVisible` warnings on `ctx->beamMtx` (48 bytes in a region of size 12; the 2549 one is the orchestrator's, and the cause looks shared). OBJECT MATCH.
+
+## B11 fix, 2026-12-07
+
+spawnDebrisBurstFromTemplate: up is union { struct Struct3f s; Vec3f v; } (a plain Vec3f initialiser changed the rodata, DIFF 40); spawnOrientedNpc gets (struct UnkVec3 *)up.v and (struct UnkVec3 *)owner->debrisPos[which]. Object still matches.

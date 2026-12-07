@@ -101,15 +101,21 @@ struct UnkModelViewerSndCfg {
     u16 unk24;
 };
 
+/* A position as the f32[3] the sound calls take, or as x, y, z. */
+typedef union {
+    f32 v[3];
+    struct Struct3f s;
+} MvVec3;
+
 struct UnkModelViewerCraft {
     struct MeshInstance *mesh;
     f32 routeT;
     u8 emitter[0x44]; /* MusyX 3D emitter */
     u8 maxVolume;
     u8 pad4D[3];
-    struct Struct3f pos;
+    MvVec3 pos;
     f32 rot[3];
-    struct Struct3f prevPos;
+    MvVec3 prevPos;
     u32 route[3];
     struct Struct3f routeStart;
     void *modelInstance;
@@ -335,10 +341,10 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
                 rotateMat34Z(mtx, gPostIntroCrawlCraft[i].rot[2]);
                 rotateMat34X(mtx, gPostIntroCrawlCraft[i].rot[0]);
                 rotateMat34Y(mtx, gPostIntroCrawlCraft[i].rot[1]);
-                gPostIntroCrawlCraft[i].pos.x += 0.625f;
-                gPostIntroCrawlCraft[i].pos.y += 1.375f;
-                translateMat34(mtx, gPostIntroCrawlCraft[i].pos.x, gPostIntroCrawlCraft[i].pos.y,
-                              gPostIntroCrawlCraft[i].pos.z);
+                gPostIntroCrawlCraft[i].pos.s.x += 0.625f;
+                gPostIntroCrawlCraft[i].pos.s.y += 1.375f;
+                translateMat34(mtx, gPostIntroCrawlCraft[i].pos.s.x, gPostIntroCrawlCraft[i].pos.s.y,
+                              gPostIntroCrawlCraft[i].pos.s.z);
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)&gIntroCrawlCameraSetup, gPostIntroCrawlCraft[i].mesh,
                                          (f32 *)&gPostIntroCrawlCraft[i].pos,
                                          gPostIntroCrawlCraft[i].mesh->object_entry->afloat_list[2] * 0.0125f);
@@ -753,11 +759,11 @@ extern f32 gIntroCrawlCraftVolumeRamp;
 extern struct Struct3f gIntroCrawlListenerPrevPos;
 
 void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
-    struct Struct3f pos;
+    MvVec3 pos;
     f32 up[3];
     f32 fw[3];
-    struct Struct3f vel;
-    struct Struct3f d;
+    MvVec3 vel;
+    MvVec3 d;
     f32 *m;
     u16 i;
 
@@ -766,33 +772,33 @@ void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
         gIntroCrawlCraftVolumeRamp = 1.0f;
     }
     m = setIntroCrawlListenerMtxInline(spin);
-    pos.x = m[9];
-    pos.y = m[10];
-    pos.z = m[11];
+    pos.s.x = m[9];
+    pos.s.y = m[10];
+    pos.s.z = m[11];
     if (0.0f < dt) {
-        vel.x = (pos.x - gIntroCrawlListenerPrevPos.x) / dt;
-        vel.y = (pos.y - gIntroCrawlListenerPrevPos.y) / dt;
-        vel.z = (pos.z - gIntroCrawlListenerPrevPos.z) / dt;
+        vel.s.x = (pos.s.x - gIntroCrawlListenerPrevPos.x) / dt;
+        vel.s.y = (pos.s.y - gIntroCrawlListenerPrevPos.y) / dt;
+        vel.s.z = (pos.s.z - gIntroCrawlListenerPrevPos.z) / dt;
     } else {
-        vel.x = vel.y = vel.z = 0.0f;
+        vel.s.x = vel.s.y = vel.s.z = 0.0f;
     }
-    gIntroCrawlListenerPrevPos = pos;
+    gIntroCrawlListenerPrevPos = pos.s;
     up[0] = m[2];
     up[1] = m[5];
     up[2] = m[8];
     fw[0] = -m[1];
     fw[1] = -m[4];
     fw[2] = -m[7];
-    sndUpdateListener(gIntroCrawlListener, &pos, &vel, up, fw, 0x7F);
+    sndUpdateListener(gIntroCrawlListener, pos.v, vel.v, up, fw, 0x7F);
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
-        struct Struct3f *a = &gPostIntroCrawlCraft[i].pos;
-        struct Struct3f *b = &gPostIntroCrawlCraft[i].prevPos;
+        MvVec3 *a = &gPostIntroCrawlCraft[i].pos;
+        MvVec3 *b = &gPostIntroCrawlCraft[i].prevPos;
 
-        d.x = a->x - b->x;
-        d.y = a->y - b->y;
-        d.z = a->z - b->z;
+        d.s.x = a->s.x - b->s.x;
+        d.s.y = a->s.y - b->s.y;
+        d.s.z = a->s.z - b->s.z;
         gPostIntroCrawlCraft[i].prevPos = gPostIntroCrawlCraft[i].pos;
-        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, a, &d,
+        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, (struct Unk3DVec *)a->v, (struct Unk3DVec *)d.v,
                                   (u8)(u32)(gPostIntroCrawlCraft[i].maxVolume * gIntroCrawlCraftVolumeRamp));
     }
 }
@@ -851,9 +857,9 @@ void loadIntroCrawlModels(u8 crawlId) {
         setupActorAnchorTransformType1(gPostIntroCrawlCraft[i].route, &gPostIntroCrawlCraft[i].routeStart,
                                        &gPostIntroCrawlCraft[i].pos,
                                        (struct UnkAnchorTransform *)gPostIntroCrawlCraft[i].rot, 0.0f);
-        gPostIntroCrawlCraft[i].prevPos.x = 0.0f;
-        gPostIntroCrawlCraft[i].prevPos.y = 0.0f;
-        gPostIntroCrawlCraft[i].prevPos.z = 0.0f;
+        gPostIntroCrawlCraft[i].prevPos.s.x = 0.0f;
+        gPostIntroCrawlCraft[i].prevPos.s.y = 0.0f;
+        gPostIntroCrawlCraft[i].prevPos.s.z = 0.0f;
     }
 }
 

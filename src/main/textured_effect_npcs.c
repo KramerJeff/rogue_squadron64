@@ -40,6 +40,11 @@ typedef struct {
     f32 x, y, z;
 } Vec3s_7CEA0;
 
+/* one row of a frame, as a struct so that a row can be copied whole */
+typedef struct {
+    f32 v[3];
+} AvRow_7CEA0;
+
 Vec3f gTurretTypeForwardAxis = {0.0f, 0.0f, 1.0f};
 
 struct TurretTypeParams {
@@ -78,8 +83,7 @@ u32 data_pad_7CEA0[] = {
 };
 
 struct NpcTexEffectCtx {
-    u8 pad00[0x24];
-    f32 vel[3];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
     void *mesh;
     void *tmpl;
     void *actor;
@@ -203,22 +207,22 @@ INCLUDE_RODATA("asm/nonmatchings/main/textured_effect_npcs", gTurretMuzzleAttach
 
 s32 fireWdTurretTwinShot(struct NpcTexEffectOwner *self) {
     struct NpcTexEffectCtx *ctx = self->ctx;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
-    u8 buf2[0x30];
+    Mat4x3 buf0;
+    Mat4x3 buf1;
+    Mat4x3 buf2;
     f32 t0;
     f32 t1;
     u8 r;
 
-    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 0, buf0, buf2, 0);
-    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 1, buf1, buf2, 1);
-    r = checkGunLineOfFireAhead(ctx->actor, buf0, 0.5f, 0, &t0);
-    if (r == 1 && checkGunLineOfFireAhead(ctx->actor, buf1, 0.5f, 0, &t1) == r) {
-        triggerCueWithSlotEffect(ctx->actor, 2, buf0, gTurretTypeParams[ctx->type].shotScale, 0,
+    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 0, buf0[0], buf2, 0);
+    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 1, buf1[0], buf2, 1);
+    r = checkGunLineOfFireAhead(ctx->actor, (u8 *)buf0, 0.5f, 0, &t0);
+    if (r == 1 && checkGunLineOfFireAhead(ctx->actor, (u8 *)buf1, 0.5f, 0, &t1) == r) {
+        triggerCueWithSlotEffect(ctx->actor, 2, buf0[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t0);
-        triggerCueWithSlotEffect(ctx->actor, 2, buf1, gTurretTypeParams[ctx->type].shotScale, 0,
+        triggerCueWithSlotEffect(ctx->actor, 2, buf1[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t1);
-        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx->frame[0], (struct SndFVector *)ctx->frame[3], 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -226,22 +230,22 @@ s32 fireWdTurretTwinShot(struct NpcTexEffectOwner *self) {
 
 s32 fireWdTurretTwinShotType2(struct NpcTexEffectOwner *self) {
     struct NpcTexEffectCtx *ctx = self->ctx;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
-    u8 buf2[0x30];
+    Mat4x3 buf0;
+    Mat4x3 buf1;
+    Mat4x3 buf2;
     f32 t0;
     f32 t1;
     u8 r;
 
-    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 0, buf0, buf2, 0);
-    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 1, buf1, buf2, 1);
-    r = checkGunLineOfFireAhead(ctx->actor, buf0, 0.5f, 0, &t0);
-    if (r == 1 && checkGunLineOfFireAhead(ctx->actor, buf1, 0.5f, 0, &t1) == r) {
-        triggerCueWithSlotEffect(ctx->actor, 2, buf0, gTurretTypeParams[ctx->type].shotScale, 0,
+    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 0, buf0[0], buf2, 0);
+    computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, 1, buf1[0], buf2, 1);
+    r = checkGunLineOfFireAhead(ctx->actor, (u8 *)buf0, 0.5f, 0, &t0);
+    if (r == 1 && checkGunLineOfFireAhead(ctx->actor, (u8 *)buf1, 0.5f, 0, &t1) == r) {
+        triggerCueWithSlotEffect(ctx->actor, 2, buf0[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t0);
-        triggerCueWithSlotEffect(ctx->actor, 2, buf1, gTurretTypeParams[ctx->type].shotScale, 0,
+        triggerCueWithSlotEffect(ctx->actor, 2, buf1[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t1);
-        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx->frame[0], (struct SndFVector *)ctx->frame[3], 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -249,19 +253,19 @@ s32 fireWdTurretTwinShotType2(struct NpcTexEffectOwner *self) {
 
 s32 fireWdTurretTripleMuzzleShot(struct NpcTexEffectOwner *self, s32 muzzle) {
     struct NpcTexEffectCtx *ctx = self->ctx;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 t;
 
     if (muzzle != 2) {
         setActorGunBarrelDelay(ctx->actor, 0.06666667f, 0);
-        computeAttachPointTransform(ctx->mesh, "a_b_c", muzzle, buf, 0, 0);
+        computeAttachPointTransform(ctx->mesh, "a_b_c", muzzle, buf[0], 0, 0);
     } else {
-        computeAttachPointTransform(ctx->mesh, "a_b_c", 2, buf, 0, 0);
+        computeAttachPointTransform(ctx->mesh, "a_b_c", 2, buf[0], 0, 0);
     }
-    if (checkGunLineOfFireAhead(ctx->actor, buf, 0.5f, 0, &t) == 1) {
-        triggerCueWithSlotEffect(ctx->actor, 2, buf, gTurretTypeParams[ctx->type].shotScale, 0,
+    if (checkGunLineOfFireAhead(ctx->actor, (u8 *)buf, 0.5f, 0, &t) == 1) {
+        triggerCueWithSlotEffect(ctx->actor, 2, buf[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t);
-        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx->frame[0], (struct SndFVector *)ctx->frame[3], 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -269,19 +273,19 @@ s32 fireWdTurretTripleMuzzleShot(struct NpcTexEffectOwner *self, s32 muzzle) {
 
 s32 fireWdTurretAlternatingShot(struct NpcTexEffectOwner *self, s32 muzzle) {
     struct NpcTexEffectCtx *ctx = self->ctx;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 t;
 
     switch (muzzle) {
         case 0:
             setActorGunBarrelDelay(ctx->actor, 0.033333335f, 0);
         case 1:
-            computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, muzzle, buf, 0, 0);
+            computeAttachPointTransform(ctx->mesh, gTurretMuzzleAttachPoint, muzzle, buf[0], 0, 0);
     }
-    if (checkGunLineOfFireAhead(ctx->actor, buf, 0.5f, 0, &t) == 1) {
-        triggerCueWithSlotEffect(ctx->actor, 2, buf, gTurretTypeParams[ctx->type].shotScale, 0,
+    if (checkGunLineOfFireAhead(ctx->actor, (u8 *)buf, 0.5f, 0, &t) == 1) {
+        triggerCueWithSlotEffect(ctx->actor, 2, buf[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                  gTurretTypeParams[ctx->type].shotSpeed, t);
-        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+        sndAddEmitter(0, (struct SndFVector *)ctx->frame[0], (struct SndFVector *)ctx->frame[3], 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
         ctx->recoilPhase = 0;
     }
     return 0;
@@ -299,8 +303,7 @@ struct SlotChainTmpl_7CEA0 {
 };
 
 struct SlotChainCtx_7CEA0 {
-    u8 pad00[0x24];
-    f32 vel[3];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
     void *mesh;
     struct SlotChainTmpl_7CEA0 *tmpl;
     void *actor;
@@ -334,7 +337,7 @@ extern s32 gMissionDifficulty;
 s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
     struct SlotChainCtx_7CEA0 *ctx = self->ctx;
     struct SlotChainTmpl_7CEA0 *tmpl;
-    u8 buf[0x30];
+    Mat4x3 buf;
     struct SlotChainEvent_7CEA0 ev;
     f32 t;
     char done; /* needed to match: char, not s32 */
@@ -350,13 +353,13 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
     if (tmpl->requiredCounter != 0 && gObjectiveCounts[tmpl->requiredCounter - 1] < tmpl->requiredCount) {
         return 0;
     }
-    m = getObjectMeshTransformOrLocal(ctx->actor, buf);
+    m = getObjectMeshTransformOrLocal(ctx->actor, (u8 *)buf);
     if (ctx->tmpl->unkB4 * 0.25f < m[1]) {
         return 0;
     }
-    computeAttachPointTransform(ctx->mesh, ctx->muzzleIndex < 2 ? gTurretMuzzleAttachPoint : "c_d", ctx->muzzleIndex & 1, buf, 0, 0);
+    computeAttachPointTransform(ctx->mesh, ctx->muzzleIndex < 2 ? gTurretMuzzleAttachPoint : "c_d", ctx->muzzleIndex & 1, buf[0], 0, 0);
     ctx->muzzleIndex = (ctx->muzzleIndex + 1) % 4;
-    if (checkGunLineOfFireAhead(ctx->actor, buf, 0.5f, 0, &t) != 1) {
+    if (checkGunLineOfFireAhead(ctx->actor, (u8 *)buf, 0.5f, 0, &t) != 1) {
         return done;
     }
     ev.unk0 = 0;
@@ -368,7 +371,7 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
     ev.unk10 = -1.0f;
     ev.unk14 = 0;
     ev.unk4 = f;
-    slot = triggerCueWithSlotEffect(ctx->actor, 0xB, buf, gTurretTypeParams[ctx->type].shotScale, 0,
+    slot = triggerCueWithSlotEffect(ctx->actor, 0xB, buf[0], gTurretTypeParams[ctx->type].shotScale, 0,
                                     gTurretTypeParams[ctx->type].shotSpeed, t);
     if (ctx->tmpl->unkAC != 0) {
         slotDispatcherIter(slot, 0xA, &ev);
@@ -376,7 +379,7 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
         ev.unk18 = ctx->tmpl->unkB8;
         slotDispatcherIter(slot, 0xA, &ev);
     }
-    sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->vel, 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
+    sndAddEmitter(0, (struct SndFVector *)ctx->frame[0], (struct SndFVector *)ctx->frame[3], 12.0f, 0.3f, 0, 0x16, 0x6E, 0x3C);
     if (--ctx->shotsLeft == 0) {
         done = 1;
     }
@@ -384,7 +387,8 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
 }
 
 struct AimCtx_7CEA0 {
-    u8 pad00[0x38];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
+    u8 pad30[0x38 - 0x30];
     void *actor;
     u8 pad3C[0x84 - 0x3C];
     f32 radius;
@@ -403,12 +407,12 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *turret, f32 dt) {
     f32 dir[3];
     f32 fwd[3];
     f32 rel[3];
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 axis[3];
     f32 q[4];
     f32 cr[3];
-    Vec3s_7CEA0 a;
-    Vec3s_7CEA0 b;
+    AvRow_7CEA0 a;
+    AvRow_7CEA0 b;
     f32 ang;
     f32 lim;
     f32 dot;
@@ -417,9 +421,9 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *turret, f32 dt) {
 
     r = isPendingChildNpcActive(turret->actor);
     if (r == 1 && computeActorAnchorDeltaAfterLOS(turret->actor) == r) {
-        predictTargetLeadPosition((f32 *)turret, (f32 (*)[3])getObjectMeshTransformOrLocal(turret->actor, buf),
+        predictTargetLeadPosition(turret->frame[0], (f32 (*)[3])getObjectMeshTransformOrLocal(turret->actor, (u8 *)buf),
                                                      gTurretTypeParams[turret->type].shotSpeed, rel);
-        buildMat34FromFrame(m, (f32 (*)[3])turret, 1.0f);
+        buildMat34FromFrame(m, turret->frame, 1.0f);
         mat3x3InverseInto(inv, m);
         transformVec3ByMat34(inv, rel, fwd);
         fwd[0] += gTurretTypeParams[turret->type].aimOffset[0] * turret->radius;
@@ -443,11 +447,11 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *turret, f32 dt) {
             axis[0] = dir[0];
             axis[2] = dir[2];
             ang = acosfApprox(vec3Dot(gTurretTypeForwardAxis, axis) / (vec3Length(gTurretTypeForwardAxis) * vec3Length(axis))) * 57.29578f;
-            a = *(Vec3s_7CEA0 *)gTurretTypeForwardAxis;
-            a.y = 0.0f;
-            b = *(Vec3s_7CEA0 *)axis;
-            b.y = 0.0f;
-            vec3Cross(cr, (f32 *)&a, (f32 *)&b);
+            a = *(AvRow_7CEA0 *)gTurretTypeForwardAxis;
+            a.v[1] = 0.0f;
+            b = *(AvRow_7CEA0 *)axis;
+            b.v[1] = 0.0f;
+            vec3Cross(cr, a.v, b.v);
             if (!(cr[1] >= 0.0f)) {
                 ang = -ang;
             }
@@ -508,7 +512,7 @@ struct DatEmitterCtx_7CEA0 {
 
 struct AVEmitterSpawn_7CEA0 {
     void *datItem;
-    u8 frame[0x30];
+    Mat4x3 frame;
     f32 scale;
     u16 parent;
     s16 type;
@@ -516,7 +520,7 @@ struct AVEmitterSpawn_7CEA0 {
 };
 
 struct ShieldSpawn_7CEA0 {
-    u8 frame[0x30];
+    Mat4x3 frame;
     f32 scale;
     u8 healthData[0x10];
     u16 parent;
@@ -565,7 +569,7 @@ void spawnWorldDevastatorTurrets(struct DatEmitterCtx_7CEA0 *wd) {
     }
     wd->emitterCount = 0;
     for (ok = readFirstAttachPoint(wd->mesh, name); ok != 0; ok = readNextAttachPoint(name)) {
-        computeAttachPointTransform(wd->mesh, (char *)name, 0, av.frame, 0, 0);
+        computeAttachPointTransform(wd->mesh, (char *)name, 0, av.frame[0], 0, 0);
         tag = *(u32 *)name & ~0xFF;
         // Each tag has its own spawn call; cross-jumping merges them later. Five copies of the handler
         // address in the loop are what make loop.c hoist its %hi (and &av) out of the loop.
@@ -605,7 +609,7 @@ void spawnWorldDevastatorTurrets(struct DatEmitterCtx_7CEA0 *wd) {
     zmemcpy((u8 *)sh.healthData, (u8 *)wd->tmpl->unkBC, 0x10);
     sh.scale = wd->tmpl->scaleX;
     sh.parent = wd->obj->ownerSlot;
-    computeAttachPointTransform(wd->mesh, "shld", 0, sh.frame, 0, 0);
+    computeAttachPointTransform(wd->mesh, "shld", 0, sh.frame[0], 0, 0);
     wd->shieldGen = spawnNpcOfType((npc_update)npcShieldGeneratorUpdate, &sh, 2, getNpcContextByIndex(wd->obj->ownerSlot)->priority + 1);
     slotDispatcherIter(wd->shieldGen, 3, &rate);
 }
@@ -642,8 +646,7 @@ struct NamedEmitterTmpl_7CEA0 {
 };
 
 struct NamedEmitterCtx_7CEA0 {
-    f32 pos[3];
-    u8 pad0C[0x30 - 0xC];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
     void *mesh;
     struct NamedEmitterTmpl_7CEA0 *tmpl;
     struct WalkerObj_7CEA0 *obj;
@@ -698,7 +701,7 @@ void spawnWorldDevastatorVortices(struct NamedEmitterCtx_7CEA0 *wd, void *cinema
         if (gCinematicActive == 0) {
             src = wd->mesh;
         }
-        computeAttachPointTransform(src, name, 0, (u8 *)&v.tex, 0, 0);
+        computeAttachPointTransform(src, name, 0, (f32 *)&v.tex, 0, 0);
         v.idx = i;
         v.tex.up[0] = -v.tex.up[0];
         v.tex.up[1] = -v.tex.up[1];
@@ -713,12 +716,12 @@ void spawnWorldDevastatorVortices(struct NamedEmitterCtx_7CEA0 *wd, void *cinema
         if (gCinematicActive == 0) {
             v.tex.pos[1] -= v.scale[1] * 0.25f;
             wd->unk114[i] = spawnInheritedNpcVariantB(wd->obj->ownerSlot, &v);
-            buildMat34FromFrame(m, (f32 (*)[3])wd, 1.0f);
+            buildMat34FromFrame(m, wd->frame, 1.0f);
             m[3][0] = m[3][1] = m[3][2] = 0.0f;
             mat3x3InverseInto(inv, m);
-            rel[0] = v.tex.pos[0] - wd->pos[0];
-            rel[1] = v.tex.pos[1] - wd->pos[1];
-            rel[2] = v.tex.pos[2] - wd->pos[2];
+            rel[0] = v.tex.pos[0] - wd->frame[0][0];
+            rel[1] = v.tex.pos[1] - wd->frame[0][1];
+            rel[2] = v.tex.pos[2] - wd->frame[0][2];
             transformVec3ByMat34(inv, rel, wd->partPos[i]);
             h.scale[0] = wd->tmpl->scaleX * 100.0f;
             h.scale[1] = wd->tmpl->scaleY * 100.0f;
@@ -832,10 +835,8 @@ static inline void wdLookupVacuumNode(struct WdCtx_7CEA0 *ctx, f32 *out) {
 }
 
 struct QuatPhaseCtx_7CEA0 {
-    f32 pos[3];
-    f32 fwd[3];
-    f32 up[3];
-    u8 pad24[0x5C - 0x24];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
+    u8 pad30[0x5C - 0x30];
     f32 tiltAngle;
     f32 tiltPhase;
     f32 tiltRate;
@@ -863,13 +864,13 @@ f32 sinf(f32);
 void tiltWorldDevastatorForDeadParts(struct QuatPhaseCtx_7CEA0 *wd, f32 dt) {
     f32 m[4][3];
     f32 q[4];
-    Vec3s_7CEA0 tmp;
+    AvRow_7CEA0 tmp;
     f32 a[3];
     f32 b[3];
     s32 flags;
     f32 ang;
 
-    buildMat34FromFrame(m, (f32 (*)[3])wd, 1.0f);
+    buildMat34FromFrame(m, wd->frame, 1.0f);
     switch (wd->partsDeadCount) {
         case 0:
             break;
@@ -899,10 +900,10 @@ void tiltWorldDevastatorForDeadParts(struct QuatPhaseCtx_7CEA0 *wd, f32 dt) {
             }
             wd->tiltAngle = sinf(wd->tiltPhase * 3.1415927f) * wd->tiltAmplitude;
             quatFromAxisAngleSafe(wd->tiltQuat, wd->tiltAxis, wd->tiltAngle);
-            rotateVec3ByQuat(wd->tiltQuat, wd->fwd, (f32 *)&tmp);
-            *(Vec3s_7CEA0 *)wd->fwd = tmp;
-            rotateVec3ByQuat(wd->tiltQuat, wd->up, (f32 *)&tmp);
-            *(Vec3s_7CEA0 *)wd->up = tmp;
+            rotateVec3ByQuat(wd->tiltQuat, wd->frame[1], tmp.v);
+            *(AvRow_7CEA0 *)wd->frame[1] = tmp;
+            rotateVec3ByQuat(wd->tiltQuat, wd->frame[2], tmp.v);
+            *(AvRow_7CEA0 *)wd->frame[2] = tmp;
             break;
         case 2:
             switch (wd->partsDead) {
@@ -962,16 +963,16 @@ void tiltWorldDevastatorForDeadParts(struct QuatPhaseCtx_7CEA0 *wd, f32 dt) {
             if (wd->tiltBlend < 1.0f) {
                 quatFromAxisAngleSafe(wd->tiltTargetQuat, wd->tiltAxis, ang);
                 slerpQuaternions(wd->tiltQuat, wd->tiltTargetQuat, wd->tiltBlend, q);
-                rotateVec3ByQuat(q, wd->fwd, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->fwd = tmp;
-                rotateVec3ByQuat(q, wd->up, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->up = tmp;
+                rotateVec3ByQuat(q, wd->frame[1], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[1] = tmp;
+                rotateVec3ByQuat(q, wd->frame[2], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[2] = tmp;
             } else {
                 quatFromAxisAngleSafe(wd->tiltQuat, wd->tiltAxis, wd->tiltAngle);
-                rotateVec3ByQuat(wd->tiltQuat, wd->fwd, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->fwd = tmp;
-                rotateVec3ByQuat(wd->tiltQuat, wd->up, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->up = tmp;
+                rotateVec3ByQuat(wd->tiltQuat, wd->frame[1], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[1] = tmp;
+                rotateVec3ByQuat(wd->tiltQuat, wd->frame[2], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[2] = tmp;
             }
             break;
         case 3:
@@ -987,18 +988,18 @@ void tiltWorldDevastatorForDeadParts(struct QuatPhaseCtx_7CEA0 *wd, f32 dt) {
             if (wd->tiltBlend < 1.0f) {
                 quatFromAxisAngleSafe(wd->tiltTargetQuat, wd->tiltAxis, ang);
                 slerpQuaternions(wd->tiltQuat, wd->tiltTargetQuat, wd->tiltBlend, q);
-                rotateVec3ByQuat(q, wd->fwd, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->fwd = tmp;
-                rotateVec3ByQuat(q, wd->up, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->up = tmp;
-                orthonormalizeFrame((f32 (*)[3])wd);
+                rotateVec3ByQuat(q, wd->frame[1], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[1] = tmp;
+                rotateVec3ByQuat(q, wd->frame[2], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[2] = tmp;
+                orthonormalizeFrame(wd->frame);
             } else {
                 quatFromAxisAngleSafe(wd->tiltQuat, wd->tiltAxis, wd->tiltAngle);
-                rotateVec3ByQuat(wd->tiltQuat, wd->fwd, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->fwd = tmp;
-                rotateVec3ByQuat(wd->tiltQuat, wd->up, (f32 *)&tmp);
-                *(Vec3s_7CEA0 *)wd->up = tmp;
-                orthonormalizeFrame((f32 (*)[3])wd);
+                rotateVec3ByQuat(wd->tiltQuat, wd->frame[1], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[1] = tmp;
+                rotateVec3ByQuat(wd->tiltQuat, wd->frame[2], tmp.v);
+                *(AvRow_7CEA0 *)wd->frame[2] = tmp;
+                orthonormalizeFrame(wd->frame);
             }
             break;
     }
@@ -1092,9 +1093,7 @@ void emitGroundDustBurst(f32 *pos) {
 }
 
 struct WalkerCtx_7CEA0 {
-    f32 pos[3];
-    u8 pad0C[0x24 - 0xC];
-    f32 vel[3];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
     u8 pad30[0x38 - 0x30];
     struct WalkerObj_7CEA0 *obj;
     u8 pad3C[0x40 - 0x3C];
@@ -1108,7 +1107,7 @@ struct WalkerCtx_7CEA0 {
     s16 emitterCount;
     u16 emitter[1];
     u8 pad1B8[0x1F8 - 0x1B8];
-    u8 savedFrame[0x30];
+    Mat4x3 savedFrame;
 };
 
 
@@ -1155,7 +1154,7 @@ struct WalkerEvent_7CEA0 {
 
 
 static inline void walkerStepSound(struct WalkerCtx_7CEA0 *wd, s32 sfx) {
-    sndAddEmitter(0, (struct SndFVector *)wd, (struct SndFVector *)wd->vel, 25.0f, 0.8f, 0, sfx, 0x7F, 0x64);
+    sndAddEmitter(0, (struct SndFVector *)wd->frame[0], (struct SndFVector *)wd->frame[3], 25.0f, 0.8f, 0, sfx, 0x7F, 0x64);
 }
 
 void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
@@ -1163,14 +1162,14 @@ void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
     s32 i;
     f32 g;
 
-    zmemcpy((u8 *)wd, (u8 *)wd->savedFrame, 0x30);
-    wd->vel[1] += dt * 0.7f;
-    wd->pos[0] += wd->vel[0] * dt;
-    wd->pos[1] += wd->vel[1] * dt;
-    wd->pos[2] += wd->vel[2] * dt;
-    g = sampleTerrainHeightAtWorldXz(wd->pos[0], wd->pos[2], D_main_bss_80138058, 0);
-    if (g <= wd->pos[1]) {
-        wd->pos[1] = g;
+    zmemcpy((u8 *)wd->frame, (u8 *)wd->savedFrame, 0x30);
+    wd->frame[3][1] += dt * 0.7f;
+    wd->frame[0][0] += wd->frame[3][0] * dt;
+    wd->frame[0][1] += wd->frame[3][1] * dt;
+    wd->frame[0][2] += wd->frame[3][2] * dt;
+    g = sampleTerrainHeightAtWorldXz(wd->frame[0][0], wd->frame[0][2], D_main_bss_80138058, 0);
+    if (g <= wd->frame[0][1]) {
+        wd->frame[0][1] = g;
         wd->state = 3;
         wd->scaleY = wd->scale;
         wd->minScaleY = wd->scale * 0.9f;
@@ -1195,14 +1194,12 @@ void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
         walkerStepSound(wd, 0x75);
         walkerStepSound(wd, 0x77);
     }
-    zmemcpy((u8 *)wd->savedFrame, (u8 *)wd, 0x30);
+    zmemcpy((u8 *)wd->savedFrame, (u8 *)wd->frame, 0x30);
 }
 
 struct OrientedEffectFrame {
-    Vec3f pos;
-    Vec3f fwd;
-    Vec3f up;
-    u8 pad24[0x40 - 0x24];
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
+    u8 pad30[0x40 - 0x30];
     f32 scale;
     f32 scaleY;
     f32 minScaleY;
@@ -1220,9 +1217,9 @@ void settleWorldDevastatorWreck(struct OrientedEffectFrame *wd, f32 dt) {
     f32 lim;
     f32 v;
 
-    d = vec3Dot(up, wd->up);
+    d = vec3Dot(up, wd->frame[2]);
     if (d < 0.9996f) {
-        vec3Cross(wd->tiltAxis, wd->up, up);
+        vec3Cross(wd->tiltAxis, wd->frame[2], up);
         if (vec3Length(wd->tiltAxis) > 0.00001f) {
             d = acosfApprox(d) * 57.29578f;
             lim = dt * 3.0f;
@@ -1230,11 +1227,11 @@ void settleWorldDevastatorWreck(struct OrientedEffectFrame *wd, f32 dt) {
                 d = lim;
             }
             quatFromAxisAngleSafe(wd->tiltQuat, wd->tiltAxis, d);
-            rotateVec3ByQuat(wd->tiltQuat, wd->fwd, tmp);
-            *(Vec3s_7CEA0 *)wd->fwd = *(Vec3s_7CEA0 *)tmp;
-            rotateVec3ByQuat(wd->tiltQuat, wd->up, tmp);
-            *(Vec3s_7CEA0 *)wd->up = *(Vec3s_7CEA0 *)tmp;
-            orthonormalizeFrame((f32 (*)[3])wd);
+            rotateVec3ByQuat(wd->tiltQuat, wd->frame[1], tmp);
+            *(AvRow_7CEA0 *)wd->frame[1] = *(AvRow_7CEA0 *)tmp;
+            rotateVec3ByQuat(wd->tiltQuat, wd->frame[2], tmp);
+            *(AvRow_7CEA0 *)wd->frame[2] = *(AvRow_7CEA0 *)tmp;
+            orthonormalizeFrame(wd->frame);
             v = wd->scaleY - (wd->scale - wd->minScaleY) * dt * 0.33f;
             wd->scaleY = v;
             if (v < wd->minScaleY) {
@@ -1329,7 +1326,7 @@ s32 vacuumDebrisParticleHandler(struct TwoPtOwner_7CEA0 *self, u16 msg, struct T
             rotateVec3ByQuat(q, ctx->frame[2], ctx->frame[2]);
             v = ctx->baseScale + ctx->scaleRate * t;
             if (v != 0.0f) {
-                buildMat34FromFrame(ctx->mesh->unk28, (f32 (*)[3])ctx, v);
+                buildMat34FromFrame(ctx->mesh->unk28, ctx->frame, v);
                 submitMeshInstanceIfVisible(*arg->renderCtx, ctx->mesh, ctx->frame[0], 1.0f);
             }
             break;
@@ -1370,7 +1367,7 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *wd) {
             name[4] = '0';
         }
         name[5] = 0;
-        computeAttachPointTransform(wd->mesh, name, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform(wd->mesh, name, 0, (f32 *)&tex, 0, 0);
         pos[0] = tex.pos[0] + tex.fwd[0] * 6.0f;
         pos[2] = tex.pos[2] + tex.fwd[2] * 6.0f;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
@@ -1552,7 +1549,7 @@ struct WdSetMsg_7CEA0 {
 struct WdPartDoneMsg_7CEA0 {
     u16 slot;
     u8 pad02[2];
-    Vec3s_7CEA0 pos;
+    AvRow_7CEA0 pos;
 };
 
 /* Same layout as AtStHeavyMechTmpl in mission_overlay/npc_at_st.c. */
@@ -1585,7 +1582,7 @@ static inline void wdFallUpdate(struct WdCtx_7CEA0 *ctx, f32 dt) {
     settleWorldDevastatorWreck((void *)ctx, dt);
     scale[0] = scale[2] = ctx->scale;
     scale[1] = ctx->scaleY;
-    buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, (f32 (*)[3])ctx, scale);
+    buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, scale);
 }
 
 /* Message 3, states 0 and 1, after the movement update: the sway, the vacuum pull, and the switch to state 2 once
@@ -1598,21 +1595,21 @@ static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct NpcContext *s
         struct WdEvent_7CEA0 ev;
     } u;
     f32 v[3];
-    Vec3s_7CEA0 w;
+    f32 w[3];
     s32 i;
 
-    buildMat34FromFrame(u.m, (f32 (*)[3])ctx, 1.0f);
+    buildMat34FromFrame(u.m, ctx->frame.m, 1.0f);
     u.m[3][2] = 0.0f;
     u.m[3][1] = 0.0f;
     u.m[3][0] = 0.0f;
     v[2] = 0.0f;
     v[0] = 0.0f;
     v[1] = sinf(ctx->sway * 3.1415927f) * ctx->tmpl->swayAmp * 0.25f;
-    transformVec3ByMat34(u.m, &v[0], &w.x);
-    ctx->frame.m[0][0] += w.x;
-    ctx->frame.m[0][1] += w.y;
-    ctx->frame.m[0][2] += w.z;
-    buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, (f32 (*)[3])ctx, ctx->scale);
+    transformVec3ByMat34(u.m, v, w);
+    ctx->frame.m[0][0] += w[0];
+    ctx->frame.m[0][1] += w[1];
+    ctx->frame.m[0][2] += w[2];
+    buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
     spawnWorldDevastatorVacuumDebris((void *)ctx);
     wdLookupVacuumNode(ctx, u.m[0]);
     {
@@ -1729,10 +1726,10 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
         }
         ctx->audio1Active = 1;
-        sndAddEmitterEx((void *)ctx->audio1, (void *)ctx, (void *)ctx->frame.m[3], 34.0f, 0.8f, 7, 0x38, 1,
+        sndAddEmitterEx((void *)ctx->audio1, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 34.0f, 0.8f, 7, 0x38, 1,
                                 0x7F, 0x50);
         ctx->audio2Active = 1;
-        sndAddEmitterEx((void *)ctx->audio2, (void *)ctx, (void *)ctx->frame.m[3], 14.0f, 0.6f, 7, 0x14, 1,
+        sndAddEmitterEx((void *)ctx->audio2, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 14.0f, 0.6f, 7, 0x14, 1,
                                 0x78, 0x28);
         createMeshGlows(&ctx->dat, (void *)ctx->mesh);
         return 1;
@@ -1789,14 +1786,14 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
             checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
             updateWorldDevastatorFall((void *)ctx, dt);
             tiltWorldDevastatorForDeadParts((void *)ctx, dt);
-            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, (f32 (*)[3])ctx, ctx->scale);
+            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             break;
         case 3:
             wdFallUpdate(ctx, dt);
             break;
         case 4:
             spawnExplosionSprite(ctx, ctx->radius * 3.0f);
-            sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+            sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
             destroyNpcSlotByIndex(self->slot);
             return 1;
         }
@@ -1843,13 +1840,13 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
             if (hit->src != NULL) {
                 if (ctx->shieldUp == 0) {
                     extrapolateNpcPositionForCurrentMode((void *)hit);
-                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x2A, 0x7F, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x2A, 0x7F, 0x50);
                 } else {
                     f32 at[3];
 
                     vec3ExtrapolateFirstOrder(hit->src->pos, 0, at, 0.2f);
                     spawnRandomScaleColoredEffectFromCaller(at, 0.2f, 0.8f, NULL);
-                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
+                    sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
                 }
                 if (ctx->state < 3) {
                     char *name = hit->src->part;
@@ -1907,7 +1904,7 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
             for (k = 0; k < 4; k++) {
                 if (ctx->unk11C[k] == done->slot) {
-                    Vec3s_7CEA0 pos;
+                    AvRow_7CEA0 pos;
                     f32 p2[3];
                     f32 v2[3];
                     u8 col[4] = {0xFF, 0xFF, 0xFF, 0xFF};
@@ -1925,18 +1922,18 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
                      * compares against a register. n is set just before the loop. */
                     spread = 4.0f;
                     pos = done->pos;
-                    spawnExplosionSprite(&pos, 15.0f);
-                    spawnTerrainPointLight(&pos.x);
-                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
+                    spawnExplosionSprite(pos.v, 15.0f);
+                    spawnTerrainPointLight(pos.v);
+                    sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
                     /* 3.6000001f: the rodata word is 0x40666667, one ulp above 3.6f (probably a folded product in the original). */
-                    spawnOrientedNpc(2, (void *)&pos, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
-                    spawnOrientedNpc(1, (void *)&pos, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
+                    spawnOrientedNpc(2, (struct UnkVec3 *)pos.v, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
+                    spawnOrientedNpc(1, (struct UnkVec3 *)pos.v, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
                     n = 40;
                     for (j = 0; j < n; j++) {
                         randomDirectionInCone(p2, v2, spread * 0.5f, 0x3C, 0, 0);
-                        p2[0] += pos.x;
-                        p2[1] += pos.y;
-                        p2[2] += pos.z;
+                        p2[0] += pos.v[0];
+                        p2[1] += pos.v[1];
+                        p2[2] += pos.v[2];
                         scaleVec3ByRandomRange(v2, 1.5f, 2.8f);
                         a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                         b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f) + 2.8f;
@@ -2002,18 +1999,18 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
 /* position, forward, up and velocity vectors at the start of an emitter object */
 struct AvFrame_7CEA0 {
-    Vec3s_7CEA0 pos;
-    Vec3s_7CEA0 fwd;
-    Vec3s_7CEA0 up;
-    Vec3s_7CEA0 vel;
+    AvRow_7CEA0 pos;
+    AvRow_7CEA0 fwd;
+    AvRow_7CEA0 up;
+    AvRow_7CEA0 vel;
 };
 
 struct AvObj_7CEA0 {
-    Vec3s_7CEA0 pos;
-    Vec3s_7CEA0 fwd;
-    Vec3s_7CEA0 up;
-    Vec3s_7CEA0 vel;
-    u8 *mesh;
+    union {
+        struct AvFrame_7CEA0 r;
+        Mat4x3 m;
+    } frame;                               /* 0x00 */
+    u8 *mesh;                              /* 0x30 */
     u8 *rec;
     void *obj;
     u8 *nodes[3];
@@ -2074,8 +2071,8 @@ static inline void avRotateSaved(struct AvObj_7CEA0 *obj, struct AvFrame_7CEA0 *
     f32 rm[4][3];
     buildRotationMatrixX(rm, obj->pitch);
     rotateMat34Y(rm, obj->yaw);
-    transformVec3ByMat34(rm, (f32 *)&saved->fwd, (f32 *)&obj->fwd);
-    transformVec3ByMat34(rm, (f32 *)&saved->up, (f32 *)&obj->up);
+    transformVec3ByMat34(rm, saved->fwd.v, obj->frame.r.fwd.v);
+    transformVec3ByMat34(rm, saved->up.v, obj->frame.r.up.v);
 }
 
 s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
@@ -2120,12 +2117,12 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             }
             obj->mesh = (u8 *)instantiateHobObjectByName(name);
             obj->type = *(s16 *)(spawn + 0x3A);
-            *(struct AvFrame_7CEA0 *)obj = *(struct AvFrame_7CEA0 *)(spawn + 4);
-            obj->vel.x = obj->vel.y = obj->vel.z = 0.0f;
+            obj->frame.r = *(struct AvFrame_7CEA0 *)(spawn + 4);
+            obj->frame.r.vel.v[0] = obj->frame.r.vel.v[1] = obj->frame.r.vel.v[2] = 0.0f;
             {
                 f32 sc = (1.0f / *(f32 *)(*(u8 **)obj->mesh + 0x34)) * *(f32 *)(spawn + 0x34);
                 obj->scale = sc;
-                buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), (f32 (*)[3])obj, sc);
+                buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), obj->frame.m, sc);
             }
             *(struct AvObj_7CEA0 **)(self + 8) = obj;
             *(u8 **)(self + 0xC) = obj->mesh;
@@ -2144,12 +2141,12 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 buildMat34FromFrame(parentMat, (f32 (*)[3])p, 1.0f);
                 parentMat[3][0] = parentMat[3][1] = parentMat[3][2] = 0.0f;
                 mat3x3InverseInto(invMat, parentMat);
-                rel[0] = obj->pos.x - ((f32 *)p)[0];
-                rel[1] = obj->pos.y - ((f32 *)p)[1];
-                rel[2] = obj->pos.z - ((f32 *)p)[2];
+                rel[0] = obj->frame.r.pos.v[0] - ((f32 *)p)[0];
+                rel[1] = obj->frame.r.pos.v[1] - ((f32 *)p)[1];
+                rel[2] = obj->frame.r.pos.v[2] - ((f32 *)p)[2];
                 transformVec3ByMat34(invMat, rel, localMat[0]);
-                transformVec3ByMat34(invMat, (f32 *)&obj->fwd, localMat[1]);
-                transformVec3ByMat34(invMat, (f32 *)&obj->up, localMat[2]);
+                transformVec3ByMat34(invMat, obj->frame.r.fwd.v, localMat[1]);
+                transformVec3ByMat34(invMat, obj->frame.r.up.v, localMat[2]);
                 buildMat34FromFrame(obj->mat, localMat, 1.0f);
             }
             return 1;
@@ -2165,8 +2162,8 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             p = (u8 *)getNpcFrame(obj->link);
             buildMat34FromFrame(frameMat, (f32 (*)[3])p, 1.0f);
             mat3x4Multiply(frameMat, obj->mat, worldMat);
-            extractFrameFromMat34((f32 (*)[3])obj, worldMat);
-            obj->vel = *(Vec3s_7CEA0 *)(p + 0x24);
+            extractFrameFromMat34(obj->frame.m, worldMat);
+            obj->frame.r.vel = *(AvRow_7CEA0 *)(p + 0x24);
             switch (obj->state) {
             case 0:
                 {
@@ -2187,12 +2184,12 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                     updateActorTargetSelection((struct UnkLosActor *)obj->obj, *(s32 *)(obj->rec + 0x7C), *(s32 *)(obj->rec + 0x80), dt);
                     aimOrientNpcTowardTarget((struct AimCtx_7CEA0 *)obj, dt);
                     if (isPendingChildNpcActive(obj->obj) == 1) {
-                        tmp.saved = *(struct AvFrame_7CEA0 *)obj;
+                        tmp.saved = obj->frame.r;
                         avRotateSaved(obj, &tmp.saved);
                         if (validateActorTargetLOS((struct UnkLosActor *)obj->obj) == 1) {
                             hit = 1;
                         }
-                        *(struct AvFrame_7CEA0 *)obj = tmp.saved;
+                        obj->frame.r = tmp.saved;
                     }
                     if (hit == 1) {
                         tickActorGun((u8 *)obj->obj, dt, 0.0f, 0);
@@ -2217,16 +2214,16 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 obj->timer -= dt;
                 if (obj->timer <= 0.0f) {
                     if (--obj->count <= 0) {
-                        spawnExplosionSprite((f32 *)obj, obj->radius * 5.0f);
-                        sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
+                        spawnExplosionSprite(obj->frame.r.pos.v, obj->radius * 5.0f);
+                        sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
                         destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
                         return 1;
                     }
                     obj->timer = (s16)((s16)rand() % 3) * 0.033333335f;
-                    sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
-                    tmp.pos[0] = obj->pos.x + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
-                    tmp.pos[1] = obj->pos.y - fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f)));
-                    tmp.pos[2] = obj->pos.z + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
+                    sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                    tmp.pos[0] = obj->frame.r.pos.v[0] + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
+                    tmp.pos[1] = obj->frame.r.pos.v[1] - fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f)));
+                    tmp.pos[2] = obj->frame.r.pos.v[2] + ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (obj->radius * 0.5f));
                     spawnRandomScaleEffectDefault(tmp.pos);
                 }
                 }
@@ -2240,7 +2237,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *draw = arg;
             u8 *m;
             u8 *n;
-            buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), (f32 (*)[3])obj, obj->scale);
+            buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), obj->frame.m, obj->scale);
             switch (obj->type) {
             default:
                 AV_JOINT_HEAD_7CEA0(0)
@@ -2274,7 +2271,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 AV_JOINT_TAIL_7CEA0()
                 break;
             }
-            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)draw)->ctx, obj->mesh, obj, obj->radius);
+            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)draw)->ctx, obj->mesh, obj->frame.m[0], obj->radius);
             return 1;
         }
     case 5:
@@ -2283,7 +2280,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *hit = arg;
             if (getNpcCurrentHealth(obj->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(arg);
-                sndAddEmitter(0, (struct SndFVector *)obj, (struct SndFVector *)&obj->vel, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
+                sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                 if (dealDamageToNpc(obj->obj, *(u16 *)(arg + 6)) <= 0) {
                     obj->state = 1;
                     obj->count = 3;
@@ -2378,8 +2375,10 @@ struct VortexKill_7CEA0 {
 };
 
 struct VortexFieldCtx_7CEA0 {
-    u8 pad00[0x24];
-    Vec3s_7CEA0 vel;
+    union {
+        struct AvFrame_7CEA0 r;
+        Mat4x3 m;
+    } frame; /* 0x00: pos, fwd, up, vel */
 };
 
 extern f32 gMissionElapsedTime;
@@ -2439,7 +2438,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             s->tex = *(struct HmtTex_7CEA0 *)sp->frame;
             s->tex.vel[0] = s->tex.vel[1] = s->tex.vel[2] = 0.0f;
             s->scale = 1.0f / s->mesh->unk00->unk34 * sp->scale;
-            buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])s, s->scale);
+            buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
             self->frame = s;
             self->mesh = s->mesh;
             s->unk78 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
@@ -2448,18 +2447,18 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             createAndInitObject(&s->actor, 0, self, initShieldGeneratorActor, sp);
             s->parent = sp->parent;
             q = getNpcFrame(sp->parent);
-            buildMat34FromFrame(m, (f32 (*)[3])q, 1.0f);
+            buildMat34FromFrame(m, q->frame.m, 1.0f);
             m[3][0] = m[3][1] = m[3][2] = 0.0f;
             mat3x3InverseInto(inv, m);
-            rel[0] = s->tex.pos[0] - ((f32 *)q)[0];
-            rel[1] = s->tex.pos[1] - ((f32 *)q)[1];
-            rel[2] = s->tex.pos[2] - ((f32 *)q)[2];
+            rel[0] = s->tex.pos[0] - q->frame.m[0][0];
+            rel[1] = s->tex.pos[1] - q->frame.m[0][1];
+            rel[2] = s->tex.pos[2] - q->frame.m[0][2];
             transformVec3ByMat34(inv, rel, out[0]);
             transformVec3ByMat34(inv, s->tex.fwd, out[1]);
             transformVec3ByMat34(inv, s->tex.up, out[2]);
             buildMat34FromFrame(s->localFrame, out, 1.0f);
             s->audioActive = 1;
-            sndAddEmitterEx(s->audio, s, s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
+            sndAddEmitterEx(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
             return 1;
         case 2:
             if (s->audioActive == 1) {
@@ -2470,10 +2469,10 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             return 1;
         case 3:
             p = getNpcFrame(s->parent);
-            buildMat34FromFrame(m2, (f32 (*)[3])p, 1.0f);
+            buildMat34FromFrame(m2, p->frame.m, 1.0f);
             mat3x4Multiply(m2, s->localFrame, m3);
-            extractFrameFromMat34((f32 (*)[3])s, m3);
-            *(Vec3s_7CEA0 *)s->tex.vel = p->vel;
+            extractFrameFromMat34((f32 (*)[3])&s->tex, m3);
+            *(AvRow_7CEA0 *)s->tex.vel = p->frame.r.vel;
             switch (s->state) {
             case 0:
                 break;
@@ -2494,27 +2493,27 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
                     spawnDebris1Npc(pos, vel, a, b, c);
                     spawnCameraConeSparkBurst(pos, 0.1f, 2.0f);
                 }
-                spawnOrientedNpc(2, (f32 *)s, 0, 0, s->scale * 25.0f, s->scale * 30.0f, 1.0f, 1.0f);
-                spawnOrientedNpc(3, (f32 *)s, 0, 0, s->scale * 22.0f, s->scale * 34.0f, 1.0f, 0.8f);
-                spawnExplosionSprite((f32 *)s, s->radius * 4.0f);
-                sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
+                spawnOrientedNpc(2, (struct UnkVec3 *)s->tex.pos, 0, 0, s->scale * 25.0f, s->scale * 30.0f, 1.0f, 1.0f);
+                spawnOrientedNpc(3, (struct UnkVec3 *)s->tex.pos, 0, 0, s->scale * 22.0f, s->scale * 34.0f, 1.0f, 0.8f);
+                spawnExplosionSprite(s->tex.pos, s->radius * 4.0f);
+                sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
                 destroyNpcSlotByIndex(self->index);
                 return 1;
             }
             destroyObjectOwnedNpcSlot(s->actor);
             return 1;
         case 4:
-            buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])s, s->scale);
-            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s, s->radius);
+            buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
+            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, s->radius);
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, s, s->tex.vel, 0x7D);
+                sndUpdateEmitter(s->audio, (struct Unk3DVec *)s->tex.pos, (struct Unk3DVec *)s->tex.vel, 0x7D);
             }
             break;
         case 5:
             msg = arg;
             if (msg->weaponType != 7 || getNpcCurrentHealth(s->actor) >= 0) {
                 extrapolateNpcPositionForCurrentMode(msg);
-                sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
+                sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 if (dealDamageToNpc(s->actor, msg->strength) <= 0) {
                     s->state = 1;
                     unregisterAndFreeNpcSlot(s->unk78, self);
@@ -2570,7 +2569,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             s->scaleXyz[0] = f * v->scale[0];
             s->scaleXyz[1] = f * v->scale[1];
             s->scaleXyz[2] = f * v->scale[2];
-            buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])s, s->scaleXyz);
+            buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scaleXyz);
             self->frame = s;
             self->mesh = s->mesh;
             s->unk4E = linkNpcIntoChain(gNpcCategoryHeads[14], self);
@@ -2582,7 +2581,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             s->index = v->idx;
             s->audioActive = 1;
             s->spinAngle = 0.0f;
-            sndAddEmitterEx(s->audio, s, s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
+            sndAddEmitterEx(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
             spray[0] = s->scale * 0.9f;
             spray[1] = s->scale * 0.6f;
             spray[2] = s->scale * 0.9f;
@@ -2604,12 +2603,12 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             } else {
                 src = (void *)(getNpcContextByIndex(s->parent)->mesh);
             }
-            computeAttachPointTransform(src, name, 0, (u8 *)s, 0, 0);
+            computeAttachPointTransform(src, name, 0, (f32 *)&s->tex, 0, 0);
             s->tex.up[0] = -s->tex.up[0];
             s->tex.up[1] = -s->tex.up[1];
             s->tex.up[2] = -s->tex.up[2];
             if (gCinematicActive == 0) {
-                *(Vec3s_7CEA0 *)s->tex.vel = ((struct VortexFieldCtx_7CEA0 *)getNpcFrame(s->parent))->vel;
+                *(AvRow_7CEA0 *)s->tex.vel = ((struct VortexFieldCtx_7CEA0 *)getNpcFrame(s->parent))->frame.r.vel;
             } else {
                 s->tex.vel[0] = 0.0f;
                 s->tex.vel[1] = 0.0f;
@@ -2647,7 +2646,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             s->radius = s->mesh->unk00->unk44 * s->scaleXyz[1];
             break;
         case 4:
-            buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])s, s->scaleXyz);
+            buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scaleXyz);
             if (gCinematicActive != 0) {
                 if ((s->mesh->node.next = **(struct VortexNode_7CEA0 ***)arg) != NULL) {
                     s->mesh->node.next->prev = &s->mesh->node;
@@ -2655,17 +2654,17 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
                 s->mesh->node.prev = NULL;
                 **(struct VortexNode_7CEA0 ***)arg = &s->mesh->node;
             } else {
-                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s, 100.0f);
+                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, 100.0f);
             }
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, s, s->tex.vel, 0x78);
+                sndUpdateEmitter(s->audio, (struct Unk3DVec *)s->tex.pos, (struct Unk3DVec *)s->tex.vel, 0x78);
             }
             break;
         case 5:
             if (((struct VortexKill_7CEA0 *)arg)->hit != 0) {
                 spawnRandomScaleColoredEffectAltVariant(((struct VortexKill_7CEA0 *)arg)->hit, 0.4f);
             }
-            sndAddEmitter(0, (struct SndFVector *)s, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);
             if (((struct VortexKill_7CEA0 *)arg)->projectile != 0xFFFF) {
                 destroyNpcSlotByIndex(((struct VortexKill_7CEA0 *)arg)->projectile);
             }

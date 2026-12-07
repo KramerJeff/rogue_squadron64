@@ -17,15 +17,13 @@
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/unidentified_0E4C70.h"
 #include "main/matrix_frame_math.h"
+#include "player.h"
 
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 typedef struct {
     u8 *mesh;
-    f32 posX, posY;
-    f32 posZ;
-    u8 axes[0x18]; // frame rows 1-2 (fwd, up), written by setFrameFromEulerAngles
-    f32 velX, velY, velZ;
+    union PlayerFrame frame; /* 0x04: pos, fwd, up (written by setFrameFromEulerAngles), vel */
     u8 *datRecord;
     f32 cullRadius;
     u8 outOfRangeFrames, speechPlayed, isObjectiveType, visible;
@@ -35,32 +33,31 @@ typedef struct {
 s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
     u8 *data = arg;
     StaticStructureNpc *npc = (StaticStructureNpc *)self->ctx;
-    u8 *framePtr;
+
     u32 chainHead;
 
     switch (action) {
     case 1:
-        framePtr = (u8 *)npc + 4;
-        self->frame = (void *)framePtr;
-        setFrameFromEulerAngles((f32 (*)[3])framePtr, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
-        npc->posX = *(f32 *)(data + 0x10);
-        npc->posY = *(f32 *)(data + 0x14);
+        self->frame = (void *)npc->frame.m;
+        setFrameFromEulerAngles(npc->frame.m, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
+        npc->frame.v.pos[0] = *(f32 *)(data + 0x10);
+        npc->frame.v.pos[1] = *(f32 *)(data + 0x14);
         { /* matching artifact: these two locals fix the order of the load and the stores */
             f32 zf = 0.0f;
             f32 t = *(f32 *)(data + 0x18);
             npc->outOfRangeFrames = 0;
             npc->datRecord = data;
-            npc->velZ = zf;
-            npc->velY = zf;
-            npc->velX = zf;
-            npc->posZ = t;
+            npc->frame.v.vel[2] = zf;
+            npc->frame.v.vel[1] = zf;
+            npc->frame.v.vel[0] = zf;
+            npc->frame.v.pos[2] = t;
         }
         {
             u8 *mesh = (u8 *)instantiateHobObjectByName(*(char **)(data + 0x5C));
             *(u8 **)npc = mesh;
             *(u16 *)(mesh + 8) |= 0x20;
         }
-        buildMat34FromFrameScaled3((f32 (*)[3])(npc->mesh + 0x28), (f32 (*)[3])framePtr, (f32 *)(data + 0x28));
+        buildMat34FromFrameScaled3((f32 (*)[3])(npc->mesh + 0x28), npc->frame.m, (f32 *)(data + 0x28));
         self->mesh = (u32)npc->mesh;
         {
             f32 v;
@@ -102,12 +99,12 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
         break;
     case 2:
         *(u16 *)(npc->datRecord + 6) = 0xFFFF;
-        insertDatItemIntoGrid(npc->datRecord, (u8 *)npc + 4);
+        insertDatItemIntoGrid(npc->datRecord, npc->frame.f);
         releaseMeshGlows((u8 *)npc + 0x40, npc->mesh);
         releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
-        if (isNpcWithinActiveReferenceRange((f32 *)((u8 *)npc + 4)) != 0) {
+        if (isNpcWithinActiveReferenceRange(npc->frame.v.pos) != 0) {
             npc->outOfRangeFrames = 0;
         } else {
             npc->outOfRangeFrames++;
@@ -125,7 +122,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
         }
         break;
     case 4:
-        npc->visible = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, npc->mesh, (u8 *)npc + 4, npc->cullRadius);
+        npc->visible = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, npc->mesh, npc->frame.v.pos, npc->cullRadius);
         if (npc->visible != 0 && npc->glows[0] != 0xFF) {
             queueMeshGlowsForDraw((u8 *)npc + 0x40, npc->mesh, data);
             return 1;
@@ -140,7 +137,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
                 datItemSetObjectiveBooleanCount(*(s32 *)(rec + 0x7C), *(s32 *)(rec + 0x80), *(s32 *)(rec + 0x74), *(s32 *)(rec + 0x78), *(s32 *)(rec + 0x84), *(s32 *)(rec + 0x88));
             } else {
                 extrapolateNpcPositionForCurrentMode(msg);
-                sndAddEmitter(0, (struct SndFVector *)((u8 *)npc + 4), (struct SndFVector *)((u8 *)npc + 0x28), 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                sndAddEmitter(0, (struct SndFVector *)npc->frame.v.pos, (struct SndFVector *)npc->frame.v.vel, 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(u16 *)npc->datRecord == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerNpcSlot(0) && npc->speechPlayed == 0) {
                     npc->speechPlayed = 1;
                     playSpeechClip(0x15B, 0x73, 0, 8);

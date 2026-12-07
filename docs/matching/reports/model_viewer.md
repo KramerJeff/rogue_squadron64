@@ -233,3 +233,7 @@ also gives 2; without the dead store it is 17 (the jump.c transform). The `clamp
 
 Nothing outside the file needs changing.
 
+
+## B11 fix, 2026-12-07
+
+MvVec3 union (f32 v[3] / struct Struct3f s) for the craft pos/prevPos members and the locals of updateIntroCrawlAudio; sound calls get .v (sndUpdateEmitter via (struct Unk3DVec *)). Object still matches.
