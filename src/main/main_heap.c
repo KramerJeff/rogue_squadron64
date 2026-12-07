@@ -41,7 +41,7 @@ void ensureFramebufferHeap(void) {
     struct heapBlockHeader *base;
     struct HeapFixedRegion region;
 
-    if (gFramebufferHeap == NULL && gFrameRenderState.sched.unk0 == 0 && !(gBootConfigPtr->memoryConfig.flags & 0x80)) {
+    if (gFramebufferHeap == NULL && gFrameRenderState.sched.frameInProgress == 0 && !(gBootConfigPtr->memoryConfig.flags & 0x80)) {
         base = (struct heapBlockHeader *)acquireFreeBufferSlot();
         if (gBootConfigPtr->memoryConfig.flags & 0x200) {
             buildHeapFreeList(&gFramebufferHeap, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);

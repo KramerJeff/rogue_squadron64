@@ -68,14 +68,14 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
 differ from the first estimate written with this plan):
 
-| What | Before wave 0 | After wave 7 |
+| What | Before wave 0 | After wave 8 |
 |---|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 589 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 189 |
-| Functions still named `func_*` (referenced from C) | 237 | 70 |
-| `unkXX` struct fields (headers) | 616 | 205 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 4,044 |
-| `argN` parameters in `.c` files | 12,034 | 102 |
+| Data symbols still named `D_*` (linker map) | 2,168 | 506 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 106 |
+| Functions still named `func_*` (referenced from C) | 237 | 6 |
+| `unkXX` struct fields (headers) | 616 | 115 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 |
+| `argN` parameters in `.c` files | 12,034 | 87 |
 
 `naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
 `func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0

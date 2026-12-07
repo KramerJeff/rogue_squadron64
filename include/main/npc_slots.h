@@ -4,9 +4,9 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
-struct D_80130BB8_type;
+struct NpcContext;
 
-typedef s32 (*npc_update)(struct D_80130BB8_type *self, u16 arg1, void *arg2);
+typedef s32 (*npc_update)(struct NpcContext *self, u16 arg1, void *arg2);
 
 /* The argument of the render message an npc_update handler receives (the one that calls submitMeshInstanceIfVisible
    and updateCraftShadow): the scene's render context and the path list. Handlers used to read it as
@@ -19,7 +19,7 @@ struct NpcRenderMsg {
     struct CraftNode **path;  /* 0x8 */
 };
 
-struct D_80130BB8_type {
+struct NpcContext {
     npc_update update_func;   /* 0x00 */
     UNIDENTIFIED_TYPE *ctx;   /* 0x04 the handler's own context / data block */
     UNIDENTIFIED_TYPE *frame; /* 0x08 */
@@ -34,8 +34,8 @@ struct D_80130BB8_type {
     u16 linkSlots[16];        /* 0x1C */
 }; // size = 0x3C
 
-struct D_80130BB0_type {
-    struct D_80130BB8_type *npc;   /* 0x00 */
+struct NpcSlotLink {
+    struct NpcContext *npc;   /* 0x00 */
     u16 next_idx;                  /* 0x04 */
     u16 prev_idx;                  /* 0x06 */
 }; // size = 0x8
@@ -47,12 +47,12 @@ struct findActiveNpcInSlotChain_arg1 {
 }; // size 0x6
 
 void initNpcSlotList(void);
-s32  allocateNpcSlot(struct D_80130BB8_type*);
-u16  linkNpcIntoChain(u16, struct D_80130BB8_type*);
-void unregisterAndFreeNpcSlot(u16, struct D_80130BB8_type*);
+s32  allocateNpcSlot(struct NpcContext*);
+u16  linkNpcIntoChain(u16, struct NpcContext*);
+void unregisterAndFreeNpcSlot(u16, struct NpcContext*);
 s32  slotDispatcherIter(u16, s32, UNIDENTIFIED_TYPE*);
-void allocNpcDataBlock(struct D_80130BB8_type*);
-void freeNpcDataBlock(struct D_80130BB8_type*);
+void allocNpcDataBlock(struct NpcContext*);
+void freeNpcDataBlock(struct NpcContext*);
 void destroyNpcSlotByIndex(u16);
 void destroyNpcSlotChain(u16);
 void freeNpcSlotArray(void);
@@ -65,7 +65,7 @@ u16  spawnNpcOfType(npc_update, void*, u32, u8);
 u16  spawnInheritedNpcVariantA(u16 parentSlot, f32 *pos);
 u16  spawnInheritedNpcVariantB(u16 parentSlot, void *transform);
 u16  spawnInheritedNpcVariantC(u16 parentSlot, char *attachName, f32 *pos);
-struct D_80130BB8_type *getNpcContextByIndex(u16);
+struct NpcContext *getNpcContextByIndex(u16);
 void *getNpcFrame(u16);
 u16  createNpcReference(u16, u16);
 u16  getNextNpcIndexInChain(u16);

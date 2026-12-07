@@ -148,7 +148,7 @@ Kept with a "no legitimate form found" comment: none.
 | :950 | timeSnapshotFiller | in-struct cast store to 8011A8F4 | **justified**, comment rewritten | Still needed (score 22 as a plain store). See proposal 1 for a struct that removes it. |
 | :960 / cat. 4 :962 | timeSnapshotFiller | volatile cast read of FbArbiter.minRetraces | **justified**, comment rewritten | Comment now says the VI retrace thread really updates it and that the cast is local (FbArbiter is not volatile). |
 | cat. 4 :1075, :1076 | submitGfxFrame | `volatile u8 *flag, *flagE` locals | **justified**, comment extended | Says the scheduler flags are really shared with the interrupt side (SpSchedFlags is volatile). |
-| :1124 | submitGfxFrame | `(*(u32 *)&D_main_bss_8011A890)++` non-struct access | **justified**, comment rewritten | Cast at the use of the one-field-struct declaration. |
+| :1124 | submitGfxFrame | `(*(u32 *)&gFrameRenderStateFrameCounter)++` non-struct access | **justified**, comment rewritten | Cast at the use of the one-field-struct declaration. |
 | :2665 | renderUnlitMeshFaces | sqrtfAsmMovable | approved, untouched | |
 | :985, :4110, :1279, :1797, :2007 | | legitimate rows | untouched | |
 

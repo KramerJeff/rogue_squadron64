@@ -65,14 +65,14 @@ extern u16 gTerrainRenderNpcSlot;
 extern f32 gMissionElapsedTime;
 extern s32 gMissionDifficulty;
 extern u8 gMissionPaused;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138890;
 extern u8 D_main_bss_80138924;
 extern u8 gPauseRequested;
 extern u8 D_main_bss_80138927;
 extern s32 gMissionLoopFrameCount;
-extern f32 D_mission_overlay_8010C9E4;
+extern f32 gObjectiveElapsedTime;
 extern s32 gBlackFramesLeft;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
@@ -127,7 +127,7 @@ void initMission(void) {
     gMissionFlags = 0;
     gMissionEventRequests = 0;
     gBlackFramesLeft = 0;
-    gMissionDifficulty = gGameSettings.unk02;
+    gMissionDifficulty = gGameSettings.difficulty;
     gCurrentLevel = gGameSettings.currentLevel;
     initPlayerMissionStateFromSettings();
     gatherActiveUnlockFlags();
@@ -145,7 +145,7 @@ void initMission(void) {
     gMissionPaused = 0;
     D_main_bss_80138890 = 0;
     gPauseRequested = 0;
-    D_main_bss_80138838 = 0;
+    gDebugFreeCameraActive = 0;
     D_main_bss_80138839 = 0;
     D_main_bss_80138927 = 0;
     D_main_bss_80138924 = 0;
@@ -189,7 +189,7 @@ void initMission(void) {
     preloadSceneSongsWrapper();
     sndVolume(0x7A, 1000, 0xFE);
     gMissionElapsedTime = 0.0f;
-    D_mission_overlay_8010C9E4 = 0.0f;
+    gObjectiveElapsedTime = 0.0f;
     for (i = 0; i < 8; i++) {
         gObjectiveTimers[i] = 0.0f;
     }
@@ -311,7 +311,7 @@ void runMissionLoop(void) {
         }
         if (!(gMissionFlags & 1)) {
             gMissionElapsedTime += dt;
-            D_mission_overlay_8010C9E4 += dt;
+            gObjectiveElapsedTime += dt;
             for (i = 0; i < 8; i++) {
                 gObjectiveTimers[i] += dt;
             }
@@ -361,8 +361,8 @@ void runMissionLoop(void) {
                 cam->layers[4] = NULL;
                 cam->bufCursor = cam->buf;
                 extractFrameFromMat34(args.frame, cam->camera->mtx.m);
-                cam->mesh.unknown_meshdef0_pointer1 = NULL;
-                cam->mesh.unknown_meshdef0_pointer0 = NULL;
+                cam->mesh.firstChild = NULL;
+                cam->mesh.parent = NULL;
                 cam->mesh.prev_meshdef0_pointer = NULL;
                 cam->mesh.next_meshdef0_pointer = NULL;
                 cam->mesh.two_floats[0] = 0.0f;
@@ -443,7 +443,7 @@ void runMissionLoop(void) {
 #include "player.h"
 
 extern u8 gMissionPaused;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern char gDebugPositionText[];
 extern u8 gPauseRequested;
 int sprintf(char *, const char *, ...);
@@ -454,7 +454,7 @@ void tickMissionModePlay(void) {
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
-            gMissionPaused == 0 && D_main_bss_80138838 == 0) {
+            gMissionPaused == 0 && gDebugFreeCameraActive == 0) {
             gMissionEventRequests |= 0x10;
             gPauseRequested = 1;
             gPlayers[i].inner.unk294 = 0;
@@ -472,7 +472,7 @@ void tickMissionModePlay(void) {
 #include "levels.h"
 #include "mission_state.h"
 
-extern u8 D_mission_overlay_8010C9F1;
+extern u8 gPauseRaisedMissionFlag100;
 extern u8 gSpeechMusicDucked;
 extern u8 gMissionStateResult;
 extern u8 gDyingPlayerIndex;
@@ -493,7 +493,7 @@ s32 pauseMission(void) {
     gMissionPaused = 1;
     gPauseRequested = 1;
     gMissionFlags |= 1;
-    D_mission_overlay_8010C9F1 = ((gMissionFlags >> 8) ^ 1) & 1;
+    gPauseRaisedMissionFlag100 = ((gMissionFlags >> 8) ^ 1) & 1;
     gMissionFlags |= 0x100;
     stopAllRumbleEffects();
     sndPauseVolume(0x32, 500, 0xFD);
@@ -503,7 +503,7 @@ s32 pauseMission(void) {
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
-            gMissionPaused == 0 && D_main_bss_80138838 == 0) {
+            gMissionPaused == 0 && gDebugFreeCameraActive == 0) {
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
             gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
@@ -518,7 +518,7 @@ s32 resumeMission(void) {
     if (gMissionMode == 5) {
         gMissionMode = 0;
         gMissionFlags &= ~1;
-        if (D_mission_overlay_8010C9F1) {
+        if (gPauseRaisedMissionFlag100) {
             gMissionFlags &= ~0x100;
         }
         gMissionPaused = 0;
@@ -527,7 +527,7 @@ s32 resumeMission(void) {
         sndPauseVolume(0x7F, 500, 0xFE);
         releaseSpeechQueue();
         for (i = 0; i < 1; i++) {
-            if (gPlayers[i].isPresent != 0 && gMissionPaused == 0 && D_main_bss_80138838 == 0) {
+            if (gPlayers[i].isPresent != 0 && gMissionPaused == 0 && gDebugFreeCameraActive == 0) {
                 gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
             }
             clearControllerPakPresence(i);
@@ -673,7 +673,7 @@ s32 endCutsceneCamera(void) {
     gMissionFlags &= ~0x100;
     resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
-    if (gPlayers[0].inner.unk180.word & 0x780000) {
+    if (gPlayers[0].inner.stateFlags.word & 0x780000) {
         resetSecondaryWeaponCount();
         gMissionMode = 1;
         gMissionModeStep = 1;
@@ -705,8 +705,8 @@ extern f32 gLevelCenter[3];
 extern char *playerCraftCockpitHobNames[];
 extern char *playerCraftHobObjectNames[];
 extern npc_update playerCraftUpdateFunctions[];
-s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2);
-s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2);
+s32 cockpitModelNpcHandler(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg2);
 char *strcpy(char *, const char *);
 
 void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
@@ -725,7 +725,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
         spawnNpcOfType(playerAtStUpdate, pos, 2, 100);
         sprintf(path, "pl_crafts/%s", playerCraftCockpitHobNames[0]);
         load_hmt_and_hob(path, 0, 0, 0);
-        gPlayers[0].inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
+        gPlayers[0].inner.cockpitNpcSlot = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
         return;
     }
     for (i = 0; i < 1; i++) {
@@ -748,7 +748,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
                 sprintf(path, "pl_crafts/%s", playerCraftCockpitHobNames[p->inner.vehicleId]);
                 load_hmt_and_hob(path, 0, 1, 0x10000);
             }
-            p->inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
+            p->inner.cockpitNpcSlot = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
         }
     }
 }

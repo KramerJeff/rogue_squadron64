@@ -65,39 +65,39 @@ void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A6880);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitKolsch);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A688C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitT16);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A6894);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitTie);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A689C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitFal);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68A4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitSpdr);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68AC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitVwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68B4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitAwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68BC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitYwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68C4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitXwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68CC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2w);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68D4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2g);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68DC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68E4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1w);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68EC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1g);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68F4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A68FC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg3r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A6904);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg3g);
 
 extern struct rgba gCockpitLightWhite;
 extern struct rgba gCockpitLightYellow;
@@ -221,7 +221,7 @@ extern f32 gCockpitFarPlane;
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data) {
+s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;
     struct CockpitMsg *msg = data;
     struct CockpitMsg *msg4;
@@ -274,7 +274,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
             }
         }
         playerIndex = npc->player;
-        if (gPlayers[playerIndex].inner.unk180.flags & 1) {
+        if (gPlayers[playerIndex].inner.stateFlags.flags & 1) {
             if (!(gPolledControllerPads[playerIndex].button & gControllerBindings[playerIndex].asStruct.roll) &&
                 !(gPolledControllerPads[playerIndex].button & gControllerBindings[playerIndex].asStruct.look_around) &&
                 fabsfAsm(gStickNormalized[playerIndex][0]) > 0.1f) {
@@ -348,8 +348,8 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
         msg4 = data;
         if (gSceneViewSlots[npc->player].camera->viewMode == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
-            !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
-            (!isBombSightActive() || !getHudSecondaryWeaponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
+            !(gPlayers[npc->player].inner.stateFlags.flags & 0x100) && npc->timer == 0.0f &&
+            (!isBombSightActive() || !getHudSecondaryWeaponCount() || !(gPlayers[npc->player].inner.stateFlags.flags & 1))) {
             gCockpitFarPlane = craftCockpitFarPlanes[getPlayerVehicleId(npc->player)];
             gCockpitNearPlane = craftCockpitNearPlanes[getPlayerVehicleId(npc->player)];
             // reading next back through a pointer taken before the store keeps the original's load order
@@ -366,7 +366,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
 }
 
 void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale) {
-    f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->playerIndex].inner.unk28A)->ctx;
+    f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->playerIndex].inner.cockpitNpcSlot)->ctx;
 
     if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
         cockpit[2] -= 0.005f;

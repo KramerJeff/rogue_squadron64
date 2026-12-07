@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
-struct D_80130BB8_type;
+struct NpcContext;
 struct UnkMotionNpc;
 struct UnkDebrisBurstOwner;
 struct UnkSpawnedNpcOwner;
@@ -14,13 +14,13 @@ u16  spawnDestructionEffectBurst(f32 *, u16, f32, f32, f32, f32);
 u16  spawnDistanceScaledDebrisBurst(f32 *, f32, f32);
 u16  spawnDirectionalDebrisBurst(f32 *, u16, f32, f32, f32, f32);
 u16  spawnCameraConeSparkBurst(f32 *pos, f32 size, f32 fallSpeed);
-s32  explosionEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32  explosionEffectNpcHandler(struct NpcContext *, u16, void *);
 void triggerDistanceScaledExplosion(f32 *, f32, f32, f32);
 s32  triggerObjectDestructionEffects(f32 *, f32 *, u16, s32); /* the last argument is unused */
 void getNpcModelExtentAndCenter(u16, Vec3f, Vec3f);
 void buildRandomCameraFacingOrientation(f32 *, f32 *, f32, s32, s32, u8);
 void spawnScaledOrientedEffectTriple(f32 *, f32);
-s32  heavyRandomBurstNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32  heavyRandomBurstNpcHandler(struct NpcContext *, u16, void *);
 void buildNpcAnchoredCameraEffectTransform(u16, void *, s32, f32);
 void computeWalkerLimbStrideTargets(u16, Vec3f, Vec3f, Vec3f, f32);
 void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *);

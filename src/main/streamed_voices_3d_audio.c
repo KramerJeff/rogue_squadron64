@@ -444,7 +444,7 @@ s32 sndAddEmitterEx(struct SndEmitter *emBuffer, struct SndFVector *pos, struct 
     return -1;
 }
 
-s32 sndRemoveEmitter(struct factor5_list_node *node) {
+s32 sndRemoveEmitter(struct SndEmitterNode *node) {
     struct SndEmitter *em = (struct SndEmitter *)node;
 
     if (gMusyXActiveFlag != 0) {

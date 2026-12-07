@@ -112,7 +112,7 @@ typedef struct {
 
 void updateEmitterParticles(u8 *, f32, f32 *, void *, void *);
 
-s32 particleEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) {
+s32 particleEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
     ParticleEmitter *s = self->ctx;
     f32 drift[3];
     f32 offset[3];

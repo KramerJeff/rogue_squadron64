@@ -75,7 +75,7 @@ Structs (all local to the file; the eight earlier functions were moved onto them
   0xB4), same layout as the water craft's `CraftTmpl`.
 - `struct NpcObjState` (object +0x1A8) gained `struct GlowNode dat` at 0x48: this handler keeps its dat tree in the
   object state, not in the context. `struct NpcBobDef` (D_8010AA04) gained the two material-name pairs at 0x00/0x08.
-- New: `struct NpcPathDef` (gGroundTransportPathParams, stride 0x1C, same as npc_water_craft's CraftPathDef), `NpcDrawMsg`,
+- New: `struct NpcPathDef` (gGroundTransportShadowParams, stride 0x1C, same as npc_water_craft's CraftPathDef), `NpcDrawMsg`,
   `NpcHitMsg`, `NpcSetMsg`, local copies of `UnkObjectiveArgs`, `GlowNode`, `CraftNpcCtx`, `BankingBasis`.
 - `updateGroundTransportTurretMatrices` now takes `(actor, f32 dt)`: the handler passes dt in a1; dt is unused and the
   function still matches. `gGroundTransportNextHitSpeechTime` is `f32` (the handler loads/stores it with lwc1/swc1;

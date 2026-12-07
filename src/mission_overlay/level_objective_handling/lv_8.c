@@ -110,9 +110,9 @@ s32 lv8_initializeObjectTracking(void) {
     gLv8CargoMusicActive = 0;
     gLv8CargoMusicEnabled = 0;
     gLv8CargoMusicHoldTimer = 0;
-    addBooleanCountHandleWrapper(func_mission_overlay_80104EC8, 0xA, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104EE4, 0xC, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104F00, 0xE, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_playLockSFoilsVoice, 0xA, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_playWatchForFightersVoice, 0xC, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_playTrainWillEscapeVoice, 0xE, 1, 0, 0);
     addBooleanCountHandleWrapper(lv8_speedUpTrainEngine, 0, 0, 5, 2);
     setObjectiveHiddenFlag(1, 1);
     lv8_resetCargoMusicState();
@@ -131,15 +131,15 @@ s32 lv8_calculateFriendliesSaved(void) {
     return 0;
 }
 
-void func_mission_overlay_80104EC8(void) {
+void lv8_playLockSFoilsVoice(void) {
     playObjectiveVoiceLine1(0x107U);
 }
 
-void func_mission_overlay_80104EE4(void) {
+void lv8_playWatchForFightersVoice(void) {
     playObjectiveVoiceLine1(0xCCU);
 }
 
-void func_mission_overlay_80104F00(void) {
+void lv8_playTrainWillEscapeVoice(void) {
     playObjectiveVoiceLine1(0xE4U);
 }
 

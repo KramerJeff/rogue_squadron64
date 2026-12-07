@@ -63,7 +63,7 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
     f32 hp;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state->player = player;
     p->craftType = 5;
     initPlayerCraftMovementMode(p);
@@ -73,39 +73,39 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     }
     p->currentHealth = hp;
     p->maxHealth = hp;
-    p->unk0CC[7] = 3.0f;
-    p->unk0CC[8] = 3.0f;
+    p->flightParams[7] = 3.0f;
+    p->flightParams[8] = 3.0f;
     state->speedScale = 1.0f;
-    p->unk0CC[9] = 0.0625f;
-    p->unk0CC[10] = 0.03125f;
-    p->unk0CC[11] = 1.3f;
-    p->unk0CC[12] = 2.0f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    *(u32 *)&p->unk0CC[28] = 0;
-    *(u32 *)&p->unk0CC[32] = 0;
-    p->unk0CC[17] = -30.0f;
-    p->unk0CC[18] = -45.0f;
-    p->unk0CC[19] = 40.0f;
-    p->unk0CC[21] = 60.0f;
-    p->unk0CC[22] = 180.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 2.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
+    p->flightParams[9] = 0.0625f;
+    p->flightParams[10] = 0.03125f;
+    p->flightParams[11] = 1.3f;
+    p->flightParams[12] = 2.0f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    *(u32 *)&p->flightParams[28] = 0;
+    *(u32 *)&p->flightParams[32] = 0;
+    p->flightParams[17] = -30.0f;
+    p->flightParams[18] = -45.0f;
+    p->flightParams[19] = 40.0f;
+    p->flightParams[21] = 60.0f;
+    p->flightParams[22] = 180.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 2.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
     /* needed to match: the store order sets each constant's live length, which decides the float registers
        and which four (1.0, 20, 5, 0.5) lose theirs and get reloaded into $f8 next to their stores */
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[34] = 40.0f;
-    *(u32 *)&p->unk0CC[20] = 0;
-    p->unk0CC[23] = 0.1f;
-    p->unk0CC[24] = 0.1f;
-    *(u32 *)&p->unk0CC[3] = 0;
-    *(u32 *)&p->unk0CC[4] = 0;
-    *(u32 *)&p->unk0CC[5] = 0;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[34] = 40.0f;
+    *(u32 *)&p->flightParams[20] = 0;
+    p->flightParams[23] = 0.1f;
+    p->flightParams[24] = 0.1f;
+    *(u32 *)&p->flightParams[3] = 0;
+    *(u32 *)&p->flightParams[4] = 0;
+    *(u32 *)&p->flightParams[5] = 0;
     p->blaster_to_fire = 0;
-    p->unk0CC[33] = 5.0f;
+    p->flightParams[33] = 5.0f;
     *(u32 *)&p->blasterTimers[0] = 0;
     p->blasterTimers[1] = 0.1f;
     *(u32 *)&p->unk170[0] = 0;
@@ -128,8 +128,8 @@ void playerFalconUpdateFlight(FalconState *state, f32 dt) {
     f32 thr;
 
     p = &gPlayers[state->player].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        speed = p->unk0CC[8];
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        speed = p->flightParams[8];
         k = 0.65625f;
         if ((gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust)) {
             k = 0.0f;
@@ -153,7 +153,7 @@ void playerFalconUpdateFlight(FalconState *state, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        if (!(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) && p->flightParams[7] < 3.0f) {
             tmp = state->speedScale * 3.0f;
             speed += 0.09375f;
             if (tmp < speed) {
@@ -168,22 +168,22 @@ void playerFalconUpdateFlight(FalconState *state, f32 dt) {
         if (tmp < speed) {
             speed = tmp;
         }
-        p->unk0CC[8] = speed;
-        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = speed;
+        if (p->flightParams[9] < speed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
-        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        if (speed - p->flightParams[7] < -p->flightParams[10]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[10];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
         state->speedScale = 1.0f;
     }
     updatePlayerCraftPhysics(p, dt);
     k = 0.65625f;
-    setCameraFollowDistances(state->player, k, k, &gPlayerCraftMatrices[state->player], (p->unk0CC[7] - state->speedScale * 2.25f) / (state->speedScale * 3.375f) + 1.0f, dt);
+    setCameraFollowDistances(state->player, k, k, &gPlayerCraftMatrices[state->player], (p->flightParams[7] - state->speedScale * 2.25f) / (state->speedScale * 3.375f) + 1.0f, dt);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlasterAttachCD);
@@ -221,7 +221,7 @@ static inline void foldParentNodeMatrices(struct inner_player_struct *p, struct 
     FalconMat tmp;
 
     setMat34Identity(m);
-    for (parent = parent->inner.unknown_meshdef0_pointer0; parent != NULL && parent != end; parent = parent->inner.unknown_meshdef0_pointer0) {
+    for (parent = parent->inner.parent; parent != NULL && parent != end; parent = parent->inner.parent) {
         tmp = *(FalconMat *)m;
         mat3x4Multiply(parent->inner.mtx, tmp.m, m);
     }
@@ -386,7 +386,7 @@ void playerFalconUpdateWeapons(s32 *state, f32 dt) {
     struct inner_player_struct *p;
 
     p = &gPlayers[*state].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
         if (0.0f < p->blasterTimers[0]) {
             p->blasterTimers[0] = p->blasterTimers[0] - dt;
         } else if (gPolledControllerPads[*state].button & gControllerBindings[*state].asStruct.fire_blasters) {
@@ -410,7 +410,7 @@ extern u8 gFalconCraftAnimList[];
 
 void playerFalconInit(FalconState *, s32, s32);
 
-s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
+s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -452,7 +452,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
     case 12:
         p = &gPlayers[*state].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerFalconInit((FalconState *)state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -480,10 +480,10 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
     case 4:
         p = &gPlayers[*state].inner;
         releaseMeshInstanceId(p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
+                if (!(p->stateFlags.flags & 0x80)) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }

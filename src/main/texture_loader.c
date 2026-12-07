@@ -1,6 +1,6 @@
 // Texture memory and material render-state cache. Texel data is converted to TMEM layout (parseImageFile) into an
 // arena that grows up from gTextureArenaStart; RGBA5551 palettes (TLUTs) grow down from gTextureArenaEnd. Each
-// loaded texture is a struct gTextureDataSlots entry; gMaterialSlots map material ids to those slots.
+// loaded texture is a struct TextureDataSlot entry; gMaterialSlots map material ids to those slots.
 // findOrCreateMaterial emits a material's load/render-state DL, cached per texture in MaterialPoolEntry nodes
 // (gMaterialPool, aged out by tickTextureMaterialExpiry). Entry points: parseHmtMaterials /
 // registerHmtTextureInTable (load), releaseMaterialSlot (free), findOrCreateMaterial (draw).
@@ -40,14 +40,14 @@ u16 **gTextureTluts;
 struct MaterialPoolEntry  **gTextureMaterialLists;
 u16 gTextureTlutSlotCount;
 u16 bass_pad1_1EE30;
-struct gTextureDataSlots *gTextureDataSlots;
+struct TextureDataSlot *gTextureDataSlots;
 
 void initTextureLUTAndAllocBuffers(u16 textureSlots, u16 tlutSlots) {
     s32 i;
 
     gTextureTlutSlotCount = tlutSlots;
     gTextureSlotCount = textureSlots;
-    gTextureDataSlots = rs_malloc(textureSlots * sizeof(struct gTextureDataSlots), 0U);
+    gTextureDataSlots = rs_malloc(textureSlots * sizeof(struct TextureDataSlot), 0U);
     gTextureTluts = rs_malloc(gTextureTlutSlotCount * sizeof(u16*), 0U);
     gTextureMaterialLists = rs_malloc(gTextureSlotCount * sizeof(struct MaterialPoolEntry*), 0U);
     for (i = 0; i < gTextureSlotCount; i++) {
@@ -685,7 +685,7 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
 extern Gfx *gDLChunkEnd;
 extern u8 gAlphaCompareOn;
 extern u8 gCurMaterialRenderMode;
-extern u8 D_main_80038860[];
+extern u8 gMaterialCycleTypes[];
 extern Gfx gMaterialCombineModes[];
 
 #define CHECK_DL_SPACE(g)                   \
@@ -707,7 +707,7 @@ extern Gfx gMaterialCombineModes[];
         _g->words.w1 = _SHIFTL(G_TX_LOADTILE, 24, 3) | _SHIFTL(_l, 12, 12);                   \
     }
 
-Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, u8 loadTlut, u16 *tmemp,
+Gfx *loadTextureTile(Gfx *gfx, struct TextureDataSlot *tex, u8 lod, u8 first, u8 loadTlut, u16 *tmemp,
                      u8 **datap) {
     u16 w;
     u16 tmem;
@@ -1051,7 +1051,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
 }
 
 Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
-    struct gTextureDataSlots *tex;
+    struct TextureDataSlot *tex;
     u32 mode;
     u16 tmem;
     u8 *data;
@@ -1096,7 +1096,7 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
         gDPSetAlphaCompare(gfx++, G_AC_NONE);
         gAlphaCompareOn = 0;
     }
-    *out = rm = D_main_80038860[mode & 0x7F];
+    *out = rm = gMaterialCycleTypes[mode & 0x7F];
     if (gCurMaterialRenderMode & 0x80) {
         mode |= 0x80;
     } else {
@@ -1421,7 +1421,7 @@ s32 initTextureMaterialPools(void) {
     tlutSlotCount = gTextureTlutSlotCount;
     gTextureSlotCount = slotCount;
     gTextureTlutSlotCount = tlutSlotCount;
-    gTextureDataSlots = rs_malloc(gTextureSlotCount * 9 * sizeof(struct gTextureDataSlots*), 0U);
+    gTextureDataSlots = rs_malloc(gTextureSlotCount * 9 * sizeof(struct TextureDataSlot*), 0U);
     gTextureTluts = rs_malloc(gTextureTlutSlotCount * sizeof(u16*), 0U);
     gTextureMaterialLists = rs_malloc(gTextureSlotCount * sizeof(struct MaterialPoolEntry*), 0U);
     for (i = 0; i < gTextureSlotCount; i++) {

@@ -6,11 +6,11 @@
 void resetObjectContextPool(void);
 void freeAllObjectContextPoolNodes(void);
 struct UnkPooledObject;
-struct D_80130BB8_type;
+struct NpcContext;
 struct UnkObjectSpawnData;
 struct UnkOwnedNpcObject;
-s32  createAndInitObject(struct UnkPooledObject **, s32, struct D_80130BB8_type *,
-                         void (*)(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *),
+s32  createAndInitObject(struct UnkPooledObject **, s32, struct NpcContext *,
+                         void (*)(struct NpcContext *, void *, struct UnkObjectSpawnData *),
                          struct UnkObjectSpawnData *);
 s32  clearPendingAndDestroyChildNpc(void **);
 void destroyObjectOwnedNpcSlot(struct UnkOwnedNpcObject *);

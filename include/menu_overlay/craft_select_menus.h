@@ -24,10 +24,10 @@ struct bridge_mini_hob {
 void initLevelSelectScreen(s32, s32, s32);
 s32  tickLevelSelectScreen(void);
 void initBridgeBlueLightHobs(void);
-void bridgeLoadShipBlueprints(struct some_ui_list_root*);
+void bridgeLoadShipBlueprints(struct UiLookupTable*);
 void printLevelSelectUpgradeText(u8);
 void initLevelArrowsAndMedals(void);
 void shutdownLevelSelectScreen(void);
-void layoutBridgeShipBlueprints(struct some_ui_list_root*, u8);
+void layoutBridgeShipBlueprints(struct UiLookupTable*, u8);
 
 #endif

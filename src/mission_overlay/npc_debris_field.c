@@ -48,7 +48,7 @@ struct NpcDebrisTemplate {
     char *meshName;                     /* 0x5C */
     u8 unk60[0xC];
     s32 health;                         /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
@@ -59,7 +59,7 @@ struct NpcDebrisTemplate {
     s32 detailLevel;                    /* 0xA4 */
     s32 wantsFourthSlot;                /* 0xA8 */
     s32 ignoresSecondaryHits;           /* 0xAC */
-    struct UnkObjectiveArgs objective2; /* 0xB0: when the secondary hit points run out */
+    struct ObjectiveCallArgs objective2; /* 0xB0: when the secondary hit points run out */
     s32 secondaryHitPoints[4];          /* 0xC8: per difficulty, zeroed once used up; indexed by gMissionDifficulty as *(i + secondaryHitPoints) to get addu (idx, base) */
 };
 
@@ -212,7 +212,7 @@ void advanceDebrisFieldSway(struct NpcDebrisContext *ctx, f32 dt) {
     ctx->frame.row[2] = out;
 }
 
-s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
     struct NpcDebrisContext *ctx;
     struct NpcDebrisTemplate *tmpl;
     struct NpcDebrisParent *parent;

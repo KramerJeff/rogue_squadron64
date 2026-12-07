@@ -50,7 +50,7 @@ struct partial_image_header {
     struct rgba transparency_color; /* 0x8 */
 }; // size 0xC
 
-struct some_texture_context {
+struct TextureContext {
     u16 width;                          /* 0x00 */
     u16 height;                         /* 0x02 */
     u16 nibblesPerPixel;                /* 0x04 */

@@ -292,7 +292,7 @@ typedef struct CmTable {
 
 extern u16 gNpcCategoryHeadMusicZones;
 
-s32 musicZoneNpcHandler(struct D_80130BB8_type *self, u16 msgArg, void *arg) {
+s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
     CmData *zone = ((CmNpc *)self)->data;
     s32 msg = msgArg;
     msg &= 0xFFFF;

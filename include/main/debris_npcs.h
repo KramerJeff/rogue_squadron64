@@ -7,15 +7,15 @@
 void scaleVec3ByRandomRange(Vec3f, f32, f32);
 void sendSlotActionTwelve(u16);
 
-struct D_80130BB8_type;
+struct NpcContext;
 struct GlowNode;
 struct UnkDatMesh;
 struct UnkDatAttachOwner;
 struct UnkDatCamera;
 struct UnkVec3;
 u16  spawnDebrisSmokeEmitter(u16, void *, f32, f32, f32);
-s32  npcDebris1Update(struct D_80130BB8_type *, u16, void *);
-s32  shockwaveNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32  npcDebris1Update(struct NpcContext *, u16, void *);
+s32  shockwaveNpcHandler(struct NpcContext *, u16, void *);
 s32  addMeshGlowsAtAttachPoint(struct GlowNode *, void *, void *, s32, s32, s32);
 s32  createMeshGlows(struct GlowNode *, struct UnkDatMesh **);
 void queueMeshGlowsForDraw(struct GlowNode *, struct UnkDatAttachOwner *, struct UnkDatCamera *);

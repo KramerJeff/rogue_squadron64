@@ -69,7 +69,7 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     f32 health;
 
     p = &gPlayers[playerIndex].inner;
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state->playerIndex = playerIndex;
     p->craftType = 0;
     initPlayerCraftMovementMode(p);
@@ -79,38 +79,38 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     }
     p->currentHealth = health;
     p->maxHealth = health;
-    p->unk0CC[0x1C] = 0.0f;
-    p->unk0CC[0x20] = 0.0f;
-    p->unk0CC[0x14] = 0.0f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[0x1C] = 0.0f;
+    p->flightParams[0x20] = 0.0f;
+    p->flightParams[0x14] = 0.0f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
     p->blasterTimers[0] = 0.0f;
-    p->unk0CC[7] = 2.625f;
-    p->unk0CC[8] = 2.625f;
-    p->unk0CC[9] = 0.0625f;
-    p->unk0CC[0xA] = 0.0625f;
-    p->unk0CC[0xB] = 1.6f;
-    p->unk0CC[0xC] = 1.75f;
-    p->unk0CC[0xE] = 15.0f;
-    p->unk0CC[0xF] = 10.0f;
-    p->unk0CC[0x11] = -30.0f;
-    p->unk0CC[0x12] = -30.0f;
-    p->unk0CC[0x13] = 40.0f;
-    p->unk0CC[0x15] = 60.0f;
-    p->unk0CC[0x16] = 180.0f;
-    p->unk0CC[0x19] = 0.75f;
-    p->unk0CC[0x1A] = 2.0f;
-    p->unk0CC[0x1B] = 20.0f;
-    p->unk0CC[0x1D] = 10.0f;
-    p->unk0CC[0x1E] = 60.0f;
-    p->unk0CC[0x1F] = 10.0f;
-    p->unk0CC[0x21] = 5.0f;
-    p->unk0CC[0x22] = 40.0f;
-    p->unk0CC[0x17] = 0.1f;
+    p->flightParams[7] = 2.625f;
+    p->flightParams[8] = 2.625f;
+    p->flightParams[9] = 0.0625f;
+    p->flightParams[0xA] = 0.0625f;
+    p->flightParams[0xB] = 1.6f;
+    p->flightParams[0xC] = 1.75f;
+    p->flightParams[0xE] = 15.0f;
+    p->flightParams[0xF] = 10.0f;
+    p->flightParams[0x11] = -30.0f;
+    p->flightParams[0x12] = -30.0f;
+    p->flightParams[0x13] = 40.0f;
+    p->flightParams[0x15] = 60.0f;
+    p->flightParams[0x16] = 180.0f;
+    p->flightParams[0x19] = 0.75f;
+    p->flightParams[0x1A] = 2.0f;
+    p->flightParams[0x1B] = 20.0f;
+    p->flightParams[0x1D] = 10.0f;
+    p->flightParams[0x1E] = 60.0f;
+    p->flightParams[0x1F] = 10.0f;
+    p->flightParams[0x21] = 5.0f;
+    p->flightParams[0x22] = 40.0f;
+    p->flightParams[0x17] = 0.1f;
     p->blasterTimers[2] = 0.5f;
-    p->unk0CC[0x18] = 0.1f;
+    p->flightParams[0x18] = 0.1f;
     p->blasterTimers[1] = 0.1f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.1f;
@@ -154,14 +154,14 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
     f32 scale;
 
     p = &gPlayers[state->playerIndex].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        speed = p->unk0CC[8];
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        speed = p->flightParams[8];
         k = 0.28125f;
         if ((gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust)) {
             speed -= 0.1875f;
             k = -0.09375f;
         }
-        p->unk0CC[0x15] = 60.0f;
+        p->flightParams[0x15] = 60.0f;
         speedLimit = state->speedScale * 2.25f;
         if (speed < speedLimit) {
             speed = speedLimit;
@@ -182,7 +182,7 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust) && p->unk0CC[7] < 2.625f) {
+        if (!(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust) && p->flightParams[7] < 2.625f) {
             speedLimit = state->speedScale * 2.625f;
             speed += 0.1875f;
             if (speedLimit < speed) {
@@ -201,16 +201,16 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
         if (speedLimit < 0.0f) {
             speedLimit = 0.0f;
         }
-        p->unk0CC[8] = speed;
-        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = speed;
+        if (p->flightParams[9] < speed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
-        if (speed - p->unk0CC[7] < -p->unk0CC[0xA]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[0xA];
+        if (speed - p->flightParams[7] < -p->flightParams[0xA]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[0xA];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
         if (state->sFoilsClosed == 0) {
             if (state->sFoilProgress == 0.0f) {
@@ -230,7 +230,7 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
                 if (state->sFoilProgress > 1.0f) {
                     state->sFoilProgress = 1.0f;
                     state->sFoilsClosed = 1;
-                    p->unk0CC[0xB] = 1.2800001f;
+                    p->flightParams[0xB] = 1.2800001f;
                 }
             }
         } else {
@@ -248,7 +248,7 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
                 if (state->sFoilProgress < 0.0f) {
                     state->sFoilProgress = 0.0f;
                     state->sFoilsClosed = 0;
-                    p->unk0CC[0xB] = 1.6f;
+                    p->flightParams[0xB] = 1.6f;
                 }
             }
         }
@@ -336,7 +336,7 @@ void playerXwingUpdateWeapons(XwState *state, f32 dt) {
     /* Assigned after p: the target derives the gPlayers address from &gPlayers[0].inner.
      */
     players = gPlayers;
-    if (players[p->playerIndex].inner.unk180.flags & 1) {
+    if (players[p->playerIndex].inner.stateFlags.flags & 1) {
         gXwingSFoilsClosed[state->playerIndex] = state->sFoilsClosed;
         gXwingSFoilProgress[state->playerIndex] = state->sFoilProgress;
         cooldown = p->blasterTimers[0];
@@ -413,7 +413,7 @@ extern u8 gXwingCraftAnimList[];
 
 void playerXwingUpdateFlight(XwState *, f32);
 
-s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 msg, f32 *arg) {
+s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
     XwState *state = (XwState *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -455,7 +455,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 msg, f32 *arg) {
     case 12:
         p = &gPlayers[state->playerIndex].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerXwingInit(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -483,10 +483,10 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 msg, f32 *arg) {
     case 4:
         p = &gPlayers[state->playerIndex].inner;
         releaseMeshInstanceId(p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
+                if (!(p->stateFlags.flags & 0x80)) {
                     updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }

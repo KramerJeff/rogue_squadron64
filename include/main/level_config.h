@@ -20,9 +20,9 @@ s16  getLevelHorizonBandHeight(void);
 
 struct LevelConfig {
     s32 craftAvailabilityFlags; /* 0x00 */
-    u16 unk04; /* 0x04 */
-    u16 unk06; /* 0x06 */
-    u16 unk08; /* 0x08 */
+    u16 dlPoolSizeKb; /* 0x04: memoryConfig.dlPoolSize in KiB */
+    u16 textureArenaSizeKb; /* 0x06: memoryConfig.textureArenaSize in KiB */
+    u16 outBufSizeKb; /* 0x08: memoryConfig.outBufSize in KiB */
     u16 unk0A; /* 0x0A */
     s32 meshFlags; /* 0x0C: ORed into the flags of the two level meshes in terrain_grid_raster.c */
     s32 unk10; /* 0x10 */

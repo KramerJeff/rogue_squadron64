@@ -51,7 +51,7 @@ struct AtStTemplate {
     f32 scale[3];                      /* 0x28 */
     u16 triggerZones[0x1C];            /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C: health (read indexed by gMissionDifficulty) */
-    struct UnkObjectiveArgs objective; /* 0x70 */
+    struct ObjectiveCallArgs objective; /* 0x70 */
     s32 despawnOutOfRange;                     /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
     f32 walkSpeed;                      /* 0x90: walk cycle rate */
@@ -122,7 +122,7 @@ struct AtStActor {
     struct AtStHmtNode *chin;            /* 0x40: "atst_chn" node */
     struct AtStPlayerMaterial *headPart; /* 0x44 */
     struct AtStPlayerMaterial *chinPart; /* 0x48 */
-    struct CraftNpcCtx *path;            /* 0x4C */
+    struct CraftShadow *shadow;          /* 0x4C */
     f32 radius;                          /* 0x50 */
     f32 scale;                           /* 0x54 */
     f32 headYaw;                         /* 0x58 */
@@ -244,7 +244,7 @@ struct AtStPlayer {
 };
 
 extern u8 D_main_bss_80138058[];
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 
 void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
     f32 *stepTimes;
@@ -644,7 +644,7 @@ static inline s32 atStHeadHasLos(struct AtStActor *ctx) {
     return los;
 }
 
-s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct AtStActor *ctx;
     struct AtStTemplate *tmpl;
     struct AtStParent *parent;
@@ -729,11 +729,11 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ctx->headPitch = 0.0f;
         ctx->outOfRange = 0;
         ctx->servoSoundOn = 0;
-        ctx->path = allocateCraftShadow(ctx->scale * 0.7f, ctx->scale * 0.9f, 10);
-        ctx->path->fadeHeight = 1.0f;
-        ctx->path->forwardOffset = ctx->scale * -0.65f;
-        ctx->path->lightShift = 0.0f;
-        ctx->path->alphaScale = 0.6f;
+        ctx->shadow = allocateCraftShadow(ctx->scale * 0.7f, ctx->scale * 0.9f, 10);
+        ctx->shadow->fadeHeight = 1.0f;
+        ctx->shadow->forwardOffset = ctx->scale * -0.65f;
+        ctx->shadow->lightShift = 0.0f;
+        ctx->shadow->alphaScale = 0.6f;
         createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtStObject,
                             msg == 1 ? NULL : (void *)parent);
         if (health > 0) {
@@ -774,8 +774,8 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             ctx->servoSoundOn = 0;
             sndRemoveEmitter((void *)ctx->servoSound);
         }
-        if (ctx->path != NULL) {
-            rs_free(ctx->path);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
         if (ctx->inheritedNpc != 0xFFFF) {
             destroyNpcSlotByIndex(ctx->inheritedNpc);
@@ -942,8 +942,8 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             releaseMeshInstanceId((void *)ctx->mesh);
             buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
         }
-        if (ctx->path != NULL) {
-            updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->path);
+        if (ctx->shadow != NULL) {
+            updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->shadow);
         }
         break;
     }
@@ -971,10 +971,10 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                 npcAtStHandleDestruction(ctx);
-                if (ctx->path != NULL) {
-                    rs_free(ctx->path);
+                if (ctx->shadow != NULL) {
+                    rs_free(ctx->shadow);
                 }
-                ctx->path = NULL;
+                ctx->shadow = NULL;
                 unregisterAndFreeNpcSlot(ctx->slot72, self);
                 unregisterAndFreeNpcSlot(ctx->slot76, self);
                 if (ctx->slot78 != 0xFFFF) {
@@ -1059,42 +1059,42 @@ u8 refreshPlayerSecondaryWeaponHud(u8);
 void playerAtStInit(s32 player, s16 flags) {
     struct inner_player_struct *p = &gPlayers[0].inner;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     p->craftType = 0;
     initPlayerCraftMovementMode(p);
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
     p->currentHealth = 150.0f;
     p->maxHealth = 150.0f;
-    p->unk0CC[7] = 2.625f;
-    p->unk0CC[8] = 2.625f;
-    p->unk0CC[9] = 0.11875f;
-    p->unk0CC[10] = 0.11875f;
-    p->unk0CC[11] = 1.4f;
-    p->unk0CC[12] = 1.8f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    p->unk0CC[16] = 1.0f;
-    p->unk0CC[17] = -40.0f;
-    p->unk0CC[18] = -40.0f;
-    p->unk0CC[19] = 35.0f;
-    p->unk0CC[21] = 35.0f;
-    p->unk0CC[22] = 35.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 3.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[33] = 5.0f;
-    p->unk0CC[34] = 40.0f;
-    p->unk0CC[23] = 0.2f;
-    p->unk0CC[24] = 0.15f;
+    p->flightParams[7] = 2.625f;
+    p->flightParams[8] = 2.625f;
+    p->flightParams[9] = 0.11875f;
+    p->flightParams[10] = 0.11875f;
+    p->flightParams[11] = 1.4f;
+    p->flightParams[12] = 1.8f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    p->flightParams[16] = 1.0f;
+    p->flightParams[17] = -40.0f;
+    p->flightParams[18] = -40.0f;
+    p->flightParams[19] = 35.0f;
+    p->flightParams[21] = 35.0f;
+    p->flightParams[22] = 35.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 3.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[33] = 5.0f;
+    p->flightParams[34] = 40.0f;
+    p->flightParams[23] = 0.2f;
+    p->flightParams[24] = 0.15f;
     p->blasterTimers[0] = 0.0f;
     p->unk170[0] = 0.0f;
     p->blasterTimers[1] = 0.0f;
@@ -1117,7 +1117,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
     AtStMtx mtx;
     f32 axis[3];
     f32 quat[4];
-    struct D_80130BB8_type *target;
+    struct NpcContext *target;
     f32 ang;
     f32 maxTurn;
 
@@ -1202,7 +1202,7 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt) {
         dir[1] = -dir[1];
         dir[2] = -dir[2];
     }
-    idx = findActiveNpcInSlotChain(D_main_bss_8013957C, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeadCollidables, &iter);
     while (idx != 0xFFFF) {
         if (idx != pl->npcSlot) {
             obj = getNpcContextByIndex(idx)->mesh;
@@ -1452,7 +1452,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
 
 static inline void setAtStCameraFollow(f32 dt) { setCameraFollowDistances(0, 0.046875f, 0.046875f, (f32 *)gPlayerCraftMatrices, 1.0f, dt); }
 
-s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->ctx;
     struct inner_player_struct *ps;
     struct AtStCraftCtx *path;
@@ -1558,7 +1558,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             /* Dead clamp (gcc deletes it), needed to match: d crosses its block boundary, so it is loaded first
                into its own FPR and stored to 0x14 before the 1.0f store. */
             {
-                f32 x = ps->unk0CC[7];
+                f32 x = ps->flightParams[7];
 
                 if (x < d) {
                     x = d;
@@ -1652,13 +1652,13 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         buildMat34FromFrame(ps->object->meshdef0[0].mtx, pos, 0.2f);
         buildMat34FromFrame((f32 (*)[3])gPlayerCraftMatrices, pos, 1.0f);
         releaseMeshInstanceId(ps->object);
-        if (!(ps->unk180.flags & 0x100)) {
+        if (!(ps->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[ps->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
                 if (pl->headDebrisSlot != 0xFFFF) {
                     slotDispatcherIter(pl->headDebrisSlot, 0xE, arg);
                 }
-                if (!(ps->unk180.flags & 0x80)) {
+                if (!(ps->stateFlags.flags & 0x80)) {
                     updateCraftShadow(args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
                 }
             }
@@ -1697,7 +1697,7 @@ void updatePlayerAtStCameraFollow(s32 unused, f32 dt) {
     /* Dead clamp (gcc deletes it), needed to match: dt crosses the block (mtc1 a1 at entry instead of sw a1), and
        the double compare holds $f0-$f3 at allocation, which puts dt in $f4. */
     {
-        f64 x = gPlayers[0].inner.unk0CC[7];
+        f64 x = gPlayers[0].inner.flightParams[7];
 
         if (x < dt) {
             x = dt;

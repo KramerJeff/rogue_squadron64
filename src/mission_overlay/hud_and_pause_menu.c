@@ -438,7 +438,7 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
  * hud_and_pause_menu.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
  */
-s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
+s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
     char buf[24];
     struct HudState *hud = (struct HudState *)self->ctx;
     char *name;
@@ -920,7 +920,7 @@ struct PauseScreenHud {
     /* 0xD80 */ f32 objective_highlight_countdown;
 };
 
-extern u8 D_mission_overlay_8010C9F1;
+extern u8 gPauseRaisedMissionFlag100;
 extern u8 missionObjectiveSpeechIds[];
 extern u8 gGameSettingsMusicVolume;  // gGameSettings.musicVolume
 extern u8 gGameSettingsSoundFxVolume;  // gGameSettings.soundFxVolume
@@ -928,7 +928,7 @@ extern u8 gGameSettingsSpeechVolume;  // gGameSettings.speechVolume
 extern u8 gMissionStateResult;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
 extern struct PauseMenuEntry pauseMenuMissionObjectives[];
 extern struct PauseMenuEntry pauseMenuGameSettings[];
@@ -1055,7 +1055,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
                 gSceneViClearFlags |= 0xC;
             }
         }
-        if (D_mission_overlay_8010C9F1 != 0 && (gMissionFlags & 0x100) && s->dimFade < 0.5f) {
+        if (gPauseRaisedMissionFlag100 != 0 && (gMissionFlags & 0x100) && s->dimFade < 0.5f) {
             gMissionFlags &= ~0x100;
         }
         return;
@@ -1118,7 +1118,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
     s->repeatTimer = s->repeatTimer - dt;
     s->unkD7C = s->unkD7C - dt;
     s->medal_timer = s->medal_timer + dt * 0.75f;
-    if (D_main_bss_80138838 != 0) {
+    if (gDebugFreeCameraActive != 0) {
         gSceneViSetFlags &= ~0x1D;
         gSceneViClearFlags |= 0x1D;
         if (D_main_bss_80138926 != 0) {
@@ -1304,7 +1304,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
     s32 wrap = 27; // a variable, not a literal: the target compares against 27 rematerialised in t8
     u16 fl;
 
-    if (D_main_bss_80138838 != 0) {
+    if (gDebugFreeCameraActive != 0) {
         return;
     }
     if (gGameSettingsSpeechVolume == 0) {

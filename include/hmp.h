@@ -17,7 +17,7 @@ struct global_terrain_light_object {
     u8 active;              /* 0x0C */
     u8 mode;                /* 0x0D */
     u8 intesity_boost;      /* 0x0E */
-    u8 unk0F;               /* 0x0F */
+    u8 expansionPakOnly;    /* 0x0F */
     f32 light_direction[3]; /* 0x10 */
     f32 unk24;              /* 0x1C */
 }; // size 0x20
@@ -27,7 +27,7 @@ struct light_object {
     u8  active;           /* 0x0C */
     u8  mode;             /* 0x0D */
     u8  intesity_boost;   /* 0x0E */
-    u8  unk0F;            /* 0x0F */
+    u8  expansionPakOnly; /* 0x0F */
     f32 location[3];      /* 0x10 */
     f32 size_scale;       /* 0x1C */
 }; // size = 0x20

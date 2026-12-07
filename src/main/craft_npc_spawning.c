@@ -1,4 +1,4 @@
-// Craft shadows and destructible structures. allocateCraftShadow builds a CraftNpcCtx: a 3x3 grid of
+// Craft shadows and destructible structures. allocateCraftShadow builds a CraftShadow: a 3x3 grid of
 // shadow quads textured from "pl_crafts/shadows_TM" (loadCraftShadowTextures, gCraftShadowTextureIds);
 // updateCraftShadow places it on the terrain under a craft's BankingBasis, shifted along the light, and fades it
 // when terrain hides it from the camera. staticShadowNpcHandler and fadingShadowNpcHandler are standalone shadow NPCs.
@@ -47,7 +47,7 @@ extern u16 gCraftShadowTextureIds[14];
 
 struct SplineWalkerState {
     f32 pos[3];      /* 0x00 */
-    struct CraftNpcCtx *ctx;  /* 0x0C */
+    struct CraftShadow *ctx;  /* 0x0C */
 };
 
 struct SplineWalkerArgs {
@@ -67,7 +67,7 @@ struct BankingBasis;
 
 struct StubMarkerState {
     f32 pos[3];      /* 0x00 */
-    struct CraftNpcCtx *ctx;  /* 0x0C */
+    struct CraftShadow *ctx;  /* 0x0C */
     f32 timer;                /* 0x10 */
 };
 
@@ -108,7 +108,7 @@ struct DebrisParams {
         s32 health[4];             /* 0x6C: per difficulty */
         struct {
             s32 pad;
-            struct UnkObjectiveArgs args; /* 0x70: objective on destruction */
+            struct ObjectiveCallArgs args; /* 0x70: objective on destruction */
         } objective;
     } u6C;
     s32 detailLevel;                     /* 0x88: detail level */
@@ -239,7 +239,7 @@ void loadCraftShadowTextures(s32 idx) {
 }
 
 
-void sampleCraftShadowGrid(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasis *basis, f32 unusedA, f32 unusedB) {
+void sampleCraftShadowGrid(f32 *pos, struct CraftShadow *ctx, struct BankingBasis *basis, f32 unusedA, f32 unusedB) {
     f32 side[3];
     f32 halfWidth;
     f32 halfLength;
@@ -286,32 +286,32 @@ void sampleCraftShadowGrid(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasi
     grid[7][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[7][0], pos[2] + grid[7][2], D_main_bss_80138058, NULL) - pos[1];
 }
 
-struct CraftNpcCtx *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shadowType) {
-    struct CraftNpcCtx *ctx;
+struct CraftShadow *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shadowType) {
+    struct CraftShadow *ctx;
     u16 *texIds;
     u16 tex;
     s32 zero;
 
-    ctx = rs_malloc(sizeof(struct CraftNpcCtx), 0);
+    ctx = rs_malloc(sizeof(struct CraftShadow), 0);
     loadCraftShadowTextures(shadowType & 0xF);
     texIds = gCraftShadowTextureIds;
     tex = texIds[shadowType & 0xF];
-    zero = ctx->unk24 = ctx->unk28 = ctx->unk2C = 0; /* needed to match: chain stored before unk80 */
-    ctx->unk80 = 9;
-    ctx->unk8C = &ctx->unkC8;
-    ctx->unk20 = zero;
-    ctx->unk30 = &ctx->unk6C;
+    zero = ctx->nodePrev = ctx->unk28 = ctx->unk2C = 0; /* needed to match: chain stored before vertexCount */
+    ctx->vertexCount = 9;
+    ctx->faceGroup = &ctx->faceGroupNext;
+    ctx->nodeNext = zero;
+    ctx->nodeMesh = &ctx->meshNext;
     ctx->unk34 = 0;
-    ctx->unk6C = ctx->unk70 = 0;
-    ctx->unk74 = 0;
-    ctx->unk78.w = 0x02960001;
-    ctx->unk84 = ctx->unk7C = ctx->unk88 = 0;
-    ctx->unk90 = &ctx->quads[4];
-    ctx->unk94 = 0;
-    resetMeshFrameStamp((struct meshdef1 *)&ctx->unk6C);
-    ctx->unkC8 = ctx->unkCC = 0;
-    ctx->unkD0 = ctx->quads;
-    ctx->unkD4 = 4;
+    ctx->meshNext = ctx->meshPrev = 0;
+    ctx->meshSource = 0;
+    ctx->meshFlags.w = 0x02960001;
+    ctx->vertexCount2 = ctx->unk7C = ctx->unk88 = 0;
+    ctx->vertices = &ctx->quads[4];
+    ctx->vertices2 = 0;
+    resetMeshFrameStamp((struct meshdef1 *)&ctx->meshNext);
+    ctx->faceGroupNext = ctx->faceGroupPrev = 0;
+    ctx->faces = ctx->quads;
+    ctx->faceCount = 4;
     zmemcpy((u8 *)ctx->quads, (u8 *)craftShadowQuadTemplate, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == texIds[5] || tex == texIds[12]) {
@@ -330,7 +330,7 @@ struct CraftNpcCtx *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shado
     return ctx;
 }
 
-void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBasis *basis, struct CraftNpcCtx *ctx) {
+void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBasis *basis, struct CraftShadow *ctx) {
     f32 pos[3];
     f32 toCamera[3];
     f32 t;
@@ -349,9 +349,9 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirZ * t;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
-        pos[0] = ctx->unk60;
-        pos[1] = ctx->unk64;
-        pos[2] = ctx->unk68;
+        pos[0] = ctx->posX;
+        pos[1] = ctx->posY;
+        pos[2] = ctx->posZ;
     }
     if (drawList != NULL && !isSphereInViewFrustum(view, 0, pos, 1.0f, NULL)) {
         return;
@@ -396,7 +396,7 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
     }
     if (basis == NULL) {
         alpha = (u32)(ctx->alphaScale * ABS(ctx->fadeAlpha));
-        list = (struct CraftPrimList *)&ctx->unkC8;
+        list = (struct CraftPrimList *)&ctx->faceGroupNext;
         q = list->quads;
         for (i = 0; i < list->count; i++) {
             q->alpha = alpha;
@@ -412,7 +412,7 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         }
         t *= ctx->alphaScale;
         alpha = (u32)(t * ABS(ctx->fadeAlpha));
-        list = (struct CraftPrimList *)&ctx->unkC8;
+        list = (struct CraftPrimList *)&ctx->faceGroupNext;
         q = list->quads;
         for (i = 0; i < list->count; i++) {
             q->alpha = alpha;
@@ -423,19 +423,19 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
     }
     if (drawList != NULL) {
         next = *drawList;
-        ((struct CraftNode *)&ctx->unk20)->next = next;
+        ((struct CraftNode *)&ctx->nodeNext)->next = next;
         if (next != NULL) {
-            next->prev = &((struct CraftNode *)&ctx->unk20)->next;
+            next->prev = &((struct CraftNode *)&ctx->nodeNext)->next;
         }
-        *drawList = (struct CraftNode *)&ctx->unk20;
-        ((struct CraftNode *)&ctx->unk20)->prev = NULL;
+        *drawList = (struct CraftNode *)&ctx->nodeNext;
+        ((struct CraftNode *)&ctx->nodeNext)->prev = NULL;
     }
 }
 
-s32 staticShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct SplineWalkerState *state = (struct SplineWalkerState *)self->ctx;
     struct SplineWalkerArgs *args = arg;
-    struct CraftNpcCtx *ctx;
+    struct CraftShadow *ctx;
 
     switch (msg) {
         case 1:
@@ -448,10 +448,10 @@ s32 staticShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             ctx->lightShift = 0.0f;
             ctx->fadeHeight = 100.0f;
             updateCraftShadow(NULL, NULL, args->unk0, ctx);
-            ctx->unk78.b.mode = 4;
-            state->pos[0] = ctx->unk60;
-            state->pos[1] = ctx->unk64;
-            state->pos[2] = ctx->unk68;
+            ctx->meshFlags.b.mode = 4;
+            state->pos[0] = ctx->posX;
+            state->pos[1] = ctx->posY;
+            state->pos[2] = ctx->posZ;
             /* D_main_bss_80139594 is element [26] of the slot pool gNpcCategoryHeads (`gNpcCategoryHeads[26]`
                gives the same code; only the relocation name differs). Read as an aggregate member, as in the
                original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
@@ -471,10 +471,10 @@ s32 staticShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     return 1;
 }
 
-s32 fadingShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct StubMarkerState *state = (struct StubMarkerState *)self->ctx;
     struct StubMarkerArgs *args = arg;
-    struct CraftNpcCtx *ctx;
+    struct CraftShadow *ctx;
     struct CurvePathParams params;
     f32 t;
 
@@ -500,10 +500,10 @@ s32 fadingShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             params.v[7] = 1.0f;
             params.v[8] = 0.0f;
             updateCraftShadow(NULL, NULL, &params, ctx);
-            ctx->unk78.b.mode = 4;
-            state->pos[0] = ctx->unk60;
-            state->pos[1] = ctx->unk64;
-            state->pos[2] = ctx->unk68;
+            ctx->meshFlags.b.mode = 4;
+            state->pos[0] = ctx->posX;
+            state->pos[1] = ctx->posY;
+            state->pos[2] = ctx->posZ;
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
@@ -629,7 +629,7 @@ enum PlayerCraft getPlayerVehicleId(s32 playerId) {
 }
 
 u16 *getPlayerRecordTargetBuffer(s32 playerIdx) {
-    return gPlayers[playerIdx].inner.unk034;
+    return gPlayers[playerIdx].inner.triggerZoneList;
 }
 
 u16 getPlayerNpcSlot(s32 playerIdx) {
@@ -642,7 +642,7 @@ u16 getPlayerNpcSlot(s32 playerIdx) {
 const u16 rodata_junk_koelsch_HMT_0 = 0x8005;
 const u32 rodata_junk_koelsch_HMT_1[] = { 0x45010004, 0x00000000 };
 
-u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *state) {
+u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state) {
     f32 scale;
     char *name;
     f32 sx, sy, sz;
@@ -701,7 +701,7 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 extern s32 gMissionDifficulty;
 extern s32 D_8010CA20;
 s32 getCutsceneDestroyedModel(char *, char *, s32, u8);
@@ -716,7 +716,7 @@ union DestructionDebrisMsg {
     struct DebrisInfoMsg info; /* 11: report type and health */
 };
 
-s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union DestructionDebrisMsg *arg) {
+s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, union DestructionDebrisMsg *arg) {
     struct DebrisState *ctx;
     struct DebrisVec3 hitpos;
     struct DebrisVec3 spawnPos;
@@ -777,7 +777,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                 } else {
                     ctx->slot42 = 0xFFFF;
                 }
-                ctx->slot3C = linkNpcIntoChain(D_main_bss_8013957C, self);
+                ctx->slot3C = linkNpcIntoChain(gNpcCategoryHeadCollidables, self);
                 self->mesh = (u32)ctx->mesh;
                 ctx->mesh->flags |= 0x20;
             } else {

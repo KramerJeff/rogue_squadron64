@@ -156,7 +156,7 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
             }
             break;
         case 4:
-            settings->unk02 = runDebugOptionChooser(3, "CHOOSE DIFFICULTY:");
+            settings->difficulty = runDebugOptionChooser(3, "CHOOSE DIFFICULTY:");
             gMenuOverlayScreen = 5;
             break;
         case 5:
@@ -173,21 +173,21 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
                 if (flags & 0x20) {
                     gGameSettings.currentLevel = dLevelByDemoId[gGameSettings.demoId];
                     gGameSettings.vehicleId = dDefaultCraftForLevel[gGameSettings.currentLevel];
-                    gGameSettings.unk02 = 0;
-                    gMissionState.unk20 = 0;
+                    gGameSettings.difficulty = 0;
+                    gMissionState.showLegalScreen = 0;
                     gMenuOverlayScreen = 12;
                 } else if (flags & 0x200) {
                     gGameSettings.unlockAndSettingsFlags[1] = flags & ~0x200;
-                    gMissionState.unk20 = 0;
+                    gMissionState.showLegalScreen = 0;
                     gMenuOverlayScreen = 10;
                 } else if (gGameSettings.cheatCodeFlags[0] & 0x200000) {
-                    gMissionState.unk20 = 0;
+                    gMissionState.showLegalScreen = 0;
                     gMenuOverlayScreen = 8;
                 } else if (gGameSettings.cheatCodeFlags[0] & 0x2000000) {
-                    gMissionState.unk20 = 0;
+                    gMissionState.showLegalScreen = 0;
                     gMenuOverlayScreen = 12;
                 } else {
-                    gMissionState.unk20 = 0;
+                    gMissionState.showLegalScreen = 0;
                     gMissionState.unk22 = 0;
                     gMissionState.unk23 = 0;
                     gMenuOverlayScreen = 1;
@@ -274,7 +274,7 @@ u8 runLevelSelectScreen(struct GameSettings *settings, s32 controllerIndex) {
     shutdownLevelSelectScreen();
     if (result != 0xFFFFFE) {
         settings->currentLevel = result;
-        settings->unk02 = 0;
+        settings->difficulty = 0;
         return 1;
     } else {
         return 0;

@@ -61,7 +61,7 @@ struct AtPtTemplate {
     f32 scale[3];                       /* 0x28 */
     u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 despawnOutOfRange;              /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 walkSpeed;                      /* 0x90 */
@@ -87,7 +87,7 @@ typedef struct {
     /* 0x40 */ struct meshdef0_inner *barrelMat;
     /* 0x44 */ struct meshdef0 *gunPart;
     /* 0x48 */ struct meshdef0 *barrelPart;
-    /* 0x4C */ struct CraftNpcCtx *path;
+    /* 0x4C */ struct CraftShadow *shadow;
     /* 0x50 */ f32 radius;
     /* 0x54 */ f32 scale;
     /* 0x58 */ f32 aimTurnRate;
@@ -382,7 +382,7 @@ void switchAtPtWalkAnim(AtPt *ctx) {
         return;
     }
     ctx->dur = 1.0f / (ctx->dur * ctx->rate);
-    ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
+    ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].firstChild, ctx->anim[ctx->animIdx]);
     ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
     setModelAnimSlotCycleDuration(ctx->animSlot, ctx->dur);
     playAtPtFootstepSounds(ctx, 10.0f, 1);
@@ -463,7 +463,7 @@ static inline s32 atPtAimHasLos(AtPt *ctx) {
     return hit;
 }
 
-s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
     struct AtPtParent *parent;
@@ -534,11 +534,11 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ctx->aimYaw = 0.0f;
         ctx->aimPitch = 0.0f;
         ctx->outOfRange = 0;
-        ctx->path = allocateCraftShadow(ctx->scale * 6.0f, ctx->scale * 10.0f, 10);
-        ctx->path->fadeHeight = 1.0f;
-        ctx->path->forwardOffset = ctx->scale * 0.0f;
-        ctx->path->lightShift = 0.0f;
-        ctx->path->alphaScale = 0.6f;
+        ctx->shadow = allocateCraftShadow(ctx->scale * 6.0f, ctx->scale * 10.0f, 10);
+        ctx->shadow->fadeHeight = 1.0f;
+        ctx->shadow->forwardOffset = ctx->scale * 0.0f;
+        ctx->shadow->lightShift = 0.0f;
+        ctx->shadow->alphaScale = 0.6f;
         createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
                             msg == 1 ? NULL : (void *)parent);
         if (*name != '-') {
@@ -556,7 +556,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ctx->anim[0] = load_model_animation("reb_stuff/atpt_walk");
         ctx->anim[1] = load_model_animation("reb_stuff/atpt_start");
         ctx->anim[2] = load_model_animation("reb_stuff/atpt_stop");
-        ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
+        ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].firstChild, ctx->anim[ctx->animIdx]);
         ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
         ctx->phase = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f);
         ctx->dur = 1.0f / (ctx->tmpl->walkSpeed * ctx->rate);
@@ -569,7 +569,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             clearModelAnimChannelEntry(ctx->chan);
             releaseModelAnimSlot(ctx->animSlot);
         }
-        rs_free(ctx->path);
+        rs_free(ctx->shadow);
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->obj);
         releaseMeshInstance(ctx->mesh);
@@ -770,8 +770,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 releaseMeshInstanceId((void *)ctx->mesh);
                 buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             }
-            if (ctx->path != NULL) {
-                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;

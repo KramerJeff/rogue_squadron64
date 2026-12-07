@@ -30,7 +30,7 @@ extern u8 gFaceRefCount;
 extern Gfx *gDLChunkEnd;
 extern struct DisplayListBuffer **gCurDLChunkHead;
 extern s32 gRenderPassCount;
-extern struct D_main_bss_80117C08_type gDepthDrawEntries[0x200];
+extern struct DepthDrawEntry gDepthDrawEntries[0x200];
 extern Gfx *gColLoadCmd;
 extern Gfx *gColLoadBuf;
 extern u8 gColLoadCount;
@@ -703,7 +703,7 @@ s32 frameStartReset(void) {
 
     gViewportX0 = 0;
     gViewportY0 = 0;
-    D_main_bss_8011DC50 = NULL;
+    gFrameDLChunkLink = NULL;
     gViewportX1 = gScreenWidth - 1;
     gViewportY1 = gScreenHeight - 1;
     releaseFrameDLChunks();
@@ -757,7 +757,7 @@ void discardFramebufferHeap(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
-    gFrameRenderState.sched.unk0 = 1;
+    gFrameRenderState.sched.frameInProgress = 1;
     discardFramebufferHeap();
     return 1;
 }
@@ -786,16 +786,16 @@ extern struct DrawRefWord12 gOrderedDrawDl[];
 extern struct DrawRefWord12 gOrderedDrawMtx[];
 
 s32 beginFrameDLChunk(void) {
-    struct D_main_bss_80117C08_type *n;
+    struct DepthDrawEntry *n;
     s32 k;
     s32 st;
     s32 j;
     s32 i;
 
     gDisplayListHead = allocateDisplayListBuffer();
-    if (D_main_bss_8011DC50 != NULL) {
-        D_main_bss_8011DC50->words.w0 = 0x07000000;
-        D_main_bss_8011DC50->words.w1 = (u32)(gDisplayListHead - 1);
+    if (gFrameDLChunkLink != NULL) {
+        gFrameDLChunkLink->words.w0 = 0x07000000;
+        gFrameDLChunkLink->words.w1 = (u32)(gDisplayListHead - 1);
     } else {
         gFrameDLStart = (u64 *)gDisplayListHead;
         gSPDisplayList(gDisplayListHead++, gFrameInitDisplayList);
@@ -839,7 +839,7 @@ s32 beginFrameDLChunk(void) {
         }
     }
     DL_ENSURE_ROOM();
-    D_main_bss_8011DC50 = gDisplayListHead++;
+    gFrameDLChunkLink = gDisplayListHead++;
     return 1;
 }
 
@@ -866,7 +866,7 @@ s32 initRenderStateArrays(void) {
 
 s32 drawFrameProfilerBars(void) {
     beginFrameDLChunk();
-    gDisplayListHead = D_main_bss_8011DC50;
+    gDisplayListHead = gFrameDLChunkLink;
     gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, gCpuFrameTime, gViewportY1 - 0x28, 0xFF, 0xFF, 0x00);
     gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, gRspGfxTime, gViewportY1 - 0x23, 0x00, 0x00, 0xFF);
     gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, gDpDoneTime, gViewportY1 - 0x1E, 0xFF, 0x00, 0x00);
@@ -1015,7 +1015,7 @@ void bufferArbiterProducerScanWait(void) {
         gFrameRenderState.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    gFrameRenderState.sched.unk0 = 0;
+    gFrameRenderState.sched.frameInProgress = 0;
     bufferArbiterProducerMark();
     cnt = &gFbArbiter.count;
     do {
@@ -1542,11 +1542,11 @@ void transformLightByType(struct SceneLight *light, f32 (*mtx)[3]) {
 }
 
 extern f32 gPrimDepth;
-extern s32 D_main_8003775C[];
-extern s32 D_main_8003776C[];
+extern s32 gMaterialRenderPresetModeTable[];
+extern s32 gMaterialSecondaryPresetModeTable[];
 extern s32 gRenderPresetModeBits;
 extern s32 gSecondaryPresetModeBits;
-extern u8 D_main_bss_8011A861;
+extern u8 gAntialiasMode;
 extern u8 gCurMaterialRenderMode;
 
 // The real gbi macros matter here: their plain { } block (not do { } while (0)) gives the target's scheduling.
@@ -1578,12 +1578,12 @@ Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *alphaCache, u8 *modeCache) {
         setGeom |= 1;
     }
     if (flags & 0x1C00000) {
-        mode |= D_main_8003775C[(flags & 0x1C00000) >> 22];
+        mode |= gMaterialRenderPresetModeTable[(flags & 0x1C00000) >> 22];
     } else {
         mode |= gRenderPresetModeBits;
     }
     if (flags & 0xE000000) {
-        mode |= D_main_8003776C[(flags & 0xE000000) >> 25];
+        mode |= gMaterialSecondaryPresetModeTable[(flags & 0xE000000) >> 25];
     } else {
         mode |= gSecondaryPresetModeBits;
     }
@@ -1610,17 +1610,17 @@ Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *alphaCache, u8 *modeCache) {
     if (sel != 0) {
         switch (sel) {
             case 0x30000000:
-                D_main_bss_8011A861 = 1;
+                gAntialiasMode = 1;
                 break;
             case 0x20000000:
-                D_main_bss_8011A861 = 2;
+                gAntialiasMode = 2;
                 break;
             case 0x10000000:
-                D_main_bss_8011A861 = 0;
+                gAntialiasMode = 0;
                 break;
         }
     } else {
-        D_main_bss_8011A861 = gVideoFlags[0];
+        gAntialiasMode = gVideoFlags[0];
     }
     *modeCache = 0x7F;
     *alphaCache = 0xFF;
@@ -3882,10 +3882,10 @@ void setViewAspectScale(f32 scale) {
 
 void *rs_malloc(u32, u16);
 extern s32 gDepthBuffer;
-extern u8 D_main_bss_8011A862;
+extern u8 gViAntialiasFlag;
 extern u8 gViInterlaceFlag;
 extern u8 gFieldRenderFlag;
-extern u8 D_main_bss_8011A865;
+extern u8 gViFieldModesFlag;
 extern u8 gViDitherFilterFlag;
 extern u8 gViDivotFlag;
 extern u8 gViGammaFlag;
@@ -3935,13 +3935,13 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     rm = gVideoFlags; // the target keeps &[0] and &[1] in two registers
     cur = rm + 1;
     rm[1] = (flags & 1) ? 1 : (flags & 2);
-    D_main_bss_8011A862 = (flags >> 2) & 1;
+    gViAntialiasFlag = (flags >> 2) & 1;
     gViGammaFlag = (flags >> 5) & 1;
     gViDitherFilterFlag = (flags >> 3) & 1;
     gViDivotFlag = (flags >> 4) & 1;
     gViInterlaceFlag = (flags >> 6) & 1;
     gFieldRenderFlag = (flags >> 7) & 1;
-    D_main_bss_8011A865 = (flags >> 8) & 1;
+    gViFieldModesFlag = (flags >> 8) & 1;
     gTextureArenaStart = textureArena;
     gTextureArenaEnd = textureArena + textureArenaSize;
     gFrameRenderState.nMats = nMats;
@@ -4045,7 +4045,7 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     gTimeSnapshotPrevTime.v = -1;
     gPrevFrameRetraceTime = -1;
     gFrameRetraceDelta = 0;
-    gFrameRenderState.sched.unk0 = 0;
+    gFrameRenderState.sched.frameInProgress = 0;
     return 1;
 }
 
@@ -4074,7 +4074,7 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         gFrameRenderState.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    gFrameRenderState.sched.unk0 = 0;
+    gFrameRenderState.sched.frameInProgress = 0;
     bufferArbiterProducerMark();
     do {
         waitOnVideoQueue();

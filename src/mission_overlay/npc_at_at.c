@@ -53,8 +53,8 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
     u16 best;
     s32 point;
     f32 *pos;
-    struct D_80130BB8_type *ctx;
-    struct D_80130BB8_type *bestCtx;
+    struct NpcContext *ctx;
+    struct NpcContext *bestCtx;
     u16 idx;
     s32 j;
     s32 k;
@@ -284,7 +284,7 @@ struct AtAtTemplate {
     s32 flags;                         /* 0x4C: flags (0x40000000 head off, 0x80000000 linked) */
     u8 pad50[0x6C - 0x50];
     s32 health;                         /* 0x6C: health (read indexed by gMissionDifficulty) */
-    struct UnkObjectiveArgs objective; /* 0x70 */
+    struct ObjectiveCallArgs objective; /* 0x70 */
     s32 destroyOutOfRange;                         /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
     f32 walkRate;                         /* 0x90: walk cycle rate */
@@ -308,7 +308,7 @@ struct UnkAtAtActor {
     struct AtAtHmtNode *headNode;   /* 0x40: head */
     struct AtAtMaterial *jointPart;  /* 0x44 */
     struct AtAtMaterial *headPart;  /* 0x48 */
-    struct CraftNpcCtx *path;   /* 0x4C: path */
+    struct CraftShadow *shadow; /* 0x4C */
     f32 radius;                   /* 0x50: radius */
     f32 scale;                   /* 0x54: scale */
     f32 headYaw;                   /* 0x58: head yaw */
@@ -888,7 +888,7 @@ static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u
     }
 }
 
-s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkAtAtActor *ctx;
     struct AtAtTemplate *tmpl;
     struct AtAtParent *parent;
@@ -982,11 +982,11 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         ctx->nextFoot = 0;
         ctx->outOfRangeCount = 0;
         ctx->audioActive = 0;
-        ctx->path = allocateCraftShadow(ctx->scale * 12.0f, ctx->scale * 32.0f, 11);
-        ctx->path->fadeHeight = 7.0f;
-        ctx->path->forwardOffset = ctx->scale * 0.0f;
-        ctx->path->lightShift = 0.0f;
-        ctx->path->alphaScale = 0.6f;
+        ctx->shadow = allocateCraftShadow(ctx->scale * 12.0f, ctx->scale * 32.0f, 11);
+        ctx->shadow->fadeHeight = 7.0f;
+        ctx->shadow->forwardOffset = ctx->scale * 0.0f;
+        ctx->shadow->lightShift = 0.0f;
+        ctx->shadow->alphaScale = 0.6f;
         createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initActorFromSpawnTemplate,
                             msg == 1 ? NULL : (void *)parent);
         ctx->lodOverrideTimer = 0.0f;
@@ -1049,7 +1049,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             ctx->audioActive = 0;
             sndRemoveEmitter((void *)ctx->audioNode);
         }
-        rs_free(ctx->path);
+        rs_free(ctx->shadow);
         if (ctx->bodyChild != 0xFFFF) {
             destroyNpcSlotByIndex(ctx->bodyChild);
             ctx->bodyChild = 0xFFFF;
@@ -1292,11 +1292,11 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
            (message 5's ht then goes above them, at sp+0xB8) */
         if (ctx->audioActive != 0)
             sndUpdateEmitter((void *)ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
-        if (ctx->path != NULL) {
+        if (ctx->shadow != NULL) {
             struct UnkHmtTexInfo tex;
 
             computeAttachPointTransform((void *)ctx->mesh, (u8 *)strAtAtBodyAttach, 0, tex.pos, NULL, 0);
-            updateCraftShadow(draw->nodes, draw->render, (void *)&tex, ctx->path);
+            updateCraftShadow(draw->nodes, draw->render, (void *)&tex, ctx->shadow);
             return 1;
         }
         break;

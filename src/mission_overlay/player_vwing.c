@@ -38,7 +38,7 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
     f32 hp;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state[0] = player;
     p->craftType = 3;
     initPlayerCraftMovementMode(p);
@@ -48,40 +48,40 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     }
     p->currentHealth = hp;
     p->maxHealth = hp;
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
     p->blasterTimers[0] = 0.0f;
-    p->unk0CC[9] = 0.14999999f;
-    p->unk0CC[7] = 3.0f;
-    p->unk0CC[8] = 3.0f;
-    p->unk0CC[10] = 0.33333334f;
-    p->unk0CC[11] = 1.6f;
-    p->unk0CC[12] = 1.5f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 20.0f;
-    p->unk0CC[17] = -40.0f;
-    p->unk0CC[18] = -45.0f;
-    p->unk0CC[19] = 50.0f;
-    p->unk0CC[21] = 45.0f;
-    p->unk0CC[22] = 75.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[34] = 50.0f;
-    p->unk0CC[23] = 0.25f;
-    p->unk0CC[24] = 0.25f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 1.75f;
+    p->flightParams[9] = 0.14999999f;
+    p->flightParams[7] = 3.0f;
+    p->flightParams[8] = 3.0f;
+    p->flightParams[10] = 0.33333334f;
+    p->flightParams[11] = 1.6f;
+    p->flightParams[12] = 1.5f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 20.0f;
+    p->flightParams[17] = -40.0f;
+    p->flightParams[18] = -45.0f;
+    p->flightParams[19] = 50.0f;
+    p->flightParams[21] = 45.0f;
+    p->flightParams[22] = 75.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[34] = 50.0f;
+    p->flightParams[23] = 0.25f;
+    p->flightParams[24] = 0.25f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 1.75f;
     // matching trick: the two 0.2f stores are placed apart (here and after unk170[0]) so the constant's live
     // range gives it $f10 and the last store is not hoisted
     p->blasterTimers[1] = 0.2f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[33] = 5.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[33] = 5.0f;
     p->blasterTimers[2] = 0.05f;
     state[6] = 0;
     ((u8 *)state)[0x1C] = 0;
@@ -163,8 +163,8 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
     f32 one;
 
     p = &gPlayers[st->slot].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        targetSpeed = p->unk0CC[8]; // before the reads: the target loads it between the first read and its store
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        targetSpeed = p->flightParams[8]; // before the reads: the target loads it between the first read and its store
         // through the matrix address: the target folds gPlayers+0x250 into one base for the three reads
         craftAxis.x = (&gPlayers[p->playerIndex].inner.craftMatrix)->m[0][0];
         craftAxis.y = (&gPlayers[p->playerIndex].inner.craftMatrix)->m[1][0];
@@ -175,12 +175,12 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
         vec3Dot(&craftAxis, &down);
         if ((VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && VW_BOOST(p) == 0.0f) {
             targetSpeed -= 1.0f;
-            p->unk0CC[19] = 90.0f;
+            p->flightParams[19] = 90.0f;
         } else {
-            p->unk0CC[19] = 50.0f;
+            p->flightParams[19] = 50.0f;
         }
         if (0.0f < VW_BOOST(p)) {
-            p->unk0CC[19] = 30.0f;
+            p->flightParams[19] = 30.0f;
         }
         if (targetSpeed < 2.25f) {
             targetSpeed = 2.25f;
@@ -199,7 +199,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && p->unk0CC[7] < 3.0f &&
+        if (!(VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && p->flightParams[7] < 3.0f &&
             VW_BOOST(p) == 0.0f) {
             targetSpeed += 1.0f;
             if (3.0f < targetSpeed) {
@@ -246,16 +246,16 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
             startPlayerRumblePattern(p, 8);
             setCraftAnimationSlotParams(0, 2, 10.799999f);
         }
-        p->unk0CC[8] = targetSpeed;
-        if (p->unk0CC[9] < targetSpeed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = targetSpeed;
+        if (p->flightParams[9] < targetSpeed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = targetSpeed;
+            p->flightParams[7] = targetSpeed;
         }
-        if (targetSpeed - p->unk0CC[7] < -p->unk0CC[10]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        if (targetSpeed - p->flightParams[7] < -p->flightParams[10]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[10];
         } else {
-            p->unk0CC[7] = targetSpeed;
+            p->flightParams[7] = targetSpeed;
         }
     }
     // set before the call: reload rematerialises the 1.0 after sched1, so it is loaded before st->slot as in the target
@@ -346,7 +346,7 @@ void playerVwingUpdateWeapons(struct VwingState *st, f32 dt) {
     s32 lockId;
 
     p = &gPlayers[st->slot].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
         if (0.0f < p->blasterTimers[0]) {
             p->blasterTimers[0] = p->blasterTimers[0] - dt;
             goto lock;
@@ -443,13 +443,13 @@ void playerVwingInit(s32 *, s32, s32);
 void playerVwingUpdateFlight(struct VwingState *, f32);
 void playerVwingUpdateWeapons(struct VwingState *, f32);
 
-s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
+s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 emitterArgs[2];
     f32 *spawnArgs;
-    struct CraftNpcCtx *ctx;
+    struct CraftShadow *ctx;
 
     if (msg != 2 && (gMissionFlags & 4)) {
         return 1;
@@ -491,7 +491,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
     case 12:
         p = &gPlayers[*state].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerVwingInit(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -519,7 +519,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
     case 4:
         p = &gPlayers[*state].inner;
         releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 if (gGameSettingsCheatCodeFlags & 2) {
                     f32 sp18[0x30 / 4];
@@ -527,8 +527,8 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->craftShadow);
+                if (!(p->stateFlags.flags & 0x80)) {
+                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, msgData, p->frame.f);

@@ -6,7 +6,7 @@
 struct GameSettings {
     /* 0x00 */ u8  currentLevel; // Should really be an `enum Level` but enums types are bigger than 1 byte
     /* 0x01 */ u8  vehicleId; // Should really be an `enum PlayerCraft` but enums types are bigger than 1 byte
-    /* 0x02 */ u8  unk02;
+    /* 0x02 */ u8  difficulty; // copied to gMissionDifficulty at mission start
     /* 0x03 */ u8  secondaryWeapon; // Should really be an `enum SecondaryWeapon` but enum types are bigger than 1 byte
     /* 0x04 */ u8  saveSlot;
     /* 0x05 */ u8  controllerSetting; // Should really an `enum ControllerSetting` but enums types are bigger than 1 byte
@@ -47,7 +47,7 @@ struct GameSettings {
     */
     /* 0x13 u8  soundResolutionSettings; */
     /* 0x14 */ u8  demoId;
-    /* 0x15 */ u8  unk15;
+    /* 0x15 */ u8  demoCycleCount; // cycleIdleDemoId: full demo rotations (0-4) before demo 5 plays
     /* 0x16 */ u8  noControllerAtBoot;
     /* 0x17 */ u8  unk17;
     /* 0x18 */ u32 cheatCodeFlags[2]; // probably 2 words big for insurance, incase they added more cheats. In practice this is oversized

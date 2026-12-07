@@ -1,5 +1,5 @@
 // Game settings and save data: boot-time loading of the save (runIdleFramesAndLoadSaveData), copying between
-// gGameSettings / gMissionState and the saved body gSaveDataBody (struct D_8013A5C0_type: settings, three pilot
+// gGameSettings / gMissionState and the saved body gSaveDataBody (struct SaveDataBody: settings, three pilot
 // accounts, the Elite Rogues high-score table), unlock and cheat flags, and persisting the body through
 // writeSaveRecord, inline or on the save service worker (gSaveServiceWorkerId, saveServiceWorker).
 // Entry points: runIdleFramesAndLoadSaveData, applySaveSlotToMissionState, createAccountProfile,
@@ -126,8 +126,8 @@ void runIdleFramesAndLoadSaveData(void) {
     gCinematicActive = 0;
     gCutsceneIsExtro = 0;
     gEndingCutsceneActive = 0;
-    gMissionState.unk20 = 1;
-    gMissionState.unk21 = 0;
+    gMissionState.showLegalScreen = 1;
+    gMissionState.pilotLoaded = 0;
     do {
         i++;
         copyPolledControllerPads();
@@ -166,7 +166,7 @@ void applySaveSlotToMissionState(u8 accountIndex) {
     gGameSettings.saveSlot = accountIndex;
     parseAccountDataBytes(acct, medals);
     zmemcpy(gMissionState.medalPerLevel, medals, 0x13);
-    gMissionState.unk21 = 1;
+    gMissionState.pilotLoaded = 1;
     if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
         gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
     }
@@ -254,9 +254,9 @@ void highScoreBubbleSort(u8 levelId) {
 void applyAccountUnlocksToSettings(void) {
     u32 i; /* u32 counter truncated with (u8) at each use: matching artifact */
 
-    gGameSettings.unlockAndSettingsFlags[1] = gSaveDataBody.unk00;
+    gGameSettings.unlockAndSettingsFlags[1] = gSaveDataBody.settingsFlags1;
     for (i = 0; (u8)i < 1; i++) {
-        gGameSettings.unlockAndSettingsFlags[(u8)i] = (gGameSettings.unlockAndSettingsFlags[(u8)i] & ~0x8B) | (gSaveDataBody.unk04 & 0x8B);
+        gGameSettings.unlockAndSettingsFlags[(u8)i] = (gGameSettings.unlockAndSettingsFlags[(u8)i] & ~0x8B) | (gSaveDataBody.controlOptionFlags & 0x8B);
     }
     gGameSettings.cheatCodeFlags[0] = 0;
     gGameSettings.cheatCodeFlags[1] = 0;
@@ -293,8 +293,8 @@ void serializeSettingsToSaveAndPersist(void) {
 
     gSaveDataBody.cheatCodeFlags[0] = 0;
     gSaveDataBody.cheatCodeFlags[1] = 0;
-    gSaveDataBody.unk00 = gGameSettings.unlockAndSettingsFlags[1];
-    gSaveDataBody.unk04 = gGameSettings.unlockAndSettingsFlags[0] & 0x8B;
+    gSaveDataBody.settingsFlags1 = gGameSettings.unlockAndSettingsFlags[1];
+    gSaveDataBody.controlOptionFlags = gGameSettings.unlockAndSettingsFlags[0] & 0x8B;
     gSaveDataBody.musicVolume = gGameSettings.musicVolume;
     gSaveDataBody.soundFxVolume = gGameSettings.soundFxVolume;
     gSaveDataBody.speechVolume = gGameSettings.speechVolume;
@@ -327,7 +327,7 @@ void serializeSettingsToSaveAndPersist(void) {
 void setUnlockBitAndPersist(u8 idx) {
     u8 *byte;
     u8 buf[0x10];
-    struct D_8013A5C0_type *save = &gSaveDataBody;
+    struct SaveDataBody *save = &gSaveDataBody;
 
     byte = &save->unkA3[idx >> 3];
     if (!((*byte >> (idx & 7)) & 1)) {
@@ -468,7 +468,7 @@ void createAccountProfile(u8 *name, s32 id) {
     rs_memset(gMissionState.medalPerLevel, 0, 0x13);
     gGameSettings.currentLevel = 0;
     gGameSettings.saveSlot = id;
-    gMissionState.unk21 = 1;
+    gMissionState.pilotLoaded = 1;
     if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
         gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
     }
@@ -667,11 +667,11 @@ s32 isViModeTypePal(void) {
 void cycleIdleDemoId(void) {
     gGameSettings.demoId = (gGameSettings.demoId + 1) % 6;
     if (gGameSettings.demoId == 5) {
-        if (gGameSettings.unk15 < 4) {
-            gGameSettings.unk15 += 1;
+        if (gGameSettings.demoCycleCount < 4) {
+            gGameSettings.demoCycleCount += 1;
             gGameSettings.demoId = 0;
         } else {
-            gGameSettings.unk15 = 0;
+            gGameSettings.demoCycleCount = 0;
         }
     }
 }

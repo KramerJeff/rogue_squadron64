@@ -3,14 +3,14 @@
 
 #include "hud.h"
 
-void  insertLookupEntry(struct some_ui_list_root*, struct ui_element_mk2*, u8);
-void  removeLookupTableEntry(struct some_ui_list_root*, struct ui_element_mk2*);
-struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root*);
-struct some_ui_list_root *allocateSlotTable(u16);
-void  destroyLookupTable(struct some_ui_list_root*);
-u32   getLookupEntryActive(struct some_ui_list_root*, struct ui_element_mk2*);
-void  setLookupEntryActive(struct some_ui_list_root*, struct ui_element_mk2*, u8);
-void  setLookupEntryPriority(struct some_ui_list_root*, struct ui_element_mk2*, u8);
+void  insertLookupEntry(struct UiLookupTable*, struct ui_element_mk2*, u8);
+void  removeLookupTableEntry(struct UiLookupTable*, struct ui_element_mk2*);
+struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct UiLookupTable*);
+struct UiLookupTable *allocateSlotTable(u16);
+void  destroyLookupTable(struct UiLookupTable*);
+u32   getLookupEntryActive(struct UiLookupTable*, struct ui_element_mk2*);
+void  setLookupEntryActive(struct UiLookupTable*, struct ui_element_mk2*, u8);
+void  setLookupEntryPriority(struct UiLookupTable*, struct ui_element_mk2*, u8);
 void *load_asset_with_malloc_flags(char*, u16);
 void *load_asset(char*);
 

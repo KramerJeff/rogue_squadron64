@@ -31,22 +31,22 @@
 #include "mission_overlay/unidentified_0E4C70.h"
 
 
-s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 datItemActorNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcShieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
+s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 datItemActorNpcHandler(struct NpcContext *self, u16 msg, void *arg);
+s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcShieldUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 npcPowerUpUpdate(struct NpcContext *self, u16 msg, void *arg);
 
 /* A level dat item as load_dat_file_assets reads it (dat.h `dat_item_header` plus two subtype fields). */
 struct LdDatItem {
@@ -92,7 +92,7 @@ s32 load_dat_file_assets(void) {
     rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;
     for (i = 0; i < ((struct LdDatList *)gLevelDat.file)->count; i++) {
-        if (((struct LdDatList *)gLevelDat.file)->items[i]->header.unk03 == 0 || gGameSettings.expansionPakPresent != 0) {
+        if (((struct LdDatList *)gLevelDat.file)->items[i]->header.expansionPakOnly == 0 || gGameSettings.expansionPakPresent != 0) {
             lightColor = NULL;
             subtype = ((struct LdDatList *)gLevelDat.file)->items[i]->header.subtype;
             prefix = "";

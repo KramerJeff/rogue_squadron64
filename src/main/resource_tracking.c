@@ -326,7 +326,7 @@ extern u16 D_main_bss_80139594;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, void *payload) {
+s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
     f32 eye[3];
     f32 len;
     u8 *vel;

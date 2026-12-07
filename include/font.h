@@ -14,7 +14,7 @@ struct Font {
     s16   lineSpacing;                   /* 0x00A */
     char *symbolList;                    /* 0x00C */
     char *fontName;                      /* 0x010 */
-    UNIDENTIFIED_TYPE *unk014;           /* 0x014 */
+    UNIDENTIFIED_TYPE *fixedWidth;       /* 0x014 */
     u8   *glyphWidths;                   /* 0x018 */
     u8    spaceExtra;                    /* 0x01C */
     u8    mipLevelCount;                 /* 0x01D */
@@ -32,7 +32,7 @@ struct Font {
     u32   maxGlyphs;                     /* 0x0E8 */
     UNIDENTIFIED_TYPE *glyphPosPool;     /* 0x0EC */
     UNIDENTIFIED_TYPE *glyphIdPool;      /* 0x0F0 */
-    struct some_ui_list_root *uiList;    /* 0x0F4 */
+    struct UiLookupTable *uiList;    /* 0x0F4 */
     u8    materialPrefix;                /* 0x0F8 */
     u8    pad0F9[3];                     /* 0x0F9 */
     UNIDENTIFIED_TYPE *tabStops;         /* 0x0FC */

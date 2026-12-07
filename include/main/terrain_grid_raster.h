@@ -4,7 +4,7 @@
 #include "common_types.h"
 
 #include "PR/ultratypes.h"
-struct D_80130BB8_type;
+struct NpcContext;
 
 struct hmp_related_linked_list {
     u16 prev;      /* 0x0 */
@@ -33,7 +33,7 @@ void binPolygonIntoTerrainGrid(Vec3f *poly);
 struct GridNode * streamTerrainGridCellsByDistance(Vec3f *frustum, Vec3f origin);
 s32 buildGridCellMeshForFace(struct GridNode *farthest, struct GridFace **nearListOut);
 s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDegrees);
-s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp);
+s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp);
 void loadLevelAssets(s32 maxCells);
 void updateTerrainViewDistance(u8 *camera);
 

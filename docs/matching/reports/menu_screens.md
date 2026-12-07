@@ -141,7 +141,7 @@ was stopped once the hand fix matched).
   `drawControllerModel` (the matrix copy and list-link block in `do { } while (0)`, `s32 i` with an
   `(i & 0xFF) < 3` test). Needs a prototype for `computeScaledEnvMapUvs` above it (it is defined later in the
   file; without one the `f32` is passed as a double). `arg1 * 1.54f` must go into its own variable: reusing the
-  `t` of `arg2 / 45.0f` spills `arg1` to the stack as well as `arg3`. The light at `D_menu_overlay_800CCD10` is
+  `t` of `arg2 / 45.0f` spills `arg1` to the stack as well as `arg3`. The light at `gMedalLight` is
   reached through a local view struct, `UnkMenuSceneLight` (`dir0` at +0x18, `dir1` at +0x70).
 
 New in the file: `UnkMenuSceneLight`, `EnvMapGroupList`, `EnvMapMesh` (copies of the cinematic_overlay ones),
@@ -152,7 +152,7 @@ compiled into two overlays, so their structs could live in a shared header.
 
 Note for the orchestrator: the session scratchpad directory is shared between workers. A helper script I wrote
 there was overwritten by another worker's script with the same name, so I kept everything in `~/rs64_work/menu_screens/`.
-- Orchestrator follow-up: the light at `D_menu_overlay_800CCD10` was reached through a second struct view
+- Orchestrator follow-up: the light at `gMedalLight` was reached through a second struct view
   (`UnkMenuSceneLight` cast). The two direction vectors are now fields `dir0` (0x18) and `dir1` (0x70) of
   `struct UnkMenuObjColor`, which `setMedalLightColors` already uses, so `drawMedalModel` uses plain
   field accesses. Still `OBJECT MATCH`.
@@ -463,7 +463,7 @@ No `INCLUDE_RODATA` line has to change.
   `%hi(gConcertHallDisplayIndex)` from 30 to 36. Its global-alloc priority then passes `song`'s (0.0834 against
   0.0859 before), so it gets s6 and `song` gets s7. A test with one extra real load showed the same flip. Wrapping any
   of the idx accesses works (the `case 0x1C` body, or either decrement); the whole if/else reads best.
-- The list insert of `D_menu_overlay_800CFEF0` sits in `do { } while (0)`. This keeps the `lui v0,%hi(...CFEF0)`
+- The list insert of `gConcertHallGlowNode` sits in `do { } while (0)`. This keeps the `lui v0,%hi(...CFEF0)`
   ahead of the list-head load.
 - `musicState = 1;` comes **after** `sendServiceMessage(...)`. This puts `move a3,zero` right after `move a2,s0`.
   None of the six orders of the three request stores did that, and neither did an inline request builder.

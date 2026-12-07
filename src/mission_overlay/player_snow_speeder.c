@@ -78,7 +78,7 @@ void playerSnowSpeederInit(void *argv, s32 playerIndex, s16 flags) {
     f32 decel;
     u32 *settingsWords;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     st->playerIndex = playerIndex;
     p->craftType = 4;
     initPlayerCraftMovementMode(p);
@@ -92,53 +92,53 @@ void playerSnowSpeederInit(void *argv, s32 playerIndex, s16 flags) {
     if (st->cableAttached == 0) {
         value = 2.625f;
     }
-    p->unk0CC[7] = value;
+    p->flightParams[7] = value;
     value = 1.3125f;
     if (st->cableAttached == 0) {
         value = 2.625f;
     }
-    p->unk0CC[8] = value;
+    p->flightParams[8] = value;
     value = 0.059375f;
     if (st->cableAttached == 0) {
         value = 0.11875f;
     }
-    p->unk0CC[9] = value;
+    p->flightParams[9] = value;
     decel = 0.059375f;
     if (st->cableAttached == 0) {
         decel = 0.11875f;
     }
-    p->unk0CC[11] = 1.4f;
-    p->unk0CC[10] = decel;
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[11] = 1.4f;
+    p->flightParams[10] = decel;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
     p->blasterTimers[0] = 0.0f;
     p->unk170[0] = 0.0f;
     p->blasterTimers[2] = 0.0f;
     p->unk170[1] = 0.0f;
-    p->unk0CC[12] = 1.8f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    p->unk0CC[16] = 1.0f;
-    p->unk0CC[17] = -40.0f;
-    p->unk0CC[18] = -40.0f;
-    p->unk0CC[19] = 35.0f;
-    p->unk0CC[21] = 35.0f;
-    p->unk0CC[22] = 35.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 3.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[33] = 5.0f;
-    p->unk0CC[34] = 40.0f;
-    p->unk0CC[23] = 0.2f;
-    p->unk0CC[24] = 0.15f;
+    p->flightParams[12] = 1.8f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    p->flightParams[16] = 1.0f;
+    p->flightParams[17] = -40.0f;
+    p->flightParams[18] = -40.0f;
+    p->flightParams[19] = 35.0f;
+    p->flightParams[21] = 35.0f;
+    p->flightParams[22] = 35.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 3.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[33] = 5.0f;
+    p->flightParams[34] = 40.0f;
+    p->flightParams[23] = 0.2f;
+    p->flightParams[24] = 0.15f;
     p->blasterTimers[1] = 0.137f;
     settingsWords = playerIndex + (u32 *)&gGameSettings;
     settingsWords[3] &= 0xFEFFFFFF;
@@ -221,8 +221,8 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
     s32 i;
     f32 scale;
 
-    if (*(u16 *)(SPEEDER_PLAYER_ADDR(p->playerIndex) + 0x180) & 1) { /* gPlayers[p->playerIndex].inner.unk180.flags */
-        spd = p->unk0CC[8];
+    if (*(u16 *)(SPEEDER_PLAYER_ADDR(p->playerIndex) + 0x180) & 1) { /* gPlayers[p->playerIndex].inner.stateFlags.flags */
+        spd = p->flightParams[8];
         xAxis[0] = SPEEDER_PLAYER_MTX(p->playerIndex)->m[0][0];
         xAxis[1] = SPEEDER_PLAYER_MTX(p->playerIndex)->m[1][0];
         xAxis[2] = SPEEDER_PLAYER_MTX(p->playerIndex)->m[2][0];
@@ -232,7 +232,7 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
         if (vec3Dot(xAxis, downDir) > 0.0f) {
             xAxisDown = 1;
         }
-        p->unk0CC[19] = 35.0f;
+        p->flightParams[19] = 35.0f;
         if (SPEEDER_BTN(st, brakes2)) {
             spd = SPEEDER_MIN(st) + (SPEEDER_MAX(st) - SPEEDER_MIN(st)) / 3.0f;
             st->leftBrakeTimer += dt;
@@ -240,14 +240,14 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
                 st->leftBrakeTimer = 0.5f;
             }
             if (xAxisDown && !SPEEDER_BTN(st, brakes3)) {
-                p->unk0CC[19] = 60.0f;
+                p->flightParams[19] = 60.0f;
             }
         } else {
             st->leftBrakeTimer -= dt;
             if (st->leftBrakeTimer < 0.0f) {
                 st->leftBrakeTimer = 0.0f;
             }
-            p->unk0CC[19] = 35.0f;
+            p->flightParams[19] = 35.0f;
         }
         if (SPEEDER_BTN(st, brakes3)) {
             spd = SPEEDER_MIN(st) + (SPEEDER_MAX(st) - SPEEDER_MIN(st)) / 3.0f;
@@ -256,7 +256,7 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
                 st->rightBrakeTimer = 0.5f;
             }
             if (!xAxisDown && !SPEEDER_BTN(st, brakes2)) {
-                p->unk0CC[19] = 60.0f;
+                p->flightParams[19] = 60.0f;
             }
         } else {
             st->rightBrakeTimer -= dt;
@@ -288,7 +288,7 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
             spd = SPEEDER_BOOST(st);
         }
         if (!SPEEDER_BTN(st, brakes3) && !SPEEDER_BTN(st, brakes2) && !SPEEDER_BTN(st, thrust)) {
-            if (p->unk0CC[7] < SPEEDER_MAX(st)) {
+            if (p->flightParams[7] < SPEEDER_MAX(st)) {
                 spd = SPEEDER_MAX(st);
             }
         }
@@ -298,20 +298,20 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
         if (SPEEDER_BOOST(st) < spd) {
             spd = SPEEDER_BOOST(st);
         }
-        p->unk0CC[8] = spd;
-        t1 = p->unk0CC[7];
-        t0 = p->unk0CC[9];
+        p->flightParams[8] = spd;
+        t1 = p->flightParams[7];
+        t0 = p->flightParams[9];
         if (t0 < spd - t1) {
-            p->unk0CC[7] = t1 + t0;
+            p->flightParams[7] = t1 + t0;
         } else {
-            p->unk0CC[7] = spd;
+            p->flightParams[7] = spd;
         }
-        t2 = p->unk0CC[7];
-        t1 = p->unk0CC[10];
+        t2 = p->flightParams[7];
+        t1 = p->flightParams[10];
         if (spd - t2 < -t1) {
-            p->unk0CC[7] = t2 - t1;
+            p->flightParams[7] = t2 - t1;
         } else {
-            p->unk0CC[7] = spd;
+            p->flightParams[7] = spd;
         }
     } else {
         poseSpeederFlap(st->bottomLeftFlap, st->bottomLeftFlapNode, 0.0f);
@@ -322,7 +322,7 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
     updatePlayerCraftPhysics(p, dt);
     t0 = SPEEDER_BOOST(st);
     t1 = SPEEDER_MIN(st);
-    t2 = p->unk0CC[7];
+    t2 = p->flightParams[7];
     /* a clamp whose result is never used: flow deletes the moves and jump2 the compares after register
        allocation, which leaves only the three loads, as in the target */
     if (t0 < t2) {
@@ -433,7 +433,7 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
     u32 lockWide;
     u16 lock;
 
-    if (!(gPlayers[p->playerIndex].inner.unk180.flags & 1)) {
+    if (!(gPlayers[p->playerIndex].inner.stateFlags.flags & 1)) {
         goto L_CFC;
     }
     if (p->blasterTimers[0] > 0.0f) {
@@ -562,7 +562,7 @@ void dropTowCableOnAtAtFall(s32);
 void playerSnowSpeederUpdateFlight(void *, f32);
 
 
-s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData) {
+s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
     struct SnowSpeederState *state = (struct SnowSpeederState *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -635,7 +635,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
     case 12:
         p = &gPlayers[state->playerIndex].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerSnowSpeederInit(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -671,10 +671,10 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
         p = &gPlayers[state->playerIndex].inner;
         renderMsg = msgData;
         releaseMeshInstanceId((void *)p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(*(void **)renderMsg, (void *)p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
+                if (!(p->stateFlags.flags & 0x80)) {
                     updateCraftShadow(((void ***)renderMsg)[2], *(void **)renderMsg, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }

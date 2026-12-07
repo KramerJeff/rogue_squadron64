@@ -359,10 +359,10 @@ struct LevelConfig gLevelConfigTable[] = {
 void applyLevelScreenAndCameraSettings(void) {
     struct LevelConfig *level;
 
-    gBootConfig.memoryConfig.dlPoolSize = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
+    gBootConfig.memoryConfig.dlPoolSize = gLevelConfigTable[gGameSettings.currentLevel].dlPoolSizeKb << 10;
     level = &gLevelConfigTable[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
-    gBootConfig.memoryConfig.textureArenaSize = level->unk06 << 10;
-    gBootConfig.memoryConfig.outBufSize = level->unk08 << 10;
+    gBootConfig.memoryConfig.textureArenaSize = level->textureArenaSizeKb << 10;
+    gBootConfig.memoryConfig.outBufSize = level->outBufSizeKb << 10;
     gBootConfig.memoryConfig.flags = 0;
     if (gGameSettings.unlockAndSettingsFlags[1] & 1) {
         gBootConfig.videoMode.width = 0x200;

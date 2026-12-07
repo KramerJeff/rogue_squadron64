@@ -32,7 +32,7 @@ typedef struct {
     u8 glows[1];
 } StaticStructureNpc;
 
-s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 action, void *arg) {
+s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
     u8 *data = arg;
     StaticStructureNpc *npc = (StaticStructureNpc *)self->ctx;
     u8 *framePtr;

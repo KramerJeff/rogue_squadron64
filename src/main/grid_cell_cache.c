@@ -88,12 +88,12 @@ struct LevelTexCache {
 
 extern struct TerrainTexCacheEntry *gTerrainTexCache;
 extern s32 gTerrainTexCacheSize;
-extern u16 D_main_bss_80137A46;
+extern u16 gTerrainTexCacheSizeLow;
 extern s32 gGridCellCount;
 extern u16 gGridNormalBlockStackCount;
 extern s32 gGridLitColorBufCount;
 extern s32 gGridNormalBlockCount;
-extern u16 D_main_bss_80137A72;
+extern u16 gGridNormalBlockCountLow;
 extern u16 *gGridNormalBlockStack;
 
 void allocAndInitGridCellArray(s32 count) {
@@ -160,7 +160,7 @@ void allocAndInitGridCellArray(s32 count) {
     for (i = 0; i < gGridNormalBlockCount; i++) {
         gGridNormalBlockStack[i] = i * 5 + 1;
     }
-    gGridNormalBlockStackCount = D_main_bss_80137A72;
+    gGridNormalBlockStackCount = gGridNormalBlockCountLow;
     gGridLitColorBufCount = count / 10;
     buf = rs_malloc(gGridLitColorBufCount * 200, 0);
     gGridLitColorBufs[0] = buf;
@@ -201,7 +201,7 @@ void loadLevelTextureCache(s32 reservedBytes) {
     tail = gTerrainTexCache;
     tail[3].prev = 0xFFFF;
     tail[3].next = 5;
-    tail[4].prev = D_main_bss_80137A46 - 1;
+    tail[4].prev = gTerrainTexCacheSizeLow - 1;
     tail[4].next = 0xFFFF;
     cache = rs_malloc(sizeof(struct LevelTexCache), 0);
     /* Counts up: loop.c reverses this loop and must then strength-reduce the address (the target
@@ -264,7 +264,7 @@ void resetTerrainTextureCacheLists(void) {
     tail = gTerrainTexCache;
     tail[3].prev = 0xFFFF;
     tail[3].next = 5;
-    tail[4].prev = D_main_bss_80137A46 - 1;
+    tail[4].prev = gTerrainTexCacheSizeLow - 1;
     tail[4].next = 0xFFFF;
 }
 

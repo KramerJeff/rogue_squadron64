@@ -47,9 +47,9 @@ struct EliteRogueData {
     u16 accountNumber; // I think?
 }; // size 0x8
 
-struct D_8013A5C0_type {
-    /* 0x00 */ u32 unk00; // struct D_80130B40_type.unk10
-    /* 0x04 */ u32 unk04; // struct D_80130B40_type.unk0C & 0x8B
+struct SaveDataBody {
+    /* 0x00 */ u32 settingsFlags1; // gGameSettings.unlockAndSettingsFlags[1]
+    /* 0x04 */ u32 controlOptionFlags; // gGameSettings.unlockAndSettingsFlags[0] & 0x8B
     /* 0x08 */ u32 cheatCodeFlags[2];
     /* 0x10 */ u8  musicVolume;
     /* 0x11 */ u8  soundFxVolume;
@@ -77,7 +77,7 @@ struct save_data_body {
     /* 0x04 */ u32 unknown_checksum; // checksum of the unk08 section
     // This looks like a series of pointers(?) but I can't be certain
     /* 0x08 */ u32 unk08[4];
-    /* 0x18 */ struct D_8013A5C0_type body;
+    /* 0x18 */ struct SaveDataBody body;
 }; // size 0xC8
 
 struct save_file_header {
@@ -98,7 +98,7 @@ I don't know if the save data can really be represented as a single monolithic s
 
 The `part1` and `part2` are used as part to sanity check the save file, and as such are expected to have really specific values (see `initSaveData`, [func_80006338.c](/docs/save_data/func_80006338.c)).
 
-`getAccountDataPtr` (`func_8006EE5C`) returns a pointer to a `struct account_data` from `struct D_8013A5C0_type`.
+`getAccountDataPtr` (`func_8006EE5C`) returns a pointer to a `struct account_data` from `struct SaveDataBody`.
 
 ## Sanity Check and the `gamesave` asset
 
@@ -144,7 +144,7 @@ Gold medals are worth 4 points, silvers are worth 2, and bronzes are worth 1 poi
 Every 4 points increases the rank.
 
 You can see the data used for this screen starting at ROM address `0x8013A5C0`.
-In reality, this is a part of the save data that has been extracted (see `struct D_8013A5C0_type`).
+In reality, this is a part of the save data that has been extracted (see `struct SaveDataBody`).
 
 `loadDefaultHighScores` ([func_8006DCCC.c](/docs/save_data/func_8006DCCC.c)) loads the 10 default high scores.
 This would indicate that the names of the default scores start at ROM address `0x8003CB10`.
@@ -200,8 +200,8 @@ struct D_800CF180_type D_800CF180[3];
 ```
 
 [func_800B85B4.c](/docs/save_data/func_800B85B4.c) is really involved in reading account data for the account selection screen.
-`getActiveAccountsBitmask` (`func_8006E8AC`) returns `activeAccountsMask` (bit n set: account n is in use) from `struct D_8013A5C0_type`
-`getLastSelectedAccount` (`func_8006E8BC`) returns `lastAccountIndex` (the last account selected) from `struct D_8013A5C0_type`
+`getActiveAccountsBitmask` (`func_8006E8AC`) returns `activeAccountsMask` (bit n set: account n is in use) from `struct SaveDataBody`
+`getLastSelectedAccount` (`func_8006E8BC`) returns `lastAccountIndex` (the last account selected) from `struct SaveDataBody`
 
 ## Mission Stats
 

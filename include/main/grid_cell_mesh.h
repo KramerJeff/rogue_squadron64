@@ -20,8 +20,8 @@ void lightGridCellVertices(struct GridCell *);
 s32 linkLightToGridCells(struct DebrisData *, s32);
 void updateGridCellColors(struct GridCell *);
 
-struct D_80130BB8_type;
+struct NpcContext;
 struct DebrisMsg;
-s32  terrainPointLightNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32  terrainPointLightNpcHandler(struct NpcContext *, u16, void *);
 
 #endif

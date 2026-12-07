@@ -229,3 +229,5 @@ gCutsceneFadeRate = 0x800B1EE8; // segment:cinematic_overlay was D_cinematic_ove
 strCutsceneNamePrefixL = 0x800A52B4; // segment:cinematic_overlay was D_cinematic_overlay_800A52B4
 strWngrotA = 0x800A54A8; // segment:cinematic_overlay was D_cinematic_overlay_800A54A8
 strWngrotB = 0x800A54B4; // segment:cinematic_overlay was D_cinematic_overlay_800A54B4
+gCutsceneShadowDrawList = 0x800B09C4; // segment:cinematic_overlay was D_cinematic_overlay_800B09C4
+gCutsceneSkipShadowListHead = 0x800B0B1D; // segment:cinematic_overlay was D_cinematic_overlay_800B0B1D

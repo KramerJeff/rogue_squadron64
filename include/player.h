@@ -32,7 +32,7 @@ union PlayerFrame {
 struct inner_player_struct {
     struct MeshInstance *object; /* 0x000 the craft's mesh instance */
     union PlayerFrame frame;          /* 0x004 */
-    u16 unk034[0x40];                 /* 0x034 */
+    u16 triggerZoneList[0x40];        /* 0x034: 0xFFFF-terminated DAT trigger zone refs that target "ply" (parseDatEventTriggers) */
     u16 craftType;                    /* 0x0B4 */
     u16 npcSlot;                      /* 0x0B6 */
     s32 playerIndex;                  /* 0x0B8 */
@@ -40,7 +40,7 @@ struct inner_player_struct {
     f32 currentHealth;                /* 0x0C0 */
     f32 maxHealth;                    /* 0x0C4 */
     f32 advancedShieldTimer;          /* 0x0C8 */
-    f32 unk0CC[0x23];                 /* 0x0CC: [0..2] pitch/yaw/roll, [3]/[4] turn rates, [7] current speed, [8] target speed, [9]/[10] speed step up/down */
+    f32 flightParams[0x23];           /* 0x0CC: [0..2] pitch/yaw/roll, [3]/[4] turn rates, [7] current speed, [8] target speed, [9]/[10] speed step up/down */
     u16 blaster_to_fire;              /* 0x158 */
     u16 pad15A;                       /* 0x15A */
     u32 fire_mode;                    /* 0x15C */
@@ -52,7 +52,7 @@ struct inner_player_struct {
     union PlayerFlagWord {            /* 0x180 */
         u32 word;
         u16 flags;                    /* upper half of word */
-    } unk180;
+    } stateFlags;
     f32 stateTimer;                   /* 0x184: timer */
     u32 unk188;                       /* 0x188 */
     f32 deathSpiralTimer;             /* 0x18C */
@@ -68,7 +68,7 @@ struct inner_player_struct {
     u16 npcChain;                     /* 0x1CC */
     u16 unk1CE;                       /* 0x1CE */
     u32 unk1D0[(0x208 - 0x1D0) / 4];  /* 0x1D0 */
-    struct factor5_list_node groundSoundNode; /* 0x208 */
+    struct SndEmitterNode groundSoundNode; /* 0x208 */
     u32 unk248;                       /* 0x248 */
     u8  groundSoundActive;            /* 0x24C */
     u8  unk24D;                       /* 0x24D */
@@ -77,7 +77,7 @@ struct inner_player_struct {
     struct PlayerMtx craftMatrix;     /* 0x250 */
     struct Struct3f craftAngles;      /* 0x280 */
     u16 unk28C;                       /* 0x28C */
-    u16 unk28A;                       /* 0x28A */
+    u16 cockpitNpcSlot;               /* 0x28E: NPC slot of the cockpit model (cockpitModelNpcHandler) */
     enum PlayerCraft vehicleId;       /* 0x290 */
     u32 unk294;                       /* 0x294 */
     u32 unk298;                       /* 0x298 */
@@ -92,7 +92,7 @@ struct player_struct {
 
 extern struct player_struct gPlayers[]; // 0x80137DB8
 
-/* gPlayers[0].inner.unk180, which the symbol files also name separately. */
+/* gPlayers[0].inner.stateFlags, which the symbol files also name separately. */
 extern union PlayerFlagWord gPlayer0FlagWord;
 
 #endif

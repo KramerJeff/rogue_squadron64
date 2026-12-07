@@ -32,9 +32,9 @@ struct EliteRogueData {
     /* 0x7 */ u8 padding;
 }; // size 0x8
 
-struct D_8013A5C0_type {
-    u32 unk00;                            /* 0x00 struct D_80130B40_type.unk10 */
-    u32 unk04;                            /* 0x04 struct D_80130B40_type.unk0C & 0x8B */
+struct SaveDataBody {
+    u32 settingsFlags1;                   /* 0x00 gGameSettings.unlockAndSettingsFlags[1] */
+    u32 controlOptionFlags;               /* 0x04 gGameSettings.unlockAndSettingsFlags[0] & 0x8B (auto level, auto roll, HUD, crosshair) */
     u32 cheatCodeFlags[2];                /* 0x08 */
     u8  musicVolume;                      /* 0x10 */
     u8  soundFxVolume;                    /* 0x11 */
@@ -60,7 +60,7 @@ struct gamesave_asset {
     /* 0x10 */ char game_name[16]; // Not ASCII, its some N64 specific encoding. Translated its "RS64"
 }; // size 0x20
 
-extern struct D_8013A5C0_type gSaveDataBody; // 0x8013A5C0
+extern struct SaveDataBody gSaveDataBody; // 0x8013A5C0
 extern struct gamesave_asset gGamesaveAsset; // 0x801126C0
 
 #endif

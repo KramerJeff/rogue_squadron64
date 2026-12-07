@@ -52,7 +52,7 @@ extern s32 gGameSettingsCheatCodeFlags[];
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, void *spawnp) {
+s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *spawnp) {
     Emitter3DSpawn *spawn = spawnp;
     Emitter3DCtx *ctx;
     Emitter3DDesc *desc;
@@ -88,7 +88,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, vo
         return 1;
     case 2:
         destroyNpcSlotChain(ctx->ownerRef);
-        sndRemoveEmitter((struct factor5_list_node *)ctx->emitter);
+        sndRemoveEmitter((struct SndEmitterNode *)ctx->emitter);
         return 1;
     case 3:
         owner = getNextNpcIndexInChain(ctx->ownerRef);

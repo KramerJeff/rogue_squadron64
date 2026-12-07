@@ -150,7 +150,7 @@ struct UnkChildNpcOwner {
     struct UnkChildNpcCtx *ctx;
 };
 
-void initPhasedCraftObject(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *);
+void initPhasedCraftObject(struct NpcContext *, void *, struct UnkObjectSpawnData *);
 
 struct PhasedDatItem {
     u8 pad0[0x10];
@@ -476,7 +476,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
 }
 
 
-void initPhasedCraftObject(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initPhasedCraftObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     struct UnkChildNpcOwner *owner = (struct UnkChildNpcOwner *)self;
     struct UnkChildNpcCtx *ctx = owner->ctx;
 

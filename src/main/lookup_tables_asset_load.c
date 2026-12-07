@@ -1,4 +1,4 @@
-// Priority-sorted lists of UI elements (struct some_ui_list_root, in hud.h): insert, remove, re-prioritise,
+// Priority-sorted lists of UI elements (struct UiLookupTable, in hud.h): insert, remove, re-prioritise,
 // get/set an entry's active byte, and rebuildActiveDisplayObjectList, which links the active, visible elements
 // through their next/prev pointers. Also load_asset / load_asset_with_malloc_flags, which allocate a buffer
 // and read a whole asset from the data blob into it (the synchronous open/read/close requests of asset_dma_manifest.c).
@@ -10,7 +10,7 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/asset_dma_manifest.h"
 
-void insertLookupEntry(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 priority) {
+void insertLookupEntry(struct UiLookupTable *table, struct ui_element_mk2 *elem, u8 priority) {
     u8 i;
     u8 j;
 
@@ -34,7 +34,7 @@ void insertLookupEntry(struct some_ui_list_root *table, struct ui_element_mk2 *e
     table->size++;
 }
 
-void removeLookupTableEntry(struct some_ui_list_root *table, struct ui_element_mk2 *elem) {
+void removeLookupTableEntry(struct UiLookupTable *table, struct ui_element_mk2 *elem) {
     u8 i;
     u8 j;
 
@@ -54,7 +54,7 @@ void removeLookupTableEntry(struct some_ui_list_root *table, struct ui_element_m
     }
 }
 
-struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root *table) {
+struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct UiLookupTable *table) {
     u8 count;
     u8 i;
     struct ui_element_mk2 *elem;
@@ -94,22 +94,22 @@ struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root *
 }
 
 
-struct some_ui_list_root *allocateSlotTable(u16 capacity) {
-    struct some_ui_list_root *table;
+struct UiLookupTable *allocateSlotTable(u16 capacity) {
+    struct UiLookupTable *table;
 
-    table = rs_malloc(sizeof(struct some_ui_list_root), 0U);
-    table->list = rs_malloc(capacity * sizeof(struct some_ui_list_entry), 0U);
+    table = rs_malloc(sizeof(struct UiLookupTable), 0U);
+    table->list = rs_malloc(capacity * sizeof(struct UiLookupEntry), 0U);
     table->size = 0;
     table->capacity = capacity;
     return table;
 }
 
-void destroyLookupTable(struct some_ui_list_root *table) {
+void destroyLookupTable(struct UiLookupTable *table) {
     rs_free(table->list);
     rs_free(table);
 }
 
-u32 getLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2 *elem) {
+u32 getLookupEntryActive(struct UiLookupTable *table, struct ui_element_mk2 *elem) {
     u8 i;
 
     for (i = 0; i < table->size; i++) {
@@ -118,7 +118,7 @@ u32 getLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2 
     return 0;
 }
 
-void setLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 active) {
+void setLookupEntryActive(struct UiLookupTable *table, struct ui_element_mk2 *elem, u8 active) {
     u8 i;
 
     for (i = 0; i < table->size; i++) {
@@ -129,7 +129,7 @@ void setLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2
     }
 }
 
-void setLookupEntryPriority(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 priority) {
+void setLookupEntryPriority(struct UiLookupTable *table, struct ui_element_mk2 *elem, u8 priority) {
     u8 i;
     u8 active;
 

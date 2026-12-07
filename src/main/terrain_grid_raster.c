@@ -921,7 +921,7 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
     for (; pass < 2; pass++) {
         for (i = 0; i < (s32) hmpFile->light_data->light_object_count; i++) {
             if (LIGHTS[i].active == 0) {
-                if (LIGHTS[i].unk0F != 0 && gGameSettings.expansionPakPresent == 0) {
+                if (LIGHTS[i].expansionPakOnly != 0 && gGameSettings.expansionPakPresent == 0) {
                     continue;
                 }
                 if (n > 0 || pass != 0) {
@@ -1055,13 +1055,13 @@ u8 isTowCableDetached(void);
 s32 requestViFlagsSet(s32);
 s32 requestViFlagsClear(s32);
 extern s32 D_8010CA1C;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern u8 gCinematicActive;
 extern f32 gFogStartFraction;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 
-s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp) {
+s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
     void **slot = (void **)self;
     struct TerrainRenderArg *drawArg;
     void *farthest;
@@ -1131,7 +1131,7 @@ s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp) {
             checkView = 0;
             if (gCinematicActive != 1) {
                 if (++terrain->frameCount >= 5 && !(gGameSettingsFlags1 & 1) && !(D_8010CA1C & 1)) {
-                    checkView = D_main_bss_80138838 == 0;
+                    checkView = gDebugFreeCameraActive == 0;
                 }
             }
             if (checkView == 1) {

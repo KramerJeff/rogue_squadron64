@@ -168,7 +168,7 @@ struct DebrisVisArg {
 
 extern u8 D_main_bss_80138058[];
 
-s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
     struct Debris1State *s;
     struct DebrisVec3 dir;
     struct DebrisGroundInfo ground;
@@ -309,7 +309,7 @@ struct UnkMtxBlock {
 
 struct UnkOrientedNpcArgs {
     struct UnkMtxBlock *frame;
-    struct UnkColor4b *color;
+    struct Color4b *color;
     s32 flags;
     f32 startScale;
     f32 endScale;
@@ -326,7 +326,7 @@ struct UnkOrientedMesh {
 struct UnkOrientedNpcState {
     struct UnkOrientedMesh *mesh;
     struct UnkMtxBlock frame;
-    struct UnkColor4b color;
+    struct Color4b color;
     s32 flags;
     f32 baseScale;
     f32 scaleRange;
@@ -346,7 +346,7 @@ f32 sinf(f32);
 
 #define ONH_ARG ((struct UnkOrientedNpcArgs *)arg)
 
-s32 shockwaveNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkOrientedNpcState *s;
     struct UnkVisBucketArg *vis;
     Vec3f pos;
@@ -432,7 +432,7 @@ struct UnkSfxQuad {
     u16 unk10;
     u16 unk12;
     s16 st[4][2];
-    struct UnkColor4b col[4];
+    struct Color4b col[4];
 }; // size = 0x34
 
 /* The sfx render node (gTrailRenderNodeTemplate is the template; trailNpcHandler copies it). */
@@ -488,7 +488,7 @@ struct UnkMultiEventTemplate {
     s32 attachId;                 /* attach point id, -1 for none */
     f32 halfWidth;                 /* half width */
     struct MeVec3 *offset;      /* offset in the npc frame */
-    struct UnkColor4b *color;  /* colour, or a colour per segment if colorPerSegment */
+    struct Color4b *color;  /* colour, or a colour per segment if colorPerSegment */
     u8 directTarget;
     u8 colorPerSegment;
 };
@@ -509,8 +509,8 @@ struct MultiEventState {
     f32 rate;                   /* 0x18 */
     struct MeVec3 last;         /* 0x1C */
     struct MeVec3 offset;       /* 0x28 */
-    struct UnkColor4b color;    /* 0x34 */
-    struct UnkColor4b *colors;  /* 0x38 */
+    struct Color4b color;    /* 0x34 */
+    struct Color4b *colors;  /* 0x38 */
     struct UnkSfxRoot root;     /* 0x3C */
     struct MeVtx verts[16];     /* 0x260: two per segment */
 }; // size = 0x2E0
@@ -551,7 +551,7 @@ static inline void *meAttachOwner(struct MultiEventState *d) {
 
 #define MEH_TMPL ((struct UnkMultiEventTemplate *)arg)
 
-s32 trailNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     union MeFrame mtx;
     struct MeVtx prev[2];
     struct MeVec3 pos;
@@ -562,7 +562,7 @@ s32 trailNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     union MeFrame *frame;
     struct UnkSfxQuad *q;
     struct MeVtx *v;
-    struct UnkColor4b *c;
+    struct Color4b *c;
     struct UnkSfxRoot *head;
     f32 t;
     f32 r;
@@ -823,7 +823,7 @@ s32 trailNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
 }
 
 void *rs_malloc(u32, u16);
-extern struct UnkColor4b glowColors[];
+extern struct Color4b glowColors[];
 extern f32 glowScales[];
 
 s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachName, s32 glowType, s32 pointIdx, s32 startProgress) {
@@ -836,44 +836,44 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
         if ((count >= 2 || (glowType & 0x80)) && pointIdx < 0) {
             if (node->glowType == 0xFF) {
                 node->glowType = 0x80;
-                node->unk04 = 0;
-                node->unk08 = rs_malloc(0x2A0, 0);
+                node->childCountOrEntry = 0;
+                node->children = rs_malloc(0x2A0, 0);
             }
-            for (idx = 0; node->unk04 < 12 && idx < count; idx++, node->unk04++) {
-                node->unk08[node->unk04].glowType = 0xFF;
-                addMeshGlowsAtAttachPoint(&node->unk08[node->unk04], mesh, attachName, glowType & ~0x80, idx, startProgress);
+            for (idx = 0; node->childCountOrEntry < 12 && idx < count; idx++, node->childCountOrEntry++) {
+                node->children[node->childCountOrEntry].glowType = 0xFF;
+                addMeshGlowsAtAttachPoint(&node->children[node->childCountOrEntry], mesh, attachName, glowType & ~0x80, idx, startProgress);
             }
             return 1;
         }
         if (node->glowType != 0xFF && (node->glowType & 0x80)) {
-            if (node->unk04 >= 12) {
+            if (node->childCountOrEntry >= 12) {
                 return 0;
             }
-            node->unk04++;
-            node = &node->unk08[node->unk04 - 1];
+            node->childCountOrEntry++;
+            node = &node->children[node->childCountOrEntry - 1];
         }
         node->glowType = glowType;
         node->blinkPhase = 0;
         node->blinkProgress = startProgress;
-        node->unk04 = idx;
+        node->childCountOrEntry = idx;
         if (pointIdx >= 0) {
-            node->unk05 = pointIdx;
+            node->attachPoint = pointIdx;
         } else {
-            node->unk05 = 0;
+            node->attachPoint = 0;
         }
-        node->unk18 = 0x301;
+        node->spriteFlags = 0x301;
         node->matrixSlot = 0;
         node->unk32 = 0;
         node->unk30 = 0;
         node->unk24 = 45.0f;
         scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
-            node->unk28 = node->unk2C = scale * ((gGameSettingsFlags1 & 1) ? 1.1f : 1.3f);
+            node->scaleX = node->scaleY = scale * ((gGameSettingsFlags1 & 1) ? 1.1f : 1.3f);
         } else {
-            node->unk28 = node->unk2C = scale;
+            node->scaleX = node->scaleY = scale;
         }
         node->color = glowColors[glowType & 0x1F];
-        node->unk1A = *(u16 *)(gParticleSprites + 0x24);
+        node->textureId = *(u16 *)(gParticleSprites + 0x24);
     } else {
         node->glowType = 0xFF;
     }
@@ -1005,10 +1005,10 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     f32 cameraOffset;
     struct DatLink *head;
 
-    idx = node->unk04;
+    idx = node->childCountOrEntry;
     if (node->glowType & 0x80) {
-        for (idx = 0; idx < node->unk04; idx++) {
-            queueMeshGlowsForDraw(&node->unk08[idx], owner, camera);
+        for (idx = 0; idx < node->childCountOrEntry; idx++) {
+            queueMeshGlowsForDraw(&node->children[idx], owner, camera);
         }
         return;
     }
@@ -1017,10 +1017,10 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     } else if ((owner->unk08 & 0x20) && gGlowMatrixFreeCount != 0) {
         node->matrixSlot = gGlowMatrixFreeList[--gGlowMatrixFreeCount];
         mtx = (f32 *)((u8 *)gGlowMatrixCache + node->matrixSlot * 0x30);
-        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->attachPoint, &idx, mtx, 0, 0);
     } else {
         mtx = localMtx[0];
-        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->attachPoint, &idx, mtx, 0, 0);
     }
     fromCamera[0] = mtx[0] - camera->pos[0];
     fromCamera[1] = mtx[1] - camera->pos[1];
@@ -1057,16 +1057,16 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     t = dir[0] * camera->dir[0] + dir[1] * camera->dir[1] + dir[2] * camera->dir[2];
     node->unk24 = t * 180.0f;
     cameraOffset = glowCameraOffsets[node->glowType & 0x1F];
-    node->unk10 = (fromCamera[0] - dir[0] * cameraOffset) * 256.0f;
-    node->unk12 = (fromCamera[1] - dir[1] * cameraOffset) * 256.0f;
-    node->unk14 = (fromCamera[2] - dir[2] * cameraOffset) * 256.0f;
+    node->relX = (fromCamera[0] - dir[0] * cameraOffset) * 256.0f;
+    node->relY = (fromCamera[1] - dir[1] * cameraOffset) * 256.0f;
+    node->relZ = (fromCamera[2] - dir[2] * cameraOffset) * 256.0f;
     head = camera->unk48->unk20;
-    ((struct DatLink *)&node->unk08)->next = head;
+    ((struct DatLink *)&node->children)->next = head;
     if (head != NULL) {
-        head->prev = (struct DatLink *)&node->unk08;
+        head->prev = (struct DatLink *)&node->children;
     }
-    ((struct DatLink *)&node->unk08)->prev = NULL;
-    camera->unk48->unk20 = (struct DatLink *)&node->unk08;
+    ((struct DatLink *)&node->children)->prev = NULL;
+    camera->unk48->unk20 = (struct DatLink *)&node->children;
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa4Hi);
@@ -1467,7 +1467,7 @@ extern s32 gActiveTrailCount;
  * `if (data+0xC >= 0)`, and data+0xC is tmpl.attachId, set to -1 here and never rewritten. So it is never used. */
 u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, u8 directTarget, u8 colorPerSegment) {
     struct UnkMultiEventTemplate tmpl;
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
 
     ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
@@ -1482,7 +1482,7 @@ u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, 
             }
             tmpl.attachId = -1;
             tmpl.halfWidth = halfWidth;
-            tmpl.color = (struct UnkColor4b *)colors;
+            tmpl.color = (struct Color4b *)colors;
             return spawnNpcOfType(trailNpcHandler, &tmpl, 4, ctx->priority + 1);
         }
         return 0xFFFF;
@@ -1493,7 +1493,7 @@ u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, 
 u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachName, u8 attachIdx, s32 color, u8 directTarget) {
     struct UnkMultiEventTemplate tmpl;
     u8 mtx[0x30];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
 
     ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
@@ -1509,7 +1509,7 @@ u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachNam
                     tmpl.lifetime = 1;
                 }
                 tmpl.halfWidth = halfWidth;
-                tmpl.color = (struct UnkColor4b *)color;
+                tmpl.color = (struct Color4b *)color;
                 return spawnNpcOfType(trailNpcHandler, &tmpl, 4, ctx->priority + 1);
             }
             goto fail;
@@ -1533,12 +1533,12 @@ void releaseMeshGlows(struct GlowNode *node, void *mesh) {
         return;
     }
     if (node->glowType & 0x80) {
-        for (i = 0; i < node->unk04; i++) {
-            if (node->unk08[i].matrixSlot != 0) {
-                gGlowMatrixFreeList[gGlowMatrixFreeCount++] = node->unk08[i].matrixSlot;
+        for (i = 0; i < node->childCountOrEntry; i++) {
+            if (node->children[i].matrixSlot != 0) {
+                gGlowMatrixFreeList[gGlowMatrixFreeCount++] = node->children[i].matrixSlot;
             }
         }
-        rs_free(node->unk08);
+        rs_free(node->children);
         node->glowType = 0xFF;
     } else if (node->matrixSlot != 0) {
         gGlowMatrixFreeList[gGlowMatrixFreeCount++] = node->matrixSlot;
@@ -1549,8 +1549,8 @@ void advanceMeshGlowBlink(struct GlowNode *node, void *mesh, f32 dt) {
     s32 i;
 
     if (node->glowType & 0x80) {
-        for (i = 0; i < node->unk04; i++) {
-            advanceMeshGlowBlink(&node->unk08[i], mesh, dt);
+        for (i = 0; i < node->childCountOrEntry; i++) {
+            advanceMeshGlowBlink(&node->children[i], mesh, dt);
         }
     } else {
         node->blinkProgress += glowBlinkPhaseRates[node->glowType & 0x1F][node->blinkPhase] * dt;

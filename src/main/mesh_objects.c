@@ -223,9 +223,9 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             hob->objects[i].ashort = 1;
             hob->objects[i].bshort = 0;
             *(u32 *)&hob->objects[i].afloat_list[0] = gFrameCounter;
-            hob->objects[i].offs.hdr.unknown_offsets[0] = hob->objects[i].offs.hdr.unknown_offsets[0] + (u32)base;
-            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].offs.hdr.unknown_offsets[1] + (u32)base);
-            hob->objects[i].offs.hdr.unknown_offsets[1] = (u32)excl;
+            hob->objects[i].offs.hdr.namedEntryTables[0] = hob->objects[i].offs.hdr.namedEntryTables[0] + (u32)base;
+            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].offs.hdr.namedEntryTables[1] + (u32)base);
+            hob->objects[i].offs.hdr.namedEntryTables[1] = (u32)excl;
             if (excl->mesh != NULL) {
                 struct UnkMeshExcludeEntry *e = excl;
                 do {
@@ -233,7 +233,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                     e++;
                 } while (e->mesh != NULL);
             }
-            hob->objects[i].offs.hdr.unknown_offsets[2] = hob->objects[i].offs.hdr.unknown_offsets[2] + (u32)base;
+            hob->objects[i].offs.hdr.namedEntryTables[2] = hob->objects[i].offs.hdr.namedEntryTables[2] + (u32)base;
             hob->objects[i].header_end_offset = hob->objects[i].header_end_offset + (u32)base;
             if (hob->objects[i].meshdef0 != NULL) {
                 hob->objects[i].meshdef0 = (struct meshdef0 *)((u8 *)hob->objects[i].meshdef0 + (u32)base);
@@ -299,8 +299,8 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                                 m1 = m1->next_meshdef1_pointer;
                             } while (m1 != NULL);
                         }
-                        if (n0->inner.unknown_meshdef0_pointer1 != NULL) {
-                            processMeshTreeExcludingList(n0->inner.unknown_meshdef0_pointer1, excl);
+                        if (n0->inner.firstChild != NULL) {
+                            processMeshTreeExcludingList(n0->inner.firstChild, excl);
                         }
                         n0 = n0->inner.next_meshdef0_pointer;
                     } while (n0 != NULL);
@@ -443,14 +443,14 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name) {
                 n0[i].prev_meshdef0_pointer = NULL;
             }
             if (flags & 0x3F000) {
-                n0[i].unknown_meshdef0_pointer0 = (struct meshdef0 *)&n0[((flags >> 12) & 0x3F) - 1];
+                n0[i].parent = (struct meshdef0 *)&n0[((flags >> 12) & 0x3F) - 1];
             } else {
-                n0[i].unknown_meshdef0_pointer0 = NULL;
+                n0[i].parent = NULL;
             }
             if (flags & 0xFC0) {
-                n0[i].unknown_meshdef0_pointer1 = (struct meshdef0 *)&n0[((flags >> 6) & 0x3F) - 1];
+                n0[i].firstChild = (struct meshdef0 *)&n0[((flags >> 6) & 0x3F) - 1];
             } else {
-                n0[i].unknown_meshdef0_pointer1 = NULL;
+                n0[i].firstChild = NULL;
             }
             src = p0->ents[i].meshdef0_offset;
             *(u32 *)&n0[i].two_floats[0] = *(u32 *)&src->inner.two_floats[0];
@@ -522,8 +522,8 @@ struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
         inst->lodDistances = NULL;
         inst->currentLod = 0;
         inst->id = 0;
-        inst->meshdef0[0].unknown_meshdef0_pointer1 = NULL;
-        inst->meshdef0[0].unknown_meshdef0_pointer0 = NULL;
+        inst->meshdef0[0].firstChild = NULL;
+        inst->meshdef0[0].parent = NULL;
         inst->meshdef0[0].next_meshdef0_pointer = NULL;
         inst->meshdef0[0].prev_meshdef0_pointer = NULL;
         inst->meshdef0[0].meshdef1_pointer = m;
@@ -839,7 +839,7 @@ check:
         if (lods == NULL) {
             lods = gDefaultMeshLodDistances;
         }
-        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. offs.hdr.unknown_offsets[0], which
+        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. offs.hdr.namedEntryTables[0], which
         // load_hmt_and_hob always relocates, so it is non-null) and can select lod 4. See the 56F50 report.
         for (; lod < 4; lod++) {
             if (e->offs.lod_scan[lod + 1] == NULL || dist < lods[lod]) {
@@ -941,7 +941,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f3
     f32 *in;
     s32 i;
 
-    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
             if (node->name[i] != name[i] || node->name[i] == 0) {
@@ -958,7 +958,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f3
                 mtx = (f32 *)nodeMtx;
             } else {
                 m0 = &inst->meshdef0[node->meshIndex];
-                if (m0->unknown_meshdef0_pointer0 == NULL) {
+                if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
                         zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
@@ -967,9 +967,9 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f3
                     }
                 } else {
                     in = (f32 *)m0->mtx;
-                    m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                    m0 = (struct meshdef0_inner *)m0->parent;
                     do {
-                        if (m0->unknown_meshdef0_pointer0 == NULL && nodeMtx != NULL) {
+                        if (m0->parent == NULL && nodeMtx != NULL) {
                             mtx = (f32 *)nodeMtx;
                         } else {
                             i++;
@@ -977,7 +977,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f3
                         }
                         mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
-                        m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                        m0 = (struct meshdef0_inner *)m0->parent;
                     } while (m0 != NULL);
                 }
             }
@@ -1003,7 +1003,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
     s32 i;
     s32 count;
 
-    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
     count = 0;
     if (name == NULL) {
         for (count = *entryIndex; count > 0; count--) {
@@ -1030,7 +1030,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
                 mtx = (f32 *)nodeMtx;
             } else {
                 m0 = &inst->meshdef0[node->meshIndex];
-                if (m0->unknown_meshdef0_pointer0 == NULL) {
+                if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
                         zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
@@ -1039,9 +1039,9 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
                     }
                 } else {
                     in = (f32 *)m0->mtx;
-                    m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                    m0 = (struct meshdef0_inner *)m0->parent;
                     do {
-                        if (m0->unknown_meshdef0_pointer0 == NULL && nodeMtx != NULL) {
+                        if (m0->parent == NULL && nodeMtx != NULL) {
                             mtx = (f32 *)nodeMtx;
                         } else {
                             i++;
@@ -1049,7 +1049,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
                         }
                         mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
-                        m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                        m0 = (struct meshdef0_inner *)m0->parent;
                     } while (m0 != NULL);
                 }
             }
@@ -1106,7 +1106,7 @@ void meshdef1_offset_convert(struct meshdef1 *mesh, u32 base, u32 origBase, u32 
                     fg->face_offset = (struct face *)((u32)fg->face_offset + off);
                     f = fg->face_offset;
                     for (j = 0; j < fg->face_count; j++) {
-                        f->unk08.as_word = materials[f->unk08.as_pair.material_index] << 16;
+                        f->material.as_word = materials[f->material.as_pair.material_index] << 16;
                         f = (struct face *)((u32)f + ((f->stuffed_data & 0x3F000000) >> 0x16));
                     }
                 }
@@ -1131,18 +1131,18 @@ void meshdef0_offset_convert(struct meshdef0 *node, u32 base, u32 origBase, u32 
             if (node->inner.prev_meshdef0_pointer != 0) {
                 node->inner.prev_meshdef0_pointer = (struct meshdef0 *)((u32)node->inner.prev_meshdef0_pointer + base);
             }
-            if (node->inner.unknown_meshdef0_pointer0 != 0) {
-                node->inner.unknown_meshdef0_pointer0 = (struct meshdef0 *)((u32)node->inner.unknown_meshdef0_pointer0 + base);
+            if (node->inner.parent != 0) {
+                node->inner.parent = (struct meshdef0 *)((u32)node->inner.parent + base);
             }
-            if (node->inner.unknown_meshdef0_pointer1 != 0) {
-                node->inner.unknown_meshdef0_pointer1 = (struct meshdef0 *)((u32)node->inner.unknown_meshdef0_pointer1 + base);
+            if (node->inner.firstChild != 0) {
+                node->inner.firstChild = (struct meshdef0 *)((u32)node->inner.firstChild + base);
             }
             if (node->inner.meshdef1_pointer != 0) {
                 node->inner.meshdef1_pointer = (struct meshdef1 *)((u32)node->inner.meshdef1_pointer + base);
                 meshdef1_offset_convert(node->inner.meshdef1_pointer, base, origBase, remapAddr, exclAddr);
             }
-            if (node->inner.unknown_meshdef0_pointer1 != 0) {
-                meshdef0_offset_convert(node->inner.unknown_meshdef0_pointer1, base, origBase, remapAddr, exclAddr);
+            if (node->inner.firstChild != 0) {
+                meshdef0_offset_convert(node->inner.firstChild, base, origBase, remapAddr, exclAddr);
             }
             setMat34Identity(node->inner.mtx);
             if (node->flags & 1) {
@@ -1261,8 +1261,8 @@ struct MeshInstance *createMeshInstanceFromSource(struct object_entry *entry, st
     inst->flags = 1;
     inst->currentLod = 0;
     inst->id = 0;
-    inst->meshdef0[0].unknown_meshdef0_pointer1 = NULL;
-    inst->meshdef0[0].unknown_meshdef0_pointer0 = NULL;
+    inst->meshdef0[0].firstChild = NULL;
+    inst->meshdef0[0].parent = NULL;
     inst->meshdef0[0].next_meshdef0_pointer = NULL;
     inst->meshdef0[0].prev_meshdef0_pointer = NULL;
     inst->meshdef0[0].meshdef1_pointer = mesh;
@@ -1412,8 +1412,8 @@ void remapMeshFaceMaterial(struct meshdef1 *mesh, u16 oldMaterial, u16 newMateri
     while (fg != NULL) {
         curFace = fg->face_offset;
         for (n = fg->face_count; n > 0; n--) {
-            if ((oldMaterial == 0xFFFF) || (curFace->unk08.as_pair.material_index == oldMaterial)) {
-                curFace->unk08.as_word = curFace->unk08.as_pair.unk0A | (newMaterial << 0x10);
+            if ((oldMaterial == 0xFFFF) || (curFace->material.as_pair.material_index == oldMaterial)) {
+                curFace->material.as_word = curFace->material.as_pair.unk0A | (newMaterial << 0x10);
             }
             curFace = (struct face *)((u32) curFace + ((u32) (curFace->stuffed_data & 0x3F000000) >> 0x16));
         }
@@ -1447,8 +1447,8 @@ void recursivelyReleaseMeshTree(struct meshdef0 *node) {
                     mesh = mesh->next_meshdef1_pointer;
                 } while (mesh != NULL);
             }
-            if (node->inner.unknown_meshdef0_pointer1 != NULL) {
-                recursivelyReleaseMeshTree(node->inner.unknown_meshdef0_pointer1);
+            if (node->inner.firstChild != NULL) {
+                recursivelyReleaseMeshTree(node->inner.firstChild);
             }
             node = node->inner.next_meshdef0_pointer;
         } while (node != NULL);
@@ -1461,8 +1461,8 @@ void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *node, f32 *colorScale) {
             if (node->inner.meshdef1_pointer != NULL) {
                 applyMeshdef1AnimColors(node->inner.meshdef1_pointer, colorScale);
             }
-            if (node->inner.unknown_meshdef0_pointer1 != NULL) {
-                walkMeshdef0TreeApplyAnimColors(node->inner.unknown_meshdef0_pointer1, colorScale);
+            if (node->inner.firstChild != NULL) {
+                walkMeshdef0TreeApplyAnimColors(node->inner.firstChild, colorScale);
             }
             node = node->inner.next_meshdef0_pointer;
         } while (node != NULL);
@@ -1605,8 +1605,8 @@ void setMeshTreeFlags(struct meshdef0 *root, u32 setBits, u32 clearBits) {
                 mesh = mesh->next_meshdef1_pointer;
             }
         }
-        if (node->inner.unknown_meshdef0_pointer1 != NULL) {
-            setMeshTreeFlags(node->inner.unknown_meshdef0_pointer1, setBits, clearBits);
+        if (node->inner.firstChild != NULL) {
+            setMeshTreeFlags(node->inner.firstChild, setBits, clearBits);
         }
         node = node->inner.next_meshdef0_pointer;
     }
@@ -1633,8 +1633,8 @@ void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEn
                     mesh = mesh->next_meshdef1_pointer;
                 } while (mesh != NULL);
             }
-            if (node->inner.unknown_meshdef0_pointer1 != NULL) {
-                processMeshTreeExcludingList(node->inner.unknown_meshdef0_pointer1, excl);
+            if (node->inner.firstChild != NULL) {
+                processMeshTreeExcludingList(node->inner.firstChild, excl);
             }
             node = node->inner.next_meshdef0_pointer;
         } while (node != NULL);

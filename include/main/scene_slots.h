@@ -7,18 +7,18 @@
 #include "player.h"
 
 /* A float triple, an array so that the vector helpers may read all three. */
-struct UnkEffVec3 {
+struct Vec3fCopy {
     Vec3f f;
 };
 
 /* A vector with an integer view of its bits. */
-union UnkEffectVec3Bits {
-    struct UnkEffVec3 v;
+union Vec3fBits {
+    struct Vec3fCopy v;
     s32 bits[3];
 };
 
 /* Cleared as a float, but startLevelDatCamera stores its level.dat item name here. */
-union UnkEffectF0 {
+union CameraItemName {
     f32 f;
     char *name;
 };
@@ -32,25 +32,25 @@ struct CameraObject {
     /* 0x06 */ u16 unk06;
     /* 0x08 */ s32 slotIndex;
     /* 0x0C */ s32 playerIndex;
-    /* 0x10 */ struct UnkEffVec3 pos; /* position */
-    /* 0x1C */ struct UnkEffVec3 angles;
+    /* 0x10 */ struct Vec3fCopy pos; /* position */
+    /* 0x1C */ struct Vec3fCopy angles;
     /* 0x28 */ struct PlayerMtx mtx; /* orientation and position (row 3, 0x4C) */
-    /* 0x58 */ union UnkEffectVec3Bits unk58;
-    /* 0x64 */ struct UnkEffVec3 unk64;
+    /* 0x58 */ union Vec3fBits anchorOffset;
+    /* 0x64 */ struct Vec3fCopy anchorOffsetBase;
     /* 0x70 */ void *anchorMtx;
     /* 0x74 */ void *targetMtx;
-    /* 0x78 */ union UnkEffectVec3Bits unk78;
-    /* 0x84 */ struct UnkEffVec3 unk84;
-    /* 0x90 */ struct UnkEffVec3 *unk90;
+    /* 0x78 */ union Vec3fBits targetOffset;
+    /* 0x84 */ struct Vec3fCopy targetOffsetBase;
+    /* 0x90 */ struct Vec3fCopy *anglesSource;
     /* 0x94 */ f32 followDistance;
     /* 0x98 */ f32 speed;
     /* 0x9C */ f32 maxSpeed;
     /* 0xA0 */ f32 baseSpeed;
-    /* 0xA4 */ f32 unkA4;
-    /* 0xA8 */ f32 unkA8;
-    /* 0xAC */ f32 unkAC;
+    /* 0xA4 */ f32 lastDt;
+    /* 0xA8 */ f32 rollBlend;
+    /* 0xAC */ f32 rollFollowScale;
     /* 0xB0 */ f32 unkB0;
-    /* 0xB4 */ f32 unkB4;
+    /* 0xB4 */ f32 occludedTime;
     /* 0xB8 */ f32 minGroundClearance;
     /* 0xBC */ struct CameraObject *transitionFrom;
     /* 0xC0 */ struct CameraObject *transitionTo;
@@ -60,12 +60,12 @@ struct CameraObject {
     /* 0xD0 */ f32 lookYaw;
     /* 0xD4 */ f32 lookYawLimit;
     /* 0xD8 */ f32 orbitYawSpeed;
-    /* 0xDC */ f32 unkDC;
+    /* 0xDC */ f32 followDistanceRate;
     /* 0xE0 */ f32 lookPitch;
     /* 0xE4 */ f32 lookPitchMin;
     /* 0xE8 */ f32 lookPitchMax;
     /* 0xEC */ f32 timer;
-    /* 0xF0 */ union UnkEffectF0 itemName;
+    /* 0xF0 */ union CameraItemName itemName;
     /* 0xF4 */ u16 npcSlot;
     /* 0xF6 */ u16 unkF6;
 }; // size = 0xF8

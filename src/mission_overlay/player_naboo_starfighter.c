@@ -41,7 +41,7 @@ void playerNabooStarfighterInit(void *argv, s32 playerIndex, s32 flags) {
     struct inner_player_struct *p = &gPlayers[playerIndex].inner;
     f32 hp;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state[0] = playerIndex;
     p->craftType = 8;
     initPlayerCraftMovementMode(p);
@@ -51,38 +51,38 @@ void playerNabooStarfighterInit(void *argv, s32 playerIndex, s32 flags) {
     }
     p->currentHealth = hp;
     p->maxHealth = hp;
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
     p->blasterTimers[0] = 0.0f;
-    p->unk0CC[7] = 3.0f;
-    p->unk0CC[8] = 3.0f;
-    p->unk0CC[9] = 0.1f;
-    p->unk0CC[10] = 0.1f;
-    p->unk0CC[12] = 3.0f;
-    p->unk0CC[11] = 1.6f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    p->unk0CC[17] = -40.0f;
-    p->unk0CC[18] = -45.0f;
-    p->unk0CC[19] = 40.0f;
-    p->unk0CC[21] = 60.0f;
-    p->unk0CC[22] = 180.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 2.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[33] = 5.0f;
-    p->unk0CC[34] = 40.0f;
-    p->unk0CC[23] = 0.1f;
+    p->flightParams[7] = 3.0f;
+    p->flightParams[8] = 3.0f;
+    p->flightParams[9] = 0.1f;
+    p->flightParams[10] = 0.1f;
+    p->flightParams[12] = 3.0f;
+    p->flightParams[11] = 1.6f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    p->flightParams[17] = -40.0f;
+    p->flightParams[18] = -45.0f;
+    p->flightParams[19] = 40.0f;
+    p->flightParams[21] = 60.0f;
+    p->flightParams[22] = 180.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 2.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[33] = 5.0f;
+    p->flightParams[34] = 40.0f;
+    p->flightParams[23] = 0.1f;
     p->blasterTimers[2] = 0.32f;
-    p->unk0CC[24] = 0.1f;
+    p->flightParams[24] = 0.1f;
     p->blasterTimers[1] = 0.08f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.08f;
@@ -130,14 +130,14 @@ void playerNabooStarfighterUpdateFlight(s32 *state, f32 dt) {
     f32 cruiseSpeed;
 
     p = &gPlayers[state[0]].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        speed = p->unk0CC[8];
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        speed = p->flightParams[8];
         followDist = 0.375f;
         if ((gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.brakes1) && !(gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.thrust)) {
             followDist = 0.0f;
             speed -= 0.3f;
         }
-        p->unk0CC[21] = 60.0f;
+        p->flightParams[21] = 60.0f;
         if (speed < 1.6875f) {
             speed = 1.6875f;
         }
@@ -147,9 +147,9 @@ void playerNabooStarfighterUpdateFlight(s32 *state, f32 dt) {
             followDist = tmp;
         }
         /* needed to match (permuter find): 3.0 and 6.0 share tmp, which gives the 6.0 clamp $f2; cruiseSpeed is
-           set once, so local-alloc moves its load next to the use and sched1 keeps it after the unk0CC[7] load */
+           set once, so local-alloc moves its load next to the use and sched1 keeps it after the flightParams[7] load */
         cruiseSpeed = 3.0f;
-        if (!(gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.brakes1) && !(gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.thrust) && p->unk0CC[7] < (tmp = cruiseSpeed)) {
+        if (!(gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.brakes1) && !(gPolledControllerPads[state[0]].button & gControllerBindings[state[0]].asStruct.thrust) && p->flightParams[7] < (tmp = cruiseSpeed)) {
             speed += 0.3f;
             if (tmp < speed) {
                 speed = tmp;
@@ -159,21 +159,21 @@ void playerNabooStarfighterUpdateFlight(s32 *state, f32 dt) {
         if (tmp < speed) {
             speed = tmp;
         }
-        p->unk0CC[8] = speed;
-        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = speed;
+        if (p->flightParams[9] < speed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
-        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        if (speed - p->flightParams[7] < -p->flightParams[10]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[10];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
     }
     followDist = 0.375f;
     updatePlayerCraftPhysics(p, dt);
-    setCameraFollowDistances(state[0], followDist, followDist, &gPlayerCraftMatrices[state[0]], (p->unk0CC[7] - 1.6875f) / 4.3125f + 1.0f, dt);
+    setCameraFollowDistances(state[0], followDist, followDist, &gPlayerCraftMatrices[state[0]], (p->flightParams[7] - 1.6875f) / 4.3125f + 1.0f, dt);
     buildNabooSubmodelMatrix((struct meshdef0 *)state[7], (struct meshdef0 *)state[5], gStickNormalized[p->playerIndex][0] * 45.0f);
     buildNabooSubmodelMatrix((struct meshdef0 *)state[8], (struct meshdef0 *)state[6], gStickNormalized[p->playerIndex][0] * -45.0f);
 }
@@ -239,7 +239,7 @@ void playerNabooStarfighterUpdateWeapons(NabooState *state, f32 dt) {
     struct inner_player_struct *p;
 
     p = &gPlayers[state->playerIndex].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
         if (0.0f < p->blasterTimers[0]) {
             p->blasterTimers[0] = p->blasterTimers[0] - dt;
         } else if (gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.fire_blasters) {
@@ -281,7 +281,7 @@ extern u8 gNabooStarfighterCraftAnimList[];
 
 
 
-s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msgData) {
+s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -323,7 +323,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msg
     case 12:
         p = &gPlayers[*state].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerNabooStarfighterInit(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -351,11 +351,11 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 msg, u32 *msg
     case 4:
         p = &gPlayers[*state].inner;
         releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->craftShadow);
+                if (!(p->stateFlags.flags & 0x80)) {
+                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, msgData, p->frame.f);

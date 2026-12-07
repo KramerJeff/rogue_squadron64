@@ -79,7 +79,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 s32 fireProbeDroidShot(void *self);
 
-void initProbeDroidObject(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initProbeDroidObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     void *selfPtr = self;
     Probe *probe = *(Probe **)((u8 *)selfPtr + 4);
     u8 *rec;
@@ -641,18 +641,18 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
     return 1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D10);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegRlfb);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D18);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegRlrb);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D20);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegLlrb);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D28);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegLlfb);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D30);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegRlft);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D38);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegRlrt);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D40);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegLlrt);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", D_mission_overlay_800A6D48);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_probe_droid", strAtAtLegLlft);

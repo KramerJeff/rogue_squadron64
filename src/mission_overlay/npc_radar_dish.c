@@ -227,7 +227,7 @@ struct RadarDishHit {
     u16 damage;         /* 0x06 */
 };
 
-s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
+s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct RadarDish *npc;
     f32 dt;
 

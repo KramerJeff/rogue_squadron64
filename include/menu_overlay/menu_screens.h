@@ -3,7 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-struct some_biography_thing {
+struct PilotBiography {
     u16   nameTextId;   /* 0x00 */
     u16   unk02;    /* 0x02 */
     char *imageName;    /* 0x04 */

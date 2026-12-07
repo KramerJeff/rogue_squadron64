@@ -42,7 +42,7 @@ The count of 11 still in asm includes the `fake_func_800FA248` padding.
   - `u8 returnZero_800F3258(owner*, s32)`. The header `mission_overlay/npc_actor_helpers.h` declares it `(void)`, but callers pass two args and use the result as u8. The header is not included here, so there is no conflict.
   - `u16 findNpcHitAlongVelocityExcluding(void *, u16, f32, u16, u16, s32)`.
   - `sampleTerrainHeightAtWorldXz(f32, f32, void *, s32)`; `rand` returns u16.
-- Externs: `gModelAnimationCacheNames` (u8[]), `gActorType4NameMsg` (cursor struct), `D_main_bss_80138058`, `D_main_bss_8013957C`.
+- Externs: `gModelAnimationCacheNames` (u8[]), `gActorType4NameMsg` (cursor struct), `D_main_bss_80138058`, `gNpcCategoryHeadCollidables`.
 
 ## Reusable tricks
 - A **mov.s copy after a store** (`swc1 fX, off(s)` then `mov.s fY, fX` then an op) comes from re-reading a just-stored field with *another store in between*. For example `s->a = expr; s->b = 0; s->c = k * s->a;` reproduces it.

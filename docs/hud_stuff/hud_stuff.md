@@ -67,7 +67,7 @@ struct hud_struct {
     /* 0x21C */ Vec3f targetPos; // locked target or projected bomb impact point
     /* 0x228 */ u8  hasImpact; // projectForwardTerrainImpactPoint hit the terrain
     /* 0x22C */ f32 holdTime; // ion cannon charge
-    /* 0x230 */ struct factor5_list_node node; // ion cannon charge sound
+    /* 0x230 */ struct SndEmitterNode node; // ion cannon charge sound
     /* 0x274 */ u8  audioActive;
 }; // size 0x278
 
@@ -100,18 +100,18 @@ struct HudCockpitPart {
     /* 0x20 */ u32 faceFlags;
     /* 0x24 */ u32 faceLayout;
     /* 0x28 */ u32 materialIndex;
-    /* 0x2C */ u16 unk2C;
-    /* 0x2E */ u16 unk2E;
-    /* 0x30 */ u16 unk30;
-    /* 0x32 */ u16 unk32;
-    /* 0x34 */ u16 unk34;
-    /* 0x36 */ u16 unk36;
-    /* 0x38 */ u16 unk38;
-    /* 0x3A */ u16 unk3A;
-    /* 0x3C */ u16 unk3C;
-    /* 0x3E */ u16 unk3E;
-    /* 0x40 */ u16 unk40;
-    /* 0x42 */ u16 unk42;
+    /* 0x2C */ u16 vertIdxMinXMinY;
+    /* 0x2E */ u16 vertIdxMaxXMinY;
+    /* 0x30 */ u16 vertIdxMaxXMaxY;
+    /* 0x32 */ u16 vertIdxMinXMaxY;
+    /* 0x34 */ u16 texS0;
+    /* 0x36 */ u16 texT0;
+    /* 0x38 */ u16 texS1;
+    /* 0x3A */ u16 texT1;
+    /* 0x3C */ u16 texS2;
+    /* 0x3E */ u16 texT2;
+    /* 0x40 */ u16 texS3;
+    /* 0x42 */ u16 texT3;
     /* 0x44 */ u32 color;
 }; // size = 0x48
 
@@ -169,8 +169,8 @@ struct HudContext {
         struct {
             /* 0xCC4 */ void *next_meshdef1_pointer;
             /* 0xCC8 */ void *prev_meshdef1_pointer;
-            /* 0xCCC */ u32 unk08;
-            /* 0xCD0 */ u32 unk0C;
+            /* 0xCCC */ u32 sourceMesh;
+            /* 0xCD0 */ u32 flags;
             /* 0xCD4 */ u32 unk10;
             /* 0xCD8 */ u32 vertex_counts[2];
             /* 0xCE0 */ float some_float;
@@ -216,7 +216,7 @@ struct HudContext {
     /* 0xD78 */ u32 repeatTimer; // used as an f32
     /* 0xD7C */ u32 unkD7C;
     /* 0xD80 */ f32 objective_highlight_countdown; // a countdown to when the objectives should be highlighted, the hilighting uses the same time as the menu selection
-    /* 0xD84 */ struct HudCockpitPart unkD84[7];
+    /* 0xD84 */ struct HudCockpitPart cockpitParts[7];
     /* 0xF7C */ u8 hasCockpit;
     /* 0xF7D */ u8 secondaryWeaponType;
     /* 0xF7E */ u8 secondaryWeaponLevel;

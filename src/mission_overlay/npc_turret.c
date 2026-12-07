@@ -70,7 +70,7 @@ struct TurretTmpl {
         s32 health[4];                     /* 0x6C: per difficulty */
         struct {
             s32 pad;
-            struct UnkObjectiveArgs args;  /* 0x70: objective on death */
+            struct ObjectiveCallArgs args;  /* 0x70: objective on death */
         } objective;
     } u6C;
     s32 unk88;                             /* 0x88 */
@@ -524,7 +524,7 @@ void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
         }
     }
 }
@@ -628,7 +628,7 @@ static inline void turretBoneEnd(Mat4x3 m, struct meshdef0 *bone) {
     }
 }
 
-s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
+s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
     struct TurretCtx *ctx;
     struct TurretDrawMsg *draw;
     f32 step;
@@ -758,7 +758,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
     case 2:
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, 0, (struct UnkActorRenderDesc *)ctx->tmpl, 0,
                                           &ctx->tmpl->u6C.objective.args);
@@ -925,7 +925,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        sndRemoveEmitter((struct factor5_list_node *)ctx->audio);
+                        sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
                     }
                     ctx->state = 2;
                     ctx->timer = 0.0f;

@@ -8,7 +8,7 @@
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_b.h"
 
-s32 D_mission_overlay_8010D0F0;
+s32 gLvBGateDownMusicSet;
 s32 gLvBShuttleMusicState;
 s32 gLvBBaseMusicTrack;
 s32 gLvBMusicTrack;
@@ -18,13 +18,13 @@ s32 gLvBGoal7CFirst;
 s32 gLvBFirstGoalDone;
 s32 gLvBFacilityCamPlayed;
 s32 gLvBIntroSpeechPlayed;
-s32 D_mission_overlay_8010D118;
+s32 gLvBClearGateSpeechPlayed;
 s32 gLvBObjective3Completed;
-s32 D_mission_overlay_8010D120;
-s32 D_mission_overlay_8010D124;
+s32 gLvBLandingZoneSpeechPlayed;
+s32 gLvBSeerdonWarningPlayed;
 s32 gLvBAtPtReached;
-s32 D_mission_overlay_8010D12C;
-s32 D_mission_overlay_8010D130;
+s32 gLvBTurret0FireEnabled;
+s32 gLvBTurret1FireEnabled;
 s32 gLvBSpeechCooldownActive;
 
 s32 lvb_initializeObjectTracking(void) {
@@ -33,15 +33,15 @@ s32 lvb_initializeObjectTracking(void) {
     gLvBFirstGoalDone = 0;
     gLvBFacilityCamPlayed = 0;
     gLvBIntroSpeechPlayed = 0;
-    D_mission_overlay_8010D118 = 0;
+    gLvBClearGateSpeechPlayed = 0;
     gLvBObjective3Completed = 0;
-    D_mission_overlay_8010D120 = 0;
-    D_mission_overlay_8010D124 = 0;
+    gLvBLandingZoneSpeechPlayed = 0;
+    gLvBSeerdonWarningPlayed = 0;
     gLvBAtPtReached = 0;
-    D_mission_overlay_8010D12C = 0;
-    D_mission_overlay_8010D130 = 0;
+    gLvBTurret0FireEnabled = 0;
+    gLvBTurret1FireEnabled = 0;
     gLvBSpeechCooldownActive = 0;
-    D_mission_overlay_8010D0F0 = 0;
+    gLvBGateDownMusicSet = 0;
     gLvBShuttleMusicState = 0;
     gLvBBaseMusicTrack = 3;
     gLvBMusicTrack = 3;
@@ -51,9 +51,9 @@ s32 lvb_initializeObjectTracking(void) {
     exchangeTurretFireEnabled(1, 0U);
     setObjectiveBoolean(0xC, 1U);
     setHomingCueTurnRate(7.5f);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106B08, 0x37, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106B40, 0, 0, 0xB, 4);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106B78, 0x5C, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvb_playFightersAtTwoSevenDialogue, 0x37, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvb_playWatchForFightersDialogue, 0, 0, 0xB, 4);
+    addBooleanCountHandleWrapper(lvb_playSeekerTorpedoesFoundLine, 0x5C, 1, 0, 0);
     return 0;
 }
 
@@ -113,14 +113,14 @@ s32 lvb_checkComplexObjectives(f32 dt) {
         setObjectiveBoolean(0x3E, 0U);
     }
     bool7B = getObjectiveBoolean(0x7B);
-    if ((bool7B == 1) && (D_mission_overlay_8010D12C == 0)) {
-        D_mission_overlay_8010D12C = bool7B;
+    if ((bool7B == 1) && (gLvBTurret0FireEnabled == 0)) {
+        gLvBTurret0FireEnabled = bool7B;
         exchangeTurretFireEnabled(0, 1U);
     }
     bool7D = getObjectiveBoolean(0x7D);
     if (bool7D == 1) {
-        if (D_mission_overlay_8010D130 == 0) {
-            D_mission_overlay_8010D130 = bool7D;
+        if (gLvBTurret1FireEnabled == 0) {
+            gLvBTurret1FireEnabled = bool7D;
             exchangeTurretFireEnabled(1, 1U);
         }
     }
@@ -188,8 +188,8 @@ s32 lvb_checkComplexObjectives(f32 dt) {
             }
             if (getObjectiveBoolean(1) == 0) {
                 bool2 = getObjectiveBoolean(2);
-                if ((bool2 == 1) && (D_mission_overlay_8010D118 == 0)) {
-                    D_mission_overlay_8010D118 = bool2;
+                if ((bool2 == 1) && (gLvBClearGateSpeechPlayed == 0)) {
+                    gLvBClearGateSpeechPlayed = bool2;
                     gLvBSpeechCooldownActive = bool2;
                     activateObjectiveCompleteFlag(1);
                     setObjectiveTimer(7, 3.0f);
@@ -207,16 +207,16 @@ s32 lvb_checkComplexObjectives(f32 dt) {
                 increaseObjectiveCount(0x2C, 2);
                 return 0;
             }
-            if ((getObjectiveCount(0x2C) == 2) && (D_mission_overlay_8010D120 == 0)) {
-                D_mission_overlay_8010D120 = 1;
+            if ((getObjectiveCount(0x2C) == 2) && (gLvBLandingZoneSpeechPlayed == 0)) {
+                gLvBLandingZoneSpeechPlayed = 1;
                 gLvBSpeechCooldownActive = 1;
                 setObjectiveTimer(7, 7.0f);
                 playObjectiveVoiceLine2(0x16AU, 0.0f);
                 return 0;
             }
-            if ((D_mission_overlay_8010D118 == 1) && (D_mission_overlay_8010D124 == 0)) {
-                D_mission_overlay_8010D124 = D_mission_overlay_8010D118;
-                gLvBSpeechCooldownActive = D_mission_overlay_8010D118;
+            if ((gLvBClearGateSpeechPlayed == 1) && (gLvBSeerdonWarningPlayed == 0)) {
+                gLvBSeerdonWarningPlayed = gLvBClearGateSpeechPlayed;
+                gLvBSpeechCooldownActive = gLvBClearGateSpeechPlayed;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x92U, 7.0f);
                 playObjectiveVoiceLine2(0x247U, 1.0f);
@@ -233,12 +233,12 @@ void lvb_updateMusicTrack(f32 dt) {
     s32 shuttleMusicState;
     s32 bool1;
 
-    if (D_mission_overlay_8010D0F0 == 0) {
+    if (gLvBGateDownMusicSet == 0) {
         bool1 = getObjectiveBoolean(1);
         if (bool1 == 1) {
             if ((getObjectiveBoolean(0x64) == 0) || (getObjectiveBoolean(0x7D) == bool1)) {
                 gLvBBaseMusicTrack = 0;
-                D_mission_overlay_8010D0F0 = bool1;
+                gLvBGateDownMusicSet = bool1;
                 if (gLvBMusicTrack != 2) {
                     gLvBMusicTrack = 0;
                     playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 0);
@@ -277,17 +277,17 @@ void lvb_updateMusicTrack(f32 dt) {
     }
 }
 
-void func_mission_overlay_80106B08(void) {
+void lvb_playFightersAtTwoSevenDialogue(void) {
     playObjectiveVoiceLine2(0xADU, 0.0f);
     playObjectiveVoiceLine2(0x11AU, 0.0f);
 }
 
-void func_mission_overlay_80106B40(void) {
+void lvb_playWatchForFightersDialogue(void) {
     playObjectiveVoiceLine2(0x1F8U, 0.0f);
     playObjectiveVoiceLine2(0x11BU, 0.0f);
 }
 
-void func_mission_overlay_80106B78(void) {
+void lvb_playSeekerTorpedoesFoundLine(void) {
     playObjectiveVoiceLine2(0x2F2U, 2.0f);
 }
 

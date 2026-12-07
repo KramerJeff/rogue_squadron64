@@ -1445,3 +1445,13 @@ fields. The commit message of each wave lists its global renames.
   medal tier and level 0x13 type 2 the boot logos, and mission flow runs from event-request bits
   (`gMissionEventRequests`) and a mode (`gMissionMode`). Lesson: splat does not apply symbol names in the
   hand-written entry segment, so `func_entry_80000400`/`8000040C` keep theirs.
+- **Wave 8, leftovers** (5 workers across the whole tree). 150 globals and functions: 63 level-script callbacks
+  named from their voice lines, `zlibVersion`, 60 overlay globals (31 rodata name strings) and 24 main globals;
+  zlib's last parameters take zlib's names. Header fields and tags: `GlowNode`, `CraftShadow` (was `CraftNpcCtx`),
+  `CameraObject`, `SndEmitterNode` (was `factor5_list_node`, MusyX SND_EMITTER), `TextureContext`, hob.h
+  (`parent`/`firstChild`, `material`, `namedEntryTables`), `inner_player_struct`, `GameSettings`, `SaveDataBody`,
+  `NpcContext` (was `D_80130BB8_type`), `NpcSlotLink`, the cutscene file records and others. Left on purpose:
+  rodata constants of functions still in assembly, padding words, write-only globals, and fields whose fix is a
+  type change (packed medals, `hud_struct.unknown_words208`...), listed for later. Finds: several globals are
+  aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions - 0xC`), `GameSettings.languageSelect`
+  sits at the wrong offset (the code uses 0xA8), and the NPC context member called `path` is the craft shadow.

@@ -7,15 +7,15 @@
 #include "main/asset_dma_manifest.h"
 #include "main/string_utils.h"
 
-u32 D_main_80037630 = 0;
+u32 gVideoReadyFlag = 0;
 
 u8 setVideoReadyFlag(void) {
-    D_main_80037630 = 1;
+    gVideoReadyFlag = 1;
     return 1;
 }
 
 s32 clearDmaReadyFlag(void) {
-    D_main_80037630 = 0;
+    gVideoReadyFlag = 0;
     return 1;
 }
 

@@ -578,7 +578,7 @@ controllerButtonLabelSlots = 0x800CCA30; // type:u32 size:0x70 segment:menu_over
 gRogueLogoLight = 0x800CCC58; // type:u32 size:0x58 segment:menu_overlay was D_menu_overlay_800CCC58
 D_menu_overlay_800CCCB0 = 0x800CCCB0; // type:u32 size:0x58 segment:menu_overlay
 
-D_menu_overlay_800CCD10 = 0x800CCD10; // type:u32 size:0x58 segment:menu_overlay
+gMedalLight = 0x800CCD10; // type:u32 size:0x58 segment:menu_overlay was D_menu_overlay_800CCD10
 D_menu_overlay_800CCD68 = 0x800CCD68; // type:u32 size:0x58 segment:menu_overlay
 missionResultTextIds    = 0x800CCDC0; // type:u16 size:0x08 segment:menu_overlay
 // type_size:0x28 count:0x02
@@ -893,3 +893,17 @@ gIntroCrawlListenerMtx = 0x800CFFB0; // segment:menu_overlay was D_menu_overlay_
 gIntroCrawlListenerInvMtx = 0x800D039C; // segment:menu_overlay was D_menu_overlay_800D039C
 gIntroCrawlCraftLodDistances = 0x800CD4FC; // segment:menu_overlay was D_menu_overlay_800CD4FC
 bridgeLight3PosY = 0x800CDAE4; // segment:menu_overlay was D_menu_overlay_800CDAE4
+gMenuBackUiElementTable = 0x800CF07C; // segment:menu_overlay was D_menu_overlay_800CF07C
+gMenuFrontUiElementTable = 0x800CF080; // segment:menu_overlay was D_menu_overlay_800CF080
+gConcertHallGlowCamera = 0x800CFE40; // segment:menu_overlay was D_menu_overlay_800CFE40
+gConcertHallGlowMesh = 0x800CFE90; // segment:menu_overlay was D_menu_overlay_800CFE90
+gConcertHallGlowNode = 0x800CFEF0; // segment:menu_overlay was D_menu_overlay_800CFEF0
+gConcertHallGlowListHeads = 0x800CFF40; // segment:menu_overlay was D_menu_overlay_800CFF40
+gMenuAudioCueASongConfig = 0x800CE700; // segment:menu_overlay was D_menu_overlay_800CE700
+gMenuAudioCueBSongConfig = 0x800CF020; // segment:menu_overlay was D_menu_overlay_800CF020
+gMenuAudioCueCSongConfig = 0x800CEFF0; // segment:menu_overlay was D_menu_overlay_800CEFF0
+gIntroCrawlSongConfig = 0x800CFFE0; // segment:menu_overlay was D_menu_overlay_800CFFE0
+gVolumeSampleVoiceClips = 0x800CCD08; // segment:menu_overlay was D_menu_overlay_800CCD08
+gHangarCraftLodDistances = 0x800CC3E0; // segment:menu_overlay was D_menu_overlay_800CC3E0
+bridgeBackRequested = 0x800CDABE; // segment:menu_overlay was D_menu_overlay_800CDABE
+bridgeInitSfxHandle = 0x800CDCE4; // segment:menu_overlay was D_menu_overlay_800CDCE4

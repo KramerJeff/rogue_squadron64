@@ -121,7 +121,7 @@ struct D_800CC89C_type D_800CC89C[6];
 ```
 
 `800CC89C` 0x24 sized struct, something related to the text displayed on the Biographies menu
-`gBiographyIndex` (`800CF150`) is the biography shown; `gBiographySlideDir` (`800CF151`) is -1 on entering the menu, 2 after "next" and 0 after "previous", and picks the row the cursor starts on. In the code the table is `biographies` (`struct some_biography_thing`, `include/menu_overlay/menu_screens.h`).
+`gBiographyIndex` (`800CF150`) is the biography shown; `gBiographySlideDir` (`800CF151`) is -1 on entering the menu, 2 after "next" and 0 after "previous", and picks the row the cursor starts on. In the code the table is `biographies` (`struct PilotBiography`, `include/menu_overlay/menu_screens.h`).
 
 ```cpp
 struct D_800CC974_type {
@@ -221,7 +221,7 @@ hologram out, waits for the new `level%d` picture, then fades it in. C buttons o
 
 ## Backdrops, screen fade and drop shadows
 
-`format_text_elements.c`. A `struct some_texture_context` is an image cut into tiles (`width` x `height` per
+`format_text_elements.c`. A `struct TextureContext` is an image cut into tiles (`width` x `height` per
 tile), one HMT texture per tile, shown through one `ui_element`. Backdrop pictures are JPEGs, `backdrop/<name>`,
 with an optional `backdrop/<name>alpha` mask (context flags `2`/`4`), decoded by `jfif_handling.c`
 (`loadJfifAsset`, then `jfifReadTile` once per tile). `loadBackdropTextureContext` decodes on the calling thread;

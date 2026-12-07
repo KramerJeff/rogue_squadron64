@@ -915,7 +915,7 @@ struct EliteRogueData {
     u16 accountNumber; // I think?
 }; // size 0x8
 
-struct D_8013A5C0_type {
+struct SaveDataBody {
     /* 0x00 */ u32 unk00; // struct D_80130B40_type.unk10
     /* 0x04 */ u32 unk04; // struct D_80130B40_type.unk0C & 0x8B
     /* 0x08 */ u32 cheatCodeFlags[2];
@@ -940,7 +940,7 @@ struct save_data_body {
     /* 0x04 */ u32 unknown_checksum; // checksum of the unk08 section
     // This looks like a series of pointers(?) but I can't be certain
     /* 0x08 */ u32 unk08[4];
-    /* 0x18 */ struct D_8013A5C0_type body;
+    /* 0x18 */ struct SaveDataBody body;
 }; // size 0xC8
 
 struct save_file_header {

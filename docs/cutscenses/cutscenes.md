@@ -31,8 +31,8 @@ The file has a fixed-size part of `0x25AC` bytes followed by the key tracks.
 Cutscene files start with a "filename", seemingly the path and name of the file as it existed on the development box
 Factor 5 used. This can be up to 64 characters long.
 
-- `entryCount` (offset `0x4A`) counts the scene objects in `entries` (up to 60 `struct cuts_13D8_type`).
-- `eventCount` (offset `0x4E`) counts the events in `events` (up to 200 `struct cuts_0058_type`). `load_cutscene`
+- `entryCount` (offset `0x4A`) counts the scene objects in `entries` (up to 60 `struct CutsceneObjectDef`).
+- `eventCount` (offset `0x4E`) counts the events in `events` (up to 200 `struct CutsceneEvent`). `load_cutscene`
   sorts them by frame (`cuts_0058_bubble_sort`) and `spawnCutsceneEffectsAndCues` fires each one once the cutscene
   frame reaches it.
 - `cameras` (offset `0x1318`) holds 6 camera track sets. The player starts with the first non-empty one; event type 4
@@ -46,7 +46,7 @@ Factor 5 used. This can be up to 64 characters long.
 `gCurrentCutsceneFile` is a pointer to the currently loaded cutscene file (only valid while a cutscene is playing).
 
 ```cpp
-struct cuts_0058_type {      // an event
+struct CutsceneEvent {      // an event
     /* 0x00 */ u32 sub_type; // 0 speech, 1/2 song start/stop, 3 sfx, 4 camera switch, 5 effect, 6/7 enable/disable
                              // an entry, 8 weapon cue, 9 song fade time, 10 end, 11 wing move, 12 sfx stop, ...
     /* 0x04 */ u32 frame;
@@ -56,11 +56,11 @@ struct cuts_0058_type {      // an event
     /* 0x14 */ u32 param3;
 }; // size = 0x18
 
-struct cuts_1318_type {      // a camera track set
+struct CutsceneCameraTracks {      // a camera track set
     /* 0x00 */ u32 tracks[8];   // x, y, z, axis x/y/z, angle, view
 }; // size = 0x20
 
-struct cuts_13D8_type {      // a scene object
+struct CutsceneObjectDef {      // a scene object
     /* 0x00 */ char name[28];   // an asset path or name, matched against gCutsceneAssetPaths
     /* 0x1C */ u32 flags;       // low byte: 0x80 has a HOB, 0x40 animated tracks, low 6 bits parent index (0x3F root)
     /* 0x20 */ u32 tracks[11];  // track indices (or raw floats): x, y, z, scale, axis x/y/z, angle, offset x/y/z
@@ -76,9 +76,9 @@ struct cuts_file_constant {
     /* 0x004E */ u16 eventCount;
     /* 0x0050 */ f32 duration;          // seconds
     /* 0x0054 */ f32 framesPerSecond;
-    /* 0x0058 */ struct cuts_0058_type events[200];
-    /* 0x1318 */ struct cuts_1318_type cameras[6];
-    /* 0x13D8 */ struct cuts_13D8_type entries[60];
+    /* 0x0058 */ struct CutsceneEvent events[200];
+    /* 0x1318 */ struct CutsceneCameraTracks cameras[6];
+    /* 0x13D8 */ struct CutsceneObjectDef entries[60];
     /* 0x25A8 */ u32 keyCount;
     /* 0x25AC */ // the key tracks follow
 }; // size = 0x25AC

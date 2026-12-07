@@ -40,7 +40,7 @@ void playerTieInterceptorInit(void *argv, s32 playerIndex, s32 flags) {
     struct inner_player_struct *p = &gPlayers[playerIndex].inner;
     f32 hp;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state[0] = playerIndex;
     p->craftType = 6;
     initPlayerCraftMovementMode(p);
@@ -50,37 +50,37 @@ void playerTieInterceptorInit(void *argv, s32 playerIndex, s32 flags) {
     }
     p->currentHealth = hp;
     p->maxHealth = hp;
-    p->unk0CC[7] = 3.375f;
-    p->unk0CC[8] = 3.375f;
+    p->flightParams[7] = 3.375f;
+    p->flightParams[8] = 3.375f;
     ((f32 *)state)[1] = 1.0f;
-    p->unk0CC[9] = 0.14999999f;
-    p->unk0CC[10] = 0.074999995f;
-    p->unk0CC[11] = 1.6f;
-    p->unk0CC[12] = 2.0f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[17] = -35.0f;
-    p->unk0CC[18] = -45.0f;
-    p->unk0CC[19] = 40.0f;
-    p->unk0CC[21] = 60.0f;
-    p->unk0CC[22] = 180.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 2.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[34] = 40.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[23] = 0.1f;
-    p->unk0CC[24] = 0.1f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[9] = 0.14999999f;
+    p->flightParams[10] = 0.074999995f;
+    p->flightParams[11] = 1.6f;
+    p->flightParams[12] = 2.0f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[17] = -35.0f;
+    p->flightParams[18] = -45.0f;
+    p->flightParams[19] = 40.0f;
+    p->flightParams[21] = 60.0f;
+    p->flightParams[22] = 180.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 2.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[34] = 40.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[23] = 0.1f;
+    p->flightParams[24] = 0.1f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
-    p->unk0CC[33] = 5.0f;
+    p->flightParams[33] = 5.0f;
     p->blasterTimers[0] = 0.0f;
     p->blasterTimers[1] = 0.08f;
     p->blasterTimers[2] = 0.32f;
@@ -108,8 +108,8 @@ void playerTieInterceptorUpdateFlight(TieState *state, f32 dt) {
     f32 scale;
 
     p = &gPlayers[state->playerIndex].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        speed = p->unk0CC[8];
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        speed = p->flightParams[8];
         followDist = 0.375f;
         if ((gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust)) {
             followDist = 0.0f;
@@ -126,7 +126,7 @@ void playerTieInterceptorUpdateFlight(TieState *state, f32 dt) {
         if (followDist < thrustHold) {
             followDist = thrustHold;
         }
-        if (!(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
+        if (!(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.brakes1) && !(gPolledControllerPads[state->playerIndex].button & gControllerBindings[state->playerIndex].asStruct.thrust) && p->flightParams[7] < 3.375f) {
             scale = state->speedScale;
             tmp = scale * 3.375f;
             speed += 0.225f;
@@ -142,22 +142,22 @@ void playerTieInterceptorUpdateFlight(TieState *state, f32 dt) {
         if (tmp < speed) {
             speed = tmp;
         }
-        p->unk0CC[8] = speed;
-        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = speed;
+        if (p->flightParams[9] < speed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
-        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        if (speed - p->flightParams[7] < -p->flightParams[10]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[10];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
         state->speedScale = 1.0f;
     }
     updatePlayerCraftPhysics(p, dt);
     followDist = 0.375f;
-    setCameraFollowDistances(state->playerIndex, followDist, followDist, &gPlayerCraftMatrices[state->playerIndex], (p->unk0CC[7] - state->speedScale * 2.25f) / (state->speedScale * 2.25f) + 1.0f, dt);
+    setCameraFollowDistances(state->playerIndex, followDist, followDist, &gPlayerCraftMatrices[state->playerIndex], (p->flightParams[7] - state->speedScale * 2.25f) / (state->speedScale * 2.25f) + 1.0f, dt);
 }
 
 /* The same state, as the weapon step sees it. */
@@ -227,7 +227,7 @@ void playerTieInterceptorUpdateWeapons(TieFire *state, f32 dt) {
 
     p = &gPlayers[state->playerIndex].inner;
     players = gPlayers;
-    if (players[p->playerIndex].inner.unk180.flags & 1) {
+    if (players[p->playerIndex].inner.stateFlags.flags & 1) {
         cooldown = p->blasterTimers[0];
         if (0.0f < cooldown) {
             p->blasterTimers[0] = cooldown - dt;
@@ -279,7 +279,7 @@ void playerTieInterceptorUpdateFlight(TieState *, f32);
 
 
 
-s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData) {
+s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -321,7 +321,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgDa
     case 12:
         p = &gPlayers[state[0]].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerTieInterceptorInit(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -349,10 +349,10 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgDa
     case 4:
         p = &gPlayers[state[0]].inner;
         releaseMeshInstanceId(p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
+                if (!(p->stateFlags.flags & 0x80)) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }

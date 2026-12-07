@@ -390,11 +390,11 @@ Values in `D_800CC404`, chosen by `D_800CD6E8`, decide which pointer to access.
 I think these are in-mission related, something to do with the `DAT` files in the [Data Blob](/docs/data_blob/data_blob.md).
 
 ```cpp
-struct D_80130BB8_type {
+struct NpcContext {
     /* 0x00 */ u32 unk00[15];
 }; // size = 0x3C
 
-struct D_80130BB8_type *D_80130BB8;
+struct NpcContext *D_80130BB8;
 u32 *D_80130BBC; // not entirely what type this should be, but its only 4 bytes big so u32 will do for now
 ```
 

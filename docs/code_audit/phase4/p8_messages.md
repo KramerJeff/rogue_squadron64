@@ -479,7 +479,7 @@ excluded `spawnInheritedNpcVariantA/B/C`; line 838 is the definition), `src/main
   (`setRandomPartLaunch`, `buildRandomCameraFacingOrientation`) and the upstream callers that build the
   template (`spawnHeavyMechSubEffect` has 6 callers, `spawnStaticShadowNpc` 13, `spawnFadingShadowNpc` 1).
 - `dat_npc_setup.c` sends a pointer into the loaded level DAT file, not a stack object. Every byte of it is file
-  data; the only runtime writes are by `loadDatFile` (`header.unk06`, `unk34` = 0xFFFF and `unk54` = 0x80000000,
+  data; the only runtime writes are by `loadDatFile` (`header.npcSlot`, `unk34` = 0xFFFF and `unk54` = 0x80000000,
   **only for named items**; `meshName` converted only when `!(flags & 2)`). So the question there is (b): does a
   handler read past the record. I extracted all 24 DAT files from the ROM (scratch copies and
   scripts, not kept) and took, per subtype, the minimum name offset, which is where the fixed fields end and the
@@ -492,7 +492,7 @@ excluded `spawnInheritedNpcVariantA/B/C`; line 838 is the definition), `src/main
 - Every path name offset (`+0x8C`, `+0x94` for 0x27, `+0x90` for 0x46) in every DAT resolves to a string, and every
   non-`-`/`+` name resolves to a DAT item (type 3, 6 or 7), so the `getLevelDatItemByName` results used without a
   NULL check (`npcGroundTroopUpdate` reads `item->kind`) are never NULL with the shipped data.
-- `gMissionDifficulty` (difficulty index used as `[d + k]`) is `gGameSettings.unk02`. Its only non-zero writer
+- `gMissionDifficulty` (difficulty index used as `[d + k]`) is `gGameSettings.difficulty`. Its only non-zero writer
   is menu state 4 ("CHOOSE DIFFICULTY:", `menu_init_and_unlocks.c:159`); no code sets
   `gMenuOverlayScreen` to 4 (callers of `menuOverlayInit` pass 1, 2, 3, 8, 9; the loop writes 0, 1, 2, 5,
   6, 8, 10, 11, 12). It is also zeroed at boot and set to 0 at `:176`, `:277`, `main_game_loop.c:120` and by

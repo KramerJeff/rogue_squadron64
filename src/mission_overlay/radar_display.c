@@ -250,8 +250,8 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->radarmeshdef1.flags = 0x2770000;
     radar->radarmeshdef1.vertex_counts[0] = 11;
     radar->radarmeshdef1.facegroup_pointer = &radar->facegroup;
-    radar->radarmeshdef0.unknown_meshdef0_pointer1 = NULL;
-    radar->radarmeshdef0.unknown_meshdef0_pointer0 = NULL;
+    radar->radarmeshdef0.firstChild = NULL;
+    radar->radarmeshdef0.parent = NULL;
     radar->radarmeshdef0.prev_meshdef0_pointer = NULL;
     radar->radarmeshdef0.next_meshdef0_pointer = NULL;
     radar->radarmeshdef0.meshdef1_pointer = &radar->radarmeshdef1;
@@ -451,7 +451,7 @@ void placeRadarDots(struct Radar *radar, f32 *craft) {
     u16 nearCount;
     u16 npcIdx;
     u8 color;
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     f32 *pos;
     s32 px;
     s32 pz;

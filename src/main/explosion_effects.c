@@ -102,9 +102,9 @@ struct UnkMeshRoot {
 extern f32 gGroundHitMarkerTime;
 extern f32 gNextSullustBurstTime;
 extern f32 gNextCraftWakeTime;
-extern struct UnkSprayParticleSlot D_main_bss_8013A8C0;
+extern struct UnkSprayParticleSlot gDebrisBurstForceField;
 extern struct UnkSprayParticleSlot D_main_bss_8013A8F0;
-extern struct UnkSprayParticleSlot D_main_bss_8013A920;
+extern struct UnkSprayParticleSlot gSparkBurstForceField;
 extern u8 gWaterSprayLoaded;
 
 char *strcpy(char *, const char *);
@@ -133,18 +133,18 @@ void initWaterSprayParticles(void) {
     u16 matId;
 
     gGroundHitMarkerTime = 0.0f;
-    D_main_bss_8013A8C0.inactive = 0;
-    D_main_bss_8013A8C0.forceX = 0;
-    D_main_bss_8013A8C0.forceZ = 0;
+    gDebrisBurstForceField.inactive = 0;
+    gDebrisBurstForceField.forceX = 0;
+    gDebrisBurstForceField.forceZ = 0;
     D_main_bss_8013A8F0.inactive = 0;
     D_main_bss_8013A8F0.forceX = 0;
     D_main_bss_8013A8F0.forceZ = 0;
-    D_main_bss_8013A920.inactive = 0;
-    D_main_bss_8013A920.forceX = 0;
-    D_main_bss_8013A920.forceZ = 0;
-    D_main_bss_8013A8C0.forceY = 2.0f;
+    gSparkBurstForceField.inactive = 0;
+    gSparkBurstForceField.forceX = 0;
+    gSparkBurstForceField.forceZ = 0;
+    gDebrisBurstForceField.forceY = 2.0f;
     D_main_bss_8013A8F0.forceY = 1.5f;
-    D_main_bss_8013A920.forceY = 0.5f;
+    gSparkBurstForceField.forceY = 0.5f;
     load_hmt_and_hob((char *)strGnrcStuffWtrspray, 0, 0, 0);
     mesh = (struct UnkMeshRoot *)instantiateHobObjectByName((char *)strWtrspray);
     texId = findTextureByName((char *)strWaterwhite1);
@@ -213,7 +213,7 @@ struct UnkWaterSprayArgs {
 extern f32 gWaterWaveAmplitudeWorld;
 f32 sinf(f32);
 
-s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkWaterSprayState *s = self->ctx;
     struct UnkWaterSprayArgs *args;
     Vec3f v;
@@ -555,7 +555,7 @@ u16 spawnDistanceScaledDebrisBurst(f32 *pos, f32 size, f32 fallSpeed) {
     tmpl.meshFlags = 0x09000000;
     tmpl.flags = 3;
     idx = spawnParticleEmitter(&tmpl);
-    addEmitterForceField(idx, &D_main_bss_8013A8C0);
+    addEmitterForceField(idx, &gDebrisBurstForceField);
     return idx;
 }
 
@@ -685,7 +685,7 @@ u16 spawnCameraConeSparkBurst(f32 *pos, f32 size, f32 fallSpeed) {
     tmpl.meshFlags = 0x09000000;
     tmpl.flags = 11;
     idx = spawnParticleEmitter(&tmpl);
-    addEmitterForceField(idx, &D_main_bss_8013A920);
+    addEmitterForceField(idx, &gSparkBurstForceField);
     return idx;
 }
 
@@ -751,7 +751,7 @@ struct UnkWaterSprayTemplate3 {
 };
 
 extern u8 gWaterSprayLoaded;
-s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
+s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration,
                                                 void *color) {
@@ -773,7 +773,7 @@ static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 width
     }
 }
 
-s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 explosionEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkExplosionState *s = self->ctx;
     struct UnkExplosionArgs *args;
     struct UnkExplosionVis *vis;
@@ -915,7 +915,7 @@ void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) 
 
 extern f32 gMissionElapsedTime;
 extern f32 gWaterWaveAmplitudeWorld;
-s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
+s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
 
 static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration) {
     struct UnkWaterSprayTemplate2 tmpl;
@@ -1074,7 +1074,7 @@ struct UnkParentParticleVis {
     struct UnkParticleNode **head;
 };
 
-s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 randomParticleWithParentNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkParentParticleState *s = self->ctx;
     struct UnkParentParticleArgs *args;
     struct UnkParentParticleVis *vis;
@@ -1337,7 +1337,7 @@ struct UnkHeavyBurstVis {
 
 f32 cosf(f32);
 
-s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 heavyRandomBurstNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkHeavyBurstState *s = self->ctx;
     struct UnkHeavyBurstArgs *args;
     struct UnkHeavyBurstVis *vis;
@@ -1774,7 +1774,7 @@ u16 spawnDirectionalDebrisBurstAnchored(u16 parent, f32 *pos, s32 offset, f32 si
     tmpl.meshFlags = 0x09000000;
     tmpl.flags = 3;
     idx = spawnParticleEmitter(&tmpl);
-    addEmitterForceField(idx, &D_main_bss_8013A8C0);
+    addEmitterForceField(idx, &gDebrisBurstForceField);
     attachEmitterToNpc(idx, parent, (struct UnkTargetVec3Words *)offset, 0);
     return idx;
 }
@@ -1824,7 +1824,7 @@ struct UnkWakeState {
     f32 progress;
 };
 
-s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkWakeState *s = self->ctx;
     struct UnkTrailTemplate *args;
     Vec3f side;
@@ -1927,7 +1927,7 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
 INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustWakeBurstColor);
 
 extern u8 gWhiteWakeColor[];
-s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
+s32 npcWakeUpdate(struct NpcContext *, u16, void *);
 extern struct UnkColor4 gSullustSplashColor;
 extern struct UnkColor4 gSullustWakeBurstColor;
 
@@ -2009,7 +2009,7 @@ struct UnkParentParticleTemplate {
     u8 pad0A[6];
 };
 
-s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 randomParticleWithParentNpcHandler(struct NpcContext *, u16, void *);
 
 void spawnRandomParticleWithParent(void *pos, u16 parent, f32 size, u8 withParticle) {
     struct UnkParentParticleTemplate tmpl;
@@ -2097,7 +2097,7 @@ struct UnkWaterSprayTemplate {
 };
 
 extern u8 gWaterSprayLoaded;
-s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
+s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
 
 u16 spawnWaterSprayNpc(u16 parent, f32 *scale) {
     struct UnkWaterSprayTemplate tmpl;
@@ -2182,7 +2182,7 @@ struct PgTemplate {
     u8 pad34[0x5C - 0x34];
     char *meshName;                     /* 0x5C */
     u8 pad60[0x70 - 0x60];
-    struct UnkObjectiveArgs objective;  /* 0x70: on destruction */
+    struct ObjectiveCallArgs objective;  /* 0x70: on destruction */
     s32 destroyOutOfRange;              /* 0x88 */
     s32 detail;                         /* 0x8C */
     s32 extraSlot;                      /* 0x90 */
@@ -2317,7 +2317,7 @@ static inline u8 pgIsAlive(struct PgCtx *ctx) {
 /* Stack layout: block locals whose address is passed to a call keep their slot for the rest of the function (the
  * "cb_trns1" name at sp+0x28); those of a block that ends normally are freed and reused by later messages, which
  * is why message 1's template and texts sit in the inner block. */
-s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
     struct PgCtx *ctx = (struct PgCtx *)self->ctx;
 
     switch (msg) {

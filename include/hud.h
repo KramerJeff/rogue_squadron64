@@ -40,18 +40,18 @@ struct ui_element_mk2 {
     f32 width_scale;                     /* 0x24 */
     f32 height_scale;                    /* 0x28 */
     struct rgba rgba;                    /* 0x2C */
-    u16 unk30;                           /* 0x30 */
+    u16 inlineTextureId;                 /* 0x30 own texture id; texture_id_pointer can point here */
 }; // size = 0x34
 
-struct some_ui_list_entry {
+struct UiLookupEntry {
     struct ui_element_mk2 *elem; /* 0x0 */
     u8 priority;             /* 0x4 */
     u8 active;               /* 0x5 */
     u16 pad;                 /* 0x6 */
 }; // size 0x8
 
-struct some_ui_list_root {
-    struct some_ui_list_entry *list; /* 0x0 */
+struct UiLookupTable {
+    struct UiLookupEntry *list; /* 0x0 */
     u16 size;                        /* 0x4 */
     u16 capacity;                    /* 0x6 */
 }; // size 0x8
@@ -61,18 +61,18 @@ struct HudCockpitPart {
     /* 0x20 */ u32 faceFlags;
     /* 0x24 */ u32 faceLayout;
     /* 0x28 */ u32 materialIndex;
-    /* 0x2C */ u16 unk2C;
-    /* 0x2E */ u16 unk2E;
-    /* 0x30 */ u16 unk30;
-    /* 0x32 */ u16 unk32;
-    /* 0x34 */ u16 unk34;
-    /* 0x36 */ u16 unk36;
-    /* 0x38 */ u16 unk38;
-    /* 0x3A */ u16 unk3A;
-    /* 0x3C */ u16 unk3C;
-    /* 0x3E */ u16 unk3E;
-    /* 0x40 */ u16 unk40;
-    /* 0x42 */ u16 unk42;
+    /* 0x2C */ u16 vertIdxMinXMinY; // initCockpitPartFace: quad vertex with the smallest x and y
+    /* 0x2E */ u16 vertIdxMaxXMinY;
+    /* 0x30 */ u16 vertIdxMaxXMaxY;
+    /* 0x32 */ u16 vertIdxMinXMaxY;
+    /* 0x34 */ u16 texS0; // texture coordinates of the four corners, 0x1000 = one texture span
+    /* 0x36 */ u16 texT0;
+    /* 0x38 */ u16 texS1;
+    /* 0x3A */ u16 texT1;
+    /* 0x3C */ u16 texS2;
+    /* 0x3E */ u16 texT2;
+    /* 0x40 */ u16 texS3;
+    /* 0x42 */ u16 texT3;
     /* 0x44 */ u32 color;
 }; // size = 0x48
 
@@ -134,8 +134,8 @@ struct HudContext {
         struct {
             /* 0xCC4 */ void *next_meshdef1_pointer;
             /* 0xCC8 */ void *prev_meshdef1_pointer;
-            /* 0xCCC */ u32 unk08;
-            /* 0xCD0 */ u32 unk0C;
+            /* 0xCCC */ u32 sourceMesh;
+            /* 0xCD0 */ u32 flags;
             /* 0xCD4 */ u32 unk10;
             /* 0xCD8 */ u32 vertex_counts[2];
             /* 0xCE0 */ float some_float;
@@ -181,7 +181,7 @@ struct HudContext {
     /* 0xD78 */ u32 repeatTimer; // used as an f32 through local views
     /* 0xD7C */ u32 unkD7C;
     /* 0xD80 */ f32 objective_highlight_countdown; // a countdown to when the objectives should be highlighted, the hilighting uses the same time as the menu selection
-    /* 0xD84 */ struct HudCockpitPart unkD84[7];
+    /* 0xD84 */ struct HudCockpitPart cockpitParts[7];
     /* 0xF7C */ u8 hasCockpit;
     /* 0xF7D */ u8 secondaryWeaponType;
     /* 0xF7E */ u8 secondaryWeaponLevel;
@@ -221,7 +221,7 @@ struct hud_struct {
     u8  unk22A;                                    /* 0x22A */
     u8  unk22B;                                    /* 0x22B */
     f32 holdTime;                                  /* 0x22C */
-    struct factor5_list_node node;                 /* 0x230 */
+    struct SndEmitterNode node;                 /* 0x230 */
     u32 unk270;                                    /* 0x270 */
     u8  audioActive;                               /* 0x274 */
 }; // size 0x278

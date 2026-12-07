@@ -91,7 +91,7 @@ extern u16 gExplosionHiTextures[];
 // so it is not scheduled above the preceding u16 store through the NPC context.
 extern u16 gSmokeExplosionTextures[];
 
-s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
+s32 randomlyScaledEffectNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
     ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
@@ -148,7 +148,7 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
     return 1;
 }
 
-s32 ionExplosionNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
+s32 ionExplosionNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
     ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
@@ -259,7 +259,7 @@ s32 ionExplosionNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     return 1;
 }
 
-s32 smokePuffNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
+s32 smokePuffNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
     ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
@@ -361,7 +361,7 @@ struct UnkScaledEffectTemplate {
     u8 pad10[8];
 };
 
-s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 randomlyScaledEffectNpcHandler(struct NpcContext *, u16, void *);
 
 void spawnRandomScaleEffectDefault(void *pos) {
     struct UnkScaledEffectTemplate tmpl;
@@ -428,7 +428,7 @@ struct UnkMinimalRandomTemplate {
     u8 padC[4];
 };
 
-s32 smokePuffNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 smokePuffNpcHandler(struct NpcContext *, u16, void *);
 
 void spawnSmokePuff(f32 *pos, f32 scale, void *color) {
     struct UnkMinimalRandomTemplate tmpl;

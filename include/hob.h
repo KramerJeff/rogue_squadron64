@@ -29,7 +29,7 @@ struct face {
             u16 unk0A;               /* 0x0A */
         } as_pair;
         u32 as_word;                 /* 0x08 */
-    } unk08;                         /* 0x08 */
+    } material;                      /* 0x08 */
     u16 vertex_indices[1];        /* 0x?? A tri has 3 vertices, while a quad has 4. There may be 2 sets of vertices */
     struct rgba vertex_colors[1]; /* 0x?? These may not be present at all, there can be 3 or 4 entries, see flags */
     u32 texture_coordinates[1];   /* 0x?? These may not be present at all, there can be 3 or 4 entries, see flags */
@@ -45,8 +45,8 @@ struct facegroup {
 struct meshdef0_inner {
     struct meshdef0 *next_meshdef0_pointer;     /* 0x00 */
     struct meshdef0 *prev_meshdef0_pointer;     /* 0x04 */
-    struct meshdef0 *unknown_meshdef0_pointer0; /* 0x08 */
-    struct meshdef0 *unknown_meshdef0_pointer1; /* 0x0C */
+    struct meshdef0 *parent;                    /* 0x08 */
+    struct meshdef0 *firstChild;                /* 0x0C */
     struct meshdef1 *meshdef1_pointer;          /* 0x10 */
     f32 two_floats[2];                          /* 0x14 */
     Mat4x3 mtx;                                 /* 0x1C */
@@ -99,7 +99,7 @@ struct object_entry {
     union {
         struct {
             struct meshdef1_prelude *meshdef1_prelude_offsets[4]; /* 0x18 */
-            u32 unknown_offsets[3];                               /* 0x28 */
+            u32 namedEntryTables[3];                              /* 0x28 */
         } hdr;
         struct meshdef1_prelude *lod_scan[5]; /* 0x18: the LOD walk reads one past the four preludes */
     } offs;

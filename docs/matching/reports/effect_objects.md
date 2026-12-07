@@ -104,7 +104,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
 ### New externs and local declarations
 
 `struct UnkSceneCam`, `struct UnkLevelDatItem`, `D_main_bss_80138740`, `gDefaultViewport[][4]`, `D_8010BDD8[]`,
-`D_8010BE1E`, `D_8010BE38`, `D_main_bss_8013957C`, local prototypes for `resetPlayerCameras`,
+`D_8010BE1E`, `D_8010BE38`, `gNpcCategoryHeadCollidables`, local prototypes for `resetPlayerCameras`,
 `updateSceneViewCameras(f32)`, `applyCameraLookAround`, `updateCameraLineOfSight`,
 `revalidateNpcSlotIterator`, `findSegmentObjectSphereHit`. `startSceneNodeTransitionInline` moved to the top of the file.
 
@@ -164,7 +164,7 @@ Three of the five assigned functions match, one is down to a relocation name, on
     passes it twice (lwc1/mfc1/move in the target).
   - `obj->unk0C` is read at every use, never cached: the target reloads it after each float store to `obj`.
   - New local declarations: `craftCockpitLookLimits` moved above it (with a comment on the a/b/c limits),
-    `D_main_bss_80138838`, a second `extern u8 gMissionPaused`, and local prototypes `u8
+    `gDebugFreeCameraActive`, a second `extern u8 gMissionPaused`, and local prototypes `u8
     getHudSecondaryWeaponCount(void)`, `u8 isBombSightActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
     agree with `include/mission_overlay/hud_targeting.h` and `hangar_display_npc.h`).
 
@@ -275,7 +275,7 @@ ends in `OBJECT MATCH` (33 matched in C, 3 still asm: two drafts and `fake_func_
 `extern s32 D_8010CA1C`, `extern s32 D_8010BEA8[][16]`, `extern struct CameraObject gPlayerCloseViewCameras[][6]`
 (slot 1 of `gPlayerViewCameras` under its own symbol), `s32 countTrailingZeros16(u16)`,
 `void finishLevelDatCamera(s32, char *)` (declared before its first caller), and the
-`D_main_bss_80138838` / `gMissionPaused` / `gPauseRequested` / `D_main_bss_80138926` externs moved up to
+`gDebugFreeCameraActive` / `gMissionPaused` / `gPauseRequested` / `D_main_bss_80138926` externs moved up to
 their first user. No header changes needed.
 
 ### Method notes

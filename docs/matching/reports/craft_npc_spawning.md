@@ -107,7 +107,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
   union DebrisMsg *)` or take `void *` with the union kept local.
 - Local prototypes: `getCutsceneDestroyedModel(char *, char *, s32, u8)` (matches its definition in
   cinematic_overlay/cutscene_player.c) and `transformMeshPartIntoWorld(u8 *, void *)` (matches main/object_collision.c); neither has a
-  header. `D_main_bss_8013957C` is its own splat symbol (element 14 of `gNpcCategoryHeads`), declared locally as
+  header. `gNpcCategoryHeadCollidables` is its own splat symbol (element 14 of `gNpcCategoryHeads`), declared locally as
   `extern u16`.
 - Housekeeping slip: early in the session I wrote `chk.sh`, `func.c`, `splice.sh` and `new.c` into the session
   scratchpad shared with the orchestrator; `chk.sh` already existed there and was overwritten (`new.c` may have

@@ -10,7 +10,7 @@
 extern u8 gMissionPaused;
 extern u8 D_main_bss_80138890;
 extern u8 gPauseRequested;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138927;
 extern u8 D_main_bss_80138924;
@@ -28,7 +28,7 @@ void initPlayerStructs(void) {
     gMissionPaused = 0;
     D_main_bss_80138890 = 0;
     gPauseRequested = 0;
-    D_main_bss_80138838 = 0;
+    gDebugFreeCameraActive = 0;
     D_main_bss_80138839 = 0;
     D_main_bss_80138927 = 0;
     D_main_bss_80138924 = 0;

@@ -73,7 +73,7 @@ delay slot on the `default` path (tried).
 
 - Externs for `gSaveSiMesgQueue` (`OSMesgQueue *`), `gSaveControllerBits` (`u8 *`), `gSaveControllerStatuses`
   (`OSContStatus *`), `gEepromPresent/ED` (`u8`), `D_main_bss_8011272C` (`u8`), `gEepromHeaderReadBuf[]`,
-  `gControllerPakFs[]` (`OSPfs`, stride 0x68), `D_main_bss_801126C4/C8` (`s32`: record size and body
+  `gControllerPakFs[]` (`OSPfs`, stride 0x68), `gGamesaveAssetSaveFileSize/C8` (`s32`: record size and body
   checksum length), `gSaveDataBodySize`, `gSIEventMesgQueue`, `gControllerBits`, `gControllerStatuses`.
 - `gSaveErrorCallback` is now `s32 (*)(s32)` (the save-status callback; status codes 2, 5, 7-0xD are passed to it).
   `setSaveDataCallback` casts its `void *` argument.
@@ -91,7 +91,7 @@ delay slot on the `default` path (tried).
   `s32 readSaveRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size);`
   `void readSaveRecordHeaders(s32 mode, u32 slot, u8 *dest);`
   (`src/main/game_settings_save.c` declares some of these locally with narrower types: `u8 readSaveRecord(u8, u8, u8, ...)`.)
-- `gSaveDataBodySize` and `D_main_bss_801126C4` / `C8` are bss symbols that overlap `gGamesaveAsset` fields
+- `gSaveDataBodySize` and `gGamesaveAssetSaveFileSize` / `C8` are bss symbols that overlap `gGamesaveAsset` fields
   (`+4`, `+8`): the asm refers to them by their own names, so both must stay as separate externs.
 
 ## Reusable tricks from this file

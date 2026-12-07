@@ -64,7 +64,7 @@ struct ShuttleTmpl {
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
     s32 health;                         /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 despawnOutOfRange;              /* 0x88: destroy after 21 frames out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
@@ -178,11 +178,11 @@ extern f32 gShuttleShotScaleB[];
 extern f32 gShuttleSecondaryShotScale[];
 
 
-s32 fireShuttleGunsA(struct D_80130BB8_type *self, s32 barrel);
-s32 fireShuttleGunsB(struct D_80130BB8_type *self, s32 barrel);
-s32 fireShuttleSecondary(struct D_80130BB8_type *self);
+s32 fireShuttleGunsA(struct NpcContext *self, s32 barrel);
+s32 fireShuttleGunsB(struct NpcContext *self, s32 barrel);
+s32 fireShuttleSecondary(struct NpcContext *self);
 
-void npcShuttleResetState(struct D_80130BB8_type *self, void *data, struct UnkObjectSpawnData *spawn) {
+void npcShuttleResetState(struct NpcContext *self, void *data, struct UnkObjectSpawnData *spawn) {
     ShuttleCtx *ctx = self->ctx;
     struct ShuttleTmpl *tmpl = ctx->tmpl;
 
@@ -225,7 +225,7 @@ void npcShuttleResetState(struct D_80130BB8_type *self, void *data, struct UnkOb
     }
 }
 
-s32 fireShuttleGunsA(struct D_80130BB8_type *self, s32 barrel) {
+s32 fireShuttleGunsA(struct NpcContext *self, s32 barrel) {
     Mat4x3 buf;
     f32 progress;
     ShuttleCtx *ctx = self->ctx;
@@ -265,7 +265,7 @@ s32 fireShuttleGunsA(struct D_80130BB8_type *self, s32 barrel) {
     return 0;
 }
 
-s32 fireShuttleGunsB(struct D_80130BB8_type *self, s32 barrel) {
+s32 fireShuttleGunsB(struct NpcContext *self, s32 barrel) {
     Mat4x3 buf;
     f32 progress;
     ShuttleCtx *ctx = self->ctx;
@@ -310,7 +310,7 @@ s32 fireShuttleGunsB(struct D_80130BB8_type *self, s32 barrel) {
 }
 
 
-s32 fireShuttleSecondary(struct D_80130BB8_type *self) {
+s32 fireShuttleSecondary(struct NpcContext *self) {
     Mat4x3 buf;
     ShuttleSlotEvent event;
     f32 progress;
@@ -520,7 +520,7 @@ static inline void shuttleBoneEnd(Mat4x3 m, struct ShuttleBone *bone) {
     }
 }
 
-s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
+s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
     ShuttleCtx *ctx;
     struct ShuttleTmpl *tmpl;
     struct ShuttleParent *parent;

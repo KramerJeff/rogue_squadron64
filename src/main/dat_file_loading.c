@@ -159,7 +159,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                 if (item->header.item_name != NULL) {
                     item->header.item_name = (char *)item + (u32)item->header.item_name;
                     item->unk34 = 0xFFFF;
-                    item->header.unk06 = 0xFFFF;
+                    item->header.npcSlot = 0xFFFF;
                     item->unk54 = 0x80000000;
                 }
                 if (!(item->flags & 2)) {
@@ -301,7 +301,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                 list[i] = item;
                 if (item->header.item_name != NULL) {
                     item->header.item_name = (char *)item + (u32)item->header.item_name;
-                    item->header.unk06 = 0xFFFF;
+                    item->header.npcSlot = 0xFFFF;
                 }
                 switch (item->header.subtype) {
                     case DAT_TYPE_6_HIGH_LOD_BOX:
@@ -333,7 +333,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                 list[i] = item;
                 if (item->header.item_name != NULL) {
                     item->header.item_name = (char *)item + (u32)item->header.item_name;
-                    item->header.unk06 = 0xFFFF;
+                    item->header.npcSlot = 0xFFFF;
                 }
                 i++;
             } while (i < dat->type7_count);
@@ -660,7 +660,7 @@ union DatPropMsg {
     u16 slot;                    /* 5: hit, projectile slot */
 };
 
-s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg *arg) {
+s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, union DatPropMsg *arg) {
     struct DatPropCtx *ctx = self->ctx;
     struct DatType0Item *item;
     char *name;

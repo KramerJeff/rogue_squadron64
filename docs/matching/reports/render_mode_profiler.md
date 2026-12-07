@@ -18,7 +18,7 @@ File is pinned to gcc 2.7.2 (-O2). `check_func.py src/main/render_mode_profiler.
   `if` puts `dl` in a3). The final entry uses its own `g2 = dl++` in the first function and plain `dl` in the Alt.
 - `mask = ~(0x2000 & -(gAlphaCompareOn != 0))` matched where the equivalent `-(x == 0) | ~0x2000` did not
   (constant ends up in `s2` instead of `v1`).
-- The `D_main_bss_8011A861` test is a `switch` in the first function and `t = D; if (t < 3) { if (t != 0) ... }`
+- The `gAntialiasMode` test is a `switch` in the first function and `t = D; if (t < 3) { if (t != 0) ... }`
   with an `s32 t` in the Alt (a `u8` compare gives `sltiu`, the target has `slti`).
 - `mode` is a `u32` indexed as `(u8)mode`; the cycle-type branch copies `m2 = (u8)mode` then `mode = m2 | 0x18/0x10`.
 - Local `DL_ENSURE(dl)` macro (same as in display_list_builder.c) for "chunk full" checks.

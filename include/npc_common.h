@@ -6,11 +6,11 @@
 /* Structs shared by the NPC message handlers (each file used to carry its own copy). */
 
 /* The argument block of the level-objective calls. */
-struct UnkObjectiveArgs {
+struct ObjectiveCallArgs {
     s32 v[6];
 };
 
-struct UnkColor4b {
+struct Color4b {
     u8 r, g, b, a;
 };
 
@@ -19,25 +19,25 @@ struct GlowNode {
     u8 glowType;
     u8 blinkPhase;
     s16 blinkProgress;
-    u8 unk04;
-    u8 unk05;
+    u8 childCountOrEntry;
+    u8 attachPoint;
     u8 matrixSlot;
     u8 unk07;
-    struct GlowNode *unk08;
+    struct GlowNode *children;
     void *unk0C;
-    s16 unk10;
-    s16 unk12;
-    s16 unk14;
+    s16 relX;
+    s16 relY;
+    s16 relZ;
     u8 pad16[2];
-    u16 unk18;
-    u16 unk1A;
+    u16 spriteFlags;
+    u16 textureId;
     u8 pad1C[8];
     f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 scaleX;
+    f32 scaleY;
     s16 unk30;
     s16 unk32;
-    struct UnkColor4b color;
+    struct Color4b color;
 };
 
 /* Position and the forward / up axes a banking craft is placed from. */
@@ -64,7 +64,7 @@ struct CraftShadowQuad {
 
 /* The craft context main/craft_npc_spawning allocates for a flying or ground craft NPC. */
 /* It is the craft's shadow render object (allocateCraftShadow, updateCraftShadow). */
-struct CraftNpcCtx {
+struct CraftShadow {
     f32 sideOffset;    /* 0x000 */
     f32 forwardOffset; /* 0x004 */
     f32 halfWidth;     /* 0x008 */
@@ -74,19 +74,19 @@ struct CraftNpcCtx {
     f32 alphaScale;    /* 0x018 */
     s16 occlusionTestDelay; /* 0x01C */
     s16 fadeAlpha;     /* 0x01E */
-    s32 unk20;         /* 0x020 */
-    s32 unk24;         /* 0x024 */
+    s32 nodeNext;      /* 0x020 */
+    s32 nodePrev;      /* 0x024 */
     s32 unk28;         /* 0x028 */
     s32 unk2C;         /* 0x02C */
-    void *unk30;       /* 0x030 */
+    void *nodeMesh;    /* 0x030 */
     s32 unk34;         /* 0x034 */
     u8 pad38[0x60 - 0x38];
-    f32 unk60;         /* 0x060 */
-    f32 unk64;         /* 0x064 */
-    f32 unk68;         /* 0x068 */
-    s32 unk6C;         /* 0x06C */
-    s32 unk70;         /* 0x070 */
-    s32 unk74;         /* 0x074 */
+    f32 posX;          /* 0x060 */
+    f32 posY;          /* 0x064 */
+    f32 posZ;          /* 0x068 */
+    s32 meshNext;      /* 0x06C */
+    s32 meshPrev;      /* 0x070 */
+    s32 meshSource;    /* 0x074 */
     union {
         u32 w;
         struct {
@@ -94,19 +94,19 @@ struct CraftNpcCtx {
             u32 mode : 3;
             u32 lo : 25;
         } b;
-    } unk78;           /* 0x078 */
+    } meshFlags;       /* 0x078 */
     s32 unk7C;         /* 0x07C */
-    s32 unk80;         /* 0x080 */
-    s32 unk84;         /* 0x084 */
+    s32 vertexCount;   /* 0x080 */
+    s32 vertexCount2;  /* 0x084 */
     s32 unk88;         /* 0x088 */
-    void *unk8C;       /* 0x08C */
-    void *unk90;       /* 0x090 */
-    s32 unk94;         /* 0x094 */
+    void *faceGroup;   /* 0x08C */
+    void *vertices;    /* 0x090 */
+    s32 vertices2;     /* 0x094 */
     u8 pad98[0xC8 - 0x98];
-    s32 unkC8;         /* 0x0C8 */
-    s32 unkCC;         /* 0x0CC */
-    void *unkD0;       /* 0x0D0 */
-    s32 unkD4;         /* 0x0D4 */
+    s32 faceGroupNext; /* 0x0C8 */
+    s32 faceGroupPrev; /* 0x0CC */
+    void *faces;       /* 0x0D0 */
+    s32 faceCount;     /* 0x0D4 */
     struct CraftShadowQuad quads[4]; /* 0x0D8 */
     f32 grid[9][3];    /* 0x178 */
 }; // size 0x1E4

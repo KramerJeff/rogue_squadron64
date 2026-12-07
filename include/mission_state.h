@@ -18,8 +18,8 @@ struct MissionState {
     u32 activeUnlockFlags;       /* 0x08 */
     u8  medalPerLevel[0x13];     /* 0x0C really ought to be enum MEDAL_TYPE, but enums are sized too big */
     u8  maxUnlockedLevel;        /* 0x1F  really ought to be enum Level, but enums are sized too big */
-    u8  unk20;                   /* 0x20 */
-    u8  unk21;                   /* 0x21 */
+    u8  showLegalScreen;         /* 0x20 main_game_loop runs the legal screen (menu screen 9) first */
+    u8  pilotLoaded;             /* 0x21 a pilot account is loaded or created (skips the intro cinematic) */
     u8  unk22;                   /* 0x22 */
     u8  unk23;                   /* 0x23 */
     u8  accountNumber;           /* 0x24 */

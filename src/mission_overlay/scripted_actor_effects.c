@@ -2792,7 +2792,7 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *actor, Vec3f pu
     }
 }
 
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 
 u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage) {
     struct UnkSlotEvent5 ev5;
@@ -2802,7 +2802,7 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
 
     ret = 0;
     idx = findNpcHitAlongVelocityExcluding(getNpcFrame(actor->npcSlot), actor->npcSlot, range, 0xFFFF,
-                                                D_main_bss_8013957C, 0);
+                                                gNpcCategoryHeadCollidables, 0);
     if (idx != 0xFFFF) {
         ev6 = actor->npcSlot;
         slotDispatcherIter(idx, 6, (UNIDENTIFIED_TYPE *)&ev6);

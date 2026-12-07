@@ -1,7 +1,7 @@
 // The ground transport NPC (level dat types 0x2B reb_transport, 0x2D cargo_v01, 0x2E r_combat): it follows its
-// path (CraftNpcCtx), bobs, and aims one or two turrets at its target (aimGroundTransportTurrets,
+// path, casts a shadow (CraftShadow), bobs, and aims one or two turrets at its target (aimGroundTransportTurrets,
 // updateGroundTransportTurretMatrices) that fire through the fire*TransportGun* callbacks. NpcActor is its context,
-// NpcTmpl its dat item, gGroundTransportTurretDefs / gGroundTransportPathParams / gGroundTransportGunParams its
+// NpcTmpl its dat item, gGroundTransportTurretDefs / gGroundTransportShadowParams / gGroundTransportGunParams its
 // per-kind tables. Entry points: npcGroundTransportUpdate (the message handler) and resetGroundTransportSpeechTimer.
 #include "common.h"
 #include "main/matrix_frame_math.h"
@@ -44,7 +44,7 @@ struct NpcTmpl {
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
     s32 health;                         /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
@@ -106,7 +106,7 @@ struct NpcActor {
     u16 slot76;
     u16 slot78;
     u16 slot7A;                             /* 0xFFFF when not wanted */
-    struct CraftNpcCtx *path;               /* 0x7C */
+    struct CraftShadow *shadow;             /* 0x7C */
     f32 bobPhase;                           /* 0x80 */
     f32 bobSpeed;                           /* 0x84 */
     u8 audio[0x44];                         /* 0x88: engine audio node */
@@ -600,16 +600,16 @@ void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt) {
     buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor, actor->scale);
 }
 
-/* Path parameters per ground transport kind (gGroundTransportPathParams, stride 0x1C). */
+/* Shadow parameters per ground transport kind, for allocateCraftShadow (gGroundTransportShadowParams, stride 0x1C). */
 struct NpcPathDef {
-    f32 unk00; /* 0x00: path unk14 */
-    f32 unk04; /* 0x04: path unk10 */
-    f32 unk08; /* 0x08 */
-    f32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10: path unk4, scaled */
-    f32 unk14; /* 0x14: path unk18 */
+    f32 unk00; /* 0x00: shadow fadeHeight (0x14) */
+    f32 unk04; /* 0x04: shadow lightShift (0x10) */
+    f32 unk08; /* 0x08: shadow halfLength, scaled */
+    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
+    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
+    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
     u16 unk18;
-    u16 unk1A; /* 0x1A */
+    u16 unk1A; /* 0x1A: shadow type */
 };
 
 /* Message 4 (draw). */
@@ -647,7 +647,7 @@ struct NpcSetMsg {
 };
 
 extern f32 gGroundTransportLodDistances[];
-extern struct NpcPathDef gGroundTransportPathParams[];
+extern struct NpcPathDef gGroundTransportShadowParams[];
 extern f32 gGroundTransportNextHitSpeechTime;
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
@@ -677,7 +677,7 @@ static inline void groundTransportBob(struct NpcActor *ctx, f32 dt) {
     ctx->frame.m[0][2] += out[2];
 }
 
-s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
+s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct NpcActor *ctx;
     struct NpcTmpl *tmpl;
     struct NpcObjState *st;
@@ -783,13 +783,13 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
                 break;
             }
         }
-        ctx->path = allocateCraftShadow(gGroundTransportPathParams[ctx->kind].unk0C * ctx->scale,
-                                                    gGroundTransportPathParams[ctx->kind].unk08 * ctx->scale,
-                                                    gGroundTransportPathParams[ctx->kind].unk1A);
-        ctx->path->fadeHeight = gGroundTransportPathParams[ctx->kind].unk00;
-        ctx->path->forwardOffset = gGroundTransportPathParams[ctx->kind].unk10 * ctx->scale;
-        ctx->path->lightShift = gGroundTransportPathParams[ctx->kind].unk04;
-        ctx->path->alphaScale = gGroundTransportPathParams[ctx->kind].unk14;
+        ctx->shadow = allocateCraftShadow(gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].unk1A);
+        ctx->shadow->fadeHeight = gGroundTransportShadowParams[ctx->kind].unk00;
+        ctx->shadow->forwardOffset = gGroundTransportShadowParams[ctx->kind].unk10 * ctx->scale;
+        ctx->shadow->lightShift = gGroundTransportShadowParams[ctx->kind].unk04;
+        ctx->shadow->alphaScale = gGroundTransportShadowParams[ctx->kind].unk14;
         createMeshGlows(&state->dat, (void *)ctx->mesh);
         return 1;
     case 2:
@@ -803,8 +803,8 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
             sndRemoveEmitter((void *)ctx->audio);
         }
         releaseMeshGlows(&st->dat, ctx->mesh);
-        if (ctx->path != NULL) {
-            rs_free(ctx->path);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
         initActorRenderDescriptorIfUninit(ctx->object, getNpcCurrentHealth(ctx->object) < 1, (void *)ctx->tmpl, 0,
                                           &ctx->tmpl->objective);
@@ -871,8 +871,8 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.9f;
                     spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
-                    spawnStaticShadowNpc(ctx, gGroundTransportPathParams[ctx->kind].unk0C * ctx->scale * 4.0f,
-                                           gGroundTransportPathParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 4.0f,
+                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
                     break;
                 default:
                     n = (s16)((s16)rand() % 3) + 3;
@@ -890,8 +890,8 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.8f;
                     spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
-                    spawnStaticShadowNpc(ctx, gGroundTransportPathParams[ctx->kind].unk0C * ctx->scale * 2.5f,
-                                           gGroundTransportPathParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 2.5f,
+                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
                     break;
                 }
             }
@@ -936,8 +936,8 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *data) 
                 st->dat.glowType != 0xFF) {
                 queueMeshGlowsForDraw(&st->dat, (void *)ctx->mesh, data);
             }
-            if (ctx->path != NULL) {
-                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;

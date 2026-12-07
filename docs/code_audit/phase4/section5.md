@@ -303,7 +303,7 @@ list is ever drawn by `renderLitMeshFaceGroup`.
 
 **The meshes `renderLitMeshFaceGroup` does draw.** There are exactly four sprite meshes with bit 30, all stored as
 the literal `0x49000000` with `unk08` (the lod pointer) set to 0: `gCutsceneRootMesh`
-(`cutscene_player.c:624`), `D_menu_overlay_800CFE90` (`menu_screens.c:6565`), the per-NPC `s->mesh` of the
+(`cutscene_player.c:624`), `gConcertHallGlowMesh` (`menu_screens.c:6565`), the per-NPC `s->mesh` of the
 particle handler at `explosion_effects.c:1095-1098`, and `cam->unkE8` in `mission_flow.c:411` (`unkF4` is its
 `unk0C`). The two globals are rewritten to `0x49000000` every time they are set up; nothing else writes `unk0C` of
 any of the four. They reach `renderLitMeshFaceGroup` through the non-lod path of `processSceneNode` and never enter
@@ -386,7 +386,7 @@ survive from frame to frame. Does any shipped cutscene do that?
 
 #### What the C reads
 
-- Per entry, the byte at `cuts_13D8_type + 0x1F` (the low byte of the big-endian `flags` word): bit 7 = hob entry
+- Per entry, the byte at `CutsceneObjectDef + 0x1F` (the low byte of the big-endian `flags` word): bit 7 = hob entry
   (loaded as a model by the loader at line ~994, which is also the only place `unk050` is set), bit 6 unrelated
   here, bits 0-5 = parent index, 0x3F = root (pushed onto the list head).
 - The flag byte is never written at run time: `processCutsceneActions` only edits `unk0058[]`, and the logo
@@ -699,7 +699,7 @@ skips the query. A type-20 building never fires a cue, so it is never the owner.
 **Sender 2, `findProbeNpcHit` in `deflectCraftFromCollisions` (`object_orientation_steering.c:89`):
 Original game bug, reached, harmless.** P8's premise that debris never joins list 14 is wrong:
 `updateDestructionDebrisNpc` case 1 joins list 14 whenever the object is not already destroyed
-(`craft_npc_spawning.c:778`; 0x8006CE3C `lhu a0,-27268(v0)` = `D_main_bss_8013957C`, 0x8006CE40 `jal
+(`craft_npc_spawning.c:778`; 0x8006CE3C `lhu a0,-27268(v0)` = `gNpcCategoryHeadCollidables`, 0x8006CE40 `jal
 linkNpcIntoChain`) and sets `unk0C` to its mesh. The probe list is `craftCollisionNpcCategories = {0x000E, 0xFFFF}`,
 i.e. list 14, and the player craft runs this every frame it moves, for 6 probe points, against every list-14 member
 with `unk0C != 0`. The shipped level DATs have 955 type-20 records in 18 of the 21 levels. So the 8-byte reply happens
@@ -769,7 +769,7 @@ repository.
 #### The question
 
 `computeAttachPointTransform` (`src/main/mesh_objects.c`) and `computeNamedAttachPointTransform` (same file) search the
-attach point list of a HOB object (`object_entry->unknown_offsets[2]`, the "unknown offset type 2" block in
+attach point list of a HOB object (`object_entry->namedEntryTables[2]`, the "unknown offset type 2" block in
 `docs/hob_files/hob_files.md`: 6-byte name, mesh index, count, `count` x 9 floats). If the name is not there they
 return 0 and write nothing. These callers ignore the result, so a missing name would send an unset frame:
 

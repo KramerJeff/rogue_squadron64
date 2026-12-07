@@ -59,7 +59,7 @@ struct PowerUp {
 f32 cosf(f32);
 f32 sinf(f32);
 
-s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcPowerUpUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct PowerUp *npc = (struct PowerUp *)self->ctx;
     f32 dt;
 

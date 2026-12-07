@@ -117,7 +117,7 @@ struct UnkModelViewerCraft {
 
 extern struct UnkModelViewerCraft gPostIntroCrawlCraft[];
 extern u8 gPostIntroCrawlNumCraft[];
-extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
+extern struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
 extern s32 gIntroCrawlSongHandle;
 extern u8 gIntroCrawlListener[];
 
@@ -192,7 +192,7 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
     f32 speed;
     f32 time;
     f32 timer;
-    struct some_texture_context *textElem;
+    struct TextureContext *textElem;
     f32 dt;
     f32 spin;
     f32 fade;
@@ -679,17 +679,17 @@ void startIntroCrawlAudio(u8 crawlId) {
     loadSongFileById(gMainLoopWorkerId, 2);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    D_menu_overlay_800CFFE0.unk00 = 0xA0;
-    D_menu_overlay_800CFFE0.unk1A = 1;
-    D_menu_overlay_800CFFE0.unk12 = 0x78;
-    D_menu_overlay_800CFFE0.unk1B = 0x32;
-    D_menu_overlay_800CFFE0.unk1E = 0x51E;
-    D_menu_overlay_800CFFE0.unk20 = 0xF5C;
-    D_menu_overlay_800CFFE0.unk02 = 0xA0;
-    D_menu_overlay_800CFFE0.unk22 = 0x1999;
-    D_menu_overlay_800CFFE0.unk1C = 1;
-    D_menu_overlay_800CFFE0.unk24 = 0x800;
-    syncMusyXIfActive(&D_menu_overlay_800CFFE0);
+    gIntroCrawlSongConfig.unk00 = 0xA0;
+    gIntroCrawlSongConfig.unk1A = 1;
+    gIntroCrawlSongConfig.unk12 = 0x78;
+    gIntroCrawlSongConfig.unk1B = 0x32;
+    gIntroCrawlSongConfig.unk1E = 0x51E;
+    gIntroCrawlSongConfig.unk20 = 0xF5C;
+    gIntroCrawlSongConfig.unk02 = 0xA0;
+    gIntroCrawlSongConfig.unk22 = 0x1999;
+    gIntroCrawlSongConfig.unk1C = 1;
+    gIntroCrawlSongConfig.unk24 = 0x800;
+    syncMusyXIfActive(&gIntroCrawlSongConfig);
     gIntroCrawlSongHandle = sndSeqPlay(2, 2, findLoadedSongFile(2), 0);
     m = NULL;
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {

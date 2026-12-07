@@ -44,7 +44,7 @@ struct CraftTmpl {
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
     s32 health;                           /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 despawnWhenFar;                          /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
@@ -106,7 +106,7 @@ struct CraftActor {
     f32 turretPitch[2]; /* 0x7C */
     f32 bobPhase;                  /* 0x84 */
     f32 bobSpeed;                  /* 0x88 */
-    struct CraftNpcCtx *path;    /* 0x8C: curved path state, see gWaterCraftPathParams */
+    struct CraftShadow *shadow;  /* 0x8C: see gWaterCraftShadowParams */
     u16 slot0;                  /* 0x90 */
     u16 slot1;                  /* 0x92 */
     u16 slot2;                  /* 0x94 */
@@ -143,7 +143,7 @@ struct CraftCueDefB {
 };
 
 extern s32 gMissionDifficulty;
-extern char D_mission_overlay_800A82D4[];
+extern char strAttachPointA[];
 extern struct CraftCueDef gWaterCraftGunShotParams[];
 extern struct CraftCueDefB gWaterCraftGun2ShotParams[];
 
@@ -152,15 +152,15 @@ s32 fireAssaultBoatTwinGun(struct CraftOwner *owner);
 s32 fireAssaultBoatSingleGun(struct CraftOwner *owner);
 s32 fireWaveskimmerGuns(struct CraftOwner *owner);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A8290);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun1Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A8298);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun2Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82A0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strRohrTrnNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82AC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strBrrlTrnNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82B8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strTopTrnNode);
 
 void initWaterCraftObject(struct CraftOwner *owner) {
     struct CraftActor *actor = owner->actor;
@@ -229,7 +229,7 @@ s32 fireAssaultBoatTwinGun(struct CraftOwner *owner) {
     return 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82D4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strAttachPointA);
 
 s32 fireAssaultBoatSingleGun(struct CraftOwner *owner) {
     struct CraftActor *actor = owner->actor;
@@ -237,7 +237,7 @@ s32 fireAssaultBoatSingleGun(struct CraftOwner *owner) {
     f32 progress;
     f32 aimWeight;
 
-    computeAttachPointTransform(actor->mesh, D_mission_overlay_800A82D4, 0, muzzle, 0, 0);
+    computeAttachPointTransform(actor->mesh, strAttachPointA, 0, muzzle, 0, 0);
     aimWeight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (aimWeight != 0.0f) {
         resolveNpcAttachmentPos(actor->obj, muzzle, gWaterCraftGunShotParams[actor->kind].range[1], aimWeight);
@@ -259,7 +259,7 @@ s32 fireWaveskimmerGuns(struct CraftOwner *owner) {
     f32 progress1;
     f32 aimWeight;
 
-    computeAttachPointTransform(actor->mesh, D_mission_overlay_800A82D4, 0, muzzle0, 0, 0);
+    computeAttachPointTransform(actor->mesh, strAttachPointA, 0, muzzle0, 0, 0);
     computeAttachPointTransform(actor->mesh, "b", 0, muzzle1, 0, 0);
     aimWeight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (aimWeight != 0.0f) {
@@ -680,16 +680,16 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     }
 }
 
-/* Wake path parameters per craft kind (gWaterCraftPathParams, stride 0x1C). */
+/* Shadow parameters per craft kind, for allocateCraftShadow (gWaterCraftShadowParams, stride 0x1C). */
 struct CraftPathDef {
-    f32 unk00; /* 0x00: path unk14; 0 = no path */
-    f32 unk04; /* 0x04: path unk10 */
-    f32 unk08; /* 0x08 */
-    f32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10: path unk4, scaled */
-    f32 unk14; /* 0x14: path unk18 */
+    f32 unk00; /* 0x00: shadow fadeHeight (0x14); 0 = no shadow */
+    f32 unk04; /* 0x04: shadow lightShift (0x10) */
+    f32 unk08; /* 0x08: shadow halfLength, scaled */
+    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
+    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
+    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
     u16 unk18;
-    u16 unk1A; /* 0x1A */
+    u16 unk1A; /* 0x1A: shadow type */
 };
 
 /* Message 4 (draw). */
@@ -732,7 +732,7 @@ struct CraftSetMsg {
 };
 
 extern f32 gWaterCraftLodDistances[3];
-extern struct CraftPathDef gWaterCraftPathParams[];
+extern struct CraftPathDef gWaterCraftShadowParams[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 
@@ -760,7 +760,7 @@ static inline void waterCraftBob(struct CraftActor *ctx, f32 dt) {
     ctx->frame.m[0][2] += worldOffset[2];
 }
 
-s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
+s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct CraftActor *ctx;
     struct CraftTmpl *tmpl;
     char *meshName;
@@ -869,16 +869,16 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 break;
             }
         }
-        if (gWaterCraftPathParams[ctx->kind].unk00 != 0.0f) {
-            ctx->path = allocateCraftShadow(gWaterCraftPathParams[ctx->kind].unk0C * ctx->scale,
-                                                        gWaterCraftPathParams[ctx->kind].unk08 * ctx->scale,
-                                                        gWaterCraftPathParams[ctx->kind].unk1A);
-            ctx->path->fadeHeight = gWaterCraftPathParams[ctx->kind].unk00;
-            ctx->path->forwardOffset = gWaterCraftPathParams[ctx->kind].unk10 * ctx->scale;
-            ctx->path->lightShift = gWaterCraftPathParams[ctx->kind].unk04;
-            ctx->path->alphaScale = gWaterCraftPathParams[ctx->kind].unk14;
+        if (gWaterCraftShadowParams[ctx->kind].unk00 != 0.0f) {
+            ctx->shadow = allocateCraftShadow(gWaterCraftShadowParams[ctx->kind].unk0C * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].unk08 * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].unk1A);
+            ctx->shadow->fadeHeight = gWaterCraftShadowParams[ctx->kind].unk00;
+            ctx->shadow->forwardOffset = gWaterCraftShadowParams[ctx->kind].unk10 * ctx->scale;
+            ctx->shadow->lightShift = gWaterCraftShadowParams[ctx->kind].unk04;
+            ctx->shadow->alphaScale = gWaterCraftShadowParams[ctx->kind].unk14;
         } else {
-            ctx->path = NULL;
+            ctx->shadow = NULL;
         }
         createMeshGlows(&ctx->dat, (void *)ctx->mesh);
         return 1;
@@ -887,8 +887,8 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
             ctx->audioOn = 0;
             sndRemoveEmitter((void *)ctx->audio);
         }
-        if (ctx->path != NULL) {
-            rs_free(ctx->path);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0,
                                           &ctx->tmpl->objective);
@@ -998,8 +998,8 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 ctx->dat.glowType != 0xFF) {
                 queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, data);
             }
-            if (ctx->path != NULL) {
-                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;

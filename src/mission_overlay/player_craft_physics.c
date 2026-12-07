@@ -252,7 +252,7 @@ void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt)
     b.z = 0.0f;
     tilt = fabsfAsm(asinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
-        craft->unk180.flags |= 2;
+        craft->stateFlags.flags |= 2;
         a[0] = gLevelCenter[0] - pos[0];
         a[1] = gLevelCenter[1] - pos[1];
         a[2] = gLevelCenter[2] - pos[2];
@@ -266,13 +266,13 @@ void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt)
         if (dot < 0.9961946f && tilt < 10.0f) {
             turnAngle = 90.0f - asinfApprox(dot) * 57.29578f;
             if (dist < 0.0f) {
-                craft->unk0CC[3] = turnAngle * dt;
+                craft->flightParams[3] = turnAngle * dt;
             } else {
-                craft->unk0CC[3] = -(turnAngle * dt);
+                craft->flightParams[3] = -(turnAngle * dt);
             }
         }
     } else {
-        craft->unk180.flags &= ~2;
+        craft->stateFlags.flags &= ~2;
     }
 }
 
@@ -379,7 +379,7 @@ void applyCraftPushVelocity(struct inner_player_struct *craft, f32 dt) {
 
 struct PlayerCraftFlagsView {
     u8 pad000[0x184];
-    u16 craftFlags; /* gPlayers[i].inner.unk180.flags */
+    u16 craftFlags; /* gPlayers[i].inner.stateFlags.flags */
     u8 pad186[0x11A];
 };
 extern u8 D_main_bss_80138058[];
@@ -519,39 +519,39 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     switch (craft->craftType) {
         case 3:
         case 4:
-            f = craft->unk0CC[7] * dt;
+            f = craft->flightParams[7] * dt;
             p[0] = craft->frame.v.pos[0] + craft->frame.v.fwd[0] * f;
             p[1] = craft->frame.v.pos[1] + craft->frame.v.fwd[1] * f;
             p[2] = craft->frame.v.pos[2] + craft->frame.v.fwd[2] * f;
             depth = -sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[0]);
-            ceilingAltitude = craft->unk0CC[15] + depth;
+            ceilingAltitude = craft->flightParams[15] + depth;
             floorAltitude = -gFlightLimitMaxY;
             lim = -gFlightLimitMinY;
             if (ceilingAltitude > lim) {
                 ceilingAltitude = lim;
             }
-            craft->unk0CC[13] = -craft->frame.v.pos[1];
-            f = craft->unk0CC[7] * dt * 10.0f;
+            craft->flightParams[13] = -craft->frame.v.pos[1];
+            f = craft->flightParams[7] * dt * 10.0f;
             p[0] = craft->frame.v.pos[0] + craft->frame.v.fwd[0] * f;
             p[1] = craft->frame.v.pos[1] + craft->frame.v.fwd[1] * f;
             p[2] = craft->frame.v.pos[2] + craft->frame.v.fwd[2] * f;
             sampleTerrainSurfaceAtWorldXz(p[0], p[2], D_main_bss_80138058, (f32 *)&ground[1]);
             break;
         default:
-            craft->unk0CC[13] = -craft->frame.v.pos[1];
+            craft->flightParams[13] = -craft->frame.v.pos[1];
             floorAltitude = -gFlightLimitMaxY;
             ceilingAltitude = -gFlightLimitMinY;
             break;
     }
     rampStart = ceilingAltitude - 2.5f;
-    altitude = craft->unk0CC[13];
+    altitude = craft->flightParams[13];
     if (rampStart <= altitude) {
         if (altitude < ceilingAltitude) {
             f = 1.0f - (altitude - rampStart) / 2.5f;
         } else {
             f = 0.0f;
         }
-        if (craft->frame.v.fwd[1] < 0.0f && 0.0f < craft->unk0CC[7]) {
+        if (craft->frame.v.fwd[1] < 0.0f && 0.0f < craft->flightParams[7]) {
             tmp = *(struct Struct3f *)craft->frame.v.fwd;
             craft->frame.v.fwd[1] *= f;
             normalize_vector(craft->frame.v.fwd);
@@ -561,12 +561,12 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             tmp = *(struct Struct3f *)craft->frame.v.up;
             rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.up);
             *pitch *= f;
-            if (craft->unk0CC[4] < 0.0f) {
-                craft->unk0CC[4] *= f;
+            if (craft->flightParams[4] < 0.0f) {
+                craft->flightParams[4] *= f;
             }
         }
         if (f == 0.0f) {
-            craft->frame.v.pos[1] += (craft->unk0CC[13] - ceilingAltitude) * 0.5f;
+            craft->frame.v.pos[1] += (craft->flightParams[13] - ceilingAltitude) * 0.5f;
         }
     } else if (craft->craftType == 3 || craft->craftType == 4) {
         f32 top;
@@ -640,8 +640,8 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             ang[3] = -asinfApprox(vec3Dot((f32 *)&craft->groundNormals[3], (f32 *)&tmp)) * 57.295776f;
             ang[0] = ang[0] * 0.6f + ang[1] * 0.4f;
             ang[2] = -(ang[2] * 0.6f + ang[3] * 0.4f);
-            if (0.0f < craft->unk0CC[4]) {
-                craft->unk0CC[4] = 0.0f;
+            if (0.0f < craft->flightParams[4]) {
+                craft->flightParams[4] = 0.0f;
             }
             if (gStickNormalized[0][1] < -0.2f) {
                 gGroundPitchBlend = 0.0f;
@@ -691,7 +691,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
         } else {
             f = 0.0f;
         }
-        if (0.0f < craft->frame.v.fwd[1] && 0.0f < craft->unk0CC[7]) {
+        if (0.0f < craft->frame.v.fwd[1] && 0.0f < craft->flightParams[7]) {
             tmp = *(struct Struct3f *)craft->frame.v.fwd;
             craft->frame.v.fwd[1] *= f;
             normalize_vector(craft->frame.v.fwd);
@@ -701,12 +701,12 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             tmp = *(struct Struct3f *)craft->frame.v.up;
             rotateVec3ByQuat(q, (f32 *)&tmp, craft->frame.v.up);
             *pitch *= f;
-            if (0.0f < craft->unk0CC[4]) {
-                craft->unk0CC[4] *= f;
+            if (0.0f < craft->flightParams[4]) {
+                craft->flightParams[4] *= f;
             }
         }
         if (f == 0.0f) {
-            craft->frame.v.pos[1] -= (craft->unk0CC[13] - floorAltitude) * 0.5f;
+            craft->frame.v.pos[1] -= (craft->flightParams[13] - floorAltitude) * 0.5f;
         }
     }
     gPlayers[craft->playerIndex].inner.craftMatrix.m[3][0] = craft->frame.v.pos[0];
@@ -830,7 +830,7 @@ void loadPlayerStartPosition(struct inner_player_struct *craft, f32 *respawnPoin
     gPlayerCraftMatrices[craft->playerIndex].mtx.m[3][1] = craft->frame.v.pos[1];
     gPlayerCraftMatrices[craft->playerIndex].mtx.m[3][2] = craft->frame.v.pos[2];
     extractFrameFromMat34(craft->frame.m, (void *)&gPlayerCraftMatrices[craft->playerIndex]);
-    extractPosAndAnglesFromTransform((void *)&gPlayerCraftMatrices[craft->playerIndex], (f32 *)&rot, craft->unk0CC);
+    extractPosAndAnglesFromTransform((void *)&gPlayerCraftMatrices[craft->playerIndex], (f32 *)&rot, craft->flightParams);
     clearObjectFlagBit4(getNpcContextByIndex(craft->npcSlot));
 }
 
@@ -859,7 +859,7 @@ static inline void updateCraftScaledMatrix(struct inner_player_struct *craft) {
         buildScaleMat34(scaleMtx, 0.0125f, 0.0125f, 0.0125f);
     }
     mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)craft->object->meshdef0[0].mtx);
-    gPlayerCraftAngles[craft->playerIndex].angles = *(struct UnkVec3f *)craft->unk0CC;
+    gPlayerCraftAngles[craft->playerIndex].angles = *(struct UnkVec3f *)craft->flightParams;
 }
 
 static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *craft) {
@@ -912,13 +912,13 @@ void crashPlayerCraft(struct inner_player_struct *craft, u8 hitGround) {
     if (ground[1] <= craft->frame.v.pos[1]) {
         craft->frame.v.pos[1] = ground[1] - 0.125f;
     }
-    oldFlags = craft->unk180.flags;
+    oldFlags = craft->stateFlags.flags;
     gMissionFlags |= 0x100;
-    craft->unk180.flags = (oldFlags & 0xFFF6) | 0x190;
+    craft->stateFlags.flags = (oldFlags & 0xFFF6) | 0x190;
     craft->frame.v.vel[1] = 0.0f;
     craft->stateTimer = 0.5f;
     setObjectFlagBit4(getNpcContextByIndex(craft->npcSlot));
-    craft->unk0CC[29] = 0.0f;
+    craft->flightParams[29] = 0.0f;
     camera = gSceneViewSlots[craft->playerIndex].camera;
     toCamera[0] = craft->frame.v.pos[0] - camera->pos.f[0];
     toCamera[1] = craft->frame.v.pos[1] - camera->pos.f[1];
@@ -1001,13 +1001,13 @@ void startPlayerCraftDeathSpiral(struct inner_player_struct *craft) {
     }
     resetHudInstancesAndUnbindNpcs();
     releaseSnowSpeederTowCable();
-    oldFlags = craft->unk180.flags;
+    oldFlags = craft->stateFlags.flags;
     gMissionFlags |= 0x100;
-    craft->unk180.flags = (oldFlags & 0xFFFE) | 8;
+    craft->stateFlags.flags = (oldFlags & 0xFFFE) | 8;
     if ((f32)(rand() & 0x3F) * 0.015625f < 0.5f) {
-        craft->unk0CC[29] = -60.0f;
+        craft->flightParams[29] = -60.0f;
     } else {
-        craft->unk0CC[29] = 60.0f;
+        craft->flightParams[29] = 60.0f;
     }
     craft->currentHealth = 0;
     clipOffset = rand() & 3;
@@ -1052,20 +1052,20 @@ void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
         craft->frame.v.fwd[1] = 0.5f;
     }
     normalizeVec3IfNonZero(craft->frame.v.fwd);
-    quatFromAxisAngleSafe(q, craft->frame.v.fwd, craft->unk0CC[29] * dt);
+    quatFromAxisAngleSafe(q, craft->frame.v.fwd, craft->flightParams[29] * dt);
     rotateVec3ByQuat(q, craft->frame.v.up, craft->frame.v.up);
     normalizeVec3IfNonZero(craft->frame.v.up);
     orthonormalizeFrame(craft->frame.m);
     buildMat34FromFrame((void *)mtx, craft->frame.m, 1.0f);
-    craft->frame.v.vel[0] = craft->unk0CC[7] * craft->frame.v.fwd[0];
-    craft->frame.v.vel[1] = craft->unk0CC[7] * craft->frame.v.fwd[1];
-    craft->frame.v.vel[2] = craft->unk0CC[7] * craft->frame.v.fwd[2];
-    craft->unk0CC[7] *= 1.01f;
+    craft->frame.v.vel[0] = craft->flightParams[7] * craft->frame.v.fwd[0];
+    craft->frame.v.vel[1] = craft->flightParams[7] * craft->frame.v.fwd[1];
+    craft->frame.v.vel[2] = craft->flightParams[7] * craft->frame.v.fwd[2];
+    craft->flightParams[7] *= 1.01f;
     addScaledVec3ToVec3(craft->frame.v.pos, craft->frame.v.pos, dt, craft->frame.v.vel);
     mtx->m[9] = craft->frame.v.pos[0];
     mtx->m[10] = craft->frame.v.pos[1];
     mtx->m[11] = craft->frame.v.pos[2];
-    extractPosAndAnglesFromTransform((void *)mtx, angles, craft->unk0CC);
+    extractPosAndAnglesFromTransform((void *)mtx, angles, craft->flightParams);
     extractFrameFromMat34(craft->frame.m, (void *)mtx);
     if (craft->deathSpiralTimer > 0.0f) {
         craft->deathSpiralTimer -= dt;
@@ -1075,7 +1075,7 @@ void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
         }
     }
     applyCraftPushVelocity(craft, dt);
-    collision = deflectCraftFromCollisions(craft, dt, &craft->unk0CC[0], &craft->unk0CC[1], &craft->unk0CC[2], &hit);
+    collision = deflectCraftFromCollisions(craft, dt, &craft->flightParams[0], &craft->flightParams[1], &craft->flightParams[2], &hit);
     switch (collision) {
         case 1:
             if (hit == 0) {
@@ -1115,15 +1115,15 @@ void updateCraftDeathSpiral(struct inner_player_struct *craft, f32 dt) {
             orthonormalizeFrame(craft->frame.m);
             break;
         default:
-            if (craft->unk0CC[29] > 0.0f) {
-                craft->unk0CC[29] += 2.0f;
-                if (craft->unk0CC[29] > 180.0f) {
-                    craft->unk0CC[29] = 180.0f;
+            if (craft->flightParams[29] > 0.0f) {
+                craft->flightParams[29] += 2.0f;
+                if (craft->flightParams[29] > 180.0f) {
+                    craft->flightParams[29] = 180.0f;
                 }
             } else {
-                craft->unk0CC[29] -= 2.0f;
-                if (craft->unk0CC[29] < -180.0f) {
-                    craft->unk0CC[29] = -180.0f;
+                craft->flightParams[29] -= 2.0f;
+                if (craft->flightParams[29] < -180.0f) {
+                    craft->flightParams[29] = -180.0f;
                 }
             }
             break;
@@ -1143,12 +1143,12 @@ void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
     craft->stateTimer -= dt;
     mtx = &((struct UnkPlayerMtx *)gPlayerCraftMatrices)[craft->playerIndex];
     if (craft->stateTimer <= 0.0f) {
-        flags = craft->unk180.flags | 0x100;
-        craft->unk180.flags = flags;
+        flags = craft->stateFlags.flags | 0x100;
+        craft->stateFlags.flags = flags;
         if (*(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0) & 0x20) {
             return;
         }
-        craft->unk180.flags = (flags & 0xFFE6) | 0x20;
+        craft->stateFlags.flags = (flags & 0xFFE6) | 0x20;
         craft->currentHealth = 0.0f;
         craft->stateTimer = 20.0f;
         orthonormalizeFrame(craft->frame.m);
@@ -1170,7 +1170,7 @@ void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
             craft->frame.v.vel[0] = 0.0f;
             craft->frame.v.vel[1] = 0.0f;
             craft->frame.v.vel[2] = 0.0f;
-            craft->unk0CC[7] = 0.0f;
+            craft->flightParams[7] = 0.0f;
         }
     }
     sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
@@ -1295,7 +1295,7 @@ end:
 }
 
 extern s32 gMissionDifficulty;
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern OSContPad gPolledControllerPads[];
 s32 checkDatTriggerZoneCrossings(struct MovingPoint *, f32, u16 *);
 void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
@@ -1382,20 +1382,20 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
             craft->advancedShieldTimer = 0.0f;
         }
     }
-    if (fabsfAsm(gStickNormalized[craft->playerIndex][0]) > craft->unk0CC[23]) {
+    if (fabsfAsm(gStickNormalized[craft->playerIndex][0]) > craft->flightParams[23]) {
         if (gStickNormalized[craft->playerIndex][0] > 0.0f) {
-            stickX = gStickNormalized[craft->playerIndex][0] - craft->unk0CC[23];
+            stickX = gStickNormalized[craft->playerIndex][0] - craft->flightParams[23];
         } else {
-            stickX = gStickNormalized[craft->playerIndex][0] + craft->unk0CC[23];
+            stickX = gStickNormalized[craft->playerIndex][0] + craft->flightParams[23];
         }
     } else {
         stickX = 0.0f;
     }
-    if (fabsfAsm(gStickNormalized[craft->playerIndex][1]) > craft->unk0CC[24]) {
+    if (fabsfAsm(gStickNormalized[craft->playerIndex][1]) > craft->flightParams[24]) {
         if (gStickNormalized[craft->playerIndex][1] > 0.0f) {
-            stickY = gStickNormalized[craft->playerIndex][1] - craft->unk0CC[23];
+            stickY = gStickNormalized[craft->playerIndex][1] - craft->flightParams[23];
         } else {
-            stickY = gStickNormalized[craft->playerIndex][1] + craft->unk0CC[24];
+            stickY = gStickNormalized[craft->playerIndex][1] + craft->flightParams[24];
         }
     } else {
         stickY = 0.0f;
@@ -1419,7 +1419,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if (gSpeechCooldownTimer > 0.0f) {
         gSpeechCooldownTimer -= dt;
     }
-    if (D_main_bss_80138838 != 0 && (gSceneViewSlots[craft->playerIndex].camera->flags & 0x80)) {
+    if (gDebugFreeCameraActive != 0 && (gSceneViewSlots[craft->playerIndex].camera->flags & 0x80)) {
         return;
     }
     flags = *(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0);
@@ -1437,15 +1437,15 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if (flags & 0x40) {
         craft->stateTimer -= dt;
         if (craft->stateTimer <= 0.0f) {
-            craft->unk180.flags = 1;
+            craft->stateFlags.flags = 1;
         }
     }
     regeneratePlayerCraftHealthInline(craft, dt);
 
     pitchRate = yawRate = rollRate = 0.0f;
-    yaw = craft->unk0CC[0];
-    pitch = craft->unk0CC[1];
-    roll = craft->unk0CC[2];
+    yaw = craft->flightParams[0];
+    pitch = craft->flightParams[1];
+    roll = craft->flightParams[2];
     a[0] = mtx->m[0];
     a[1] = mtx->m[3];
     a[2] = mtx->m[6];
@@ -1455,20 +1455,20 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if (vec3Dot(a, b) > 0.0f) {
         inverted = 1;
     }
-    t = stickX * craft->unk0CC[11];
+    t = stickX * craft->flightParams[11];
     if ((gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) &&
         (gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
-        rollRate = t * craft->unk0CC[17] * craft->unk0CC[12];
+        rollRate = t * craft->flightParams[17] * craft->flightParams[12];
         if (craft->craftType == 0 || craft->craftType == 5) {
             rollRate *= 1.2f;
         }
     } else {
-        rollRate -= -t * craft->unk0CC[17] * craft->unk0CC[12];
+        rollRate -= -t * craft->flightParams[17] * craft->flightParams[12];
     }
     if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) ||
         !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll)) {
-        t = stickX * craft->unk0CC[11];
-        yawRate -= t * craft->unk0CC[19] * craft->unk0CC[11];
+        t = stickX * craft->flightParams[11];
+        yawRate -= t * craft->flightParams[19] * craft->flightParams[11];
         switch (craft->craftType) {
             case 0:
             case 1:
@@ -1495,11 +1495,11 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
                     side[2] = mtx->m[6];
                     bank = -asinfApprox(vec3Dot(side, pu)) * 180.0f / 3.1415927f;
                 }
-                if (fabsfAsm(bank) >= craft->unk0CC[21]) {
+                if (fabsfAsm(bank) >= craft->flightParams[21]) {
                     yawRate *= 0.5f;
                 }
                 damp = fabsfAsm(yawRate) * dt;
-                damp *= fabsfAsm(stickX) * 2.5f * (fabsfAsm(bank) / craft->unk0CC[21]);
+                damp *= fabsfAsm(stickX) * 2.5f * (fabsfAsm(bank) / craft->flightParams[21]);
                 break;
         }
         if (yawRate < 0.0f) {
@@ -1515,43 +1515,43 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if ((inverted && stickX > 0.0f) || (!inverted && stickX < 0.0f)) {
         damp = 0.0f;
     }
-    x = craft->unk0CC[18] * craft->unk0CC[11] * -(stickY * craft->unk0CC[11]);
+    x = craft->flightParams[18] * craft->flightParams[11] * -(stickY * craft->flightParams[11]);
     if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 4) {
         x = -x;
     }
     pitchRate += x;
-    craft->unk0CC[2] += craft->unk0CC[28];
-    if (craft->unk0CC[28] > 0.0f) {
-        craft->unk0CC[28] -= craft->unk0CC[29];
-        if (craft->unk0CC[28] < 0.0f) {
-            craft->unk0CC[28] = 0.0f;
+    craft->flightParams[2] += craft->flightParams[28];
+    if (craft->flightParams[28] > 0.0f) {
+        craft->flightParams[28] -= craft->flightParams[29];
+        if (craft->flightParams[28] < 0.0f) {
+            craft->flightParams[28] = 0.0f;
         }
     } else {
-        craft->unk0CC[28] += craft->unk0CC[29];
-        if (craft->unk0CC[28] > 0.0f) {
-            craft->unk0CC[28] = 0.0f;
+        craft->flightParams[28] += craft->flightParams[29];
+        if (craft->flightParams[28] > 0.0f) {
+            craft->flightParams[28] = 0.0f;
         }
     }
-    craft->unk0CC[1] += craft->unk0CC[32];
-    if (craft->unk0CC[32] > 0.0f) {
-        craft->unk0CC[32] -= craft->unk0CC[33];
-        if (craft->unk0CC[32] < 0.0f) {
-            craft->unk0CC[32] = 0.0f;
+    craft->flightParams[1] += craft->flightParams[32];
+    if (craft->flightParams[32] > 0.0f) {
+        craft->flightParams[32] -= craft->flightParams[33];
+        if (craft->flightParams[32] < 0.0f) {
+            craft->flightParams[32] = 0.0f;
         }
     } else {
-        craft->unk0CC[32] += craft->unk0CC[33];
-        if (craft->unk0CC[32] > 0.0f) {
-            craft->unk0CC[32] = 0.0f;
+        craft->flightParams[32] += craft->flightParams[33];
+        if (craft->flightParams[32] > 0.0f) {
+            craft->flightParams[32] = 0.0f;
         }
     }
-    if (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2)) {
-        craft->unk0CC[3] = yawRate;
-        craft->unk0CC[4] = pitchRate;
-        craft->unk0CC[5] = rollRate;
+    if (!(gPlayers[craft->playerIndex].inner.stateFlags.flags & 2)) {
+        craft->flightParams[3] = yawRate;
+        craft->flightParams[4] = pitchRate;
+        craft->flightParams[5] = rollRate;
     }
-    craft->unk0CC[3] *= dt;
-    craft->unk0CC[4] *= dt;
-    craft->unk0CC[5] *= dt;
+    craft->flightParams[3] *= dt;
+    craft->flightParams[4] *= dt;
+    craft->flightParams[5] *= dt;
     a[0] = mtx->m[2];
     a[1] = mtx->m[5];
     a[2] = mtx->m[8];
@@ -1591,24 +1591,24 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
         autoLevelRoll = 0;
     }
     if (fabsfAsm(ang) >= 60.0f) {
-        craft->unk0CC[3] = 0.0f;
+        craft->flightParams[3] = 0.0f;
     }
     if (fabsfAsm(ang) >= 45.0f) {
         damp *= 1.0f - (fabsfAsm(ang) - 45.0f) / 45.0f;
     }
-    craft->unk0CC[4] -= damp;
+    craft->flightParams[4] -= damp;
     steerCraftBackInsideFlightBounds(craft, dt);
     updateCraftGroundEffectsAndAltitudeLimits(craft, dt, &pitch, &yaw, &roll, &gAutoLevelPitchActive, &autoLevelRoll);
-    if (gPlayers[craft->playerIndex].inner.unk180.flags & 2) {
+    if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 2) {
         gAutoLevelPitchActive = 1;
         autoLevelRoll = 1;
     } else if (gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.look_around) {
-        craft->unk0CC[3] = 0.0f;
-        craft->unk0CC[4] = 0.0f;
-        craft->unk0CC[5] = 0.0f;
+        craft->flightParams[3] = 0.0f;
+        craft->flightParams[4] = 0.0f;
+        craft->flightParams[5] = 0.0f;
     }
-    craft->unk0CC[4] += craft->unk0CC[32];
-    craft->unk0CC[5] += craft->unk0CC[28];
+    craft->flightParams[4] += craft->flightParams[32];
+    craft->flightParams[5] += craft->flightParams[28];
     up[0] = 0.0f;
     up[1] = 1.0f;
     up[2] = 0.0f;
@@ -1636,7 +1636,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
             if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x800000) {
                 break;
             }
-            if (gPlayers[craft->playerIndex].inner.unk180.flags & 0x78) {
+            if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 0x78) {
                 break;
             }
             hp = craft->currentHealth - (isShieldActiveInline(craft) ? 0.0f : 20.0f);
@@ -1674,7 +1674,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
             if (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x800000) {
                 break;
             }
-            if (gPlayers[craft->playerIndex].inner.unk180.flags & 0x78) {
+            if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 0x78) {
                 break;
             }
             if (hit == 0) {
@@ -1705,13 +1705,13 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if (craft->frame.v.up[1] < 0.0f) {
         bank = (inverted ? 180.0f : -180.0f) - bank;
     }
-    t = -bank * craft->unk0CC[26];
+    t = -bank * craft->flightParams[26];
     t *= dt;
     if (autoLevelRoll != 0 && fabsfAsm(bank) > 0.1f) {
-        craft->unk0CC[5] = t;
+        craft->flightParams[5] = t;
     }
-    if (gPlayers[craft->playerIndex].inner.unk180.flags & 2) {
-        craft->unk0CC[5] = t;
+    if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 2) {
+        craft->flightParams[5] = t;
     }
     if (gAutoLevelPitchActive != 0) {
         a[0] = mtx->m[2];
@@ -1723,13 +1723,13 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
         b[1] = mtx->m[5];
         b[2] = mtx->m[8];
         ang = 90.0f - asinfApprox(vec3Dot(a, b)) * 57.29578f;
-        craft->unk0CC[4] = (craft->frame.v.fwd[1] < 0.0f ? ang * craft->unk0CC[25] : -ang * craft->unk0CC[25]) * dt;
+        craft->flightParams[4] = (craft->frame.v.fwd[1] < 0.0f ? ang * craft->flightParams[25] : -ang * craft->flightParams[25]) * dt;
     }
-    cur = craft->unk0CC[5];
+    cur = craft->flightParams[5];
     target = bank + cur;
     if (!(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll) &&
         (gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000)) {
-        if (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2) &&
+        if (!(gPlayers[craft->playerIndex].inner.stateFlags.flags & 2) &&
             !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.look_around)) {
             if (fabsfAsm(mtx->m[5]) < 0.4f) {
                 t = 0.0f;
@@ -1737,15 +1737,15 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
                     t = 1.0f;
                 }
                 if (fabsfAsm(t) != 0.0f) {
-                    target = -stickX * craft->unk0CC[21] * craft->unk0CC[12];
+                    target = -stickX * craft->flightParams[21] * craft->flightParams[12];
                     if (stickX != 0.0f) {
                         step = fabsfAsm(target - bank) * dt;
                         if (step < fabsfAsm(cur)) {
-                            craft->unk0CC[5] = step;
+                            craft->flightParams[5] = step;
                         }
-                        craft->unk0CC[5] = fabsfAsm(craft->unk0CC[5]);
+                        craft->flightParams[5] = fabsfAsm(craft->flightParams[5]);
                         if (target < bank) {
-                            craft->unk0CC[5] = -craft->unk0CC[5];
+                            craft->flightParams[5] = -craft->flightParams[5];
                         }
                     }
                 }
@@ -1753,36 +1753,36 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
         }
     }
     if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) ||
-        (!(gPlayers[craft->playerIndex].inner.unk180.flags & 2) &&
+        (!(gPlayers[craft->playerIndex].inner.stateFlags.flags & 2) &&
          !(gPolledControllerPads[craft->playerIndex].button & gControllerBindings[craft->playerIndex].asStruct.roll) &&
          autoLevelRoll == 0)) {
-        if (fabsfAsm(target) >= craft->unk0CC[21]) {
+        if (fabsfAsm(target) >= craft->flightParams[21]) {
             if ((inverted && stickX < 0.0f) || (!inverted && stickX > 0.0f)) {
                 if (!(gGameSettings.unlockAndSettingsFlags[craft->playerIndex] & 0x01000000) || fabsfAsm(mtx->m[5]) < 0.3f) {
                     if (inverted) {
-                        craft->unk0CC[5] = (craft->unk0CC[21] - fabsfAsm(bank)) * dt;
+                        craft->flightParams[5] = (craft->flightParams[21] - fabsfAsm(bank)) * dt;
                     } else {
-                        craft->unk0CC[5] = -(craft->unk0CC[21] - fabsfAsm(bank)) * dt;
+                        craft->flightParams[5] = -(craft->flightParams[21] - fabsfAsm(bank)) * dt;
                     }
                 }
             }
         }
     }
-    if (fabsfAsm(craft->unk0CC[3]) < 0.1f) {
-        craft->unk0CC[3] = 0.0f;
+    if (fabsfAsm(craft->flightParams[3]) < 0.1f) {
+        craft->flightParams[3] = 0.0f;
     }
-    if (fabsfAsm(craft->unk0CC[4]) < 0.1f) {
-        craft->unk0CC[4] = 0.0f;
+    if (fabsfAsm(craft->flightParams[4]) < 0.1f) {
+        craft->flightParams[4] = 0.0f;
     }
-    if (fabsfAsm(craft->unk0CC[5]) < 0.1f) {
-        craft->unk0CC[5] = 0.0f;
+    if (fabsfAsm(craft->flightParams[5]) < 0.1f) {
+        craft->flightParams[5] = 0.0f;
     }
-    craft->unk0CC[0] = yaw + craft->unk0CC[3];
-    floatModulo(craft->unk0CC[0], 180.0f);
-    craft->unk0CC[1] = pitch + craft->unk0CC[4];
-    floatModulo(craft->unk0CC[1], 180.0f);
-    craft->unk0CC[2] = roll + craft->unk0CC[5];
-    floatModulo(craft->unk0CC[2], 180.0f);
+    craft->flightParams[0] = yaw + craft->flightParams[3];
+    floatModulo(craft->flightParams[0], 180.0f);
+    craft->flightParams[1] = pitch + craft->flightParams[4];
+    floatModulo(craft->flightParams[1], 180.0f);
+    craft->flightParams[2] = roll + craft->flightParams[5];
+    floatModulo(craft->flightParams[2], 180.0f);
     a[0] = mtx->m[2];
     a[1] = mtx->m[5];
     a[2] = mtx->m[8];
@@ -1790,18 +1790,18 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     b[1] = -1.0f;
     b[2] = 0.0f;
     ang = asinfApprox(vec3Dot(a, b)) * 57.29578f;
-    if (craft->unk0CC[22] < ang && craft->unk0CC[4] < 0.0f) {
-        craft->unk0CC[4] = 0.0f;
-        craft->unk0CC[1] = pitch;
+    if (craft->flightParams[22] < ang && craft->flightParams[4] < 0.0f) {
+        craft->flightParams[4] = 0.0f;
+        craft->flightParams[1] = pitch;
     }
-    if (ang < -craft->unk0CC[22] && craft->unk0CC[4] > 0.0f) {
-        craft->unk0CC[4] = 0.0f;
-        craft->unk0CC[1] = pitch;
+    if (ang < -craft->flightParams[22] && craft->flightParams[4] > 0.0f) {
+        craft->flightParams[4] = 0.0f;
+        craft->flightParams[1] = pitch;
     }
     switch (craft->craftType) {
         case 3:
         case 4:
-            buildTransformMatrixFromEulerAngles((void *)mtx, craft->unk0CC[0], craft->unk0CC[1], 0.0f);
+            buildTransformMatrixFromEulerAngles((void *)mtx, craft->flightParams[0], craft->flightParams[1], 0.0f);
             break;
         case 0:
         case 1:
@@ -1811,14 +1811,14 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
         case 7:
         case 8:
         default:
-            buildTransformMatrixFromEulerAngles((void *)mat, craft->unk0CC[3], craft->unk0CC[4], craft->unk0CC[5]);
+            buildTransformMatrixFromEulerAngles((void *)mat, craft->flightParams[3], craft->flightParams[4], craft->flightParams[5]);
             mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
             break;
     }
     switch (craft->craftType) {
         case 3:
         case 4:
-            buildTransformMatrixFromEulerAngles((void *)mat, 0.0f, 0.0f, craft->unk0CC[2]);
+            buildTransformMatrixFromEulerAngles((void *)mat, 0.0f, 0.0f, craft->flightParams[2]);
             mat3x4Multiply((void *)mtx, (void *)mat, (void *)mtx);
             break;
     }
@@ -1826,11 +1826,11 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     c[1] = mtx->m[5];
     c[2] = mtx->m[8];
     normalizeVec3IfNonZero(c);
-    frame->vel[0] = craft->unk0CC[7] * c[0];
-    frame->vel[1] = craft->unk0CC[7] * c[1];
-    frame->vel[2] = craft->unk0CC[7] * c[2];
+    frame->vel[0] = craft->flightParams[7] * c[0];
+    frame->vel[1] = craft->flightParams[7] * c[1];
+    frame->vel[2] = craft->flightParams[7] * c[2];
     *(struct UnkVec3f *)frame->fwd = *(struct UnkVec3f *)c;
-    checkDatTriggerZoneCrossings((struct MovingPoint *)frame, dt, craft->unk034);
+    checkDatTriggerZoneCrossings((struct MovingPoint *)frame, dt, craft->triggerZoneList);
     addScaledVec3ToVec3(frame->pos, frame->pos, dt, frame->vel);
     frame->up[0] = mtx->m[1];
     frame->up[1] = mtx->m[4];
@@ -1920,7 +1920,7 @@ struct UnkSlotEvent {
     u8 pad19[7];
 };
 
-extern u8 D_main_bss_80138838;
+extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
 extern u16 D_main_bss_8013957E;
 s32 damagePlayerCraft(struct inner_player_struct *, f32);
@@ -1933,7 +1933,7 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSo
     Vec3f sparkPos;
 
     hitSource = hit->src;
-    if (D_main_bss_80138838 != 0) {
+    if (gDebugFreeCameraActive != 0) {
         return;
     }
     if (D_main_bss_80138926 != 0) {
@@ -1966,7 +1966,7 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSo
                 scale = 0.8f;
                 break;
         }
-        // unk0B4 is the craft id (enum PlayerCraft, 0-8), so every value is covered. The target has no default:
+        // craftType is the craft id (enum PlayerCraft, 0-8), so every value is covered. The target has no default:
         // an id above 8 skips the switch and uses whatever is in $f20 (adding one moves the jump-table branch).
         switch (hit->type) {
             case 10:
@@ -1999,15 +1999,15 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSo
         away[1] = craft->frame.v.pos[1] - hitSource[1];
         away[2] = craft->frame.v.pos[2] - hitSource[2];
         if ((away[1] > 0.0f && craft->frame.v.up[1] > 0.0f) || (away[1] < 0.0f && craft->frame.v.up[1] < 0.0f)) {
-            craft->unk0CC[32] += craft->unk0CC[31] * scale;
+            craft->flightParams[32] += craft->flightParams[31] * scale;
         } else {
-            craft->unk0CC[32] -= craft->unk0CC[31] * scale;
+            craft->flightParams[32] -= craft->flightParams[31] * scale;
         }
         normalizeVec3IfNonZero(away);
         if (vec3Dot(away, craft->frame.v.fwd) > 0.0f) {
-            craft->unk0CC[28] += craft->unk0CC[27] * scale;
+            craft->flightParams[28] += craft->flightParams[27] * scale;
         } else {
-            craft->unk0CC[28] -= craft->unk0CC[27] * scale;
+            craft->flightParams[28] -= craft->flightParams[27] * scale;
         }
         nudgeCockpitSway(craft, away, scale);
     }

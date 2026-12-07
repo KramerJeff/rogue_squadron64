@@ -295,7 +295,7 @@ void allocateCraftAnimationStateForSlot(u8 *craft, u8 slot, CraftAnimList *list)
     resolveCraftAnimationNodeHandles(craft);
 }
 
-extern s32 D_mission_overlay_8010B510[];
+extern s32 gCraftSpeedTrailColor[];
 extern s32 gCraftThrustEffectColors[];
 extern s32 gCraftSpecialEffectColors[];
 
@@ -378,7 +378,7 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
                     n = 0;
                     for (i = 0; i < s->attachList->count; i++) {
                         if (s->attachList->entries[i].flags & 2) {
-                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)D_mission_overlay_8010B510, 1);
+                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)gCraftSpeedTrailColor, 1);
                             n++;
                         }
                     }

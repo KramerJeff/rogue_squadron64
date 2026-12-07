@@ -30,8 +30,8 @@ struct timeSnapshotFiller_arg0 {
     f32 snapshotDeltaSec; /* 0x24 */
 }; // size 0x28
 
-struct D_main_bss_80117C08_type {
-    struct D_main_bss_80117C08_type *next; /* 0x00 */
+struct DepthDrawEntry {
+    struct DepthDrawEntry *next; /* 0x00 */
     Gfx  *dl;                                     /* 0x04 */
     Mtx  *mtx;                                    /* 0x08 */
     UNIDENTIFIED_TYPE *node;                      /* 0x0C scene node that produced dl */
@@ -39,9 +39,9 @@ struct D_main_bss_80117C08_type {
     u8    pad11[3];                               /* 0x11 I do not trust the compiler to put this padding here */
 }; // size 0x14
 
-struct D_main_bss_8011D498_type {
-    struct D_main_bss_80117C08_type *meshBuckets[0x40]; /* 0x000 depth buckets of gDepthDrawEntries */
-    struct D_main_bss_80117C08_type *textBuckets[0x20]; /* 0x100 depth buckets of text DL refs (TextDlRef) */
+struct RenderPassBuckets {
+    struct DepthDrawEntry *meshBuckets[0x40]; /* 0x000 depth buckets of gDepthDrawEntries */
+    struct DepthDrawEntry *textBuckets[0x20]; /* 0x100 depth buckets of text DL refs (TextDlRef) */
 }; // size 0x180
 
 extern struct gMaterialSlots *gMaterialSlots;

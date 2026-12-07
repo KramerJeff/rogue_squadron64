@@ -225,7 +225,7 @@ void loadFont(u32 uiList, u16 fontId, u16 slotCount, u16 maxGlyphs) {
     }
     font->slotCount = slotCount;
     font->usedSlotMask = 0;
-    font->uiList = (struct some_ui_list_root *)uiList;
+    font->uiList = (struct UiLookupTable *)uiList;
     font->tabStops = NULL;
     *(u16 *)&font->maxGlyphs = maxGlyphs;
     font->glyphPosPool = rs_malloc((maxGlyphs * sizeof(struct xy_offset)) * slotCount, 0);
@@ -387,7 +387,7 @@ static inline void placeFontGlyph(struct Font *font, u16 *ids, struct xy_offset 
 }
 
 static inline s32 glyphAdvance(struct Font *font, s32 x, u8 c) {
-    s32 w = ((*(u8 *)&font->unk014 != 0) ? (u16)font->glyphWidth : (c + font->glyphWidths)[0]) + font->glyphSpacing;
+    s32 w = ((*(u8 *)&font->fixedWidth != 0) ? (u16)font->glyphWidth : (c + font->glyphWidths)[0]) + font->glyphSpacing;
 
     return x + w;
 }
@@ -545,7 +545,7 @@ struct AnimPhaseState {
     u8 fadeSpeed;                      /* 0x0E fade step per 1/30 s */
     u8 padF;
     char *text;                        /* 0x10 the current text */
-    struct some_ui_list_root *uiList;  /* 0x14 the font's ui list */
+    struct UiLookupTable *uiList;  /* 0x14 the font's ui list */
 };
 
 /* 0x458-byte typewriter text (createTypewriterText): reveals a text slot glyph by glyph, draws the last
@@ -569,7 +569,7 @@ struct AnimChannelFull {
     struct xy_offset trailOffsets[256]; /* 0x04A */
     u8 pad44A[2];                      /* 0x44A */
     struct ui_element_mk2 *cursor;     /* 0x44C blank cell drawn after the last glyph */
-    struct some_ui_list_root *uiList;  /* 0x450 the font's ui list */
+    struct UiLookupTable *uiList;  /* 0x450 the font's ui list */
     u8 scrolling;                      /* 0x454 line-scroll mode (startTypewriterScroll) */
     u8 doneReported;                   /* 0x455 the "fully revealed" result (2) was returned once */
     u8 active;                         /* 0x456 revealing or showing the trailing glyphs */
@@ -857,13 +857,13 @@ struct ui_element_mk2 *createBlankGlyphElement(s16 width, s16 height) {
     tex.height = height;
     tex.pixel_offsets[0] = rs_malloc(width * height, 0U);
     rs_memset(tex.pixel_offsets[0], 0xFFU, width * height);
-    elem->unk30 = registerHmtTextureInTable(&mat, &tex, 0U);
+    elem->inlineTextureId = registerHmtTextureInTable(&mat, &tex, 0U);
     rs_free(tex.pixel_offsets[0]);
     elem->texture_count = elem->tileRows = 1;
     elem->flags = 3;
     elem->prev = elem->next = NULL;
     elem->xy_offset_pointer = NULL;
-    elem->texture_id_pointer = &elem->unk30;
+    elem->texture_id_pointer = &elem->inlineTextureId;
     elem->rgba.r = elem->rgba.g = elem->rgba.b = elem->rgba.a = 0xFF;
     elem->xpos = elem->ypos = 0.0f;
     elem->width_scale = elem->height_scale = 1.0f;
@@ -881,7 +881,7 @@ s16 getGlyphWidthByTextureId(u16 fontId, u16 textureId) {
     font = gFonts[fontId];
     for (i = 0; i < font->symbolCount; i++) {
         if (font->glyphTextureIdsA[i] == textureId || font->glyphTextureIdsS[i] == textureId) {
-            if (*(u8 *)&font->unk014 != 0) {
+            if (*(u8 *)&font->fixedWidth != 0) {
                 return font->glyphWidth;
             }
             return font->glyphWidths[i];

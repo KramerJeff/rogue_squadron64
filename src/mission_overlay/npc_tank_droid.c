@@ -35,7 +35,7 @@ extern s32 gMissionDifficulty;
 typedef struct { u8 pad0[0x30]; void *mesh; u8 *tmpl; void *obj; u8 pad3C[0xB7]; u8 state; f32 turnSpeed; f32 recoilTimer; s32 recoilOffset; } TankDroidState;
 typedef struct { u8 pad0[4]; TankDroidState *droid; } TankDroidOwner;
 
-void initTankDroidObject(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initTankDroidObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     void *selfPtr = self;
     TankDroidState *droid = ((TankDroidOwner *)selfPtr)->droid;
     u8 *tmpl;

@@ -42,7 +42,7 @@ extern u8 D_main_bss_80138058[];
 // 0x44 the node's rest matrix, 0x74 pivot offset, 0x80 spin axis, 0x8C spin rate, 0x90 time since the last bounce.
 #define HF(o) (*(f32 *)(d + (o)))
 
-s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg) {
+s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
     HmV3 dir;
     // The union reproduces the stack slot shared by the three cases (c3/ce padding places their members).
     union {
@@ -348,7 +348,7 @@ struct UnkHeavyMechSource {
     u8 unk19;
 };
 
-s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 heavyMechSubEffectNpcHandler(struct NpcContext *, u16, void *);
 
 u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *tmpl, struct UnkHeavyMechSource *owner, char *nodeName) {
     tmpl->ownerSlot = owner->slot;

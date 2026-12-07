@@ -245,8 +245,8 @@ struct UnkObjectSpawnData {
 };
 
 
-s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct D_80130BB8_type *npc,
-                        void (*init)(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *),
+s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct NpcContext *npc,
+                        void (*init)(struct NpcContext *, void *, struct UnkObjectSpawnData *),
                         struct UnkObjectSpawnData *spawn) {
     struct UnkPooledObject *obj = allocObjectPoolNode(extra + 0x1AC);
 

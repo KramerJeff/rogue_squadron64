@@ -75,7 +75,7 @@ struct GtTemplate {
     s32 objectiveCount;           /* 0x64: objective count (1-based) */
     s32 objectiveCountMin;        /* 0x68: count threshold */
     u8 unk6C[4];
-    struct UnkObjectiveArgs objective;                  /* 0x70 */
+    struct ObjectiveCallArgs objective;                  /* 0x70 */
     s32 despawnOutOfRange;        /* 0x88: destroy when out of range */
     s32 nameOffset;               /* 0x8C */
     f32 runSpeed;                 /* 0x90: run anim rate, also the actor speed */
@@ -102,7 +102,7 @@ typedef struct {
     struct MeshInstance *mesh; /* 0x30 */
     struct GtTemplate *tmpl;      /* 0x34 */
     void *obj;                    /* 0x38 */
-    struct CraftNpcCtx *path;     /* 0x3C */
+    struct CraftShadow *shadow;   /* 0x3C */
     f32 radius;                   /* 0x40 */
     f32 scale;                    /* 0x44 */
     f32 aimYaw;                   /* 0x48 */
@@ -328,7 +328,7 @@ static inline void gtSwapMesh(FsNpc *ctx, s32 shoot) {
     buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
 }
 
-s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
     FsNpc *ctx;
     struct GtTemplate *tmpl;
     struct GtParent *parent;
@@ -476,14 +476,14 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             updateActorFlags(ctx->obj, 4, 0);
         }
-        ctx->path = allocateCraftShadow(ctx->scale, ctx->scale, 10);
-        ctx->path->fadeHeight = 1.0f;
-        ctx->path->lightShift = 0.0f;
-        ctx->path->alphaScale = 0.8f;
+        ctx->shadow = allocateCraftShadow(ctx->scale, ctx->scale, 10);
+        ctx->shadow->fadeHeight = 1.0f;
+        ctx->shadow->lightShift = 0.0f;
+        ctx->shadow->alphaScale = 0.8f;
         break;
     case 2:
-        if (ctx->path != NULL) {
-            rs_free(ctx->path);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->obj);
@@ -568,8 +568,8 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
 
             buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
-            if (ctx->path != NULL) {
-                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;

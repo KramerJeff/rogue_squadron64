@@ -13,10 +13,10 @@ The functions referenced in that function appear to be some sort update function
 ## The slot system (`src/main/npc_slots.c`)
 
 ```cpp
-typedef s32 (*npc_update)(struct D_80130BB8_type *self, u16 msgId, void *msgData);
+typedef s32 (*npc_update)(struct NpcContext *self, u16 msgId, void *msgData);
 
 // The NPC context. The update function (the NPC's handler) takes the context as its first argument.
-struct D_80130BB8_type {
+struct NpcContext {
     /* 0x00 */ npc_update update_func;
     /* 0x04 */ void *ctx;     // per-NPC data: a pooled entry (allocNpcDataBlock) or the handler's own rs_malloc
     /* 0x08 */ void *frame;   // the NPC's frame (position and axes), read by getNpcFrame and the frame iterators
@@ -31,8 +31,8 @@ struct D_80130BB8_type {
     /* 0x1C */ u16   linkSlots[16]; // every slot node this NPC is linked into
 }; // size = 0x3C
 
-struct D_80130BB0_type {          // one slot node
-    /* 0x00 */ struct D_80130BB8_type *npc; // NULL for a chain head
+struct NpcSlotLink {          // one slot node
+    /* 0x00 */ struct NpcContext *npc; // NULL for a chain head
     /* 0x04 */ u16 next_idx;
     /* 0x06 */ u16 prev_idx;
 }; // size = 0x8

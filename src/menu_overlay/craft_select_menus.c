@@ -52,7 +52,7 @@ extern u8 bridgeCameraSetup[0x5C]; // This is really a struct of some kind, unti
 extern struct ui_element bridgeShipBlueprints[9];
 extern u16 bridgeShipBlueprintTextureIds[9]; // the loop in bridgeLoadShipBlueprints fills 9 entries (symbol is 0x20 bytes)
 extern struct xy_offset bridgeShipBlueprintBasePositions[9];
-extern struct some_ui_list_root *bridgeUiList;
+extern struct UiLookupTable *bridgeUiList;
 extern struct bridge_mini_hob bridgeBlueLightHobs[7];
 
 struct rgba bridgeYellowColor = {
@@ -100,7 +100,7 @@ u32 getControllerNewButtonsPressed(u8);
 void playExitSoundAndToggleScreenMeshes(void);
 extern u8 bridgeBriefingTextShown;
 extern u8 bridgeBriefingTextClosing;
-extern u8 D_menu_overlay_800CDABE;
+extern u8 bridgeBackRequested;
 extern s8 bridgeHologramFadeDir;
 extern u8 bridgeCraftViewActive;
 extern u8 bridgeControllerIndex;
@@ -201,10 +201,10 @@ extern struct BridgeLight bridgeLights[4];
 extern u8 gGameSettingsSpeechVolume;
 extern OSId gMainLoopWorkerId;
 extern s32 bridgeMusicHandle;
-extern s32 D_menu_overlay_800CDCE4;
+extern s32 bridgeInitSfxHandle;
 extern void *bridgeDatFilePointer;
 extern u8 bridgeMenuDisplayLevel;
-extern struct some_texture_context *bridgeLevelImageText;
+extern struct TextureContext *bridgeLevelImageText;
 extern struct ui_element *bridgeLevelImage;
 extern struct ui_element *bridgeLevelImageGhost;
 extern struct ui_element bridgeLevelImageGhostElem;
@@ -243,7 +243,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     bridgeBriefingTextShown = 0;
     bridgeBriefingTextClosing = 0;
     bridgeHologramFadeDir = 0;
-    D_menu_overlay_800CDABE = 0;
+    bridgeBackRequested = 0;
     bridgeLevelArrowsAlpha = 0.0f;
     bridgeLevelArrowsFadeRate = 0.0f;
     bridgeHologramBrightness = one;
@@ -256,7 +256,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     sndVolume(0x74, 0, 0xFD);
     sndVolume(0x7F, 0, 0xFE);
     bridgeMusicHandle = sndSeqPlay(3, 5, findLoadedSongFile(5), 0);
-    D_menu_overlay_800CDCE4 = sndFXStart(0x2B, 0x3C, 0x40);
+    bridgeInitSfxHandle = sndFXStart(0x2B, 0x3C, 0x40);
     bridgeControllerIndex = controllerIndex;
     gFrameCounter = 0;
     gBridgeRenderCtxFull.lights = bridgeLights;
@@ -753,9 +753,9 @@ void handleLevelSelectBackButton(void) {
 
     if ((u32) (bridgeMenuState - 2) < 2U && bridgeTransitionState == 0 && bridgeHologramFadeDir == 0 &&
         (getControllerNewButtonsPressed(bridgeControllerIndex) & 0x4000)) {
-        backPressed = D_menu_overlay_800CDABE == 0;
+        backPressed = bridgeBackRequested == 0;
     }
-    if ((backPressed || D_menu_overlay_800CDABE) && !isTextCrossFadeActive(bridgePromptText)) {
+    if ((backPressed || bridgeBackRequested) && !isTextCrossFadeActive(bridgePromptText)) {
         if (bridgeBriefingTextShown) {
             startTypewriterScroll(bridgeBriefingText);
             if (bridgeTypingSfxHandle != -1) {
@@ -955,8 +955,8 @@ void initBridgeBlueLightHobs(void) {
         hob->mini_meshdef1.flags = 0x09000009;
         hob->mini_meshdef0.next_meshdef0_pointer = \
         hob->mini_meshdef0.prev_meshdef0_pointer = \
-        hob->mini_meshdef0.unknown_meshdef0_pointer0 = \
-        hob->mini_meshdef0.unknown_meshdef0_pointer1 = NULL;
+        hob->mini_meshdef0.parent = \
+        hob->mini_meshdef0.firstChild = NULL;
         hob->mini_meshdef0.meshdef1_pointer = &hob->mini_meshdef1;
         hob->mini_meshdef1.vertex_counts[0] = 3;
         hob->mini_meshdef0.two_floats[0] = 0.0f;
@@ -1037,7 +1037,7 @@ void initBridgeBlueLightHobs(void) {
     }
 }
 
-void bridgeLoadShipBlueprints(struct some_ui_list_root *uiList) {
+void bridgeLoadShipBlueprints(struct UiLookupTable *uiList) {
     char path[0x20];
     char *bridgeShipBlueprintNames[9] = {
         "xwing",
@@ -1080,7 +1080,7 @@ void bridgeLoadShipBlueprints(struct some_ui_list_root *uiList) {
     }
 }
 
-void layoutBridgeShipBlueprints(struct some_ui_list_root *uiList, u8 levelId) {
+void layoutBridgeShipBlueprints(struct UiLookupTable *uiList, u8 levelId) {
     f32 pos;
     s32 shownCrafts;
     s32 unlockedCrafts;

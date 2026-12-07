@@ -5,7 +5,7 @@
 #include "factor5_list.h"
 
 void streamInit(void);
-s32  sndRemoveEmitter(struct factor5_list_node*);
+s32  sndRemoveEmitter(struct SndEmitterNode*);
 void s3dKillAllEmitter(void);
 void s3dInit(void);
 void s3dExit(void);

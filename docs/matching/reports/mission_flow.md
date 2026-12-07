@@ -26,7 +26,7 @@ endCutsceneCamera (132), choosePlayerCraftAssets (201), runMissionLoop (466, mai
 - Externs: D_main_bss_80137DBC as `struct inner_player_struct` (= gPlayers[0].inner, but the asm uses this separate symbol),
   gPlayer0FlagWord (u32), gGameSettingsVehicleId (u8, = gGameSettings.vehicleId, separate symbol), gMissionStateResult,
   gNpcCategoryHeads (u16 slot-id table), plus many prototypes.
-- **Header conflicts:** `D_mission_overlay_8010C9E4` is f32 (objective_tracking.c agrees). `stageSoundCueRequestByIdAndParam` is called
+- **Header conflicts:** `gObjectiveElapsedTime` is f32 (objective_tracking.c agrees). `stageSoundCueRequestByIdAndParam` is called
   with 4 args here (0x1D, 0x37, 0, 1), but song_slots_cues.c defines it with 2. `setScreenColorOverlay` is called as
   (s32,s32,s32,s32,u16,u8,u8,u8) with `(u16)` cast on arg2. `load_hmt_and_hob` is declared locally as
   (char*, u32, u32, u32): the header has a Vec3f second argument, but it is passed the naboo cheat hash.

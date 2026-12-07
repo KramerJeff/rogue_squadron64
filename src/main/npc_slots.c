@@ -1,5 +1,5 @@
 // The NPC slot system. gNpcSlotList is a pool of 0x800 doubly linked slot nodes: an NPC context (struct
-// D_80130BB8_type, 0xC0 in gNpcContextArray) owns its own slot and is linked by priority into category chains
+// NpcContext, 0xC0 in gNpcContextArray) owns its own slot and is linked by priority into category chains
 // (gNpcCategoryHeads) and reference chains (createNpcReference). slotDispatcherIter sends a message to every NPC
 // of a chain through its update_func. Entry points: spawnNpcOfType, destroyNpcSlotByIndex, linkNpcIntoChain,
 // slotDispatcherIter, the chain iterators (findActiveNpcInSlotChain, revalidateNpcSlotIterator), and the pooled
@@ -17,11 +17,11 @@
 #include "main/mesh_objects.h"
 
 
-struct D_80130BB0_type *gNpcSlotList;
+struct NpcSlotLink *gNpcSlotList;
 u16 gNpcSlotListTail;
 u16 pad; // necessary for matching, for some reason. Without this pointers beneath it end up misaligned which makes no sense to me
-struct D_80130BB8_type *gNpcContextArray;
-struct D_80130BB8_type **gNpcContextArrayPtrs;
+struct NpcContext *gNpcContextArray;
+struct NpcContext **gNpcContextArrayPtrs;
 UNIDENTIFIED_TYPE *gNpcSmallDataBlocks;
 UNIDENTIFIED_TYPE *gNpcLargeDataBlocks;
 s32   gNpcNextOpenSlot;
@@ -37,7 +37,7 @@ struct NpcDataBlock {
 void initNpcSlotList(void) {
     s32 i;
 
-    gNpcSlotList = rs_malloc(sizeof(struct D_80130BB0_type) * 0x800, 0U);
+    gNpcSlotList = rs_malloc(sizeof(struct NpcSlotLink) * 0x800, 0U);
     for (i = 0; i < 0x800; i++) {
         gNpcSlotList[i].npc = NULL;
         gNpcSlotList[i].prev_idx = i - 1 ;
@@ -53,7 +53,7 @@ void initNpcSlotList(void) {
     gNpcSlotList[0x7FF].next_idx = 0xFFFF;
 }
 
-s32 allocateNpcSlot(struct D_80130BB8_type *npc) {
+s32 allocateNpcSlot(struct NpcContext *npc) {
     u16 tail;
 
     tail = gNpcSlotListTail;
@@ -77,16 +77,16 @@ s32 allocateNpcSlot(struct D_80130BB8_type *npc) {
    int-typed `return 0` becomes a subreg store, so the first jump pass does not turn the if/else into
    `t2 = 0; if (p) t2 = ...`; that is what lets the first null test of linkNpcIntoChain branch past
    both tests with `move t2,zero` in its delay slot, as in the target. */
-static inline u8 npcPriorityOf(struct D_80130BB8_type *p) {
+static inline u8 npcPriorityOf(struct NpcContext *p) {
     if (p == NULL) return 0;
     return p->priority;
 }
 
-u16 linkNpcIntoChain(u16 after, struct D_80130BB8_type *npc) {
+u16 linkNpcIntoChain(u16 after, struct NpcContext *npc) {
     u8 priority;
     u16 node;
     u16 tail;
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     s32 ffff;
 
     if (npc != NULL && npc->linkCount >= 0x10) return 0xFFFF;
@@ -117,7 +117,7 @@ u16 linkNpcIntoChain(u16 after, struct D_80130BB8_type *npc) {
     return tail;
 }
 
-void unregisterAndFreeNpcSlot(u16 slot, struct D_80130BB8_type *npc) {
+void unregisterAndFreeNpcSlot(u16 slot, struct NpcContext *npc) {
     s32 i;
 
     for (i = npc->linkCount - 1; i >= 0; i--) {
@@ -146,7 +146,7 @@ void unregisterAndFreeNpcSlot(u16 slot, struct D_80130BB8_type *npc) {
 s32 slotDispatcherIter(u16 slot, s32 msgId, UNIDENTIFIED_TYPE *msg) {
     u16 prevBefore;
     u16 next;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     while (slot != 0xFFFF) {
         if (gNpcSlotList[slot].npc != NULL) {
@@ -179,7 +179,7 @@ s32 slotDispatcherIter(u16 slot, s32 msgId, UNIDENTIFIED_TYPE *msg) {
     return 1;
 }
 
-void allocNpcDataBlock(struct D_80130BB8_type *npc) {
+void allocNpcDataBlock(struct NpcContext *npc) {
     struct NpcDataBlock **head;
     struct NpcDataBlock *b;
     struct NpcDataBlock *n;
@@ -250,7 +250,7 @@ void allocNpcDataBlock(struct D_80130BB8_type *npc) {
     }
 }
 
-void freeNpcDataBlock(struct D_80130BB8_type *npc) {
+void freeNpcDataBlock(struct NpcContext *npc) {
     struct NpcDataBlock **head;
     struct NpcDataBlock *b;
     struct NpcDataBlock *n;
@@ -314,7 +314,7 @@ void freeNpcDataBlock(struct D_80130BB8_type *npc) {
 
 void destroyNpcSlotByIndex(u16 slot) {
     s32 i;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     npc = gNpcSlotList[slot].npc;
     if (npc == NULL) return;
@@ -371,7 +371,7 @@ u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *iter) {
 }
 
 void *findNextNpcFrameInSlotChain(struct findActiveNpcInSlotChain_arg1 *iter) {
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     u16 idx;
 
     idx = iter->next;
@@ -424,7 +424,7 @@ void destroyNpcSlotChain(u16 slot) {
 
 /* Transform matrix (frame) of the NPC in slot idx, NULL if the slot is empty. A macro: as a static inline the
    result lands in a1 and is copied to s1 (score 39). */
-#define PARENT_MTX(par, idx) { struct D_80130BB8_type *n_ = gNpcSlotList[idx].npc; par = NULL; if (n_ != NULL) par = (void *)n_->frame; }
+#define PARENT_MTX(par, idx) { struct NpcContext *n_ = gNpcSlotList[idx].npc; par = NULL; if (n_ != NULL) par = (void *)n_->frame; }
 
 /* Per-NPC data block of an NPC spawned by spawnChildNpcWithTransform (self->ctx). */
 struct ChildNpcData {
@@ -464,9 +464,9 @@ static inline u16 nextNpcIndexInChainInline(u16 slot) {
     }
 }
 
-extern u16 D_main_bss_8013959E[]; /* accessed as an array: in_struct, so the load stays after the stores */
+extern u16 gNpcCategoryHeadChildNpcs[]; /* accessed as an array: in_struct, so the load stays after the stores */
 
-s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 msgId, void *msgData) {
+s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData) {
     struct ChildNpcData *buf;
     s32 msg;
     u16 slot;
@@ -506,7 +506,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 msgId, void *ms
         buf->mtx[3][0] = zero;
         self->frame = (void *)buf;
         self->mesh = 0;
-        linkNpcIntoChain(D_main_bss_8013959E[0], self);
+        linkNpcIntoChain(gNpcCategoryHeadChildNpcs[0], self);
         buf->flags = view->flags;
         buf->type = view->type;
         buf->attachModel = view->model;
@@ -619,12 +619,12 @@ struct InheritedSpawnMsg {
     s16 flags;      /* 0x14 */
 };
 
-s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 msgId, void *msgData);
+s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData);
 
 /* Same body as spawnNpcOfType, inlined into the spawnInheritedNpcVariant* functions. */
 static inline u16 spawnNpcOfTypeInline(npc_update handler, void *initMsg, u32 flags, u8 priority) {
     u16 slot;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     if (gNpcNextOpenSlot < 0) {
         for (slot = gNpcSlotList[1].prev_idx; slot != 0xFFFF; slot = gNpcSlotList[slot].prev_idx) {
@@ -701,7 +701,7 @@ u16 spawnInheritedNpcVariantC(u16 parentSlot, char *attachName, f32 *pos) {
     f32 mtx[12];
     s32 attach;
     f32 dt;
-    struct D_80130BB8_type *parent;
+    struct NpcContext *parent;
     u16 ret;
 
     parent = gNpcSlotList[(u16)parentSlot].npc;
@@ -752,7 +752,7 @@ u16 findActiveNpcInSlotChain(u16 slot, struct findActiveNpcInSlotChain_arg1 *ite
 }
 
 void *findFirstNpcFrameInSlotChain(u16 slot, struct findActiveNpcInSlotChain_arg1 *iter) {
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
 
     while (slot != 0xFFFF) {
         ctx = gNpcSlotList[slot].npc;
@@ -775,12 +775,12 @@ void *findFirstNpcFrameInSlotChain(u16 slot, struct findActiveNpcInSlotChain_arg
 
 void allocNpcContextArrays(void) {
     s32 i;
-    struct D_80130BB8_type **unusedPtrs;
-    struct D_80130BB8_type **unusedPtrIter;
-    struct D_80130BB8_type *unusedCtx;
+    struct NpcContext **unusedPtrs;
+    struct NpcContext **unusedPtrIter;
+    struct NpcContext *unusedCtx;
 
-    gNpcContextArray     = rs_malloc(sizeof(struct D_80130BB8_type)  * 0xC0, 0U);
-    gNpcContextArrayPtrs = rs_malloc(sizeof(struct D_80130BB8_type*) * 0xC0, 0U);
+    gNpcContextArray     = rs_malloc(sizeof(struct NpcContext)  * 0xC0, 0U);
+    gNpcContextArrayPtrs = rs_malloc(sizeof(struct NpcContext*) * 0xC0, 0U);
     for (i = 0xBF; i >= 0; i--) {
         gNpcContextArrayPtrs[i] = &gNpcContextArray[i];
     }
@@ -815,7 +815,7 @@ void destroyNpcContextArrays(void) {
 
 u16 spawnNpcWithSubtype(npc_update handler, void *initMsg, u32 flags, u8 priority) {
     u16 slot;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     if (gNpcNextOpenSlot < 0) {
         for (slot = gNpcSlotList[1].prev_idx; slot != 0xFFFF; slot = gNpcSlotList[slot].prev_idx) {
@@ -845,7 +845,7 @@ u16 spawnNpcWithSubtype(npc_update handler, void *initMsg, u32 flags, u8 priorit
 
 u16 spawnNpcOfType(npc_update handler, void *initMsg, u32 flags, u8 priority) {
     u16 slot;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     if (gNpcNextOpenSlot < 0) {
         for (slot = gNpcSlotList[1].prev_idx; slot != 0xFFFF; slot = gNpcSlotList[slot].prev_idx) {
@@ -873,7 +873,7 @@ u16 spawnNpcOfType(npc_update handler, void *initMsg, u32 flags, u8 priority) {
     return npc->slot;
 }
 
-struct D_80130BB8_type *getNpcContextByIndex(u16 slot) {
+struct NpcContext *getNpcContextByIndex(u16 slot) {
     return gNpcSlotList[slot].npc;
 }
 

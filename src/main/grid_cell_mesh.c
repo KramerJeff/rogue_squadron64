@@ -102,7 +102,7 @@ typedef struct DebrisMsg {
 
 extern u16 gDoublyLinkedNodePool12FreeHead;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
-extern u16 D_main_bss_80139596;
+extern u16 gNpcCategoryHeadPointLights;
 void linkPointLightToGridCells(DebrisData *, u16 *);
 
 void computeGridCellCornerNormals(GridCell *cell, struct hmp_context *ctx) {
@@ -989,7 +989,7 @@ void linkPointLightToGridCells(DebrisData *light, u16 *out) {
     }
 }
 
-s32 terrainPointLightNpcHandler(struct D_80130BB8_type *npc, u16 msgId, void *msgArgs) {
+s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs) {
     DebrisMsg *arg = msgArgs;
     s32 msg = msgId & 0xFFFF;
     DebrisData *light;
@@ -1003,7 +1003,7 @@ s32 terrainPointLightNpcHandler(struct D_80130BB8_type *npc, u16 msgId, void *ms
     light = (DebrisData *)npc->ctx;
     switch (msg) {
         case 1:
-            linkNpcIntoChain(D_main_bss_80139596, npc);
+            linkNpcIntoChain(gNpcCategoryHeadPointLights, npc);
             light->flags = 0;
             light->linkNodes[0] = 0xFFFF;
             light->active = msg;

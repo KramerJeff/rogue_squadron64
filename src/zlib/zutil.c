@@ -19,12 +19,12 @@ u32 data_junk_zutil[] = {
     0x8E820000,
 };
 
-void *zcalloc(void *opaque, u32 arg1, u32 arg2) {
-    return rs_zcalloc(arg1, arg2);
+void *zcalloc(void *opaque, u32 items, u32 size) {
+    return rs_zcalloc(items, size);
 }
 
-void zcfree(void *arg0, void *arg1) {
-    rs_zcfree(arg1);
+void zcfree(void *opaque, void *ptr) {
+    rs_zcfree(ptr);
 }
 
 INCLUDE_ASM("asm/nonmatchings/zlib/zutil", fake_func_80029D14);

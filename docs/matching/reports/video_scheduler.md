@@ -3,7 +3,7 @@
 Final state: `OBJECT MATCH` (21 matched in C, 9 still asm incl. fake_func padding), gcc 2.7.2 -O2 as pinned.
 
 ## Matched this pass (4)
-- swapBufferWithViMode (52), selectAndApplyViMode (55): need separate externs `D_main_bss_8011A862/864/865` (u8)
+- swapBufferWithViMode (52), selectAndApplyViMode (55): need separate externs `gViAntialiasFlag/864/865` (u8)
   and `D_main_bss_80128CC0/CC2/CD4/CD6` (u16), because the asm relocs name those symbols, not `gVideoFlags+N`.
   Mode selection written as `mode += 1/2/3` on a base pointer; the else branch must test `!= 0` first.
   swapBufferWithViMode reaches the second vStart through a pointer: `vs = &CC0; CC2 = *vs; vs += 10; CD6 = *vs;
@@ -142,7 +142,7 @@ into another is left in the file.
   the one legal way to have both views. The four `CC0/CC2/CD4/CD6` externs are gone.
 - `gViModes` is `OSViMode[4]` (the table really has four modes, the last one at 0x80128E40).
 - `gViCurrentField` is `volatile u8` (the depth pass's two volatile aliases of it are gone).
-- `D_main_bss_8011A862/864/865` are `gVideoFlags[2]/[4]/[5]` (the header already declares the array).
+- `gViAntialiasFlag/864/865` are `gVideoFlags[2]/[4]/[5]` (the header already declares the array).
 - `include/main/bss_801128E0.h`: `gCurrentViMode` and `EB4/EB8/EBC` moved out (only this file used them),
   `D50` sized `[4]`, `D2C` made volatile.
 

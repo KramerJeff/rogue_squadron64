@@ -7,7 +7,7 @@
 #include "hob.h"
 #include "hud.h"
 
-struct cuts_0058_type {
+struct CutsceneEvent {
     u32 sub_type; /* 0x00: event type (0 speech, 1/2 song start/stop, 3 sfx, 4 camera switch, 5 effect, ...) */
     u32 frame;    /* 0x04: frame the event fires at (the list is sorted by it) */
     u32 param0;   /* 0x08: event arguments; the meaning depends on sub_type */
@@ -16,11 +16,11 @@ struct cuts_0058_type {
     u32 param3;   /* 0x14 */
 }; // size = 0x18
 
-struct cuts_1318_type {
+struct CutsceneCameraTracks {
     u32 tracks[8]; /* 0x00: key track indices: x, y, z, axis x/y/z, angle, view */
 }; // size = 0x20
 
-struct cuts_13D8_type {
+struct CutsceneObjectDef {
     char name[28];  /* 0x00: object or asset name */
     u32 flags;      /* 0x1C: low byte: 0x80 has a HOB, 0x40 animated tracks, low 6 bits parent (0x3F root) */
     u32 tracks[11]; /* 0x20: key track indices (or raw floats): x, y, z, scale, axis x/y/z, angle, offset x/y/z */
@@ -36,9 +36,9 @@ struct cuts_file_constant {
     u16 eventCount;                     /* 0x004E */
     f32 duration;                       /* 0x0050: seconds */
     f32 framesPerSecond;                /* 0x0054 */
-    struct cuts_0058_type events[200];  /* 0x0058 */
-    struct cuts_1318_type cameras[6];   /* 0x1318: camera track sets, switched by event 4 */
-    struct cuts_13D8_type entries[60];  /* 0x13D8: scene objects */
+    struct CutsceneEvent events[200];  /* 0x0058 */
+    struct CutsceneCameraTracks cameras[6];   /* 0x1318: camera track sets, switched by event 4 */
+    struct CutsceneObjectDef entries[60];  /* 0x13D8: scene objects */
     u32 keyCount; /* 0x25A8: number of track keys (CinematicTrackKey) that follow */
 }; // size = 0x25AC
 
@@ -62,7 +62,7 @@ struct CutsceneEffectSlot {
     UNIDENTIFIED_TYPE *missile; /* 0x2C: "i_missile" instance (type 4) */
 }; // size 0x30
 
-// gCutsceneEntries: runtime state of each cuts_13D8_type scene object of the loaded cutscene.
+// gCutsceneEntries: runtime state of each CutsceneObjectDef scene object of the loaded cutscene.
 struct CutsceneEntry {
     u8  disabled;   /* 0x000: set by event 7, cleared by event 6; not drawn, silent */
     u8  nameEnd;    /* 0x001: index of the last name character before a numeric "_NN" suffix */
@@ -121,7 +121,7 @@ void   cinematicShutdownAudioAndAssets(void);
 s32    bytesDiffer(u8 *arg0, u8 *arg1, u32 arg2);
 f32    cinematicComputeDt(void);
 s32    isCutsceneFadeOutStarted(void);
-void   removeCutsceneFadeOut(struct some_ui_list_root*, void*);
+void   removeCutsceneFadeOut(struct UiLookupTable*, void*);
 f32    getCutsceneFadeVolume(void);
 
 #endif

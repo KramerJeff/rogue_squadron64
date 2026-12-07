@@ -10,124 +10,124 @@
 
 s32 lva_initializeObjectTracking(void) {
     setHomingCueTurnRate(7.5f);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105ED0, 0, 0, 0x32, 9);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105EF8, 0, 0, 0x31, 7);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105F20, 0, 0, 0x35, 0xA);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105F48, 0, 0, 0x36, 0xC);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105F70, 0, 0, 0x37, 9);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105F98, 0, 0, 0x38, 6);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105FC0, 0, 0, 0x32, 3);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105FDC, 0, 0, 0x37, 0x18);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105FF8, 0, 0, 0x33, 4);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106050, 0, 0, 0x33, 7);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106034, 0, 0, 0x33, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106088, 0, 0, 0x28, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_8010606C, 0, 0, 0x29, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_801060B4, 0, 0, 0x2D, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106014, 0, 0, 0x36, 0xC);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105E28, 0, 0, 0x64, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105E44, 0, 0, 0x65, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105E60, 0, 0, 0x66, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105E7C, 0, 0, 0x67, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105E98, 0, 0, 0x68, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80105EB4, 0, 0, 0x69, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_801060E0, 0, 0, 0x74, 1);
+    addBooleanCountHandleWrapper(lva_completeGoalCount32, 0, 0, 0x32, 9);
+    addBooleanCountHandleWrapper(lva_completeGoalCount31, 0, 0, 0x31, 7);
+    addBooleanCountHandleWrapper(lva_completeGoalCount35, 0, 0, 0x35, 0xA);
+    addBooleanCountHandleWrapper(lva_completeGoalCount36, 0, 0, 0x36, 0xC);
+    addBooleanCountHandleWrapper(lva_completeGoalCount37, 0, 0, 0x37, 9);
+    addBooleanCountHandleWrapper(lva_completeGoalCount38, 0, 0, 0x38, 6);
+    addBooleanCountHandleWrapper(lva_playGoodShootingVoice, 0, 0, 0x32, 3);
+    addBooleanCountHandleWrapper(lva_playGoodWorkVoice, 0, 0, 0x37, 0x18);
+    addBooleanCountHandleWrapper(lva_playThoseAreCiviliansVoice, 0, 0, 0x33, 4);
+    addBooleanCountHandleWrapper(lva_playCivilianWhatAreYouDoingVoice, 0, 0, 0x33, 7);
+    addBooleanCountHandleWrapper(lva_playBlueOnesAreCivilianVoice, 0, 0, 0x33, 1);
+    addBooleanCountHandleWrapper(lva_playScannerTroubleDialogue, 0, 0, 0x28, 1);
+    addBooleanCountHandleWrapper(lva_playBespinReminderVoice, 0, 0, 0x29, 1);
+    addBooleanCountHandleWrapper(lva_playIncomingTiesDialogue, 0, 0, 0x2D, 1);
+    addBooleanCountHandleWrapper(lva_playImperialActivityVoice, 0, 0, 0x36, 0xC);
+    addBooleanCountHandleWrapper(lva_playStickToObjectivesVoice, 0, 0, 0x64, 1);
+    addBooleanCountHandleWrapper(lva_playCheckYourFireVoice1, 0, 0, 0x65, 1);
+    addBooleanCountHandleWrapper(lva_playCheckYourFireVoice2, 0, 0, 0x66, 1);
+    addBooleanCountHandleWrapper(lva_playGetBackToBaseVoice, 0, 0, 0x67, 1);
+    addBooleanCountHandleWrapper(lva_playWhatAreYouDoingVoice, 0, 0, 0x68, 1);
+    addBooleanCountHandleWrapper(lva_playCheckYourFireVoice3, 0, 0, 0x69, 1);
+    addBooleanCountHandleWrapper(lva_playAdvancedLasersFoundLine, 0, 0, 0x74, 1);
     return 0;
 }
 
-void func_mission_overlay_80105E28(void) {
+void lva_playStickToObjectivesVoice(void) {
     playObjectiveVoiceLine1(0x11FU);
 }
 
-void func_mission_overlay_80105E44(void) {
+void lva_playCheckYourFireVoice1(void) {
     playObjectiveVoiceLine1(0x217U);
 }
 
-void func_mission_overlay_80105E60(void) {
+void lva_playCheckYourFireVoice2(void) {
     playObjectiveVoiceLine1(0xAAU);
 }
 
-void func_mission_overlay_80105E7C(void) {
+void lva_playGetBackToBaseVoice(void) {
     playObjectiveVoiceLine1(0xB6U);
 }
 
-void func_mission_overlay_80105E98(void) {
+void lva_playWhatAreYouDoingVoice(void) {
     playObjectiveVoiceLine1(0xC4U);
 }
 
-void func_mission_overlay_80105EB4(void) {
+void lva_playCheckYourFireVoice3(void) {
     playObjectiveVoiceLine1(0xAAU);
 }
 
-void func_mission_overlay_80105ED0(void) {
+void lva_completeGoalCount32(void) {
     playObjectiveVoiceLine1(0x21EU);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105EF8(void) {
+void lva_completeGoalCount31(void) {
     playObjectiveVoiceLine1(0x21DU);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105F20(void) {
+void lva_completeGoalCount35(void) {
     playObjectiveVoiceLine1(0xE5U);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105F48(void) {
+void lva_completeGoalCount36(void) {
     playObjectiveVoiceLine1(0x21EU);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105F70(void) {
+void lva_completeGoalCount37(void) {
     playObjectiveVoiceLine1(0xB1U);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105F98(void) {
+void lva_completeGoalCount38(void) {
     playObjectiveVoiceLine1(0x21DU);
     increaseObjectiveCount(0x63, 1);
 }
 
-void func_mission_overlay_80105FC0(void) {
+void lva_playGoodShootingVoice(void) {
     playObjectiveVoiceLine1(0x21CU);
 }
 
-void func_mission_overlay_80105FDC(void) {
+void lva_playGoodWorkVoice(void) {
     playObjectiveVoiceLine1(0x259U);
 }
 
-void func_mission_overlay_80105FF8(void) {
+void lva_playThoseAreCiviliansVoice(void) {
     playObjectiveVoiceLine1(0xECU);
 }
 
-void func_mission_overlay_80106014(void) {
+void lva_playImperialActivityVoice(void) {
     playObjectiveVoiceLine2(0xEEU, 1.5f);
 }
 
-void func_mission_overlay_80106034(void) {
+void lva_playBlueOnesAreCivilianVoice(void) {
     playObjectiveVoiceLine1(0x167U);
 }
 
-void func_mission_overlay_80106050(void) {
+void lva_playCivilianWhatAreYouDoingVoice(void) {
     playObjectiveVoiceLine1(0xC4U);
 }
 
-void func_mission_overlay_8010606C(void) {
+void lva_playBespinReminderVoice(void) {
     playObjectiveVoiceLine1(0xEAU);
 }
 
-void func_mission_overlay_80106088(void) {
+void lva_playScannerTroubleDialogue(void) {
     playObjectiveVoiceLine2(0x244U, 0.0f);
     playObjectiveVoiceLine2(0xEBU, 0.5f);
 }
 
-void func_mission_overlay_801060B4(void) {
+void lva_playIncomingTiesDialogue(void) {
     playObjectiveVoiceLine2(0x246U, 0.0f);
     playObjectiveVoiceLine2(0xEDU, 0.5f);
 }
 
-void func_mission_overlay_801060E0(void) {
+void lva_playAdvancedLasersFoundLine(void) {
     playObjectiveVoiceLine2(0x159U, 0.0f);
 }
 

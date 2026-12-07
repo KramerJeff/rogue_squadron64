@@ -30,7 +30,7 @@ Final state: `41 matched in C, 8 still asm, 0 not matching` / `OBJECT MATCH` (de
 
 ## Local types and declarations added (all in npc_actor_helpers.c)
 - Structs: UnkTriggerVolume, UnkAnimSubFull, UnkAnimTick (+0x138 / +0x164 anim substruct, `unk20` is f32), UnkAnimTickOwner, UnkCueMsg, UnkActorMotion, UnkEmitter, UnkLosPending, UnkLosActor, UnkARVec3 (moved up so earlier functions can use it), UnkActorRenderOwner, UnkActorRenderDesc, UnkObjectiveArgs, UnkViewPointSet (set filled by gatherAndSort: `count`, `ids[8]`, `unk14`, `done`, `curDist`, `dists[8]`, `iter`, `dir`, `origin`), UnkViewHit, UnkAimCone (same layout as AtStAimCone in npc_at_st.c, with `ids[32]` at 0x2C), UnkProgressOwner, UnkDetailObj, UnkRayHit, UnkNpcGroupSel.
-- Externs: gSceneViewSlots (as `struct UnkTriggerVolume[]`), gEmitJitterPitch and gEmitJitterYaw (this file's bss), D_main_bss_80138058, gNpcCategoryHeads, D_main_bss_8013957C, gRaycastNpcCategoryList.
+- Externs: gSceneViewSlots (as `struct UnkTriggerVolume[]`), gEmitJitterPitch and gEmitJitterYaw (this file's bss), D_main_bss_80138058, gNpcCategoryHeads, gNpcCategoryHeadCollidables, gRaycastNpcCategoryList.
 - Prototypes: isSphereInViewFrustum, dispatchCueByCategory, `s16 rand(void)` (the header random_numbers.h says u16, but the target sign-extends), cosf, fabsf, insertDatItemIntoGrid, datItemSetObjectiveBooleanCount, raycastTerrain, findSegmentObjectSphereHit, revalidateNpcSlotIterator, sampleTerrainSurfaceAtWorldXz, getSegmentSphereEntryT, predictTargetLeadPosition.
 - Changed the file-local prototypes of tickGunFireCycle and checkGunLineOfFire to struct-pointer parameters, and added the matching casts in tickActorGun and checkGunLineOfFireAhead (same codegen, still OBJECT MATCH).
 

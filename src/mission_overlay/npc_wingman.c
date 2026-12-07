@@ -44,7 +44,7 @@ s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
 s32 npcWingmanStateNoop(void);
 
-void npcWingmanResetState(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void npcWingmanResetState(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);
@@ -714,7 +714,7 @@ typedef struct {
     u8 **mesh;
     u8 *rec;
     void *obj;
-    struct CraftNpcCtx *ctx;
+    struct CraftShadow *ctx;
     f32 radius;
     f32 scale;
     u16 slot48;
@@ -742,10 +742,10 @@ typedef struct {
 } WmSpawn;
 
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
-struct D_80130BB8_type;
-extern u16 D_main_bss_80139584;
+struct NpcContext;
+extern u16 gNpcCategoryHeadWingmen;
 
-s32 npcWingmanUpdate(struct D_80130BB8_type *self, s32 action, void *payload) {
+s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
     WmObj *wm = *(WmObj **)(((u8 *)self) + 4);
     s32 act = action;
     WmSpawn spawn;
@@ -842,7 +842,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *self, s32 action, void *payload) {
             spawn.kind = wm->type + 9;
             wm->slot50 = spawnNpcOfType(attached3DSoundEmitterNpcHandler, &spawn, 1, 100);
         } else {
-            linkNpcIntoChain(D_main_bss_80139584, ((u8 *)self));
+            linkNpcIntoChain(gNpcCategoryHeadWingmen, ((u8 *)self));
             wm->slot50 = 0xFFFF;
         }
         switch (wm->type) {
@@ -1466,7 +1466,7 @@ typedef struct {
     u8 *mesh;
     u8 *def;
     void *obj;
-    struct CraftNpcCtx *ctx;
+    struct CraftShadow *ctx;
     u8 audio[0x44];
     u16 soundId;
     u8 audioOn;
@@ -1494,9 +1494,9 @@ typedef struct {
 
 extern u8 gCinematicActive;
 extern u8 gTieVariantLodDistances[];
-void npcTieVariantResetState(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *);
+void npcTieVariantResetState(struct NpcContext *, void *, struct UnkObjectSpawnData *);
 
-s32 npcTieVariantUpdate(struct D_80130BB8_type *self, s32 action, void *payload) {
+s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
     s32 act = action;
     TvObj *tie = *(TvObj **)(((u8 *)self) + 4);
     union {
@@ -1889,7 +1889,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *self, s32 action, void *payload)
 
 s32 npcTieVariantTickEffects(void *, s32);
 
-void npcTieVariantResetState(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void npcTieVariantResetState(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);

@@ -38,16 +38,16 @@ static inline f32 (*objNodeWorldMatrix(struct meshdef0_inner *node, f32 (*bufs)[
     f32 (*src)[3];
     f32 (*tmp)[3];
 
-    if (node->unknown_meshdef0_pointer0 == NULL) {
+    if (node->parent == NULL) {
         return node->mtx;
     }
     src = node->mtx;
-    node = (struct meshdef0_inner *)node->unknown_meshdef0_pointer0;
+    node = (struct meshdef0_inner *)node->parent;
     do {
         k++;
         tmp = bufs[k & 1];
         mat3x4Multiply(node->mtx, src, tmp);
-        node = (struct meshdef0_inner *)node->unknown_meshdef0_pointer0;
+        node = (struct meshdef0_inner *)node->parent;
         src = tmp;
     } while (node != NULL);
     return tmp;
@@ -247,7 +247,7 @@ s32 collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *
             out->volume = a[0] * a[1] * a[2];
         found:
             out->part = NULL;
-            names = (struct ObjNamedNode *)obj->object_entry->offs.hdr.unknown_offsets[0];
+            names = (struct ObjNamedNode *)obj->object_entry->offs.hdr.namedEntryTables[0];
             if (names != NULL) {
                 while (names->name[0] != 0) {
                     if (names->node == curNode) {

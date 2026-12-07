@@ -106,7 +106,7 @@ an s32-returning inline (fold happens again), a copy of `arg1` taken before the 
 ## Depth pass (2026-12-03): spawnChildNpcWithTransform
 
 **MATCH** (325 insns), from the build-check fork's version with its two `__asm__` barriers and its register-asm
-variables replaced by legal C. First compile of the fork shape (barrier-free, `extern u16 D_main_bss_8013959E;`)
+variables replaced by legal C. First compile of the fork shape (barrier-free, `extern u16 gNpcCategoryHeadChildNpcs;`)
 scored 60. What each step took:
 
 - **Types.** Local `struct ChildNpcData` (the per-NPC block at `self->unk04`: `Mat4x3 mtx`, `Mat4x3 localMtx` at
@@ -114,7 +114,7 @@ scored 60. What each step took:
   `u16 flags` at 0x78) and `struct ChildSpawnMsgView`, a halfword view of `struct InheritedSpawnMsg` (the handler
   reads `lhu 0x12`, the low half of `unk10`). Callee prototypes come from `main/192E0.h`, `main/math_vec_trig.h`,
   `main/matrix_frame_math.h` (now included); `computeNamedAttachPointTransform` keeps the file's local prototype.
-- **`D_main_bss_8013959E` declared as an array** (`extern u16 D_main_bss_8013959E[];`, read as `[0]`): gcc 2.8.1's
+- **`gNpcCategoryHeadChildNpcs` declared as an array** (`extern u16 gNpcCategoryHeadChildNpcs[];`, read as `[0]`): gcc 2.8.1's
   alias rule lets sched1 move a scalar global load above stores through struct pointers, and the target keeps the
   `lhu` after `self->unk08`/`unk0C` stores. The array access is in_struct, so it stays (this is what the fork's
   `__asm__` array alias was for). Score with the copy fixed: 9 -> 2.

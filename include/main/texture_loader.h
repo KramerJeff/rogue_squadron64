@@ -21,7 +21,7 @@ struct MaterialPoolEntry {
     struct DisplayListBuffer *dl;      /* 0x14 the cached render-state DL */
 }; // size 0x18
 
-struct gTextureDataSlots {
+struct TextureDataSlot {
     u16   format;           /* 0x00 texture format 1-6 (imageTypeToTextureFormat) | wrap/mirror/key flags; 0 = free */
     u8    levels;           /* 0x02 mip level count */
     u8    subImageShift;    /* 0x03 size shift of the second image (format flags 0x1C00) */

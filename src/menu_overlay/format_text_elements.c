@@ -1,4 +1,4 @@
-// Menu texture contexts (struct some_texture_context: an image cut into tiles, one HMT texture per tile).
+// Menu texture contexts (struct TextureContext: an image cut into tiles, one HMT texture per tile).
 // Backdrop JPEGs ("backdrop/<name>", plus an optional "<name>alpha" mask) are decoded tile by tile with
 // jfif_handling.c, either on the calling thread (loadBackdropTextureContext) or on a service worker
 // (requestBackdropDecode / pollBackdropDecodeReply, runBackdropDecodeWorker).
@@ -38,9 +38,9 @@ extern f32 gScreenFadeRate;
 u8  gTextureContextCount = 0;
 u32 gBackdropRequestNextToken = 0x00000001;
 OSId gBackdropWorkerId = 0xFFFFFFFF;
-struct some_texture_context *gScreenFadeActive = NULL;
+struct TextureContext *gScreenFadeActive = NULL;
 u8  gScreenFadeHoldFrames = 0;
-struct some_texture_context *gScreenFadeSprite = NULL;
+struct TextureContext *gScreenFadeSprite = NULL;
 u32 data_junk_1197D0[] = {
     0x8FC200B4,
     0x27C30080,
@@ -76,7 +76,7 @@ struct UnkFormatGlyphs {
 
 struct FormatMsgReq {
     u8 pad00[0x14];
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     char name[0x40];
     OSId replyTo;
     u32 token;
@@ -104,7 +104,7 @@ struct JfifLoadParams {
 }; // size 0x30
 
 
-void openBackdropDecode(struct some_texture_context *ctx, struct UnkFormatGlyphs *dec, char *name, OSId dmaWorker) {
+void openBackdropDecode(struct TextureContext *ctx, struct UnkFormatGlyphs *dec, char *name, OSId dmaWorker) {
     char path[0x30];
     struct JfifLoadParams params;
     u8 err[8];
@@ -207,20 +207,20 @@ void openBackdropDecode(struct some_texture_context *ctx, struct UnkFormatGlyphs
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/format_text_elements", strTileIndexFmt);
 
-struct some_texture_context *cloneTextureContextLayout(struct some_texture_context *parent, u16 imageWidth, u16 imageHeight, s32 flags, s16 scaleDivW, s16 scaleDivH) {
+struct TextureContext *cloneTextureContextLayout(struct TextureContext *parent, u16 imageWidth, u16 imageHeight, s32 flags, s16 scaleDivW, s16 scaleDivH) {
     u16 format;
     u16 tileWidth;
     u16 tileHeight;
     struct ui_element *elem;
-    struct some_texture_context *ctx;
-    struct some_texture_context *newCtx;
+    struct TextureContext *ctx;
+    struct TextureContext *newCtx;
     struct partial_image_header *header;
 
     format = parent->image->flags_type.as_u16;
     tileWidth = parent->width;
     tileHeight = parent->height;
-    newCtx = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(newCtx, 0U, sizeof(struct some_texture_context));
+    newCtx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(newCtx, 0U, sizeof(struct TextureContext));
     newCtx->image = rs_malloc(0x10U, 0U);
     rs_memset(newCtx->image, 0U, 0x10U);
     newCtx->image->flags_type.as_u16 = format;
@@ -270,13 +270,13 @@ struct some_texture_context *cloneTextureContextLayout(struct some_texture_conte
 
 void zmemcpy(u8 *, u8 *, u32);
 
-struct some_texture_context *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16 tileHeight, u8 setFlag2000) {
+struct TextureContext *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16 tileHeight, u8 setFlag2000) {
     char name1[8];
     char name2[8];
     char path[0x40];
     struct texture_entry tex;
     struct material_entry mat;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     struct ui_element *elem;
     u8 *src;
     u16 flags;
@@ -289,8 +289,8 @@ struct some_texture_context *loadNamedTextureDescriptor(char *name, u16 tileWidt
     u32 row;
     u32 tilesPerRow;
 
-    ctx = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(ctx, 0U, sizeof(struct some_texture_context));
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
     sprintf(path, "backdrop/%s", name);
     ctx->image = load_asset(path);
     ctx->flags = 0;
@@ -377,7 +377,7 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/format_text_elements", strMenuAlph
 
 
 
-struct some_texture_context *allocBlankTextureContext(s16 width, s16 height) {
+struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
     struct material_entry mat = {
         .material_type = 1,
         .texture_index = 0,
@@ -405,10 +405,10 @@ struct some_texture_context *allocBlankTextureContext(s16 width, s16 height) {
     u16 unused;
     u32 i;
     struct ui_element_mk2 *elem;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
 
-    ctx = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(ctx, 0U, sizeof(struct some_texture_context));
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
     ctx->width = 0x40U;
     ctx->height = 0x10U;
     tilesPerRow = width / ctx->width;
@@ -448,7 +448,7 @@ void runBackdropDecodeWorker(OSId *workerId) {
     struct FormatMsgReply reply;
     struct UnkFormatGlyphs dec;
     struct FormatMsgReq *msg;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     u16 *entry;
     u32 i;
     u32 j;
@@ -557,14 +557,14 @@ void buildGradientTextures(f32 maxAlpha) {
     gGrad2TextureId = registerHmtTextureInTable(&grad2Mat, &grad2Tex, 1U);
 }
 
-struct some_texture_context *loadBackdropTextureContext(char *name, s32 format, s16 tileWidth, s16 tileHeight, u32 flags, s32 dmaWorker) {
+struct TextureContext *loadBackdropTextureContext(char *name, s32 format, s16 tileWidth, s16 tileHeight, u32 flags, s32 dmaWorker) {
     struct UnkFormatGlyphs dec;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     struct ui_element *elem;
     u16 tileRows;
     u32 i;
 
-    ctx = ((struct some_texture_context *(*)(s32, s32, s32, u32))allocTextureContext)(format, tileWidth, tileHeight, flags);
+    ctx = ((struct TextureContext *(*)(s32, s32, s32, u32))allocTextureContext)(format, tileWidth, tileHeight, flags);
     openBackdropDecode(ctx, &dec, name, dmaWorker);
     decodeBackdropTiles((struct UnkFormatMessage *)ctx, &dec, ((struct UnkFormatMessage *)ctx)->tileCount);
     elem = ctx->uiElement;
@@ -587,21 +587,21 @@ struct some_texture_context *loadBackdropTextureContext(char *name, s32 format, 
 void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker) {
     struct UnkFormatGlyphs dec;
 
-    openBackdropDecode((struct some_texture_context *)ctx, &dec, (char *)name, dmaWorker);
+    openBackdropDecode((struct TextureContext *)ctx, &dec, (char *)name, dmaWorker);
     decodeBackdropTiles(ctx, &dec, ctx->tileCount);
     closeBackdropDecode(ctx, &dec);
 }
 
-void releaseTextureContextIndex(struct some_texture_context *ctx) {
+void releaseTextureContextIndex(struct TextureContext *ctx) {
     gTextureContextCount--;
 }
 
-void setTextureContextPos(struct some_texture_context *ctx, s16 x, s16 y) {
+void setTextureContextPos(struct TextureContext *ctx, s16 x, s16 y) {
     ctx->uiElement->xpos = x;
     ctx->uiElement->ypos = y;
 }
 
-struct ui_element *getTextureContextUiElement(struct some_texture_context *ctx) {
+struct ui_element *getTextureContextUiElement(struct TextureContext *ctx) {
     return ctx->uiElement;
 }
 
@@ -647,7 +647,7 @@ void shutdownBackdropDecodeWorker(void) {
     unregisterServiceWorker(gBackdropWorkerId);
 }
 
-u8 requestBackdropDecode(struct some_texture_context *ctx, char *name) {
+u8 requestBackdropDecode(struct TextureContext *ctx, char *name) {
     struct FormatMsgReq *msg;
 
     msg = rs_malloc(sizeof(struct FormatMsgReq), 0U);
@@ -685,7 +685,7 @@ struct TextOverlayDims {
     s32 screenHeight;
 };
 
-void startScreenFade(struct some_ui_list_root *uiTable, struct TextOverlayDims *dims, f32 rate) {
+void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims, f32 rate) {
     struct ui_element *sprite;
     f32 halfY;
     f32 scaleX;
@@ -712,7 +712,7 @@ void startScreenFade(struct some_ui_list_root *uiTable, struct TextOverlayDims *
 }
 
 // camera is unused (callers pass their camera setup), so its exact type is immaterial
-u8 stepScreenFade(struct some_ui_list_root *uiTable, UNIDENTIFIED_TYPE *camera, f32 dt) {
+u8 stepScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera, f32 dt) {
     f32 alpha;
     struct ui_element *elem;
     struct ui_element *sprite;
@@ -748,7 +748,7 @@ u8 isScreenFadeActive(void) {
     return gScreenFadeActive != NULL;
 }
 
-void endScreenFade(struct some_ui_list_root *uiTable, UNIDENTIFIED_TYPE *camera) {
+void endScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera) {
     if (gScreenFadeActive != NULL) {
         removeLookupTableEntry(uiTable, gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
@@ -759,11 +759,11 @@ void endScreenFade(struct some_ui_list_root *uiTable, UNIDENTIFIED_TYPE *camera)
     }
 }
 
-struct some_texture_context *allocTextureContext(u16 format, u16 tileWidth, u16 tileHeight, u32 flags) {
-    struct some_texture_context *ctx;
+struct TextureContext *allocTextureContext(u16 format, u16 tileWidth, u16 tileHeight, u32 flags) {
+    struct TextureContext *ctx;
 
-    ctx = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(ctx, 0U, sizeof(struct some_texture_context));
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
     ctx->image = rs_malloc(0x10U, 0U);
     rs_memset(ctx->image, 0U, 0x10U);
     ctx->image->flags_type.as_u16 = format;
@@ -774,7 +774,7 @@ struct some_texture_context *allocTextureContext(u16 format, u16 tileWidth, u16 
     return ctx;
 }
 
-void copyTextureContextTiles(struct some_texture_context *dst, struct some_texture_context *src, u16 first) {
+void copyTextureContextTiles(struct TextureContext *dst, struct TextureContext *src, u16 first) {
     u32 i;
 
     for (i = 0; i < dst->tileCount; i++) {
@@ -823,7 +823,7 @@ void attachDropShadow(void *uiTable, struct UnkReticleMesh *ctx, f32 size, u8 la
 }
 
 
-void updateDropShadow(struct some_ui_list_root *ownerTable, struct some_ui_list_root *shadowTable, u8 *ctx, f32 offset) {
+void updateDropShadow(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, u8 *ctx, f32 offset) {
     layoutDropShadowSprites(ownerTable, shadowTable, (struct DropShadow *)(ctx + 0x20), offset);
 }
 
@@ -858,13 +858,13 @@ void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_e
     bottom->texture_count = 1;
     right->flags = 0x23;
     bottom->flags = 0x23;
-    insertLookupEntry((struct some_ui_list_root *)uiTable, (struct ui_element_mk2 *)bottom, layer);
-    insertLookupEntry((struct some_ui_list_root *)uiTable, (struct ui_element_mk2 *)right, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)bottom, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)right, layer);
 }
 
 
 
-void layoutDropShadowSprites(struct some_ui_list_root *ownerTable, struct some_ui_list_root *shadowTable, struct DropShadow *pair, f32 offset) {
+void layoutDropShadowSprites(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, struct DropShadow *pair, f32 offset) {
     struct ui_element *bottom;
     struct ui_element *right;
     struct ui_element *owner;

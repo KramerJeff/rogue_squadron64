@@ -77,7 +77,7 @@ static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f
     // original game bug, kept to match: a type-20 building answers this 4-byte query with an s32 health at +4,
     // past q, into a stack word nothing reads
     struct ProbeQueryMsg q;
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     u16 idx;
 
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
@@ -195,15 +195,15 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                 case 3:
                     buildRotationMatrixY(rot, dt * 120.0f);
                     *yaw -= dt * 120.0f;
-                    if (self->unk0CC[3] > 0.0f) {
-                        self->unk0CC[3] = 0.0f;
+                    if (self->flightParams[3] > 0.0f) {
+                        self->flightParams[3] = 0.0f;
                     }
                     break;
                 case 4:
                     buildRotationMatrixY(rot, dt * -120.0f);
                     *yaw += dt * 120.0f;
-                    if (self->unk0CC[3] < 0.0f) {
-                        self->unk0CC[3] = 0.0f;
+                    if (self->flightParams[3] < 0.0f) {
+                        self->flightParams[3] = 0.0f;
                     }
                     break;
                 case 1:
@@ -212,8 +212,8 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                     }
                     buildRotationMatrixX(rot, dt * -180.0f);
                     *pitch += dt * 180.0f;
-                    if (self->unk0CC[4] < 0.0f) {
-                        self->unk0CC[4] = 0.0f;
+                    if (self->flightParams[4] < 0.0f) {
+                        self->flightParams[4] = 0.0f;
                     }
                     break;
                 case 2:
@@ -222,8 +222,8 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                     }
                     buildRotationMatrixX(rot, dt * 180.0f);
                     *pitch -= dt * 180.0f;
-                    if (self->unk0CC[4] > 0.0f) {
-                        self->unk0CC[4] = 0.0f;
+                    if (self->flightParams[4] > 0.0f) {
+                        self->flightParams[4] = 0.0f;
                     }
                     break;
                 case 0:
@@ -242,7 +242,7 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                                     result = 2;
                                     *(struct Struct3f *)self->frame.v.pos = hits[nearest].hit.pos;
                                     self->frame.v.vel[0] = self->frame.v.vel[1] = self->frame.v.vel[2] = 0.0f;
-                                    self->unk0CC[7] = 0.0f;
+                                    self->flightParams[7] = 0.0f;
                                     goto done;
                             }
                         }
@@ -256,8 +256,8 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                         }
                         buildRotationMatrixX(rot, dt * -180.0f);
                         *pitch += dt * 180.0f;
-                        if (self->unk0CC[4] < 0.0f) {
-                            self->unk0CC[4] = 0.0f;
+                        if (self->flightParams[4] < 0.0f) {
+                            self->flightParams[4] = 0.0f;
                         }
                     } else if (hits[nearest].type == 1) {
                     snap:
@@ -274,14 +274,14 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
                         }
                         buildRotationMatrixX(rot, dt * 180.0f);
                         *pitch -= dt * 180.0f;
-                        if (self->unk0CC[4] > 0.0f) {
-                            self->unk0CC[4] = 0.0f;
+                        if (self->flightParams[4] > 0.0f) {
+                            self->flightParams[4] = 0.0f;
                         }
                     } else {
                         buildRotationMatrixX(rot, dt * 180.0f);
                         *pitch -= dt * 180.0f;
-                        if (self->unk0CC[4] > 0.0f) {
-                            self->unk0CC[4] = 0.0f;
+                        if (self->flightParams[4] > 0.0f) {
+                            self->flightParams[4] = 0.0f;
                         }
                     }
                     break;
@@ -289,9 +289,9 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
             saved = *mtx;
             mat3x4Multiply(saved.m, rot, mtx->m);
             extractFrameFromMat34(self->frame.m, mtx->m);
-            delta[0] = (self->frame.v.vel[0] = self->frame.v.fwd[0] * self->unk0CC[7]) * dt;
-            delta[1] = (self->frame.v.vel[1] = self->frame.v.fwd[1] * self->unk0CC[7]) * dt;
-            delta[2] = (self->frame.v.vel[2] = self->frame.v.fwd[2] * self->unk0CC[7]) * dt;
+            delta[0] = (self->frame.v.vel[0] = self->frame.v.fwd[0] * self->flightParams[7]) * dt;
+            delta[1] = (self->frame.v.vel[1] = self->frame.v.fwd[1] * self->flightParams[7]) * dt;
+            delta[2] = (self->frame.v.vel[2] = self->frame.v.fwd[2] * self->flightParams[7]) * dt;
             result = 1;
             if (++pass < 5) {
                 goto again;
@@ -318,9 +318,9 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
             rotateVec3ByQuat(q, tmp, self->frame.v.fwd);
             *(struct Struct3f *)tmp = *(struct Struct3f *)self->frame.v.up;
             rotateVec3ByQuat(q, tmp, self->frame.v.up);
-            self->frame.v.vel[0] = self->frame.v.fwd[0] * self->unk0CC[7];
-            self->frame.v.vel[1] = self->frame.v.fwd[1] * self->unk0CC[7];
-            self->frame.v.vel[2] = self->frame.v.fwd[2] * self->unk0CC[7];
+            self->frame.v.vel[0] = self->frame.v.fwd[0] * self->flightParams[7];
+            self->frame.v.vel[1] = self->frame.v.fwd[1] * self->flightParams[7];
+            self->frame.v.vel[2] = self->frame.v.fwd[2] * self->flightParams[7];
         }
     done:
         if (result != 0) {

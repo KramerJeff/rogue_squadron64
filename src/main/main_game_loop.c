@@ -62,7 +62,7 @@ void mainGameLoop(s32 *self) {
         gs->unlockAndSettingsFlags[1] &= ~0x400;
         gs->cheatCodeFlags[0] &= m20;
         loadOverlay(1);
-        if (ms->unk20 != 0) {
+        if (ms->showLegalScreen != 0) {
             menuOverlayInit(gs, 9, 0);
             if ((u8)isViModeTypePal() != 0 && (u8)isUnlockBitSet(5) == 0) {
                 loadOverlay(1);
@@ -70,7 +70,7 @@ void mainGameLoop(s32 *self) {
                 setUnlockBitAndPersist(5);
             }
         }
-        if (ms->unk21 == 0 && ms->missionResult != 5 && ms->missionResult != 3) {
+        if (ms->pilotLoaded == 0 && ms->missionResult != 5 && ms->missionResult != 3) {
             loadOverlay(2);
             cinematicLoopBody(0x13, 2, 0);
         }
@@ -78,7 +78,7 @@ void mainGameLoop(s32 *self) {
         menuArg = (ms->unk22 != 0) * 4;
         loadOverlay(1);
         menuMode = 1;
-        if (ms->unk21 != menuMode) {
+        if (ms->pilotLoaded != menuMode) {
             menuMode = 2;
         }
         menuOverlayInit(gs, menuMode, menuArg);
@@ -100,7 +100,7 @@ void mainGameLoop(s32 *self) {
                 }
             }
             gGameSettings.currentLevel = 0;
-            ms->unk21 = 0;
+            ms->pilotLoaded = 0;
             gs->unlockAndSettingsFlags[1] &= ~0x800;
             gs->unlockAndSettingsFlags[1] &= ~0x400;
             goto menuLoop;
@@ -113,7 +113,7 @@ void mainGameLoop(s32 *self) {
     idleCycle:
         m800 = ~0x800;
         gs->unlockAndSettingsFlags[1] = settingsFlags & m800 & m20;
-        ms->unk21 = 0;
+        ms->pilotLoaded = 0;
         cycleIdleDemoId();
         goto menuLoop;
     checkCheat:
@@ -122,7 +122,7 @@ void mainGameLoop(s32 *self) {
             loadOverlay(0);
             gs->vehicleId = 0;
             gGameSettings.currentLevel = 0x14;
-            gs->unk02 = 0;
+            gs->difficulty = 0;
             {
                 s32 one = 1;
                 gMissionState.numLives[0] = one;
@@ -134,7 +134,7 @@ void mainGameLoop(s32 *self) {
             runMissionLoop();
             endMissionCleanup();
             freeManifestSegmentAssets(gDataManifestSlot);
-            ms->unk21 = 0;
+            ms->pilotLoaded = 0;
             gGameSettings.currentLevel = 0;
             goto menuLoop;
         }
@@ -191,7 +191,7 @@ void mainGameLoop(s32 *self) {
                         loadOverlay(1);
                         menuOverlayInit(&gGameSettings, 8, 0);
                         ms->unk22 = 1;
-                        ms->unk21 = 0;
+                        ms->pilotLoaded = 0;
                         ms->missionResult = 3;
                     } else {
                         gGameSettings.currentLevel = gGameSettings.currentLevel + 1;
@@ -212,7 +212,7 @@ void mainGameLoop(s32 *self) {
                 }
             case 3:
             case3:
-                ms->unk21 = 0;
+                ms->pilotLoaded = 0;
                 ms->missionResult = 3;
                 loadOverlay(1);
                 menuOverlayInit(&gGameSettings, 3, 3);
@@ -221,7 +221,7 @@ void mainGameLoop(s32 *self) {
             case 4:
             case 5:
                 restoreSettingsAfterDemo();
-                ms->unk21 = 0;
+                ms->pilotLoaded = 0;
                 cycleIdleDemoId();
                 goto nextOuter;
             }

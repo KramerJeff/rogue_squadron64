@@ -485,7 +485,7 @@ struct UnkAnimTick {
     f32 shotTimer;
     f32 barrelDelay;
     f32 unk14;
-    s32 (*fireCallback)(struct D_80130BB8_type *, s32);
+    s32 (*fireCallback)(struct NpcContext *, s32);
     s16 shotsPerBurst;
     s16 shotCount;
     f32 blockDist;
@@ -554,7 +554,7 @@ void tickGunFireCycle(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f
 void zmemcpy(u8 *, u8 *, u32);
 
 static inline void *getObjectMeshTransformOrLocalInline(void *obj, u8 *buf) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
 
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
@@ -751,7 +751,7 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 diff[4];
     f32 dists[32];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     f32 *p;
     f32 cosA;
     f32 d2;
@@ -840,10 +840,10 @@ struct UnkDetailObj {
     s16 detailLevel;
 };
 
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 
 static inline s32 getNpcDetailLevelByIndexInline(u16 npcIdx) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(npcIdx);
+    struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
     struct UnkDetailObj *obj = (struct UnkDetailObj *)ctx->object;
 
     if (obj != NULL) {
@@ -872,7 +872,7 @@ u8 checkGunLineOfFire(struct UnkProgressOwner *owner, f32 *ray, s32 gun, f32 *ou
     }
     set.rayLen = range;
     blocked = 0;
-    hitCount = gatherAndSortNearbyNpcViewPoints(ray, D_main_bss_8013957C, &set);
+    hitCount = gatherAndSortNearbyNpcViewPoints(ray, gNpcCategoryHeadCollidables, &set);
     if (set.rayLen != range) {
         blocked = 1;
         if (outDist != NULL) {
@@ -959,7 +959,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     struct UnkRayHit hit;
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 ray[3];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     s32 i;
     u16 idx;
     f32 d;
@@ -1048,8 +1048,8 @@ struct UnkActorRenderDesc {
 #include "npc_common.h"
 
 
-s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *owner, u8 destroyed, struct UnkActorRenderDesc *desc, u8 savePos, struct UnkObjectiveArgs *objective) {
-    struct UnkObjectiveArgs *args = objective;
+s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *owner, u8 destroyed, struct UnkActorRenderDesc *desc, u8 savePos, struct ObjectiveCallArgs *objective) {
+    struct ObjectiveCallArgs *args = objective;
 
     if (owner->unk1A4.b[3] == 0) {
         desc->npcSlot = 0xFFFF;
@@ -1301,7 +1301,7 @@ struct UnkNpcDetail {
 };
 
 s32 getNpcDetailLevelByIndex(u16 npcIdx) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(npcIdx);
+    struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
     struct UnkNpcDetail *obj = (struct UnkNpcDetail *)ctx->object;
 
     if (obj != NULL) {
@@ -1311,7 +1311,7 @@ s32 getNpcDetailLevelByIndex(u16 npcIdx) {
 }
 
 void setObjectDetailLevel(struct UnkNpcDetail *obj, s32 level) {
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
 
     obj->detailLevel = level;
     ctx = getNpcContextByIndex(obj->npcSlot);
@@ -1354,7 +1354,7 @@ void initActorTargeting(struct UnkActorMotion *obj, f32 coneDeg, f32 range, f32 
 void zmemcpy(u8 *, u8 *, u32);
 
 void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *obj, u8 *buf) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
 
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
@@ -1710,7 +1710,7 @@ u8 returnZero_800F3258(struct UnkScriptOwner *owner, s32 msg) {
     return 0;
 }
 
-void tallyMidDetailObject(struct D_80130BB8_type *self) {
+void tallyMidDetailObject(struct NpcContext *self) {
     if (((self->flags & 0xFF) >> 6) == 2) {
         missionStats.enemies_destroyed++;
     }

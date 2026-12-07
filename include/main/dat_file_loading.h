@@ -19,8 +19,8 @@ void insertDatItemIntoGrid(void *item, f32 *pos);
 void * findDatItemInTableByName(struct dat_file_header *hdr, u32 *out, char *name);
 void lookupActivePlayerCraftGridCell(void);
 
-struct D_80130BB8_type;
+struct NpcContext;
 union DatPropMsg;
-s32 npcStaticPropUpdate(struct D_80130BB8_type *, u16, union DatPropMsg *);
+s32 npcStaticPropUpdate(struct NpcContext *, u16, union DatPropMsg *);
 
 #endif

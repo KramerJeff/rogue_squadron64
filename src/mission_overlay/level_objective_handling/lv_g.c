@@ -15,9 +15,9 @@ s32 gLvGEndCuePlayed;
 s32 gLvGIntroPlayed;
 s32 gLvGRaceDecided;
 s32 gLvGReverseWarned;
-s32 D_mission_overlay_8010D1D4;
-s32 D_mission_overlay_8010D1D8;
-s32 D_mission_overlay_8010D1DC;
+s32 gLvGFailBool14Played;
+s32 gLvGFailBool15Played;
+s32 gLvGFailBool16Played;
 
 s32 lvg_checkComplexObjectives(f32 dt) {
     s32 boolean3r1;
@@ -147,22 +147,22 @@ s32 lvg_checkComplexObjectives(f32 dt) {
         setFriendliesSaved(0);
     }
     boolean14 = getObjectiveBoolean(0x14);
-    if ((boolean14 == 1) && (D_mission_overlay_8010D1D4 == 0)) {
+    if ((boolean14 == 1) && (gLvGFailBool14Played == 0)) {
         requestMissionFailed();
         playObjectiveVoiceLine2(0x1F0U, 0.0f);
-        D_mission_overlay_8010D1D4 = boolean14;
+        gLvGFailBool14Played = boolean14;
     }
     boolean15 = getObjectiveBoolean(0x15);
-    if ((boolean15 == 1) && (D_mission_overlay_8010D1D8 == 0)) {
+    if ((boolean15 == 1) && (gLvGFailBool15Played == 0)) {
         requestMissionFailed();
         playObjectiveVoiceLine2(0x1F0U, 0.0f);
-        D_mission_overlay_8010D1D8 = boolean15;
+        gLvGFailBool15Played = boolean15;
     }
     boolean16 = getObjectiveBoolean(0x16);
-    if ((boolean16 == 1) && (D_mission_overlay_8010D1DC == 0)) {
+    if ((boolean16 == 1) && (gLvGFailBool16Played == 0)) {
         requestMissionFailed();
         playObjectiveVoiceLine2(0x1F0U, 0.0f);
-        D_mission_overlay_8010D1DC = boolean16;
+        gLvGFailBool16Played = boolean16;
     }
     lvg_updateRouteMusicAndEndCue(dt);
     return 0;
@@ -204,9 +204,9 @@ s32 lvg_initializeObjectTracking(void) {
     gLvGIntroPlayed = 0;
     gLvGRaceDecided = 0;
     gLvGReverseWarned = 0;
-    D_mission_overlay_8010D1D4 = 0;
-    D_mission_overlay_8010D1D8 = 0;
-    D_mission_overlay_8010D1DC = 0;
+    gLvGFailBool14Played = 0;
+    gLvGFailBool15Played = 0;
+    gLvGFailBool16Played = 0;
     gLvGRouteMusicTrack = 0;
     gLvGEndCuePlayed = 0;
     return 0;

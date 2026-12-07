@@ -6,9 +6,9 @@
 s32  lvb_initializeObjectTracking(void);
 s32  lvb_checkComplexObjectives(f32);
 void lvb_updateMusicTrack(f32);
-void func_mission_overlay_80106B08(void);
-void func_mission_overlay_80106B40(void);
-void func_mission_overlay_80106B78(void);
+void lvb_playFightersAtTwoSevenDialogue(void);
+void lvb_playWatchForFightersDialogue(void);
+void lvb_playSeekerTorpedoesFoundLine(void);
 s32  lvb_handlePlayerRespawn(void);
 s32  lvb_calculateFriendliesSaved(void);
 

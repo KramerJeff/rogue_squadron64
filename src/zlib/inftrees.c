@@ -337,11 +337,11 @@ s32 inflate_trees_free(inflate_huft *t, z_stream *z) {
     return Z_OK;
 }
 
-void *falloc(void *arg0, u32 arg1, u32 arg2) {
-    s32 temp_v0;
+void *falloc(void *q, u32 n, u32 s) {
+    s32 unused;
 
-    *(s32*)arg0 -= arg1 + arg2 - arg2;
-    return fixed_mem + *(s32*)arg0;
+    *(s32*)q -= n + s - s;
+    return fixed_mem + *(s32*)q;
 }
 
 INCLUDE_ASM("asm/nonmatchings/zlib/inftrees", fake_func_80029B14);

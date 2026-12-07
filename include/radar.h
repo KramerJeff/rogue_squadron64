@@ -26,7 +26,7 @@ struct radar_face {
     //     u32 texture_coordiante_offset : 6; // multiply by 4 to get the actual offset
     // } stuffed_data;
     u32 stuffed_data;             /* 0x04 */
-    u32 unk08;                    /* 0x08 */
+    u32 materialIndex;            /* 0x08 */
     u16 vertex_indices[3];        /* 0x0C */
     u16 pad12;                    /* 0x12 */
     u32 texture_coordinates[3];   /* 0x14 */

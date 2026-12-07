@@ -46,7 +46,7 @@ typedef union {
 
 /* A 3D audio node (0x44 bytes). */
 typedef struct {
-    struct factor5_list_node node; /* 0x00 */
+    struct SndEmitterNode node; /* 0x00 */
     u32 unk40;                     /* 0x40 */
 } GuidedAudioNode;
 
@@ -433,10 +433,10 @@ typedef struct {
 extern s32 gLightsPalette;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 extern f32 gAudioListenerPos[3];
 
-s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     GuidedTrailTmpl tmpl;
     f32 vec[3];
     GuidedHit hit;
@@ -524,7 +524,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             linkNpcIntoChain(D_main_bss_80139568, self);
             break;
         }
-        linkNpcIntoChain(D_main_bss_8013957C, self);
+        linkNpcIntoChain(gNpcCategoryHeadCollidables, self);
         vec[0] = vec[1] = 0.0f;
         vec[2] = -0.1f;
         s->event = spawnTrailNpc(self->slot, 0.03f, 0xC, (s32)vec, (s32)pal, 0, 1);
@@ -579,7 +579,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->frame.r.pos.v[1] += s->frame.r.vel.v[1] * dt;
                 s->frame.r.pos.v[2] += s->frame.r.vel.v[2] * dt;
             } else if ((idx = findActiveNpcInSlotChain(s->targetChain, NULL)) != 0xFFFF) {
-                struct D_80130BB8_type *npc = getNpcContextByIndex(idx);
+                struct NpcContext *npc = getNpcContextByIndex(idx);
 
                 if (npc->mesh != 0) {
                     GuidedFrame blk = *(GuidedFrame *)npc->frame;
@@ -596,7 +596,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 goto integrate;
             }
             found = findNpcHitAlongVelocityExcluding(s->frame.m[0], self->slot, dt,
-                                                          s->age < 1.0f ? s->owner : -1, D_main_bss_8013957C, &hit);
+                                                          s->age < 1.0f ? s->owner : -1, gNpcCategoryHeadCollidables, &hit);
             if (found != 0xFFFF) {
                 if (s->owner == getPlayerNpcSlot(0)) {
                     missionStats.shots_landed++;

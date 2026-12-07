@@ -113,7 +113,7 @@ struct CraftTemplate {
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
     s32 health;                         /* 0x6C */
-    struct UnkObjectiveArgs objective;  /* 0x70: on destruction */
+    struct ObjectiveCallArgs objective;  /* 0x70: on destruction */
     s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;
@@ -123,7 +123,7 @@ struct CraftTemplate {
     f32 bobAmplitude;                   /* 0xA0 */
     s32 detailLevel;                    /* 0xA4 */
     s32 wantsFourthSlot;                /* 0xA8 */
-    struct UnkObjectiveArgs objective2; /* 0xAC: when the hatch hit points run out */
+    struct ObjectiveCallArgs objective2; /* 0xAC: when the hatch hit points run out */
     s32 hatchHitPoints;                 /* 0xC4: per difficulty, lowered by hit kind 0xC */
     union {
         struct CraftGunData gun;        /* 0x2F, 0x30 */
@@ -163,7 +163,7 @@ struct AttachActor {
     f32 scale;                          /* 0x88 */
     f32 turretYaw[3];                   /* 0x8C */
     f32 turretPitch[3];                 /* 0x98 */
-    struct CraftNpcCtx *path;           /* 0xA4 */
+    struct CraftShadow *shadow;         /* 0xA4 */
     u16 slotA8;                         /* 0xA8: npc slot ids */
     u16 slotAA;
     u16 slotAC;
@@ -232,14 +232,14 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTpTrnNode);
 
 extern f32 gRebelTrainLastHitSpeechTime; /* last speech time */
 extern f32 gImperialTrainLastHitSpeechTime; /* last speech time */
-s32 fireTrainEngineGunA(struct D_80130BB8_type *self, s32 point);
-s32 fireTrainEngineGunB(struct D_80130BB8_type *self, s32 point);
-s32 fireTrainEngineGuidedShot(struct D_80130BB8_type *self);
-s32 fireTrainDefenseGuidedShot(struct D_80130BB8_type *self);
-void fireTrainDefenseFrontGuns(struct D_80130BB8_type *self, s32 point);
-void fireTrainDefenseRearGuns(struct D_80130BB8_type *self, s32 point);
+s32 fireTrainEngineGunA(struct NpcContext *self, s32 point);
+s32 fireTrainEngineGunB(struct NpcContext *self, s32 point);
+s32 fireTrainEngineGuidedShot(struct NpcContext *self);
+s32 fireTrainDefenseGuidedShot(struct NpcContext *self);
+void fireTrainDefenseFrontGuns(struct NpcContext *self, s32 point);
+void fireTrainDefenseRearGuns(struct NpcContext *self, s32 point);
 
-void initTrainCarObject(struct D_80130BB8_type *self, struct AttachState *state) {
+void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
     struct AttachActor *actor = self->ctx;
     struct CraftTemplate *tmpl = actor->tmpl;
     s32 i;
@@ -307,7 +307,7 @@ void initTrainCarObject(struct D_80130BB8_type *self, struct AttachState *state)
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachPointA);
 
-s32 fireTrainEngineGunA(struct D_80130BB8_type *self, s32 point) {
+s32 fireTrainEngineGunA(struct NpcContext *self, s32 point) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
     u8 buf[0x30];
@@ -335,7 +335,7 @@ s32 fireTrainEngineGunA(struct D_80130BB8_type *self, s32 point) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachPointB);
 
-s32 fireTrainEngineGunB(struct D_80130BB8_type *self, s32 point) {
+s32 fireTrainEngineGunB(struct NpcContext *self, s32 point) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
     u8 buf[0x30];
@@ -362,7 +362,7 @@ s32 fireTrainEngineGunB(struct D_80130BB8_type *self, s32 point) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachPointC);
 
-s32 fireTrainEngineGuidedShot(struct D_80130BB8_type *self) {
+s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
     u8 buf[0x30];
@@ -392,7 +392,7 @@ s32 fireTrainEngineGuidedShot(struct D_80130BB8_type *self) {
     return 0;
 }
 
-s32 fireTrainDefenseTwinGuns(struct D_80130BB8_type *self, s32 point, s32 mode) {
+s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point, s32 mode) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
     u8 buf0[0x30];
@@ -436,7 +436,7 @@ s32 fireTrainDefenseTwinGuns(struct D_80130BB8_type *self, s32 point, s32 mode) 
     return 0;
 }
 
-s32 fireTrainDefenseGuidedShot(struct D_80130BB8_type *self) {
+s32 fireTrainDefenseGuidedShot(struct NpcContext *self) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
     u8 buf[0x30];
@@ -1187,16 +1187,16 @@ void spawnTrainCarBurnEffects(struct AttachActor *car) {
     attachEmitterToNpc(idx, car->object->npcSlot, offset, 0.3f);
 }
 
-/* Path parameters per car kind (gTrainCarPathParams, stride 0x1C). */
+/* Shadow parameters per car kind, for allocateCraftShadow (gTrainCarShadowParams, stride 0x1C). */
 struct CraftPathDef {
-    f32 unk00; /* 0x00: path unk14 */
-    f32 unk04; /* 0x04: path unk10 */
-    f32 unk08; /* 0x08 */
-    f32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10: path unk4, scaled */
-    f32 unk14; /* 0x14: path unk18 */
+    f32 unk00; /* 0x00: shadow fadeHeight (0x14) */
+    f32 unk04; /* 0x04: shadow lightShift (0x10) */
+    f32 unk08; /* 0x08: shadow halfLength, scaled */
+    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
+    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
+    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
     u16 unk18;
-    u16 unk1A; /* 0x1A */
+    u16 unk1A; /* 0x1A: shadow type */
 };
 
 /* Message 4 (draw). */
@@ -1241,7 +1241,7 @@ struct CraftSetMsg {
 };
 
 extern f32 gTrainCarLodDistances[];
-extern struct CraftPathDef gTrainCarPathParams[];
+extern struct CraftPathDef gTrainCarShadowParams[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void zmemcpy(u8 *, u8 *, u32);
 f32 sinf(f32);
@@ -1294,7 +1294,7 @@ static inline void trainCarStopAudio(struct AttachActor *ctx) {
     }
 }
 
-s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
+s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct AttachActor *ctx;
     struct CraftTemplate *tmpl;
     struct AttachState *st;
@@ -1409,18 +1409,18 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 }
             }
         }
-        ctx->path = allocateCraftShadow(gTrainCarPathParams[ctx->kind].unk0C * ctx->scale,
-                                                    gTrainCarPathParams[ctx->kind].unk08 * ctx->scale,
-                                                    gTrainCarPathParams[ctx->kind].unk1A);
-        ctx->path->fadeHeight = gTrainCarPathParams[ctx->kind].unk00;
-        ctx->path->forwardOffset = gTrainCarPathParams[ctx->kind].unk10 * ctx->scale;
-        ctx->path->lightShift = gTrainCarPathParams[ctx->kind].unk04;
-        ctx->path->alphaScale = gTrainCarPathParams[ctx->kind].unk14;
+        ctx->shadow = allocateCraftShadow(gTrainCarShadowParams[ctx->kind].unk0C * ctx->scale,
+                                                    gTrainCarShadowParams[ctx->kind].unk08 * ctx->scale,
+                                                    gTrainCarShadowParams[ctx->kind].unk1A);
+        ctx->shadow->fadeHeight = gTrainCarShadowParams[ctx->kind].unk00;
+        ctx->shadow->forwardOffset = gTrainCarShadowParams[ctx->kind].unk10 * ctx->scale;
+        ctx->shadow->lightShift = gTrainCarShadowParams[ctx->kind].unk04;
+        ctx->shadow->alphaScale = gTrainCarShadowParams[ctx->kind].unk14;
         break;
     case 2:
         trainCarStopAudio(ctx);
-        if (ctx->path != NULL) {
-            rs_free(ctx->path);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
         initActorRenderDescriptorIfUninit((struct UnkActorRenderOwner *)ctx->object,
                                           getNpcCurrentHealth((struct UnkNpcHealth *)ctx->object) < 1,
@@ -1580,8 +1580,8 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
                 sndUpdateEmitter((void *)st->engineAudio, (void *)ctx, (void *)ctx->velocity, st->unkB2);
             }
             submitMeshInstanceIfVisible(draw->render, ctx->mesh, (void *)ctx, ctx->radius);
-            if (ctx->path != NULL) {
-                updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->path);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->shadow);
             }
         }
         return 1;
@@ -1768,11 +1768,11 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
 
 
 
-void fireTrainDefenseFrontGuns(struct D_80130BB8_type *self, s32 point) {
+void fireTrainDefenseFrontGuns(struct NpcContext *self, s32 point) {
     fireTrainDefenseTwinGuns(self, point, 0);
 }
 
-void fireTrainDefenseRearGuns(struct D_80130BB8_type *self, s32 point) {
+void fireTrainDefenseRearGuns(struct NpcContext *self, s32 point) {
     fireTrainDefenseTwinGuns(self, point, 1);
 }
 

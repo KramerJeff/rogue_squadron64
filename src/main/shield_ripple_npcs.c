@@ -343,7 +343,7 @@ static inline HaSlot *findFreeRipple(HaMeshState *ms) {
 }
 
 /* Colour (start colour c[0], end colour c[1]) and the default animation of a new ripple. */
-static inline void initRipple(HaSlot *s, struct UnkColor4b *c) {
+static inline void initRipple(HaSlot *s, struct Color4b *c) {
     s->r = c[0].r;
     s->g = c[0].g;
     s->b = c[0].b;
@@ -362,14 +362,14 @@ static inline void initRipple(HaSlot *s, struct UnkColor4b *c) {
     s->amp = 128.0f;
 }
 
-s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
+s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
     Mat4x3 rot;
     f32 hitDir[3];
     Mat4x3 randomRot;
     ShieldState *d;
     HaSlot *s;
-    struct UnkColor4b *pal;
-    struct UnkColor4b *c;
+    struct Color4b *pal;
+    struct Color4b *c;
     /* i is also the palette index of message 5 and item is reread in message 3: the target keeps each in s2 */
     s32 i;
     ShieldItem *item;
@@ -586,13 +586,13 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             if (d->phase == 0) {
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
-                    struct UnkColor4b *rippleColors;
+                    struct Color4b *rippleColors;
 
                     mat3x3InverseInto(rot, d->mesh->meshdef0[0].mtx);
                     rotateVec3ByMat3x3(rot, hit->src->dir, hitDir);
                     normalize_vector(hitDir);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
-                    rippleColors = (struct UnkColor4b *)(i * 4 + (s32)gShieldPalette);
+                    rippleColors = (struct Color4b *)(i * 4 + (s32)gShieldPalette);
                     buildRotationMatrixY(randomRot, (s16)rand());
                     rand();
                     s->dir[0] = randomRot[0][0] * 256.0f;
@@ -623,7 +623,7 @@ typedef struct {
     u8 *name;         /* 0x40 */
 } HeavySpawn;
 
-s32 attachedShieldNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg) {
+s32 attachedShieldNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
     Mat4x3 parentFrameMtx;
     Mat4x3 parentInverse;
     f32 rel[3];
@@ -752,13 +752,13 @@ s32 attachedShieldNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                 sndAddEmitter(0, (struct SndFVector *)d->frame[0], (struct SndFVector *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
-                    struct UnkColor4b *rippleColors;
+                    struct Color4b *rippleColors;
 
                     mat3x3InverseInto(meshInverse, d->mesh->meshdef0[0].mtx);
                     rotateVec3ByMat3x3(meshInverse, hit->src->dir, hitDir);
                     normalize_vector(hitDir);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
-                    rippleColors = (struct UnkColor4b *)(paletteIdx * 4 + (s32)gShieldPalette);
+                    rippleColors = (struct Color4b *)(paletteIdx * 4 + (s32)gShieldPalette);
                     buildRotationMatrixY(randomRot, (s16)rand());
                     rand();
                     /* the original writes v[0] three times here and overwrites it all below */

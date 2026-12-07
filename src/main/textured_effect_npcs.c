@@ -135,7 +135,7 @@ struct TexEffOwner_7CEA0 {
 extern s32 gMissionDifficulty;
 struct UnkActorMotion;
 
-void initWdTurretActor(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     struct TexEffOwner_7CEA0 *owner = (struct TexEffOwner_7CEA0 *)self;
     struct TexEffCtx_7CEA0 *ctx = owner->ctx;
     struct TexEffTmpl_7CEA0 *tmpl = ctx->tmpl;
@@ -532,7 +532,7 @@ struct NpcCtx19_7CEA0 {
 
 /* These two handlers take their own pointer types; given the npc_update form (as the other handlers are),
    their register allocation changes, so they are cast where they are registered. */
-struct D_80130BB8_type;
+struct NpcContext;
 s32 worldDevastatorTurretNpcHandler(u8 *, u16, u8 *);
 struct VortexSelf_7CEA0;
 s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *, u16, void *);
@@ -661,7 +661,7 @@ extern u8 gCinematicActive;
 int sprintf(char *, const char *, ...);
 struct VortexSelf_7CEA0;
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);
-s32 attachedShieldNpcHandler(struct D_80130BB8_type *, u16, void *); /* main/shield_ripple_npcs */
+s32 attachedShieldNpcHandler(struct NpcContext *, u16, void *); /* main/shield_ripple_npcs */
 
 /* v.src is set only in cinematic mode (gCinematicActive != 0), as in the original. npcVortexUpdate copies it
  * to s->unk9C on message 1 but reads unk9C only under the same flag (message 3). The flag is set for the whole
@@ -704,11 +704,11 @@ void spawnWorldDevastatorVortices(struct NamedEmitterCtx_7CEA0 *wd, void *cinema
         v.tex.up[1] = -v.tex.up[1];
         v.tex.up[2] = -v.tex.up[2];
         if (gCinematicActive == 0) {
-            wd->vortex[i] = spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))npcVortexUpdate, &v, 4, getNpcContextByIndex(wd->obj->ownerSlot)->priority + 1);
+            wd->vortex[i] = spawnNpcOfType((s32 (*)(struct NpcContext *, u16, void *))npcVortexUpdate, &v, 4, getNpcContextByIndex(wd->obj->ownerSlot)->priority + 1);
             slotDispatcherIter(wd->vortex[i], 3, &rate);
             wd->deadVortex[i] = 0xFFFF;
         } else {
-            slotDispatcherIter(spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))npcVortexUpdate, &v, 4, 0x56), 3, &rate);
+            slotDispatcherIter(spawnNpcOfType((s32 (*)(struct NpcContext *, u16, void *))npcVortexUpdate, &v, 4, 0x56), 3, &rate);
         }
         if (gCinematicActive == 0) {
             v.tex.pos[1] -= v.scale[1] * 0.25f;
@@ -753,7 +753,7 @@ struct WdTemplate_7CEA0 {
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1E];                    /* 0x34: to checkDatTriggerZoneCrossings */
-    struct UnkObjectiveArgs objective;  /* 0x70: on death */
+    struct ObjectiveCallArgs objective;  /* 0x70: on death */
     s32 unk88;                          /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
@@ -766,7 +766,7 @@ struct WdTemplate_7CEA0 {
     s32 detail;                         /* 0xB4: detail level */
     s32 unkB8;                          /* 0xB8 */
     u8 padBC[4];
-    struct UnkObjectiveArgs objective2; /* 0xC0: when the shield generator is destroyed */
+    struct ObjectiveCallArgs objective2; /* 0xC0: when the shield generator is destroyed */
 };
 
 /* Rows: position, forward, up, velocity. */
@@ -1592,7 +1592,7 @@ static inline void wdFallUpdate(struct WdCtx_7CEA0 *ctx, f32 dt) {
  * tiltWorldDevastatorForDeadParts reports all four parts destroyed. An inline: its locals are one stack temporary
  * at the bottom of the frame that is freed afterwards (messages 4 and 5 reuse it), and inside an inline the
  * addresses of v and w are recomputed for every call. Written in the handler, cse keeps &v in a saved register. */
-static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct D_80130BB8_type *self) {
+static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct NpcContext *self) {
     union {
         Mat4x3 m;
         struct WdEvent_7CEA0 ev;
@@ -1661,7 +1661,7 @@ static inline void wdSwayAndVacuum(struct WdCtx_7CEA0 *ctx, struct D_80130BB8_ty
     }
 }
 
-s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct WdCtx_7CEA0 *ctx;
     struct WdTemplate_7CEA0 *tmpl;
     f32 dt;
@@ -2813,7 +2813,7 @@ struct UnkSpawnNpcOwner {
 };
 
 
-void initShieldGeneratorActor(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *spawn) {
+void initShieldGeneratorActor(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *spawn) {
     struct UnkSpawnNpcOwner *owner = (struct UnkSpawnNpcOwner *)self;
     u8 *spawnData = (u8 *)spawn;
     struct UnkSpawnNpcCtx *ctx = owner->ctx;

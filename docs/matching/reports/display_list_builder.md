@@ -16,7 +16,7 @@ recordDeferredDrawRefC/D used to sit in an old `#if 0 / #else INCLUDE_ASM / #end
 - bindFaceVerticesToCache, score 42: regalloc in the first loop (i, missing count, slots pointer). In the fill loop the D_801142C0 stamp load is hoisted above the vtx store. The target reloads it, so this is probably the in-struct alias heuristic again. The slot table is two overlay arrays: gVtxCacheSlots for vtx and gVtxCacheSlotStamps for stamp, both with stride 4.
 - appendRdpStateDl, score 67: the first DL write's pointer post-increment is scheduled differently, and t0-t3 are allocated differently. The RDP_W macro (`Gfx *_g = pkt++` form) fixed most of the other writes.
 - drawTextGlyphRect, score 80: the target keeps the s16 args unextended in registers and re-extends them at every use (`sll 16; srl 31` sign tests). s32 params with (s16) casts made it worse. Probably needs the exact original param typing.
-- timeSnapshotFiller, score 63: rodata layout is right; it needs a single CYCLES_TO_SEC computation before the EAF/EAE branch. Two problems remain. The address `osClockRate+4` is CSE'd into s1 across calls, where the target re-materialises it with lui after the calls. `acc->b` is addressed as sym+4 where the target goes through the base register. D_main_bss_8011A890 and gTimeSnapshotPrevTime are declared as `struct { u32 v; }` so their reloads match. The osClockRate low word is read through `extern u32 osClockRateWords[2] __asm__("osClockRate")`.
+- timeSnapshotFiller, score 63: rodata layout is right; it needs a single CYCLES_TO_SEC computation before the EAF/EAE branch. Two problems remain. The address `osClockRate+4` is CSE'd into s1 across calls, where the target re-materialises it with lui after the calls. `acc->b` is addressed as sym+4 where the target goes through the base register. gFrameRenderStateFrameCounter and gTimeSnapshotPrevTime are declared as `struct { u32 v; }` so their reloads match. The osClockRate low word is read through `extern u32 osClockRateWords[2] __asm__("osClockRate")`.
 
 ## Not attempted (all still INCLUDE_ASM)
 201-400: emitTexturedFaceGeometry (203), sortSpriteFaces (206), emitFaceDLCommands (229; m2c shows it inlines a bindFaceVerticesToCache-like loop), renderUnlitMeshFaces (272), sortLitMeshFaces (287, float), processSceneNode (373, float), initRenderSubsystem (388, owns the "mat_default" string and floats).
@@ -38,7 +38,7 @@ Over 600 (skip per brief): renderLitTexturedMeshFaces, emitTexturedFaceDl, emitS
 
 ## Local declarations added (in this file only)
 - Header workaround: `#define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr` around `#include "main/display_list_builder.h"`. The header declares it `void`, but it returns s32 (0/1); callers in mesh_objects.c and model_viewer.c ignore the result. **Header fix suggested:** `s32 enqueueMeshForDeferredRelease(struct meshdef1*);`.
-- D_main_bss_8010E8AC was `void *` here; it is now `u8 *` (resetFaceBuckets indexes it).
+- gMaterialBucketsStamps was `void *` here; it is now `u8 *` (resetFaceBuckets indexes it).
 - New local structs:
   - MeshReleaseEntry and its overlays (0x1C each)
   - MeshdefDL: overlay of meshdef1 with DL buffer pointers at 0x3C..0x58, flags at 0x0C, word at 0x2C
@@ -81,7 +81,7 @@ All six assigned functions match; `check_func.py src/main/display_list_builder.c
 - Local structs SortFace, SortFaceList (head at 0x20) and FaceBucketNode {next, face}; the node pool is `(FaceBucketNode *)gVideoThreadStack`. Externs: gBucketClearsPerFrame, `gDepthBucketHeads[0x200]`, and gMaterialBuckets as `void *`.
 - The `(flags & 3)` tests are written `if (x) B else A` to get the target branch sense. The clamp is `if (d >= 0) { b = 0x1FF; if (d < 0x200) b = d; } else b = 0; d = b;`.
 - One variable `d` serves as both the depth bucket and the material bucket. The material index is read as `d = f->matIdx; if (gMaterialSlots[d].material_type & 1) d = (...[d].D_80128F08_index + 1) * 2; else d = 0;`. A `mat` pointer local always left the final addu operands swapped.
-- In the material branch, D_main_bss_8010E8AC is read through a struct alias (`D_main_bss_8010E8AC_s`, MEM_IN_STRUCT trick) so that it is reloaded after the node stores.
+- In the material branch, gMaterialBucketsStamps is read through a struct alias (`D_main_bss_8010E8AC_s`, MEM_IN_STRUCT trick) so that it is reloaded after the node stores.
 
 ### emitFaceDLCommands (229) - MATCHED (new)
 - Here the stamp is addressed as `gVtxCacheSlots + 2`, not gVtxCacheSlotStamps. VtxCacheSlotVtx now has a real `stamp` field, and the vertex-cache declarations moved up above this function.
@@ -131,7 +131,7 @@ shows why two stores come out in a given order.
 - In the else branch, `setGeom |= 1` goes after `gDPSetDepthSource` (2 -> 0).
 - The switch tests zero first, outside the switch:
   `sel = flags & 0x30000000; if (sel != 0) { switch (sel) { case 0x30000000: ... case 0x20000000: ... case
-  0x10000000: ... } } else { D_main_bss_8011A861 = gVideoFlags[0]; }`.
+  0x10000000: ... } } else { gAntialiasMode = gVideoFlags[0]; }`.
   With `case 0` inside the switch, the case tree splits at 0x10000000. Writing the case labels in 0x30, 0x20, 0x10
   order gives the target's branch senses.
 
@@ -195,7 +195,7 @@ value), and several statement orders. Permuter, 900 s: nothing better than base.
   FaceBucketNode block moved above this function. New extern D_main_bss_8011437C: the zero loop runs down from it.
 - What mattered:
   - the material path as `d = face->matIdx; if ((tbl[d].material_type & 1) && (face->flags & 4)) d = ...; else d = 0;`,
-    with D_main_bss_8010E8AC through the `_s` view (90 -> 11);
+    with gMaterialBucketsStamps through the `_s` view (90 -> 11);
   - a separate `iz` for the integer depth before scaling (11 -> 8);
   - index-first integer addresses `(face->offset & 0xFC) + (u32)face` and `idx * 12 + (u32)mesh->verts` (8 -> 3).
 - What is left: the counter of the 32-word zero loop is in v1 where the target has a0. The pointer is in v0 in both.
@@ -281,7 +281,7 @@ renderLitTexturedMeshFaces (31). Nothing outside the file needs to change.
 - The slot byte at gVtxCacheStamp+2 (the asm uses 801142C0+2, not the 801142C2 symbol) is accessed through
   three asm aliases `D_main_bss_801142C0_a/_b/_c` (one per access) so CSE does not put the address in a register.
   The wrap test is `if ((u8)(s + 1) == 0x20)`.
-- `(*(u32 *)&D_main_bss_8011A890)++` (non-struct) keeps the counter store before the 899 store; the struct view
+- `(*(u32 *)&gFrameRenderStateFrameCounter)++` (non-struct) keeps the counter store before the 899 store; the struct view
   `.v++` put it later.
 
 ### emitScreenOverlayFill (702) - MATCHED (new)
@@ -434,10 +434,10 @@ back to 13 (it had silently become 93 after B6). sortLitMeshFaces matches, but o
 ### sortLitMeshFaces (284) - draft, matches only with an alias
 - The counter fix: the 32-word zero loop uses `d` (the depth/material bucket) as its counter, so the counter
   shares d's pseudo and gets a0 (3 -> 0). In `.greg`, a0 was never excluded: v1 was simply free first.
-- But the draft reads `D_main_bss_8010E8AC` through the pre-existing `D_main_bss_8010E8AC_s` `__asm__` struct
+- But the draft reads `gMaterialBucketsStamps` through the pre-existing `D_main_bss_8010E8AC_s` `__asm__` struct
   view, which new matches may not use. So it went back to `INCLUDE_ASM` with the score-0 draft below it.
   Do not let try_enable_drafts.py switch it on.
-- Legal alternatives tried: plain `D_main_bss_8010E8AC[d]` scores 52. A volatile cast scores 23 (the address is
+- Legal alternatives tried: plain `gMaterialBucketsStamps[d]` scores 52. A volatile cast scores 23 (the address is
   hoisted into t2). A `&node->next` pointer for the NULL store scores 22 (it also forces a reload of 8011A454).
 - An experiment with `extern struct { struct FaceBucketNode **heads; u8 *stamps; }` in place of 8010E8A8/8010E8AC
   gave instructions identical to the target, with only the relocation names different. So 8010E8A8/8010E8AC
@@ -521,7 +521,7 @@ File: `68 matched in C, 10 still asm, 0 not matching`, `OBJECT MATCH`. Nothing o
 - Read from the build-check fork's C (its `CFR_ENSURE` macro is this file's `DL_ENSURE_ROOM()`; its open-coded
   first allocation is just `gDisplayListHead = allocateDisplayListBuffer();`, auto-inlined).
 - What it does: opens the frame's first DL chunk and links it from the previous frame's `0x07` command at
-  `D_main_bss_8011DC50` (w1 = the chunk header, `DC58 - 1`), or on the first frame records it in
+  `gFrameDLChunkLink` (w1 = the chunk header, `DC58 - 1`), or on the first frame records it in
   `gFrameDLStart` and calls `gFrameInitDisplayList`. Then for each of the `gRenderPassCount` render passes it
   emits the pass's draw-ref DLs (`gOrderedDrawDl/404`, with a `gSPMatrix` when the matrix word is set), two
   extra DL ranges from `gTextDLs`, and the 64 + 32 bucket lists of `gRenderPassBuckets[k]`. Every DL
@@ -970,7 +970,7 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
   `siCallbacks[4]` (8A4), `nMats` (8B4), `bucketCount` (8B8). Pads at 876, 88B, 88F, 8A1, 8B6.
 - Every use of 870..88E, 890, 894, 898, 899 and 8B8 in this file goes through the struct; the separate externs,
   the struct views on them (`((struct { s32 v; } *)&D_main_bss_8011A894)->v` etc.), `FOG_RGB`, `FOG_VIA_8B8` and
-  the `extern struct { u32 v; } D_main_bss_8011A890` are gone. The fog colour in renderLitMeshFaceGroup is now
+  the `extern struct { u32 v; } gFrameRenderStateFrameCounter` are gone. The fog colour in renderLitMeshFaceGroup is now
   `&gFrameRenderState.fog`; cse derives it from the `&bucketCount` register of the loop test (use_related_value),
   which is what the target's `8B8 - 0x45` was.
 - `gBucketClearsPerFrame` (buckets cleared per frame) is outside the object range and stays its own `u32` extern.
@@ -1001,6 +1001,6 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 - `include/main/bss_801128E0.h`: `D_main_bss_8011A89A`, `D_main_bss_8011A8A4`, `D_main_bss_8011A8B4` are fields of
   this object. One declaration would mean moving `struct FrameRenderState` into that header and changing
   `main_heap.c` (89A), `video_scheduler.c` (89A, 8A4, 890) and `texture_loader.c` (8B4, 899) to use it.
-- Local externs in other files: `video_scheduler.c:15` (`u32 D_main_bss_8011A890`), `render_mode_profiler.c:169`
+- Local externs in other files: `video_scheduler.c:15` (`u32 gFrameRenderStateFrameCounter`), `render_mode_profiler.c:169`
   (`u8 D_main_bss_8011A898`), `texture_loader.c:1229` (`u8 D_main_bss_8011A899`). The labels still exist in the
   bss asm, so they link; they are the same object's fields.

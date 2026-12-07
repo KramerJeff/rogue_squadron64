@@ -169,7 +169,7 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
     s32 result;
     struct DatItemDamage dmg;
     struct DatItemHealthQuery query;
-    struct D_80130BB8_type *npc;
+    struct NpcContext *npc;
 
     result = 0;
     item = getLevelDatItemByName((char *)name);
@@ -341,10 +341,10 @@ f32 getMissionElapsedTime(void) {
     return gMissionElapsedTime;
 }
 
-extern f32 D_mission_overlay_8010C9E4;
+extern f32 gObjectiveElapsedTime;
 
 f32 getObjectiveGlobalFloat(void) {
-    return D_mission_overlay_8010C9E4;
+    return gObjectiveElapsedTime;
 }
 
 

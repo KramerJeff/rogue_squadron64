@@ -173,8 +173,8 @@ void loadTopCloudsAsset(struct SkyState *walker) {
     walker->particles = (u8 *)p;
     p->materials = loadAssetAndIterateSubchunks("gnrc_stuff/tl_clouds", NULL, NULL, 0, 0);
     for (i = 0; i < 50; i++) {
-        p->nodes[i].unknown_meshdef0_pointer1 = NULL;
-        p->nodes[i].unknown_meshdef0_pointer0 = NULL;
+        p->nodes[i].firstChild = NULL;
+        p->nodes[i].parent = NULL;
         p->nodes[i].prev_meshdef0_pointer = NULL;
         p->nodes[i].next_meshdef0_pointer = NULL;
         p->nodes[i].meshdef1_pointer = &p->meshes[i];

@@ -47,7 +47,7 @@
 extern u8 hangarActiveSecondaryWeaponString;
 
 // Interim BSS externs
-extern struct some_ui_list_root *gHangarUiElementTable;
+extern struct UiLookupTable *gHangarUiElementTable;
 extern char hangarSecondaryWeaponStrings[4][0x30];
 extern u8  gExtractedNameBuffer[0x20];
 extern u8  gHangarControllerIndex; // 0x800CD6D0
@@ -273,7 +273,7 @@ void load_hmt_and_hob(char *, void *, u32, u32);
 
 extern u8 gGameSettingsSpeechVolume;
 extern u32 gGameSettingsNabooStarfighterCheatHash;
-extern u8 D_menu_overlay_800CC3E0[];
+extern u8 gHangarCraftLodDistances[];
 extern u8 hangarBayShadowTextureIndex[];
 extern u8 D_menu_overlay_800CC525;
 extern char *hangarLevelPlanetNames[];
@@ -521,7 +521,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
             ((i != gHangarNabooBayIndex) || hangarNabooStarfighterAvailable)
                 ? hangarExtractName((char *)gHangarBayDescriptorArrayPtr[i].name)
                 : "xwing"));
-        gHangarBayDescriptorArrayPtr[i].model->unk4 = D_menu_overlay_800CC3E0;
+        gHangarBayDescriptorArrayPtr[i].model->unk4 = gHangarCraftLodDistances;
         item = (struct HangarDatItem *)(gHangarBayDescriptorArrayPtr[i].datItem = getDatItemByName(hangarDatFilePointer, (i == gHangarPlanetBayIndex)
                                                           ? "planet"
                                                           : (char *)gHangarBayDescriptorArrayPtr[i].name + 1));
@@ -1113,7 +1113,7 @@ void updateHangarBayScene(u8 level) {
                     }
                     for (i = 1; i < 9; i++) {
                         if ((HBAY(i).unk230 != 0) && (i != gHangarCurrentBayCraft)) {
-                            sndRemoveEmitter((struct factor5_list_node *)HBAY(i).audio);
+                            sndRemoveEmitter((struct SndEmitterNode *)HBAY(i).audio);
                         }
                     }
                 } else {

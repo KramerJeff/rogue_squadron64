@@ -19,8 +19,8 @@ extern void *gSaveDataBuffer;
 
 /* Interim BSS externs (the save-data / Controller Pak state owned by initSaveData). */
 extern s32 gSaveDataBodySize;
-extern s32 D_main_bss_801126C4; /* gGamesaveAsset.save_file_size, under its own symbol */
-extern s32 D_main_bss_801126C8; /* gGamesaveAsset.save_data_size, under its own symbol */
+extern s32 gGamesaveAssetSaveFileSize; /* gGamesaveAsset.save_file_size, under its own symbol */
+extern s32 gGamesaveAssetSaveDataSize; /* gGamesaveAsset.save_data_size, under its own symbol */
 extern OSMesgQueue *gSaveSiMesgQueue;
 extern OSPfs gControllerPakFs[];
 extern s32 gDefaultSaveDevice;
@@ -236,7 +236,7 @@ allocate:
         hdrDst = buf->header;
         memcpy(hdrDst, hdr, 0x10);
         buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
-        buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
+        buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, gGamesaveAssetSaveDataSize);
         if (osPfsReadWriteFile(&gControllerPakFs[slot], fileNo, 1, 0, fileSize, gSaveDataBuffer) == 0) {
             goto end;
         }
@@ -323,7 +323,7 @@ restart:
         return 4;
     }
     body = buf->body;
-    if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, D_main_bss_801126C8)) {
+    if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, gGamesaveAssetSaveDataSize)) {
         return 4;
     }
     memcpy(dest, body, size);
@@ -440,7 +440,7 @@ readHeader:
             }
 writeHeader:
             waitForSerialIdle();
-            if (osEepromLongWrite(gSaveSiMesgQueue, 0, image, D_main_bss_801126C4) != 0) {
+            if (osEepromLongWrite(gSaveSiMesgQueue, 0, image, gGamesaveAssetSaveFileSize) != 0) {
                 releaseSerialLock();
                 cbRet = gSaveErrorCallback != NULL ? gSaveErrorCallback(9) : 0; // ternary here, if (cb) in the next failure path: cross-jumping then merges only the call, as in the target
                 if (cbRet == 1) {
@@ -505,7 +505,7 @@ s32 writeSaveRecord(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size
         hdrDst = buf->header;
         memcpy(hdrDst, hdr, 0x10);
         buf->headerChecksum = adler32(adler32(0, NULL, 0), hdrDst, 0x10);
-        buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, D_main_bss_801126C8);
+        buf->bodyChecksum = adler32(adler32(0, NULL, 0), bodyDst, gGamesaveAssetSaveDataSize);
         result = 0;
         osEepromLongWrite(gSaveSiMesgQueue, ((u32)(rec * gSaveDataBodySize + 0x20) >> 3) & 0xFF,
                           gSaveDataBuffer, gSaveDataBodySize);
@@ -540,7 +540,7 @@ s32 readSaveRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size) {
             result = 4;
         } else {
             body = buf->body;
-            if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, D_main_bss_801126C8)) {
+            if (buf->bodyChecksum != adler32(adler32(0, NULL, 0), body, gGamesaveAssetSaveDataSize)) {
                 result = 4;
             } else {
                 memcpy(dest, body, size);

@@ -38,7 +38,7 @@ void playerT16Init(void *stateBuf, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
     f32 hp;
 
-    p->unk180.flags = flags;
+    p->stateFlags.flags = flags;
     state[0] = player;
     p->craftType = 7;
     initPlayerCraftMovementMode(p);
@@ -47,38 +47,38 @@ void playerT16Init(void *stateBuf, s32 player, s32 flags) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
-    p->unk0CC[7] = 3.0f;
+    p->flightParams[7] = 3.0f;
     p->maxHealth = hp;
-    p->unk0CC[8] = 3.0f;
+    p->flightParams[8] = 3.0f;
     ((f32 *)state)[1] = 1.0f;
-    p->unk0CC[9] = 0.2f;
-    p->unk0CC[10] = 0.1f;
-    p->unk0CC[11] = 1.8f;
-    p->unk0CC[12] = 2.0f;
-    p->unk0CC[14] = 15.0f;
-    p->unk0CC[15] = 10.0f;
-    p->unk0CC[28] = 0.0f;
-    p->unk0CC[32] = 0.0f;
-    p->unk0CC[17] = -30.0f;
-    p->unk0CC[18] = -35.0f;
-    p->unk0CC[19] = 30.0f;
-    p->unk0CC[21] = 60.0f;
-    p->unk0CC[22] = 180.0f;
-    p->unk0CC[25] = 0.75f;
-    p->unk0CC[26] = 2.0f;
-    p->unk0CC[27] = 20.0f;
-    p->unk0CC[29] = 10.0f;
-    p->unk0CC[30] = 60.0f;
-    p->unk0CC[31] = 10.0f;
-    p->unk0CC[33] = 5.0f;
-    p->unk0CC[20] = 0.0f;
-    p->unk0CC[23] = 0.1f;
-    p->unk0CC[24] = 0.1f;
-    p->unk0CC[3] = 0.0f;
-    p->unk0CC[4] = 0.0f;
-    p->unk0CC[5] = 0.0f;
+    p->flightParams[9] = 0.2f;
+    p->flightParams[10] = 0.1f;
+    p->flightParams[11] = 1.8f;
+    p->flightParams[12] = 2.0f;
+    p->flightParams[14] = 15.0f;
+    p->flightParams[15] = 10.0f;
+    p->flightParams[28] = 0.0f;
+    p->flightParams[32] = 0.0f;
+    p->flightParams[17] = -30.0f;
+    p->flightParams[18] = -35.0f;
+    p->flightParams[19] = 30.0f;
+    p->flightParams[21] = 60.0f;
+    p->flightParams[22] = 180.0f;
+    p->flightParams[25] = 0.75f;
+    p->flightParams[26] = 2.0f;
+    p->flightParams[27] = 20.0f;
+    p->flightParams[29] = 10.0f;
+    p->flightParams[30] = 60.0f;
+    p->flightParams[31] = 10.0f;
+    p->flightParams[33] = 5.0f;
+    p->flightParams[20] = 0.0f;
+    p->flightParams[23] = 0.1f;
+    p->flightParams[24] = 0.1f;
+    p->flightParams[3] = 0.0f;
+    p->flightParams[4] = 0.0f;
+    p->flightParams[5] = 0.0f;
     p->blaster_to_fire = 0;
-    p->unk0CC[34] = 40.0f;
+    p->flightParams[34] = 40.0f;
     p->blasterTimers[0] = 0.0f;
     p->blasterTimers[1] = 0.3f;
     p->unk170[0] = 0.0f;
@@ -105,8 +105,8 @@ void playerT16UpdateFlight(T16State *state, f32 dt) {
     f32 one;
 
     p = &gPlayers[state->player].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
-        speed = p->unk0CC[8];
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
+        speed = p->flightParams[8];
         k = 0.375f;
         if ((gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust)) {
             k = 0.0f;
@@ -132,7 +132,7 @@ void playerT16UpdateFlight(T16State *state, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        if (!(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) && p->flightParams[7] < 3.0f) {
             one = state->speedScale;
             tmp = one * 3.0f;
             speed += 0.3f;
@@ -148,22 +148,22 @@ void playerT16UpdateFlight(T16State *state, f32 dt) {
         if (tmp < speed) {
             speed = tmp;
         }
-        p->unk0CC[8] = speed;
-        if (p->unk0CC[9] < speed - p->unk0CC[7]) {
-            p->unk0CC[7] = p->unk0CC[7] + p->unk0CC[9];
+        p->flightParams[8] = speed;
+        if (p->flightParams[9] < speed - p->flightParams[7]) {
+            p->flightParams[7] = p->flightParams[7] + p->flightParams[9];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
-        if (speed - p->unk0CC[7] < -p->unk0CC[10]) {
-            p->unk0CC[7] = p->unk0CC[7] - p->unk0CC[10];
+        if (speed - p->flightParams[7] < -p->flightParams[10]) {
+            p->flightParams[7] = p->flightParams[7] - p->flightParams[10];
         } else {
-            p->unk0CC[7] = speed;
+            p->flightParams[7] = speed;
         }
         state->speedScale = 1.0f;
     }
     updatePlayerCraftPhysics(p, dt);
     k = 0.375f;
-    setCameraFollowDistances(state->player, k, k, &gPlayerCraftMatrices[state->player], (p->unk0CC[7] - state->speedScale * 1.875f) / (state->speedScale * 4.125f) + 1.0f, dt);
+    setCameraFollowDistances(state->player, k, k, &gPlayerCraftMatrices[state->player], (p->flightParams[7] - state->speedScale * 1.875f) / (state->speedScale * 4.125f) + 1.0f, dt);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_t16", strT16BlasterAttach);
@@ -187,7 +187,7 @@ void playerT16UpdateWeapons(s32 *state, f32 dt) {
     u16 cue;
 
     p = &gPlayers[*state].inner;
-    if (gPlayers[p->playerIndex].inner.unk180.flags & 1) {
+    if (gPlayers[p->playerIndex].inner.stateFlags.flags & 1) {
         if (0.0f < p->blasterTimers[0]) {
             p->blasterTimers[0] = p->blasterTimers[0] - dt;
         } else if (gPolledControllerPads[*state].button & gControllerBindings[*state].asStruct.fire_blasters) {
@@ -217,7 +217,7 @@ extern u8 gT16CraftAnimList[];
 
 void playerT16UpdateFlight(T16State *, f32);
 
-s32 playerT16Update(struct D_80130BB8_type *self, u16 msg, f32 *msgData) {
+s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
     s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
@@ -259,7 +259,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 msg, f32 *msgData) {
     case 12:
         p = &gPlayers[state[0]].inner;
         p->stateTimer = 2.0f;
-        p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
+        p->stateFlags.flags = (p->stateFlags.flags & 0xFFDF) | 0x40;
         loadPlayerStartPosition(p, p->frame.v.pos);
         playerT16Init(state, p->playerIndex, 0x40);
         resetTargetingHudStates();
@@ -287,10 +287,10 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 msg, f32 *msgData) {
     case 4:
         p = &gPlayers[state[0]].inner;
         releaseMeshInstanceId(p->object);
-        if (!(p->unk180.flags & 0x100)) {
+        if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, p->object, p->frame.v.pos, 1.0f);
-                if (!(p->unk180.flags & 0x80)) {
+                if (!(p->stateFlags.flags & 0x80)) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }

@@ -47,9 +47,9 @@ extern void setViModeType(void);
 extern s32 reinitMusyXSound(s32, u8, u8, u8, u16, s32);
 extern void quitMusyXAfterAudioTask(void);
 extern struct FramebufferPartition gRebuildHeapFixedRegion;
-extern OSMesgQueue D_main_8010D580;
+extern OSMesgQueue gVideoThreadMesgQueue;
 extern OSThread gPreNmiThread;
-extern OSMesg D_main_8010DFD0;
+extern OSMesg gVideoThreadMesg;
 void preNmiResetThread(void);
 
 
@@ -62,19 +62,19 @@ extern u8 gPreNmiPending;
 extern u8 gSoundInitialized; // set when sndInit succeeded at boot (the name is out of date: soundConfig is the MusyX setup)
 extern OSThread gIdleThread;
 extern OSThread gVideoThread;
-// D_main_8010D580, 0x18
+// gVideoThreadMesgQueue, 0x18
 extern OSMesg gPreNmiMesg;
 // gFieldScissorCmdCount, 0x804
 // gPreNmiThread, 0x1B0
 // gFieldScissorCmds, 0x80
-// D_main_8010DFD0, 0x4
+// gVideoThreadMesg, 0x4
 // gMeshCommitCount, 0x2
 // gColorImageCmdCount, 0x2
 extern OSMesgQueue gPreNmiMesgQueue;
 // gColorImageCmds, 0x80
 // gMeshCommitQueue, 0x818
 // gMaterialBuckets, 0x4
-// D_main_bss_8010E8AC, 0x4
+// gMaterialBucketsStamps, 0x4
 // gDepthBucketHeads, 0x1000
 // gDepthBucketStamps, 0x400
 // gIdleThreadStackTop, 0x08
@@ -254,7 +254,7 @@ void thread3_video_handle(void *unused) {
     u16 width, height, depth, viTop, viBottom;
     struct game_config *cfg;
 
-    osCreateMesgQueue(&D_main_8010D580, &D_main_8010DFD0, 1);
+    osCreateMesgQueue(&gVideoThreadMesgQueue, &gVideoThreadMesg, 1);
     osCreateThread(&gPreNmiThread, 0, (void (*)(void *))preNmiResetThread, NULL, PRE_NMI_STACK_TOP, 0x7F);
     osStartThread(&gPreNmiThread);
     cfg = getGameConfig(0);

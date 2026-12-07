@@ -133,7 +133,7 @@ void steerHomingCueToTarget(struct CueTracker *cue, f32 dt) {
     struct Vec3s d;
     f32 axis[3];
     f32 quat[4];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     u16 idx;
     f32 lim;
     f32 ang;
@@ -242,12 +242,12 @@ struct CueSetMsg {
 
 /* A 3D audio node (0x44 bytes) of the cue sound pool. */
 struct CueAudioNode {
-    struct factor5_list_node node; /* 0x00 */
+    struct SndEmitterNode node; /* 0x00 */
     u32 unk40;                     /* 0x40 */
 };
 
 
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern struct CueAudioNode gCueAudioNodes[];
@@ -293,7 +293,7 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *frame, f32 scale, u16 exclude
     return best;
 }
 
-s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) {
+s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
     struct PointLightSpawnMsg tmpl;
     struct SprayHitMsg hmsg;
     struct SprayHit hit;
@@ -451,7 +451,7 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
         if (phase == 0 && (self->flags & 0x600) == 0) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, D_main_bss_8013957C, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -465,7 +465,7 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
         } else if (phase == 1 && (self->flags & 0x600) == 0x200) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, D_main_bss_8013957C, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -479,7 +479,7 @@ s32 weaponCueNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) 
         } else if (phase == 2 && (self->flags & 0x600) == 0x400) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, D_main_bss_8013957C, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -678,7 +678,7 @@ void damageNpcsInRadius(struct EffectSource *src, u16 exclude) {
     msg.owner = 0xFFFF;
     msg.kind = 9;
     msg.hit = 0;
-    idx = findActiveNpcInSlotChain(D_main_bss_8013957C, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeadCollidables, &iter);
     while (idx != 0xFFFF) {
         if (idx != exclude) {
             obj = getNpcContextByIndex(idx)->mesh;
@@ -790,7 +790,7 @@ extern u8 gCinematicActive;
  * (`gNpcCategoryHeads[4]` gives the same code, only the relocation name differs); gTieBombSprite sits in
  * this file's cue state block at 0x80139730..0x80139743.
  */
-s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) {
+s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
     struct SprayHit hit;
     f32 v[3];
     struct SprayProbe probe;
@@ -883,7 +883,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         if (s->unkCC < 1.0f) {
             excl = s->owner;
         }
-        found = findNpcInScaledBoxRegionInl((f32 *)&probe, *(f32 *)msgData, excl, D_main_bss_8013957C, (f32 *)&hit);
+        found = findNpcInScaledBoxRegionInl((f32 *)&probe, *(f32 *)msgData, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
         if (found != 0xFFFF) {
             struct SprayHitMsg hmsg;
 
@@ -978,9 +978,9 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
 extern u8 gCinematicActive;
 extern s32 gMissionDifficulty;
 extern void *gWeaponInfo;
-s32 guidedEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
-s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *, u16, void *);
-s32 weaponCueNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 guidedEffectNpcHandler(struct NpcContext *, u16, void *);
+s32 sprayEffectEmitterNpcHandler(struct NpcContext *, u16, void *);
+s32 weaponCueNpcHandler(struct NpcContext *, u16, void *);
 
 #define CUE_TBL(n) (((u16 *)gWeaponInfo)[gMissionDifficulty + (n)])
 

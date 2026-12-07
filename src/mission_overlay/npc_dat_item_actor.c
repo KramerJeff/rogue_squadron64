@@ -61,7 +61,7 @@ typedef struct {
     s32 *spawned;
 } DatSpawnParams;
 
-s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
+s32 datItemActorNpcHandler(struct NpcContext *npc, u16 action, void *arg) {
     char buf[0x100];
     DatSpawnParams params;
     DatSpawnCtx *ctx;

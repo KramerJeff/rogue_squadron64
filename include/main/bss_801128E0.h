@@ -5,7 +5,7 @@
 #include "PR/mbi.h"
 #include "PR/sptask.h"
 #include "PR/ultratypes.h"
-#include "main/display_list_builder.h" /* struct D_main_bss_8011D498_type */
+#include "main/display_list_builder.h" /* struct RenderPassBuckets */
 
 // Commented out variables are fake
 
@@ -24,7 +24,7 @@ typedef struct {
     /* 0x1C */ s32 lastShownTime;  /* time the previous frame was on screen, -1 before the first one */
     /* 0x20 */ s32 lastDpTime;     /* its RDP time */
     /* 0x24 */ s32 lastFrameId;    /* its frame counter */
-    /* 0x28 */ u32 frameId[3];     /* D_main_bss_8011A890 when the slot was allocated */
+    /* 0x28 */ u32 frameId[3];     /* gFrameRenderStateFrameCounter when the slot was allocated */
     /* 0x34 */ u32 dpTime[3];      /* RDP time (gGfxTaskDpTime) of the frame drawn into the slot */
 } FbArbiter;
 
@@ -44,7 +44,7 @@ typedef struct {
    initRenderSubsystem stores dpDone with a direct `sb %lo(sym+1)`, which gcc 2.7.2 only emits for a
    volatile field at a nonzero offset (at offset 0 of a symbol it forces the address into a register). */
 typedef struct {
-    /* 0x0 */ u8 unk0;           /* set by waitForPrevFrameDone, cleared by bufferArbiterProducerScanWait */
+    /* 0x0 */ u8 frameInProgress; /* set by waitForPrevFrameDone, cleared by bufferArbiterProducerScanWait */
     /* 0x1 */ SpSchedFlags sched;
 } SpSchedState;
 
@@ -128,7 +128,7 @@ extern u32         gCpuFrameTime;
 extern u32         D_main_bss_8011A918;
 extern u32         gDpBufBusyTime;
 extern u32         gDpTmemBusyTime;
-extern Gfx        *D_main_bss_8011DC50;
+extern Gfx        *gFrameDLChunkLink;
 extern u32         gDpPipeBusyTime;
 extern Gfx        *gDisplayListHead;
 extern s32         gPendingViSetFlags;
@@ -149,6 +149,6 @@ extern OSTask gspTask; /* the graphics task handed to the scheduler */
 
 extern void *gMaterialNames;
 extern void *gMaterialParamsTable;
-extern struct D_main_bss_8011D498_type gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
+extern struct RenderPassBuckets gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
 
 #endif
