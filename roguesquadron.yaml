@@ -140,6 +140,8 @@ segments:
       - [0x29CE0, c,     "zlib/inftrees"]
       - [0x2A720, c,     "zlib/infutil"]
       - [0x2A8D0, c,     "zlib/zutil"]
+      # libultra 2.0I, libultra_rom, IDO 5.3 (settled 2026-12-07). The build compiles these files from ultralib/src
+      # (Makefile, provisional.ld); the asm splat writes for them is a reference only and is not assembled.
       # Based on some stuff in the Ai functions, we're on a libultra version < J
       - [0x2A920, asm,     "libultra/io/aisetfreq"]
       - [0x2AA80, asm,     "libultra/io/aisetnextbuf"]

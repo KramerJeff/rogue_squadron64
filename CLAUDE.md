@@ -54,7 +54,10 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
 ```
 
 - The ROM is `build/tyler.z64`; `build/tyler.elf.map` is its map. The first `make` downloads the compilers
-  (`tools/compilers/`) and `tools/wibo-x86_64` (it runs the Windows `cc1n64.exe`).
+  (`tools/compilers/`, including IDO 5.3 for libultra) and `tools/wibo-x86_64` (it runs the Windows `cc1n64.exe`).
+- **libultra is built from `ultralib/src`** (2.0I, `libultra_rom`, IDO 5.3) into `build/ultralib/`; the linker
+  script names those objects. splat still writes `asm/libultra` and `asm/data/libultra`, but the build does not
+  assemble them, so editing them changes nothing. A `clean` build must also delete `build/ultralib`.
 - The build links with **`provisional.ld`**, which is maintained by hand. `roguesquadron.ld` is splat's output and
   lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` overlay symbols.
 - Pipeline per C file: `mips-linux-gnu-cpp`, then SN `cc1n64` under wibo, then `tools/modern-asn64.py` (emulates

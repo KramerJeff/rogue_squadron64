@@ -60,8 +60,10 @@ been through a dedicated pass and the permuter:
 
 Not counted above, because they are not game C:
 
-- **libultra**: 115 files (about 55 KB) of Nintendo's SDK, assembled from splat's output and identified against
-  [ultralib](https://github.com/decompals/ultralib). The yaml notes the version is older than `J`.
+- **libultra**: Nintendo's SDK, version 2.0I, final-ROM build (`libultra_rom`), compiled with IDO 5.3 from the
+  [ultralib](https://github.com/decompals/ultralib) sources: 115 files of code plus six data-only files
+  (`kdebugserver`, `libm_vals`, `vitbl` and three `vimodes`), about 55 KB. It is built from source, not split
+  assembly (see "How the build works").
 - **Hand-written assembly** in `main`: matrix and vector math (`main/192E0`), a block with 64-bit `sd` instructions
   (`main/25480`), part of the MusyX audio engine (`main/8F970`, and its note-rate and volume/pan math in
   `main/94A80`), a block that uses branches to load the program counter (`main/9E3D0`), `__udivdi3` and `floatToInt`
@@ -127,7 +129,8 @@ python3 -m venv ~/venvs/rogue_squadron64
   yaml, because three overlays share one vram region.
 - `tools/m2c_func.py` runs m2c from `~/venvs/rogue_squadron64/bin/m2c`, so install it in that venv.
 - On WSL, create the venv in your Linux home directory. pip fails inside `/mnt/c`.
-- The first `make` downloads the two SN compilers into `tools/compilers/` and
+- The first `make` downloads the two SN compilers and IDO 5.3 (for libultra, from
+  [ido-static-recomp](https://github.com/decompals/ido-static-recomp)) into `tools/compilers/`, and
   [wibo](https://github.com/decompals/wibo), which runs the Windows `cc1n64.exe` on Linux.
 - Optional, for the permuter tools: clone [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) to
   `~/decomp-permuter`.
@@ -182,7 +185,8 @@ If the checkout lives on the Windows side and the tools run in WSL:
 
 ```
 src/<seg>/<file>.c ──mips-linux-gnu-cpp──▶ .i ──wibo cc1n64.exe (SN GCC)──▶ .s ──modern-asn64.py + mips-linux-gnu-as──▶ .o ┐
-asm/**/*.s (libultra, hand-written asm, data) ──mips-linux-gnu-as──▶ .o ──────────────────────────────────────────────────┤
+ultralib/src/**/*.{c,s} ──IDO 5.3 cc──▶ .o ──set_o32abi_bit.py, strip, objcopy──▶ build/ultralib/**/*.o ────────────────┤
+asm/**/*.s (hand-written asm, data) ──mips-linux-gnu-as──▶ .o ────────────────────────────────────────────────────────────┤
 assets/**/*.bin ──ld -r -b binary──▶ .o ──────────────────────────────────────────────────────────────────────────────────┤
                                                                                      provisional.ld ──ld──▶ build/tyler.elf ──objcopy──▶ build/tyler.z64
 ```
@@ -198,6 +202,14 @@ Every function in a file is built with the same compiler and flags. A function t
 changing its file's compiler.
 
 **Common flags**: `-G0 -mips3 -mhard-float`, with `-I include -I ultralib/include`.
+
+**libultra.** The SDK is libultra 2.0I's final-ROM build, compiled with IDO 5.3, as Nintendo shipped it. The
+`Makefile` compiles each file the linker script names (`build/ultralib/<dir>/<file>.o`) from `ultralib/src` with
+ultralib's flags for version I (`makefiles/ido.mk`: `-O1`, `-O3` for `libc` and `gu`, `-mips2`, `-mips3` for `ll`
+and `exceptasm`) and `-DBUILD_VERSION=VERSION_I -D_FINALROM -DF3DEX_GBI`, then applies ultralib's modern-linker
+fix-ups. The 2.0I sources match the ROM byte for byte apart from relocations. One difference is handled in
+`provisional.ld`: 96 zero bytes after `gu/mtxutil`. splat still writes `asm/libultra` and `asm/data/libultra` as a
+reference; the build does not assemble them.
 
 **The assembler shim.** SN's toolchain assembled the compiler output with `asn64`, which reorders instructions and
 expands macros differently from GNU `as`. [`tools/modern-asn64.py`](tools/modern-asn64.py) rewrites the compiler's
@@ -236,7 +248,7 @@ that the overlay loader needs.
 | `provisional.ld` | The hand-maintained linker script used by the build. |
 | `Makefile` | The build, including the per-file compiler pins. |
 | `tools/` | Build and matching tools (see [Matching a function](#matching-a-function)). |
-| `ultralib/` | Submodule: decompiled libultra, used for its headers. |
+| `ultralib/` | Submodule: decompiled libultra. The build compiles libultra from its sources, and the game code uses its headers. |
 | `docs/` | File-format and game-system notes, plus the matching-pass procedures. |
 | `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. |
 | `build/` | Build output. `build/ref/` holds the reference objects for `check_func.py`. |
@@ -505,8 +517,10 @@ Tools and resources this project depends on:
 - [**m2c**](https://github.com/matt-kempster/m2c): the MIPS-to-C decompiler that produces first drafts.
 - [**decomp-permuter**](https://github.com/simonlindholm/decomp-permuter): randomly rewrites near-miss C to find
   matching register allocation and scheduling.
-- [**ultralib**](https://github.com/decompals/ultralib): the decompiled libultra, used to identify the SDK code in
-  the ROM and for its headers.
+- [**ultralib**](https://github.com/decompals/ultralib): the decompiled libultra. The build compiles libultra from
+  its sources; it also provides the headers.
+- [**ido-static-recomp**](https://github.com/decompals/ido-static-recomp): IDO 5.3 for Linux, which compiles
+  libultra.
 - [**sn64**](https://github.com/marijnvdwerf/sn64) and [**decompme/compilers**](https://github.com/decompme/compilers):
   the SN GCC 2.8.1 and 2.7.2 compilers.
 - [**wibo**](https://github.com/decompals/wibo): runs the Windows-only compilers on Linux.
