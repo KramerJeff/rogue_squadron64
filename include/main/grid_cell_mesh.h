@@ -22,6 +22,6 @@ void buildGridCellMesh(struct GridCell *);
 
 struct D_80130BB8_type;
 struct DebrisMsg;
-s32  byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, struct DebrisMsg *);
+s32  byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *, u16, void *);
 
 #endif

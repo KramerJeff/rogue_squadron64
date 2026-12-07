@@ -7,7 +7,7 @@ struct inflate_codes_state;
 
 struct inflate_blocks_state;
 
-typedef u32 (*check_func)(u32 check, u8 *buf, u32 len);
+typedef u32 (*check_func)(u32 check, const u8 *buf, u32 len);
 
 typedef struct inflate_huft_s inflate_huft;
 /* Huffman code lookup table entry--this entry is four bytes for machines

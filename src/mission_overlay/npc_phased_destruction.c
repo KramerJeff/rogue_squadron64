@@ -146,7 +146,7 @@ struct UnkChildNpcOwner {
     struct UnkChildNpcCtx *unk4;
 };
 
-void initNpcHealthAndDetailFromChild(struct UnkChildNpcOwner *);
+void initNpcHealthAndDetailFromChild(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *);
 
 struct PhasedDatItem {
     u8 pad0[0x10];
@@ -472,7 +472,8 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
 }
 
 
-void initNpcHealthAndDetailFromChild(struct UnkChildNpcOwner *arg0) {
+void initNpcHealthAndDetailFromChild(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    struct UnkChildNpcOwner *arg0 = (struct UnkChildNpcOwner *)self;
     struct UnkChildNpcCtx *ctx = arg0->unk4;
 
     ctx->unk3E = 0;

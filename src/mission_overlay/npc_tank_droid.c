@@ -31,7 +31,8 @@ extern s32 D_main_bss_80137CE4;
 typedef struct { u8 pad0[0x30]; s32 f30; u8 *f34; s32 f38; u8 pad3C[0xB7]; u8 bF3; f32 fF4; f32 fF8; s32 fFC; } SmObj;
 typedef struct { u8 pad0[4]; SmObj *obj; } SmActor;
 
-void npcInitSimpleModel(void *arg0) {
+void npcInitSimpleModel(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     SmObj *o = ((SmActor *)arg0)->obj;
     u8 *p;
     u8 *t;

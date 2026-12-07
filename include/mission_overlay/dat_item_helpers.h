@@ -15,5 +15,6 @@ void playObjectiveVoiceLine2(u32, f32);
 void delegateToLevelStageTick(u8*, s32);
 void triggerNamedAssetCue(u8*, s32);
 void triggerSoundCueByType(s32);
+void dispatchHudEffectUpdate(void);
 
 #endif

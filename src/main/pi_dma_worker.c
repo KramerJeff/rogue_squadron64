@@ -28,7 +28,7 @@ extern s32 D_main_bss_801126B4;
 extern volatile s32 D_main_bss_801126B8;
 extern OSId D_main_bss_801126BC;
 
-void piDmaWorker(void *arg0) {
+void piDmaWorker(OSId *arg0) {
     struct PiDmaRingEntry *req;
 
     while (1) {

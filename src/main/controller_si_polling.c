@@ -211,7 +211,7 @@ void serviceRumblePakMotors(void) {
     osSendMesg(&D_main_bss_80110750, NULL, 0);
 }
 
-void siServiceThread(void) {
+void siServiceThread(void *arg) {
     osCreateMesgQueue(&gSIEventMesgQueue, &gSIEventMesgBuf, 1);
     osSetEventMesg(5U, &gSIEventMesgQueue, NULL);
     osContInit(&gSIEventMesgQueue, gControllerBits, gControllerStatuses);

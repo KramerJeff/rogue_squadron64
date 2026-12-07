@@ -75,7 +75,8 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 s32 spawnProbeDroidGroundImpactEffect(void *arg0);
 
-void initNpcActorVariant(void *arg0) {
+void initNpcActorVariant(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     Probe *probe = *(Probe **)((u8 *)arg0 + 4);
     u8 *rec;
 

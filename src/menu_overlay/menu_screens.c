@@ -31,6 +31,7 @@
 #include "main/speech_playback.h"
 #include "main/npc_spawn_groups.h"
 #include "main/animation_phase_pools.h"
+#include "main/matrix_frame_math.h"
 #include "main/model_projection_helpers.h"
 #include "main/resource_tracking.h"
 #include "main/snd_file_parsing.h"

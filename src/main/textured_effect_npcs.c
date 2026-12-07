@@ -2,6 +2,7 @@
 #include "common_types.h"
 
 #include "main/textured_effect_npcs.h"
+#include "main/main_heap.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
@@ -128,7 +129,8 @@ struct TexEffOwner_7CEA0 {
 extern s32 D_main_bss_80137CE4;
 struct UnkActorMotion;
 
-void initNpcTexturedEffectFromTemplate(struct TexEffOwner_7CEA0 *arg0) {
+void initNpcTexturedEffectFromTemplate(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    struct TexEffOwner_7CEA0 *arg0 = (struct TexEffOwner_7CEA0 *)self;
     struct TexEffCtx_7CEA0 *ctx = arg0->unk4;
     struct TexEffTmpl_7CEA0 *tmpl = ctx->unk34;
     f32 b;
@@ -522,6 +524,8 @@ struct NpcCtx19_7CEA0 {
     u8 unk19;
 };
 
+/* These two handlers take their own pointer types; given the npc_update form (as the other handlers are),
+   their register allocation changes, so they are cast where they are registered. */
 struct D_80130BB8_type;
 s32 attachedAudioVisualEmitterNpcHandler(u8 *, u16, u8 *);
 struct VortexSelf_7CEA0;
@@ -562,27 +566,27 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
         if (tag == 0x73707400) { // "spt"
             av.unk3A = 3;
             av.unk00 = items[4];
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
+            slot = spawnNpcOfType((npc_update)attachedAudioVisualEmitterNpcHandler, &av, 2,
                                   getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
         } else if (tag == 0x62746D00) { // "btm"
             av.unk3A = 4;
             av.unk00 = items[3];
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
+            slot = spawnNpcOfType((npc_update)attachedAudioVisualEmitterNpcHandler, &av, 2,
                                   getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
         } else if (tag == 0x73646800) { // "sdh"
             av.unk3A = 2;
             av.unk00 = items[1];
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
+            slot = spawnNpcOfType((npc_update)attachedAudioVisualEmitterNpcHandler, &av, 2,
                                   getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
         } else if (tag == 0x74707400) { // "tpt"
             av.unk3A = 0;
             av.unk00 = items[0];
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
+            slot = spawnNpcOfType((npc_update)attachedAudioVisualEmitterNpcHandler, &av, 2,
                                   getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
         } else if (tag == 0x62746700) { // "btg"
             av.unk3A = 1;
             av.unk00 = items[2];
-            slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2,
+            slot = spawnNpcOfType((npc_update)attachedAudioVisualEmitterNpcHandler, &av, 2,
                                   getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
         } else {
             continue;
@@ -596,7 +600,7 @@ void spawnDatDrivenAudioVisualEmitters(struct DatEmitterCtx_7CEA0 *arg0) {
     sh.unk30 = arg0->unk34->unk28;
     sh.unk44 = arg0->unk38->unk198;
     lookupHmtTextureByName(arg0->unk30, "shld", 0, sh.unk00, 0, 0);
-    arg0->unk1F6 = spawnNpcOfType(npcShieldGeneratorUpdate, &sh, 2, getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
+    arg0->unk1F6 = spawnNpcOfType((npc_update)npcShieldGeneratorUpdate, &sh, 2, getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
     slotDispatcherIter(arg0->unk1F6, 3, &rate);
 }
 
@@ -2373,7 +2377,6 @@ struct VortexFieldCtx_7CEA0 {
 };
 
 extern f32 D_main_bss_80130BA4;
-void *rs_malloc(u32, u16);
 
 struct ShieldState_7CEA0 {
     struct HmtTex_7CEA0 tex;
@@ -2804,7 +2807,9 @@ struct UnkSpawnNpcOwner {
 };
 
 
-void npcSpawnInitMarkActive(struct UnkSpawnNpcOwner *arg0, s32 arg1, u8 *arg2) {
+void npcSpawnInitMarkActive(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *spawn) {
+    struct UnkSpawnNpcOwner *arg0 = (struct UnkSpawnNpcOwner *)self;
+    u8 *arg2 = (u8 *)spawn;
     struct UnkSpawnNpcCtx *ctx = arg0->unk4;
 
     ctx->unk34->unk1A7 = 1;

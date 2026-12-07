@@ -14,6 +14,7 @@
 #include "main/192E0.h"
 #include "main/mesh_objects.h"
 #include "main/scene_slots.h"
+#include "main/string_utils.h"
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];

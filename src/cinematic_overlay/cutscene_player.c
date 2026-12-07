@@ -55,6 +55,11 @@ struct account_data;
 #include "main/model_animation.h"
 #include "main/boot_threads.h"
 #include "main/snd_file_parsing.h"
+#include "main/matrix_frame_math.h"
+#include "main/textured_effect_npcs.h"
+#include "main/texture_loader.h"
+#include "main/text_files.h"
+#include "main/asset_dma_manifest.h"
 
 struct cutsceneIdMapEntry {
     u16 unk0;

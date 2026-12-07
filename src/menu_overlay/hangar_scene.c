@@ -34,6 +34,8 @@
 #include "main/song_sequencer.h"
 #include "main/bss_80136FD0.h"
 #include "main/bss_80130B10.h"
+#include "main/dat_file_loading.h"
+#include "main/snd_file_parsing.h"
 
 // Interim Data externs
 extern u8 hangarActiveSecondaryWeaponString;

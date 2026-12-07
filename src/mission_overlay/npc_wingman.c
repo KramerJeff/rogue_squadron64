@@ -39,7 +39,8 @@ s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
 s32 npcWingmanStateNoop(void);
 
-void npcWingmanResetState(void *arg0) {
+void npcWingmanResetState(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+    void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);
 

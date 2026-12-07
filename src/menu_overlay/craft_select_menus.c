@@ -18,6 +18,12 @@
 #define findCharEntryAltValueByKey findCharEntryAltValueByKey_hdr
 #include "main/font_and_player_anim.h"
 #undef findCharEntryAltValueByKey
+/* AUDIT (C20): the header prototype (u16, u8) adds masking the original call does not have, so the calls
+   use this int form, which is what an unprototyped call passes. */
+s32 findCharEntryAltValueByKey(s32, s32);
+#include "main/controller_si_polling.h"
+#include "main/controller_input.h"
+#include "main/video_scheduler.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/model_projection_helpers.h"
 #include "main/speech_playback.h"

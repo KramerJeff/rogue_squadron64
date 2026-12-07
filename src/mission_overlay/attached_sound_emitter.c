@@ -47,7 +47,8 @@ extern s32 D_main_bss_80130B58[];
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, Emitter3DSpawn *spawn) {
+s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, void *spawnp) {
+    Emitter3DSpawn *spawn = spawnp;
     Emitter3DCtx *c;
     Emitter3DDesc *d;
     Emitter3DTarget *t;

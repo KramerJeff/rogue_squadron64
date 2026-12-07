@@ -1115,6 +1115,14 @@ that did not follow the reference (`D_main_bss_8010FCB0` had become `u8 *`, `801
 had forced odd code in a user), then fixed six files no worker owned. Low class 85 + 27 to 0. Details in ISSUES
 section 6.
 
+## Portability tranche 1 (2026-12-06)
+
+The start of ISSUES section 7, done by the orchestrator alone in 20 source files and 8 headers. Every call now has
+a declaration in scope (clang `-Wimplicit-function-declaration` 37 to 0), and every function-pointer type error is
+gone (21 to 0): callbacks take the signature of the pointer they are registered through. Two large NPC handlers
+changed register allocation that way and are cast at the registration instead. `-Wint-conversion` errors went from
+257 to 264, because the newly declared calls are now checked. Details and the method in ISSUES section 7.
+
 ## File renames (2026-12-06)
 
 Branch `claude/rename-source-files`, merged as PR #15. The C files that were named by ROM offset now have

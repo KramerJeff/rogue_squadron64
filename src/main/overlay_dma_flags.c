@@ -2,6 +2,7 @@
 
 #include "main/overlay_dma_flags.h"
 #include "main/asset_dma_manifest.h"
+#include "main/string_utils.h"
 
 u32 D_main_80037630 = 0;
 

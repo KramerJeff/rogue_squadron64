@@ -290,20 +290,37 @@ Suggested order:
 
 These do not affect the SN compiler that builds the ROM.
 
-- Phase 4 counts (`tools/audit/audit.py warnings`, after the fixes): 1,802 distinct clang diagnostics, of which about 280
-  are errors (`-Wint-conversion` and `-Wincompatible-function-pointer-types`); the patterns and their risk are in
-  [`phase4/triage.md`](phase4/triage.md#part-2-the-other-error-and-warning-classes-by-pattern) part 2. The biggest: a header saying `s32` for a pointer
-  parameter (83) and NPC objects held as `*(s32 *)(npc + 0x38)` (93). The analyzer stopped on
-  `asset_dma_manifest.c` (C19, fixed 2026-12-06) and `textured_effect_npcs.c` (local `rs_malloc` and `mat34CrossRowsAndCopyPosPtr`
-  prototypes: include `main_heap.h` and move the second prototype above its first use; verified to match).
+- **Counts** (`tools/audit/audit.py warnings`, clang 18). Phase 4: 1,802 distinct diagnostics. Start of the portability
+  work (2026-12-06): 1,976, with 257 `-Wint-conversion` errors, 21 `-Wincompatible-function-pointer-types` errors and
+  37 `-Wimplicit-function-declaration` warnings. After tranche 1 (below): 1,998, with **264 `-Wint-conversion` errors and
+  nothing else at error level**. The total rose because calls that were implicit are now checked against their
+  prototypes, which shows conversions the implicit `int` declaration hid. The patterns and their risk are in
+  [`phase4/triage.md`](phase4/triage.md#part-2-the-other-error-and-warning-classes-by-pattern) part 2. The biggest
+  remaining: a header saying `s32` for a pointer parameter (2a pattern A) and NPC objects held as
+  `*(s32 *)(npc + 0x38)` (pattern B).
+- **Tranche 1, done 2026-12-06** (branch `claude/portability`; ROM hash and `check_all.sh` unchanged):
+  - Every call now has a declaration in scope (was 37 sites). The owning header is included. New prototypes:
+    `loadEffectModelInstancePool` and `submitCameraTrackedObjectToRender` (`cinematic_camera.h`),
+    `dispatchHudEffectUpdate` (`dat_item_helpers.h`), and `fabsf` (`math_vec_trig.h`, the gcc builtin, as
+    `math_vec_trig.c` already declares `fabs`). `craft_select_menus.c` declares `s32 findCharEntryAltValueByKey(s32, s32)`
+    locally: the calls were implicit, and the header's `(u16, u8)` adds masking (C20).
+  - Every function-pointer error is gone (was 21). NPC update handlers and `createAndInitObject` init callbacks take
+    the callback's own signature and convert to their private type in a first local:
+    `byteAnimatedDebrisNpcHandler`, `cutsceneActorNpcHandler`, `attached3DSoundEmitterNpcHandler`,
+    `initNpcTexturedEffectFromTemplate`, `initNpcHealthAndDetailFromChild`, `initNpcActorVariant`,
+    `npcInitSimpleModel`, `npcWingmanResetState`, `npcSpawnInitMarkActive`. `siServiceThread` takes `void *`,
+    `piDmaWorker` `OSId *`, and zlib's `check_func` has the `const` of the real zlib.
+  - **Method note:** the first-local conversion changed register allocation in two large handlers
+    (`attachedAudioVisualEmitterNpcHandler` DIFF 3, `npcShieldGeneratorUpdate` DIFF 21), so those two keep their own
+    types and are cast to `npc_update` where `textured_effect_npcs.c` registers them. Try the signature first, then
+    fall back to the cast at the registration.
 - `measurePlayerSlotTextLayout` (`font_and_player_anim.c`) compared a `char` with `0xFF`, which only works where
   `char` is unsigned: **fixed** in phase 4 (`include/font.h` field is `u8 *`).
-- Clang 18 reports **errors** (mostly integer and pointer conversions without a cast) in 20 files. Most are in
-  `mesh_objects.c`, `display_list_builder.c` and `objective_tracking.c`; the rest are in `boot_threads`, `main_heap`, `controller_si_polling`, `asset_dma_manifest`, `pi_dma_worker`, `debug_text`, `npc_spawn_groups`,
-  `asset_subchunk_loading`, `text_files`, `lookup_tables_asset_load`, `game_settings_save`, `musyx_synth`, `dat_item_helpers`, `npc_actor_helpers`, `mission_flow`, `infblock` and `inflate`.
-- Many calls have **no declaration in scope** (`-Wimplicit-function-declaration`), among them the zlib internals,
-  most of the teardown calls in `mission_flow.c`, and `rs_strncmp`, `rs_strncpy`, `rs_memset` and `rand` in several files.
-  Add the owning header.
+- **Next: the `-Wint-conversion` errors** (264, in 46 files; most in `npc_turret`, `mesh_objects`, `npc_tank_droid`,
+  `explosion_effects`, `npc_wingman`, `npc_probe_droid`, `npc_phased_destruction` and `textured_effect_npcs`). Work
+  by triage pattern: C (an explicit integer cast passed to a pointer parameter, no codegen risk) and E (pointer
+  arithmetic through `u32` without the cast back) first, then A (retype the parameter in the header and the
+  definition), then B (give the NPC private structs real pointer fields).
 - Raw offset access through `u8 *` casts, type punning between struct views, and assumptions of 32-bit pointers and
   big-endian layout are used throughout. They were not audited and are outside this list.
 - `spawnOrientedEffectWithEasedSpin` (`src/menu_overlay/craft_select_menus.c`, was B4) keeps the address of `positions[-4]` as a `u32` so that no out-of-range pointer is formed; it assumes 32-bit pointers.

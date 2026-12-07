@@ -20,6 +20,7 @@
 #include "main/grid_cell_cache.h"
 #include "main/asset_dma_manifest.h"
 #include "main/sky_and_walker_effects.h"
+#include "main/string_utils.h"
 
 extern f32 D_main_bss_80130C50;
 extern f32 D_main_bss_80130C54;
@@ -1054,7 +1055,8 @@ extern f32 D_main_bss_80136FBC;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
 
-s32 cutsceneActorNpcHandler(void **arg0, u16 arg1, void *argp) {
+s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) {
+    void **arg0 = (void **)self;
     struct CutsceneActorArg *arg2;
     void *cell;
     Vec3f pos;

@@ -12,6 +12,7 @@
 #include "main/math_vec_trig.h"
 #include "main/192E0.h"
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 
 extern u32 D_main_bss_8011A8BC; // buckets cleared per frame
 
