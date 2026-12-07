@@ -191,6 +191,41 @@ global types against the table's "Reference" column before phase B ends: a worke
 for a struct pointer, `u8[]` for a 2-D array) makes every user cast. After the gate, regenerate the list: files no
 worker owned (users the old list did not name) show up there.
 
+## A naming wave
+
+How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); the worker side is
+[`NAMING_BRIEF.md`](NAMING_BRIEF.md).
+
+1. **Phase 1, read-only, five to ten workers.** One subsystem's files each; each writes an `old = new | evidence`
+   table to the scratchpad. The next wave's phase 1 can run while the current wave is in phase 2, since it edits
+   nothing; only applies and gates need a quiet tree.
+2. **Review.** Merge the tables, flag duplicate old or new names, then harmonize. Parallel workers on similar files
+   invent parallel schemes (three per-craft schemes in wave 4, three per-level schemes in wave 7); pick one and
+   rewrite the others' lines before applying. Symbols that alias a field of a named struct get `g<Struct><Field>`
+   (`gGameSettingsMusicVolume`, `gMissionStateResult`); element aliases of a table follow its existing precedent
+   (`gNpcCategoryHead<Name>`). Drop names whose only evidence is a caller of an empty function.
+3. **Apply** with `tools/rename_symbols.py --file` (dry-run first; `--allow-used` for names that only appear in
+   comments), re-split, restore `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, `--snapshot`,
+   `check_all.sh`. What the tool refuses is renamed by hand: names not in the linker map (C statics, C-defined padding,
+   bytes inside a sized data symbol that `undefined_syms_auto.txt` defines). **Stage `undefined_syms_auto.txt` with
+   `git add` before the post-split `git checkout --`**, or the restore throws the hand edit away.
+4. **Phase 2**: resume each worker (SendMessage keeps its context) with what changed from its table. Workers rename
+   statics, file-local fields, parameters and locals, add top comments and fix docs, and hand back wrong function
+   names (`## Functions`) and shared-header fields (`## Fields`). Apply the functions in one more batch and gate.
+5. **Shared-header fields** go to one agent per disjoint set of headers, run one at a time (the `.c` files overlap).
+   It renames the header line, then compiles each user with `check_func.py` and renames only on the lines where the
+   compiler says "has no member named": the same `unkXX` belongs to many structs, so a text replace is wrong. One
+   struct per pass; lines that use two structs' same old name and macro bodies are fixed by hand.
+6. **Gate** (build, hash, `check_all.sh`, `audit.py decls --touching <changed src>`; findings on unchanged lines are
+   old), `naming_progress.py` counts into the roadmap, a `HISTORY.md` bullet, one commit per wave with every rename
+   listed in the message. Check `git status` for files the gate rewrote (`reloc_addrs.txt`, `provisional.ld`) before
+   committing.
+
+Things that broke the link: an overlay symbol-file entry without `segment:<overlay>` (splat ignores it in the shared
+overlay vram and keeps the auto name; `rename_symbols.py` now adds the attribute), and names in the hand-written
+`entry` segment (splat never applies them, so `func_entry_80000400`/`8000040C` stay). A worker typing doc text with
+backticks inside `bash -c "..."` runs those words as commands; tell workers to write text with the file tools.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
@@ -349,3 +384,6 @@ The worker-side list is in the brief ("Known dead ends"). For the orchestrator:
   on its file before assuming anything. To resume one, send it a message (do not start a new agent on the same file)
   and tell it explicitly that it has a full budget: two resumed workers assumed they were out of time and stopped
   early.
+- Naming waves: a phase 1 naming worker took 3 to 6 minutes and 120k to 270k tokens; phase 2 about the same. Five to
+  ten per wave stayed under the limit except once (wave 4/6 overlapping); the six caught were resumed with a message
+  and finished.

@@ -73,3 +73,16 @@ Rules for phase 2:
 
 Hand back: per file, `OBJECT MATCH` as printed, how many names you changed, and the `## Fields` list of shared
 header field names you propose (`StructTag.unkXX = newName | evidence`, with the header path).
+
+## Lessons from waves 1-8
+
+- **Evidence that worked.** Who writes and who reads; the SDK layout when the code is MusyX, zlib, IJG or libultra
+  (match the struct field for field); a neighbouring struct with the same layout (`CameraSetup`, `SceneLight`);
+  for level scripts, the subtitle of each voice id (`voiceIdtoTextIdMap` in `speech_playback.c`, then
+  `docs/text_files/unmasked_text.txt`). Name a file's top comment for what the code does even when the file name says
+  otherwise (`cinematic_camera.c` is the tow cable); never rename the file.
+- **Fields in a shared header.** Many structs reuse the same `unkXX`; confirm the variable's type before calling a use
+  a use of your field. A field read at an offset other than its comment's is worth a note, not a silent rename.
+- **What to leave.** Rodata constants of functions still in assembly (they disappear when the function matches),
+  padding words, globals that are only ever written, and fields whose real fix is a type change (list those).
+- **Shell.** Write doc text with the file tools: backticks inside `bash -c "..."` run as commands.
