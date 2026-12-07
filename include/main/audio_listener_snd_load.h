@@ -14,7 +14,8 @@ void freeAudioCacheEntry(s32);
 
 /* Definitions in main/audio_listener_snd_load.c. */
 void updateAudioListenerVelocity(f32 arg0);
-s32 findAudioChannelById(s32 arg0);
+struct SNG_file_header;
+struct SNG_file_header *findAudioChannelById(s32 arg0);
 void updateAudioListenerPosFromPlayer(void);
 
 #endif

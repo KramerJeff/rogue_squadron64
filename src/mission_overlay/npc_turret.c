@@ -16,11 +16,13 @@
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "levels.h"
+#include "main/dat_file_loading.h"
+#include "main/dat_npc_setup.h"
 
 struct NiObj {
     u8 pad0[0x34];
     u8 *f34;
-    s32 f38;
+    void *f38;
     u8 pad3C[0x34];
     s16 f70;
     s16 f72;
@@ -185,16 +187,16 @@ s32 playNpcStateChangeEffect(u8 *arg0) {
     u8 *npc;
 
     npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-    lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-    generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitA, 0);
-    generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitB, 1);
-    stateA = tickProgressChannel(*(s32 *)(npc + 0x38), emitA, 0, &progressA);
+    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
+    stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA);
     if (stateA == 1) {
-        stateB = tickProgressChannel(*(s32 *)(npc + 0x38), emitB, 0, &progressB);
+        stateB = tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB);
         if (stateB == stateA) {
-            triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
-            triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
             *(s32 *)(npc + 0x7C) = 0;
             play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         }
@@ -311,24 +313,24 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
     npc = *(u8 **)(arg0 + 4);
     tmpl = *(u8 **)(npc + 0x34);
     if (*(s32 *)(tmpl + 0xC0) == 0) {
-        lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-        generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitA, 0);
-        generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitB, 1);
-        stateA = tickProgressChannel(*(s32 *)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
+        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
+        stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
         if (stateA != 1) {
             return 0;
         }
-        stateB = tickProgressChannel(*(s32 *)(npc + 0x38), emitB, 0, &progressB) & 0xFF;
+        stateB = tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB) & 0xFF;
         if (stateB != stateA) {
             return 0;
         }
-        triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
-        triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
         play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
-        if (*(f32 *)(getObjectMeshTransformOrLocal(*(s32 *)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
+        if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
             return 0;
         }
         cnt = (s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xC4];
@@ -349,26 +351,26 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         args.e = 0;
         args.f = -1.0f;
         args.g = 2;
-        lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(s32 *)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-        generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitA, 0);
-        generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emitB, 1);
+        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
         idA = idB;
         if (*(s32 *)(tmpl + 0xC8) == 0) {
-            if ((tickProgressChannel(*(s32 *)(npc + 0x38), emitA, 0, &progressA)) == 1) {
-                idA = triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
+            if ((tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
+                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
             }
-            if ((tickProgressChannel(*(s32 *)(npc + 0x38), emitB, 0, &progressB)) == 1) {
-                idB = triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
+            if ((tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
+                idB = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
             }
         } else {
             *(u16 *)(npc + 0x74) ^= 1;
             if (*(u16 *)(npc + 0x74) != 0) {
-                if ((tickProgressChannel(*(s32 *)(npc + 0x38), emitA, 0, &progressA)) == 1) {
-                    idA = triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
+                if ((tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
+                    idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
                 }
-            } else if ((tickProgressChannel(*(s32 *)(npc + 0x38), emitB, 0, &progressB)) == 1) {
-                idA = triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
+            } else if ((tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
+                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
             }
         }
         if (*(s32 *)(tmpl + 0xCC) != 0) {
@@ -802,14 +804,14 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos.v[0] = ctx->frame.m[0][0] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
                 pos.v[1] = ctx->frame.m[0][1] - fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f * 4.0f);
                 pos.v[2] = ctx->frame.m[0][2] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
-                spawnRandomScaleEffectDefault((s32)&pos);
+                spawnRandomScaleEffectDefault(&pos);
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (--ctx->bursts <= 0) {
                     TurretVec3 at;
                     TurretVec3 vel;
 
-                    spawnNpcType0xAFromTemplate((s32)ctx, ctx->radius * 3.0f);
+                    spawnNpcType0xAFromTemplate(ctx, ctx->radius * 3.0f);
                     spawnByteAnimDebrisDefault(ctx->frame.m[0]);
                     play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 25.0f, 0.8f,
                                      0, 0x26, 0x7F, 0x5A);
@@ -837,7 +839,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             a += 12.0f;
                             b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 42.666668f);
                             b += 2.0f;
-                            spawnDebris1Npc((s32)&at, (s32)&vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                            spawnDebris1Npc(&at, &vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                         } else {
                             a = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.125f);
                             a += 18.0f;
@@ -847,7 +849,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 25.6f);
                                 b += 3.0f;
                             } while (0);
-                            spawnDebris1Npc((s32)&at, (s32)&vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f);
+                            spawnDebris1Npc(&at, &vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f);
                         }
                     }
                 }
@@ -970,7 +972,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         // dispatchSlotAction5IfActive, which reads it as a 12-byte hit message (+4, +8..11 are not set by any
         // message 9 sender). No current sender delivers message 9 to a turret (audit P8-D2-1).
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         return 1;
     case 11:
         ((struct TurretTypeMsg *)arg2)->type = ctx->tmpl->type;
@@ -986,11 +988,11 @@ s32 playNpcAmbientEffect(u8 *arg0) {
     u8 state;
 
     npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(s32 *)(npc + 0x30), D_mission_overlay_800A69A0, 0, emit, 0, 0);
-    generatePerpEmitDirectionWithJitter(*(s32 *)(npc + 0x38), emit, 0);
-    state = tickProgressChannel(*(s32 *)(npc + 0x38), emit, 0, &progress);
+    lookupHmtTextureByName(*(void **)(npc + 0x30), D_mission_overlay_800A69A0, 0, emit, 0, 0);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emit, 0);
+    state = tickProgressChannel(*(void **)(npc + 0x38), emit, 0, &progress);
     if (state == 1) {
-        triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 0, emit, D_mission_overlay_8010A5AC, state, 10.0f, progress);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit, D_mission_overlay_8010A5AC, state, 10.0f, progress);
         play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
     }
     return 0;

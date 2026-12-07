@@ -544,7 +544,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         case 2:
-            spawnNpcType0xAFromTemplate((s32)ctx, ctx->radius * 3.0f);
+            spawnNpcType0xAFromTemplate(ctx, ctx->radius * 3.0f);
             play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x4E, 0x78, 0x3C);
             destroyNpcSlotByIndex(self->unk16);
             return 1;
@@ -638,7 +638,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;
@@ -652,10 +652,10 @@ s32 playAttachmentCueNoTexture(void *arg0) {
 
     mtx = *(AttachMtx *)npc;
     mtx.m[1] -= *(f32 *)(npc + 0x44) * 2.4f;
-    resolveNpcAttachmentPos(*(s32 *)(npc + 0x38), &mtx, 10.0f, 45.0f);
-    r = tickProgressChannel(*(s32 *)(npc + 0x38), &mtx, 0, &progress);
+    resolveNpcAttachmentPos(*(void **)(npc + 0x38), &mtx, 10.0f, 45.0f);
+    r = tickProgressChannel(*(void **)(npc + 0x38), &mtx, 0, &progress);
     if (r == 1) {
-        triggerCueWithSlotEffect(*(s32 *)(npc + 0x38), 6, &mtx, D_mission_overlay_8010B0BC, r, 10.0f, progress);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 6, &mtx, D_mission_overlay_8010B0BC, r, 10.0f, progress);
         play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
@@ -667,11 +667,11 @@ void applyCraftAnimDetailParamsB(void *arg0) {
     *(s16 *)(npc + 0x64) = 0;
     *(f32 *)(npc + 0x58) = *(f32 *)(*(u8 **)(npc + 0x34) + 0x90);
     *(f32 *)(npc + 0x5C) = 10.0f;
-    setNpcHealth(*(s32 *)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
-    setObjectDetailLevel(*(s32 *)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xA0));
+    setNpcHealth(*(void **)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
+    setObjectDetailLevel(*(void **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xA0));
     if (*(s16 *)(npc + 0x60) == 0) {
-        initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[D_main_bss_80137CE4]);
-        initObjectAnimSubstruct((u8 *)*(s32 *)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, playAttachmentCueNoTexture, 0, 10.0f, 15.0f, 0.0f);
+        initActorMotionParams((struct UnkActorMotion *)*(void **)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[D_main_bss_80137CE4]);
+        initObjectAnimSubstruct((u8 *)*(void **)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, playAttachmentCueNoTexture, 0, 10.0f, 15.0f, 0.0f);
     }
 }
 

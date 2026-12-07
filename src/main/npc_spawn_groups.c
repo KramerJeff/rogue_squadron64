@@ -337,7 +337,7 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *ar
             sp50[2] = 0;
             sp50[3] = 0;
             *(u16 *)(s + 0x24) = spawnNpcOfType(*(npc_update *)(d + 0x60), sp50, (*(u16 *)(d + 0x7C) & 0x80) ? 2 : 1, 0xF);
-            *(u16 *)(s + 0x26) = findFreeNpcSlotByKey((struct D_80130BB8_type *)0xFFFF, *(u16 *)(s + 0x24));
+            *(u16 *)(s + 0x26) = findFreeNpcSlotByKey(0xFFFF, *(u16 *)(s + 0x24));
         } else {
             *(u16 *)(s + 0x44) = 0;
             if (*(u16 *)(d + 0x7C) & 8) {

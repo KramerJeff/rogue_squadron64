@@ -59,7 +59,7 @@ struct UnkBurstVariantTemplate {
     f32 unk5C;
     s32 unk60;
     void *unk64;
-    s32 unk68;
+    u8 *unk68;
     u8 unk6C;
     u8 unk6D;
     s16 unk6E;
@@ -157,7 +157,7 @@ struct DebrisGroundInfo {
 };
 
 struct DebrisVisArg {
-    s32 unk00;
+    struct UnkRenderCtx *unk00;
 };
 
 extern u8 D_main_bss_80138058[];
@@ -331,7 +331,7 @@ struct UnkOrientedNpcState {
 };
 
 struct UnkVisBucketArg {
-    s32 unk00;
+    struct UnkRenderCtx *unk00;
 };
 
 extern char *D_main_800A0A90[];
@@ -1299,8 +1299,8 @@ void scaleVec3ByRandomRange(Vec3f arg0, f32 arg1, f32 arg2) {
 }
 
 struct UnkDebris1Template {
-    s32 unk00;
-    s32 unk04;
+    void *unk00; /* position */
+    void *unk04; /* direction */
     f32 unk08;
     f32 unk0C;
     f32 unk10;
@@ -1309,7 +1309,7 @@ struct UnkDebris1Template {
 
 u32 findLargestFreeHeapChunk(void);
 
-void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
+void spawnDebris1Npc(void *arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
 
     if (gGameSettings.unk23 != 0 || findLargestFreeHeapChunk() >= 15000) {
@@ -1323,8 +1323,8 @@ void spawnDebris1Npc(s32 arg0, s32 arg1, f32 arg2, f32 arg3, f32 arg4) {
 }
 
 struct UnkOrientedNpcTemplate {
-    s32 unk00;
-    s32 unk04;
+    void *unk00; /* frame */
+    void *unk04; /* colour */
     s32 unk08;
     f32 unk0C;
     f32 unk10;
@@ -1343,7 +1343,7 @@ struct UnkOrientFrame {
 };
 
 
-void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4) {
+void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void *arg2, f32 arg3, f32 arg4) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1367,7 +1367,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = k;
-        tmpl.unk00 = (s32)fp;
+        tmpl.unk00 = fp;
         tmpl.unk04 = arg2;
         tmpl.unk08 = 0;
         tmpl.unk10 = arg3;
@@ -1376,7 +1376,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     }
 }
 
-void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, void *arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1399,7 +1399,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
-        tmpl.unk00 = (s32)fp;
+        tmpl.unk00 = fp;
         tmpl.unk04 = arg2;
         tmpl.unk08 = 0;
         tmpl.unk0C = arg3;
@@ -1408,7 +1408,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     }
 }
 
-void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg3, f32 arg4, f32 arg5, f32 arg6, f32 arg7) {
+void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *arg3, f32 arg4, f32 arg5, f32 arg6, f32 arg7) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1432,7 +1432,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = arg4;
         tmpl.unk10 = arg5;
-        tmpl.unk00 = (s32)fp;
+        tmpl.unk00 = fp;
         tmpl.unk04 = arg3;
         tmpl.unk08 = arg0;
         tmpl.unk14 = arg7;
@@ -1440,7 +1440,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     }
 }
 
-void gameStateByteGatedNpcHelper(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+void gameStateByteGatedNpcHelper(s32 arg0, void *arg1, void *arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientedNpcTemplate tmpl;
 
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
@@ -1539,7 +1539,7 @@ void walkDatTreeAndCollectSubtypes(struct DatNode *node, void *arg1) {
     }
 }
 
-void walkDatTreeAndScaleLeafByFloat(struct DatNode *node, s32 arg1, f32 arg2) {
+void walkDatTreeAndScaleLeafByFloat(struct DatNode *node, void *arg1, f32 arg2) {
     s32 i;
 
     if (node->unk00 & 0x80) {

@@ -100,7 +100,7 @@ void clearObjectFlagBit4(struct UnkObjectFlags14 *);
 void setObjectSubstructF10IfReady(u8 *, f32, s32);
 void setAnimSubstructValueIfActive(struct UnkAnimSubstruct *, f32);
 void generatePerpEmitDirectionWithJitter(struct UnkEmitter *, f32 *, u8);
-u8   stepAndTickProgressChannel(void *, u8 *, f32, s32, s32);
+u8   stepAndTickProgressChannel(void *, u8 *, f32, s32, f32 *);
 void tallyMidDetailObject(struct D_80130BB8_type *);
 
 #endif

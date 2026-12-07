@@ -39,7 +39,7 @@ CPP = ["mips-linux-gnu-cpp", "-I", "./include/", "-I", "./ultralib/include/",
        "-DINCLUDE_ASM_USE_MACRO_INC", "-D_LANGUAGE_C", "-E", "-lang-c"]
 CLANG = ["clang", "--target=mips-linux-gnu", "-x", "cpp-output", "-std=gnu89", "-fno-color-diagnostics"]
 WARN_FLAGS = ["-fsyntax-only", "-Wall", "-Wextra", "-Wconditional-uninitialized",
-              "-Warray-bounds-pointer-arithmetic"]
+              "-Warray-bounds-pointer-arithmetic", "-ferror-limit=0"]
 # The int-conversion and function-pointer errors stop the analyzer on a file; turn them into nothing so that every
 # file is analysed (the warnings pass still reports them).
 ANALYZE_FLAGS = ["--analyze", "-Xclang", "-analyzer-checker=core,unix,alpha.core.CastSize,alpha.security.ArrayBoundV2",

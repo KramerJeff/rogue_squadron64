@@ -204,8 +204,8 @@ s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0) {
     f32 progress1;
     f32 weight;
 
-    lookupHmtTextureByName(actor->unk30, "b_c", 0, buf0, (s32)extra, 0);
-    lookupHmtTextureByName(actor->unk30, "b_c", 1, buf1, (s32)extra, 1);
+    lookupHmtTextureByName(actor->unk30, "b_c", 0, buf0, extra, 0);
+    lookupHmtTextureByName(actor->unk30, "b_c", 1, buf1, extra, 1);
     weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
@@ -977,7 +977,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         destroyObjectOwnedNpcSlot(ctx->unk38);
         if (ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->unk30, *(f32 *)arg2);
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->unk30, *(f32 *)arg2);
         }
         return 1;
     case 4:
@@ -1073,7 +1073,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

@@ -43,7 +43,7 @@ extern struct DisplayListBuffer **D_main_bss_8011A4B8;
 extern struct DisplayListBuffer **D_main_bss_8011A4BC;
 extern struct DisplayListBuffer **D_main_bss_8011A4C4;
 extern struct DisplayListBuffer **D_main_bss_8011A7DC;
-extern u32 **D_main_bss_8011D090;
+extern u32 *D_main_bss_8011D090; /* a block of words: segment offset | tag << 24 */
 extern u8 D_main_bss_8011D094[]; // I really do not like this being an array, but code usage and BSS variable suggest that that is the case
 extern s32 D_main_bss_80128C6C;
 
@@ -312,7 +312,7 @@ s32 enqueueMeshForDeferredRelease(struct meshdef1 *arg0) {
 void recordDeferredDrawRefVariant(Gfx *arg0, s32 arg1, u32 arg2) {
     if (arg1 & 0x40000000) {
         if (D_main_bss_8011D094[0] >= 0x40) {
-            D_main_bss_8011D090 = allocDLBlockToListD();
+            D_main_bss_8011D090 = (u32 *)allocDLBlockToListD();
             D_main_bss_8011D094[0] = 0;
         }
         D_main_bss_8011D090[D_main_bss_8011D094[0]++] = SEGMENT_OFFSET(arg0) | (arg2 << 0x18);
@@ -3993,7 +3993,7 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     setU8S(&D_main_bss_8011A870.overlayOn, 0);
     setS32S(&D_main_bss_8011A85C, 0);
     gspTask.t.output_buff = (void *)outBuf;
-    gspTask.t.output_buff_size = outBuf + (outSize - 0x10);
+    gspTask.t.output_buff_size = (u64 *)(outBuf + (outSize - 0x10));
     setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
     D_main_bss_8011A870.sched.sched.rspBusy = D_main_bss_8011A870.sched.sched.gfxSent;
     D_main_bss_8011A870.sched.sched.yieldState = 0;
@@ -4104,7 +4104,8 @@ u8 advanceVideoFrame(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 arg6,
     initVideoSubsystem(arg0, arg1, arg2, arg3, arg4, (arg14 >> 2) & 1, (arg14 >> 3) & 1, (arg14 >> 4) & 1,
                        (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, (u32 *)arg5,
                        arg15, 1);
-    if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
+    if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, (struct DisplayListBuffer *)arg7, arg8,
+                                        (Gfx **)arg9, (u8 *)arg10, arg11,
                                         arg12, arg13, arg14, arg15, arg16, arg17)) {
         if (buildMaterialFreeList()) {
             loadDebugAssets(D_main_bss_8010E008);
@@ -4129,7 +4130,8 @@ s32 initVideoBootWrapper(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 a
     initVideoSubsystem(arg0, arg1, arg2, arg3, arg4, (arg14 >> 2) & 1, (arg14 >> 3) & 1, (arg14 >> 4) & 1,
                        (arg14 >> 5) & 1, (arg14 >> 6) & 1, (arg14 >> 7) & 1, (arg14 >> 8) & 1, arg4 >= 0x18, (u32 *)arg5,
                        arg15, 0);
-    if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
+    if (buildAndRegisterDefaultMaterial(arg0, arg1, arg2, arg3, arg4, arg5, arg6, (struct DisplayListBuffer *)arg7, arg8,
+                                        (Gfx **)arg9, (u8 *)arg10, arg11,
                                          arg12, arg13, arg14, arg15, arg16, arg17)) {
         createMaterialPool();
         gspTask.t.yield_data_ptr = rs_malloc(0x1000, 0x80);

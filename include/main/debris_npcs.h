@@ -22,14 +22,14 @@ void walkDatTreeAndVisitChildren(struct DatNode *, struct UnkDatAttachOwner *, s
 void loadSfxAsset(void);
 void composeRandomRotationMatrix(Vec3f, Vec3f, f32, s32, s32, s32);
 void composeRandomRotationMatrixVariant(Vec3f, Vec3f, f32, s32, s32, s32, s32);
-void spawnDebris1Npc(s32, s32, f32, f32, f32);
-void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *, struct UnkVec3 *, s32, f32, f32);
-void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *, struct UnkVec3 *, s32, f32, f32, f32);
-void spawnOrientedNpc(s32, struct UnkVec3 *, struct UnkVec3 *, s32, f32, f32, f32, f32);
-void gameStateByteGatedNpcHelper(s32, s32, s32, f32, f32, f32);
+void spawnDebris1Npc(void *pos, void *dir, f32, f32, f32);
+void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *, struct UnkVec3 *, void *color, f32, f32);
+void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *, struct UnkVec3 *, void *color, f32, f32, f32);
+void spawnOrientedNpc(s32, struct UnkVec3 *, struct UnkVec3 *, void *color, f32, f32, f32, f32);
+void gameStateByteGatedNpcHelper(s32, void *frame, void *color, f32, f32, f32);
 u16  spawnMultiEventNpcWrapper(u16, f32, s32, s32, s32, u8, u8);
 u16  spawnNpcChildForActivePlayerCell(u16, f32, s32, s32, u8, s32, u8);
 void walkDatTreeAndCollectSubtypes(struct DatNode *, void *); /* the second argument is unused */
-void walkDatTreeAndScaleLeafByFloat(struct DatNode *, s32, f32);
+void walkDatTreeAndScaleLeafByFloat(struct DatNode *, void *mesh, f32);
 
 #endif

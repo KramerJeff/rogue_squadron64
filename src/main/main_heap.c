@@ -21,7 +21,7 @@ struct heapBlockHeader *D_main_bss_8010FF18;
 
 s32 queueDeferredClearRequest(struct heapBlockHeader *arg0, s32 arg1) {
     if ((arg0 != 0) & (arg1 != 0)) {
-        buildHeapFreeList(&D_main_bss_8010FF00, 0, NULL, arg0, (u32)arg0 + arg1, 1);
+        buildHeapFreeList(&D_main_bss_8010FF00, 0, NULL, arg0, (struct heapBlockHeader *)((u32)arg0 + arg1), 1);
     } else {
         D_main_bss_8010FF00 = NULL;
     }
@@ -133,14 +133,14 @@ void *rs_malloc(u32 size, u16 flags) {
             while(!(var_a0->unk00 & 8)) {
                 // I hate this, but I can't get it to match any other way...
                 if ((var_a0->unk00 & 1) && (var_a0->size >= blockSize) && (var_a1 = var_a0, ((flags & 0x88) != 8))) break;
-                var_a0 = (u32)var_a0 + var_a0->size + sizeof(struct heapBlockHeader);
+                var_a0 = (struct heapBlockHeader *)((u32)var_a0 + var_a0->size + sizeof(struct heapBlockHeader));
             }
             if (var_a1 == NULL) continue;
             var_s2 = var_a1 + 1;
             var_a1->unk00 = 2;
             var_a1->flags = flags;
             if (blockSize != var_a1->size) {
-                temp_a0 = (u32)var_s2 + blockSize;
+                temp_a0 = (struct heapBlockHeader *)((u32)var_s2 + blockSize);
                 if ((u32) (var_a1->size - blockSize) >= 0x20U) {
                     temp_a0->unk00 = 1;
                     temp_a0->size = (s32) ((var_a1->size - blockSize) - 0x10);

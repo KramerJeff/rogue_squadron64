@@ -42,7 +42,7 @@ s32 loadTxtFile(u8 *arg0, u8 arg1) {
     s32 key;
     s32 c;
 
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 1);
+    handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 1);
     setupAssetDma(D_main_bss_80138920, NULL, handle, 0, sizeof(struct text_header), &txtFileHeader);
     languageStringcount = txtFileHeader.string_count;
     if (gGameSettings.languageSelect >= txtFileHeader.language_count) {

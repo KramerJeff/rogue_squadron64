@@ -393,7 +393,7 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/menu_screens", strMenuSnowspeeder)
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/menu_screens", strMenuPlCraftsSnowspeeder);
 
 struct UnkMaterialTextureEffectSlot {
-    s32 unk00;
+    struct some_texture_context *unk00;
     s16 unk04;
     s16 unk06;
     f32 unk08;
@@ -723,7 +723,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
 
     slot = D_menu_overlay_800CF180;
     do {
-        slot->unk00 = (s32)allocFormatTextElement(D_menu_overlay_800CF10C, 0x100, 0xA0, 0, 0x100, 0xA0);
+        slot->unk00 = allocFormatTextElement(D_menu_overlay_800CF10C, 0x100, 0xA0, 0, 0x100, 0xA0);
         spawnHudReticleAtMeshBounds(D_menu_overlay_800CF078, (struct UnkReticleMesh *)slot->unk00, 12.0f, 0x14);
         w = getStructField0xC((struct some_texture_context *)slot->unk00);
         slot++;
@@ -6576,7 +6576,7 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             updateAnimatedTextureStreaming(arg1->unk14, eye, 3.0f);
         }
         if (arg1->unk18 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat((struct DatNode *)&arg1->unk18, (s32)arg1->unk10, arg3);
+            walkDatTreeAndScaleLeafByFloat((struct DatNode *)&arg1->unk18, arg1->unk10, arg3);
             walkDatTreeAndVisitChildren((struct DatNode *)&arg1->unk18, (struct UnkDatAttachOwner *)arg1->unk10,
                                         (struct UnkDatCamera *)&D_menu_overlay_800CFE40);
         }

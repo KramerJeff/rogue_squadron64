@@ -216,7 +216,7 @@ struct AtStPlayer {
     f32 unk6C;
     u8 pad70[0x72 - 0x70];
     u16 unk72;
-    s32 unk74[3];
+    void *unk74[3];
     s32 unk80;
     s32 unk84;
     f32 unk88;
@@ -950,9 +950,9 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 f32 size = 0.15f;
 
                 if (hit->unk04 != 0xC) {
-                    spawnNpcType0xAFromTemplate((s32)hit->unk08, size);
+                    spawnNpcType0xAFromTemplate(hit->unk08, size);
                 } else {
-                    spawnRandomParticleWithParent((s32)hit->unk08, 0xFFFF, size, 0);
+                    spawnRandomParticleWithParent(hit->unk08, 0xFFFF, size, 0);
                 }
             }
         } else {
@@ -1037,7 +1037,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         break;
     }
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;
@@ -1509,8 +1509,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         pl->unkA0 = 0;
         pl->unk90 = 0.5f / pl->unk44;
         pl->unk74[0] = load_model_animation("imp_stuff/atst_walk");
-        pl->unk74[1] = 0;
-        pl->unk74[2] = 0;
+        pl->unk74[1] = NULL;
+        pl->unk74[2] = NULL;
         pl->unk80 = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)pl->unk30->unk18, (struct UnkAnimHeader *)pl->unk74[pl->unkA0]);
         pl->unk84 = markModelAnimChannelEntryActive(pl->unk80, 0);
         pl->unk88 = 0.0f;
@@ -1648,7 +1648,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
             if (D_main_bss_80138D18[ps->unk0B8].camera->unk04 != 3) {
-                addNpcToVisibilityBucket(*(s32 *)args, ps->object, pos[0], 1.0f);
+                addNpcToVisibilityBucket(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
                 if (pl->unkAC != 0xFFFF) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);
                 }

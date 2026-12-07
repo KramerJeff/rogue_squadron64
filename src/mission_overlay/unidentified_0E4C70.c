@@ -120,7 +120,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
         }
         break;
     case 4:
-        s1->b3F = addNpcToVisibilityBucket(*(s32 *)arg2, s1->mesh, (u8 *)s1 + 4, s1->f38);
+        s1->b3F = addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, (u8 *)s1 + 4, s1->f38);
         if (s1->b3F != 0 && s1->tree[0] != 0xFF) {
             walkDatTreeAndVisitChildren((u8 *)s1 + 0x40, s1->mesh, arg2);
             return 1;

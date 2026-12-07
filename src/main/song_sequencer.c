@@ -1006,7 +1006,7 @@ struct SongCmd {
     s32 handle2;  /* 0x08 */
     u16 unk0C;    /* 0x0C */
     u16 pad0E;    /* 0x0E */
-    s32 unk10;    /* 0x10 */
+    struct SNG_file_header *unk10; /* 0x10: song file */
     u16 unk14;    /* 0x14 */
     u16 unk16;    /* 0x16 */
     u8 unk18;     /* 0x18 */

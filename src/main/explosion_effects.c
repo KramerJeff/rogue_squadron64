@@ -440,8 +440,8 @@ struct UnkBurstVariantTemplate {
     f32 unk58;
     f32 unk5C;
     s32 unk60;
-    s32 unk64;
-    s32 unk68;
+    u8 *unk64;
+    u8 *unk68;
     u8 unk6C;
     u8 unk6D;
     s16 unk6E;
@@ -591,7 +591,7 @@ u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg
     tmpl.unk54 = 0.8f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk64 = (s32)D_main_bss_80139870;
+    tmpl.unk64 = D_main_bss_80139870;
     tmpl.unk6C = 0x14;
     tmpl.unk6E = 0x1400;
     tmpl.unk68 = 0;
@@ -1692,7 +1692,7 @@ void npcPowerGeneratorHandleDestruction(void) {
                 }
                 spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
             }
-            spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, (s32)&color0, 0.4f, 1.3f, 0.4f, 0.5f);
+            spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
             distanceAndDopplerNpcHelper(ep, 0.2f, 0.4f);
             spawnMinimalRandomNpc(ep, 2.5f, (u8 *)D_main_bss_801398C0);
@@ -1703,7 +1703,7 @@ void npcPowerGeneratorHandleDestruction(void) {
                 ep[2] += fwd[2];
                 scaleVec3ByRandomRange(dir, 0.5f, 1.5f);
                 a = -(((rand() & 0x7F) - 64.0f) * 0.015625f + 3.0f);
-                spawnDebris1Npc((s32)ep, (s32)dir, 10.0f, a, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.8f);
+                spawnDebris1Npc(ep, dir, 10.0f, a, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.8f);
             }
             fwd[0] = fwd[1] = fwd[2] = 0.0f;
             play3DSoundEvent(0, (struct Unk3DVecCopy *)ep, (struct Unk3DVecCopy *)fwd, 18.0f, 0.5f, 0, 125, 90, 20);
@@ -1749,7 +1749,7 @@ u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3,
     a = arg3 * 0.5f;
     b = arg3 * 3.0f * 0.5f;
     if (arg5 == 0) {
-        s32 v;
+        u8 *v;
 
         if (gCurrentLevel == 4) {
             v = D_main_bss_80130C04 + 0xC0;
@@ -1759,7 +1759,7 @@ u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3,
         tmpl.unk68 = v;
         tmpl.unk6D = 0x10;
     } else {
-        tmpl.unk68 = arg5;
+        tmpl.unk68 = (u8 *)arg5; /* arg5 is an effect table pointer passed as s32 */
         tmpl.unk6D = 0x10;
     }
     tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
@@ -1769,7 +1769,7 @@ u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3,
     tmpl.unk7C = 3;
     idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
     attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
-    assignNpcTargetAndPosition(idx, arg0, arg2, 0);
+    assignNpcTargetAndPosition(idx, arg0, (struct UnkTargetVec3Words *)arg2, 0);
     return idx;
 }
 
@@ -2005,11 +2005,11 @@ struct UnkParentParticleTemplate {
 
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnRandomParticleWithParent(s32 arg0, u16 arg1, f32 arg2, u8 arg3) {
+void spawnRandomParticleWithParent(void *arg0, u16 arg1, f32 arg2, u8 arg3) {
     struct UnkParentParticleTemplate tmpl;
 
-    if (arg0 != 0) {
-        spawnRandomScaleColoredEffectFromCaller((void *)arg0, arg2, arg2 + arg2, 0);
+    if (arg0 != NULL) {
+        spawnRandomScaleColoredEffectFromCaller(arg0, arg2, arg2 + arg2, 0);
     }
     if (arg3 != 0) {
         tmpl.unk00 = 0.6f;
@@ -2030,7 +2030,7 @@ f32 distanceFromCameraToPoint(Vec3f arg0) {
 }
 
 struct UnkBurstTemplate {
-    s32 unk00;
+    void *unk00; /* position */
     f32 unk04;
     f32 unk08;
     f32 unk0C;
@@ -2043,7 +2043,7 @@ struct UnkBurstTemplate {
 };
 
 
-static inline u16 spawnEffectNpcWithRampedScaleInline(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+static inline u16 spawnEffectNpcWithRampedScaleInline(void *arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                                       f32 arg6, f32 arg7, f32 arg8, f32 arg9) {
     struct UnkBurstTemplate tmpl;
 
@@ -2063,11 +2063,11 @@ static inline u16 spawnEffectNpcWithRampedScaleInline(s32 arg0, s16 arg1, f32 ar
     return spawnNpcOfType(heavyRandomBurstNpcHandler, &tmpl, 1, 100);
 }
 
-u16 spawnEffectNpcWithRampedScale(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4) {
+u16 spawnEffectNpcWithRampedScale(void *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4) {
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
 }
 
-u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
+u16 spawnEffectNpcWithRampedScaleExt(void *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
                                      f32 arg7, f32 arg8, f32 arg9) {
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
 }
@@ -2476,7 +2476,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 return 1;
             }
             if (ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
+                walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
             }
             if (D_main_bss_80130B39 == 0) {
                 destroyObjectOwnedNpcSlot(ctx->obj);
@@ -2575,7 +2575,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                              0.8f, 0.5f);
                             spawnOrientedNpc(3, (void *)m, NULL, 0, ctx->scale * 0.9f, ctx->scale * 2.2f, 0.8f,
                                              0.45f);
-                            spawnNpcType0xAFromTemplate((s32)m, ctx->scale * 4.0f);
+                            spawnNpcType0xAFromTemplate(m, ctx->scale * 4.0f);
                             play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.6f, 0, 0x23, 0x7D, 0x50);
                             if (ctx->coilSlot[idx] != 0xFFFF) {
                                 destroyNpcSlotByIndex(ctx->coilSlot[idx]);
@@ -2654,7 +2654,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
     case 7:
         if (D_main_bss_80130B39 == 0) {
-            dispatchSlotAction5IfActive((s32)self, arg2);
+            dispatchSlotAction5IfActive(self, arg2);
         }
         break;
     }
@@ -2703,10 +2703,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
             spawnNpcType0xAFromTemplate(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, arg0->unk10C[arg1], (s32)&up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, arg0->unk10C[arg1], &up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
     destroyNpcSlotByIndex(arg0->unk108[arg1]);
     arg0->unk108[arg1] = 0xFFFF;
     arg0->unk104[arg1] = 0xFFFF;

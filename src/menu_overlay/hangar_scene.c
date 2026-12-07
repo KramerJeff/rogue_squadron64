@@ -306,7 +306,7 @@ extern u8 gHangarCurrentBayCraft;
 extern struct rgba hangarYellowColor;
 extern struct rgba hangarWhiteColor;
 extern u8 hangarRedColor[4];
-extern s32 D_menu_overlay_800CD66C;
+extern struct AnimPhaseState *D_menu_overlay_800CD66C;
 
 static inline char *hangarExtractName(char *s) {
     s32 i = 0;
@@ -413,7 +413,7 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     D_menu_overlay_800CD610[0].unk24 = 3.9f;
     D_menu_overlay_800CD610[0].unk28 = 3.5f;
     D_menu_overlay_800CD610[0].unk2C = 3.1f;
-    hangarDatFilePointer = loadDatFile((s32)"frontend/hangar");
+    hangarDatFilePointer = loadDatFile("frontend/hangar");
     D_menu_overlay_800CDA40 = 0;
     gHangarBayDescriptorArrayPtr = rs_malloc(0x38 * sizeof(struct HangarBayDescriptor), 0);
     D_menu_overlay_800CDA42 = 0x30;
@@ -671,7 +671,7 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
     setPlayerSlotEntryRGB(0, 1, &hangarWhiteColor);
     setPlayerSlotEntryRGB(0, 2, &hangarWhiteColor);
     setPlayerSlotAnimationFlag(0, getGameOrFrontText(0x38), 0, -0x100, -0xA3);
-    D_menu_overlay_800CD66C = (s32)startPlayerSlotAnimationChannelExt(0, getGameOrFrontText(hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] + 0x18), 0x10, 1, -0x100, 0x75);
+    D_menu_overlay_800CD66C = startPlayerSlotAnimationChannelExt(0, getGameOrFrontText(hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] + 0x18), 0x10, 1, -0x100, 0x75);
     setPlayerSlotEntryRGB(2, 0, &hangarWhiteColor);
     setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x34), 0, -0x100, -0x82);
     hangarSetSecondaryWeaponDisplay(level, hangarMap1ToCraftIdMap[gHangarCurrentBayCraft]);
@@ -684,7 +684,7 @@ void updateHangarBayScene(u8);
 void composeNpcOrientationMatrix(void);
 void hangarTickCameraOrbit(void);
 extern f32 D_menu_overlay_800CD608;
-extern s32 D_menu_overlay_800CD66C;
+extern struct AnimPhaseState *D_menu_overlay_800CD66C;
 extern s32 D_menu_overlay_800CD6D4;
 extern f32 D_menu_overlay_800CD6E0;
 extern u16 D_menu_overlay_800CDA42;
@@ -846,7 +846,7 @@ struct Unk3DListener;
 struct HangarSongCmd {
     s32 unk0;
     u8 pad04[0xC];
-    s32 unk10;
+    struct SNG_file_header *unk10;
 };
 struct HangarMaterialLink {
     u8 pad00[8];
@@ -1878,7 +1878,7 @@ void initCraftSelectVectors(struct UnkCraftVec3Words *arg0, struct UnkCraftVec3W
 }
 
 extern u8 D_menu_overlay_800CDA80;
-extern s32 D_menu_overlay_800CDA7C;
+extern struct AnimPhaseState *D_menu_overlay_800CDA7C;
 extern struct rgba hangarWhiteColor;
 
 void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1) {

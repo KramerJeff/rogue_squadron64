@@ -656,14 +656,14 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
                 sc = ctx->scale * 13.333f;
                 transformMeshPartIntoWorld(ctx->mesh, &center.x);
-                spawnNpcType0xAFromTemplate((s32)&center, ctx->radius * 3.0f);
+                spawnNpcType0xAFromTemplate(&center, ctx->radius * 3.0f);
                 spawnByteAnimDebrisDefault(ctx->frame.m[0]);
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 /* The level test sits after the spawns in the target and jumps back into them. */
                 if (gGameSettings.unk23 != 0) {
                 spawnFire:
                     spawnOrientedNpc(0x8002, (void *)&center, NULL, 0, sc * 0.75f, sc * 1.2f, 1.0f, 0.6f);
-                    spawnOrientedNpc(0x8003, (void *)&center, NULL, (s32)col, sc * 0.6f, sc, 1.0f, 0.6f);
+                    spawnOrientedNpc(0x8003, (void *)&center, NULL, col, sc * 0.6f, sc, 1.0f, 0.6f);
                 } else {
                     /* s32: the target's decision tree uses slti (enum Level compares unsigned). */
                     switch ((s32)gCurrentLevel) {
@@ -686,7 +686,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.4f;
-                    spawnDebris1Npc((s32)at, (s32)dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    spawnDebris1Npc(at, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
                 /* 0x41666667: one ulp above 14.4f, probably a folded product in the original. */
                 spawnSplineWalkerCraft(ctx, ctx->scale * 14.400001f, ctx->scale * 20.0f, 0xC);
@@ -857,7 +857,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;

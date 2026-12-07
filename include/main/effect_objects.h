@@ -27,7 +27,7 @@ void initEffectObjectDefaults(s32 arg0, u16 arg1);
 void deactivateEffectObject(s32 idx);
 void destroyEffectObjectTypeNpcSlots(f32 dt);
 void refreshEffectObjectCamerasAndState(void);
-void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, s32 arg2);
+void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, void *arg2);
 void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1);
 void initTransformNodeFromVectors(struct UnkTransformNode *arg0, struct UnkSceneVec3Words *arg1, struct UnkSceneVec3Words *arg2);
 void setupSceneNodeTransitionBetweenNodes(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b, void *arg3, f32 arg4, f32 arg5);

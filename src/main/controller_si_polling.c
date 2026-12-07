@@ -246,7 +246,7 @@ void startSiPollingThread(void) {
         D_main_80110520[var_a1].unk6B = 0;
     }
     D_main_bss_80110741 = 0;
-    osCreateThread(&D_main_8010FF70, 0, siServiceThread, NULL, (u32)D_main_8010FF70_stack + sizeof(D_main_8010FF70_stack), 0x76);
+    osCreateThread(&D_main_8010FF70, 0, siServiceThread, NULL, (u8 *)D_main_8010FF70_stack + sizeof(D_main_8010FF70_stack), 0x76);
     osStartThread(&D_main_8010FF70);
     registerSiCallback(wakeSerialThreadOnSi);
 }

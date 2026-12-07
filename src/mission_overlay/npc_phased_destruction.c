@@ -396,9 +396,9 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         if (o->soundActive != 0) {
             updateActive3DAudioSource(o->sound, o, (f32 *)&o->unk24, o->soundId);
         }
-        addNpcToVisibilityBucket(((s32 *)arg)[0], o->mesh, o, o->radius);
+        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o, o->radius);
         if (o->curve != NULL) {
-            advanceNpcOnCurvedPath(((s32 *)arg)[2], ((s32 *)arg)[0], o, o->curve);
+            advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, o, o->curve);
         }
         return 1;
     case 5:

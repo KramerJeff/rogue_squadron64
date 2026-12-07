@@ -1023,7 +1023,7 @@ struct BurstTemplate_7CEA0 {
     f32 unk58;
     f32 unk5C;
     s32 unk60;
-    s32 unk64;
+    u8 *unk64;
     void *unk68;
     u8 unk6C;
     u8 unk6D;
@@ -1252,7 +1252,7 @@ struct TwoPtArg_7CEA0 {
     struct TwoPtEnd_7CEA0 *unk00;
     struct TwoPtEnd_7CEA0 *unk04;
     f32 unk08;
-    s32 *unk0C;
+    struct UnkRenderCtx **unk0C;
 };
 
 struct TwoPtMesh_7CEA0 {
@@ -1789,7 +1789,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             wdFallUpdate(ctx, dt);
             break;
         case 4:
-            spawnNpcType0xAFromTemplate((s32)ctx, ctx->radius * 3.0f);
+            spawnNpcType0xAFromTemplate(ctx, ctx->radius * 3.0f);
             play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
             destroyNpcSlotByIndex(self->unk16);
             return 1;
@@ -1801,7 +1801,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             return 1;
         }
         if (ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, ((struct WdTickMsg_7CEA0 *)arg2)->dt);
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, ((struct WdTickMsg_7CEA0 *)arg2)->dt);
         }
         destroyObjectOwnedNpcSlot(ctx->obj);
         return 1;
@@ -1919,12 +1919,12 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                      * compares against a register. n is set just before the loop. */
                     spread = 4.0f;
                     pos = done->pos;
-                    spawnNpcType0xAFromTemplate((s32)&pos, 15.0f);
+                    spawnNpcType0xAFromTemplate(&pos, 15.0f);
                     spawnByteAnimDebrisDefault(&pos.x);
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
                     /* 3.6000001f: the rodata word is 0x40666667, one ulp above 3.6f (probably a folded product in the original). */
                     spawnOrientedNpc(2, (void *)&pos, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
-                    spawnOrientedNpc(1, (void *)&pos, NULL, (s32)col, 2.25f, 5.7f, 2.0f, 1.0f);
+                    spawnOrientedNpc(1, (void *)&pos, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
                     n = 40;
                     for (j = 0; j < n; j++) {
                         composeRandomRotationMatrix(p2, v2, spread * 0.5f, 0x3C, 0, 0);
@@ -1934,7 +1934,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         scaleVec3ByRandomRange(v2, 1.5f, 2.8f);
                         a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                         b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 25.6f) + 2.8f;
-                        spawnDebris1Npc((s32)p2, (s32)v2, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                        spawnDebris1Npc(p2, v2, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                     }
                     return 1;
                 }
@@ -1988,7 +1988,7 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         break;
     }
     return 1;
@@ -2268,7 +2268,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                 AV_JOINT_TAIL_7CEA0()
                 break;
             }
-            addNpcToVisibilityBucket(*(s32 *)a4, obj->mesh, obj, obj->radius);
+            addNpcToVisibilityBucket(((struct NpcRenderMsg *)a4)->ctx, obj->mesh, obj, obj->radius);
             return 1;
         }
     case 5:
@@ -2499,7 +2499,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
             return 1;
         case 4:
             mat34CrossRowsAndCopyPos(s->mesh->unk28, (f32 (*)[3])s, s->unk3C);
-            addNpcToVisibilityBucket(*(s32 *)arg2, s->mesh, s, s->unk38);
+            addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s->mesh, s, s->unk38);
             if (s->unkC4 != 0) {
                 updateActive3DAudioSource(s->unk80, s, s->tex.unk24, 0x7D);
             }
@@ -2596,7 +2596,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             if (D_main_bss_80130B39 != 0) {
                 src = s->unk9C;
             } else {
-                src = getNpcContextByIndex(s->unk4C)->unk0C;
+                src = (void *)(getNpcContextByIndex(s->unk4C)->unk0C);
             }
             lookupHmtTextureByName(src, name, 0, (u8 *)s, 0, 0);
             s->tex.rot[0] = -s->tex.rot[0];
@@ -2649,7 +2649,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
                 s->mesh->node.prev = NULL;
                 **(struct VortexNode_7CEA0 ***)arg2 = &s->mesh->node;
             } else {
-                addNpcToVisibilityBucket(*(s32 *)arg2, s->mesh, s, 100.0f);
+                addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s->mesh, s, 100.0f);
             }
             if (s->unk98 != 0) {
                 updateActive3DAudioSource(s->unk54, s, s->tex.unk24, 0x78);

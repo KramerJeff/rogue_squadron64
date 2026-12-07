@@ -349,7 +349,7 @@ void loadExplosionTextures(void) {
 }
 
 struct UnkScaledEffectTemplate {
-    s32 unk0;
+    void *unk0; /* position */
     s32 unk4;
     f32 unk8;
     f32 unkC;
@@ -358,7 +358,7 @@ struct UnkScaledEffectTemplate {
 
 s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnRandomScaleEffectDefault(s32 arg0) {
+void spawnRandomScaleEffectDefault(void *arg0) {
     struct UnkScaledEffectTemplate tmpl;
 
     tmpl.unk0 = arg0;
@@ -366,7 +366,7 @@ void spawnRandomScaleEffectDefault(s32 arg0) {
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
-void spawnNpcType0xAFromTemplate(s32 arg0, f32 arg1) {
+void spawnNpcType0xAFromTemplate(void *arg0, f32 arg1) {
     struct UnkScaledEffectTemplate tmpl;
 
     tmpl.unk0 = arg0;

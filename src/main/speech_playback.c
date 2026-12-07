@@ -180,11 +180,11 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
         asset = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, D_main_800A05C8[0], 1);
         D_main_bss_80139B70 = asset;
         D_main_bss_80139B74 = NULL;
-        ret = loadSpeechFile(asset, D_main_bss_80138920);
+        ret = loadSpeechFile((s32)asset, D_main_bss_80138920);
     } else {
         asset = load_asset(D_main_800A05C8[mode]);
         D_main_bss_80139B74 = asset;
-        ret = loadSpeechFile(asset, D_main_bss_80138920);
+        ret = loadSpeechFile((s32)asset, D_main_bss_80138920);
     }
     clearSpeechHandlesInline();
     D_main_bss_80139BA8 = 0;

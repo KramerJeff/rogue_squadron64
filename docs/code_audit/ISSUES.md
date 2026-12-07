@@ -292,12 +292,11 @@ These do not affect the SN compiler that builds the ROM.
 
 - **Counts** (`tools/audit/audit.py warnings`, clang 18). Phase 4: 1,802 distinct diagnostics. Start of the portability
   work (2026-12-06): 1,976, with 257 `-Wint-conversion` errors, 21 `-Wincompatible-function-pointer-types` errors and
-  37 `-Wimplicit-function-declaration` warnings. After tranche 1 (below): 1,998, with **264 `-Wint-conversion` errors and
-  nothing else at error level**. The total rose because calls that were implicit are now checked against their
-  prototypes, which shows conversions the implicit `int` declaration hid. The patterns and their risk are in
-  [`phase4/triage.md`](phase4/triage.md#part-2-the-other-error-and-warning-classes-by-pattern) part 2. The biggest
-  remaining: a header saying `s32` for a pointer parameter (2a pattern A) and NPC objects held as
-  `*(s32 *)(npc + 0x38)` (pattern B).
+  37 `-Wimplicit-function-declaration` warnings. **Those error counts were capped:** clang stops after 20 errors in
+  a file, so the files with the most errors were undercounted, and the warnings after their 20th error were never
+  printed. The pass now runs with `-ferror-limit=0`; measured that way, the tree after tranche 1 had 350
+  `-Wint-conversion` errors and 1 function-pointer error. **After tranche 2: no errors at all** (2,000 warnings;
+  most are `-Wincompatible-pointer-types`, 1,164, and `-Wpointer-sign`, 378).
 - **Tranche 1, done 2026-12-06** (branch `claude/portability`; ROM hash and `check_all.sh` unchanged):
   - Every call now has a declaration in scope (was 37 sites). The owning header is included. New prototypes:
     `loadEffectModelInstancePool` and `submitCameraTrackedObjectToRender` (`cinematic_camera.h`),
@@ -316,11 +315,34 @@ These do not affect the SN compiler that builds the ROM.
     fall back to the cast at the registration.
 - `measurePlayerSlotTextLayout` (`font_and_player_anim.c`) compared a `char` with `0xFF`, which only works where
   `char` is unsigned: **fixed** in phase 4 (`include/font.h` field is `u8 *`).
-- **Next: the `-Wint-conversion` errors** (264, in 46 files; most in `npc_turret`, `mesh_objects`, `npc_tank_droid`,
-  `explosion_effects`, `npc_wingman`, `npc_probe_droid`, `npc_phased_destruction` and `textured_effect_npcs`). Work
-  by triage pattern: C (an explicit integer cast passed to a pointer parameter, no codegen risk) and E (pointer
-  arithmetic through `u32` without the cast back) first, then A (retype the parameter in the header and the
-  definition), then B (give the NPC private structs real pointer fields).
+- **Tranche 2, done 2026-12-06** (same branch; ROM hash and `check_all.sh` unchanged): every `-Wint-conversion`
+  error is gone (350 to 0, in about 60 files).
+  - Pattern A, parameters typed `s32` that hold pointers, retyped in the header and the definition, with the
+    `(s32)` casts at every caller removed: `spawnNpcType0xAFromTemplate`, `spawnRandomScaleEffectDefault`,
+    `spawnDebris1Npc`, `spawnOrientedNpc` (colour), `spawnOrientedEffectIfBudgetOk(Alt)`,
+    `gameStateByteGatedNpcHelper`, `walkDatTreeAndScaleLeafByFloat`, `spawnEffectNpcWithRampedScale(Ext)`,
+    `spawnRandomParticleWithParent`, `dispatchEffectObjectBehavior`, `dispatchSlotAction5IfActive`,
+    `stepAndTickProgressChannel`, `createHudSpritePair`, `loadDatFile` (`char *`), `walkMeshdef0TreeApplyAnimColors`,
+    `findAudioChannelById` (returns the `struct SNG_file_header *` it holds, as do the `unk10` fields of the three
+    song command structs). The spawn templates in `debris_npcs.c`, `random_effect_npcs.c` and
+    `explosion_effects.c` hold `void *` positions.
+  - Pattern B, NPC objects read as `*(s32 *)(npc + 0x38)`: the NPC files' private structs have pointer fields, raw
+    reads are `*(void **)` or the callee's struct type, and the render message is read through the new
+    `struct NpcRenderMsg` (`include/main/npc_slots.h`: `ctx` at 0, `path` at 8). Globals holding pointers are
+    pointers (`D_main_bss_80139B4C/50/54` sound files, `D_menu_overlay_800CD66C`/`800CDA7C` animation state,
+    `D_main_bss_8011D090` a block of words).
+  - Patterns C and E: explicit casts (`osCreateThread` stack tops as `u8 *`, the HOB relocation fix-ups in
+    `mesh_objects.c` cast back to their struct pointer, `findAssetAcrossSegments` results cast to `void *`).
+  - **Casts kept on purpose**, where the value really is a word: `loadSpeechFile((s32)asset)` (the callee tests the
+    address bits), `tickProgressChannel(..., (s32)state->unkB4, ...)` in `npc_train_car.c` (the parameter is an
+    integer at every other caller), the forwarded words of `advanceVideoFrame`/`initVideoBootWrapper` cast to the
+    material builder's pointer types, `spawnDirectionalDebrisBurstAnchored`'s `arg2`/`arg5`, and
+    `load_hmt_and_hob(path, (f32 *)nabooStarfighterCheatHash, ...)` in `mission_flow.c`: the original passes the
+    cheat hash word in the `animColors` slot. `submitCameraTrackedObjectToRender` still takes `s32 *` (its caller
+    in `cinematic_camera.c` casts); `struct NpcRenderMsg *` would be its real type.
+- **Next:** the warnings. `-Wincompatible-pointer-types` (1,164) is mostly struct views of one object passed between
+  files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`
+  still returns `s32`; several callers keep the result in an integer.
 - Raw offset access through `u8 *` casts, type punning between struct views, and assumptions of 32-bit pointers and
   big-endian layout are used throughout. They were not audited and are outside this list.
 - `spawnOrientedEffectWithEasedSpin` (`src/menu_overlay/craft_select_menus.c`, was B4) keeps the address of `positions[-4]` as a `u32` so that no out-of-range pointer is formed; it assumes 32-bit pointers.

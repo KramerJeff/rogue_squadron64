@@ -18,7 +18,7 @@ struct UnkSlotAction5Source {
     u16 *unk8;
 };
 
-s32 dispatchSlotAction5IfActive(s32 arg0, struct UnkSlotAction5Source *arg1) {
+s32 dispatchSlotAction5IfActive(void *arg0, struct UnkSlotAction5Source *arg1) {
     struct UnkSlotAction5Event event;
     u16 *src;
 

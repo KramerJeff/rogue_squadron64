@@ -5,7 +5,7 @@
 
 #include "dat.h"
 
-struct dat_file_header *loadDatFile(s32);
+struct dat_file_header *loadDatFile(char *levelDir);
 void  updateActiveGridCellState(Vec3f);
 void  freeLevelDatBuffers(void);
 void *getLevelDatItemByName(char*);

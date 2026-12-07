@@ -1123,6 +1123,16 @@ gone (21 to 0): callbacks take the signature of the pointer they are registered 
 changed register allocation that way and are cast at the registration instead. `-Wint-conversion` errors went from
 257 to 264, because the newly declared calls are now checked. Details and the method in ISSUES section 7.
 
+## Portability tranche 2 (2026-12-06)
+
+The clang `-Wint-conversion` errors, 350 to 0. The 264 counted before was capped by clang's 20-errors-per-file limit;
+the audit's warnings pass now runs with `-ferror-limit=0`. The orchestrator retyped about 20 callee parameters
+(headers and definitions) and stripped the `(s32)` casts at every caller with a small script, then fixed the
+explicit-cast cases. Four Sonnet workers then took the NPC files in parallel (`npc_wingman`, `npc_turret`, the tank
+and probe droids, ten small mission files), using a shared `struct NpcRenderMsg` the orchestrator added to
+`npc_slots.h` first. Each worker took one to two minutes; no fix needed a matching trick, and every retype
+matched at the first try. Clang now reports no errors at all. Details in ISSUES section 7.
+
 ## File renames (2026-12-06)
 
 Branch `claude/rename-source-files`, merged as PR #15. The C files that were named by ROM offset now have

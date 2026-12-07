@@ -312,7 +312,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
                 transformMeshPartIntoWorld(npc->mesh, pos);
                 sc = npc->scale * 20.0f;
-                spawnNpcType0xAFromTemplate((s32)pos, npc->radius * 3.0f);
+                spawnNpcType0xAFromTemplate(pos, npc->radius * 3.0f);
                 spawnByteAnimDebrisDefault(npc);
                 spawnOrientedNpc(0x8002, (void *)pos, NULL, 0, sc * 0.75f, sc * 1.2f, 1.0f, 0.4f);
                 spawnDestructionEffectBurst(pos, 0xFFFF, 1.6f, sc * 2.5f, 1.5f, 1.0f);
@@ -326,7 +326,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     scaleVec3ByRandomRange(v, 1.5f, 3.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 2.5f;
-                    spawnDebris1Npc((s32)p, (s32)v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    spawnDebris1Npc(p, v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
                 sc2 = npc->scale * 35.0f;
                 spawnSplineWalkerCraft(npc, sc2, sc2, 0xC);
@@ -343,7 +343,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         destroyObjectOwnedNpcSlot(npc->obj);
         if (npc->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&npc->dat, (s32)npc->mesh, *(f32 *)arg2);
+            walkDatTreeAndScaleLeafByFloat(&npc->dat, npc->mesh, *(f32 *)arg2);
         }
         return 1;
     case 4:
@@ -395,7 +395,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         return 1;
     case 7:
-        dispatchSlotAction5IfActive((s32)self, arg2);
+        dispatchSlotAction5IfActive(self, arg2);
         return 1;
     }
     return 1;

@@ -620,7 +620,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 v[0] = 0.0f;
                 v[1] = 0.0f;
                 v[2] = 0.0f;
-                spawnRandomScaleEffectDefault((s32)s->frame.m[0]);
+                spawnRandomScaleEffectDefault(s->frame.m[0]);
                 play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)v, 24.0f, 0.5f, 0,
                                  0x21, 0x7D, 0x50);
                 spawnByteAnimDebrisDefault(s->frame.m[0]);
@@ -744,7 +744,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             GuidedHurtMsg *m = arg2;
 
             if (m->hit != NULL) {
-                spawnNpcType0xAFromTemplate((s32)m->hit, 0.4f);
+                spawnNpcType0xAFromTemplate(m->hit, 0.4f);
             }
             play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)s->frame.m[0], 20.0f,
                              0.4f, 0, 0x22, 0x78, 0x50);

@@ -270,7 +270,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                 applyFlagsToMeshdef1List(hob->objects[i].meshdef0, matFlags, 0);
             }
             if (animColors != NULL) {
-                walkMeshdef0TreeApplyAnimColors(hob->objects[i].meshdef0, (u32)animColors);
+                walkMeshdef0TreeApplyAnimColors(hob->objects[i].meshdef0, animColors);
             }
             if (hob->objects[i].offs.hdr.meshdef1_prelude_offsets[1] != NULL) {
                 applyFlagsToMeshdef1List(hob->objects[i].meshdef0, 0x10000, 0);
@@ -556,8 +556,8 @@ void applyRgbaTintToMeshVertices(struct D_main_bss_801394E8_type *arg0, struct r
     temp_a1 = (arg1->a << 8) / 255;
     for (var_t4 = temp_v0->face_count; var_t4 > 0; var_t4--) {
         temp_v1 = (var_t0->stuffed_data & 0x3F000) >> 0xA;
-        temp_a0   = (u32) var_t5 + temp_v1;
-        temp_v1_2 = (u32) var_t0 + temp_v1;
+        temp_a0 = (struct rgba *)((u32) var_t5 + temp_v1);
+        temp_v1_2 = (struct rgba *)((u32) var_t0 + temp_v1);
         temp_v1_2[0].r = (temp_a0[0].r * temp_t3) >> 8;
         temp_v1_2[0].g = (temp_a0[0].g * temp_t2) >> 8;
         temp_v1_2[0].b = (temp_a0[0].b * temp_a2) >> 8;
@@ -579,8 +579,8 @@ void applyRgbaTintToMeshVertices(struct D_main_bss_801394E8_type *arg0, struct r
             }
         }
         temp_v1 = (var_t0->stuffed_data & 0x3F000000) >> 0x16;
-        var_t0 = (u32) var_t0 + temp_v1;
-        var_t5 = (u32) var_t5 + temp_v1;
+        var_t0 = (struct face *)((u32) var_t0 + temp_v1);
+        var_t5 = (struct face *)((u32) var_t5 + temp_v1);
     }
 }
 
@@ -1082,35 +1082,35 @@ void meshdef1_offset_convert(struct meshdef1 *arg0, u32 arg1, u32 arg2, u32 arg3
         ((u32 *)arg0)[-1] -= (u32)arg0 - arg1;
         arg0->unk0C |= 0x100008;
         if (arg0->next_meshdef1_pointer != NULL) {
-            arg0->next_meshdef1_pointer = (u32)arg0->next_meshdef1_pointer + arg1;
+            arg0->next_meshdef1_pointer = (struct meshdef1 *)((u32)arg0->next_meshdef1_pointer + arg1);
         }
         if (arg0->prev_meshdef1_pointer != NULL) {
-            arg0->prev_meshdef1_pointer = (u32)arg0->prev_meshdef1_pointer + arg1;
+            arg0->prev_meshdef1_pointer = (struct meshdef1 *)((u32)arg0->prev_meshdef1_pointer + arg1);
         }
         if (arg0->facegroup_pointer != NULL) {
-            arg0->facegroup_pointer = (u32)arg0->facegroup_pointer + off;
+            arg0->facegroup_pointer = (struct facegroup *)((u32)arg0->facegroup_pointer + off);
             for (fg = arg0->facegroup_pointer; fg != NULL; fg = fg->next_facegroup) {
                 if (fg->next_facegroup != NULL) {
-                    fg->next_facegroup = (u32)fg->next_facegroup + off;
+                    fg->next_facegroup = (struct facegroup *)((u32)fg->next_facegroup + off);
                 }
                 if (fg->prev_facegroup != NULL) {
-                    fg->prev_facegroup = (u32)fg->prev_facegroup + off;
+                    fg->prev_facegroup = (struct facegroup *)((u32)fg->prev_facegroup + off);
                 }
                 if (fg->face_offset != NULL && materials != NULL) {
-                    fg->face_offset = (u32)fg->face_offset + off;
+                    fg->face_offset = (struct face *)((u32)fg->face_offset + off);
                     f = fg->face_offset;
                     for (j = 0; j < fg->face_count; j++) {
                         f->unk08.as_word = materials[f->unk08.as_pair.material_index] << 16;
-                        f = (u32)f + ((f->stuffed_data & 0x3F000000) >> 0x16);
+                        f = (struct face *)((u32)f + ((f->stuffed_data & 0x3F000000) >> 0x16));
                     }
                 }
             }
         }
         if (arg0->vertex_pointers[0] != NULL) {
-            arg0->vertex_pointers[0] = (u32)arg0->vertex_pointers[0] + off;
+            arg0->vertex_pointers[0] = (struct vertex *)((u32)arg0->vertex_pointers[0] + off);
         }
         if (arg0->vertex_pointers[1] != NULL) {
-            arg0->vertex_pointers[1] = (u32)arg0->vertex_pointers[1] + off;
+            arg0->vertex_pointers[1] = (struct vertex *)((u32)arg0->vertex_pointers[1] + off);
         }
         arg0 = arg0->next_meshdef1_pointer;
     }
@@ -1120,19 +1120,19 @@ void meshdef0_offset_convert(struct meshdef0 *arg0, u32 arg1, u32 arg2, u32 arg3
     if (arg0 != NULL) {
         do {
             if (arg0->inner.next_meshdef0_pointer != 0) {
-                arg0->inner.next_meshdef0_pointer = (u32)arg0->inner.next_meshdef0_pointer + arg1;
+                arg0->inner.next_meshdef0_pointer = (struct meshdef0 *)((u32)arg0->inner.next_meshdef0_pointer + arg1);
             }
             if (arg0->inner.prev_meshdef0_pointer != 0) {
-                arg0->inner.prev_meshdef0_pointer = (u32)arg0->inner.prev_meshdef0_pointer + arg1;
+                arg0->inner.prev_meshdef0_pointer = (struct meshdef0 *)((u32)arg0->inner.prev_meshdef0_pointer + arg1);
             }
             if (arg0->inner.unknown_meshdef0_pointer0 != 0) {
-                arg0->inner.unknown_meshdef0_pointer0 = (u32)arg0->inner.unknown_meshdef0_pointer0 + arg1;
+                arg0->inner.unknown_meshdef0_pointer0 = (struct meshdef0 *)((u32)arg0->inner.unknown_meshdef0_pointer0 + arg1);
             }
             if (arg0->inner.unknown_meshdef0_pointer1 != 0) {
-                arg0->inner.unknown_meshdef0_pointer1 = (u32)arg0->inner.unknown_meshdef0_pointer1 + arg1;
+                arg0->inner.unknown_meshdef0_pointer1 = (struct meshdef0 *)((u32)arg0->inner.unknown_meshdef0_pointer1 + arg1);
             }
             if (arg0->inner.meshdef1_pointer != 0) {
-                arg0->inner.meshdef1_pointer = (u32)arg0->inner.meshdef1_pointer + arg1;
+                arg0->inner.meshdef1_pointer = (struct meshdef1 *)((u32)arg0->inner.meshdef1_pointer + arg1);
                 meshdef1_offset_convert(arg0->inner.meshdef1_pointer, arg1, arg2, arg3, arg4);
             }
             if (arg0->inner.unknown_meshdef0_pointer1 != 0) {
@@ -1189,7 +1189,7 @@ void applyMeshdef1AnimColors(struct meshdef1 *arg0, Vec3f arg1) {
                 if (var_t1->face_offset != NULL) {
                     var_t0 = var_t1->face_offset;
                     for (var_t2 = 0; var_t2 < var_t1->face_count; var_t2++) {
-                        temp_a2 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0xC) & 0x3F)*4;
+                        temp_a2 = (struct rgba *)((u32)var_t0 + (((u32) var_t0->stuffed_data >> 0xC) & 0x3F)*4);
                         if (var_t0->flags & 0x10) {
                             clamp(temp_a2[0].r, arg1[0], temp, why);
                             clamp(temp_a2[0].g, arg1[1], temp, why);
@@ -1210,7 +1210,7 @@ void applyMeshdef1AnimColors(struct meshdef1 *arg0, Vec3f arg1) {
                             clamp(temp_a2[0].g, arg1[1], temp, why);
                             clamp(temp_a2[0].b, arg1[2], temp, why);
                         }
-                        var_t0 = (u32)var_t0 + (((u32) var_t0->stuffed_data >> 0x16) & 0xFC);
+                        var_t0 = (struct face *)((u32)var_t0 + (((u32) var_t0->stuffed_data >> 0x16) & 0xFC));
                     }
                 }
                 var_t1 = var_t1->next_facegroup;
@@ -1409,7 +1409,7 @@ void setMaterialFlagByIdInMeshTree(struct meshdef1 *arg0, u16 arg1, u16 arg2) {
             if ((arg1 == 0xFFFF) || (var_v1->unk08.as_pair.material_index == arg1)) {
                 var_v1->unk08.as_word = var_v1->unk08.as_pair.unk0A | (arg2 << 0x10);
             }
-            var_v1 = (u32) var_v1 + ((u32) (var_v1->stuffed_data & 0x3F000000) >> 0x16);
+            var_v1 = (struct face *)((u32) var_v1 + ((u32) (var_v1->stuffed_data & 0x3F000000) >> 0x16));
         }
         var_a3 = var_a3->next_facegroup;
     }
@@ -1449,7 +1449,7 @@ void recursivelyReleaseMeshTree(struct meshdef0 *arg0) {
     }
 }
 
-void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *arg0, u32 arg1) {
+void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *arg0, f32 *arg1) {
     if (arg0 != NULL) {
         do {
             if (arg0->inner.meshdef1_pointer != NULL) {

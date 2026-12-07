@@ -369,9 +369,9 @@ void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
 
     o = &gPlayers[*(s32 *)arg0].inner;
     if (arg1 & 1) {
-        lookupHmtTextureByName((s32)o->object, "b", 0, m[0], 0, 0);
+        lookupHmtTextureByName(o->object, "b", 0, m[0], 0, 0);
     } else {
-        lookupHmtTextureByName((s32)o->object, "a", 0, m[0], 0, 0);
+        lookupHmtTextureByName(o->object, "a", 0, m[0], 0, 0);
     }
     if (D_main_bss_80138D18[*(s32 *)arg0].camera->unk04 == 3) {
         bit = arg1 & 1;

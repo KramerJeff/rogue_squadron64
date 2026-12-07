@@ -117,7 +117,7 @@ struct SongPlayArgs {
     s32 unk8;
     u16 unkC;
     u16 padE;
-    s32 unk10;
+    struct SNG_file_header *unk10;
     u16 unk14;
     u16 unk16;
     u8 unk18;
@@ -966,9 +966,9 @@ void resetMusicSubsystemState(u8 arg0) {
     D_mission_overlay_8010C30C = -1;
 }
 
-extern s32 D_main_bss_80139B4C;
-extern s32 D_main_bss_80139B50;
-extern s32 D_main_bss_80139B54;
+extern u8 *D_main_bss_80139B4C;
+extern u8 *D_main_bss_80139B50;
+extern u8 *D_main_bss_80139B54;
 extern void *D_main_8009FCD0;
 extern s32 D_main_bss_80138920;
 extern u8 D_mission_overlay_8010C424;

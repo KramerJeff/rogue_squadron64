@@ -799,7 +799,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             return 1;
         }
         if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, (s32)ctx->mesh, arg->dt);
+            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, arg->dt);
         }
         return 1;
     case 4:
@@ -828,17 +828,17 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     }
                     switch (hit->kind) {
                     case 12:
-                        spawnRandomParticleWithParent((s32)hitpos.v, 0xFFFF, 0.4f, 0);
+                        spawnRandomParticleWithParent(hitpos.v, 0xFFFF, 0.4f, 0);
                         break;
                     case 10:
                     case 11:
                     case 13:
                     case 14:
-                        spawnNpcType0xAFromTemplate((s32)hitpos.v, 0.6f);
+                        spawnNpcType0xAFromTemplate(hitpos.v, 0.6f);
                         spawned = 1;
                         break;
                     default:
-                        spawnNpcType0xAFromTemplate((s32)hitpos.v, 0.2f);
+                        spawnNpcType0xAFromTemplate(hitpos.v, 0.2f);
                         spawned = 1;
                         distanceAndDopplerNpcHelper(hitpos.v, 0.05f, 0.2f);
                     case 8:
@@ -855,7 +855,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                         a += 12.0f;
                         b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f);
                         b += 0.6f;
-                        spawnDebris1Npc((s32)hitpos.v, (s32)dir.v, a, b,
+                        spawnDebris1Npc(hitpos.v, dir.v, a, b,
                                         fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                     }
                 }
@@ -871,7 +871,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
 
                     rad = sqrtfAsm(ctx->mesh->object_entry->afloat_list[3]);
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
-                    spawnNpcType0xAFromTemplate((s32)pos.v, rad);
+                    spawnNpcType0xAFromTemplate(pos.v, rad);
                     f = 1.0f;
                     if (hit->proj != NULL) {
                         f = hit->proj->power;
@@ -879,7 +879,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     if (f > 3.0f) {
                         zmemcpy((u8 *)m, (u8 *)ctx->frame, sizeof(Mat4x3));
                         transformLimbStrideAnchorsLocal(self->unk16, m[3], NULL);
-                        gameStateByteGatedNpcHelper(2, (s32)m, 0, 0.8f, 1.0f, 0.4f);
+                        gameStateByteGatedNpcHelper(2, m, 0, 0.8f, 1.0f, 0.4f);
                     }
                     if (f > 6.0f) {
                         f = 6.0f;
@@ -910,7 +910,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                             a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
                             a += 12.0f;
                             b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) * c + c;
-                            spawnDebris1Npc((s32)at.v, (s32)dir.v, a, b,
+                            spawnDebris1Npc(at.v, dir.v, a, b,
                                             (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f) * h);
                         }
                     } while (0);
