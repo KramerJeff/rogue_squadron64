@@ -70,7 +70,7 @@ s32 lve_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lve_checkComplexObjectives(void) {
+s32 lve_checkComplexObjectives(f32 dt) {
     f32 temp_fs0;
     f32 var_a1;
     s32 temp_v0;

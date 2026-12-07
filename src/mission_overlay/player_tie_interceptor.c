@@ -1,4 +1,9 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
 
@@ -22,7 +27,6 @@
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
 
-extern s32 D_main_bss_80130B58;
 
 s32 countTrailingZeros16(u16);
 
@@ -86,9 +90,6 @@ typedef struct {
     f32 f4;
 } TieState;
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -165,17 +166,9 @@ typedef struct {
     f32 x, y, z;
 } TieVec3;
 
-typedef struct {
-    u8 pad0[4];
-    u8 *u4;
-    u8 pad8[0x144 - 8];
-} TieCell;
-
-extern TieCell D_main_bss_80138D18[];
 extern f32 D_mission_overlay_801099C4[];
 extern f32 D_mission_overlay_801099B0[];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 void triggerTieInterceptorEffect(TieFire *, u32);
 
 void triggerTieInterceptorEffect(TieFire *e, u32 side) {
@@ -194,7 +187,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
     } else {
         lookupHmtTextureByName((void *)p->object, (u8 *)"a_b", sd & 1, m[0], NULL, 0);
     }
-    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801099C4[(sd & 3) * 3], p);
         if (e->h8 != 0xFFFF) {
             dir[0] = e->target[0] - m[0][0];
@@ -211,7 +204,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
         }
     }
     dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_801099B0, 1, 12.5f, p->blasterDamageMultiplier);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)&p->unk028, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
@@ -250,8 +243,8 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
             p->fire_mode++;
@@ -261,7 +254,7 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
             p->blaster_to_fire = 0;
         }
     }
-    found = findLockOnTarget(&p->posX, &e->target, e->h8, 8.0f, 0.992f, 12.5f);
+    found = findLockOnTarget(&p->frame, &e->target, e->h8, 8.0f, 0.992f, 12.5f);
     target = found;
     out[0] = found;
     /* Redundant branch: both arms store the same halfword, and the target keeps it. */
@@ -274,15 +267,10 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
 }
 
 extern u8 D_mission_overlay_801099BC[];
-extern u32 D_mission_overlay_8010CA1C;
 void computeTieInterceptorTransform(TieState *, f32);
 
-void *walkMeshdef0List(char *);
 
 
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     s32 *state = (s32 *)self->unk04;
@@ -300,10 +288,10 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         state = rs_malloc(0x18, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("tie_inter");
+        p->object = walkMeshdef0List("tie_inter");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -327,7 +315,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         p = &gPlayers[state[0]].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerTieInterceptorInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -355,13 +343,13 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         p = &gPlayers[state[0]].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, &p->posX, 1.0f);
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

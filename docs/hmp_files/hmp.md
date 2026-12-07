@@ -102,5 +102,5 @@ struct hmp_tile {
 ## Utility Programs
 
 I've made a couple utility functions for dealing with HMP files.
-[hmp_parse.c](./docs/hmp_files/hmp_parse.c) Presents the HMP data in a more human-redable format, while [hmp_to_png.c](./docs/hmp_files/hmp_to_png.c) takes the height data and turns it into a png file.
+[hmp_parse.c](/docs/hmp_files/hmp_parse.c) Presents the HMP data in a more human-redable format, while [hmp_to_png.c](/docs/hmp_files/hmp_to_png.c) takes the height data and turns it into a png file.
 I'm probably doing something wrong the PNG conversion though, the images come out updside down.

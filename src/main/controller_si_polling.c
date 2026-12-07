@@ -11,10 +11,17 @@ OSContPad    gControllerPads[4];
 OSMesg       gSIEventMesgBuf;
 OSMesgQueue  D_main_8010FF50;
 OSMesg       D_main_8010FF68;
+/* Not referenced: the 4 bytes at 0x8010FF6C between D_main_8010FF68 and the thread, declared so the objects
+   after it keep their original addresses. */
 u32          bss_padding;
 OSThread     D_main_8010FF70;
 u8           D_main_8010FF70_stack[0x400];
 struct D_main_80110520 D_main_80110520[4];
+/* Serial-bus state flags, volatile because the SI thread (siServiceThread) and its callers run concurrently:
+   80110741 SI poll in progress (set and cleared by siServiceThread, busy-waited on by waitForSerialIdle),
+   80110742 serial bus held by another user (set by waitForSerialIdle, cleared by releaseSerialLock, read by
+   wakeSerialThreadOnSi), 80110740 rumble enabled (initRumblePakSlots/setRumbleSuspended/initSiQueue write it,
+   the rumble start/stop calls test it; no cross-thread access to it is proven, it is declared like its neighbours). */
 volatile u8  D_main_bss_80110740;
 volatile u8  D_main_bss_80110741;
 volatile u8  D_main_bss_80110742;
@@ -180,6 +187,9 @@ void initRumblePakSlots(void) {
     }
 }
 
+/* unk6A is cleared once after the if/else. The store after the join label recomputes the element address (cse stops
+   at the label), which keeps the loop large enough that loop.c leaves the constant 4 and &gSIEventMesgQueue inside
+   it; reorg then copies the store into the delay slot of the then-arm's jump, giving the two stores of the target. */
 void serviceRumblePakMotors(void) {
     s32 var_s1;
 
@@ -193,12 +203,10 @@ void serviceRumblePakMotors(void) {
 
         if (osMotorInit(&gSIEventMesgQueue, &D_main_80110520[var_s1].pfs, var_s1) == 0) {
             osMotorStop(&D_main_80110520[var_s1].pfs);
-            do { } while (0);
-            D_main_80110520[var_s1].unk6A = 0;
         } else {
             D_main_80110520[var_s1].unk68 = 0;
-            D_main_80110520[var_s1].unk6A = 0;
         }
+        D_main_80110520[var_s1].unk6A = 0;
     }
     osSendMesg(&D_main_bss_80110750, NULL, 0);
 }

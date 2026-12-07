@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "PR/sptask.h"
 #include "main/bss_801128E0.h"
 #include "main/video_scheduler.h"
 #include "main/display_list_builder.h"
@@ -12,7 +13,6 @@ extern s32 D_main_800377C4;
 
 /* FbArbiter, SpSchedFlags, PostSwapFlags and ViModeCopy are in main/bss_801128E0.h. */
 
-extern u32 D_main_bss_8011A890;
 extern OSMesgQueue D_main_bss_8011A408;
 extern OSMesg D_main_bss_8011A830;
 extern OSMesgQueue D_main_8011A7E8;
@@ -20,33 +20,9 @@ extern OSMesg D_main_bss_8011DC64;
 extern u32 D_main_bss_80128D30;
 extern u64 *D_main_bss_8011A4C0;
 extern u8 D_main_80128CE0;
-// local copy of libultra's OSTask_t (PR/sptask.h is not in include/)
-typedef struct {
-    u32 type;
-    u32 flags;
-    u64 *ucode_boot;
-    u32 ucode_boot_size;
-    u64 *ucode;
-    u32 ucode_size;
-    u64 *ucode_data;
-    u32 ucode_data_size;
-    u64 *dram_stack;
-    u32 dram_stack_size;
-    u64 *output_buff;
-    u64 *output_buff_size;
-    u64 *data_ptr;
-    u32 data_size;
-    u64 *yield_data_ptr;
-    u32 yield_data_size;
-} RsOSTask_t;
-typedef union {
-    RsOSTask_t t;
-    long long force_structure_alignment;
-} RsOSTask;
-extern RsOSTask *D_main_bss_80128CE4;
-extern RsOSTask gspTask;
+extern OSTask *D_main_bss_80128CE4;
 extern u8 rspbootTextStart[];
-extern u8 findModelAnimKeyframeByPhase[];
+extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 void clearFrameReadyFlag(void);
 u32 getTimeSinceLastFrame(void);
 void emitCombinerStateAndPatch(u32 arg0, u8 arg1);
@@ -126,7 +102,7 @@ void viRetraceHandlerThread(void) {
             osSendMesg(&D_main_bss_80128CF0, NULL, 1);
         }
         osYieldThread();
-        cb = D_main_bss_8011A8A4;
+        cb = D_main_bss_8011A870.siCallbacks;
         for (i = 0; i < 4; i++) {
             if (*cb != NULL) {
                 (*cb)();
@@ -146,22 +122,22 @@ s32 getInactiveBufferIndex(void) {
 
 typedef struct {
     u8 type;
-    RsOSTask *task;
+    OSTask *task;
 } RsSpMsg;
 extern OSMesg D_main_8011A8D0;
 extern OSMesg D_main_bss_80114384;
 extern OSMesg D_main_bss_80128C68;
 extern u8 D_main_bss_80128C70;
 extern u32 D_main_bss_80128C78;
-extern RsOSTask *D_main_bss_80128D38;
-extern RsOSTask *D_main_bss_80128D3C;
-extern RsOSTask *D_main_bss_80128D40;
+extern OSTask *D_main_bss_80128D38;
+extern OSTask *D_main_bss_80128D3C;
+extern OSTask *D_main_bss_80128D40;
 extern u8 D_main_bss_80128D44;
 u32 getTimeLow32(void);
-void osSpTaskLoad(RsOSTask *tp);
-void osSpTaskStartGo(RsOSTask *tp);
+void osSpTaskLoad(OSTask *tp);
+void osSpTaskStartGo(OSTask *tp);
 void osSpTaskYield(void);
-u32 osSpTaskYielded(RsOSTask *tp);
+u32 osSpTaskYielded(OSTask *tp);
 void spTaskSchedulerThread(void) {
     RsSpMsg *msg;
     u8 *evt;
@@ -176,16 +152,16 @@ void spTaskSchedulerThread(void) {
     D_main_bss_80128D3C = NULL;
     D_main_bss_80128D44 = 0;
     D_main_bss_80128D40 = NULL;
-    D_main_bss_8011A89A.sched.audioActive = 0;
+    D_main_bss_8011A870.sched.sched.audioActive = 0;
     D_main_bss_80128D34 = -1;
     while (1) {
         osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
         switch (msg->type) {
             case 1:
-                if (D_main_bss_8011A89A.sched.rspBusy == 0 && D_main_bss_8011A89A.sched.audioActive == 0) {
+                if (D_main_bss_8011A870.sched.sched.rspBusy == 0 && D_main_bss_8011A870.sched.sched.audioActive == 0) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D38 = msg->task;
-                    D_main_bss_8011A89A.sched.rspBusy = 1;
+                    D_main_bss_8011A870.sched.sched.rspBusy = 1;
                     D_main_bss_80128C78 = getTimeLow32();
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
@@ -195,14 +171,14 @@ void spTaskSchedulerThread(void) {
                 }
                 break;
             case 2:
-                if (D_main_bss_8011A89A.sched.audioActive == 0) {
-                    D_main_bss_8011A89A.sched.audioActive = 1;
-                    if (D_main_bss_8011A89A.sched.rspBusy != 0) {
+                if (D_main_bss_8011A870.sched.sched.audioActive == 0) {
+                    D_main_bss_8011A870.sched.sched.audioActive = 1;
+                    if (D_main_bss_8011A870.sched.sched.rspBusy != 0) {
                         osSpTaskYield();
                         D_main_bss_80128D40 = msg->task;
                     } else {
-                        D_main_bss_8011A89A.sched.yieldState = 2;
-                        D_main_bss_8011A89A.sched.rspBusy = 1;
+                        D_main_bss_8011A870.sched.sched.yieldState = 2;
+                        D_main_bss_8011A870.sched.sched.rspBusy = 1;
                         osSpTaskLoad(msg->task);
                         osSpTaskStartGo(msg->task);
                     }
@@ -217,34 +193,34 @@ void spTaskSchedulerThread(void) {
                     osSpTaskStartGo(D_main_bss_80128D40);
                     D_main_bss_80128D40 = NULL;
                     if (r == 0) {
-                        D_main_bss_8011A89A.sched.yieldState = 0;
+                        D_main_bss_8011A870.sched.sched.yieldState = 0;
                     } else {
-                        D_main_bss_8011A89A.sched.yieldState = 1;
+                        D_main_bss_8011A870.sched.sched.yieldState = 1;
                     }
                     break;
                 }
-                if (D_main_bss_8011A89A.sched.yieldState == 1) {
-                    D_main_bss_8011A89A.sched.audioActive = 0;
+                if (D_main_bss_8011A870.sched.sched.yieldState == 1) {
+                    D_main_bss_8011A870.sched.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 1);
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_8011A89A.sched.yieldState = 0;
+                    D_main_bss_8011A870.sched.sched.yieldState = 0;
                     break;
                 }
-                if (D_main_bss_8011A89A.sched.yieldState == 0) {
+                if (D_main_bss_8011A870.sched.sched.yieldState == 0) {
                     if (D_main_bss_80128D44 != 0) {
                         D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
                         D_main_bss_80128D44 = 0;
                         osSendMesg(&D_main_bss_8011A818, NULL, 0);
                     }
-                    if (D_main_bss_8011A89A.sched.audioActive != 0) {
-                        D_main_bss_8011A89A.sched.audioActive = 0;
+                    if (D_main_bss_8011A870.sched.sched.audioActive != 0) {
+                        D_main_bss_8011A870.sched.sched.audioActive = 0;
                         osSendMesg(&D_main_bss_8011A800, NULL, 0);
                     }
                 } else {
-                    D_main_bss_8011A89A.sched.audioActive = 0;
+                    D_main_bss_8011A870.sched.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 0);
-                    D_main_bss_8011A89A.sched.yieldState = 0;
+                    D_main_bss_8011A870.sched.sched.yieldState = 0;
                 }
                 if (D_main_bss_80128D3C != NULL) {
                     D_main_bss_80128D38 = D_main_bss_80128D3C;
@@ -255,7 +231,7 @@ void spTaskSchedulerThread(void) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D30 = osGetTime();
                 } else {
-                    D_main_bss_8011A89A.sched.rspBusy = 0;
+                    D_main_bss_8011A870.sched.sched.rspBusy = 0;
                 }
                 break;
         }
@@ -296,10 +272,9 @@ extern u8 D_main_80037830[];
 extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
 extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
 extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
-/* D_main_bss_8011A920 (u32, bss_801128E0.h) is followed by the VI retrace thread stack: 0x2000 bytes at +0x8. */
-#define VI_RETRACE_STACK_TOP ((u8 *)&D_main_bss_8011A920 + 0x8 + 0x2000) /* integer address arithmetic: the stack has no symbol of its own */
+extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
+#define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
 extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
-extern u8 D_main_bss_8011D498[];       /* top of the SP task scheduler thread stack */
 extern OSMesg D_main_bss_80128D28;
 u8 getViModeType(void);
 void rs_memset(u8 *, u8, u32);
@@ -343,7 +318,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
         osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
                        VI_RETRACE_STACK_TOP, 0x75);
         osStartThread(&D_main_bss_8011CD28);
-        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, D_main_bss_8011D498,
+        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, (u8 *)D_main_bss_8011D498,
                        0x7A);
         osStartThread(&D_main_bss_8011DA98);
         osCreateThread(&D_main_bss_8011CED8, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,
@@ -751,7 +726,7 @@ s32 bufferArbiterAllocSlot(u8 mode) {
         for (i = 0; i < D_main_bss_80128E98.count; i++) {
             if (D_main_bss_80128E98.state[i] == 0) {
                 D_main_bss_80128E98.state[i] = 1;
-                D_main_bss_80128E98.frameId[i] = D_main_bss_8011A890;
+                D_main_bss_80128E98.frameId[i] = D_main_bss_8011A870.frameCounter;
                 clearFrameReadyFlag();
                 ret = D_main_bss_80128E98.fb[i];
                 goto out;
@@ -809,13 +784,13 @@ void postSwapRdpReset(void) {
             gspTask.t.data_ptr = D_main_bss_8011A4C0 - 1;
             gspTask.t.data_size = 0;
             gspTask.t.ucode_boot = (u64 *)rspbootTextStart;
-            gspTask.t.ucode_boot_size = findModelAnimKeyframeByPhase - rspbootTextStart;
+            gspTask.t.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
             gspTask.t.ucode = (u64 *)D_main_800377C0;
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);
             msg = &D_main_80128CE0;
-            D_main_bss_8011A89A.sched.gfxSent = 1;
-            D_main_bss_8011A89A.sched.dpNotify = 1;
+            D_main_bss_8011A870.sched.sched.gfxSent = 1;
+            D_main_bss_8011A870.sched.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80128CE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -857,10 +832,10 @@ void dpInterruptHandlerThread(void) {
         osRecvMesg(&D_main_bss_8011A408, NULL, 1);
         D_main_bss_80128D34 = (u32)osGetTime() - D_main_bss_80128D30;
         D_main_bss_80128EDC = getTimeSinceLastFrame();
-        if (D_main_bss_8011A89A.sched.dpNotify != 0) {
+        if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
             osSendMesg(&D_main_8011A7E8, NULL, 0);
         }
-        D_main_bss_8011A89A.sched.dpDone = 0;
+        D_main_bss_8011A870.sched.sched.dpDone = 0;
     }
 }
 

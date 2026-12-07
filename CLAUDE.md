@@ -61,8 +61,9 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   the asn64 assembler's reordering) and `mips-linux-gnu-as`.
 - After changing `tools/modern-asn64.py`, run `python3 tools/test_modern_asn64.py`, then the full build and hash.
 - Compiler: SN gcc 2.8.1 at `-O2` by default. Some files are pinned in the `Makefile` to gcc 2.7.2 (`GCC272SN0001`),
-  some also to `-O3`, `-ffast-math` or `-fno-delayed-branch`. One file uses one setting for all of its functions;
-  never change a file's compiler to fix a single function.
+  some also to `-O3`, `-ffast-math`, `-fno-delayed-branch` or `-fno-builtin` (`asset_dma_manifest.c` and
+  `save_eeprom_pak.c`, whose `memcpy` is a real call). One file uses one setting for all of its functions; never
+  change a file's compiler to fix a single function.
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
   someone is mid-edit, makes every later check meaningless.
 
@@ -70,8 +71,8 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
 
 - `src/<segment>/<name>.c`: segments are `main`, `zlib`, `menu_overlay`, `mission_overlay` and
   `cinematic_overlay`. The three overlays share one vram region (`800A5130_overlay`). Files are named for what they
-  mostly contain (`musyx_synth.c`, `npc_at_at.c`); `docs/RENAME_PLAN.md` maps each name back to the ROM offset it was
-  named by until 2026-12-06. Hand-written assembly segments keep their offsets (`main/192E0`, `main/8F970`).
+  mostly contain (`musyx_synth.c`, `npc_at_at.c`); the "File renames" section of `docs/HISTORY.md` maps each name back to the
+  ROM offset it was named by until 2026-12-06. Hand-written assembly segments keep their offsets (`main/192E0`, `main/8F970`).
   A new name is `snake_case`, unique in its segment, and must not match a game-wide header in `include/*.h`:
   `include/<segment>/radar.h` would shadow `include/radar.h` for every nested `#include "radar.h"`.
 - `include/<segment>/<file>.h`: per-file prototypes. Game-wide types and globals are in `include/*.h`.
@@ -83,7 +84,9 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   `%lo` here, then re-split; never edit `asm/` by hand.
 - `docs/`: notes on file formats (`hob_files`, `hmp_files`, `dat_files`, `snd_files`...) and game systems
   (`npc_stuff`, `hud_stuff`, `dma_slots`...). Check here before guessing a struct layout.
-- `docs/breadth_pass/`, `docs/depth_pass/`: how the multi-agent matching passes are run (see below).
+- `docs/ROADMAP.md`: what is left to do. `docs/HISTORY.md`: what was done, wave by wave, with its lessons.
+- `docs/matching/`: `WORKER_BRIEF.md` (how to match), `HANDOFF.md` (how to run workers), `reports/` (one per file).
+- `docs/code_audit/`: `ISSUES.md` (open code issues) and the audit reports in `phase4/`.
 
 ## Matching a function
 
@@ -99,6 +102,7 @@ Tools (run in WSL; each takes the C file path first):
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | decomp-permuter on one function (needs `~/decomp-permuter`); works in `~/permuter_runs/<func>/` |
 | `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | the permuter batch: permutes every `NON_MATCHING` draft (`--only`, `--seed`, `--list`). Changes nothing in the repo; carry a score-0 candidate back by hand and confirm with `check_func.py` |
 | `python3 tools/permuter_best.py <func> [--diff]` | best permuter candidate for a function |
+| `python3 tools/audit/audit.py decls --touching <file.c ...> --fail-on-high` | after a wave: new declaration mismatches the touched files introduced (all passes: `audit.py all`; `ISSUES.md` section 10) |
 
 The loop is: replace the function's `INCLUDE_ASM` line in place with C (keep the function order), run
 `check_func.py <file> <func>`, iterate. A file is done for the session only when `check_func.py <file>` ends in
@@ -120,7 +124,7 @@ Rules:
   delete the `INCLUDE_RODATA` line the compiler now emits for you. Keep the line and use `extern` only when a
   function still in assembly also references that symbol. `check_func.py` reports a `.rodata` size problem when
   this is wrong.
-- **No inline assembly in code**, except the three helpers described in the breadth worker brief: `sqrtfAsm`
+- **No inline assembly in code**, except the three helpers described in the worker brief: `sqrtfAsm`
   (`sqrt.s` without a NaN check), `sqrtfAsmMovable` (the same `sqrt.s`, not volatile, approved 2026-12-04) and
   `fabsfAsm` (an `abs.s` the compiler will not schedule across). Never define symbols or data in an `__asm__` block to dodge a relocation; that is a
   symbol-file or yaml fix.
@@ -132,28 +136,26 @@ Rules:
 - Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
   alignment padding.
 - If a shared header declaration is wrong, prefer fixing the header and re-checking every file that includes it
-  (`bash tools/check_all.sh`). Several are known wrong; they are listed in `docs/breadth_pass/HANDOFF.md`
-  ("Header declarations that are wrong"), and those workarounds are noted in the per-file reports.
-- Before working on a file, read `docs/breadth_pass/reports/<file>.md` if it exists. It lists what was tried, the
+  (`bash tools/check_all.sh`). Several are known wrong; they are listed in `docs/code_audit/ISSUES.md`
+  section 6 and `docs/matching/HANDOFF.md`, and those workarounds are noted in the per-file reports.
+- Before working on a file, read `docs/matching/reports/<file>.md` if it exists. It lists what was tried, the
   local structs, and what is blocked outside the file.
 
 The matching tricks that have worked here (register allocation, scheduling, inlines, `do { } while (0)`, gcc 2.7.2
-`MEM_IN_STRUCT` aliasing, rodata padding words) are in `docs/breadth_pass/WORKER_BRIEF.md` and
-`docs/depth_pass/WORKER_BRIEF.md`. Read them before a long matching session. The depth hand-off also lists what is
-known *not* to work. For functions over 800 instructions, read the "Giants" sections of the depth worker brief
-(how to work, fork leads, the tricks that decided each match) and of `docs/depth_pass/HANDOFF.md` (picking targets,
-verifying, the relocation and prototype fixes after a wave).
+`MEM_IN_STRUCT` aliasing, rodata padding words) are in `docs/matching/WORKER_BRIEF.md`. Read it before a long matching session. The hand-off,
+`docs/matching/HANDOFF.md`, also lists what is known *not* to work. For functions over 800 instructions, read the
+"Giants" sections of both (how to work, fork leads, the tricks that decided each match; picking targets, verifying,
+the relocation and prototype fixes after a wave).
 
-**Where lessons go.** When a wave or a session teaches something reusable, write it into the brief or hand-off it
-belongs to (worker-side or orchestrator-side), not only into a per-file report, `BRANCH_SUMMARY.md` or a worker
-prompt. Those two files are what the next session reads.
+**Where lessons go.** When a wave or a session teaches something reusable, write it into `docs/matching/WORKER_BRIEF.md`
+(worker-side) or `docs/matching/HANDOFF.md` (orchestrator-side), not only into a per-file report, `HISTORY.md` or a
+worker prompt. Those two files are what the next session reads.
 
 ## Coordination: agent workers
 
 - Large matching passes are run by an orchestrating session that hands one file to each worker agent. The
-  procedure, prompt templates, queue and costs are in `docs/breadth_pass/HANDOFF.md` and
-  `docs/depth_pass/HANDOFF.md`. Their "where things stand" numbers are a snapshot from 2026-11-28; get live counts
-  from `match_queue.py` / `depth_queue.py`.
+  procedure, prompt templates and costs are in `docs/matching/HANDOFF.md`. Get live counts from `match_queue.py` /
+  `depth_queue.py`.
 - While any worker is editing: never run `make`, `splat`, `check_func.py --snapshot`, `try_enable_drafts.py` or the
   permuter batch. Headers, `Makefile`, yaml, linker scripts, symbol files and tools belong to the orchestrator, and
   change only when no worker is running.
@@ -165,6 +167,6 @@ prompt. Those two files are what the next session reads.
 - Before committing a source file, `check_func.py <file>` must end in `OBJECT MATCH`. After changes outside `src/`
   (headers, yaml, symbols, linker script, Makefile), run the full build and hash check as well.
 - Commit one file's matching work at a time, together with its report:
-  `git add src/main/XXXXX.c docs/breadth_pass/reports/XXXXX.md`.
+  `git add src/main/XXXXX.c docs/matching/reports/XXXXX.md`.
 - Message style (see `git log`): `Match N <what they do> functions in <segment>/<file>`, e.g.
   `Match 9 NPC query and cue dispatch functions in main/npc_cues_emitters`.

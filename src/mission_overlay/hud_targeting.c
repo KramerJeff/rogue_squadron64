@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/terrain_sampling.h"
+#include "main/192E0.h"
 
 #include "crafts.h"
 #include "game_settings.h"
@@ -8,6 +10,7 @@
 #include "secondary_weapons.h"
 
 #include "main/bss_80139020.h"
+#include "main/bss_80130B10.h"
 #include "main/math_vec_trig.h"
 #include "main/texture_loader.h"
 #include "main/npc_slots.h"
@@ -27,7 +30,6 @@ static struct hud_struct D_mission_overlay_8010CA30[2];
 
 // Interim Data externs
 extern char *D_mission_overlay_8010B424[];
-extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", D_mission_overlay_800A90B0);
 
@@ -179,7 +181,7 @@ void resetHudInstancesAndUnbindNpcs(void) {
 }
 
 struct HudVec3 {
-    f32 x, y, z;
+    f32 v[3];
 };
 
 /*
@@ -253,19 +255,19 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
                     continue;
                 }
                 if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, &p.x);
+                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, p.v);
                 } else {
                     p = *(struct HudVec3 *)ctx->unk08;
                 }
-                d.x = p.x - pos[0];
-                d.y = p.y - pos[1];
-                d.z = p.z - pos[2];
-                len = vec3Length(&d.x);
+                d.v[0] = p.v[0] - pos[0];
+                d.v[1] = p.v[1] - pos[1];
+                d.v[2] = p.v[2] - pos[2];
+                len = vec3Length(d.v);
                 if (0.0f < len && len < 20.0f) {
-                    d.x /= len;
-                    d.y /= len;
-                    d.z /= len;
-                    if (vec3Dot(&d.x, pos + 3) > 0.985f) {
+                    d.v[0] /= len;
+                    d.v[1] /= len;
+                    d.v[2] /= len;
+                    if (vec3Dot(d.v, pos + 3) > 0.985f) {
                         if (n == current) {
                             found = 1;
                             curPos = p;
@@ -312,7 +314,6 @@ struct HudModelPoint {
 
 struct D_main_bss_801394E8_type;
 extern u8 D_main_bss_80138058[];
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, void *);
 
 s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_main_bss_801394E8_type *model) {
     struct HudTerrainHit hit;
@@ -324,21 +325,21 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_mai
     struct HudModelPoint base;
     f32 t;
 
-    lookupHmtTextureByName(model, "a", 0, &base.pos.x, rot, 0);
+    lookupHmtTextureByName(model, "a", 0, base.pos.v, rot, 0);
     pos = base.pos;
-    dir.x = mtx[3] * 4.0f + mtx[9];
-    dir.y = mtx[4] * 4.0f + mtx[10] + 2.0f;
+    dir.v[0] = mtx[3] * 4.0f + mtx[9];
+    dir.v[1] = mtx[4] * 4.0f + mtx[10] + 2.0f;
     t = 0.0f;
-    dir.z = mtx[5] * 4.0f + mtx[11];
+    dir.v[2] = mtx[5] * 4.0f + mtx[11];
     do {
-        next.x = pos.x + dir.x * 0.1f;
-        next.y = pos.y + dir.y * 0.1f;
-        next.z = pos.z + dir.z * 0.1f;
-        dir.y += 1.2f;
-        delta.x = next.x - pos.x;
-        delta.y = next.y - pos.y;
-        delta.z = next.z - pos.z;
-        if (!sampleTerrainAtNpcPosition(&pos.x, &delta.x, D_main_bss_80138058, &hit)) {
+        next.v[0] = pos.v[0] + dir.v[0] * 0.1f;
+        next.v[1] = pos.v[1] + dir.v[1] * 0.1f;
+        next.v[2] = pos.v[2] + dir.v[2] * 0.1f;
+        dir.v[1] += 1.2f;
+        delta.v[0] = next.v[0] - pos.v[0];
+        delta.v[1] = next.v[1] - pos.v[1];
+        delta.v[2] = next.v[2] - pos.v[2];
+        if (!sampleTerrainAtNpcPosition(pos.v, delta.v, D_main_bss_80138058, &hit)) {
             t += 0.1f;
             pos = next;
         } else {
@@ -478,7 +479,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
                         if (ctx) {
                             if (ctx->unk0C != 0) {
                                 transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C,
-                                                           &h->targetPos.x);
+                                                           h->targetPos.v);
                             } else {
                                 h->targetPos = *(struct HudVec3 *)ctx->unk08;
                             }
@@ -751,22 +752,6 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
     return ret;
 }
 
-/* The per-player vehicle slots (stride 0x144, see initPlayerVehicleStateTables). */
-struct HudVehicleSlotState {
-    /* 0x00 */ u8 pad00[4];
-    /* 0x04 */ u16 mode;
-    /* 0x06 */ u8 pad06[0x22];
-    /* 0x28 */ Mat4x3 mtx;
-};
-
-struct HudVehicleSlot {
-    /* 0x000 */ u8 active;
-    /* 0x001 */ u8 pad001[3];
-    /* 0x004 */ struct HudVehicleSlotState *state;
-    /* 0x008 */ u8 pad008[0x13C];
-};
-
-extern struct HudVehicleSlot D_main_bss_80138D18[];
 
 /* The view a HUD frame is drawn into: screen size, field of view, view matrix and the ui_element draw list. */
 struct HudCam {
@@ -793,7 +778,6 @@ struct HudFloat2 {
 extern struct HudByte2 D_mission_overlay_8010B3F0[];
 extern struct HudFloat2 D_mission_overlay_8010B3FC[];
 u8 isCameraTransitionIdle(void);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 f32 cosf(f32);
 f32 sinf(f32);
 
@@ -859,7 +843,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         } else {
             v[0] = v[1] = v[2] = 0.0f;
         }
-        if (D_main_bss_80138D18[0].state->mode != 3) {
+        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
             pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
             pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
@@ -867,9 +851,11 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             pts[1][1] = aim[1] + v[1] + aim[4] * 6.0f;
             pts[1][2] = aim[2] + v[2] + aim[5] * 6.0f;
         } else {
+            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -930,7 +916,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (h->secondaryWeaponState == 0) {
             break;
         }
-        if (D_main_bss_80138D18[0].state->mode != 3) {
+        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + aim[3] * 2.0f;
             pts[0][1] = aim[1] + aim[4] * 2.0f;
             pts[0][2] = aim[2] + aim[5] * 2.0f;
@@ -938,9 +924,11 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             pts[1][1] = aim[1] + aim[4] * 6.0f;
             pts[1][2] = aim[2] + aim[5] * 6.0f;
         } else {
+            // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
+            // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].state->mtx[0];
+                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -1029,7 +1017,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         }
         f = (*cam)->fov * 0.008726646f;
         f = cosf(f) / sinf(f);
-        transformVec3ByMat34((*cam)->mtx, &h->targetPos.x, pts[0]);
+        transformVec3ByMat34((*cam)->mtx, h->targetPos.v, pts[0]);
         if ((*cam)->nearZ < pts[0][2] && pts[0][2] < (*cam)->farZ) {
             pts[0][0] = pts[0][0] * f / pts[0][2] * 0.75f;
             pts[0][1] = pts[0][1] * f / pts[0][2];
@@ -1197,7 +1185,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
         break;
     case SECONDARY_WEAPON_ION_CANNON:
         lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
-        if (D_main_bss_80138D18[gPlayers[0].inner.unk0B8].state->mode == 3 && gPlayers[0].inner.unk0B4 == 1) {
+        if (D_main_bss_80138D18[gPlayers[0].inner.unk0B8].camera->unk04 == 3 && gPlayers[0].inner.unk0B4 == 1) {
             accumulateVectorInObjectFrame(xf[0], D_mission_overlay_8010B4CC, (f32 *)&gPlayers[0].inner);
         }
         one = 1.0f;

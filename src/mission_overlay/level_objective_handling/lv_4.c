@@ -37,7 +37,7 @@ s32 lv4_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv4_checkComplexObjectives(void) {
+s32 lv4_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
     s32 temp_v0_2;
     s32 temp_v0_3;

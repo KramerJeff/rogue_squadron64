@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 
 s32 lv4_initializeObjectTracking(void);
-s32 lv4_checkComplexObjectives(void);
+s32 lv4_checkComplexObjectives(f32 dt);
 void func_mission_overlay_80103994(void);
 void func_mission_overlay_801039B0(void);
 void func_mission_overlay_80103A00(void);

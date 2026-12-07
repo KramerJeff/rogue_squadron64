@@ -33,11 +33,12 @@
 #include "main/song_sequencer.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/dat_file_loading.h"
+#include "main/bss_80136FD0.h"
 
 // Interim BSS externs
 extern u8 D_menu_overlay_800CDC80[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
 extern struct ui_element bridgeShipBlueprints[9];
-extern u16 bridgeShipBlueprintTextureIds[8]; // This would make it undersized by 1, what gives?
+extern u16 bridgeShipBlueprintTextureIds[9]; // the loop in bridgeLoadShipBlueprints fills 9 entries (symbol is 0x20 bytes)
 extern struct xy_offset D_menu_overlay_800CDF80[9];
 extern struct some_ui_list_root *D_menu_overlay_800CDCDC;
 extern struct bridge_mini_hob bridgeBlueLightHobs[7];
@@ -103,7 +104,6 @@ extern u8 bridgeMenuDesiredLevel;
 extern u8 D_menu_overlay_800CDABF;
 extern f32 D_menu_overlay_800CDB0C;
 extern void *D_menu_overlay_800CDFB0;
-void setVoiceLineLoopFlag(void *);
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -114,17 +114,6 @@ struct MeshListObj {
     struct MeshListNode node;
 };
 
-struct UnkBridgeScene {
-    u8 pad00[0x4];
-    struct MeshListObj *unk4;
-    u8 pad08[0x1C];
-    struct MeshListObj *unk24;
-    u8 pad28[0x1C];
-    struct MeshListObj *unk44;
-    u8 pad48[0x1C];
-    struct MeshListObj *unk64;
-};
-
 struct BridgeRenderCtx {
     struct MeshListNode *head;
     s32 unk4;
@@ -133,13 +122,11 @@ struct BridgeRenderCtx {
 
 #define gBridgeRenderCtx (*(struct BridgeRenderCtx *) D_menu_overlay_800CDC80)
 
-extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
 extern f32 D_menu_overlay_800CDAFC;
 extern f32 D_menu_overlay_800CDB14;
 extern void *D_menu_overlay_800CDFA4;
 extern f32 D_menu_overlay_800CE6A4;
 extern u8 bridgeMenuPreviousLevel;
-void setupCameraMatrices(void *);
 void handleCraftSelectInput(void);
 void runScriptedCraftCinematicEvent(f32);
 void spawnOrientedEffectWithEasedSpin(void);
@@ -200,7 +187,6 @@ struct BridgeRenderCtxFull {
 
 extern struct BridgeLight D_menu_overlay_800CDB20[4];
 extern u8 D_main_bss_80130B62;
-extern u32 D_main_bss_8013889C;
 extern OSId D_main_bss_80138920;
 extern s32 D_menu_overlay_800CDCE0;
 extern s32 D_menu_overlay_800CDCE4;
@@ -213,10 +199,10 @@ extern struct ui_element D_menu_overlay_800CDD80;
 extern u32 D_menu_overlay_800CDAD0;
 extern f32 D_menu_overlay_800CDB18;
 char *extractTextBeforeFmtChar(char *);
-struct MeshListObj *walkMeshdef0List(char *);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) D_menu_overlay_800CDC80)
-#define gBridgeScenes ((struct BridgeSceneEntry *) &D_menu_overlay_800CDCF0)
+extern struct BridgeSceneEntry D_menu_overlay_800CDCF0[4];
+#define gBridgeScenes D_menu_overlay_800CDCF0
 
 void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     char buf[0x28];
@@ -331,7 +317,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = walkMeshdef0List(extractTextBeforeFmtChar(scene->name));
+        scene->mesh = (struct MeshListObj *)walkMeshdef0List((u8 *)extractTextBeforeFmtChar(scene->name));
         clearVec4QuadStruct((void *) ((u8 *) scene->mesh + 0x28));
         applyFlagsToMeshTreeOrList(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
@@ -416,13 +402,13 @@ s32 tickCraftSelectScreen(void) {
     runScriptedCraftCinematicEvent(bridgeRotationVelocityMultiplier);
     gBridgeRenderCtx.head = NULL;
     spawnOrientedEffectWithEasedSpin();
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk64);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk24);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk44);
-    BRIDGE_LIST_PUSH(D_menu_overlay_800CDCF0.unk4);
+    BRIDGE_LIST_PUSH(gBridgeScenes[3].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[1].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[2].mesh);
+    BRIDGE_LIST_PUSH(gBridgeScenes[0].mesh);
     frameStartReset();
     gBridgeRenderCtx.unk8 = rebuildActiveDisplayObjectList(D_menu_overlay_800CDCDC);
-    setupCameraMatrices(&gBridgeRenderCtx);
+    setupCameraMatrices((struct CameraSetup *)&gBridgeRenderCtx);
     drawFrameProfilerBars();
     submitGfxFrame();
     handleLevelSelectStartConfirm();
@@ -454,7 +440,6 @@ extern f32 D_menu_overlay_800CDB00;
 extern f32 D_menu_overlay_800CDB08;
 extern f32 bridgeDisplayFlickerTimer;
 extern f32 bridgeRotationAngle;
-void releaseSceneObjectMeshTree(void *);
 f32 sinf(f32);
 
 void handleCraftSelectInput(void) {
@@ -526,10 +511,10 @@ void handleCraftSelectInput(void) {
             if (D_menu_overlay_800CDB00 == 1.0f) {
                 if (D_menu_overlay_800CDAB8 == 1) {
                     D_menu_overlay_800CDB20[2].next = NULL;
-                    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk44, NULL, 0x20000000, 0);
-                    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk64, NULL, 0x20000000, 0);
-                    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk44);
-                    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk64);
+                    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
+                    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
+                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
                     requestViFeatureChange(1);
                     D_menu_overlay_800CDAB8 = 0;
                 }
@@ -1297,9 +1282,6 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
-extern struct UnkBridgeScene D_menu_overlay_800CDCF0;
-void setVoiceLineLoopFlag(void *);
-void releaseSceneObjectMeshTree(void *);
 s32 beginSceneRenderFrame(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
@@ -1308,10 +1290,10 @@ void playExitSoundAndToggleScreenMeshes(void) {
     if (D_menu_overlay_800CDFB0 != NULL) {
         setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
     }
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk44, NULL, 0x10000000, 0);
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CDCF0.unk64, NULL, 0x10000000, 0);
-    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk44);
-    releaseSceneObjectMeshTree(D_menu_overlay_800CDCF0.unk64);
+    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
+    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
+    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
     beginSceneRenderFrame(1);
     updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
 }

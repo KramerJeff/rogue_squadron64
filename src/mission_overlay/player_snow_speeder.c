@@ -1,4 +1,9 @@
 #include "common.h"
+#include "mission_overlay/npc_at_at.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 #include "main/craft_npc_spawning.h"
@@ -59,7 +64,6 @@ struct SnowSpeederState {
 
 
 extern u8 D_main_8009EBBC;
-void *lookupHmtMaterialByName(void *, char *, s32 *);
 
 void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     struct SnowSpeederState *st = argv;
@@ -135,10 +139,10 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     st->unk04 = 0.0f;
     st->unk08 = 0.0f;
     /* the third argument receives the node pointer (the callee declares it s32 *) */
-    st->unk0C = lookupHmtMaterialByName(p->object, "botrns_l", (s32 *)&st->unk1C);
-    st->unk10 = lookupHmtMaterialByName(p->object, "botrns_r", (s32 *)&st->unk20);
-    st->unk14 = lookupHmtMaterialByName(p->object, "uptrns_l", (s32 *)&st->unk24);
-    st->unk18 = lookupHmtMaterialByName(p->object, "uptrns_r", (s32 *)&st->unk28);
+    st->unk0C = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "botrns_l", (s32 *)&st->unk1C);
+    st->unk10 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "botrns_r", (s32 *)&st->unk20);
+    st->unk14 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "uptrns_l", (s32 *)&st->unk24);
+    st->unk18 = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "uptrns_r", (s32 *)&st->unk28);
     p->unk194 = 4;
     resetEffectSequenceState();
     st->unk2F = 0xFF;
@@ -149,10 +153,6 @@ void playerSnowSpeederInit(void *argv, s32 arg1, s16 arg2) {
     st->unk10C = 0xFFFF;
 }
 
-/* gPlayers[i].inner.unk250 (the craft's orientation matrix); the target names it as its own symbol */
-extern struct {
-    f32 m[0x2A0 / 4];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 f32 cosf(f32);
@@ -333,27 +333,15 @@ void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
 }
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } EffectV3;
 
 typedef struct {
     EffectV3 r0, r1, r2, r3;
 } EffectM43;
 
-struct EffectSceneSlot {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-};
-
-
-extern struct EffectSceneSlot D_main_bss_80138D18[];
 extern f32 D_mission_overlay_80109640[];
 extern f32 D_mission_overlay_80109654[];
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 /* Turns the effect's forward and up vectors toward the tracked target; inlined twice in the target. */
 static inline void turnEffectTowardTarget(struct SnowSpeederState *st, f32 *pos) {
@@ -362,17 +350,17 @@ static inline void turnEffectTowardTarget(struct SnowSpeederState *st, f32 *pos)
     f32 quat[4];
     f32 ang;
 
-    dir.x = st->unk110[0] - pos[0];
-    dir.y = st->unk110[1] - pos[1];
-    dir.z = st->unk110[2] - pos[2];
-    normalize_vector(&dir.x);
-    ang = constMinusSinfApprox(vec3Dot(pos + 3, &dir.x)) * 57.295776f;
-    vec3Cross(&axis.x, pos + 3, &dir.x);
-    quatFromAxisAngleSafe(quat, &axis.x, ang * 0.6f);
+    dir.v[0] = st->unk110[0] - pos[0];
+    dir.v[1] = st->unk110[1] - pos[1];
+    dir.v[2] = st->unk110[2] - pos[2];
+    normalize_vector(dir.v);
+    ang = constMinusSinfApprox(vec3Dot(pos + 3, dir.v)) * 57.295776f;
+    vec3Cross(axis.v, pos + 3, dir.v);
+    quatFromAxisAngleSafe(quat, axis.v, ang * 0.6f);
     dir = *(EffectV3 *)(pos + 3);
-    rotateVec3ByQuat(quat, &dir.x, pos + 3);
+    rotateVec3ByQuat(quat, dir.v, pos + 3);
     dir = *(EffectV3 *)(pos + 6);
-    rotateVec3ByQuat(quat, &dir.x, pos + 6);
+    rotateVec3ByQuat(quat, dir.v, pos + 6);
 }
 
 void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct *arg1, f32 unused) {
@@ -382,10 +370,10 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
     EffectV3 sp88;
     f32 *pv;
 
-    if (D_main_bss_80138D18[arg1->unk0B8].unk4->unk4 == 3) {
-        lookupHmtTextureByName((void *)arg1->object, "ab", 0, &sp28.r0.x, (void *)&sp58, 0);
+    if (D_main_bss_80138D18[arg1->unk0B8].camera->unk04 == 3) {
+        lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
         accumulateVectorInObjectFrame(&sp28, D_mission_overlay_80109654, arg1);
-        pv = &sp28.r0.x;
+        pv = sp28.r0.v;
         if (arg0->unk10C != 0xFFFF) {
             turnEffectTowardTarget(arg0, pv);
         }
@@ -398,16 +386,16 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
         }
         dispatchCueByCategory(0, arg1->unk0B6, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     } else {
-        lookupHmtTextureByName((void *)arg1->object, "ab", 0, &sp28.r0.x, (void *)&sp58, 0);
-        dispatchCueByCategory(0, arg1->unk0B6, &sp28.r0.x, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
+        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
         sp88 = sp28.r0;
-        lookupHmtTextureByName((void *)arg1->object, "ab", 1, &sp28.r0.x, (void *)&sp58, 1);
-        dispatchCueByCategory(0, arg1->unk0B6, &sp28.r0.x, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        lookupHmtTextureByName((void *)arg1->object, "ab", 1, sp28.r0.v, (void *)&sp58, 1);
+        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     }
-    sp88.x = (sp28.r0.x + sp88.x) * 0.5f;
-    sp88.y = (sp28.r0.y + sp88.y) * 0.5f;
-    sp88.z = (sp28.r0.z + sp88.z) * 0.5f;
-    play3DSoundEvent(0, (void *)&sp88, (void *)&arg1->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+    sp88.v[0] = (sp28.r0.v[0] + sp88.v[0]) * 0.5f;
+    sp88.v[1] = (sp28.r0.v[1] + sp88.v[1]) * 0.5f;
+    sp88.v[2] = (sp28.r0.v[2] + sp88.v[2]) * 0.5f;
+    play3DSoundEvent(0, (void *)&sp88, (void *)arg1->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_snow_speeder", D_mission_overlay_800A536C);
@@ -423,11 +411,7 @@ struct EffectSlotEvent {
 
 extern f32 D_mission_overlay_801096B0;
 extern char D_mission_overlay_800A536C[];
-u16 findNearestNpcWithinRange(f32, f32 *, void *, s32 *);
-void playSpeechClipOncePerChange(u32, u16);
-void beginCameraViewTransition(void *, void *, u8 *);
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
-void updateCinematicCameraStateMachine(void *, void *, f32);
 s32 emitEffectParticlesAlongPath(f32 *, u8 *, f32 *, f32, u8 *);
 s32 getEffectModelPoolHandle(void);
 
@@ -474,14 +458,14 @@ void tickCinematicEffectObject(void *argv, f32 dt) {
             if (st->unk2F != 0) {
                 if ((st->unkF0 = findNearestNpcWithinRange(2.5f, &sp78, &st->unk30, &st->unkF4)) == 0xFFFF) {
                     st->unk2D = 0;
-                } else if (fabsfAsm(st->unk30[0][1] - p->posY) <= 1.5f) {
+                } else if (fabsfAsm(st->unk30[0][1] - p->frame.v.pos[1]) <= 1.5f) {
                     beginCameraViewTransition(sp28, 0, st->unk108);
                     st->unk2C = 1;
                     st->unk2D = 1;
                     st->unk2E = 0;
                     st->unkF8 = 0.0f;
                     st->unk10A = 0;
-                    *(EffectV3 *)st->unkFC = *(EffectV3 *)&p->posX;
+                    *(EffectV3 *)st->unkFC = *(EffectV3 *)p->frame.v.pos;
                     play3DSoundEvent(0, (void *)st->unk30, (void *)st->unk30[3], 20.0f, 0.2f, 0, 0x6A, 0x78, 0x3C);
                     scheduleSceneFormatMessageTimed(p, 9);
                     initEffectObjectDefaults(p->unk0B8, st->unkF0);
@@ -524,10 +508,10 @@ L_B90:
     if (st->unk2D == 0) {
         goto L_CF8;
     }
-    if (!(emitEffectParticlesAlongPath(&p->posX, st->unk108, (f32 *)st->unk30, 3.2f, &st->unk10A) & 0xFF)) {
+    if (!(emitEffectParticlesAlongPath(p->frame.v.pos, st->unk108, (f32 *)st->unk30, 3.2f, &st->unk10A) & 0xFF)) {
         goto L_B10;
     }
-    if (fabsfAsm(st->unkFC[1] - p->posY) > 2.6f) {
+    if (fabsfAsm(st->unkFC[1] - p->frame.v.pos[1]) > 2.6f) {
         goto L_B10;
     }
     if (st->unk10A >= 3) {
@@ -553,8 +537,8 @@ L_B90:
     }
 L_CF8:
 L_CFC:
-    tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, 0, &sp7C, p->unk0B6);
-    lock = findLockOnTarget(&p->posX, st->unk110, st->unk10C, 10.0f, 0.987f, 12.5f);
+    tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, 0, &sp7C, p->unk0B6);
+    lock = findLockOnTarget(&p->frame, st->unk110, st->unk10C, 10.0f, 0.987f, 12.5f);
     lo = lock;
     sp7C = lock;
     if (lo != 0xFFFF) {
@@ -568,10 +552,6 @@ L_CFC:
 struct UnkVehicleSlotState;
 extern struct UnkVehicleSlotState *D_mission_overlay_8010B6D0;
 extern u8 D_mission_overlay_8010964C[];
-void *walkMeshdef0List(char *);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 void advanceCameraTransitionOnCue(s32);
 void composeEffectObjectTransformMatrix(void *, f32);
 
@@ -622,10 +602,10 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         self->unk04 = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
         D_mission_overlay_8010B6D0 = (struct UnkVehicleSlotState *)state;
-        p->object = (struct object_entry *)walkMeshdef0List("snowspeeder");
+        p->object = walkMeshdef0List("snowspeeder");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -650,7 +630,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->playerIndex].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerSnowSpeederInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -686,13 +666,13 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         a4 = arg2;
         enqueueMeshTypeForCleanup((void *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, (void *)&p->posX, 1.0f);
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+                addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (void *)&p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, a4, &p->posX);
+            updatePlayerHudFrame(0, a4, p->frame.f);
             submitCameraTrackedObjectToRender(a4);
         }
         return 1;

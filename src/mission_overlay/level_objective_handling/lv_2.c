@@ -41,7 +41,7 @@ const u8 string0_lv_2[] = {
     "MUSICRNG_LevelSettings"
 };
 
-s32 lv2_checkComplexObjectives(void) {
+s32 lv2_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
     s32 temp_v0_10;
     s32 temp_v0_11;

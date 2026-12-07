@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80139990.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -16,6 +17,7 @@
 #include "main/dat_file_loading.h"
 #include "main/animation_phase_pools.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "main/matrix_frame_math.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
@@ -166,7 +168,6 @@ struct GtAnimPair {
     u16 shoot;
 };
 
-extern struct GtAnimPair D_main_bss_801399E8[4];
 extern u16 D_main_bss_801399EA;
 extern u16 D_main_bss_801399EC;
 extern u16 D_main_bss_801399F0;
@@ -174,8 +175,6 @@ extern u16 D_main_bss_801399F4;
 extern u16 D_main_bss_80139582;
 extern u8 D_main_bss_80138058[];
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -374,8 +373,8 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0x3B:
             ctx->anim = 0;
             meshName = "gt_strun";
-            setPoolEntryPhase(D_main_bss_801399E8[0].run, speed * tmpl->unk90);
-            setPoolEntryPhase(D_main_bss_801399E8[0].shoot, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].run, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].shoot, speed * tmpl->unk90);
             break;
         case 0x3C:
             ctx->anim = 1;
@@ -500,13 +499,13 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0:
             ctx->state = 1;
         case 1:
-            ctx->frameIdx = getPoolEntryFrameIndex(D_main_bss_801399E8[ctx->anim].run);
+            ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[ctx->anim].run);
             func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
             dispatchEffectByActorType(ctx->obj, dt);
             if (ctx->anim == 0) {
                 if (gGameSettings.unk23 != 0) {
                     if (ctx->frameIdx >= 2) {
-                        if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
+                        if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
                             ctx->state = 1;
                         }
                         tickFighterSquadronWithSplinePaths(ctx, dt);
@@ -516,7 +515,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     ctx->timer += dt;
                     if (ctx->timer >= 1.0f) {
                         ctx->timer -= 1.0f;
-                        if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
+                        if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkA8, 6, dt)) {
                             ctx->state = 1;
                         }
                         tickFighterSquadronWithSplinePaths(ctx, dt);
@@ -526,7 +525,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         case 3:
-            if ((ctx->frameIdx = getPoolEntryFrameIndex(D_main_bss_801399E8[0].run)) == 0) {
+            if ((ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[0].run)) == 0) {
                 gtSwapMesh(ctx, 1);
                 ctx->state = 4;
                 ctx->unk66 = 0;
@@ -563,7 +562,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             struct GtDrawMsg *draw = arg2;
 
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius);
+            addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
             if (ctx->path != NULL) {
                 advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
             }

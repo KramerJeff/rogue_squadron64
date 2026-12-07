@@ -6,6 +6,7 @@
 #include "levels.h"
 #include "mission_state.h"
 #include "player.h"
+#include "main/scene_slots.h"
 #include "secondary_weapons.h"
 
 #include "main/bss_80130B10.h"
@@ -81,8 +82,8 @@ void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
     f32 temp_fv0;
     f32 temp_fv1;
     f32 var_fs0;
-    f32 permuter;
-    f32 magic;
+    f32 flashPhase;
+    f32 flashPulse;
     s32 temp_ft2;
     struct healthIndicatorColors *var_a1;
 
@@ -126,9 +127,9 @@ void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
         arg0->upperHealthIndicatorColor.r += (0xFF - arg0->upperHealthIndicatorColor.r) * var_fs0;
         arg0->upperHealthIndicatorColor.g += (0xFF - arg0->upperHealthIndicatorColor.g) * var_fs0;
         arg0->upperHealthIndicatorColor.b += (0xFF - arg0->upperHealthIndicatorColor.b) * var_fs0;
-        permuter = (2.0f * arg0->unk23C);
-        magic = (cosf(2.0f * (permuter * 3.1415927f)) + 1.0f);
-        arg0->upperHealthIndicatorColor.a *= (magic * 0.5f);
+        flashPhase = (2.0f * arg0->unk23C);
+        flashPulse = (cosf(2.0f * (flashPhase * 3.1415927f)) + 1.0f);
+        arg0->upperHealthIndicatorColor.a *= (flashPulse * 0.5f);
         arg0->unk23C -= arg1;
         if (arg0->unk23C < 0.0f) {
             arg0->unk23C = 0.0f;
@@ -333,14 +334,7 @@ struct HudState {
     /* 0xF7F */ u8 unkF7F;
 }; // size = 0xF80
 
-struct HudCamState {
-    /* 0x0 */ u8 pad0[4];
-    /* 0x4 */ u16 mode;
-};
 
-extern struct HudCamState *D_main_bss_80138D1C;
-extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */
-extern s32 D_main_bss_80130B50; /* gGameSettings.unlockAndSettingsFlags[1] */
 extern s16 D_main_bss_80137D00;
 // D_main_bss_80139560[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
@@ -351,7 +345,6 @@ extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
 void *findNamedEntryInCurrentObject(char *);
 struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
-void *findModelChildNodeByName(void *, char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
@@ -553,7 +546,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         if (D_main_bss_80130B50 & 1) {
             applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
         }
-        hud->medalModel = findModelChildNodeByName(hud->medal, "wnd_a");
+        hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
         hud->barTexIds[0] = loadAndRelocateAsset("ov/ov_wb", NULL, 0);
         hud->barTexIds[1] = loadAndRelocateAsset("ov/ov_wp", NULL, 0);
@@ -645,7 +638,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (D_main_bss_80138D1C->mode == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
+            if (D_main_bss_80138D1C->unk04 == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -656,7 +649,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 *ctx->meshList = m;
             }
             if (!(D_mission_overlay_8010CA1C & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
-                D_main_bss_80138D1C->mode == 3) {
+                D_main_bss_80138D1C->unk04 == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
 
@@ -723,7 +716,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[idx].prev = NULL;
                         ctx->ui->uiHead = &hud->elems[idx];
                     }
-                    if (hud->hasCockpit && D_main_bss_80138D1C->mode == 3) {
+                    if (hud->hasCockpit && D_main_bss_80138D1C->unk04 == 3) {
                         switch (i) {
                         case 5:
                             if (getPlayerVehicleId(0) != 4 && gMissionState.secondaryWeapon != 0xFF) {
@@ -806,7 +799,8 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
     return 1;
 }
 
-// !! NOTE !! This function required making changes to modern-asn64 to match properly
+// Matching this function needed a fix in tools/modern-asn64.py: a cop1 compare followed by a branch label and then a
+// bc1t/bc1f needs the asn64 hazard nop, which gcc does not emit there (commit 05c9860). The C itself is plain.
 s32 evalPauseMenuInputMode(s32 arg0, s32 arg1) {
     s32 var_a2;
 
@@ -922,7 +916,6 @@ struct PauseScreenHud {
 
 extern u8 D_mission_overlay_8010C9F1;
 extern u8 D_mission_overlay_80109D80[];
-extern s32 D_main_bss_80130B50; // gGameSettings.unlockAndSettingsFlags[1]
 extern u8 D_main_bss_80130B60;  // gGameSettings.musicVolume
 extern u8 D_main_bss_80130B61;  // gGameSettings.soundFxVolume
 extern u8 D_main_bss_80130B62;  // gGameSettings.speechVolume
@@ -1271,20 +1264,11 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
     }
 }
 
-struct PauseCamera {
-    /* 0x00 */ u8 pad00[0x28];
-    /* 0x28 */ Mat4x3 mtx;
-};
-
 struct PauseLight {
     /* 0x00 */ u8 pad00[0x70];
     /* 0x70 */ Vec3f dir;
 };
 
-extern struct {
-    void *unk0;
-    struct PauseCamera *cam;
-} D_main_bss_80138D18;
 extern struct PauseLight D_mission_overlay_80109F24;
 extern u16 D_main_bss_80139014;
 extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
@@ -1634,12 +1618,12 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         f32 (*m)[3];
         struct meshdef0_inner *mesh;
 
-        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18.cam->mtx);
+        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18[0].camera->unk28.m);
         frame[0][0] += frame[1][0];
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
         mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18.cam->mtx, 0x30);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18[0].camera->unk28.m, 0x30);
         addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;

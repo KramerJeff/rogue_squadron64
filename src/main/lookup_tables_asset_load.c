@@ -4,6 +4,7 @@
 
 #include "main/main_heap.h"
 #include "main/lookup_tables_asset_load.h"
+#include "main/asset_dma_manifest.h"
 
 void insertLookupEntry(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1, u8 arg2) {
     u8 var_t0;

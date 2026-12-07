@@ -7,7 +7,7 @@ struct D_8010A450_type {
      s32 (*initializeObjectiveTracking)(void); /* 0x0 */
      s32 (*unk4)(void);                        /* 0x4 */
      s32 (*calculateFriendliesSaved)(void);    /* 0x8 */
-     s32 (*checkComplexObjectives)(void);      /* 0xC */
+     s32 (*checkComplexObjectives)(f32 dt);    /* 0xC */
 }; // size = 0x10
 
 struct simpleCheckHandle {

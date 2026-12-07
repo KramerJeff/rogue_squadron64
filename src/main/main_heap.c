@@ -1,11 +1,12 @@
 #include "common.h"
+#include "game_config.h"
+#include "main/bss_8010D200.h"
 
 #include "PR/os.h"
 #include "main/main_heap.h"
 #include "main/video_scheduler.h"
 #include "main/bss_801128E0.h"
 
-extern u8 *D_main_bss_8010FCB0;
 
 OSMesgQueue D_main_8010FEE0;
 OSMesg D_main_bss_8010FEF8;
@@ -35,9 +36,9 @@ void ensureHeapInitialized(void) {
     struct heapBlockHeader *base;
     struct D_main_bss_8010FF08_type region;
 
-    if (D_main_bss_8010FEFC == NULL && D_main_bss_8011A89A.unk0 == 0 && !(*(u32 *)(D_main_bss_8010FCB0 + 0x44) & 0x80)) {
+    if (D_main_bss_8010FEFC == NULL && D_main_bss_8011A870.sched.unk0 == 0 && !(D_main_bss_8010FCB0->unk2C.unk18 & 0x80)) {
         base = (struct heapBlockHeader *)acquireFreeBufferSlot();
-        if (*(u32 *)(D_main_bss_8010FCB0 + 0x44) & 0x200) {
+        if (D_main_bss_8010FCB0->unk2C.unk18 & 0x200) {
             buildHeapFreeList(&D_main_bss_8010FEFC, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);
         } else {
             u32 *end; // matching artifact: reading the global directly changes the code

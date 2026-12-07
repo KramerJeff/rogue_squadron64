@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "main/model_projection_helpers.h"
+#include "main/192E0.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -10,7 +11,6 @@ typedef struct SplineVec3 {
     f32 z;
 } SplineVec3;
 
-void evalCubicSplineAtTime(void *, f32, void *);
 f32 sinfApprox(f32);
 void buildRotationMatrixSlot1(Mat4x3, f32);
 f32 normalize_vector(Vec3f);
@@ -89,7 +89,6 @@ typedef struct BoundsView {
 
 extern Vec3f D_main_8009FC50[8];
 extern u8 D_main_8009FCB0[12][2];
-void mat3x4Multiply(void *, void *, void *);
 
 u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, u8 mode, s32 arg5) {
     Vec3f cube[8];
@@ -103,7 +102,7 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, 
     f32 *r;
     f32 nz;
 
-    mat3x4Multiply((u8 *)view + 0x2C, arg1, mat);
+    mat3x4Multiply((f32 (*)[3])((u8 *)view + 0x2C), (f32 (*)[3])arg1, (f32 (*)[3])mat);
     for (i = 0; i < 8; i++) {
         cube[i][0] = D_main_8009FC50[i][0] < 0.0f ? min[0] : max[0];
         cube[i][1] = D_main_8009FC50[i][1] < 0.0f ? min[1] : max[1];

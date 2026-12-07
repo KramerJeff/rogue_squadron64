@@ -1,4 +1,10 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
+#include "level_objectives.h"
+#include "mission_overlay/mission_flow.h"
+#include "main/bss_80130B10.h"
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -18,6 +24,8 @@
 #include "main/musyx_synth.h"
 #include "main/speech_playback.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_wingman.h"
+#include "mission_overlay/attached_sound_emitter.h"
 #include "main/string_utils.h"
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/song_slots_cues.h"
@@ -25,7 +33,6 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
 
-void *lookupHmtMaterialByName(s32, char *, s32 *);
 extern s32 D_main_bss_80137CE4;
 extern f32 D_mission_overlay_8010A910[];
 s32 npcWingmanState0(void *);
@@ -56,17 +63,12 @@ void npcWingmanResetState(void *arg0) {
             *(f32 *)(npc + 0xE8) = 1.0f;
         }
         *(s32 *)(npc + 0xEC) = 0;
-        *(void **)(npc + 0x98) = lookupHmtMaterialByName(*(s32 *)(npc + 0x30), "wngrot_a", NULL);
-        *(void **)(npc + 0x9C) = lookupHmtMaterialByName(*(s32 *)(npc + 0x30), "wngrot_b", NULL);
+        *(void **)(npc + 0x98) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_a", NULL);
+        *(void **)(npc + 0x9C) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_b", NULL);
         npc[0xF0] = 0;
     }
 }
 
-s32 npcWingmanState2();
-s32 npcWingmanState3();
-s32 npcWingmanState4();
-s32 npcWingmanState5();
-s32 npcWingmanState6();
 
 void func_mission_overlay_800D7974(u8 *arg0) {
     u8 *def = *(u8 **)(arg0 + 0x34);
@@ -295,7 +297,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", D_mission_overlay
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern f32 D_main_bss_80130BA4;
-extern s32 D_mission_overlay_8010CA20;
 
 typedef struct {
     f32 t0;
@@ -472,8 +473,6 @@ typedef struct {
     s32 w78;
     u16 h7C;
 } WbCtx;
-extern s32 D_main_bss_80130C04;
-extern s32 D_main_bss_80130C08;
 
 void npcWingmanSpawnBurstEffects(void *argv) {
     u8 *arg0 = argv;
@@ -485,10 +484,10 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     initNpcContextFromTransform(&c, arg0, 0);
     c.b6C = 2;
     c.b6D = 0x10;
-    c.w64 = D_main_bss_80130C08 + 0x18;
+    c.w64 = (s32)D_main_bss_80130C08 + 0x18;
     c.h3C = 5;
     c.f58 = 1.0f;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.h7C |= 2;
     c.h3E = 5;
     c.f18 = -1.0f;
@@ -521,10 +520,10 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     c.h3C = 5;
     c.h3E = 5;
     c.f54 = 0.8f;
-    c.w64 = D_main_bss_80130C08 + 0xC;
+    c.w64 = (s32)D_main_bss_80130C08 + 0xC;
     c.f40 = 20.0f;
     c.f4C = 1.2f;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.h74 = 0x50;
     c.h7C |= 2;
     c.h7C &= ~1;
@@ -538,9 +537,9 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     c.f58 = 1.0f;
     c.b6C = 6;
     c.b6D = 0x10;
-    c.w64 = D_main_bss_80130C08;
+    c.w64 = (s32)D_main_bss_80130C08;
     c.f18 = zero;
-    c.w68 = D_main_bss_80130C04;
+    c.w68 = (s32)D_main_bss_80130C04;
     c.f10 = zero;
     c.h3C = 5;
     c.h3E = 5;
@@ -561,10 +560,6 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     assignNpcTargetAndPosition(id, *((u16 *) ((*((u8 **) (arg0 + 0x38))) + 0x198)), v, zero);
 }
 
-void vec3Cross(Vec3f, Vec3f, Vec3f);
-void orthonormalizeFrame(Mat4x3);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 extern u8 D_main_bss_80138058[];
 
 #define WF(o) (*(f32 *)(s + (o)))
@@ -738,16 +733,12 @@ typedef struct {
     s16 kind;
 } WmSpawn;
 
-void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 struct D_80130BB8_type;
 extern u16 D_main_bss_80139584;
-extern u8 gObjectiveBooleans[];
-extern s32 gObjectiveCounts[];
-extern u8 attached3DSoundEmitterNpcHandler[];
 
-s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
-    WmObj *s0 = *(WmObj **)(arg0 + 4);
+s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
+    WmObj *s0 = *(WmObj **)(((u8 *)arg0) + 4);
     s32 act = action;
     WmSpawn sp;
     f32 v[4];
@@ -758,8 +749,8 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
     switch ((u16)action) {
     case 1:
         {
-        u8 *rec = arg2;
-        switch (*(u32 *)(arg2 + 0x8C)) {
+        u8 *rec = ((u8 *)arg2);
+        switch (*(u32 *)(((u8 *)arg2) + 0x8C)) {
         case 0:
         default:
             name = "wmxwng";
@@ -786,31 +777,31 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             name = "t16";
             break;
         }
-        s0->mesh = walkMeshdef0List(name);
-        s0->rec = arg2;
-        s0->x = *(f32 *)(arg2 + 0x10);
-        s0->y = *(f32 *)(arg2 + 0x14);
-        s0->z = *(f32 *)(arg2 + 0x18);
-        composeEulerRotationXYZ((f32 (*)[3])s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
+        s0->mesh = (u8 **)walkMeshdef0List(name);
+        s0->rec = ((u8 *)arg2);
+        s0->x = *(f32 *)(((u8 *)arg2) + 0x10);
+        s0->y = *(f32 *)(((u8 *)arg2) + 0x14);
+        s0->z = *(f32 *)(((u8 *)arg2) + 0x18);
+        composeEulerRotationXYZ((f32 (*)[3])s0, *(f32 *)(((u8 *)arg2) + 0x1C), *(f32 *)(((u8 *)arg2) + 0x20), *(f32 *)(((u8 *)arg2) + 0x24));
         s0->vel[0] = s0->vel[1] = s0->vel[2] = 0.0f;
         {
             f32 inv = 1.0f / *(f32 *)(*s0->mesh + 0x34);
-            s0->scale = inv * *(f32 *)(arg2 + 0x28);
-            initVec4TripletFromArgs((u8 *)s0->mesh + 0x28, inv * *(f32 *)(arg2 + 0x28), inv * *(f32 *)(arg2 + 0x2C), inv * *(f32 *)(arg2 + 0x30));
+            s0->scale = inv * *(f32 *)(((u8 *)arg2) + 0x28);
+            initVec4TripletFromArgs((u8 *)s0->mesh + 0x28, inv * *(f32 *)(((u8 *)arg2) + 0x28), inv * *(f32 *)(((u8 *)arg2) + 0x2C), inv * *(f32 *)(((u8 *)arg2) + 0x30));
         }
-        composeRotationMatrixSlot0((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(arg2 + 0x1C));
-        composeRotationMatrixSlot1((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(arg2 + 0x20));
-        composeRotationMatrixSlot2((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(arg2 + 0x24));
+        composeRotationMatrixSlot0((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x1C));
+        composeRotationMatrixSlot1((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x20));
+        composeRotationMatrixSlot2((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x24));
         addVec3At0x24((u8 *)s0->mesh + 0x28, s0->x, s0->y, s0->z);
-        *(WmObj **)(arg0 + 8) = s0;
-        *(u8 ***)(arg0 + 0xC) = s0->mesh;
+        *(WmObj **)(((u8 *)arg0) + 8) = s0;
+        *(u8 ***)(((u8 *)arg0) + 0xC) = s0->mesh;
         s0->radius = *(f32 *)(*s0->mesh + 0x44) * *(f32 *)(s0->rec + 0x28);
         /* matching artifact: act is always 1 here, so the last argument is always 0 */
-        createAndInitObject(&s0->obj, 0, arg0, npcWingmanResetState, (u16)act != 1 ? (s32)rec : 0);
-        s0->type = arg2[0x8F];
+        createAndInitObject(&s0->obj, 0, ((u8 *)arg0), npcWingmanResetState, (u16)act != 1 ? (s32)rec : 0);
+        s0->type = ((u8 *)arg2)[0x8F];
         func_mission_overlay_800D7974((u8 *)s0);
         if (s0->mode != 4) {
-            name = (char *)(*(s32 *)(arg2 + 0x94) + (s32)arg2);
+            name = (char *)(*(s32 *)(((u8 *)arg2) + 0x94) + (s32)((u8 *)arg2));
             if (*name != '-') {
                 s32 item = getLevelDatItemByName(name);
                 u8 *r = s0->rec;
@@ -821,29 +812,29 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
             {
                 u8 *b = (u8 *)D_main_bss_80139560;
                 s32 o;
-                *(u16 *)((u8 *)s0 + 0x48) = popNpcSlotFromTail(*(u16 *)(b + 0x1C), arg0);
-                *(u16 *)((u8 *)s0 + 0x4A) = popNpcSlotFromTail(*(u16 *)(b + 0x24), arg0);
+                *(u16 *)((u8 *)s0 + 0x48) = popNpcSlotFromTail(*(u16 *)(b + 0x1C), ((u8 *)arg0));
+                *(u16 *)((u8 *)s0 + 0x4A) = popNpcSlotFromTail(*(u16 *)(b + 0x24), ((u8 *)arg0));
                 o = 0;
-                if (*(s32 *)(arg2 + 0xAC) == 1) {
+                if (*(s32 *)(((u8 *)arg2) + 0xAC) == 1) {
                     o = 0xA;
                 }
-                *(u16 *)((u8 *)s0 + 0x4C) = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
-                popNpcSlotFromTail(*(u16 *)(b + 0x1E), arg0);
-                if (*(s32 *)(arg2 + 0xB0) != 0) {
+                *(u16 *)((u8 *)s0 + 0x4C) = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
+                popNpcSlotFromTail(*(u16 *)(b + 0x1E), ((u8 *)arg0));
+                if (*(s32 *)(((u8 *)arg2) + 0xB0) != 0) {
                     s32 o2 = 0x18;
-                    if (*(s32 *)(arg2 + 0xAC) == 1) {
+                    if (*(s32 *)(((u8 *)arg2) + 0xAC) == 1) {
                         o2 = 0x1A;
                     }
-                    s0->slot4E = popNpcSlotFromTail(*(u16 *)(o2 + b), arg0);
+                    s0->slot4E = popNpcSlotFromTail(*(u16 *)(o2 + b), ((u8 *)arg0));
                 } else {
                     s0->slot4E = 0xFFFF;
                 }
             }
-            sp.slot = *(u16 *)(arg0 + 0x16);
+            sp.slot = *(u16 *)(((u8 *)arg0) + 0x16);
             sp.kind = s0->type + 9;
-            s0->slot50 = spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))attached3DSoundEmitterNpcHandler, &sp, 1, 100);
+            s0->slot50 = spawnNpcOfType(attached3DSoundEmitterNpcHandler, &sp, 1, 100);
         } else {
-            popNpcSlotFromTail(D_main_bss_80139584, arg0);
+            popNpcSlotFromTail(D_main_bss_80139584, ((u8 *)arg0));
             s0->slot50 = 0xFFFF;
         }
         switch (s0->type) {
@@ -890,10 +881,10 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
     case 3:
         {
         u8 *rec = s0->rec;
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)((u8 *)arg2);
         if ((*(s32 *)(rec + 0x60) != 0 && gObjectiveBooleans[*(s32 *)(rec + 0x60) - 1] == 0) || (*(s32 *)(rec + 0x64) != 0 && gObjectiveCounts[*(s32 *)(rec + 0x64) - 1] < *(s32 *)(rec + 0x68))) {
         destroy:
-            destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
+            destroyNpcSlotByIndex(*(u16 *)(((u8 *)arg0) + 0x16));
             return 1;
         }
         }
@@ -907,7 +898,7 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 npcWingmanUpdateEngineAudio((u8 *)s0, dt);
             }
             mat34CrossRowsAndCopyPos((u8 *)s0->mesh + 0x28, s0, s0->scale);
-            func_mission_overlay_800EFDE0(s0->obj, *(s32 *)(s0->rec + 0xB8), *(s32 *)(s0->rec + 0xBC), dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)s0->obj, *(s32 *)(s0->rec + 0xB8), *(s32 *)(s0->rec + 0xBC), dt);
             if (validateActorTargetLOS((struct UnkLosActor *)s0->obj) == 1) {
                 applyToObjectSubstructByFlag((u8 *)s0->obj, dt, 0.0f, 0);
             }
@@ -938,14 +929,14 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
         destroyObjectOwnedNpcSlot(s0->obj);
         return 1;
     case 4:
-        addNpcToVisibilityBucket(*(s32 *)arg2, s0->mesh, s0, s0->radius);
+        addNpcToVisibilityBucket(*(s32 *)((u8 *)arg2), s0->mesh, s0, s0->radius);
         if (s0->ctx != 0) {
-            advanceNpcOnCurvedPath(*(s32 *)(arg2 + 8), *(s32 *)arg2, s0, s0->ctx);
+            advanceNpcOnCurvedPath(*(s32 *)(((u8 *)arg2) + 8), *(s32 *)((u8 *)arg2), s0, s0->ctx);
         }
         return 1;
     case 6:
-        if (*(u16 *)arg2 != 0xFFFF) {
-            u8 *p = getNpcContextField8(*(u16 *)arg2);
+        if (*(u16 *)((u8 *)arg2) != 0xFFFF) {
+            u8 *p = getNpcContextField8(*(u16 *)((u8 *)arg2));
             f32 len;
             v[0] = s0->x - *(f32 *)(p + 0);
             v[1] = s0->y - *(f32 *)(p + 4);
@@ -963,14 +954,14 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
         return 1;
     case 5:
         {
-        u8 *a5 = arg2;
+        u8 *a5 = ((u8 *)arg2);
         if (getNpcCurrentHealth(s0->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(arg2);
+            extrapolateNpcPositionForCurrentMode(((u8 *)arg2));
             if (s0->fF4 == 0) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 14.0f, 0.4f, 0, 0x1B, 0x7E, 0x5A);
             }
             s0->fF4 = 0;
-            if (*(u16 *)arg2 != 0xFFFF && *(u16 *)(arg2 + 2) != (u16)getPlayerField2(0)) {
+            if (*(u16 *)((u8 *)arg2) != 0xFFFF && *(u16 *)(((u8 *)arg2) + 2) != (u16)getPlayerField2(0)) {
                 npcWingmanBehaviorByMode((u8 *)s0, 0.0f, 0);
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)s0->obj, *(u16 *)(a5 + 6)) <= 0) {
@@ -979,19 +970,19 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 s0->mode = 2;
                 npcWingmanBehaviorByMode((u8 *)s0, 0.0f, 3);
                 npcWingmanSpawnBurstEffects(s0);
-                unregisterAndFreeNpcSlot(s0->slot48, arg0);
-                unregisterAndFreeNpcSlot(s0->slot4A, arg0);
-                unregisterAndFreeNpcSlot(s0->slot4C, arg0);
+                unregisterAndFreeNpcSlot(s0->slot48, ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s0->slot4A, ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s0->slot4C, ((u8 *)arg0));
                 if (s0->slot4E != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(s0->slot4E, arg0);
+                    unregisterAndFreeNpcSlot(s0->slot4E, ((u8 *)arg0));
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], ((u8 *)arg0));
                 {
                     u8 *r = s0->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(s0->rec + 0x84));
                 }
-                tallyMidDetailObject(arg0);
-                setObjectFlagBit4(arg0);
+                tallyMidDetailObject(((u8 *)arg0));
+                setObjectFlagBit4(((u8 *)arg0));
             }
         }
         if (*(u16 *)a5 != 0xFFFF) {
@@ -1000,19 +991,19 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
         return 1;
         }
     case 9:
-        switch (arg2[0x18]) {
+        switch (((u8 *)arg2)[0x18]) {
         case 11:
             npcWingmanBehaviorByMode((u8 *)s0, 0.0f, 5);
             return 1;
         case 1:
-            setType1ActorParams((struct UnkType1Actor *)s0->obj, *(f32 *)arg2, arg2[9], arg2[0xA], arg2[8], *(s32 *)(arg2 + 4));
+            setType1ActorParams((struct UnkType1Actor *)s0->obj, *(f32 *)((u8 *)arg2), ((u8 *)arg2)[9], ((u8 *)arg2)[0xA], ((u8 *)arg2)[8], *(s32 *)(((u8 *)arg2) + 4));
             return 1;
         case 4:
-            s0->f53 = arg2[3];
+            s0->f53 = ((u8 *)arg2)[3];
             break;
         case 0:
-            if (*(s32 *)arg2 == 2 && s0->type == 0) {
-                if ((s32)*(f32 *)(arg2 + 4) == 0) {
+            if (*(s32 *)((u8 *)arg2) == 2 && s0->type == 0) {
+                if ((s32)*(f32 *)(((u8 *)arg2) + 4) == 0) {
                     s0->fEC = -1.0f;
                     play3DSoundEvent(0, (struct Unk3DVecCopy *)s0, (struct Unk3DVecCopy *)s0->vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
                 } else {
@@ -1026,39 +1017,39 @@ s32 npcWingmanUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 u8 *b;
                 s32 o;
                 u16 id;
-                unregisterAndFreeNpcSlot(s0->slot4A, arg0);
+                unregisterAndFreeNpcSlot(s0->slot4A, ((u8 *)arg0));
                 b = (u8 *)D_main_bss_80139560;
                 o = 0x2C;
-                if (*(s32 *)arg2 == 1) {
+                if (*(s32 *)((u8 *)arg2) == 1) {
                     o = 0x2E;
                 }
-                s0->slot4A = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
-                unregisterAndFreeNpcSlot(s0->slot4C, arg0);
+                s0->slot4A = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s0->slot4C, ((u8 *)arg0));
                 o = 0x12;
-                if (*(s32 *)arg2 == 1) {
+                if (*(s32 *)((u8 *)arg2) == 1) {
                     o = 0xE;
                 }
-                s0->slot4C = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+                s0->slot4C = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
                 if (s0->slot4E != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(s0->slot4E, arg0);
+                    unregisterAndFreeNpcSlot(s0->slot4E, ((u8 *)arg0));
                     if (*(s32 *)(s0->rec + 0xB0) != 0) {
                         o = 0x18;
-                        if (*(s32 *)arg2 == 1) {
+                        if (*(s32 *)((u8 *)arg2) == 1) {
                             o = 0x1A;
                         }
-                        s0->slot4E = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+                        s0->slot4E = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
                     }
                 }
-                setObjectDetailLevel(s0->obj, *(s32 *)arg2);
+                setObjectDetailLevel(s0->obj, *(s32 *)((u8 *)arg2));
             }
             return 1;
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive(arg0, arg2);
+        dispatchSlotAction5IfActive(((u8 *)arg0), ((u8 *)arg2));
         return 1;
     case 11:
-        *(u16 *)(arg2 + 2) = 0x27;
+        *(u16 *)(((u8 *)arg2) + 2) = 0x27;
         break;
     }
     return 1;
@@ -1370,7 +1361,6 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
     }
 }
 
-s32 mostlyMusyxFlagGatedHelper(void *);
 
 #define TF(o) (*(f32 *)(s + (o)))
 
@@ -1447,12 +1437,12 @@ void npcTieVariantHandleDestruction(u8 *s, u16 a, u16 b, s32 c) {
     TF(0xA4) = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 8.0f;
     if (*(s16 *)(s + 0x8A) != 4 && s[0x86] != 0) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)(s + 0x24), 24.0f, 0.8f, 0, 1, 0x7F, 0x50);
-        spreadVoiceByteParamLocked(mostlyMusyxFlagGatedHelper(s + 0x40), 0x7F);
+        spreadVoiceByteParamLocked(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)(s + 0x40)), 0x7F);
     }
 }
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } TvVec;
 
 typedef struct {
@@ -1495,12 +1485,10 @@ typedef struct {
 extern u8 D_main_bss_80130B39;
 extern u8 D_mission_overlay_8010A930[];
 void npcRadarDishInit(void *);
-void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
-void spawnByteAnimDebrisDefault(void *);
 
-s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
+s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
     s32 act = action;
-    TvObj *s1 = *(TvObj **)(arg0 + 4);
+    TvObj *s1 = *(TvObj **)(((u8 *)arg0) + 4);
     union {
         TvVec v;
         TvMsg m;
@@ -1516,37 +1504,37 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
     case 1:
     case 8:
         {
-        u8 *rec = arg2;
-        u8 *src = arg2;
+        u8 *rec = ((u8 *)arg2);
+        u8 *src = ((u8 *)arg2);
         char *name;
         s16 kind;
-        if (*(u16 *)(arg0 + 0x14) & 0x20) {
-            rec = *(u8 **)(arg2 + 0xC);
+        if (*(u16 *)(((u8 *)arg0) + 0x14) & 0x20) {
+            rec = *(u8 **)(((u8 *)arg2) + 0xC);
             s1->def = rec;
         } else {
-            s1->def = arg2;
+            s1->def = ((u8 *)arg2);
         }
         switch (*(u16 *)rec) {
         case 0x13:
             kind = 2;
-            s1->mesh = walkMeshdef0List("tie_bomber");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_bomber");
             break;
         case 0x12:
             kind = 1;
-            s1->mesh = walkMeshdef0List("tie_inter");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_inter");
             break;
         case 0x29:
             kind = 3;
-            s1->mesh = walkMeshdef0List("tie_d");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_d");
             break;
         case 0x43:
             kind = 4;
-            s1->mesh = walkMeshdef0List("v_tcc_hi");
+            s1->mesh = (u8 *)walkMeshdef0List("v_tcc_hi");
             break;
         case 0xC:
         default:
             kind = 0;
-            s1->mesh = walkMeshdef0List("tie_fighter");
+            s1->mesh = (u8 *)walkMeshdef0List("tie_fighter");
             break;
         }
         *(u8 **)(s1->mesh + 4) = D_mission_overlay_8010A930;
@@ -1572,33 +1560,33 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         composeEulerRotationXYZ((f32 (*)[3])s1, *(f32 *)(rec + 0x1C), *(f32 *)(rec + 0x20), *(f32 *)(rec + 0x24));
         s1->vel[0] = s1->vel[1] = s1->vel[2] = 0.0001f;
         mat34CrossRowsAndCopyPosPtr(s1->mesh + 0x28, s1, rec + 0x28);
-        *(TvObj **)(arg0 + 8) = s1;
-        *(u8 **)(arg0 + 0xC) = s1->mesh;
+        *(TvObj **)(((u8 *)arg0) + 8) = s1;
+        *(u8 **)(((u8 *)arg0) + 0xC) = s1->mesh;
         {
             u8 *b = (u8 *)D_main_bss_80139560;
             s32 o;
-            s1->slot90 = popNpcSlotFromTail(*(u16 *)(b + 0x1C), arg0);
+            s1->slot90 = popNpcSlotFromTail(*(u16 *)(b + 0x1C), ((u8 *)arg0));
             o = 0x2C;
             if (*(s32 *)(rec + 0xB4) == 1) {
                 o = 0x2E;
             }
-            s1->slot92 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+            s1->slot92 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
             o = 0;
             if (*(s32 *)(rec + 0xB4) == 1) {
                 o = 0xA;
             }
-            s1->slot94 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+            s1->slot94 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
             if (*(s32 *)(rec + 0xB8) != 0) {
                 o = 0x18;
                 if (*(s32 *)(rec + 0xB4) == 1) {
                     o = 0x1A;
                 }
-                s1->slot96 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+                s1->slot96 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
             } else {
                 s1->slot96 = 0xFFFF;
             }
         }
-        createAndInitObject(&s1->obj, 0, arg0, npcRadarDishInit, (u16)act != 1 ? (s32)src : 0);
+        createAndInitObject(&s1->obj, 0, ((u8 *)arg0), npcRadarDishInit, (u16)act != 1 ? (s32)src : 0);
         s1->kind = kind;
         s1->audioOn = 0;
         if (*name == '+') {
@@ -1672,14 +1660,14 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         releaseMeshAsset(s1->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)((u8 *)arg2);
         func_mission_overlay_800AA6D0(s1, dt, s1->def + 0x34);
         switch (s1->state) {
         case 0:
             s1->state = 1;
         case 1:
             dispatchEffectByActorType(s1->obj, dt);
-            func_mission_overlay_800EFDE0(s1->obj, *(s32 *)(s1->def + 0xBC), 6, dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)s1->obj, *(s32 *)(s1->def + 0xBC), 6, dt);
             npcTieVariantTickAttachmentEffect((u8 *)s1, dt);
             break;
         case 2:
@@ -1691,9 +1679,9 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 for (i = 0; i < n3; i++) {
                     f32 a, b;
                     composeRandomRotationMatrix(&sp28, sp38, s1->radius * 0.5f, 0x5A, 0, 0);
-                    sp28.v.x += s1->x;
-                    sp28.v.y += s1->y;
-                    sp28.v.z += s1->z;
+                    sp28.v.v[0] += s1->x;
+                    sp28.v.v[1] += s1->y;
+                    sp28.v.v[2] += s1->z;
                     scaleVec3ByRandomRange(sp38, 3.0f, 4.0f);
                     a = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
                     b = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 160.0f) + 0.5f;
@@ -1706,7 +1694,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
         case 5:
         destroy:
-            destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
+            destroyNpcSlotByIndex(*(u16 *)(((u8 *)arg0) + 0x16));
             return 1;
         case 4:
             n = (s16)((s16)rand() % 3) + 5;
@@ -1725,7 +1713,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             spawnWaterSprayDebrisAndBurst(s1, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
             spawnByteAnimDebrisDefault(s1);
             play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 20.0f, 0.8f, 0, 0x73, 0x7F, 0x50);
-            destroyNpcSlotByIndex(*(u16 *)(arg0 + 0x16));
+            destroyNpcSlotByIndex(*(u16 *)(((u8 *)arg0) + 0x16));
             return 1;
         }
         if (*(s32 *)(s1->def + 0x88) == 0 || isNpcWithinActiveReferenceRange((f32 *)s1) != 0) {
@@ -1736,7 +1724,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         destroyObjectOwnedNpcSlot(s1->obj);
         return 1;
     case 7:
-        dispatchSlotAction5IfActive(arg0, arg2);
+        dispatchSlotAction5IfActive(((u8 *)arg0), ((u8 *)arg2));
         return 1;
     case 4:
         if (s1->state == 2) {
@@ -1745,7 +1733,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 u8 *au = s1->audio;
 
                 updateActive3DAudioSource(au, s1, s1->vel, 0x7F);
-                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(au), s1->snd);
+                safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)au), s1->snd);
             }
         } else if (s1->state != 3) {
             mat34CrossRowsAndCopyPos(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));
@@ -1753,32 +1741,32 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 updateActive3DAudioSource(s1->audio, s1, s1->vel, 0x7F);
             }
         }
-        addNpcToVisibilityBucket(*(s32 *)arg2, s1->mesh, s1, s1->radius);
+        addNpcToVisibilityBucket(*(s32 *)((u8 *)arg2), s1->mesh, s1, s1->radius);
         if (s1->ctx != 0) {
-            advanceNpcOnCurvedPath(*(s32 *)(arg2 + 8), *(s32 *)arg2, s1, s1->ctx);
+            advanceNpcOnCurvedPath(*(s32 *)(((u8 *)arg2) + 8), *(s32 *)((u8 *)arg2), s1, s1->ctx);
         }
         return 1;
     case 6:
-        if (*(u16 *)arg2 != 0xFFFF) {
-            u8 *p = getNpcContextField8(*(u16 *)arg2);
+        if (*(u16 *)((u8 *)arg2) != 0xFFFF) {
+            u8 *p = getNpcContextField8(*(u16 *)((u8 *)arg2));
             f32 len;
-            sp28.v.x = s1->x - *(f32 *)(p + 0);
-            sp28.v.y = s1->y - *(f32 *)(p + 4);
-            sp28.v.z = s1->z - *(f32 *)(p + 8);
-            len = vec3Length(&sp28.v.x);
+            sp28.v.v[0] = s1->x - *(f32 *)(p + 0);
+            sp28.v.v[1] = s1->y - *(f32 *)(p + 4);
+            sp28.v.v[2] = s1->z - *(f32 *)(p + 8);
+            len = vec3Length(sp28.v.v);
             if (len > 0.0f) {
-                sp28.v.x = sp28.v.x / len * 0.5f;
-                sp28.v.y = sp28.v.y / len * 0.5f;
-                sp28.v.z = sp28.v.z / len * 0.5f;
-                syncType1ActorFrameToAnchorIfZeroGate(s1->obj, &sp28.v.x);
+                sp28.v.v[0] = sp28.v.v[0] / len * 0.5f;
+                sp28.v.v[1] = sp28.v.v[1] / len * 0.5f;
+                sp28.v.v[2] = sp28.v.v[2] / len * 0.5f;
+                syncType1ActorFrameToAnchorIfZeroGate(s1->obj, sp28.v.v);
             }
         }
         return 1;
     case 5:
         {
-        u8 *a5 = arg2;
+        u8 *a5 = ((u8 *)arg2);
         if (getNpcCurrentHealth(s1->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(arg2);
+            extrapolateNpcPositionForCurrentMode(((u8 *)arg2));
             if (s1->kind != 4) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x5A);
             } else {
@@ -1788,20 +1776,20 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)s1->obj, *(u16 *)(a5 + 6)) <= 0) {
-                unregisterAndFreeNpcSlot(s1->slot90, arg0);
-                unregisterAndFreeNpcSlot(s1->slot92, arg0);
-                unregisterAndFreeNpcSlot(s1->slot94, arg0);
+                unregisterAndFreeNpcSlot(s1->slot90, ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s1->slot92, ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s1->slot94, ((u8 *)arg0));
                 if (s1->slot96 != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(s1->slot96, arg0);
+                    unregisterAndFreeNpcSlot(s1->slot96, ((u8 *)arg0));
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                popNpcSlotFromTail(D_main_bss_80139560[10], ((u8 *)arg0));
                 npcTieVariantHandleDestruction((u8 *)s1, *(u16 *)a5, *(u16 *)(a5 + 2), *(u16 *)(a5 + 4));
                 {
                     u8 *r = s1->def;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(s1->def + 0x84));
                 }
-                tallyMidDetailObject(arg0);
-                setObjectFlagBit4(arg0);
+                tallyMidDetailObject(((u8 *)arg0));
+                setObjectFlagBit4(((u8 *)arg0));
             }
         }
         if (*(u16 *)a5 != 0xFFFF) {
@@ -1811,7 +1799,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
         }
     case 9:
         {
-        u8 *a9 = arg2;
+        u8 *a9 = ((u8 *)arg2);
         switch (a9[0x18]) {
         case 0:
             if (*(s32 *)a9 == 0 && s1->kind == 2) {
@@ -1834,7 +1822,7 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             sp28.m.c = 7;
             sp28.m.d = *(u16 *)(a9 + 2);
             sp28.m.e = 0.0f;
-            slotDispatcherIter(*(u16 *)(arg0 + 0x16), 5, &sp28);
+            slotDispatcherIter(*(u16 *)(((u8 *)arg0) + 0x16), 5, &sp28);
             return 1;
         case 7:
             a9 = *(u8 **)a9;
@@ -1856,27 +1844,27 @@ s32 npcTieVariantUpdate(u8 *arg0, s32 action, u8 *arg2) {
             if (getNpcCurrentHealth(s1->obj) > 0) {
                 u8 *b;
                 s32 o;
-                unregisterAndFreeNpcSlot(s1->slot92, arg0);
+                unregisterAndFreeNpcSlot(s1->slot92, ((u8 *)arg0));
                 b = (u8 *)D_main_bss_80139560;
                 o = 0x2C;
                 if (*(s32 *)a9 == 1) {
                     o = 0x2E;
                 }
-                s1->slot92 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
-                unregisterAndFreeNpcSlot(s1->slot94, arg0);
+                s1->slot92 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
+                unregisterAndFreeNpcSlot(s1->slot94, ((u8 *)arg0));
                 o = 0x12;
                 if (*(s32 *)a9 == 1) {
                     o = 0xE;
                 }
-                s1->slot94 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+                s1->slot94 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
                 if (s1->slot96 != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(s1->slot96, arg0);
+                    unregisterAndFreeNpcSlot(s1->slot96, ((u8 *)arg0));
                     if (*(s32 *)(s1->def + 0xB8) != 0) {
                         o = 0x18;
                         if (*(s32 *)a9 == 1) {
                             o = 0x1A;
                         }
-                        s1->slot96 = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
+                        s1->slot96 = popNpcSlotFromTail(*(u16 *)(o + b), ((u8 *)arg0));
                     }
                 }
                 setObjectDetailLevel(s1->obj, *(s32 *)a9);

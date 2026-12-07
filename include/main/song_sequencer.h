@@ -32,7 +32,7 @@ void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
 u8 getSongStateByteByHandle(u32 arg0);
 void setSongChannelParamByHandle(u32 arg0, u8 arg1, u8 arg2);
 void processSongByHandle(struct SongCmd *cmd, s32 *out, s32 arg2);
-void playSongIfMusyXActive(s32 arg0, s32 arg1);
+void playSongIfMusyXActive(struct SongCmd *cmd, s32 *out);
 void tickAllActiveSongs(void);
 
 #endif

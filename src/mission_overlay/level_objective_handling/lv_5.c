@@ -100,7 +100,7 @@ s32 lv5_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lv5_checkComplexObjectives(void) {
+s32 lv5_checkComplexObjectives(f32 dt) {
     if ((getObjectiveCount(2) >= 4) && (D_mission_overlay_8010D080 == 0)) {
         D_mission_overlay_8010D080 = 1;
         setHudEnableBit4();

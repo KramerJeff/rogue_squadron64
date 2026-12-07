@@ -18,7 +18,7 @@ struct hobObjectListItem {
 void initNpcBookkeepingTables(void);
 struct UnkRenderCtx;
 s32  selectMeshLodAndSubmitForRender(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, Mat4x3, f32, f32);
-s32  addNpcToVisibilityBucket(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, Mat4x3, f32);
+s32  addNpcToVisibilityBucket(struct UnkRenderCtx *, struct D_main_bss_801394E8_type *, Vec3f pos, f32);
 void load_hmt_and_hob(char*, Vec3f, s16, u32);
 u8   isHobObjectLoaded(char*);
 void applyRgbaTintToMeshVertices(struct D_main_bss_801394E8_type*, struct rgba*);
@@ -40,12 +40,24 @@ struct UnkMeshTree;
 void applyFlagsToMeshTreeOrList(struct UnkMeshTree *, struct meshdef1 *, u32, u32);
 struct UnkCleanupMesh;
 void enqueueMeshTypeForCleanup(struct UnkCleanupMesh *);
-/* checkAndReturnByteFlagAsU8 is declared by its callers: see the comment there. */
+s32  checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 struct UnkNameTreeOwner;
 s32  findNameTreeEntryIndexByName(struct UnkNameTreeOwner *, u8 *, s32 *);
 struct UnkNameTreeOwner;
 struct UnkNameTreeCursor;
 u8   readFirstNameTreeEntry(struct UnkNameTreeOwner *, struct UnkNameTreeCursor *);
 u8   readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *);
+
+s32  computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *, u8 *name, s32, s32 *, f32 *, Mat4x3, s32);
+struct UnkHmtOwner;
+void *lookupHmtMaterialByName(struct UnkHmtOwner *, u8 *name, s32 *);
+struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);
+
+void releaseFlaggedMeshInstanceMeshes(struct D_main_bss_801394E8_type *);
+struct UnkModelChildNode;
+struct UnkModelChildOwner;
+struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *, u8 *);
+struct UnkSceneObjectMeshOwner;
+void releaseSceneObjectMeshTree(struct UnkSceneObjectMeshOwner **);
 
 #endif

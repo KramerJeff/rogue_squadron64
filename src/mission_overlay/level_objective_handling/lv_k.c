@@ -10,7 +10,7 @@ const u8 lv_k_musicrng_levelsettings[32] = {
     "MUSICRNG_LevelSettings\x00\x00\x8F\xC2\x00\x24\x94\x43\x00\x00"
 };
 
-s32 lvk_checkComplexObjectives(void) {
+s32 lvk_checkComplexObjectives(f32 dt) {
     s32 temp_v0;
 
     if (D_mission_overlay_8010D1F0 == 0) {

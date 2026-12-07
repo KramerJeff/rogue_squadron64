@@ -10,10 +10,10 @@
 #include "main/debris_npcs.h"
 #include "main/speech_playback.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/unidentified_0E4C70.h"
+#include "main/matrix_frame_math.h"
 
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-void *walkMeshdef0List(char *);
-void mat34CrossRowsAndCopyPosPtr(void *, void *, void *);
 
 typedef struct {
     u8 *mesh;
@@ -27,7 +27,8 @@ typedef struct {
     u8 tree[1];
 } NpcA;
 
-s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *arg2) {
+s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *arg) {
+    u8 *arg2 = arg;
     NpcA *s1 = (NpcA *)self->unk04;
     u8 *s0;
     u32 a0;
@@ -50,11 +51,11 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, u8 *ar
             s1->f0C = t;
         }
         {
-            u8 *m = walkMeshdef0List(*(char **)(arg2 + 0x5C));
+            u8 *m = (u8 *)walkMeshdef0List(*(char **)(arg2 + 0x5C));
             *(u8 **)s1 = m;
             *(u16 *)(m + 8) |= 0x20;
         }
-        mat34CrossRowsAndCopyPosPtr(s1->mesh + 0x28, s0, arg2 + 0x28);
+        mat34CrossRowsAndCopyPosPtr((f32 (*)[3])(s1->mesh + 0x28), (f32 (*)[3])s0, (f32 *)(arg2 + 0x28));
         self->unk0C = (u32)s1->mesh;
         {
             f32 v;

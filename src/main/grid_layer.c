@@ -1,10 +1,12 @@
 #include "common.h"
 
 #include "main/grid_layer.h"
+#include "main/grid_cell_mesh.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
 #include "main/dat_file_loading.h"
 #include "main/bss_80136FD0.h"
+#include "main/bss_80130BD0.h"
 
 typedef struct {
     u8 pad0[5];
@@ -19,16 +21,6 @@ typedef struct {
     u16 v;
     u16 w;
 } GridCellEnt;
-
-/* view of the grid header at D_main_bss_80136DC0 */
-typedef struct {
-    u16 *cells;
-    GridTileEnt *tiles;
-    u8 pad8[4];
-    GridCellEnt *tbl;
-    u8 pad10[0x28];
-    u16 width;
-} GridHdr;
 
 typedef struct SelCell {
     u8 pad0[0xA];
@@ -104,7 +96,6 @@ typedef struct {
     f32 w;
 } CraftGridEnt;
 
-extern GridHdr D_main_bss_80136DC0;
 extern CraftGridEnt D_main_bss_80136FF0[];
 extern u8 D_main_bss_80137130[];
 extern s32 D_main_bss_80137140;
@@ -132,11 +123,6 @@ extern u8 D_main_bss_8013750C[];
 
 s32 isCraftAvailableByIdx(s32);
 f32 sinf(f32);
-/* defined in main/grid_cell_mesh.c with its own GridCell type (same layout) */
-void emitGridCellTileStrip(GridVariantSrc *, struct hmp_context *);
-void emitGridCellTileStripAdjacent(GridVariantSrc *, struct hmp_context *);
-void emitGridCellTileStripDiagonal(GridVariantSrc *, struct hmp_context *);
-void mapCellGeometryToGridSpace(GridVariantSrc *);
 
 void initGridLayerFromLevelData(struct hmp_context *arg0, s32 arg1) {
     GridStartPosItem *dat;
@@ -301,10 +287,10 @@ void updateGridLayerScroll(f32 dt) {
     D_main_bss_80137450.tiles = (struct hmp_tile *)&D_main_bss_801374D0[D_main_bss_80137151];
     for (j = 0; j < 4; j++) {
         D_main_bss_80137170[j].heights = D_main_bss_801374D0[D_main_bss_80137151].e[j].bytes;
-        emitGridCellTileStrip(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripAdjacent(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripDiagonal(&D_main_bss_80137170[j], &D_main_bss_80137450);
-        mapCellGeometryToGridSpace(&D_main_bss_80137170[j]);
+        emitGridCellTileStrip((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripAdjacent((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        emitGridCellTileStripDiagonal((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
+        mapCellGeometryToGridSpace((struct GridCell *)&D_main_bss_80137170[j]);
         D_main_bss_80137170[j].unk57 = 1;
     }
 }
@@ -328,7 +314,7 @@ void selectGridCellTileVariant(SelCell *arg0, void *arg1, s32 arg2, s32 arg3) {
         return;
     }
     dst = D_main_bss_80137148[D_main_bss_80137151] + (D_main_bss_80137168 * 0x19);
-    src = (s8 *)D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.cells[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
+    src = (s8 *)((GridTileEnt *)D_main_bss_80136DC0.tiles)[D_main_bss_80136DC0.tile_indices[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
     alt = D_main_bss_801374D0[D_main_bss_80137151].e[((arg0->y & 1) * 2) + (arg0->x & 1)].bytes;
 
     do {
@@ -356,7 +342,7 @@ u8 *buildGridCellLabel(LblCell *arg0) {
     if (arg0->flags & 0x40) {
         return (u8 *)src;
     }
-    h = (s8 *)D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.cells[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
+    h = (s8 *)((GridTileEnt *)D_main_bss_80136DC0.tiles)[D_main_bss_80136DC0.tile_indices[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
     for (i = 0; i < 0x19; i++) {
         if (h[i] >= D_main_bss_801375C0) {
             arg0->label[i] = src[i];
@@ -388,7 +374,7 @@ void populateCraftSelectGrid(s32 arg0) {
     i = 0;
     off = arg0 + 3;
     e = D_main_bss_80136FF0;
-    p = (u16 *)(((u8 *)D_main_bss_80136DC0.tbl) + arg0 * 4);
+    p = (u16 *)(((u8 *)((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)) + arg0 * 4);
     while (1) {
         if (p[0] == 0xFFFF) break;
         e[i].cell = p;
@@ -400,7 +386,7 @@ void populateCraftSelectGrid(s32 arg0) {
         e[i].off = off;
         e[i].cnt = p[2];
         e[i].id = p[0];
-        *(u16 *)(((u8 *)D_main_bss_80136DC0.tbl) + p[0] * 4) = off | 0x8000;
+        *(u16 *)(((u8 *)((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)) + p[0] * 4) = off | 0x8000;
         j = 0;
         if (p[2] != 0) {
             do {
@@ -437,10 +423,10 @@ void loadGridCellTilesByDistance(f32 arg0) {
             r->pos = r->pos + r->w * arg0;
             v = (r->off + ((s32)r->pos % r->cnt)) | 0x8000;
             if (n < 4) {
-                if (D_main_bss_80136DC0.tbl[r->id].v & 0x4000) {
-                    if ((D_main_bss_80136DC0.tbl[r->id].v & ~0x4000) != (u16)v) {
+                if (((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v & 0x4000) {
+                    if ((((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v & ~0x4000) != (u16)v) {
                         sel[n++] = i;
-                        D_main_bss_80136DC0.tbl[r->id].v = v;
+                        ((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v = v;
                     }
                 }
             }

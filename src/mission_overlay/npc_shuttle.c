@@ -6,6 +6,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
 #include "main/math_vec_trig.h"
+#include "main/terrain_sampling.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
 #include "main/explosion_effects.h"
@@ -469,10 +470,7 @@ struct ShuttleEvent {
 extern u8 D_main_bss_80130B39;
 extern u8 D_main_bss_80138058[];
 extern f32 D_mission_overlay_8010A874[];
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-u8 *lookupHmtMaterialByName(void *, char *, void *);
 f32 cosf(f32);
-f32 wrapAngleToCyclicRange(f32, f32, void *, f32 *);
 
 /* Opens or folds the wings: wingPos runs between 0 and 1 at wingRate, wingAngle follows it on a cosine. */
 static inline void shuttleWingFlap(ShuttleCtx *ctx, f32 dt) {
@@ -594,8 +592,8 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
         addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         if (ctx->type != 3) {
-            ctx->wingA = (struct ShuttleHmNode *)lookupHmtMaterialByName(ctx->mesh, "wngrot_a", &ctx->boneA);
-            ctx->wingB = (struct ShuttleHmNode *)lookupHmtMaterialByName(ctx->mesh, "wngrot_b", &ctx->boneB);
+            ctx->wingA = (struct ShuttleHmNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (s32 *)&ctx->boneA);
+            ctx->wingB = (struct ShuttleHmNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (s32 *)&ctx->boneB);
         }
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
@@ -674,7 +672,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             switch (ctx->type) {
             case 0:
             case 1:
-                func_mission_overlay_800EFDE0((s32)ctx->object, ctx->tmpl->unkC4, 6, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->object, ctx->tmpl->unkC4, 6, dt);
                 if (validateActorTargetLOS(ctx->object) == 1) {
                     applyToObjectSubstructByFlag(ctx->object, dt, 0.0f, 0);
                 }
@@ -683,7 +681,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 {
                     struct ShuttleTmpl *t = ctx->tmpl;
 
-                    func_mission_overlay_800EFDE0((s32)ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
+                    func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
                     if (validateActorTargetLOS(ctx->object) == 1) {
                         applyToObjectSubstructByFlag(ctx->object, dt, 0.0f, 0);
                     }
@@ -801,7 +799,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 shuttleBoneEnd(m, bone);
             }
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            if (addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }

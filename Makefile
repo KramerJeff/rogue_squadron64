@@ -77,6 +77,9 @@ build/src/main/random_numbers.s: CFLAGS += -fno-delayed-branch
 build/src/main/periodic_callback.s: N64CC = $(GCC272SN0001)
 build/src/main/display_list_builder.s: N64CC = $(GCC272SN0001)
 build/src/main/display_list_builder.s: OPTFLAGS = -O3
+# memcpy is a call, not the builtin: its small copies are not inlined
+build/src/main/asset_dma_manifest.s: CFLAGS += -fno-builtin
+build/src/main/save_eeprom_pak.s: CFLAGS += -fno-builtin
 build/src/main/video_scheduler.s: N64CC = $(GCC272SN0001)
 build/src/main/math_vec_trig.s: N64CC = $(GCC272SN0001)
 build/src/main/math_vec_trig.s: CFLAGS += -ffast-math

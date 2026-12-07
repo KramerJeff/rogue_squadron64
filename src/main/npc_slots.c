@@ -8,8 +8,8 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
+#include "main/mesh_objects.h"
 
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 struct D_80130BB0_type *gNpcSlotList;
 u16 gNpcSlotListTail;
@@ -301,6 +301,8 @@ void reinsertNpcIntoSortedFreeList(struct D_80130BB8_type *arg0) {
         }
     }
     arg0->unk04 = NULL;
+    // original game bug, kept to match: only bits 0-1 are cleared; bit 8 (deferred destroy) survives the free, so a
+    // stale send to this context would run destroyNpcSlotByIndex on it again (ISSUES.md P10, not reached)
     arg0->unk14 &= 0xFFFC;
 }
 
@@ -573,7 +575,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
                     return 1;
                 case 1:
                     sp120 = buf->attachIndex;
-                    computeNamedAttachPointTransform((void *)buf->attachModel, 0, 0, &sp120, buf, 0, 0);
+                    computeNamedAttachPointTransform((void *)buf->attachModel, 0, 0, &sp120, (f32 *)buf, 0, 0);
                     if (buf->flags & 1) {
                         buf->mtx[0][0] = buf->mtx[0][0] + buf->mtx[1][0] * buf->offset[0];
                         buf->mtx[0][1] = buf->mtx[0][1] + buf->mtx[1][1] * buf->offset[1];
@@ -687,7 +689,7 @@ u16 spawnInheritedNpcVariantB(u16 arg0, void *arg1) {
 /* Original bug: the target ignores the result of computeNamedAttachPointTransform ($v0 is overwritten at 0x8003FA78).
  * On failure that function writes neither output, so the unset mtx and attach go into the spawn message, which
  * spawnChildNpcWithTransform copies (msg+0x4 matrix at 0x8003F240, lhu 0x12 at 0x8003F298). This version
- * keeps that behaviour. See docs/breadth_pass/reports/3F160.md. */
+ * keeps that behaviour. See docs/matching/reports/3F160.md. */
 u16 spawnInheritedNpcVariantC(u16 arg0, char *arg1, f32 *arg2) {
     struct InheritedSpawnMsg msg;
     f32 mtx[12];

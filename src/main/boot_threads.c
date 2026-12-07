@@ -1,10 +1,15 @@
 #include "common.h"
 
 #include "PR/os.h"
+#include "PR/sptask.h"
 
 #include "main/bss_801128E0.h"
+#include "main/bss_8010D200.h"
 #include "game_config.h"
 #include "main/boot_threads.h"
+#include "main/display_list_builder.h"
+#include "main/main_heap.h"
+#include "main/service_workers.h"
 #include "main/controller_si_polling.h"
 #include "main/overlay_dma_flags.h"
 #include "main/asset_dma_manifest.h"
@@ -19,13 +24,7 @@ struct PiDmaBatchRequest {
     void *vAddr;
 }; // same layout as the one in pi_dma_worker.c
 
-struct FramebufferPartition {
-    s32 base;
-    s32 size;
-};
 
-// The heap region pair at the start of the main BSS (D_main_bss_8010D208 is the second one).
-extern struct FramebufferPartition D_main_bss_8010D200[];
 // Linker symbol: its address is the size of the main BSS (0x47490).
 extern u8 main_bss_BSS_SIZE[];
 
@@ -37,17 +36,9 @@ extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];
-extern struct game_config *D_main_bss_8010FCB0;
 extern OSId D_main_bss_8010E008;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
-extern void initMainHeap(u32, struct FramebufferPartition *, u8 *, s32);
-extern void coalesceFreeHeapBlocks(u32, struct FramebufferPartition *, u8 *, s32);
-extern u8 initServiceRegistry(void);
 extern void setViModeType(void);
-extern OSId registerServiceWorker(u16, s32, u8, void (*)(s32 *));
-extern void startServiceWorker(OSId);
-extern void initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
-extern u8 advanceVideoFrame(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
 extern s32 reapplyDisplayMode(s32, u8, u8, u8, u16, s32);
 extern void musyxNoopStub(void);
 extern struct FramebufferPartition D_main_bss_8010D208;
@@ -55,7 +46,7 @@ extern OSMesgQueue D_main_8010D580;
 extern OSThread D_main_8010DDA0;
 extern OSMesg D_main_8010DFD0;
 void preNmiResetThread(void);
-extern u32 D_80000318;
+
 
 // Interim BSS externs
 // This stuff very messy because I don't want to keep going back to 8010D200.bss.s
@@ -156,7 +147,7 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
         top = 0x80400000;
     } else {
-        top = D_80000318 | 0x80000000;
+        top = osMemSize | 0x80000000;
     }
     prev = top - aligned_z;
     D_main_bss_801163D8[3] = prev;
@@ -232,12 +223,9 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 
     return 0;
 }
 
-// D_main_bss_8010D59C (a u16 counter, main/display_list_builder) is followed by the pre-NMI thread stack: 0x800 bytes at +0x4, ending
-// at 0x8010DDA0 where the thread struct D_main_8010DDA0 starts.
-extern u16 D_main_bss_8010D59C;
-// integer address arithmetic: the stack has no symbol of its own (splat gives a bss address reached only through an
-// addend no label)
-#define PRE_NMI_STACK_TOP ((u8 *)&D_main_bss_8010D59C + 0x4 + 0x800)
+/* The pre-NMI thread stack: 0x800 bytes before the thread struct D_main_8010DDA0 (symbol in provisional.ld). */
+extern u8 preNmiThreadStack[0x800];
+#define PRE_NMI_STACK_TOP (preNmiThreadStack + sizeof(preNmiThreadStack))
 
 // End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so D_main_bss_8010D200
 // is loaded again here as in the target.
@@ -285,8 +273,8 @@ void thread3_video_handle(void *arg0) {
         base = NULL;
         heapTop = spill;
     }
-    initMainHeap(n, base, mainBssEnd(), heapTop);
-    if (!initServiceRegistry()) {
+    initMainHeap(n, (struct D_main_bss_8010FF08_type *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
+    if (!(u8)initServiceRegistry()) {
         while (1) {}
     }
     if (!initDmaSlots(0, returnZeroStub)) {
@@ -324,9 +312,12 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
         depth = 0x20;
     }
     if (partitionFramebufferMemory(&D_main_bss_8010D208, &spill, width, height, depth, ((fb->unk18 >> 9) ^ 1) & 1)) {
-        coalesceFreeHeapBlocks(1, &D_main_bss_8010D208, (u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE, D_main_bss_801163D8[3]);
+        coalesceFreeHeapBlocks(1, (struct D_main_bss_8010FF08_type *)&D_main_bss_8010D208,
+                               (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)D_main_bss_801163D8[3]);
     } else {
-        coalesceFreeHeapBlocks(0, NULL, (u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE, spill);
+        coalesceFreeHeapBlocks(0, NULL, (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)spill);
     }
     if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
                           D_main_bss_801163D8[4], (fb->unk04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],

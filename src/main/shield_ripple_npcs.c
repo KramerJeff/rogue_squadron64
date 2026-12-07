@@ -10,9 +10,6 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-// Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
-// int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
-s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
 #include "main/matrix_frame_math.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/bss_80139020.h"

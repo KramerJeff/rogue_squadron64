@@ -11,11 +11,10 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/bss_80139020.h"
 #include "main/asset_subchunk_loading.h"
+#include "main/bss_80130B10.h"
 
 extern void *D_main_bss_80130BD0;
 extern s16 D_main_bss_80130BD4;
-extern void *D_main_bss_80130C04;
-extern void *D_main_bss_80130C08;
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 
@@ -100,9 +99,7 @@ typedef struct {
     u8 pad138[8];
     u16 h140;
     u8 pad142[2];
-    f32 f144;
-    f32 f148;
-    f32 f14C;
+    f32 f144[3];
     f32 f150[3]; /* 0x150: x, y, z offset added to each spawned particle */
     f32 f15C;
     u8 b160;
@@ -147,7 +144,8 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         s->wE4 = 0;
         s->wE0 = 0;
         s->wEC = 0;
-        s->f150[0] = s->f150[1] = s->f150[2] = s->f144 = s->f148 = s->f14C = 0.0f;
+        s->f144[0] = s->f144[1] = s->f144[2] = 0.0f;
+        s->f150[0] = s->f150[1] = s->f150[2] = 0.0f;
         s->wD8 = s->w78 | 0x40000000;
         clearStructPair2C30((struct meshdef1 *)&s->wCC);
         popNpcSlotFromTail(D_main_bss_80139560[10], self);
@@ -179,7 +177,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
                 ctx = getNpcContextField8(id);
                 one = 1.0f;
                 mat34CrossRowsAndCopyPos((f32 (*)[3])mtx, (f32 (*)[3])ctx, one);
-                transformVec3ByMat34((f32 (*)[3])mtx, &s->f144, v);
+                transformVec3ByMat34((f32 (*)[3])mtx, s->f144, v);
                 v[0] = v[0] - s->f4;
                 s->f4 = s->f4 + v[0];
                 v[1] = v[1] - s->f8;
@@ -578,8 +576,8 @@ typedef struct NpcCtxInit {
     NpcV3w v4;
     f32 f10, f14, f18, f1C;
     s32 w20, w24;
-    f32 f28, f2C;
-    s32 w30, w34;
+    f32 f28;
+    f32 f2C[3];
     f32 f38;
     s16 h3C, h3E;
     f32 f40, f44, f48, f4C, f50, f54, f58, f5C;
@@ -612,7 +610,7 @@ static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
 
     self->v4 = *(NpcV3w *)tf;
     *(NpcV3w *)&self->w20 = *(NpcV3w *)(tf + 0xC);
-    vec3Cross((f32 *)&self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
+    vec3Cross(self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
     pal = (s32)D_main_bss_80130C08;
     zero = 0.0f;
     c10 = 10.0f;
@@ -733,16 +731,16 @@ void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf, s32 unused) {
     if (tf != NULL) {
         self->v4 = *(NpcV3w *)tf;
         *(NpcV3w *)&self->w20 = *(NpcV3w *)(tf + 0xC);
-        vec3Cross((f32 *)&self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
+        vec3Cross(self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
     } else {
         f32 one = 1.0f;
 
         self->w20 = 0;
         self->w24 = 0;
-        self->w30 = 0;
-        self->w34 = 0;
+        self->f2C[1] = 0.0f;
+        self->f2C[2] = 0.0f;
         self->f28 = one;
-        self->f2C = one;
+        self->f2C[0] = one;
     }
     pal = (s32)D_main_bss_80130C08;
     zero = 0.0f;

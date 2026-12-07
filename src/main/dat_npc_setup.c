@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_settings.h"
 #include "main/bss_80130B10.h"
+#include "main/bss_80136FD0.h"
 
 #include "level_objectives.h"
 #include "levels.h"
@@ -15,33 +16,32 @@
 
 #include "main/npc_slots.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_wingman.h"
+#include "mission_overlay/npc_mounted_animation.h"
+#include "main/bss_80139990.h"
+#include "main/dat_file_loading.h"
+#include "mission_overlay/npc_probe_droid.h"
+#include "mission_overlay/npc_tank_droid.h"
+#include "mission_overlay/npc_phased_destruction.h"
+#include "mission_overlay/unidentified_0E4C70.h"
 
 
-s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcTieVariantUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcProbeDriod(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcTankDroidUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcWingmanUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 craftMountedAnimationNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 datItemActorNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 tickCraftWithPhasedDestruction(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, void *arg);
 
 /* A level dat item as load_dat_file_assets reads it (dat.h `dat_item_header` plus two subtype fields). */
 struct LdDatItem {
@@ -58,7 +58,6 @@ struct LdDatList {
     struct LdDatItem **items;
 };
 
-extern struct LdDatList *D_main_bss_801375D8;
 extern u8 D_main_bss_801399F8[];
 extern u8 D_main_bss_80139990[];     /* one "assets loaded" byte per dat subtype */
 extern u8 D_main_bss_801399C2;       /* D_main_bss_80139990[0x32], shield */
@@ -66,7 +65,6 @@ extern u8 D_main_bss_801399CB;       /* [0x3B], trooper */
 extern u8 D_main_bss_801399CC;       /* [0x3C], rebel pilot */
 extern u8 D_main_bss_801399CD;       /* [0x3D], civilian */
 extern u8 D_main_bss_801399E0;       /* [0x50], black soldier */
-extern u16 D_main_bss_801399E8[];    /* {run, shoot} pool slots per ground-troop anim */
 extern f32 D_main_8009FC40[3];
 
 void loadShieldPalette(void);
@@ -88,10 +86,10 @@ s32 load_dat_file_assets(void) {
     rs_memset(D_main_bss_80139990, 0, 0x53);
     rs_memset((u8 *)D_main_bss_801399E8, 0xFF, 0x10);
     name = NULL;
-    for (i = 0; i < D_main_bss_801375D8->count; i++) {
-        if (D_main_bss_801375D8->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
+    for (i = 0; i < ((struct LdDatList *)D_main_bss_801375D8.unk00)->count; i++) {
+        if (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
             anim = NULL;
-            id = D_main_bss_801375D8->items[i]->header.subtype;
+            id = ((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->header.subtype;
             prefix = "";
             full = 1;
             if (D_main_bss_80139990[id] == 0) {
@@ -176,7 +174,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x32:
                         prefix = "gnrc_stuff/";
-                        if (D_main_bss_801375D8->items[i]->unk70 != 0) {
+                        if (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->unk70 != 0) {
                             name = "shield_h";
                         } else {
                             name = "shield";
@@ -318,7 +316,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x27:
                         D_main_bss_80139990[id] = 0;
-                        switch (D_main_bss_801375D8->items[i]->unk8C) {
+                        switch (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->unk8C) {
                             default:
                             case 0:
                                 name = "wmxwng";
@@ -453,16 +451,16 @@ u16 setupNpcUpdateFunctions(u8 *item) {
 
     switch (*(u16 *)item) {
     case 20:
-        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
+        slot = spawnNpcOfType((npc_update)updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
         break;
     case 12: case 18: case 19: case 41: case 67:
-        slot = spawnNpcOfType(npcTieVariantUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
         break;
     case 13: case 30: case 40: case 65: case 66:
         slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
         break;
     case 14:
-        slot = spawnNpcOfType(npcProbeDriod, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcProbeDriod, item, 4, 0x55);
         break;
     case 15:
         slot = spawnNpcOfType(npcAtAtUpdate, item, 2, 0x55);
@@ -480,13 +478,13 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcShuttleUpdate, item, 2, 0x55);
         break;
     case 37:
-        slot = spawnNpcOfType(npcTankDroidUpdate, item, 2, 0x55);
+        slot = spawnNpcOfType((npc_update)npcTankDroidUpdate, item, 2, 0x55);
         break;
     case 59: case 60: case 61: case 80:
         slot = spawnNpcOfType(npcGroundTroopUpdate, item, 2, 0x55);
         break;
     case 39:
-        slot = spawnNpcOfType(npcWingmanUpdate, item, 2, 0x5A);
+        slot = spawnNpcOfType((npc_update)npcWingmanUpdate, item, 2, 0x5A);
         break;
     case 42:
         slot = spawnNpcOfType(npcRadarDishUpdate, item, 2, 0x5A);
@@ -507,7 +505,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcShieldUpdate, item, 4, 0x64);
         break;
     case 51: case 54: case 68: case 75: case 79:
-        slot = spawnNpcOfType(func_mission_overlay_800E4070, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)func_mission_overlay_800E4070, item, 1, 0x28);
         break;
     case 62:
         slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x55);
@@ -519,7 +517,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcWordDevastatorUpdate, item, 4, 0x55);
         break;
     case 70:
-        slot = spawnNpcOfType(tickCraftWithPhasedDestruction, item, 2, 0x28);
+        slot = spawnNpcOfType((npc_update)tickCraftWithPhasedDestruction, item, 2, 0x28);
         break;
     case 74:
         slot = spawnNpcOfType(func_main_80077AF0, item, 4, 0x64);
@@ -529,7 +527,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         break;
     case 81: case 82:
     default:
-        slot = spawnNpcOfType(parseDatItemSubtypes1To5, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)parseDatItemSubtypes1To5, item, 1, 0x28);
         break;
     }
     id = slot;
@@ -553,7 +551,7 @@ u16 spawnDatStructureNpcByType(u8 *item) {
         case 0x13:
         case 0x29:
         case 0x43:
-            slot = spawnNpcWithSubtype(npcTieVariantUpdate, item, 0x22, 0x55);
+            slot = spawnNpcWithSubtype((npc_update)npcTieVariantUpdate, item, 0x22, 0x55);
             break;
         case 0x24:
         case 0x2C:

@@ -30,7 +30,7 @@ s32 lvd_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lvd_checkComplexObjectives(void) {
+s32 lvd_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x3C) > 0) {
         setHudEnableBit8();
     }

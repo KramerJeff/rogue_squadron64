@@ -5,7 +5,7 @@
 #include "mission_overlay/level_objective_handling/lv_6.h"
 
 // I can't help but wonder if the weird goto in here is a leftover of some function inlining
-s32 lv6_checkComplexObjectives(void) {
+s32 lv6_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x22) == 1) {
         why:
         setHudEnableBit4();

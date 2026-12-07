@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -287,7 +290,6 @@ struct CraftAnchorDef {
 
 extern struct CraftAnchorDef D_mission_overlay_8010AFF0[];
 
-void transformVec3ByMat34(CraftMat *, f32 *, f32 *);
 
 void transformCraftAnchorsApplySubFx2(struct CraftActor *actor, f32 dt) {
     s32 i;
@@ -328,12 +330,10 @@ void transformCraftAnchorsApplySubFx2(struct CraftActor *actor, f32 dt) {
 }
 
 typedef struct {
-    f32 x, y, z;
+    Vec3f v;
 } SplVec3;
 
 extern SplVec3 D_mission_overlay_8010AF6C;
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
-void vec3Cross(f32 *, f32 *, f32 *);
 
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
 #define SPL_DEF (D_mission_overlay_8010AFF0[actor->unk99])
@@ -344,15 +344,15 @@ static inline f32 craftSignedYaw(SplVec3 *v) {
     SplVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010AF6C.v) * vec3Length(v->v))) *
             57.29578f;
     ref = D_mission_overlay_8010AF6C;
-    ref.y = 0.0f;
+    ref.v[1] = 0.0f;
     cur = *v;
-    cur.y = 0.0f;
-    vec3Cross(&cross.x, &ref.x, &cur.x);
-    if (0.0f <= cross.y) {
+    cur.v[1] = 0.0f;
+    vec3Cross(cross.v, ref.v, cur.v);
+    if (0.0f <= cross.v[1]) {
         return angle;
     }
     return -angle;
@@ -361,10 +361,10 @@ static inline f32 craftSignedYaw(SplVec3 *v) {
 static inline f32 craftSignedPitch(SplVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010AF6C.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010AF6C.v) * vec3Length(v->v))) *
             57.29578f;
-    if (v->y <= 0.0f) {
+    if (v->v[1] <= 0.0f) {
         return angle;
     }
     return -angle;
@@ -402,9 +402,9 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
             case 1:
                 ok = 0;
                 dir = SPL_POS(actor);
-                SPL_POS(actor).x = -SPL_POS(actor).x;
-                SPL_POS(actor).y = -SPL_POS(actor).y;
-                SPL_POS(actor).z = -SPL_POS(actor).z;
+                SPL_POS(actor).v[0] = -SPL_POS(actor).v[0];
+                SPL_POS(actor).v[1] = -SPL_POS(actor).v[1];
+                SPL_POS(actor).v[2] = -SPL_POS(actor).v[2];
                 if (isPendingChildNpcActive(actor->unk38) == i) {
                     ok = computeActorAnchorDeltaAfterLOS(actor->unk38) == 1;
                 }
@@ -418,33 +418,33 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
             SplVec3 axis;
             f32 quat[4];
 
-            computeAnchorRelativePositionByDistanceRatio((f32 *)actor, (f32 (*)[3])getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
-                                                         D_mission_overlay_8010AFB0[actor->unk99].val[i], &rel.x);
-            transformVec3ByMat34(&inv, &rel.x, &local.x);
-            local.x += SPL_DEF.unk18[i][0] * actor->unk70;
-            local.y += SPL_DEF.unk18[i][1] * actor->unk70;
-            local.z += SPL_DEF.unk18[i][2] * actor->unk70;
-            vec3NormalizeInto(&dir.x, &local.x);
+            computeAnchorRelativePositionByDistanceRatio(actor->frame.m[0], (f32 (*)[3])getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
+                                                         D_mission_overlay_8010AFB0[actor->unk99].val[i], rel.v);
+            transformVec3ByMat34(&inv, rel.v, local.v);
+            local.v[0] += SPL_DEF.unk18[i][0] * actor->unk70;
+            local.v[1] += SPL_DEF.unk18[i][1] * actor->unk70;
+            local.v[2] += SPL_DEF.unk18[i][2] * actor->unk70;
+            vec3NormalizeInto(dir.v, local.v);
             buildRotationMatrixSlot0(&m, actor->unk7C[i] + SPL_DEF.unk30[i]);
             composeRotationMatrixSlot1((f32 (*)[3])&m, actor->unk74[i]);
-            transformVec3ByMat34(&m, &D_mission_overlay_8010AF6C.x, &local.x);
-            angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
+            transformVec3ByMat34(&m, D_mission_overlay_8010AF6C.v, local.v);
+            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             if (angle > 0.001f) {
                 limit = actor->unk9C * (dt * 30.0f);
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&axis.x, &local.x, &dir.x);
-                normalize_vector(&axis.x);
-                quatFromAxisAngle(quat, &axis.x, angle);
-                rotateVec3ByQuat(quat, &local.x, &dir.x);
-                axis.y = 0.0f;
-                axis.x = dir.x;
-                axis.z = dir.z;
+                vec3Cross(axis.v, local.v, dir.v);
+                normalize_vector(axis.v);
+                quatFromAxisAngle(quat, axis.v, angle);
+                rotateVec3ByQuat(quat, local.v, dir.v);
+                axis.v[1] = 0.0f;
+                axis.v[0] = dir.v[0];
+                axis.v[2] = dir.v[2];
                 angle = craftSignedYaw(&axis);
                 buildRotationMatrixSlot1(&m, -angle + SPL_DEF.unk30[i]);
-                transformVec3ByMat34(&m, &dir.x, &axis.x);
-                axis.x = 0.0f;
+                transformVec3ByMat34(&m, dir.v, axis.v);
+                axis.v[0] = 0.0f;
                 actor->unk74[i] = angle + SPL_DEF.unk30[i];
                 result = craftSignedPitch(&axis);
                 actor->unk7C[i] = result + SPL_DEF.unk30[i];
@@ -485,24 +485,24 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
 
             buildRotationMatrixSlot0(&m2, actor->unk7C[i]);
             composeRotationMatrixSlot1((f32 (*)[3])&m2, actor->unk74[i]);
-            transformVec3ByMat34(&m2, &D_mission_overlay_8010AF6C.x, &tvec.x);
-            angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010AF6C.x, &tvec.x)) * 57.29578f;
+            transformVec3ByMat34(&m2, D_mission_overlay_8010AF6C.v, tvec.v);
+            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, tvec.v)) * 57.29578f;
             if (angle > 0.001f) {
                 limit = actor->unk9C * (dt * 30.0f);
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(&flat.x, &tvec.x, &D_mission_overlay_8010AF6C.x);
-                normalize_vector(&flat.x);
-                quatFromAxisAngle(quat2, &flat.x, angle);
-                rotateVec3ByQuat(quat2, &tvec.x, &rotated.x);
-                flat.y = 0.0f;
-                flat.x = rotated.x;
-                flat.z = rotated.z;
+                vec3Cross(flat.v, tvec.v, D_mission_overlay_8010AF6C.v);
+                normalize_vector(flat.v);
+                quatFromAxisAngle(quat2, flat.v, angle);
+                rotateVec3ByQuat(quat2, tvec.v, rotated.v);
+                flat.v[1] = 0.0f;
+                flat.v[0] = rotated.v[0];
+                flat.v[2] = rotated.v[2];
                 angle = craftSignedYaw(&flat);
                 buildRotationMatrixSlot1(&m2, -angle);
-                transformVec3ByMat34(&m2, &rotated.x, &flat.x);
-                flat.x = 0.0f;
+                transformVec3ByMat34(&m2, rotated.v, flat.v);
+                flat.v[0] = 0.0f;
                 actor->unk74[i] = angle;
                 actor->unk7C[i] = craftSignedPitch(&flat);
             }
@@ -513,7 +513,6 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
 #undef SPL_POS
 #undef SPL_DEF
 
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 static inline void craftBoneBegin(CraftMat *m, struct CraftBone *bone) {
     clearVec4QuadStruct(m);
@@ -587,7 +586,6 @@ typedef struct {
 } CraftColor;
 
 extern CraftColor D_mission_overlay_800A8304;
-void spawnByteAnimDebrisDefault(struct CraftActor *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -729,11 +727,8 @@ struct CraftSetMsg {
 
 extern f32 D_mission_overlay_8010AF60[3];
 extern struct CraftPathDef D_mission_overlay_8010AF78[];
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 f32 sinf(f32);
-void spawnSpeedGatedTrailEffect(u16, void *, f32, f32, f32, f32, f32, s32, f32);
 
 /* Bobs the craft up and down on the water. An inline: its locals form one stack chunk that the wake
    matrices reuse afterwards. */
@@ -820,19 +815,19 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->unk88 = 1.0f;
         for (i = 0; i < 2; i++) {
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk0[i] != NULL) {
-                ctx->unk3C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk0[i],
+                ctx->unk3C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk0[i],
                                                         (s32 *)&ctx->unk54[i]);
             } else {
                 ctx->unk3C[i] = NULL;
             }
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk8[i] != NULL) {
-                ctx->unk44[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk8[i],
+                ctx->unk44[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk8[i],
                                                         (s32 *)&ctx->unk5C[i]);
             } else {
                 ctx->unk44[i] = NULL;
             }
             if (D_mission_overlay_8010AFF0[ctx->unk99].unk10[i] != NULL) {
-                ctx->unk4C[i] = lookupHmtMaterialByName(ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk10[i],
+                ctx->unk4C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk10[i],
                                                         (s32 *)&ctx->unk64[i]);
             } else {
                 ctx->unk4C[i] = NULL;
@@ -921,7 +916,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             tickStructureWithDestructionAndChildren(ctx, dt);
             switch (ctx->unk99) {
             case 0:
-                func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
                 tickCraftSplineOrientationVariant(ctx, dt);
                 transformCraftAnchorsApplySubFx2(ctx, dt);
                 ctx->unkFC -= dt;
@@ -939,7 +934,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
                 break;
             case 1:
-                func_mission_overlay_800EFDE0((s32)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
                 tickCraftSplineOrientationVariant(ctx, dt);
                 transformCraftAnchorsApplySubFx2(ctx, dt);
                 ctx->unkFC -= dt;
@@ -993,7 +988,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
             }
             mesh = ctx->unk30; /* see message 1 */
-            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, mesh, ctx->frame.m, ctx->unk6C) != 0 &&
+            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, mesh, ctx->frame.m[0], ctx->unk6C) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->unk30, arg2);
             }

@@ -7,6 +7,8 @@
 #include "main/pi_dma_worker.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
+#include "main/bss_8010D200.h"
+#include "main/rs_heap_blocks.h"
 #include "compiler/gcc/string.h"
 
 OSMesg      D_main_801107A0[8];
@@ -27,7 +29,7 @@ u8         *dmaSlotSrcAddr[8];
 s32         dmaSlotTxSoFar[8];
 s32         dmaSlotTxRemaning[8];
 s32         dmaSlotTxThisStep[8];
-volatile u8 dmaSlotMutex;
+volatile u8 dmaSlotMutex; /* set by the asset worker thread, polled by PI DMA request callers (pi_dma_worker.c) */
 u8 bss_pad3_04080;
 u8 bss_pad4_04080;
 u8 bss_pad5_04080;
@@ -158,8 +160,6 @@ s32 pollDmaSlotStep(s32 arg0) {
     return 0;
 }
 
-extern char D_main_80000470[]; // "/"
-
 struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) {
     u8 sp10[0x100];
     u8 sp110[0x18];
@@ -174,12 +174,12 @@ struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) 
     // If its non-null and doesn't end with '/'
     if ((sp10[0] != 0) && (sp10[strlen(sp10) - 1] != '/')) {
         // Append '/' to sp10
-        rs_strcat(sp10, D_main_80000470);
+        rs_strcat(sp10, "/");
     }
     // Append `entry_name` to spp10
     rs_strcat(sp10, entry_name);
     // Append '/' to sp10
-    rs_strcat(sp10, D_main_80000470);
+    rs_strcat(sp10, "/");
     var_s2 = gManifestTable[idx].manifest;
     var_s4 = gManifestTable[idx].entry_count;
     // Get the address of the first '/'
@@ -338,16 +338,6 @@ struct asset_load {
 s32 inflateInit_(z_stream *, const char *, s32);
 s32 inflate(z_stream *, s32);
 s32 inflateEnd(z_stream *);
-void *memcpy(void *, const void *, u32);
-
-// TODO: D_main_80000470 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_80000470\n"
-        "D_main_80000470:\n"
-        ".word 0x2F000000\n"
-        ".section .text\n");
 
 // 0x80000474: "f5" and then the bytes "to create" (no terminator) up to the end of this file's rodata.
 static const char zlib_version[12] = "f5\0to create";
@@ -603,14 +593,11 @@ void mainEventQueueWorker(OSId *arg0) {
     }
 }
 
-extern u8 *D_main_bss_8010FCB0;
-// Size of the data block header table (0x40). In the original this was an absolute
-// (linker) symbol: the target loads it with lui 0 / addiu 0x40 and no relocation.
-asm(".set dataBlockHeaderSize, 0x40");
+// Size of the data block header table (0x40). In the original this is an absolute linker symbol (the target
+// loads it with lui 0 / addiu 0x40), so it is defined in provisional.ld and only its address is used here.
 extern u8 dataBlockHeaderSize;
 extern u8 D_B0144340[];
 extern u8 D_B0144380[];
-s32 initRsMallocHeap(void *, s32);
 void mainEventQueueWorker(OSId *);
 
 u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
@@ -629,7 +616,7 @@ u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
     for (i = 0xF; i >= 0; i--) {
         D_main_80110BC0[i].unk00 = 0;
     }
-    if (D_main_bss_8010FCB0[0x31] != 0) {
+    if (((u8 *)D_main_bss_8010FCB0)[0x31] != 0) {
         D_main_bss_80110D4C = arg0;
         D_main_bss_80110D48 = arg0;
         if (arg0 != 0) {
@@ -640,7 +627,7 @@ u8 initDmaSlots(s32 arg0, s32 (*arg1)(void)) {
         D_main_bss_80110D48 = 0;
         D_main_bss_80110D50 = NULL;
     }
-    initRsMallocHeap(D_main_bss_80110D50, D_main_bss_80110D48);
+    initRsMallocHeap((struct RsHeapBlock *)D_main_bss_80110D50, D_main_bss_80110D48);
     i = (s32)&dataBlockHeaderSize;
     nextOpenDmaSlot = 0;
     dmaSlotsAvailable = 8;

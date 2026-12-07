@@ -6,6 +6,7 @@
 #include "main/bss_80130BD0.h"
 #include "main/musyx_synth.h"
 #include "main/voice_pool.h"
+#include "main/bss_80130B10.h"
 
 u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 
@@ -194,27 +195,24 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
     return ret;
 }
 
-extern union {
-    s16 count;
-    u8 b[2];
-} D_main_bss_80139BA8_u __asm__("D_main_bss_80139BA8");
 extern u8 D_main_80139BA0[];
 
 u8 enqueueSpeechClip(u32 clip, u8 vol) {
     s32 handle;
 
     if (clip < 0x2F4) {
-        D_main_bss_80139BA8_u.count = (D_main_bss_80139BA8_u.count + 1) % 8;
-        stopSpeechHandleInline(D_main_bss_80139BA8_u.b[1]);
+        D_main_bss_80139BA8 = (D_main_bss_80139BA8 + 1) % 8;
+        /* the target reads the ring index's low byte (big-endian, +1) with lbu where it passes or returns a u8 */
+        stopSpeechHandleInline(((u8 *)&D_main_bss_80139BA8)[1]);
         handle = allocAndConfigureNewVoice((s16)voiceIdtoTextIdMap[clip], 0, 0xFF,
                                            (u8)(D_main_bss_80139C84 * vol), 0x40, 0, 0);
         if (handle != -1) {
             s32 *base = D_main_80139B80;
-            s16 idx = D_main_bss_80139BA8_u.count;
+            s16 idx = D_main_bss_80139BA8;
 
             base[idx] = handle;
             D_main_80139BA0[idx] = vol;
-            return D_main_bss_80139BA8_u.b[1] + 1;
+            return ((u8 *)&D_main_bss_80139BA8)[1] + 1;
         }
     }
     return 0;
@@ -269,7 +267,6 @@ typedef struct SubtitleSlot {
 } SubtitleSlot; // size 0xC
 
 extern SubtitleSlot subtitleSlots[16];
-extern s32 D_main_bss_80130B50;
 
 void playSpeechClip(s32 clip, u8 arg1, f32 time, u16 flags) {
     SubtitleSlot *slot;
@@ -343,6 +340,9 @@ void tickSpeechSubsystem(f32 dt) {
             if (D_main_bss_80139C8D == 0 ||
                 (D_main_bss_80139C7C <= 0.0f && (subtitleSlots[subtitleSlotHead].flags & 0x80))) {
                 if (D_main_bss_80139C78 <= 0.0f) {
+                    // original game bug, kept to match: if enqueueSpeechClip fails (the one stream slot is still
+                    // stopping after a stop in the same tick), the clip is dropped, not retried, and D_main_80139C73
+                    // is 0, so the subtitle below is timed against D_main_80139B80[-1]
                     D_main_80139C73 = enqueueSpeechClip(subtitleSlots[subtitleSlotHead].clip,
                                                         subtitleSlots[subtitleSlotHead].arg1);
                     slot = &subtitleSlots[subtitleSlotHead];

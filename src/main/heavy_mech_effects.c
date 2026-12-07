@@ -7,6 +7,10 @@
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
+#include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 
 typedef struct HmNode {
     struct HmNode *next;
@@ -26,12 +30,6 @@ typedef struct {
 } HmMsg;
 
 extern u8 D_main_bss_80138058[];
-HmNode *lookupHmtMaterialByName(void *, s32, void *);
-void zmemcpy(u8 *, u8 *, u32);
-void mat3x4Multiply(f32 *, f32 *, f32 *);
-f32 wrapAngleToCyclicRange(f32, f32, void *, void *);
-void orthonormalizeFrame(void *);
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 
 // d is the effect state block (npc->unk04); HF reads a float field of it by offset.
 #define HF(o) (*(f32 *)(d + (o)))
@@ -68,13 +66,14 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         void *dst;
 
         k = 0;
-        *(HmNode **)(d + 4) = lookupHmtMaterialByName((void *)getNpcContextByIndex(*(u16 *)arg)->unk0C, *(s32 *)(arg + 4), 0);
+        *(HmNode **)(d + 4) = lookupHmtMaterialByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->unk0C,
+                                                      (u8 *)*(s32 *)(arg + 4), 0);
         *(u16 *)d = findFreeNpcSlotByKey(npc->unk16, *(u16 *)arg);
         node = *(HmNode **)(d + 4);
         nx = node->parent;
         tp = u.tmp;
         if (nx == NULL) {
-            zmemcpy(mat, node->m, 0x30);
+            zmemcpy(mat, (u8 *)node->m, 0x30);
         } else {
             src = node->m;
             node = nx;
@@ -83,7 +82,7 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
                 if (node->parent != NULL) {
                     dst = tp[++k & 1];
                 }
-                mat3x4Multiply(node->m, src, dst);
+                mat3x4Multiply((f32 (*)[3])node->m, (f32 (*)[3])src, (f32 (*)[3])dst);
                 src = dst;
             } while ((node = node->parent) != NULL);
         }
@@ -236,15 +235,15 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         rotateVec3ByQuat(u.c3.q, &v18, d + 0x14);
         v18 = *(HmV3 *)(d + 0x20);
         rotateVec3ByQuat(u.c3.q, &v18, d + 0x20);
-        orthonormalizeFrame(d + 8);
+        orthonormalizeFrame((f32 (*)[3])(d + 8));
         break;
     }
     case 0xE: {
         HmNode *mesh = *(HmNode **)(d + 4);
 
-        mat34CrossRowsAndCopyPos(mm, d + 8, 1.0f);
+        mat34CrossRowsAndCopyPos((f32 (*)[3])mm, (f32 (*)[3])(d + 8), 1.0f);
         addVec3At0x24(mm, HF(0x74), HF(0x78), HF(0x7C));
-        mat3x4Multiply(mm, d + 0x44, mesh->m);
+        mat3x4Multiply((f32 (*)[3])mm, (f32 (*)[3])(d + 0x44), (f32 (*)[3])mesh->m);
         if (arg != NULL) {
             u.ce.p[0] = HF(0x8) + HF(0x74);
             u.ce.p[1] = HF(0xC) + HF(0x78);
@@ -268,8 +267,6 @@ struct UnkChainNode {
     u8 pad0C[0x10];
     f32 mtx[12];
 };
-void zmemcpy(u8 *, u8 *, u32);
-void mat3x4Multiply(f32 *, f32 *, f32 *);
 
 void concatChildTransformAlongChain(struct UnkChainNode *arg0, f32 *arg1) {
     f32 tmp[2][12];
@@ -293,7 +290,7 @@ void concatChildTransformAlongChain(struct UnkChainNode *arg0, f32 *arg1) {
             src = base + ((n & 1) * 12);
             dst = src;
         }
-        mat3x4Multiply(arg0->mtx, prev, dst);
+        mat3x4Multiply((f32 (*)[3])arg0->mtx, (f32 (*)[3])prev, (f32 (*)[3])dst);
         src = dst;
     }
 }
@@ -333,7 +330,7 @@ void spawnNpcWithRandomRotation(f32 *arg0) {
 struct UnkHeavyMechTemplate {
     u16 unk0;
     u8 pad2[2];
-    s32 unk4;
+    char *name;
 };
 
 struct UnkHeavyMechSource {
@@ -345,9 +342,9 @@ struct UnkHeavyMechSource {
 
 s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMechSource *arg1, s32 arg2) {
+u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMechSource *arg1, char *arg2) {
     arg0->unk0 = arg1->unk16;
-    arg0->unk4 = arg2;
+    arg0->name = arg2;
     return spawnNpcOfType(heavyMechSubEffectNpcHandler, arg0, 2, arg1->unk19 + 1);
 }
 

@@ -35,5 +35,9 @@ void freeEffectModelInstancePool(void);
 void requestCameraSnapToTrackedAnchor(void);
 void beginCameraTrackedTransition(void);
 u8   isCameraTransitionIdle(void);
+void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt);
+struct CameraXform12;
+struct CameraVec3;
+void beginCameraViewTransition(struct CameraXform12 *xf, struct CameraVec3 *target, u8 *flags);
 
 #endif

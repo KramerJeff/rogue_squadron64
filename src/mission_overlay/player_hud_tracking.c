@@ -152,7 +152,6 @@ const u8 demo_format[] = "demo/%s_DEM";
 
 /* gGameSettings+0x16 and gGameSettings+0x10; the target names them with their own symbols */
 extern u8 D_main_bss_80130B56;
-extern u32 D_main_bss_80130B50;
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

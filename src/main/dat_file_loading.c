@@ -9,6 +9,7 @@
 #include "hmp.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
+#include "main/bss_80136FD0.h"
 #include "main/mesh_objects.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/dat_npc_setup.h"
@@ -16,17 +17,7 @@
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
 #include "npc_common.h"
-
-struct UnkLevelDat {
-    struct dat_file_header *unk00;
-    f32 originX; /* 0x04 */
-    f32 originZ; /* 0x08 */
-    f32 maxX;    /* 0x0C */
-    f32 maxZ;    /* 0x10 */
-    s32 width;   /* 0x14 */
-    s32 depth;   /* 0x18 */
-    u16 *unk1C;  /* head node index per grid cell */
-};
+#include "main/bss_80130BD0.h"
 
 /* Type 0 dat item (spawn and placement records): the fields this file touches. */
 struct DatType0Item {
@@ -78,7 +69,6 @@ struct DatType7Item {
     u32 flags;                     /* 0x20: 4 = not placed in the grid */
 };
 
-extern struct UnkLevelDat D_main_bss_801375D8;
 extern u16 D_main_bss_80136FC0;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 
@@ -121,7 +111,6 @@ void parseDatItemCommon(void *item, f32 *pos) {
     }
 }
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern Vec3f D_main_bss_80136FB0;
 extern u8 D_main_bss_80130B3A;
 extern u8 D_main_bss_80130BA0;
@@ -627,7 +616,6 @@ void updateActiveGridCellState(Vec3f pos) {
 }
 
 extern s32 D_8010CA1C;
-extern Vec3f D_main_bss_801375F8;
 
 s32 applyNamedEffectParameterDefault(char *name, char *out, s32 arg2, u8 arg3); /* cinematic_overlay/cutscene_player */
 
@@ -745,7 +733,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             }
             return 1;
         case 4:
-            if (addNpcToVisibilityBucket(arg->render, ctx->mesh, (void *)ctx->pos, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->pos, ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (struct UnkDatAttachOwner *)ctx->mesh,
                                             (struct UnkDatCamera *)arg);

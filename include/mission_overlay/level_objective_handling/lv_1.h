@@ -13,6 +13,6 @@ void func_mission_overlay_80101B98(void);
 void func_mission_overlay_80101BB8(void);
 s32  lv1_80101BE4(void);
 s32  lv1_calculateFriendliesSaved(void);
-s32  lv1_checkComplexObjectives(void);
+s32  lv1_checkComplexObjectives(f32 dt);
 
 #endif

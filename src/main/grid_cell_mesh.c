@@ -5,6 +5,8 @@
 #include "main/npc_slots.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_layer.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130BD0.h"
 
 typedef struct GridCell {
     /* 0x00 */ u16 unk0;
@@ -30,14 +32,10 @@ typedef struct GridCell {
 
 extern u16 *D_main_bss_80137A4C;
 extern u16 D_main_bss_80137A58;
-extern Vec3f *D_main_bss_80137A54;
-extern GridCell *D_main_bss_80137A5C;
-extern struct hmp_context D_main_bss_80136DC0;
+/* The header declares these as void * / struct GridCellNode *: view them as this file's types. */
+#define GRID_NORMALS ((Vec3f *)D_main_bss_80137A54)
+#define GRID_CELLS ((GridCell *)D_main_bss_80137A5C)
 
-void emitGridCellTileStrip(GridCell *, struct hmp_context *);
-void emitGridCellTileStripAdjacent(GridCell *, struct hmp_context *);
-void emitGridCellTileStripDiagonal(GridCell *, struct hmp_context *);
-void mapCellGeometryToGridSpace(GridCell *);
 float sqrtf(float);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -46,7 +44,7 @@ s32 flushPendingGridCellTiles(void) {
     GridCell *cell;
     s32 i;
 
-    cell = &D_main_bss_80137A5C[D_main_bss_80137A5C[3].next];
+    cell = &GRID_CELLS[GRID_CELLS[3].next];
     while (D_main_bss_80137A58 < 10) {
         if (cell->unk16 == 4) {
             return 0;
@@ -61,7 +59,7 @@ s32 flushPendingGridCellTiles(void) {
             }
             cell->flags |= 3;
         }
-        cell = &D_main_bss_80137A5C[cell->next];
+        cell = &GRID_CELLS[cell->next];
     }
     return 1;
 }
@@ -120,7 +118,7 @@ void emitGridCellTileStrip(GridCell *cell, struct hmp_context *ctx) {
         }
         cell->tiles[0] = D_main_bss_80137A4C[--D_main_bss_80137A58];
     }
-    n = &D_main_bss_80137A54[cell->tiles[0]];
+    n = &GRID_NORMALS[cell->tiles[0]];
     if (cell->x > 0) {
         left = ctx->tiles[ctx->tile_indices[idx - 1] & 0x1FFF].height_values;
     } else {
@@ -195,7 +193,7 @@ void emitGridCellTileStripAdjacent(GridCell *cell, struct hmp_context *ctx) {
         }
         cell->tiles[1] = D_main_bss_80137A4C[--D_main_bss_80137A58];
     }
-    n = &D_main_bss_80137A54[cell->tiles[1]];
+    n = &GRID_NORMALS[cell->tiles[1]];
     if (cell->x > 0) {
         left = ctx->tiles[ctx->tile_indices[idx - 1] & 0x1FFF].height_values;
     } else {
@@ -302,7 +300,7 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
         down = ctx->tiles[ctx->tile_indices[idx] & 0x1FFF].height_values;
     }
 
-    n = &D_main_bss_80137A54[cell->tiles[2]];
+    n = &GRID_NORMALS[cell->tiles[2]];
     dx = left[8] - c[6];
     dz = c[0] - c[10];
     len = sqrtfAsm(dx * dx + h * h + dz * dz);
@@ -324,7 +322,7 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
-    n = &D_main_bss_80137A54[cell->tiles[3]];
+    n = &GRID_NORMALS[cell->tiles[3]];
     dx = left[18] - c[16];
     dz = c[10] - c[20];
     len = sqrtfAsm(dx * dx + h * h + dz * dz);
@@ -346,7 +344,7 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
-    n = &D_main_bss_80137A54[cell->tiles[4]];
+    n = &GRID_NORMALS[cell->tiles[4]];
     dx = c[0] - c[2];
     dz = up[16] - c[6];
     len = sqrtfAsm(dx * dx + h * h + dz * dz);
@@ -378,7 +376,7 @@ void emitGridCellTileStripDiagonal(GridCell *cell, struct hmp_context *ctx) {
     n[4][1] = h / len;
     n[4][2] = dz / len;
 
-    n = &D_main_bss_80137A54[cell->tiles[0]];
+    n = &GRID_NORMALS[cell->tiles[0]];
     dx = c[22] - c[24];
     dz = c[18] - down[8];
     len = sqrtfAsm(dx * dx + h * h + dz * dz);
@@ -508,7 +506,7 @@ void mapCellGeometryToGridSpace(GridCell *cell) {
     do { // needed to match: keeps the lights[count] store ahead of the code below
     } while (0);
     hs = D_main_bss_80136DD0 * 0.00390625f * 0.5f;
-    nrm = &D_main_bss_80137A54[cell->tiles[0]];
+    nrm = &GRID_NORMALS[cell->tiles[0]];
     h = cell->heights;
     fx = cell->x;
     fz = cell->z;
@@ -517,32 +515,32 @@ void mapCellGeometryToGridSpace(GridCell *cell) {
     transformWorldPosToGridSpace(&cell->unk54[20 * 4], *nrm++, lights, fx + 0.0f, h[20] * hs, fz + 1.0f);
     transformWorldPosToGridSpace(&cell->unk54[24 * 4], *nrm++, lights, fx + 1.0f, h[24] * hs, fz + 1.0f);
     if (cell->unk30 < 2) {
-        nrm = &D_main_bss_80137A54[cell->tiles[1]];
+        nrm = &GRID_NORMALS[cell->tiles[1]];
         transformWorldPosToGridSpace(&cell->unk54[2 * 4], *nrm++, lights, fx + 0.5f, h[2] * hs, fz + 0.0f);
         transformWorldPosToGridSpace(&cell->unk54[10 * 4], *nrm++, lights, fx + 0.0f, h[10] * hs, fz + 0.5f);
         transformWorldPosToGridSpace(&cell->unk54[12 * 4], *nrm++, lights, fx + 0.5f, h[12] * hs, fz + 0.5f);
         transformWorldPosToGridSpace(&cell->unk54[14 * 4], *nrm++, lights, fx + 1.0f, h[14] * hs, fz + 0.5f);
         transformWorldPosToGridSpace(&cell->unk54[22 * 4], *nrm++, lights, fx + 0.5f, h[22] * hs, fz + 1.0f);
         if (cell->unk30 == 0) {
-            nrm = &D_main_bss_80137A54[cell->tiles[2]];
+            nrm = &GRID_NORMALS[cell->tiles[2]];
             transformWorldPosToGridSpace(&cell->unk54[5 * 4], *nrm++, lights, fx + 0.0f, h[5] * hs, fz + 0.25f);
             transformWorldPosToGridSpace(&cell->unk54[6 * 4], *nrm++, lights, fx + 0.25f, h[6] * hs, fz + 0.25f);
             transformWorldPosToGridSpace(&cell->unk54[7 * 4], *nrm++, lights, fx + 0.5f, h[7] * hs, fz + 0.25f);
             transformWorldPosToGridSpace(&cell->unk54[8 * 4], *nrm++, lights, fx + 0.75f, h[8] * hs, fz + 0.25f);
             transformWorldPosToGridSpace(&cell->unk54[9 * 4], *nrm++, lights, fx + 1.0f, h[9] * hs, fz + 0.25f);
-            nrm = &D_main_bss_80137A54[cell->tiles[3]];
+            nrm = &GRID_NORMALS[cell->tiles[3]];
             transformWorldPosToGridSpace(&cell->unk54[15 * 4], *nrm++, lights, fx + 0.0f, h[15] * hs, fz + 0.75f);
             transformWorldPosToGridSpace(&cell->unk54[16 * 4], *nrm++, lights, fx + 0.25f, h[16] * hs, fz + 0.75f);
             transformWorldPosToGridSpace(&cell->unk54[17 * 4], *nrm++, lights, fx + 0.5f, h[17] * hs, fz + 0.75f);
             transformWorldPosToGridSpace(&cell->unk54[18 * 4], *nrm++, lights, fx + 0.75f, h[18] * hs, fz + 0.75f);
             transformWorldPosToGridSpace(&cell->unk54[19 * 4], *nrm++, lights, fx + 1.0f, h[19] * hs, fz + 0.75f);
-            nrm = &D_main_bss_80137A54[cell->tiles[4]];
+            nrm = &GRID_NORMALS[cell->tiles[4]];
             transformWorldPosToGridSpace(&cell->unk54[1 * 4], *nrm++, lights, fx + 0.25f, h[1] * hs, fz + 0.0f);
             transformWorldPosToGridSpace(&cell->unk54[3 * 4], *nrm++, lights, fx + 0.75f, h[3] * hs, fz + 0.0f);
             transformWorldPosToGridSpace(&cell->unk54[11 * 4], *nrm++, lights, fx + 0.25f, h[11] * hs, fz + 0.5f);
             transformWorldPosToGridSpace(&cell->unk54[13 * 4], *nrm++, lights, fx + 0.75f, h[13] * hs, fz + 0.5f);
             transformWorldPosToGridSpace(&cell->unk54[21 * 4], *nrm++, lights, fx + 0.25f, h[21] * hs, fz + 1.0f);
-            nrm = &D_main_bss_80137A54[cell->tiles[0]];
+            nrm = &GRID_NORMALS[cell->tiles[0]];
             transformWorldPosToGridSpace(&cell->unk54[23 * 4], nrm[4], lights, fx + 0.75f, h[23] * hs, fz + 1.0f);
         }
     }
@@ -732,7 +730,6 @@ void unpackGridVertexBytes(u8 *out, f32 *normal, struct light_object **lights, u
     }
 }
 
-extern u8 (*D_main_bss_80137A50)[100];
 extern s32 D_main_bss_80137A74;
 
 void buildGridCellMesh(GridCell *cell) {
@@ -749,10 +746,10 @@ void buildGridCellMesh(GridCell *cell) {
 
     if (cell->flags & 0x20) {
         if (cell->flags & 0x40) {
-            cell->unk48 = buildGridCellLabel(cell);
+            cell->unk48 = buildGridCellLabel((struct LblCell *)cell);
             return;
         }
-        other = &D_main_bss_80137A5C[cell->unk8];
+        other = &GRID_CELLS[cell->unk8];
         if (!(other->flags & 0x40)) {
             mode = other->flags & 3;
             if (mode == 0) {
@@ -791,7 +788,7 @@ void buildGridCellMesh(GridCell *cell) {
     }
     base = cell->unk54;
     if (cell->flags & 0xC0) {
-        base = buildGridCellLabel(cell);
+        base = buildGridCellLabel((struct LblCell *)cell);
     }
     n = gDoublyLinkedNodePool12[cell->unk1E].next;
     if (n == 0xFFFF || gDoublyLinkedNodePool12[n].unk04 != 1) {
@@ -815,38 +812,38 @@ void buildGridCellMesh(GridCell *cell) {
     hs = D_main_bss_80136DD0 * 0.00390625f * 0.5f;
     h = cell->heights;
     fz = cell->z;
-    nrm = &D_main_bss_80137A54[cell->tiles[0]];
+    nrm = &GRID_NORMALS[cell->tiles[0]];
     unpackGridVertexBytes(&mesh[0 * 4], *nrm++, lights, &base[0 * 4], fx + 0.0f, h[0] * hs, fz + 0.0f);
     unpackGridVertexBytes(&mesh[4 * 4], *nrm++, lights, &base[4 * 4], fx + 1.0f, h[4] * hs, fz + 0.0f);
     unpackGridVertexBytes(&mesh[20 * 4], *nrm++, lights, &base[20 * 4], fx + 0.0f, h[20] * hs, fz + 1.0f);
     unpackGridVertexBytes(&mesh[24 * 4], *nrm++, lights, &base[24 * 4], fx + 1.0f, h[24] * hs, fz + 1.0f);
     if (cell->unk30 < 2) {
-        nrm = &D_main_bss_80137A54[cell->tiles[1]];
+        nrm = &GRID_NORMALS[cell->tiles[1]];
         unpackGridVertexBytes(&mesh[2 * 4], *nrm++, lights, &base[2 * 4], fx + 0.5f, h[2] * hs, fz + 0.0f);
         unpackGridVertexBytes(&mesh[10 * 4], *nrm++, lights, &base[10 * 4], fx + 0.0f, h[10] * hs, fz + 0.5f);
         unpackGridVertexBytes(&mesh[12 * 4], *nrm++, lights, &base[12 * 4], fx + 0.5f, h[12] * hs, fz + 0.5f);
         unpackGridVertexBytes(&mesh[14 * 4], *nrm++, lights, &base[14 * 4], fx + 1.0f, h[14] * hs, fz + 0.5f);
         unpackGridVertexBytes(&mesh[22 * 4], *nrm++, lights, &base[22 * 4], fx + 0.5f, h[22] * hs, fz + 1.0f);
         if (cell->unk30 == 0) {
-            nrm = &D_main_bss_80137A54[cell->tiles[2]];
+            nrm = &GRID_NORMALS[cell->tiles[2]];
             unpackGridVertexBytes(&mesh[5 * 4], *nrm++, lights, &base[5 * 4], fx + 0.0f, h[5] * hs, fz + 0.25f);
             unpackGridVertexBytes(&mesh[6 * 4], *nrm++, lights, &base[6 * 4], fx + 0.25f, h[6] * hs, fz + 0.25f);
             unpackGridVertexBytes(&mesh[7 * 4], *nrm++, lights, &base[7 * 4], fx + 0.5f, h[7] * hs, fz + 0.25f);
             unpackGridVertexBytes(&mesh[8 * 4], *nrm++, lights, &base[8 * 4], fx + 0.75f, h[8] * hs, fz + 0.25f);
             unpackGridVertexBytes(&mesh[9 * 4], *nrm++, lights, &base[9 * 4], fx + 1.0f, h[9] * hs, fz + 0.25f);
-            nrm = &D_main_bss_80137A54[cell->tiles[3]];
+            nrm = &GRID_NORMALS[cell->tiles[3]];
             unpackGridVertexBytes(&mesh[15 * 4], *nrm++, lights, &base[15 * 4], fx + 0.0f, h[15] * hs, fz + 0.75f);
             unpackGridVertexBytes(&mesh[16 * 4], *nrm++, lights, &base[16 * 4], fx + 0.25f, h[16] * hs, fz + 0.75f);
             unpackGridVertexBytes(&mesh[17 * 4], *nrm++, lights, &base[17 * 4], fx + 0.5f, h[17] * hs, fz + 0.75f);
             unpackGridVertexBytes(&mesh[18 * 4], *nrm++, lights, &base[18 * 4], fx + 0.75f, h[18] * hs, fz + 0.75f);
             unpackGridVertexBytes(&mesh[19 * 4], *nrm++, lights, &base[19 * 4], fx + 1.0f, h[19] * hs, fz + 0.75f);
-            nrm = &D_main_bss_80137A54[cell->tiles[4]];
+            nrm = &GRID_NORMALS[cell->tiles[4]];
             unpackGridVertexBytes(&mesh[1 * 4], *nrm++, lights, &base[1 * 4], fx + 0.25f, h[1] * hs, fz + 0.0f);
             unpackGridVertexBytes(&mesh[3 * 4], *nrm++, lights, &base[3 * 4], fx + 0.75f, h[3] * hs, fz + 0.0f);
             unpackGridVertexBytes(&mesh[11 * 4], *nrm++, lights, &base[11 * 4], fx + 0.25f, h[11] * hs, fz + 0.5f);
             unpackGridVertexBytes(&mesh[13 * 4], *nrm++, lights, &base[13 * 4], fx + 0.75f, h[13] * hs, fz + 0.5f);
             unpackGridVertexBytes(&mesh[21 * 4], *nrm++, lights, &base[21 * 4], fx + 0.25f, h[21] * hs, fz + 1.0f);
-            nrm = &D_main_bss_80137A54[cell->tiles[0]];
+            nrm = &GRID_NORMALS[cell->tiles[0]];
             unpackGridVertexBytes(&mesh[23 * 4], nrm[4], lights, &base[23 * 4], fx + 0.75f, h[23] * hs, fz + 1.0f);
         }
     }
@@ -1117,10 +1114,10 @@ void buildGridCellMeshNoLabel(GridCell *arg0) {
     u16 mode;
 
     if (arg0->flags & 0x40) {
-        arg0->unk48 = buildGridCellLabel(arg0);
+        arg0->unk48 = buildGridCellLabel((struct LblCell *)arg0);
         return;
     }
-    cell = &D_main_bss_80137A5C[arg0->unk8];
+    cell = &GRID_CELLS[arg0->unk8];
     if (!(cell->flags & 0x40)) {
         mode = cell->flags & 3;
         if (mode == 0) {

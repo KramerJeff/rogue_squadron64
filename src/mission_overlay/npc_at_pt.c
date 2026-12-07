@@ -1,4 +1,6 @@
 #include "common.h"
+#include "main/object_collision.h"
+#include "main/npc_cues_emitters.h"
 #include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "PR/ultratypes.h"
@@ -13,6 +15,8 @@
 #include "main/192E0.h"
 #include "main/dat_file_loading.h"
 #include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
+#include "main/terrain_sampling.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/speech_playback.h"
@@ -27,9 +31,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/mesh_objects.h"
-// Defined in main/mesh_objects.c returning u8, but the original callers use the whole return register (they saw an
-// int-returning declaration), so callers declare it here and main/mesh_objects.h does not.
-s32 checkAndReturnByteFlagAsU8(void *, s32, void *, f32);
+#include "main/model_animation.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -350,11 +352,6 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
     }
 }
 
-extern void clearModelAnimChannelEntry(s32);
-extern void releaseModelAnimSlot(s32);
-extern s32 flattenAnimTreeAndAllocateSlot(void *, void *);
-extern s32 markModelAnimChannelEntryActive(s32, s32);
-extern void setModelAnimSlotCycleDuration(s32, f32);
 
 void func_mission_overlay_800EA470(AtPt *arg0) {
     clearModelAnimChannelEntry(arg0->chan);
@@ -380,7 +377,7 @@ void func_mission_overlay_800EA470(AtPt *arg0) {
         return;
     }
     arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-    arg0->animSlot = flattenAnimTreeAndAllocateSlot(arg0->mesh->meshdef0[0].unknown_meshdef0_pointer1, arg0->anim[arg0->animIdx]);
+    arg0->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)arg0->mesh->meshdef0[0].unknown_meshdef0_pointer1, arg0->anim[arg0->animIdx]);
     arg0->chan = markModelAnimChannelEntryActive(arg0->animSlot, 0);
     setModelAnimSlotCycleDuration(arg0->animSlot, arg0->dur);
     playStateGatedDestroySound(arg0, 10.0f, 1);
@@ -437,16 +434,8 @@ struct AtPtCamera {
 
 extern f32 D_mission_overlay_8010C0C0;
 extern f32 D_mission_overlay_8010B160[3];
-extern struct AtPtCamera *D_main_bss_80138D1C;
 extern u8 D_main_bss_80138058[];
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-void *lookupHmtMaterialByName(void *, char *, void *);
-void seekAllModelAnimChannelsInSlotToTime(s32, f32);
-void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *, f32 *);
-void spawnByteAnimDebrisDefault(f32 *);
-s32 sampleTerrainAtNpcPosition(f32 *, f32 *, void *, f32 *);
-void parseModelAnimType2Entry(s32);
 
 /* Turns the frame by the aim angles for the line-of-sight test, then restores it. */
 static inline s32 atPtAimHasLos(AtPt *ctx) {
@@ -528,8 +517,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk0C = (u32)ctx->mesh;
         ctx->slot7A = popNpcSlotFromTail(D_main_bss_80139560[14], self);
         ctx->slot7C = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
-        ctx->gunMat = lookupHmtMaterialByName(ctx->mesh, "rohr_tra", &ctx->gunPart);
-        ctx->barrelMat = lookupHmtMaterialByName(ctx->mesh, "barrel_t", &ctx->barrelPart);
+        ctx->gunMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
+        ctx->barrelMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
         ctx->slot80 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
             ctx->slot82 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
@@ -562,7 +551,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->anim[0] = load_model_animation("reb_stuff/atpt_walk");
         ctx->anim[1] = load_model_animation("reb_stuff/atpt_start");
         ctx->anim[2] = load_model_animation("reb_stuff/atpt_stop");
-        ctx->animSlot = flattenAnimTreeAndAllocateSlot(ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
+        ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
         ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
         ctx->phase = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f);
         ctx->dur = 1.0f / (ctx->tmpl->unk90 * ctx->rate);
@@ -645,7 +634,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unkAC, ctx->tmpl->unkB0, dt)) {
+            if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkAC, ctx->tmpl->unkB0, dt)) {
                 ctx->state = 1;
             }
             computeNpcOrientationFromAimVectors(ctx, dt);
@@ -656,8 +645,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 2:
             /* The return inside the block frees its stack slots for message 4. */
             {
-                struct AtPtVec3 at;
-                struct AtPtVec3 dir;
+                f32 at[3];
+                f32 dir[3];
                 struct AtPtVec3 center;
                 u8 col[4] = {0x9C, 0x52, 0x10, 0xFF};
                 f32 sc;
@@ -690,14 +679,14 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.6f, sc * 1.6f, 1.4f, 1.0f);
                 n = (s16)((s16)rand() % 3) + 4;
                 for (i = 0; i < n; i++) {
-                    composeRandomRotationMatrix(&at.x, &dir.x, ctx->radius * 0.5f, 0x3C, 0, 0);
-                    at.x += center.x;
-                    at.y += center.y;
-                    at.z += center.z;
-                    scaleVec3ByRandomRange(&dir.x, 3.0f, 4.0f);
+                    composeRandomRotationMatrix(at, dir, ctx->radius * 0.5f, 0x3C, 0, 0);
+                    at[0] += center.x;
+                    at[1] += center.y;
+                    at[2] += center.z;
+                    scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.4f;
-                    spawnDebris1Npc((s32)&at, (s32)&dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    spawnDebris1Npc((s32)at, (s32)dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
                 /* 0x41666667: one ulp above 14.4f, probably a folded product in the original. */
                 spawnSplineWalkerCraft(ctx, ctx->scale * 14.400001f, ctx->scale * 20.0f, 0xC);
@@ -731,7 +720,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
                     below.z = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
                     /* One matrix pointer for the camera view and the part matrices (s2 in the target). */
-                    m = D_main_bss_80138D1C->view;
+                    m = ((struct AtPtCamera *)D_main_bss_80138D1C)->view;
                     cam.x = m[3][0];
                     cam.y = m[3][1];
                     cam.z = m[3][2];
@@ -771,7 +760,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     }
                 }
                 mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-                addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius);
+                addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
             } else {
                 enqueueMeshTypeForCleanup((void *)ctx->mesh);
                 mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);

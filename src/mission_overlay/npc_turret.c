@@ -1,5 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
+#include "mission_overlay/npc_turret.h"
 #include "PR/ultratypes.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
@@ -77,7 +79,7 @@ struct TurretTmpl {
 };
 
 typedef struct {
-    f32 x, y, z;
+    Vec3f v;
 } TurretVec3;
 
 /* Rows: position, forward, up, velocity. */
@@ -124,11 +126,6 @@ extern s32 D_main_bss_80137CE4;
 extern u8 D_mission_overlay_8010A5AC[];
 extern char D_mission_overlay_800A69A0[];
 
-s32 spawnNpcDestructionEffect();
-s32 playNpcAmbientEffect();
-s32 spawnNpcImpactEffectVariant();
-s32 playNpcStateChangeEffect();
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 void initNpcActorFromSpawnMessage(NiActor *arg0) {
     struct NiObj *o = arg0->obj;
@@ -406,15 +403,15 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
     TurretVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A5A0.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010A5A0.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
             57.29578f;
     ref = D_mission_overlay_8010A5A0;
-    ref.y = 0.0f;
+    ref.v[1] = 0.0f;
     cur = *v;
-    cur.y = 0.0f;
-    vec3Cross(&cross.x, &ref.x, &cur.x);
-    if (0.0f <= cross.y) {
+    cur.v[1] = 0.0f;
+    vec3Cross(cross.v, ref.v, cur.v);
+    if (0.0f <= cross.v[1]) {
         return angle;
     }
     return -angle;
@@ -423,10 +420,10 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
 static inline f32 turretSignedPitch(TurretVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A5A0.x, &v->x) /
-                                 (vec3Length(&D_mission_overlay_8010A5A0.x) * vec3Length(&v->x))) *
+    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
+                                 (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
             57.29578f;
-    if (v->y <= 0.0f) {
+    if (v->v[1] <= 0.0f) {
         return angle;
     }
     return -angle;
@@ -450,7 +447,7 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
     saved = ctx->frame.row[1];
     buildRotationMatrixSlot0(m, ctx->pitch);
     composeRotationMatrixSlot1(m, ctx->yaw + 180.0f);
-    transformVec3ByMat34(m, &saved.x, ctx->frame.m[1]);
+    transformVec3ByMat34(m, saved.v, ctx->frame.m[1]);
     ok = 0;
     if (isPendingChildNpcActive(ctx->obj) == 1) {
         ok = computeActorAnchorDeltaAfterLOS(ctx->obj) == 1;
@@ -464,19 +461,19 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
         target = getObjectMeshTransformOrLocal(ctx->obj, (u8 *)meshBuf);
         /* Two calls (cross-jumped into one): float literals in an argument register become lui immediates. */
         if (ctx->kind != 1) {
-            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 10.0f, &rel.x);
+            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 10.0f, rel.v);
         } else {
-            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 5.0f, &rel.x);
+            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 5.0f, rel.v);
         }
         mat34CrossRowsAndCopyPos(m2, ctx->frame.m, 1.0f);
         mat3x3InverseInto(inv, m2);
-        transformVec3ByMat34(inv, &rel.x, &local.x);
-        local.y += D_mission_overlay_8010A5B8[ctx->kind] * ctx->scale;
-        vec3NormalizeInto(&dir.x, &local.x);
+        transformVec3ByMat34(inv, rel.v, local.v);
+        local.v[1] += D_mission_overlay_8010A5B8[ctx->kind] * ctx->scale;
+        vec3NormalizeInto(dir.v, local.v);
         buildRotationMatrixSlot0(m2, ctx->pitch + 180.0f);
         composeRotationMatrixSlot1(m2, ctx->yaw);
-        transformVec3ByMat34(m2, &D_mission_overlay_8010A5A0.x, &local.x);
-        angle = constMinusSinfApprox(vec3Dot(&local.x, &dir.x)) * 57.29578f;
+        transformVec3ByMat34(m2, D_mission_overlay_8010A5A0.v, local.v);
+        angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
         if (angle > 0.001f) {
             big = 0;
             if (angle > 10.0f) {
@@ -486,17 +483,17 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
             if (limit < angle) {
                 angle = limit;
             }
-            vec3Cross(&axis.x, &local.x, &dir.x);
-            normalize_vector(&axis.x);
-            quatFromAxisAngle(quat, &axis.x, angle);
-            rotateVec3ByQuat(quat, &local.x, &dir.x);
-            axis.y = 0.0f;
-            axis.x = dir.x;
-            axis.z = dir.z;
+            vec3Cross(axis.v, local.v, dir.v);
+            normalize_vector(axis.v);
+            quatFromAxisAngle(quat, axis.v, angle);
+            rotateVec3ByQuat(quat, local.v, dir.v);
+            axis.v[1] = 0.0f;
+            axis.v[0] = dir.v[0];
+            axis.v[2] = dir.v[2];
             angle = turretSignedYaw(&axis);
             buildRotationMatrixSlot1(m2, -angle + 180.0f);
-            transformVec3ByMat34(m2, &dir.x, &axis.x);
-            axis.x = 0.0f;
+            transformVec3ByMat34(m2, dir.v, axis.v);
+            axis.v[0] = 0.0f;
             ctx->yaw = angle + 180.0f;
             result = turretSignedPitch(&axis);
             ctx->pitch = result + 180.0f;
@@ -577,7 +574,7 @@ struct TurretTypeMsg {
 
 extern u8 D_main_bss_801399F8[];
 
-/* The breadth brief's abs.s helper: the target's abs.s results are not rescheduled. */
+/* The worker brief's abs.s helper: the target's abs.s results are not rescheduled. */
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Rotates the forward row by the aim angles for the line-of-sight test, then restores it. A statement
@@ -592,15 +589,12 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
         saved_ = (ctx)->frame.row[1];                         \
         buildRotationMatrixSlot0(m_, (ctx)->pitch);           \
         composeRotationMatrixSlot1(m_, (ctx)->yaw + 180.0f);  \
-        transformVec3ByMat34(m_, &saved_.x, (ctx)->frame.m[1]); \
+        transformVec3ByMat34(m_, saved_.v, (ctx)->frame.m[1]); \
         los_ = validateActorTargetLOS((ctx)->obj);            \
         (ctx)->frame.row[1] = saved_;                         \
         los_;                                                 \
     })
 
-void spawnByteAnimDebrisDefault(f32 *);
-s32 mostlyMusyxFlagGatedHelper(void *);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 
 static inline void turretBoneBegin(Mat4x3 m, struct meshdef0 *bone) {
     clearVec4QuadStruct(m);
@@ -733,9 +727,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 n1 = "barrel_t";
                 n2 = "barrels";
             }
-            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n0, (s32 *)&ctx->bone[0]);
-            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n1, (s32 *)&ctx->bone[1]);
-            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, n2, (s32 *)&ctx->bone[2]);
+            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
+            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
+            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
             ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 6 : 8], self);
             if (tmpl->unk90 != 0) {
                 ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
@@ -768,7 +762,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->timer -= dt;
         switch (ctx->state) {
         case 0:
-            func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
             ctx->state = 1;
             break;
         case 1:
@@ -791,7 +785,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 break;
             }
             if (D_main_bss_801399F8[k] == 1) {
-                func_mission_overlay_800EFDE0((s32)ctx->obj, ctx->tmpl->unk94, 6, dt);
+                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
                 ctx->state = 1;
                 updateNpcOrientationFromMotion(ctx, dt);
                 if (TURRET_AIM_HAS_LOS(ctx) != 0) {
@@ -805,9 +799,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 TurretVec3 pos;
 
                 ctx->timer = fabsfAsm(((rand() & 0x7F) - 64.0f) / 800.0f) + 0.1f;
-                pos.x = ctx->frame.m[0][0] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
-                pos.y = ctx->frame.m[0][1] - fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f * 4.0f);
-                pos.z = ctx->frame.m[0][2] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
+                pos.v[0] = ctx->frame.m[0][0] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
+                pos.v[1] = ctx->frame.m[0][1] - fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f * 4.0f);
+                pos.v[2] = ctx->frame.m[0][2] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
                 spawnRandomScaleEffectDefault((s32)&pos);
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
@@ -830,11 +824,11 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         n = (s16)((s16)rand() % 3) + 5;
                     }
                     for (i = 0; i < n; i++) {
-                        composeRandomRotationMatrix(&at.x, &vel.x, ctx->radius * 0.5f, 0x3C, 0, 0);
-                        at.x += ctx->frame.m[0][0];
-                        at.y += ctx->frame.m[0][1];
-                        at.z += ctx->frame.m[0][2];
-                        scaleVec3ByRandomRange(&vel.x, 3.0f, 4.0f);
+                        composeRandomRotationMatrix(at.v, vel.v, ctx->radius * 0.5f, 0x3C, 0, 0);
+                        at.v[0] += ctx->frame.m[0][0];
+                        at.v[1] += ctx->frame.m[0][1];
+                        at.v[2] += ctx->frame.m[0][2];
+                        scaleVec3ByRandomRange(vel.v, 3.0f, 4.0f);
                         /* The third value is computed in the call: a variable shared by both branches would
                            force it into one register, while the target uses $f2 in one branch and $f0 in the
                            other. */
@@ -908,9 +902,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (ctx->audioActive != 0) {
             updateActive3DAudioSource((struct Unk3DAudioSource *)ctx->audio, (struct Unk3DVec *)ctx,
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
-            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(ctx->audio), ctx->soundId);
+            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)ctx->audio), ctx->soundId);
         }
-        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m, ctx->radius);
+        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
     case 5:
         {
@@ -972,6 +966,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 setObjectDetailLevel(ctx->obj, set->level);
             }
         }
+        // original game bug, kept to match: no break, so message 9 falls into case 7 and hands its payload to
+        // dispatchSlotAction5IfActive, which reads it as a 12-byte hit message (+4, +8..11 are not set by any
+        // message 9 sender). No current sender delivers message 9 to a turret (audit P8-D2-1).
     case 7:
         dispatchSlotAction5IfActive((s32)self, arg2);
         return 1;

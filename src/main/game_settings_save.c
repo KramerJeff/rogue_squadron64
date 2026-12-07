@@ -14,6 +14,8 @@
 #include "main/string_utils.h"
 #include "main/192E0.h"
 #include "main/game_settings_save.h"
+#include "main/fatal_error_halt.h"
+#include "main/save_eeprom_pak.h"
 #include "main/service_workers.h"
 #include "main/bss_80130BD0.h"
 #include "main/cheat_codes_crc.h"
@@ -40,7 +42,6 @@ int sprintf(char *, const char *, ...);
 struct account_data *loadAccountDataIntoStruct(u8);
 void triggerSaveMessage(void);
 
-s32 saveLoadDispatcher(s32, s32, s32, void *, void *, s32);
 
 s32 D_main_800A0A60 = -1;
 
@@ -57,7 +58,6 @@ struct IdleCameraArgs {
     Mat4x3 matrix;
 }; // size 0x5C
 
-void setupCameraMatrices(struct IdleCameraArgs *);
 u8 initSaveData(void *, s32 (*)(s32));
 void rs_free(void *);
 void resetGameSettingsAndMissionStats(void);
@@ -92,7 +92,7 @@ void runIdleFramesAndLoadSaveData(void) {
         pollControllerInputs();
         waitForPrevFrameDone();
         frameStartReset();
-        setupCameraMatrices(&camera);
+        setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 0x20);
@@ -127,7 +127,7 @@ void runIdleFramesAndLoadSaveData(void) {
         pollControllerInputs();
         waitForPrevFrameDone();
         frameStartReset();
-        setupCameraMatrices(&camera);
+        setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 8);
@@ -370,7 +370,6 @@ void applyVolumeSettingsToMixer(void) {
     setMusyXVoiceTickGate(((u8 *)gs)[0x13] & 0x80);
 }
 
-u32 getUsableRdramSize(void);
 
 void resetGameSettingsAndMissionStats(void) {
     u8 i;
@@ -383,7 +382,7 @@ void resetGameSettingsAndMissionStats(void) {
     for (i = 0; i < 1; i++) {
         gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
     }
-    gGameSettings.unk23 = getUsableRdramSize() > 0x400000;
+    gGameSettings.unk23 = (u32)getUsableRdramSize() > 0x400000;
     gGameSettings.unlockAndSettingsFlags[1] &= ~1;
     if (gGameSettings.unk23) {
         gGameSettings.unlockAndSettingsFlags[1] |= 1;
@@ -560,7 +559,6 @@ void resetSettingsClearSaveAndReload(void) {
     serializeSettingsToSaveAndPersist();
 }
 
-u32 getUsableRdramSize(void);
 
 void initIdleDemoTimersAndSave(void) {
     u8 i;
@@ -568,7 +566,7 @@ void initIdleDemoTimersAndSave(void) {
     for (i = 0; i < 1; i++) {
         gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
     }
-    gGameSettings.unk23 = getUsableRdramSize() > 0x400000;
+    gGameSettings.unk23 = (u32)getUsableRdramSize() > 0x400000;
     gGameSettings.unlockAndSettingsFlags[1] &= ~1;
     if (gGameSettings.unk23) {
         gGameSettings.unlockAndSettingsFlags[1] |= 1;
@@ -686,7 +684,6 @@ s32 classifySaveStateFromInput(s32 arg0) {
     }
 }
 
-u8 loadOrSaveEepromRecord(u8, u8, u8, void *, s32);
 
 s32 loadSaveDataIfNotLoaded(void) {
     struct GameSettings *gs = &gGameSettings;

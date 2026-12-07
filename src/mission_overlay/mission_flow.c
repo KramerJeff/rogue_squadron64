@@ -25,6 +25,7 @@
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
+#include "main/matrix_frame_math.h"
 #include "main/display_list_builder.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -38,6 +39,12 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/objective_tracking.h"
 #include "main/grid_layer.h"
+#include "main/text_files.h"
+#include "main/voice_subtitles.h"
+#include "main/npc_cues_emitters.h"
+#include "main/dat_npc_setup.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130BD0.h"
 
 struct D_main_bss_80138268_view {
     u16 unk0;
@@ -46,44 +53,7 @@ struct D_main_bss_80138268_view {
     void *unk74;
     u8 pad78[0x5D0 - 0x78];
 };
-struct CamListNode {
-    struct CamListNode *next;
-    void *prev;
-};
-struct D_main_bss_80138D18_view {
-    u8 unk0;
-    u8 pad1[3];
-    u8 *unk4;
-    struct CamListNode *unk8;
-    s32 unkC;
-    s32 unk10;
-    s32 unk14;
-    u8 pad18[0x64 - 0x18];
-    s32 unk64;
-    s32 unk68;
-    s32 unk6C;
-    s32 unk70;
-    s32 unk74;
-    void *unk78;
-    u8 unk7C[0x9C - 0x7C];
-    struct CamListNode unk9C;
-    s32 unkA4;
-    s32 unkA8;
-    void *unkAC;
-    s32 unkB0;
-    u8 padB4[4];
-    f32 unkB8[0x30 / 4];
-    s32 unkE8;
-    s32 unkEC;
-    s32 unkF0;
-    s32 unkF4;
-    s32 unkF8;
-    s32 unkFC;
-    s32 unk100;
-    s32 unk104;
-    s32 unk108;
-    u8 pad10C[0x144 - 0x10C];
-};
+#define VIEW_80138268 ((struct D_main_bss_80138268_view *)D_main_bss_80138268)
 
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
@@ -93,14 +63,10 @@ extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138890;
-extern s32 D_main_bss_8013889C;
 extern u8 D_main_bss_80138924;
 extern u8 D_main_bss_80138925;
 extern u8 D_main_bss_80138927;
 extern s32 D_main_bss_80138D10;
-extern u8 D_main_bss_8013800C[][0x2A0];
-extern struct D_main_bss_80138268_view D_main_bss_80138268[];
-extern struct D_main_bss_80138D18_view D_main_bss_80138D18[];
 extern f32 D_mission_overlay_8010C9E4;
 extern s32 D_mission_overlay_8010C9E8;
 extern s32 gObjectiveCounts[0x80];
@@ -196,12 +162,12 @@ void func_mission_overlay_800FA250(void) {
     resetSceneNodeShakeStateArray();
     initPlayerVehicleStateTables();
     for (i = 0; i < 1; i++) {
-        struct D_main_bss_80138D18_view *c = &D_main_bss_80138D18[i];
-        if (c->unk0 != 0) {
-            D_main_bss_80138268[i].unk0 &= ~1;
-            D_main_bss_80138268[i].unk74 = D_main_bss_8013800C[i];
-            initTransformNodeFromVectors(&D_main_bss_80138268[i], D_8009EC44, D_8009EC44);
-            D_main_bss_80138268[i].unk2 = 2;
+        struct SceneViewSlot *c = &D_main_bss_80138D18[i];
+        if (c->active != 0) {
+            VIEW_80138268[i].unk0 &= ~1;
+            VIEW_80138268[i].unk74 = &D_main_bss_8013800C[i];
+            initTransformNodeFromVectors(&VIEW_80138268[i], D_8009EC44, D_8009EC44);
+            VIEW_80138268[i].unk2 = 2;
         }
     }
     loadWeaponsHobObjects();
@@ -229,7 +195,7 @@ void func_mission_overlay_800FA250(void) {
     missionStats.friendlies_saved = 0;
     missionStats.bonus_collected = 0;
     broadcastSceneShutdownAndCleanup();
-    getLevelDatItemByName((s32) "player_StartPosition");
+    getLevelDatItemByName("player_StartPosition");
     initializeObjectiveTracking();
     initWaterSprayEffectAndSfx();
     if (gCurrentLevel != 10) {
@@ -253,15 +219,10 @@ struct MissionTickEntry {
     s32 (*fn)(u8, f32);
 };
 
-extern s32 D_main_bss_80130B50;
-extern u8 D_main_bss_80136E18[3];
 extern s32 D_main_bss_80138260;
 extern struct MissionTickEntry D_mission_overlay_8010B350[];
 struct meshdef1;
-void extractOrthonormalFrameFromStruct(void *, void *);
-void linkHudNodeAndComputeScreenPos(void *);
 s32 pollControllerInputs(void);
-void setupCameraMatrices(void *);
 void tickVoiceSubtitleDisplay(f32);
 void updateMultiNodeAudioListeners(void);
 f32 getDemoRecordedTimestep(f32);
@@ -282,10 +243,10 @@ void func_mission_overlay_800FA6A4(void) {
     f32 dt;
     f32 rem;
     struct MissionTickEntry *e;
-    struct CamListNode *node;
+    struct meshdef0 *node;
     s32 j;
     f32 zero;
-    struct D_main_bss_80138D18_view *cam;
+    struct SceneViewSlot *cam;
     s32 i;
 
     D_mission_overlay_8010C9E8 = 3;
@@ -384,33 +345,33 @@ void func_mission_overlay_800FA6A4(void) {
         clearSceneNodeMotionFields();
         for (i = 0; i < 1; i++) {
             cam = &D_main_bss_80138D18[i];
-            if (cam->unk0 != 0) {
-                args.ptrs[0] = &cam->unk8;
-                args.ptrs[1] = &cam->unk64;
-                args.ptrs[2] = &cam->unk68;
-                args.ptrs[3] = &cam->unk6C;
-                args.ptrs[4] = &cam->unk70;
-                args.ptrs[5] = &cam->unk74;
-                cam->unk74 = 0;
-                cam->unk78 = cam->unk7C;
-                extractOrthonormalFrameFromStruct(args.frame, cam->unk4 + 0x28);
-                cam->unkA8 = 0;
-                cam->unkA4 = 0;
-                cam->unk9C.prev = NULL;
-                cam->unk9C.next = NULL;
-                cam->unkB0 = 0;
-                cam->unkAC = &cam->unkE8;
-                setVec3At0x24(cam->unkB8, args.frame[0], args.frame[1], args.frame[2]);
-                cam->unkF0 = 0;
-                cam->unkEC = 0;
-                cam->unkE8 = 0;
-                cam->unkF4 = 0x49000000;
-                cam->unkF8 = 0;
-                cam->unk100 = 0;
-                cam->unkFC = 0;
-                cam->unk108 = 0;
-                clearStructPair2C30((struct meshdef1 *)&cam->unkE8);
-                args.meshPair = &cam->unkE8;
+            if (cam->active != 0) {
+                args.ptrs[0] = &cam->cam.scene;
+                args.ptrs[1] = &cam->layers[0];
+                args.ptrs[2] = &cam->layers[1];
+                args.ptrs[3] = &cam->layers[2];
+                args.ptrs[4] = &cam->layers[3];
+                args.ptrs[5] = &cam->layers[4];
+                cam->layers[4] = NULL;
+                cam->bufCursor = cam->buf;
+                extractOrthonormalFrameFromStruct(args.frame, cam->camera->unk28.m);
+                cam->mesh.unknown_meshdef0_pointer1 = NULL;
+                cam->mesh.unknown_meshdef0_pointer0 = NULL;
+                cam->mesh.prev_meshdef0_pointer = NULL;
+                cam->mesh.next_meshdef0_pointer = NULL;
+                cam->mesh.two_floats[0] = 0.0f;
+                cam->mesh.meshdef1_pointer = &cam->meshdef1;
+                setVec3At0x24(cam->mesh.mtx, args.frame[0], args.frame[1], args.frame[2]);
+                cam->meshdef1.unk08 = 0;
+                cam->meshdef1.prev_meshdef1_pointer = NULL;
+                cam->meshdef1.next_meshdef1_pointer = NULL;
+                cam->meshdef1.unk0C = 0x49000000; /* 524288.0f */
+                cam->meshdef1.unk10 = 0;
+                cam->meshdef1.vertex_counts[1] = 0;
+                cam->meshdef1.vertex_counts[0] = 0;
+                cam->meshdef1.facegroup_pointer = NULL;
+                clearStructPair2C30(&cam->meshdef1);
+                args.meshPair = &cam->meshdef1;
                 slotDispatcherIter(D_main_bss_80139560[3], 4, &args);
                 slotDispatcherIter(D_main_bss_80139560[4], 4, &args);
                 slotDispatcherIter(D_main_bss_80139560[1], 4, &args);
@@ -426,14 +387,14 @@ void func_mission_overlay_800FA6A4(void) {
                 if (D_main_bss_80138260 == 1 && D_main_bss_80130BA2 != 0xFFFF) {
                     slotDispatcherIter(D_main_bss_80130BA2, 4, &args);
                 }
-                linkHudNodeAndComputeScreenPos(&cam->unk8);
-                node = cam->unk8;
-                cam->unk9C.next = node;
+                linkHudNodeAndComputeScreenPos((struct subtitle_owner *)&cam->cam);
+                node = cam->cam.scene;
+                cam->mesh.next_meshdef0_pointer = node;
                 if (node != NULL) {
-                    node->prev = &cam->unk9C;
+                    node->inner.prev_meshdef0_pointer = (struct meshdef0 *)&cam->mesh;
                 }
-                cam->unk9C.prev = NULL;
-                cam->unk8 = &cam->unk9C;
+                cam->mesh.prev_meshdef0_pointer = NULL;
+                cam->cam.scene = (struct meshdef0 *)&cam->mesh;
             }
         }
         if (!(D_mission_overlay_8010CA1C & 1)) {
@@ -445,24 +406,24 @@ void func_mission_overlay_800FA6A4(void) {
             setFrameLevelStateBytes(0, 0, 0);
             for (i = 0; i < 1; i++) {
                 cam = &D_main_bss_80138D18[i];
-                if (cam->unk0 != 0) {
-                    cam->unk64 = 0;
-                    cam->unk68 = 0;
-                    cam->unk6C = 0;
-                    cam->unk70 = 0;
-                    cam->unk74 = 0;
-                    cam->unk78 = cam->unk7C;
+                if (cam->active != 0) {
+                    cam->layers[0] = NULL;
+                    cam->layers[1] = NULL;
+                    cam->layers[2] = NULL;
+                    cam->layers[3] = NULL;
+                    cam->layers[4] = NULL;
+                    cam->bufCursor = cam->buf;
                     setActiveRenderListPtr(NULL);
                     setRenderStateFlagByteOne(1);
-                    cam->unk8 = NULL;
-                    cam->unk14 = 0;
-                    cam->unk10 = 0;
-                    setupCameraMatrices(&cam->unk8);
+                    cam->cam.scene = NULL;
+                    cam->cam.earlyList = NULL;
+                    cam->cam.lateList = NULL;
+                    setupCameraMatrices((struct CameraSetup *)&cam->cam);
                 }
             }
             D_mission_overlay_8010C9E8--;
         } else {
-            setFrameLevelStateBytes(D_main_bss_80136E18[0], D_main_bss_80136E18[1], D_main_bss_80136E18[2]);
+            setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
             refreshEffectObjectCamerasAndState();
         }
         D_main_bss_8013889C++;
@@ -475,7 +436,6 @@ void func_mission_overlay_800FA6A4(void) {
 
 #include "player.h"
 
-extern s32 D_main_bss_80130B4C;
 extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
 extern char D_main_bss_80138840[];
@@ -619,18 +579,14 @@ struct D_main_bss_80138D20_view {
 };
 
 extern s32 D_main_8009EBC0;
-extern s32 D_main_8009EC10;
-extern struct Vec3Copy D_main_bss_801375F8;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
-extern s32 D_mission_overlay_8010BFDC;
+extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
 extern u8 D_main_bss_80130B41;
-void initEffectObjectFromLevelData(s32, s32);
 u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void buildGridCellAdjacencyTable(void);
-void releaseFlaggedMeshInstanceMeshes(void *);
 void resetTransientPlayerStateFlags(void);
 
 s32 setupMissionTransitionScreenOverlay(void) {
@@ -641,8 +597,8 @@ s32 setupMissionTransitionScreenOverlay(void) {
     if (D_mission_overlay_8010CA20 != 7 && D_mission_overlay_8010CA20 != 0) {
         return 0;
     }
-    if (D_main_8009EC10 != D_main_8009EBC0) {
-        D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
+    if ((s32)D_main_8009EC10 != D_main_8009EBC0) {
+        *(struct Vec3Copy *)D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
         D_mission_overlay_8010CA1C |= 8;
         lookupActivePlayerCraftGridCell();
     }
@@ -655,14 +611,14 @@ s32 setupMissionTransitionScreenOverlay(void) {
     h = getBootConfigField12();
     setScreenColorOverlay(0, 0, (u16)half, h, getBootConfigField14() - (half + 1), 0, 0, 0);
     setSubtitleOverlayScreenPos(0, -4);
-    D_mission_overlay_8010BFDC = 0;
+    D_mission_overlay_8010BFDC = 0.0f;
     D_mission_overlay_8010CA20 = 7;
     D_mission_overlay_8010C9F0 = 0;
     D_mission_overlay_8010C9EC = 0.0f;
     D_mission_overlay_8010CA1C |= 0x104;
     D_mission_overlay_8010C9E8 = 3;
     buildGridCellAdjacencyTable();
-    releaseFlaggedMeshInstanceMeshes(0);
+    releaseFlaggedMeshInstanceMeshes(NULL);
     despawnCraftAnimationSlotNpcs(0);
     return 1;
 }
@@ -695,7 +651,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~8;
     resetTransientPlayerStateFlags();
     despawnCraftAnimationSlotNpcs(0);
-    loadPlayerStartPosition(&gPlayers[0].inner, &gPlayers[0].inner.posX);
+    loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     deactivateEffectObject(0);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.0f);
@@ -710,7 +666,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010CA1C &= ~4;
     D_mission_overlay_8010CA1C &= ~0x100;
     buildGridCellAdjacencyTable();
-    releaseFlaggedMeshInstanceMeshes(0);
+    releaseFlaggedMeshInstanceMeshes(NULL);
     if (gPlayers[0].inner.unk180.word & 0x780000) {
         resetSecondaryWeaponCount();
         D_mission_overlay_8010CA20 = 1;
@@ -739,15 +695,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overla
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9028);
 
-struct D_main_bss_80136DC0_view {
-    u8 pad0[0x20];
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-};
-extern struct D_main_bss_80136DC0_view D_main_bss_80136DC0;
 extern f32 D_main_bss_80137CE8[3];
 extern char *D_mission_overlay_8010A0FC[];
 extern char *playerCraftHobObjectNames[];
@@ -762,8 +709,8 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
     s32 i;
 
     D_main_bss_80137CE8[1] = 0.0f;
-    D_main_bss_80137CE8[0] = D_main_bss_80136DC0.unk20 + (D_main_bss_80136DC0.unk24 - D_main_bss_80136DC0.unk20) * 0.5f;
-    D_main_bss_80137CE8[2] = D_main_bss_80136DC0.unk2C + (D_main_bss_80136DC0.unk30 - D_main_bss_80136DC0.unk2C) * 0.5f;
+    D_main_bss_80137CE8[0] = D_main_bss_80136DC0.unk20[0] + (D_main_bss_80136DC0.unk20[1] - D_main_bss_80136DC0.unk20[0]) * 0.5f;
+    D_main_bss_80137CE8[2] = D_main_bss_80136DC0.unk2C[0] + (D_main_bss_80136DC0.unk2C[1] - D_main_bss_80136DC0.unk2C[0]) * 0.5f;
     if (gCurrentLevel == 0x14) {
         gPlayers[0].inner.vehicleId = CRAFT_XWING;
         sprintf(path, "imp_stuff/atst_hi");

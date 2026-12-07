@@ -2,6 +2,8 @@
 
 #include "PR/ultratypes.h"
 
+#include "main/rs_heap_blocks.h"
+
 extern s32 gRsHeapBase;
 extern s32 gRsHeapMaxAlloc;
 

@@ -1,3 +1,13 @@
+/* Absolute symbols the game's code takes the address of. dataBlockHeaderSize: the size of the data block header
+ * table, whose address initDmaSlots (main/asset_dma_manifest.c) uses as a number. */
+dataBlockHeaderSize = 0x40;
+
+/* Thread stacks that splat gives no label (no code names them except through their end address): the pre-NMI
+ * thread's (main/boot_threads.c) and the VI retrace thread's (main/video_scheduler.c). */
+preNmiThreadStack = 0x8010D5A0;    /* 0x800 bytes, up to the thread struct D_main_8010DDA0 */
+viRetraceThreadStack = 0x8011A928; /* 0x2000 bytes, up to the DP interrupt stack D_main_bss_8011C928 */
+osMemSize = 0x80000318;            /* libultra: RDRAM size, written by the boot code (D_80000318) */
+
 SECTIONS
 {
     HIDDEN(__romPos = 0);

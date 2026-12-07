@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/bss_80136FD0.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
@@ -280,21 +281,21 @@ typedef struct CmTable {
     CmRef **refs;
 } CmTable;
 
-extern CmTable *D_main_bss_801375D8;
 extern u16 D_main_bss_8013959C;
 
-s32 craftMountedAnimationNpcHandler(CmNpc *arg0, s32 msg, CmSrc *arg2) {
-    CmData *p = arg0->data;
-
+s32 craftMountedAnimationNpcHandler(struct D_80130BB8_type *arg0, u16 msg0, void *arg2) {
+    CmData *p = ((CmNpc *)arg0)->data;
+    s32 msg = msg0;
     msg &= 0xFFFF;
+
     switch (msg) {
     case 1: {
         CmSrc *src;
-        arg0->self = (void *)((u8 *)p + 8);
-        p->src = arg2;
-        p->x = arg2->x;
-        p->y = arg2->y;
-        p->z = arg2->z;
+        ((CmNpc *)arg0)->self = (void *)((u8 *)p + 8);
+        p->src = (CmSrc *)arg2;
+        p->x = ((CmSrc *)arg2)->x;
+        p->y = ((CmSrc *)arg2)->y;
+        p->z = ((CmSrc *)arg2)->z;
         p->b4D = 0;
         p->f48 = 0;
         p->b4C = 0;
@@ -302,7 +303,7 @@ s32 craftMountedAnimationNpcHandler(CmNpc *arg0, s32 msg, CmSrc *arg2) {
         src = p->src;
         if (src->hasRef != 0) {
             s32 idx = *(u16 *)(src->refOff + (s32)src + 0xA6);
-            CmRef *t = D_main_bss_801375D8->refs[idx];
+            CmRef *t = ((CmTable *)D_main_bss_801375D8.unk00)->refs[idx];
             p->rx = t->x;
             p->rz = t->z;
             p->tx = p->rx + t->dx;
@@ -317,13 +318,13 @@ s32 craftMountedAnimationNpcHandler(CmNpc *arg0, s32 msg, CmSrc *arg2) {
     case 3: {
         CmSrc *q = p->src;
         s32 b = q->bool_idx;
-        f32 dt = arg2->dt;
+        f32 dt = ((CmSrc *)arg2)->dt;
         s32 c;
         if (b == 0 || gObjectiveBooleans[b - 1] == q->bool_val) {
             c = q->cnt_idx;
             if (c == 0 || gObjectiveCounts[c - 1] >= q->cnt_val) {
                 if (tickCraftMountedAnimationEffect((TcData *)p, dt) == 1) {
-                    destroyNpcSlotByIndex(arg0->slot);
+                    destroyNpcSlotByIndex(((CmNpc *)arg0)->slot);
                 }
             }
         }

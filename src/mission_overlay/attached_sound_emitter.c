@@ -6,6 +6,7 @@
 #include "main/craft_npc_spawning.h"
 #include "main/musyx_synth.h"
 #include "main/streamed_voices_3d_audio.h"
+#include "mission_overlay/attached_sound_emitter.h"
 
 typedef struct {
     u16 vol;
@@ -29,10 +30,6 @@ typedef struct {
     Emitter3DDesc *desc;
 } Emitter3DCtx;
 
-typedef struct {
-    u16 type;
-    u16 descIdx;
-} Emitter3DSpawn;
 
 typedef struct {
     u8 pad0[0x10];
@@ -44,9 +41,9 @@ typedef struct {
 } Emitter3DTarget;
 
 extern Emitter3DDesc D_mission_overlay_80109B00[];
-extern s32 D_main_bss_80130B58[];
 extern u16 D_main_bss_80139598;
-s32 mostlyMusyxFlagGatedHelper(void *);
+/* AUDIT: kept, the scalar s32 in main/bss_80130B10.h gives the load a different schedule: the header's type gives DIFF 9 in attached3DSoundEmitterNpcHandler */
+extern s32 D_main_bss_80130B58[];
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -113,7 +110,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, Em
             r = 0;
         }
         v = r;
-        safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper(c->source), v);
+        safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)c->source), v);
         return 1;
     }
     return 1;

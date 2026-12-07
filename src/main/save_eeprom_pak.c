@@ -6,6 +6,7 @@
 #include "main/controller_si_polling.h"
 #include "main/save_eeprom_pak.h"
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 #include "zlib/adler32.h"
 #include "save.h"
 
@@ -38,7 +39,6 @@ struct SaveCopyHeader {
     /* 0x18 */ u8 body[0];
 };
 
-void *memcpy(void *, const void *, u32);
 s32 writeSaveDataBodyToEeprom(u32, s32, void *, s32);
 s32 writeSaveBodyToEeprom(u32, s32, void *, void *, s32);
 void copySaveUnk08(u32, u8 *);

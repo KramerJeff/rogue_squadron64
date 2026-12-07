@@ -3,6 +3,7 @@
 #include "PR/ultratypes.h"
 
 #include "player.h"
+#include "main/scene_slots.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
@@ -16,6 +17,7 @@
 #include "controller_settings.h"
 #include "game_settings.h"
 #include "PR/os_cont.h"
+#include "main/bss_80130B10.h"
 
 void *findNamedEntryInCurrentObject(char *arg0);
 
@@ -94,7 +96,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_
 extern struct rgba D_mission_overlay_8010A414;
 extern struct rgba D_mission_overlay_8010A418;
 extern struct rgba D_mission_overlay_8010A41C;
-extern u8 *D_main_bss_80130C08;
 
 void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f32 dt) {
     u8 i;
@@ -150,7 +151,6 @@ void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f
     }
 }
 
-void *walkMeshdef0List(char *);
 struct UnkMat4x3Copy {
     f32 m[4][3];
 };
@@ -199,13 +199,6 @@ struct HangarPlayerView {
     u8 pad70[0x5D0 - 0x70];
 };
 
-struct HangarPlayerMtx {
-    Mat4x3 m;
-    u8 pad30[0x2A0 - 0x30];
-};
-
-extern struct HangarPlayerMtx D_main_bss_8013800C[];
-extern struct HangarPlayerView D_main_bss_80138268[];
 extern OSContPad D_main_bss_80130B88[];
 extern u16 D_main_bss_80139560[];
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
@@ -219,16 +212,6 @@ extern f32 D_mission_overlay_8010A200;
 extern f32 D_mission_overlay_8010A1F8;
 extern f32 D_mission_overlay_8010A1FC;
 
-struct HangarCamSlot {
-    u8 pad00[4];
-    struct HangarCamInfo *info;
-    u8 pad08[0x144 - 8];
-};
-struct HangarCamInfo {
-    u8 pad00[4];
-    u16 type;
-};
-extern struct HangarCamSlot D_main_bss_80138D18[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -271,7 +254,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         D_mission_overlay_8010A200 = npc->timer;
         fs = D_mission_overlay_8010A120[getPlayerVehicleId(npc->player)];
         scaleVec3ByScalar(v10, fs, D_mission_overlay_8010A090[getPlayerVehicleId(npc->player)]);
-        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].m;
+        *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].mtx.m;
         id = getPlayerVehicleId(npc->player);
         if (id != 1) {
             if (id == 5) {
@@ -337,7 +320,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
             D_mission_overlay_8010A200 = npc->timer;
         }
         {
-            struct HangarPlayerView *pv = &D_main_bss_80138268[npc->player];
+            struct HangarPlayerView *pv = (struct HangarPlayerView *)&D_main_bss_80138268[npc->player];
 
             pv->unk58 = v10[0];
             pv->unk5C = pv->unk68 - v10[1];
@@ -357,7 +340,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         break;
     case 4:
         msg4 = arg2;
-        if (D_main_bss_80138D18[npc->player].info->type == 3 &&
+        if (D_main_bss_80138D18[npc->player].camera->unk04 == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
@@ -379,12 +362,12 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
 void applyNpcPositionDrift(struct inner_player_struct *player, f32 *dir, f32 scale) {
     f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->unk04;
 
-    if (vec3Dot(dir, &player->unk010) > 0.0f) {
+    if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
         npc[2] -= 0.005f;
     } else {
         npc[2] += 0.005f;
     }
-    if ((dir[1] > 0.0f && player->unk020 > 0.0f) || (dir[1] < 0.0f && player->unk020 < 0.0f)) {
+    if ((dir[1] > 0.0f && player->frame.v.up[1] > 0.0f) || (dir[1] < 0.0f && player->frame.v.up[1] < 0.0f)) {
         npc[3] += 0.005f;
     } else {
         npc[3] -= 0.005f;
@@ -414,10 +397,9 @@ f32 getConfigFloatValue(void) {
     return D_mission_overlay_8010A200;
 }
 
-void *findModelChildNodeByName(void *, char *);
 
 void *findNamedEntryInCurrentObject(char *arg0) {
-    return findModelChildNodeByName(*D_mission_overlay_8010C090, arg0);
+    return findModelChildNodeByName((struct UnkModelChildOwner *)*D_mission_overlay_8010C090, (u8 *)arg0);
 }
 
 void copyCurrentObjectMatrix(struct UnkMat4x3Copy *arg0) {

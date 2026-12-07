@@ -7,8 +7,11 @@
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "main/matrix_frame_math.h"
+#include "main/image_downscale.h"
 #include "textures.h"
 #include "main/texture_loader.h"
+#include "main/bss_80136FD0.h"
+#include "main/asset_dma_manifest.h"
 
 // Interim BSS externs
 extern struct hobObjectListItem hobObjectListItems[0x60];
@@ -94,17 +97,12 @@ struct HobFile {
 int sprintf(char *, const char *, ...);
 s32 get_manifest_entry_type(u32, u8 *);
 s32 get_asset_size_extra(s32, char *);
-s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
-u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
-s32 teardownAssetDma(OSId, void *);
 void decrypt_ns_hmt(u8 *, s32, u32);
-void downscaleImageHalfResBoxFilter(struct texture_entry *);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
 extern s32 D_main_bss_80137CFC;
 extern OSId D_main_bss_80138920;
 extern s16 D_main_bss_8013805C;
 extern u32 D_main_bss_80130B68;
-extern u32 D_main_bss_8013889C;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -175,9 +173,9 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                 }
             }
             if (flags & 2) {
-                downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                 if (flags & 4) {
-                    downscaleImageHalfResBoxFilter(&tex->ents[i]);
+                    downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                 }
             }
         }
@@ -693,12 +691,17 @@ struct UnkRenderCtx {
     f32 unk28;                   /* 0x28 */
 };
 
-extern u32 D_main_bss_8013889C;
 
-// The do { } while (0) nests below only weight register-allocation priorities: flow counts each reference
-// with its loop depth, and global alloc ranks pseudos by floor_log2(refs) * refs / live length. The target
-// order is tmp > count > m > offs > prev > giv(&m->unk08) > n > i (> the caller's lod). Each nest is sized
-// so that all three users (setMesh..., addNpc..., selectMesh...) get that order; see the 56F50 report.
+// TODO(revisit): matching trick accepted by the owner 2026-12-06 (ISSUES.md section 11).
+// Matching trick, no legitimate form found yet: the four do { } while (0) nests below (10 levels) only weight
+// register-allocation priorities: flow counts each reference with its loop depth, and global alloc ranks pseudos
+// by floor_log2(refs) * refs / live length. The target order is tmp > count > m > offs > prev > giv(&m->unk08) >
+// n > i (> the caller's lod). Each nest is sized so that all three users (setMesh..., addNpc..., selectMesh...)
+// get that order; see the mesh_objects report. Tried 2026-12-06 without the nests: a plain nested for/do-while
+// (score 21 in each caller: loop.c reduces &m->unk08 in the inner loop, and count loses v1), the goto inner
+// loop with a for, a do/while or a while outer loop (23, 27, 32), m taken as n + count (32). Second look the same
+// day: plain C gives count 7 weighted refs where the target order needs about 21, so a macro wrapper, count reuse,
+// a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
 static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
     void *tmp;
     u32 *offs;
@@ -763,7 +766,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
 
 extern u8 D_main_bss_80130B39;
 
-s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3) {
+s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Vec3f arg2, f32 arg3) {
     struct object_entry *e;
     struct meshdef0_inner *head;
     f32 dist;
@@ -966,16 +969,16 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
                             i++;
                             mtx = (f32 *)buf[i & 1];
                         }
-                        mat3x4Multiply(m0->mtx, in, mtx);
+                        mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
                         m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
                     } while (m0 != NULL);
                 }
             }
-            transformVec3ByMat34(mtx, src, out);
-            rotateVec3ByMat3x3(mtx, src + 3, out + 3);
+            transformVec3ByMat34((f32 (*)[3])mtx, src, out);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 3, out + 3);
             normalize_vector(out + 3);
-            rotateVec3ByMat3x3(mtx, src + 6, out + 6);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 6, out + 6);
             normalize_vector(out + 6);
             return 1;
         }
@@ -1038,16 +1041,16 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
                             i++;
                             mtx = (f32 *)buf[i & 1];
                         }
-                        mat3x4Multiply(m0->mtx, in, mtx);
+                        mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
                         m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
                     } while (m0 != NULL);
                 }
             }
-            transformVec3ByMat34(mtx, src, out);
-            rotateVec3ByMat3x3(mtx, src + 3, out + 3);
+            transformVec3ByMat34((f32 (*)[3])mtx, src, out);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 3, out + 3);
             normalize_vector(out + 3);
-            rotateVec3ByMat3x3(mtx, src + 6, out + 6);
+            rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 6, out + 6);
             normalize_vector(out + 6);
             if (name != NULL) {
                 *arg3 = count;
@@ -1271,7 +1274,7 @@ void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s3
 }
 
 
-u8 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
+s32 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
     f32 local[2];
 
     return transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, local);
@@ -1309,7 +1312,7 @@ struct UnkHmtOwner {
     struct UnkHmtMaterial materials[1];
 };
 
-u8 *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
+void *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
     struct UnkHmtMaterialName *e = arg0->unk0->unk28;
     s32 i;
 
@@ -1587,7 +1590,7 @@ void applyFlagsToMeshdef1List(struct meshdef0 *arg0, u32 arg1, u32 arg2) {
 
     doublewhy = arg0;
     while (doublewhy != NULL) {
-        // It feels like this is meant to be an inlined version of `walkListAndUpdateFlagsAt0xC`, but I can't get that to match
+        // Possibly an inlined copy of `walkListAndUpdateFlagsAt0xC`; calling it as a static inline did not match.
         why = doublewhy->inner.meshdef1_pointer;
         if (why != NULL) {
             var_v1 = why;

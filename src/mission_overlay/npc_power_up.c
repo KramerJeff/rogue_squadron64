@@ -52,8 +52,6 @@ struct PowerUp {
     u8 taken;                              /* 0x6D */
 };
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
 f32 cosf(f32);
 f32 sinf(f32);
 
@@ -105,7 +103,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             npc->radius = npc->mesh->object_entry->afloat_list[2] * big;
             popNpcSlotFromTail(D_main_bss_80139560[10], self);
-            npc->rotMat = (struct meshdef0_inner *)lookupHmtMaterialByName(npc->mesh, "rot_a", (s32 *)&npc->rotNode);
+            npc->rotMat = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
         }
         break;
     case 2:
@@ -225,7 +223,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 addVec3At0x24(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
             }
             mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame, npc->radius);
+            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius);
         }
         break;
     default:

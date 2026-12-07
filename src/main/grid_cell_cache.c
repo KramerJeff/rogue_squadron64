@@ -79,7 +79,6 @@ struct LevelTexCache {
     u8 palette[0x314];         /* 0x1058 */
 }; // size = 0x136C
 
-extern struct GridCellNode *D_main_bss_80137A5C;
 extern struct GridLayerNode *D_main_bss_80137614;
 extern s32 D_main_bss_80137A44;
 extern u16 D_main_bss_80137A46;
@@ -89,8 +88,6 @@ extern s32 D_main_bss_80137A60;
 extern s32 D_main_bss_80137A70;
 extern u16 D_main_bss_80137A72;
 extern u16 *D_main_bss_80137A4C;
-extern void *D_main_bss_80137A54;
-extern void *D_main_bss_80137A68[2];
 
 void allocAndInitGridCellArray(s32 count) {
     s32 i;
@@ -264,13 +261,10 @@ void buildGridCellAdjacencyTable(void) {
     tail[4].next = 0xFFFF;
 }
 
-extern struct hmp_context D_main_bss_80136DC0;
 extern u16 D_main_bss_80136DFA;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern u16 D_main_bss_80136FC0;
-struct GridCellNode *getGridCellValueAt(s32, s32, s32);
 struct GridCellNode *clampGridCellLookup(s32, s32);
-void processGridCellByDistance(struct GridCellNode *, f32);
 
 /* Returns a cell for an in-range (col, row); out of range goes to clampGridCellLookup. With mode set, the
    cell already registered for that map entry is returned. Otherwise a cell is taken from the list headed by
@@ -755,6 +749,8 @@ extern void *D_main_bss_80137A48;
 
 void teardownGridLayerWorker(void) {
     rs_free(D_main_bss_80137614);
+    // original game bug, kept to match: unregisters the HUD texture worker without waiting for an in-flight
+    // setupAssetDma reply; safe only because its queue drains during the last frame's wait (ISSUES.md P2a)
     unregisterServiceWorker(D_main_bss_80137A40);
     teardownAssetDma(D_main_bss_80138920, D_main_bss_80137A48);
 }
@@ -786,10 +782,6 @@ void hudDisplayUpdateWorker(OSId *arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/main/grid_cell_cache", fake_func_800496F4);
 
-/* three padding words that follow 0.5f (D_main_8003A810, which the C now emits) in the original */
-__asm__(".section .rodata
-.word 0xAFB005A8
-.word 0xAFA70564
-.word 0xAFA00010
-.section .text
-");
+/* Rodata padding: three words that follow 0.5f (D_main_8003A810, which the C now emits) in the original, emitted
+ * so the next file's rodata starts at the same offset. Not referenced. */
+const u32 rodata_padding_grid_cell_cache[] = { 0xAFB005A8, 0xAFA70564, 0xAFA00010 };

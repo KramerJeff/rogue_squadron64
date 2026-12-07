@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/dat_file_loading.h"
@@ -14,6 +17,7 @@
 #include "main/debris_npcs.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_probe_droid.h"
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -21,7 +25,7 @@
 extern s32 D_main_bss_80137CE4;
 
 typedef struct {
-    f32 x, y, z;
+    f32 v[3];
 } ProbeVec3;
 
 /* Probe droid actor state, allocated with rs_malloc(0x11C) in npcProbeDriod. */
@@ -86,7 +90,6 @@ void initNpcActorVariant(void *arg0) {
     setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
-extern void vec3Cross(f32 *, f32 *, f32 *);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
 
@@ -103,9 +106,9 @@ s32 spawnProbeDroidGroundImpactEffect(void *arg0) {
 
     probe = *(Probe **)((u8 *)arg0 + 4);
     m = getObjectMeshTransformOrLocal(probe->obj, mtx);
-    dir[0] = m[0] - probe->pos.x;
-    dir[1] = m[1] - probe->pos.y;
-    dir[2] = m[2] - probe->pos.z;
+    dir[0] = m[0] - probe->pos.v[0];
+    dir[1] = m[1] - probe->pos.v[1];
+    dir[2] = m[2] - probe->pos.v[2];
     vec3Cross(side, up, dir);
     vec3Cross(up, dir, side);
     normalize_vector(up);
@@ -140,21 +143,19 @@ void initProbeDroidScatterLaunch(Probe *arg0) {
             sp10[1] *= arg0->range - arg0->radius;
             sp10[2] *= arg0->range - arg0->radius;
         }
-        arg0->target[0] = arg0->home.x + sp10[0];
-        arg0->target[1] = arg0->home.y + sp10[1];
-        arg0->target[2] = arg0->home.z + sp10[2];
+        arg0->target[0] = arg0->home.v[0] + sp10[0];
+        arg0->target[1] = arg0->home.v[1] + sp10[1];
+        arg0->target[2] = arg0->home.v[2] + sp10[2];
     } else {
-        arg0->target[0] = arg0->pos.x;
-        arg0->target[1] = arg0->pos.y;
-        arg0->target[2] = arg0->pos.z;
+        arg0->target[0] = arg0->pos.v[0];
+        arg0->target[1] = arg0->pos.v[1];
+        arg0->target[2] = arg0->pos.v[2];
     }
     r = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.25f;
     arg0->state = 1;
     arg0->speedScale = r;
 }
 
-extern void orthonormalizeFrame(void *);
-extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 extern void rs_free(void *);
 extern u8 D_main_bss_80138058[];
 
@@ -175,10 +176,10 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 
     switch (o->state) {
     case 1:
-        sp10[0] = o->target[0] - o->pos.x;
-        sp10[1] = o->target[1] - o->pos.y;
-        sp10[2] = o->target[2] - o->pos.z;
-        vec3NormalizeInto(&o->vel.x, sp10);
+        sp10[0] = o->target[0] - o->pos.v[0];
+        sp10[1] = o->target[1] - o->pos.v[1];
+        sp10[2] = o->target[2] - o->pos.v[2];
+        vec3NormalizeInto(o->vel.v, sp10);
         if (vec3Length(sp10) > 0.5f) {
             sp10[1] = 0.0f;
             normalize_vector(sp10);
@@ -196,19 +197,19 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
                 rotateVec3ByQuat(sp30, o->fwd, o->fwd);
                 orthonormalizeFrame(o);
             }
-            o->vel.x = o->vel.x * o->speedScale;
-            o->vel.y = o->vel.y * o->speedScale;
-            o->vel.z = o->vel.z * o->speedScale;
-            o->pos.x = o->pos.x + o->vel.x * dt;
-            o->pos.y = o->pos.y + o->vel.y * dt;
-            o->pos.z = o->pos.z + o->vel.z * dt;
+            o->vel.v[0] = o->vel.v[0] * o->speedScale;
+            o->vel.v[1] = o->vel.v[1] * o->speedScale;
+            o->vel.v[2] = o->vel.v[2] * o->speedScale;
+            o->pos.v[0] = o->pos.v[0] + o->vel.v[0] * dt;
+            o->pos.v[1] = o->pos.v[1] + o->vel.v[1] * dt;
+            o->pos.v[2] = o->pos.v[2] + o->vel.v[2] * dt;
         } else {
             o->state = 0;
             o->timer = 0.0f;
             o->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
-            o->vel.x = 0.0f;
-            o->vel.y = 0.0f;
-            o->vel.z = 0.0f;
+            o->vel.v[0] = 0.0f;
+            o->vel.v[1] = 0.0f;
+            o->vel.v[2] = 0.0f;
         }
         /* fall through */
     case 0:
@@ -239,29 +240,29 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
         rotateVec3ByQuat(sp40, o->fwd, o->fwd);
         rotateVec3ByQuat(sp40, o->up, o->up);
         if (o->state == 3) {
-            o->vel.y = o->vel.y + dt * 1.2f;
+            o->vel.v[1] = o->vel.v[1] + dt * 1.2f;
             o->delay = o->delay - dt;
             if (o->delay <= 0.0f) {
                 o->deathKind = 1;
                 goto stop;
             }
         } else {
-            o->vel.y = o->vel.y + dt * 2.2f;
+            o->vel.v[1] = o->vel.v[1] + dt * 2.2f;
         }
-        o->pos.y = o->pos.y + o->vel.y * dt;
-        o->pos.x = o->pos.x + o->vel.x * dt;
-        o->pos.z = o->pos.z + o->vel.z * dt;
+        o->pos.v[1] = o->pos.v[1] + o->vel.v[1] * dt;
+        o->pos.v[0] = o->pos.v[0] + o->vel.v[0] * dt;
+        o->pos.v[2] = o->pos.v[2] + o->vel.v[2] * dt;
         if (spawnNpcAnchoredEffectSlot((struct UnkType1Actor *)o->obj, dt, 10) == 1) {
         stop: /* the timeout above shares this block */
             o->state = 4;
             FREE_CTX(o);
             break;
         }
-        ang = wrapAngleToCyclicRange(o->pos.x, o->pos.z, D_main_bss_80138058, 0);
-        if (ang < o->pos.y) {
+        ang = wrapAngleToCyclicRange(o->pos.v[0], o->pos.v[2], D_main_bss_80138058, 0);
+        if (ang < o->pos.v[1]) {
             o->deathKind = 2;
-            o->pos.y = ang;
-            o->state = !isTerrainCellBlockedAtWorldXz(o->pos.x, o->pos.z, D_main_bss_80138058) ? 4 : 5;
+            o->pos.v[1] = ang;
+            o->state = !isTerrainCellBlockedAtWorldXz(o->pos.v[0], o->pos.v[2], D_main_bss_80138058) ? 4 : 5;
             FREE_CTX(o);
         }
         break;
@@ -270,10 +271,7 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 
 extern void *rs_malloc(u32, u16);
 
-extern void *walkMeshdef0List(char *);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
-extern void mat34CrossRowsAndCopyPos(void *, void *, f32);
-extern void spawnByteAnimDebrisDefault(void *);
 struct UnkRenderCtx;
 struct D_main_bss_801394E8_type;
 extern u16 D_main_bss_80139562;
@@ -310,11 +308,11 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         probe = rs_malloc(0x11C, 0);
         *(Probe **)(arg0 + 4) = probe;
         probe->rec = arg2;
-        probe->mesh = walkMeshdef0List("probe_droid");
+        probe->mesh = (u8 *)walkMeshdef0List("probe_droid");
         *(u8 **)(probe->mesh + 4) = D_mission_overlay_8010A600;
         composeEulerRotationXYZ((f32 (*)[3])probe, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         probe->pos = *(ProbeVec3 *)(arg2 + 0x10);
-        probe->vel.x = probe->vel.y = probe->vel.z = 0.0001f;
+        probe->vel.v[0] = probe->vel.v[1] = probe->vel.v[2] = 0.0001f;
         probe->scale = *(f32 *)(arg2 + 0x28);
         if (probe->scale < *(f32 *)(arg2 + 0x2C)) {
             probe->scale = *(f32 *)(arg2 + 0x2C);
@@ -416,16 +414,16 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 id = findActiveNpcInSlotChain(D_main_bss_80139562, 0);
                 if (id != 0xFFFF) {
                     f32 *p = getNpcContextField8(id);
-                    sp28.v.x = p[0] - probe->pos.x;
-                    sp28.v.y = p[1] - probe->pos.y;
-                    sp28.v.z = p[2] - probe->pos.z;
-                    if (vec3Length(&sp28.v.x) <= 10.0f) {
+                    sp28.v.v[0] = p[0] - probe->pos.v[0];
+                    sp28.v.v[1] = p[1] - probe->pos.v[1];
+                    sp28.v.v[2] = p[2] - probe->pos.v[2];
+                    if (vec3Length(sp28.v.v) <= 10.0f) {
                         play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 10.0f, 0.2f, 0, 0x1C, 0x78, 0x50);
                     }
                 }
             }
         common:
-            func_mission_overlay_800EFDE0(probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
+            func_mission_overlay_800EFDE0((struct UnkLosActor *)probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
             if (validateActorTargetLOS((struct UnkLosActor *)probe->obj)) {
                 applyToObjectSubstructByFlag((u8 *)probe->obj, dt, 0.0f, 0);
             }
@@ -443,9 +441,9 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                     } else {
                         composeRandomRotationMatrix(&sp28, sp38, probe->radius * 0.5f, 90, 0, 0);
                     }
-                    sp28.v.x += probe->pos.x;
-                    sp28.v.y += probe->pos.y;
-                    sp28.v.z += probe->pos.z;
+                    sp28.v.v[0] += probe->pos.v[0];
+                    sp28.v.v[1] += probe->pos.v[1];
+                    sp28.v.v[2] += probe->pos.v[2];
                     scaleVec3ByRandomRange(sp38, 3.0f, 4.0f);
                     spawnDebris1Npc(&sp28, sp38, 60.0f, 0.8f, 0.3f);
                 }
@@ -463,9 +461,9 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             for (i = 0; i < n; i++) {
                 f32 a, b;
                 composeRandomRotationMatrix(sp48, sp58, probe->radius * 0.5f, 80, 0, 0);
-                sp48[0] += probe->pos.x;
-                sp48[1] += probe->pos.y;
-                sp48[2] += probe->pos.z;
+                sp48[0] += probe->pos.v[0];
+                sp48[1] += probe->pos.v[1];
+                sp48[2] += probe->pos.v[2];
                 scaleVec3ByRandomRange(sp58, 1.0f, 2.5f);
                 a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 20.0f;
                 b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 80.0f) + 0.5f;
@@ -495,7 +493,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
     case 4:
         m4 = arg2; /* the separate copies of arg2 in cases 4 and 6 are needed to match */
         sp28.v = probe->pos;
-        probe->pos.y += (probe->hopHeight - 0.5f) * -0.08f;
+        probe->pos.v[1] += (probe->hopHeight - 0.5f) * -0.08f;
         if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)arg2, (struct D_main_bss_801394E8_type *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
             walkDatTreeAndVisitChildren(probe->tree, probe->mesh, arg2);
         }
@@ -512,14 +510,14 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         if (probe->state != 2) {
             if (*(u16 *)arg2 != 0xFFFF) {
                 f32 *p = getNpcContextField8(*(u16 *)arg2);
-                probe->vel.x = probe->pos.x - p[0];
-                probe->vel.y = probe->pos.y - p[1];
-                probe->vel.z = probe->pos.z - p[2];
-                normalize_vector(&probe->vel.x);
+                probe->vel.v[0] = probe->pos.v[0] - p[0];
+                probe->vel.v[1] = probe->pos.v[1] - p[1];
+                probe->vel.v[2] = probe->pos.v[2] - p[2];
+                normalize_vector(probe->vel.v);
                 probe->state = 2;
-                probe->vel.x *= 1.5f;
-                probe->vel.y *= 1.5f;
-                probe->vel.z *= 1.5f;
+                probe->vel.v[0] *= 1.5f;
+                probe->vel.v[1] *= 1.5f;
+                probe->vel.v[2] *= 1.5f;
                 do {
                     probe->axis[0] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
                     probe->axis[1] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
@@ -555,6 +553,8 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 slotDispatcherIter(*(u16 *)m6, 5, &sp28);
             }
         }
+        // original game bug, kept to match: several message 6 senders pass only a 2-byte slot id, so this byte
+        // lands past their object (stack padding in every sender checked; audit P8-D1-1).
         m6[2] = 1;
         break;
     case 5:
@@ -564,9 +564,9 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(m + 6)) <= 0) {
                 if (*(u8 **)(m + 8) != NULL) {
-                    probe->vel.x = *(f32 *)(*(u8 **)(m + 8) + 0xC) * 1.5f;
-                    probe->vel.y = *(f32 *)(*(u8 **)(m + 8) + 0x10) * 1.5f;
-                    probe->vel.z = *(f32 *)(*(u8 **)(m + 8) + 0x14) * 1.5f;
+                    probe->vel.v[0] = *(f32 *)(*(u8 **)(m + 8) + 0xC) * 1.5f;
+                    probe->vel.v[1] = *(f32 *)(*(u8 **)(m + 8) + 0x10) * 1.5f;
+                    probe->vel.v[2] = *(f32 *)(*(u8 **)(m + 8) + 0x14) * 1.5f;
                 }
                 do {
                     probe->axis[0] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
@@ -590,9 +590,9 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                     case 1:
                         probe->state = 3;
                         probe->delay = 0.5f;
-                        probe->vel.x *= 1.5f;
-                        probe->vel.y *= 1.5f;
-                        probe->vel.z *= 1.5f;
+                        probe->vel.v[0] *= 1.5f;
+                        probe->vel.v[1] *= 1.5f;
+                        probe->vel.v[2] *= 1.5f;
                         spawnRandomScaleEffectDefault(probe);
                         play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                         break;

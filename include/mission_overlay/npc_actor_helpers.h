@@ -14,7 +14,8 @@ struct UnkScriptOwner;
 u8   returnZero_800F3258(struct UnkScriptOwner *, s32);
 s32  copyPipeDelimitedField(char *, s32, char *);
 s32  copyRandomPipeDelimitedField(char *, char *);
-u8   func_mission_overlay_800EFDE0(s32, s32, s32, f32); /* still asm */
+struct UnkLosActor;
+u8   func_mission_overlay_800EFDE0(struct UnkLosActor *, s32, s32, f32);
 
 typedef struct {
     f32 v[3];
@@ -60,6 +61,8 @@ void initAnimSubstructFromParams(struct UnkAnimSubFull *, f32, f32, f32, f32, vo
 struct UnkEffectIntensity;
 s32  setEffectIntensity(struct UnkEffectIntensity *, f32);
 f32  getEffectIntensity(struct UnkEffectIntensity *);
+struct UnkARVec3;
+f32  raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist, struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags);
 
 struct UnkAnimTickOwner;
 struct UnkAnimTick;

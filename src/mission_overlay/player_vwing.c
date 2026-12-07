@@ -1,4 +1,11 @@
 #include "common.h"
+#include "main/192E0.h"
+#include "main/math_vec_trig.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
+#include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -17,8 +24,6 @@
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 
-extern s32 D_main_bss_80130B58;
-void *lookupHmtMaterialByName(void *, char *, void *);
 void playerVwingInit(s32 *, s32, s32);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", D_mission_overlay_800A5C20);
@@ -80,8 +85,8 @@ void playerVwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.2f;
     p->unk190 = 0;
-    arg0[3] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 1);
-    arg0[4] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 2);
+    arg0[3] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
+    arg0[4] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
     *(u16 *)(arg0 + 8) = 0xFFFF;
 }
 
@@ -104,39 +109,13 @@ struct VwingState {
     VwingVec target;
 };
 
-typedef struct {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-} VwingNodeMeta;
-
-extern VwingNodeMeta D_main_bss_80138D18[];
 extern VwingVec D_mission_overlay_80109974[];
 extern f32 D_mission_overlay_80109920[3];
-void accumulateVectorInObjectFrame(void *, void *, void *);
-void quatFromAxisAngle(void *, void *, f32);
-void quatFromAxisAngleSafe(void *, void *, f32);
-void rotateVec3ByQuat(void *, void *, void *);
-void vec3Cross(void *, void *, void *);
-f32 vec3Dot(void *, void *);
-f32 normalize_vector(void *);
 f32 constMinusSinfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
-extern struct {
-    f32 v[0x2A0 / 4];
-} D_main_bss_8013800C[];
 extern f32 D_mission_overlay_8010BDD8[4][2];
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-void clearVec4QuadStruct(void *);
-void addVec3At0x24(void *, f32, f32, f32);
-void applyScaleToMat3x4(void *, f32, f32, f32);
-void composeQuatToMat3x4(void *, void *);
-void composeRotationMatrixSlot0(void *, f32);
-void transformVec3ByMat34(void *, void *, void *);
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -241,7 +220,7 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             }
         } else if (VW_BUTTON(st) & VW_CTRL(st).special) {
             VW_BOOST(p) = 12.0f;
-            m = D_main_bss_8013800C[st->slot].v; // loaded before the sp38 stores (load order)
+            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m; // loaded before the sp38 stores (load order)
             sp38.x = 0.0f;
             sp38.y = 0.0f;
             sp38.z = -1.0f;
@@ -250,7 +229,7 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
             sp38.y = m[5];
             sp38.z = m[8];
             play3DSoundEvent(0, (struct Unk3DVecCopy *)&sp28, (struct Unk3DVecCopy *)&sp38, 20.0f, 0.0f, 0, 0x25, 0x78, 0);
-            m = D_main_bss_8013800C[st->slot].v;
+            m = (f32 *)D_main_bss_8013800C[st->slot].mtx.m;
             sp38.x = 0.0f;
             sp38.y = 0.0f;
             sp38.z = -1.0f;
@@ -304,7 +283,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
     sp90 = arg3;
     s4 = &gPlayers[arg0->slot].inner;
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)s4->object, (u8 *)name, s0, &sp20m.v[0].x, 0, 0);
-    if (D_main_bss_80138D18[arg0->slot].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->slot].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(&sp20m.v[0], &D_mission_overlay_80109974[s0], s4);
     }
     if (gPlayers[arg0->slot].inner.fire_mode == 1) {
@@ -313,7 +292,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         sp20m.v[0].x += sp50.x * 0.015f;
         sp20m.v[0].y += sp50.y * 0.015f;
         sp20m.v[0].z += sp50.z * 0.015f;
-        if (D_main_bss_80138D18[arg0->slot].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
             goto done;
         }
     }
@@ -326,7 +305,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         ang = constMinusSinfApprox(vec3Dot(&sp20m.v[1], &sp70.v)) * 57.295776f;
         axis = &sp80.v;
         vec3Cross(axis, &sp20m.v[1], &sp70.v);
-        if (D_main_bss_80138D18[arg0->slot].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
             ang *= 0.4f;
         } else {
             scale = 0.6f;
@@ -352,7 +331,6 @@ done:
 }
 
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
-s32 playSpeechClipOncePerChange(u32, u16);
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
@@ -390,7 +368,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12E : 0x212, 1);
                             playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x12F : 0x213, 1);
                         }
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {
@@ -409,7 +387,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
                         p->unk160[0] = p->unk160[0] + p->unk160[1];
                         orientVwingSubmodelByQuat(st, p->blaster_to_fire, 0.0f, 1, &pos);
                         p->blaster_to_fire ^= 1;
-                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                        play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                     }
                 } else {
                     if (0.0f < st->heat) {
@@ -430,8 +408,8 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
             }
             st->unk1D = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[st->slot].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->slot].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[st->slot].button & D_mission_overlay_8010BE18[st->slot].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -444,7 +422,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
         }
     }
 lock:
-    found = findLockOnTarget(&p->posX, &st->target, st->unk20, 10.0f, 0.987f, 12.5f);
+    found = findLockOnTarget(&p->frame, &st->target, st->unk20, 10.0f, 0.987f, 12.5f);
     target = found;
     out[0] = found;
     if (target != 0xFFFF) {
@@ -455,20 +433,11 @@ lock:
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u32 D_mission_overlay_8010CA1C;
-extern s32 D_main_bss_80130B58;
 extern u8 D_mission_overlay_8010996C[];
 
-void *walkMeshdef0List(char *);
-void *lookupHmtMaterialByName(void *, char *, void *);
 void playerVwingInit(s32 *, s32, s32);
-void initVec4TripletFromArgs(void *, f32, f32, f32);
-void mat3x4Multiply(void *, void *, void *);
 void updateVwingEngineEffect(struct VwingState *, f32);
 void tickVwingEngineAudio(struct VwingState *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;
@@ -487,10 +456,10 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0x30, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("vwing");
+        p->object = walkMeshdef0List("vwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -519,7 +488,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerVwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -547,18 +516,18 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

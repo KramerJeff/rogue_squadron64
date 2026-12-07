@@ -1,5 +1,7 @@
 #include "common.h"
 #include "PR/ultratypes.h"
+#include "PR/os_libc.h"
+#include "main/voice_decode.h"
 
 typedef struct {
     s16 v0, v1, v2, v3, v4, v5, v6, v7;
@@ -82,7 +84,7 @@ s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
     return 0;
 }
 
-typedef struct {
+typedef struct VoiceDecodeState {
     u8 pad0[0x18A];
     s16 runLeft;     /* 0x18A: frames left in the current coded run */
     s16 silenceLeft; /* 0x18C: silent frames left */
@@ -91,8 +93,6 @@ typedef struct {
     u8 pad11A0[0x28];
     s32 pos; /* 0x11C8: bit position in buf */
 } VoiceDecodeState;
-
-extern void bzero(void *, int);
 
 #define GET_BITS(dst, n)                                       \
     if (bits > (n)) {                                          \

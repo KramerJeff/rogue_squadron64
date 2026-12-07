@@ -13,6 +13,7 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/model_projection_helpers.h"
 #include "menu_overlay/format_text_elements.h"
+#include "menu_overlay/jfif_handling.h"
 
 /*
 BSS, for when matching it is possible
@@ -81,8 +82,6 @@ struct FormatMsgReply {
 }; // size 0x18
 
 int sprintf(char *, const char *, ...);
-void buildDebrisMeshFromCells(void *, void *);
-void freeJfifDecodeState(void *);
 extern char D_menu_overlay_800A5C40[];
 
 struct JfifLoadParams {
@@ -98,7 +97,6 @@ struct JfifLoadParams {
     u8 pad2C[4];
 }; // size 0x30
 
-struct FormatGlyphImage *loadJfifAsset(char *, struct JfifLoadParams *, u8 *, OSId);
 
 void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3) {
     char path[0x30];
@@ -122,7 +120,7 @@ void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct Unk
         params.flags = 0xD0;
     }
     sprintf(path, "backdrop/%s", arg2);
-    arg1->unk6C = loadJfifAsset(path, &params, err, arg3);
+    arg1->unk6C = (struct FormatGlyphImage *)loadJfifAsset(path, &params, err, arg3);
     if (arg0->unk10->image_pixel_width == 0) {
         arg0->unk10->image_pixel_width = arg1->unk6C->unk3C;
         arg0->unk10->image_pixel_height = arg1->unk6C->unk3E;
@@ -185,7 +183,7 @@ void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct Unk
         params.width = arg0->width >> 1;
         params.height = arg0->height >> 1;
         arg1->tex.bit_depth = 1;
-        arg1->unk70 = loadJfifAsset(buildPrefixedAssetName(path), &params, err, arg3);
+        arg1->unk70 = (void *)loadJfifAsset(buildPrefixedAssetName(path), &params, err, arg3);
     }
     size = arg0->width * arg0->height;
     pix = (size * arg0->unk04) / 2;
@@ -458,9 +456,9 @@ void tickFormatMessageWorker(OSId *arg0) {
             for (j = 0; j < 1; j++) {
                 sprintf(glyphs.mat.material_name + 2, D_menu_overlay_800A5C40, glyphs.unk10);
                 sprintf(glyphs.tex.texture_name_offset + 2, D_menu_overlay_800A5C40, glyphs.unk10);
-                buildDebrisMeshFromCells(glyphs.unk6C, glyphs.tex.pixel_offsets[0]);
+                buildDebrisMeshFromCells((struct JfifState *)glyphs.unk6C, (u8 *)glyphs.tex.pixel_offsets[0]);
                 if (ctx->unk1C & 6) {
-                    buildDebrisMeshFromCells(glyphs.unk70, glyphs.tex.pixel_offsets[1]);
+                    buildDebrisMeshFromCells((struct JfifState *)glyphs.unk70, (u8 *)glyphs.tex.pixel_offsets[1]);
                 }
                 entry = (u16 *)(glyphs.unk10 * 2 + (s32)ctx->unk14);
                 *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&glyphs.mat, &glyphs.tex, 0U)
@@ -472,10 +470,10 @@ void tickFormatMessageWorker(OSId *arg0) {
         }
         if (msg->unk14->unk1C & 6) {
             rs_free(glyphs.tex.pixel_offsets[1]);
-            freeJfifDecodeState(glyphs.unk70);
+            freeJfifDecodeState((struct JfifState *)glyphs.unk70);
         }
         rs_free(glyphs.tex.pixel_offsets[0]);
-        freeJfifDecodeState(glyphs.unk6C);
+        freeJfifDecodeState((struct JfifState *)glyphs.unk6C);
         reply.unk14 = msg->unk5C;
         sendServiceMessage(*arg0, msg->unk58, (struct D_80111100_type *)&reply, 0);
         rs_free(msg);
@@ -609,9 +607,9 @@ void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkForma
     for (i = 0; i < arg2; i++) {
         sprintf(arg1->mat.material_name + 2, D_menu_overlay_800A5C40, arg1->unk10);
         sprintf(arg1->tex.texture_name_offset + 2, D_menu_overlay_800A5C40, arg1->unk10);
-        buildDebrisMeshFromCells(arg1->unk6C, arg1->tex.pixel_offsets[0]);
+        buildDebrisMeshFromCells((struct JfifState *)arg1->unk6C, (u8 *)arg1->tex.pixel_offsets[0]);
         if (arg0->unk1C & 6) {
-            buildDebrisMeshFromCells(arg1->unk70, arg1->tex.pixel_offsets[1]);
+            buildDebrisMeshFromCells((struct JfifState *)arg1->unk70, (u8 *)arg1->tex.pixel_offsets[1]);
         }
         entry = (u16 *)(arg1->unk10 * 2 + (s32)arg0->unk14);
         *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&arg1->mat, &arg1->tex, 0U)
@@ -625,10 +623,10 @@ void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkForma
 void disposeFormatMsgQueueMember(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1) {
     if (arg0->unk1C & 6) {
         rs_free(arg1->tex.pixel_offsets[1]);
-        freeJfifDecodeState(arg1->unk70);
+        freeJfifDecodeState((struct JfifState *)arg1->unk70);
     }
     rs_free(arg1->tex.pixel_offsets[0]);
-    freeJfifDecodeState(arg1->unk6C);
+    freeJfifDecodeState((struct JfifState *)arg1->unk6C);
 }
 
 void initFormatMessageWorker(u8 arg0) {

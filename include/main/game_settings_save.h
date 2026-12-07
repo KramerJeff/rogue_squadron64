@@ -4,9 +4,12 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
+struct account_data;
+
 void runIdleFramesAndLoadSaveData(void);
 void loadDefaultHighScores(void);
 void highScoreBubbleSort(u8);
+void createAccountProfile(u8 *, s32);
 void applyAccountUnlocksToSettings(void);
 void serializeSettingsToSaveAndPersist(void);
 void setUnlockBitAndPersist(u8);
@@ -16,6 +19,7 @@ s32  getAccountUnk51(void);
 void initPlayerMissionStateFromSettings(void);
 void initializeNumLives(void);
 void parseAccountDataBytes(struct account_data*, u8*);
+void packAccountProgressBits(struct account_data*, u8*);
 struct EliteRogueData *getSaveScratchBufferPtr(void);
 u8   findUnusedAccountId(void);
 void resetMixerVolumesAndFlags(void);

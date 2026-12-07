@@ -1,7 +1,11 @@
 #include "common.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "mission_stats.h"
 
 #include "main/math_vec_trig.h"
+#include "main/terrain_sampling.h"
+#include "main/object_collision.h"
 /* The header takes the object as s32 (its callers pass it that way); the definition below uses its real type. */
 #define func_mission_overlay_800EFDE0 func_mission_overlay_800EFDE0_hdr
 #include "mission_overlay/npc_actor_helpers.h"
@@ -143,6 +147,8 @@ retry:
     skipPick = 0;
     picked = 0;
     switch (mode) {
+        /* Modes 7-10 set the flags and fall through into modes 0-3, so cases 8, 9 and 10 begin alike but are not
+           duplicates (the target has a separate jump-table entry and fall-through for each). */
         case 7:
             picked = 1;
         case 0:
@@ -540,8 +546,6 @@ void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick 
 }
 
 void zmemcpy(u8 *, u8 *, u32);
-void transformMeshPartIntoWorld(void *, u8 *);
-void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 static inline void *getObjectMeshTransformOrLocalInline(void *arg0, u8 *arg1) {
     struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
@@ -550,7 +554,7 @@ static inline void *getObjectMeshTransformOrLocalInline(void *arg0, u8 *arg1) {
         return ctx->unk08;
     }
     zmemcpy(arg1, (u8 *)ctx->unk08, 0x30);
-    transformMeshPartIntoWorld(ctx->unk0C, arg1);
+    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)arg1);
     return arg1;
 }
 
@@ -579,8 +583,8 @@ void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
     computeAnchorRelativePositionByDistanceRatio(arg1[0], getObjectMeshTransformOrLocalInline(arg0, (u8 *)m), arg2, (f32 *)&v);
     *(struct Struct3f *)m[0] = v;
     angle = computeTurnVectorTowardTargetInline(arg1, m[0], &v);
-    do {} while (0); // needed to match: keeps the 0.1f literal load below the axis struct copy
-    if (fabsf(angle) > 0.1f) {
+    // fabsfAsm, not fabsf: the target loads the 0.1f literal after the abs.s, not up beside the axis struct copy.
+    if (fabsfAsm(angle) > 0.1f) {
         Vec4f q;
 
         if (angle > arg3) {
@@ -649,14 +653,12 @@ struct UnkViewHit {
 };
 
 extern u8 D_main_bss_80138058[];
-s32 sampleTerrainAtNpcPosition(void *, f32 *, void *, struct UnkViewHit *);
-s32 findSegmentObjectSphereHit(void *, void *, f32 *, struct UnkViewHit *);
 
 static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     struct UnkViewHit hit;
 
     while (idx != 0xFFFF) {
-        if (findSegmentObjectSphereHit((void *)getNpcContextByIndex(idx)->unk0C, &set->origin, set->dir, &hit)) {
+        if (findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)getNpcContextByIndex(idx)->unk0C, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
             set->curDist = hit.dist;
             return idx;
         }
@@ -679,7 +681,7 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
     {
         struct UnkViewHit hit;
 
-        if (sampleTerrainAtNpcPosition(&set->origin, set->dir, D_main_bss_80138058, &hit)) {
+        if (sampleTerrainAtNpcPosition((f32 *)&set->origin, set->dir, D_main_bss_80138058, (f32 *)&hit)) {
         set->dir[0] = hit.pos[0] - ((f32 *)&set->origin)[0];
         set->dir[1] = hit.pos[1] - ((f32 *)&set->origin)[1];
         set->dir[2] = hit.pos[2] - ((f32 *)&set->origin)[2];
@@ -702,7 +704,7 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
 
             j = revalidateNpcSlotIterator(&set->iter);
             while (j != 0xFFFF) {
-                if (findSegmentObjectSphereHit((void *)getNpcContextByIndex(j)->unk0C, &set->origin, set->dir, &hit)) {
+                if (findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)getNpcContextByIndex(j)->unk0C, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
                     set->curDist = hit.dist;
                     idx = j;
                     goto next;
@@ -766,7 +768,7 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
                 continue;
             }
             if (ctx->unk0C != 0) {
-                transformMeshPartIntoWorld((void *)ctx->unk0C, (u8 *)diff);
+                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)diff);
                 p = diff;
             } else {
                 p = (f32 *)ctx->unk08;
@@ -945,8 +947,6 @@ struct UnkRayHit {
 
 struct UnkNpcGroupEnt { u8 grp; u8 kind; };
 extern struct UnkNpcGroupEnt D_mission_overlay_8010B340[];
-void sampleTerrainSurfaceAtWorldXz(f32, f32, void *, struct UnkRayHit *);
-f32 projectPointOntoObjectSphereHit(void *, f32 *, f32 *);
 
 f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist,
                           struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags) {
@@ -966,12 +966,12 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     ray[0] = dir[0] * len;
     ray[1] = dir[1] * len;
     ray[2] = dir[2] * len;
-    if ((flags & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (struct UnkViewHit *)&hit)) {
+    if ((flags & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (f32 *)&hit)) {
         ray[0] = hit.pos[0] - origin[0];
         ray[1] = hit.pos[1] - origin[1];
         ray[2] = hit.pos[2] - origin[2];
         *outIdx = 0xFFFF;
-        sampleTerrainSurfaceAtWorldXz(hit.pos[0], hit.pos[2], D_main_bss_80138058, &hit);
+        sampleTerrainSurfaceAtWorldXz(hit.pos[0], hit.pos[2], D_main_bss_80138058, (f32 *)&hit);
         *outNormal = hit.normal;
         *outFlags |= 1;
         if (outDist != NULL) {
@@ -987,7 +987,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
             if (D_mission_overlay_8010B340[i].kind == 0) {
                 for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
                     ctx = getNpcContextByIndex(idx);
-                    if (ctx->unk0C != 0 && findSegmentObjectSphereHit((void *)ctx->unk0C, origin, ray, (struct UnkViewHit *)&hit) && hit.dist < len) {
+                    if (ctx->unk0C != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, (struct Struct3f *)origin, ray, (struct SegmentSphereHit *)&hit) && hit.dist < len) {
                         len = hit.dist;
                         *outIdx = idx;
                         *outFlags |= 2;
@@ -1003,7 +1003,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
                     }
                     ctx = getNpcContextByIndex(idx);
                     if (ctx->unk0C != 0) {
-                        d = projectPointOntoObjectSphereHit((void *)ctx->unk0C, origin, ray);
+                        d = projectPointOntoObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, (struct Struct3f *)origin, ray);
                         if (0.0f < d && d < len) {
                             len = d;
                             *outIdx = idx;
@@ -1106,7 +1106,6 @@ struct UnkNpcHealthStats {
     s32 unk54;
 };
 
-void computeBillboardFacingVector(void *, struct UnkRenderVec3Words *);
 
 void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *arg0, struct UnkRenderDescriptor *arg1) {
     struct UnkRenderVec3Words facing;
@@ -1268,18 +1267,11 @@ f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3
     return temp_fs0;
 }
 
-struct UnkTriggerVolume {
-    u8 active;
-    u8 pad01[7];
-    u8 unk08[0x13C];
-};
-
-extern struct UnkTriggerVolume D_main_bss_80138D18[];
 
 u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     f32 local[2];
     s32 i;
-    struct UnkTriggerVolume *vol;
+    struct SceneViewSlot *vol;
     f32 *out;
 
     i = 0;
@@ -1287,7 +1279,7 @@ u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
     vol = D_main_bss_80138D18;
     for (; i < 1; i++) {
         if (vol->active != 0) {
-            if (transformVec3ToNpcLocalWithScale(vol->unk08, 0, arg0, arg1, out) != 0) {
+            if (transformVec3ToNpcLocalWithScale(&vol->cam, 0, arg0, arg1, out) != 0) {
                 return 1;
             }
         }
@@ -1354,7 +1346,6 @@ void initActorMotionParams(struct UnkActorMotion *arg0, f32 arg1, f32 arg2, f32 
 }
 
 void zmemcpy(u8 *, u8 *, u32);
-void transformMeshPartIntoWorld(void *, u8 *);
 
 void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *arg0, u8 *arg1) {
     struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
@@ -1363,7 +1354,7 @@ void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *arg0, u8 *arg1) {
         return ctx->unk08;
     }
     zmemcpy(arg1, (u8 *)ctx->unk08, 0x30);
-    transformMeshPartIntoWorld(ctx->unk0C, arg1);
+    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)arg1);
     return arg1;
 }
 

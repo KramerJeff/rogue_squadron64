@@ -3,6 +3,7 @@
 #include "common_variables.h"
 
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 #include "main/display_list_builder.h"
 #include "main/math_vec_trig.h"
 #include "main/font_and_player_anim.h"
@@ -12,6 +13,7 @@
 #include "main/bss_80130BD0.h"
 #include "hob.h"
 #include "main/mesh_objects.h"
+#include "main/resource_tracking.h"
 #include "main/snd_file_parsing.h"
 #include "main/dat_file_loading.h"
 #include "main/model_projection_helpers.h"
@@ -23,7 +25,6 @@
 #include "menu_overlay/model_viewer.h"
 #include "menu_overlay/format_text_elements.h"
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
 
 // Interim BSS externs
 extern Mat4x3 D_menu_overlay_800CFFB0;
@@ -134,7 +135,6 @@ struct UnkModelViewerModel {
 extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
 extern u8 D_menu_overlay_800CD4FC[];
 
-void *allocAndSetupModelInstance(void *);
 int sprintf(char *, const char *, ...);
 
 struct UnkMeshListOwner;
@@ -151,8 +151,6 @@ void freeModelViewerMeshChain(struct UnkModelViewer *arg0);
 void releaseModelViewerModelAssets(u8 arg0);
 
 void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
-void setupCameraMatrices(void *);
-void updateAnimatedTextureStreaming(void *, f32 *, f32);
 f32 advanceWrappingPhaseAccumulator(void);
 void allocAnimationPhasePool(s32);
 u16 load_full_header_image(char *);
@@ -243,7 +241,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         updateModelViewerAudioSource(dt, spin, craft);
         VIEW_PUSH(D_menu_overlay_800D00B0[0].unk04->meshdef0);
         setRenderStateFlagByteOne(1);
-        setupCameraMatrices(&D_menu_overlay_800D0370);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
         initRenderStateArrays();
         D_menu_overlay_800D0370.head = NULL;
         D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0364);
@@ -337,12 +335,12 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 addVec3At0x24(mtx, D_menu_overlay_800D0120[i].unk50.x, D_menu_overlay_800D0120[i].unk50.y,
                               D_menu_overlay_800D0120[i].unk50.z);
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, D_menu_overlay_800D0120[i].unk00,
-                                         (f32(*)[3])&D_menu_overlay_800D0120[i].unk50,
+                                         (f32 *)&D_menu_overlay_800D0120[i].unk50,
                                          D_menu_overlay_800D0120[i].unk00->object_entry->afloat_list[2] * 0.0125f);
                 vec[0] = 0.0f;
                 vec[1] = spin;
                 vec[2] = 0.0f;
-                updateAnimatedTextureStreaming(D_menu_overlay_800D0120[i].unk8C, vec, 6.0f);
+                updateAnimatedTextureStreaming((struct AnimTexState *)D_menu_overlay_800D0120[i].unk8C, vec, 6.0f);
             }
             break;
         }
@@ -366,7 +364,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         }
         setViewStateBytesAndFadeScale(0, 0, 0, fogNear, fogScale);
         setRenderStateFlagByteOne(0);
-        setupCameraMatrices(&D_menu_overlay_800D0370);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
         drawFrameProfilerBars();
         submitGfxFrame();
         skip = isUnlockBitSet(craft + 1);
@@ -446,7 +444,6 @@ extern struct UnkGlyphFace *D_menu_overlay_800D0110;
 extern u8 gIntroCrawlTextId[];
 extern u8 introCrawlYellowColor[4];
 
-u32 strlen(const char *);
 void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
 
@@ -809,7 +806,7 @@ void loadModelViewerModels(u8 craft) {
     D_menu_overlay_800D00B0[1].unk00 = "-starwars_logo";
     for (i = 0; i < 2; i++) {
         m = &D_menu_overlay_800D00B0[i];
-        m->unk04 = walkMeshdef0List(extractTextBeforeFmtChar(m->unk00));
+        m->unk04 = walkMeshdef0List((u8 *)extractTextBeforeFmtChar(m->unk00));
         if (i == 1) {
             color[0] = introCrawlYellowColor[0] * 0.00390625f;
             color[1] = introCrawlYellowColor[1] * 0.00390625f;
@@ -839,7 +836,7 @@ void loadModelViewerModels(u8 craft) {
         load_hmt_and_hob(gPostIntroCrawlHobFiles[craft][i], NULL, 1, 0x10000);
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        D_menu_overlay_800D0120[i].unk00 = walkMeshdef0List(gPostIntroCrawlCraftObjectNames[craft][i]);
+        D_menu_overlay_800D0120[i].unk00 = walkMeshdef0List((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
         D_menu_overlay_800D0120[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
         D_menu_overlay_800D0120[i].unk04 = i * -0.05f;
         D_menu_overlay_800D0120[i].unk8C = allocAndSetupModelInstance(D_menu_overlay_800D0120[i].unk00);

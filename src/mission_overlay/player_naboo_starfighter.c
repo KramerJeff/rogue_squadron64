@@ -1,4 +1,9 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
+#include "mission_overlay/mission_flow.h"
 #include "PR/ultratypes.h"
 #include "controller_settings.h"
 #include "player.h"
@@ -22,11 +27,9 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", D_mi
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", D_mission_overlay_800A60D8);
 
-extern s32 D_main_bss_80130B58;
 extern union ControllerSettings D_mission_overlay_8010BE18[4];
 extern f32 D_mission_overlay_8010BEA8[4][0x10];
 s32 countTrailingZeros16(u16);
-void *lookupHmtMaterialByName(void *, char *, void *);
 
 void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     s32 *arg0 = argv;
@@ -81,13 +84,10 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
     ((u8 *)arg0)[4] = 0;
     *(u16 *)((u8 *)arg0 + 6) = 0xFFFF;
-    arg0[7] = (s32)lookupHmtMaterialByName(p->object, "f_trns_l", arg0 + 5);
-    arg0[8] = (s32)lookupHmtMaterialByName(p->object, "f_trns_r", arg0 + 6);
+    arg0[7] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 5);
+    arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 6);
 }
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 extern f32 D_mission_overlay_8010BDD8[4][2];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -174,15 +174,6 @@ void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
 }
 
 typedef struct {
-    u8 pad0[4];
-    struct {
-        u8 pad0[4];
-        u16 unk4;
-    } *unk4;
-    u8 pad8[0x13C];
-} NabooCamSlot;
-
-typedef struct {
     f32 x, y, z;
 } NabooVec;
 
@@ -194,11 +185,9 @@ typedef struct {
     NabooVec lockPos;    /* 0x08 */
 } NabooState;
 
-extern NabooCamSlot D_main_bss_80138D18[];
 extern NabooVec D_mission_overlay_80109AB4[];
 extern f32 D_mission_overlay_80109A60[3];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
@@ -211,7 +200,7 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     f32 ang;
 
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, name, idx, m[0], 0, 0);
-    if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 == 3) {
+    if (D_main_bss_80138D18[arg0->playerIdx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_80109AB4[idx], p);
     }
     if (arg0->lockTarget != 0xFFFF) {
@@ -223,7 +212,7 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch, while the axis address computed before it is reused */
-        if (D_main_bss_80138D18[arg0->playerIdx].unk4->unk4 != 3) {
+        if (D_main_bss_80138D18[arg0->playerIdx].camera->unk04 != 3) {
             quatFromAxisAngleSafe(quat, axis, ang * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, ang * 0.8f);
@@ -253,16 +242,16 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
                 p->unk160[0] = p->unk160[0] + p->unk160[2];
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire, NULL);
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire + 1, NULL);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             } else {
                 p->unk160[0] = p->unk160[0] + p->unk160[1];
                 triggerNabooEngineEffect(arg0, p->blaster_to_fire, (NabooVec *)sp28);
                 p->blaster_to_fire ^= 1;
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
+                play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, arg0->toggle, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[arg0->playerIdx].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->toggle, out[0]);
             arg0->toggle ^= 1;
         }
         if (D_main_bss_80130B88[arg0->playerIdx].button & D_mission_overlay_8010BE18[arg0->playerIdx].asStruct.fire_mode) {
@@ -271,7 +260,7 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
         }
     }
     {
-        u16 t = findLockOnTarget(&p->posX, &arg0->lockPos, arg0->lockTarget, 8.0f, 0.992f, 15.0f);
+        u16 t = findLockOnTarget(&p->frame, &arg0->lockPos, arg0->lockTarget, 8.0f, 0.992f, 15.0f);
         out[0] = t;
         if (t != 0xFFFF) {
             arg0->lockTarget = t;
@@ -283,14 +272,9 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
 }
 
 
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109AAC[];
 
-void *walkMeshdef0List(char *);
 
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;
@@ -308,10 +292,10 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         state = rs_malloc(0x24, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("koelsch");
+        p->object = walkMeshdef0List("koelsch");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -335,7 +319,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerNabooStarfighterInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -363,13 +347,13 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].unk4->unk4 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, (f32 (*)[3])&p->posX, 1.0f);
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->posX, (struct CraftNpcCtx *)p->unk0BC);
+                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

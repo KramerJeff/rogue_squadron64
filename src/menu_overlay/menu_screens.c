@@ -8,6 +8,7 @@
 #include "main/main_heap.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
+#include "compiler/gcc/string.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/text_files.h"
@@ -25,6 +26,7 @@
 #include "main/random_numbers.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
+#include "menu_overlay/menu_voice_lines.h"
 #include "main/display_list_builder.h"
 #include "main/speech_playback.h"
 #include "main/npc_spawn_groups.h"
@@ -38,6 +40,8 @@
 #include "main/video_scheduler.h"
 #include "main/debris_npcs.h"
 #include "save.h"
+#include "main/bss_80136FD0.h"
+#include "main/bss_80130B10.h"
 
 // Interim BSS externs
 extern struct some_ui_list_root *D_menu_overlay_800CF078;
@@ -92,8 +96,6 @@ extern char D_menu_overlay_800A69F4[];
 extern char D_menu_overlay_800A6A0C[];
 extern char D_menu_overlay_800A6A14[];
 extern void *D_menu_overlay_800CF100;
-void *walkMeshdef0List(char *);
-struct UnkHelmetMat *lookupHmtMaterialByName(void *, char *, s32 *);
 
 struct UnkMenuViewPos {
     s16 x;
@@ -145,7 +147,6 @@ f32 sinf(f32);
 f32 cosf(f32);
 
 extern char D_menu_overlay_800A6A1C[];
-extern u32 D_main_bss_8013889C;
 
 void applyTieInterceptorAnimState(struct UnkMenuView *, u16, u8);
 
@@ -577,7 +578,6 @@ extern struct UnkMenuSelectionState D_menu_overlay_800CEF40;
 void updateMenuPerFrame(struct UnkMenuView *, f32, f32, u8, u8);
 u8 handleNabooFlightInput(void **, struct NabooT16Ctx *, u8, f32, f32, u8, u16, u8);
 struct UnkMenuView *setupMenuData(u8, u8, u8);
-void setupCameraMatrices(void *);
 void playMenuElementTransitionAnim(f32, u8, u8, u8, u8);
 void updateUiSpriteScrollAndAlpha(struct some_ui_list_root *, f32, f32, s32);
 void updateTieInterceptorAnimFlag(struct UnkMenuView *, u8);
@@ -607,9 +607,7 @@ void applyTieInterceptorSlotAnim(struct UnkMenuView *);
 void animateVwingThrusterMaterial(void **, f32, f32, f32);
 struct NabooT16Ctx *allocT16EffectContext(void);
 struct UnkCraftPreviewEffect *allocCraftPreviewEffectObject(void);
-void setVoiceLineLoopFlag(void *);
 void applySaveSlotToMissionState(u8);
-void createAccountProfile(u8 *, u8);
 void initIdleDemoTimersAndSave(void);
 struct UnkVoiceLine *mallocVoiceLineStruct(u16 *, f32, u8);
 u8 tickMultiPartVoiceLine(struct UnkVoiceLine *, f32);
@@ -811,7 +809,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
         waitForPrevFrameDone();
         frameStartReset();
         D_menu_overlay_800CF090.unk0C = (s32)getStructField0xC(D_menu_overlay_800CF108);
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         initRenderStateArrays();
         D_menu_overlay_800CF090.unk0C = 0;
         switch (state) {
@@ -981,7 +979,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     case 11:
                         bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
                         loadSlot = 0;
-                        createAccountProfile((u8 *)view->text[0], D_menu_overlay_800CF162);
+                        createAccountProfile((u8 *)view->text[0], (u8)D_menu_overlay_800CF162);
                         goto startGame;
                     case 12:
                         bsearchFactor5TableByU16Key(0x19, 0x64, 0x40);
@@ -1804,19 +1802,19 @@ void menuControllerInput(u8 arg0, u8 flags) {
         }
         D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF07C);
         D_menu_overlay_800CF090.unk0C = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         if (D_menu_overlay_800CF174 != NULL) {
             initRenderStateArrays();
             D_menu_overlay_800CF090.unk08 = 0;
             D_menu_overlay_800CF090.unk0C = 0;
             D_menu_overlay_800CF090.unk00 = (s32)D_menu_overlay_800CF174;
-            setupCameraMatrices(&D_menu_overlay_800CF090);
+            setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         }
         initRenderStateArrays();
         D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF080);
         D_menu_overlay_800CF090.unk0C = 0;
         D_menu_overlay_800CF090.unk00 = 0;
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         drawFrameProfilerBars();
         submitGfxFrame();
     }
@@ -2009,7 +2007,6 @@ extern struct UnkMaterialTextureEffectSlot D_menu_overlay_800CF180[];
 
 
 extern struct some_texture_context *D_menu_overlay_800CF10C;
-s32 strlen(char *);
 extern s8 D_menu_overlay_800CF161;
 extern s8 D_menu_overlay_800CF162;
 
@@ -2082,7 +2079,6 @@ void resetMaterialTextureEffectSlots(void) {
     }
 }
 
-s32 strlen(char *);
 extern char D_menu_overlay_800CF1A1[];
 extern s8 D_menu_overlay_800CF162;
 
@@ -2385,7 +2381,6 @@ struct UnkVwingWndNode {
 };
 
 struct UnkModelChildOwner;
-struct UnkVwingWndNode *findModelChildNodeByName(struct UnkModelChildOwner *, u8 *);
 extern struct UnkVwingWndNode *D_menu_overlay_800CFE10;
 extern u16 D_menu_overlay_800CFA6C;
 
@@ -2395,14 +2390,14 @@ void loadVwingMeshAssets(u8 arg0, u8 arg1) {
 
     load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
     for (i = 0; i < (arg0 ? 3 : 1); i++) {
-        D_menu_overlay_800CF0F0[i] = walkMeshdef0List("r_logo_ref");
+        D_menu_overlay_800CF0F0[i] = (struct UnkVwingTrailObj *)walkMeshdef0List("r_logo_ref");
         applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[i], NULL, 0x460008, 0);
         if (arg0) {
             applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[i], NULL, 0x200000, 0);
         }
     }
     if (arg1) {
-        node = findModelChildNodeByName((void *)D_menu_overlay_800CF0F0[0], "wnd_a");
+        node = (struct UnkVwingWndNode *)findModelChildNodeByName((void *)D_menu_overlay_800CF0F0[0], (u8 *)"wnd_a");
         node->mesh->unk0C &= ~8;
         node->mesh->unk0C |= 0x1000000;
         D_menu_overlay_800CFE10 = node;
@@ -2425,7 +2420,6 @@ struct UnkMenuMat {
 };
 
 extern f32 D_menu_overlay_800CF074;
-void setupCameraMatrices(void *);
 
 void buildVwingRenderMatrices(void **arg0, f32 arg1) {
     char buf[16];
@@ -2435,7 +2429,7 @@ void buildVwingRenderMatrices(void **arg0, f32 arg1) {
     u8 *m;
     u8 *prev;
 
-    setupCameraMatrices(arg0);
+    setupCameraMatrices((struct CameraSetup *)arg0);
     initRenderStateArrays();
     *arg0 = NULL;
     if (arg1 > 0.05f) {
@@ -2461,7 +2455,7 @@ void buildVwingRenderMatrices(void **arg0, f32 arg1) {
             } while (0);
             i += 1;
         } while (i < 2U);
-        setupCameraMatrices(arg0);
+        setupCameraMatrices((struct CameraSetup *)arg0);
         initRenderStateArrays();
         i = 0;
         *arg0 = NULL;
@@ -2672,9 +2666,7 @@ extern u16 languageTextIds[];
 extern u8 gConcertHallDisplayIndex;
 extern u8 D_main_bss_80130B2F;
 extern u8 D_main_bss_80130B46;
-extern s32 D_main_bss_80130B58;
 u8 handleGameSettingsMenu(u8, struct UnkMenuView *, u8, u8, u8);
-s32 strlen(char *);
 
 struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
     u8 n;
@@ -3831,7 +3823,6 @@ extern struct UnkControllerMapEntry D_menu_overlay_800CCA30[];
 extern u16 controllerActionTextIds[];
 extern s16 D_menu_overlay_800CE930[];
 extern s16 D_menu_overlay_800CEB30[];
-s32 strlen(char *);
 
 void controllerSettingsScreen(u8 *arg0, u8 arg1) {
     s32 sp18[14];
@@ -4718,7 +4709,6 @@ extern void *D_menu_overlay_800CF0FC;
 extern s32 D_menu_overlay_800CF070;
 extern struct ui_element *D_menu_overlay_800CFE34;
 u8 tickMultiPartVoiceLine(struct UnkVoiceLine *, f32);
-void setVoiceLineLoopFlag(void *);
 void postLevelSaveInit(u8);
 u8 postLevelStatScreen(struct mission_stats *, u8, u8);
 void loadMenuSceneModelAndMaterials(void **);
@@ -4879,12 +4869,12 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
             D_menu_overlay_800CF090.unk00 = 0;
             D_menu_overlay_800CF090.unk0C = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF07C);
             D_menu_overlay_800CF090.unk08 = 0;
-            setupCameraMatrices(&D_menu_overlay_800CF090);
+            setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
             initRenderStateArrays();
             D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
             D_menu_overlay_800CF090.unk0C = 0;
             D_menu_overlay_800CF090.unk00 = saved;
-            setupCameraMatrices(&D_menu_overlay_800CF090);
+            setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         }
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -4911,7 +4901,7 @@ void loadMenuSceneModelAndMaterials(void **arg0) {
     applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0FC, NULL, 0x01060000, 0);
     for (i = 0; i < 3; i++) {
         sprintf(buf, D_menu_overlay_800A6A1C, i);
-        mat = lookupHmtMaterialByName(D_menu_overlay_800CF0FC, buf, NULL)->unk10->unk8;
+        mat = ((struct UnkHelmetMat *)lookupHmtMaterialByName(D_menu_overlay_800CF0FC, buf, NULL))->unk10->unk8;
         D_menu_overlay_800CFE20[i] = mat;
         mat->unkC &= ~8;
         setMaterialFlagByIdInMeshTree(D_menu_overlay_800CFE20[i], 0xFFFF, D_menu_overlay_800CFA6C);
@@ -5024,14 +5014,16 @@ void setMenuObjectColorPreset(s32 arg0, u8 arg1) {
 }
 
 extern char strMenuMedalSh[];
+
+// The alpha is passed as a signed char: the target loads -1 / -56 (li v0,-1), which a
+// direct u8 store of 0xFF / 0xC8 does not give.
+static inline void setUiElementAlpha(struct ui_element *e, s8 alpha) {
+    e->rgba.a = alpha;
+}
+
 void createMenuTextLabels(u8 arg0) {
     char *var_a0;
-    struct some_texture_context *temp_v0;
-    struct ui_element *temp_v0_2;
-    struct ui_element *temp_v0_3;
-    struct ui_element *why;
-    u8 why2_son_of_why;
-    s8 var_v0;
+    struct ui_element *label;
 
     if (arg0) {
         var_a0 = "rebel_sh";
@@ -5044,17 +5036,16 @@ void createMenuTextLabels(u8 arg0) {
     D_menu_overlay_800CFE2C->rgba.r = 0xA;
     D_menu_overlay_800CFE2C->rgba.g = 0;
     D_menu_overlay_800CFE2C->rgba.b = 0;
-    why = D_menu_overlay_800CFE2C;
+    // A store in each arm (through the local pointer) keeps cse's skip-blocks from carrying the
+    // %hi of D_menu_overlay_800CFE2C across this branch; cross-jumping merges the two stores later.
+    label = D_menu_overlay_800CFE2C;
     if (!arg0) {
-        var_v0 = -0x38U;
+        setUiElementAlpha(label, -0x38);
     } else {
-        // I don't get how this matches and I hate it
-        why2_son_of_why = 0x40;
-        var_v0 = -1U;
+        setUiElementAlpha(label, -1);
     }
-    why->rgba.a = var_v0;
     insertLookupEntry(D_menu_overlay_800CF07C, D_menu_overlay_800CFE2C, 0xFU);
-    D_menu_overlay_800CFE30 = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, why2_son_of_why, why2_son_of_why, 1U));
+    D_menu_overlay_800CFE30 = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, 0x40U, 0x40U, 1U));
     D_menu_overlay_800CFE30->flags |= 0x02400003;
     D_menu_overlay_800CFE30->rgba.r = 0;
     D_menu_overlay_800CFE30->rgba.g = 0;
@@ -5295,7 +5286,7 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
 void cueMenuScreenAudioC(void);
 void initMenuScreenRenderContext(void);
 
-void runMenuShipSelectScreen(void) {
+void runMenuShipSelectScreen(s32 unused) {
     struct UnkMenuContent *text;
     f32 dt;
     f32 elapsed;
@@ -5381,10 +5372,10 @@ void runMenuShipSelectScreen(void) {
         waitForPrevFrameDone();
         frameStartReset();
         D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         initRenderStateArrays();
         D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF07C);
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         drawFrameProfilerBars();
         submitGfxFrame();
     }
@@ -5875,7 +5866,7 @@ void transformSceneMeshVertices(struct EnvMapMesh *arg0, Mat4x3 mtx, Vec3f eye, 
 void initMenuScreenCameraViewport(void);
 void updateMenuItemAnimationState(void);
 
-void runMenuModelViewerScreen(void) {
+void runMenuModelViewerScreen(s32 unused) {
     struct UnkVwingTrailObj *obj;
     struct UnkVwingTrailNode *node;
     struct UnkVwingTrailNode *head;
@@ -5895,7 +5886,7 @@ void runMenuModelViewerScreen(void) {
     updateMenuItemAnimationState();
     initNpcBookkeepingTables();
     load_hmt_and_hob("frontend/mempak/mempak", NULL, 0, 0);
-    obj = walkMeshdef0List("mempak");
+    obj = (struct UnkVwingTrailObj *)walkMeshdef0List("mempak");
     applyFlagsToMeshTreeOrList((void *)obj, NULL, 0x30800000, 0);
     requestViFeatureChange(0x11);
     fade = 0.0f;
@@ -5991,7 +5982,7 @@ void runMenuModelViewerScreen(void) {
         frameStartReset();
         D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
         D_menu_overlay_800CF090.unk0C = 0;
-        setupCameraMatrices(&D_menu_overlay_800CF090);
+        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         drawFrameProfilerBars();
         submitGfxFrame();
     }
@@ -6431,12 +6422,12 @@ void menuSubtype02Handler(u8 port) {
             D_menu_overlay_800CF090.unk00 = 0;
             D_menu_overlay_800CF090.unk0C = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF07C);
             D_menu_overlay_800CF090.unk08 = 0;
-            setupCameraMatrices(&D_menu_overlay_800CF090);
+            setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
             initRenderStateArrays();
             D_menu_overlay_800CF090.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800CF078);
             D_menu_overlay_800CF090.unk0C = 0;
             D_menu_overlay_800CF090.unk00 = saved;
-            setupCameraMatrices(&D_menu_overlay_800CF090);
+            setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800CF090);
         }
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -6530,8 +6521,6 @@ extern s32 D_menu_overlay_800CFF40[4];
 extern struct MenuDispatchCtx D_menu_overlay_800CFE40;
 extern struct meshdef1 D_menu_overlay_800CFE90;
 extern char strMenuImpShuttle[];
-void *allocAndSetupModelInstance(s32);
-void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
 void composeInterpolatedNodeMatrices(u8 *, u8 *, s32, s32, f32);
 
 void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackdropState *arg1, f32 arg2, f32 arg3) {
@@ -6607,16 +6596,16 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             }
             arg1->unk1 += (u8)((rand() & 1) + 1); // the u8 cast keeps the rand term computed before the unk1 load
             arg1->unk1 %= 18;
-            arg1->unk10 = walkMeshdef0List(D_menu_overlay_800CD184[arg1->unk1].name);
-            arg1->unk14 = allocAndSetupModelInstance((s32)arg1->unk10);
+            arg1->unk10 = (struct UnkVwingTrailObj *)walkMeshdef0List((u8 *)D_menu_overlay_800CD184[arg1->unk1].name);
+            arg1->unk14 = allocAndSetupModelInstance(arg1->unk10);
             if (arg1->unk14->unk02 < 0) {
                 rs_free(arg1->unk14);
                 arg1->unk14 = NULL;
             }
             dispatchDatSubtypeByRandomIndex((struct DatNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
             if (rs_strcmp((u8 *)strMenuImpShuttle, (u8 *)D_menu_overlay_800CD184[arg1->unk1].name) == 0) {
-                matA = (u8 *)lookupHmtMaterialByName(arg1->unk10, "wngrot_a", &keyA);
-                composeInterpolatedNodeMatrices(matA, (u8 *)lookupHmtMaterialByName(arg1->unk10, "wngrot_b", &keyB),
+                matA = (u8 *)lookupHmtMaterialByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_a", &keyA);
+                composeInterpolatedNodeMatrices(matA, (u8 *)lookupHmtMaterialByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_b", &keyB),
                                                 keyA, keyB, 115.0f);
             }
             arg1->unk8 = 0.0f;
@@ -6756,7 +6745,8 @@ next:
 
 void loadControllerModel(struct UnkMenuRenderCtx *arg0) {
     load_hmt_and_hob(D_menu_overlay_800A699C, NULL, 0, 0);
-    D_menu_overlay_800CF0EC = walkMeshdef0List(D_menu_overlay_800A69BC);
+    // the call goes through a void * return type: a struct pointer return reschedules this function (DIFF 9)
+    D_menu_overlay_800CF0EC = ((void *(*)(u8 *))walkMeshdef0List)((u8 *)D_menu_overlay_800A69BC);
     applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0EC, NULL, 0x01060000, 0);
     loadHelmetModel();
     loadVwingMeshAssets(1, 0);
@@ -6766,7 +6756,7 @@ void loadHelmetModel(void) {
     load_hmt_and_hob(D_menu_overlay_800A69F4, NULL, 0, 0);
     D_menu_overlay_800CF100 = walkMeshdef0List(D_menu_overlay_800A6A0C);
     applyFlagsToMeshTreeOrList(D_menu_overlay_800CF100, NULL, 0x60000, 0);
-    lookupHmtMaterialByName(D_menu_overlay_800CF100, D_menu_overlay_800A6A14, NULL)->unk10->unk8->unkC |= 0x800000;
+    ((struct UnkHelmetMat *)lookupHmtMaterialByName(D_menu_overlay_800CF100, D_menu_overlay_800A6A14, NULL))->unk10->unk8->unkC |= 0x800000;
 }
 
 struct UnkMenuElementInput {

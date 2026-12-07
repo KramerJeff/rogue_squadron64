@@ -1,4 +1,7 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -15,6 +18,7 @@
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
 #include "main/dat_npc_setup.h"
+#include "mission_overlay/npc_phased_destruction.h"
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -49,7 +53,6 @@ struct PhasedCraft {
     s16 outOfRangeTicks;       /* 0xA6 */
 };
 
-extern void spawnByteAnimDebrisDefault(void *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -190,7 +193,7 @@ struct PhasedCurveCtx {
     f32 f14;
     f32 f18;
 };
-typedef struct {
+typedef struct PhasedNpc {
     u8 pad0[4];
     struct PhasedCraft *obj;
     struct PhasedCraft *f8;
@@ -222,14 +225,11 @@ typedef struct {
     u8 pad11[7];
     u8 b18;
 } PhasedScriptMessage;
-void *walkMeshdef0List(s32);
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
 void rs_free(void *);
-void mat34CrossRowsAndCopyPos(void *, void *, f32);
 f32 sinf(f32);
-void transformVec3ByMat34(f32 *, f32 *, f32 *);
 extern PhasedCurveParams D_mission_overlay_8010B0D0[];
 
 s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
@@ -249,7 +249,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
     case 1:
         o->item = arg;
         it = arg;
-        o->mesh = walkMeshdef0List(it->meshName);
+        o->mesh = walkMeshdef0List((u8 *)it->meshName);
         o->phase = it->phase;
         o->pos.x = it->pos[0];
         o->pos.y = it->pos[1];

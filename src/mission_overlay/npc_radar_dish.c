@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/math_vec_trig.h"
@@ -21,6 +22,7 @@
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/slot_action_dispatch.h"
+#include "main/random_numbers.h"
 
 typedef struct {
     f32 v[3];
@@ -160,10 +162,6 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern u8 D_main_bss_801399FB;
-struct D_main_bss_801394E8_type *walkMeshdef0List(char *);
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
-void spawnByteAnimDebrisDefault(void *);
-s32 rand(void);
 struct UnkMinimalNpcOwner;
 void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *);
 
@@ -257,8 +255,8 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             npc->slots[1] = popNpcSlotFromTail(
                 D_main_bss_80139560[tmpl->unk8C == 1 ? 0x13 : tmpl->unk8C == 0 ? 0x14 : 0x15], self);
             npc->eyeHeight = (npc->scale / 0.05f) * -4.0f;
-            npc->topMat = lookupHmtMaterialByName(npc->mesh, "top_tran", (s32 *)&npc->topNode);
-            npc->dishMat = lookupHmtMaterialByName(npc->mesh, "dish", (s32 *)&npc->dishNode);
+            npc->topMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
+            npc->dishMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
             npc->slots[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unk8C == 1 ? 7 : 9], self);
             if (tmpl->unk90 != 0) {
                 npc->slots[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unk8C == 1 ? 0xD : 0xC], self);
@@ -295,7 +293,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 if (npc->tmpl->unk98 != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {
-                    func_mission_overlay_800EFDE0((s32)npc->obj, npc->tmpl->unk9C, 6, dt);
+                    func_mission_overlay_800EFDE0((struct UnkLosActor *)npc->obj, npc->tmpl->unk9C, 6, dt);
                     npcRadarDishComputeAimMotion(npc, dt);
                 }
             }
@@ -352,7 +350,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         radarDishPoseTop(npc, npc->topMat, npc->topNode);
         radarDishPoseDish(npc, npc->dishMat, npc->dishNode);
         mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-        if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame, npc->radius) != 0 &&
+        if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius) != 0 &&
             npc->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&npc->dat, (void *)npc->mesh, arg2);
         }

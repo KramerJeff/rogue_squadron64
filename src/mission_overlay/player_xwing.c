@@ -1,4 +1,9 @@
 #include "common.h"
+#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
+#include "mission_overlay/mission_flow.h"
 
 #include "PR/ultratypes.h"
 #include "PR/os.h"
@@ -25,8 +30,6 @@
 #include "mission_overlay/player_hud_tracking.h"
 #include "main/craft_npc_spawning.h"
 
-extern s32 D_main_bss_80130B58;
-u8 *lookupHmtMaterialByName(void *, u8 *, s32 *);
 u32 D_mission_overlay_8010BC80[4];
 f32 D_mission_overlay_8010BC90[4];
 
@@ -112,8 +115,8 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
     D_mission_overlay_8010BC80[e->idx] = 0;
     D_mission_overlay_8010BC90[e->idx] = e->f4;
     e->f14 = 1.0f;
-    e->wingA = lookupHmtMaterialByName((void *)p->object, (u8 *)"wngrot_a", 0);
-    e->wingB = lookupHmtMaterialByName((void *)p->object, (u8 *)"wngrot_b", 0);
+    e->wingA = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_a", 0);
+    e->wingB = lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_b", 0);
     buildRotationMatrixFromEulerAngles((void *)(e->wingA + 0x1C), 0.0f, 0.0f, -10.0f);
     buildRotationMatrixFromEulerAngles((void *)(e->wingB + 0x1C), 0.0f, 0.0f, 10.0f);
     e->b19 = 0;
@@ -121,17 +124,7 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
     e->b18 = 0;
 }
 
-typedef struct {
-    u8 pad0[4];
-    u8 *u4;
-    u8 pad8[0x144 - 8];
-} XwCell;
 
-extern XwCell D_main_bss_80138D18[];
-
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -217,13 +210,13 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         if (e->w8 == 0) {
             if (e->f4 == 0.0f) {
                 if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) {
-                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x4D, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
+                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
                     }
                     e->f4 = e->f4 + dt;
-                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
+                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.4f, 0, 0x25, 0x7A, 0);
                     scheduleSceneFormatMessageTimed(p, 8);
                     setCraftAnimationSlotParams(0, 2, 1.5f);
                 }
@@ -238,10 +231,10 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         } else {
             if (e->f4 == 1.0f) {
                 if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) || (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1)) {
-                    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
                     } else {
-                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
+                        play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
                     }
                     e->f4 = e->f4 - dt;
                 }
@@ -276,7 +269,6 @@ void playWeaponFireSound(XwState *e, f32 dt) {
 extern f32 D_mission_overlay_801097C4[];
 extern f32 D_mission_overlay_80109730[];
 
-void accumulateVectorInObjectFrame(void *, void *, void *);
 
 typedef struct {
     f32 x, y, z;
@@ -293,7 +285,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
 
     p = &gPlayers[e->idx].inner;
     lookupHmtTextureByName((void *)p->object, (side & 2) ? (u8 *)"b" : (u8 *)"a", side & 1, m[0], NULL, 0);
-    if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801097C4[side * 3], p);
     }
     if (e->h1A != 0xFFFF) {
@@ -305,7 +297,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch; the != 3 arm first gives the rodata order 0.8, 0.4 */
-        if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) != 3) {
+        if (D_main_bss_80138D18[e->idx].camera->unk04 != 3) {
             quatFromAxisAngleSafe(quat, axis, angle * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, angle * 0.8f);
@@ -354,19 +346,19 @@ void playXwingEngineSound(XwState *e, f32 dt) {
                     playerXwingFireBlaster(e, p->blaster_to_fire, 0);
                     playerXwingFireBlaster(e, p->blaster_to_fire + 1, 0);
                     p->blaster_to_fire ^= 2;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 3, 0x5A, 0x28);
                 } else if (mode == 2) {
                     p->unk160[0] = (f32)((f64)f + (f64)p->unk160[2] * 1.5);
                     playerXwingFireBlaster(e, 0, 0);
                     playerXwingFireBlaster(e, 1, 0);
                     playerXwingFireBlaster(e, 2, 0);
                     playerXwingFireBlaster(e, 3, 0);
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)&p->posX, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 4, 0x5A, 0x28);
                 } else {
                     p->unk160[0] = f + p->unk160[1];
                     playerXwingFireBlaster(e, p->blaster_to_fire, sp28);
                     p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
+                    play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
                 }
             } else if (e->b18 == 0) {
                 e->b18 = w;
@@ -377,8 +369,8 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         } else {
             e->b18 = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, p->object, p->unk178, e->b19, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, e->b19, out[0]);
             e->b19 ^= 1;
         }
         if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
@@ -390,13 +382,13 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         }
     }
     {
-        void *m = &p->posX;
+        void *m = &p->frame;
         f32 range = 9.0f;
         f32 *lockState = e->target;
         s32 prevTarget = e->h1A;
         u16 found;
         s32 target;
-        if (*(u16 *)(D_main_bss_80138D18[e->idx].u4 + 4) == 3) {
+        if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
             range = 16.0f;
         }
         found = findLockOnTarget(m, lockState, prevTarget, range, 0.992f, 12.5f);
@@ -413,13 +405,8 @@ void playXwingEngineSound(XwState *e, f32 dt) {
 }
 
 extern u8 D_mission_overlay_801097BC[];
-extern u32 D_mission_overlay_8010CA1C;
 
-void *walkMeshdef0List(char *);
 void playWeaponFireSound(XwState *, f32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     XwState *state = (XwState *)self->unk04;
@@ -437,10 +424,10 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         state = rs_malloc(0x28, 0);
         self->unk04 = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("xwing");
+        p->object = walkMeshdef0List("xwing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = (void *)(&p->posX);
+        self->unk08 = p->frame.f;
         if (arg2[0] >= 0.0f) {
             gPlayers[(s32)arg2[0]].unk002 = self->unk16;
             p->unk0B8 = (s32)arg2[0];
@@ -464,7 +451,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->idx].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerXwingInit(state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -492,13 +479,13 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->idx].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].u4 + 4) != 3) {
-                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, &p->posX, 1.0f);
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+                addNpcToVisibilityBucket(*(s32 *)arg2, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(((s32 *)arg2)[2], *(s32 *)arg2, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

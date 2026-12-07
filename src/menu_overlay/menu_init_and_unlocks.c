@@ -29,6 +29,8 @@
 #include "main/controller_input.h"
 #include "main/musyx_synth.h"
 #include "menu_overlay/format_text_elements.h"
+#include "main/boot_threads.h"
+#include "menu_overlay/menu_screens.h"
 
 // Interim externs (symbols without a declaring header)
 extern Mat4x3 D_menu_overlay_800CD438;
@@ -39,15 +41,8 @@ extern u8 D_menu_overlay_800CFF60[];
 extern u8 D_main_bss_80130B3A;
 extern s32 D_main_bss_80137CFC;
 int sprintf(char *, const char *, ...);
-void setupCameraMatrices(void *);
-void runVideoFrameTick(struct game_config_0x10 *, struct game_config_0x2C *, struct game_config_0x1C *);
 void registerSaveService(u8);
 void stopSaveServiceWorker(void);
-void menuControllerInput(s32, u8);
-void runMenuRandomBackdropScreen(s32, void *, u8, u8);
-void runMenuShipSelectScreen(s32);
-void runMenuModelViewerScreen(s32);
-void menuSubtype02Handler(s32);
 
 struct BootConfigView {
     u8  pad00[0x18];
@@ -355,7 +350,7 @@ s32 runResultsTextScreenLoop(u8 mode, char *title) {
         if (getControllerNewButtonsPressed(0) & 0x5000) {
             break;
         }
-        setupCameraMatrices(D_menu_overlay_800CD40C);
+        setupCameraMatrices((struct CameraSetup *)D_menu_overlay_800CD40C);
         drawFrameProfilerBars();
         submitGfxFrame();
     }

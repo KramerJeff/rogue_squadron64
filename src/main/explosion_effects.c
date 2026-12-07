@@ -6,12 +6,15 @@
 #include "main/npc_slots.h"
 #include "textures.h"
 #include "main/random_effect_npcs.h"
+#include "main/bss_80130B10.h"
+#include "main/bss_80136FD0.h"
 #include "main/bss_80139020.h"
 #include "main/random_numbers.h"
 #include "main/explosion_effects.h"
 #include "main/craft_npc_spawning.h"
 #include "main/npc_spawn_groups.h"
 #include "main/mesh_objects.h"
+#include "main/heavy_mech_effects.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/debris_npcs.h"
 #include "main/texture_loader.h"
@@ -23,6 +26,9 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "dat.h"
 #include "main/matrix_frame_math.h"
+#include "main/scene_slots.h"
+#include "levels.h"
+#include "main/192E0.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
@@ -63,10 +69,9 @@ struct UnkCameraObject {
     struct UnkCameraView view;
 };
 
-extern struct UnkCameraObject *D_main_bss_80138D1C;
+#define CAM_OBJ ((struct UnkCameraObject *)D_main_bss_80138D1C)
 extern u8 D_main_bss_80138058[];
 
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 struct UnkSprayParticleSlot {
     u8 pad00[0xC];
@@ -97,7 +102,6 @@ extern struct UnkSprayParticleSlot D_main_bss_8013A920;
 extern u8 D_main_bss_8013A944;
 
 char *strcpy(char *, const char *);
-struct UnkMeshRoot *walkMeshdef0List(char *);
 void *load_asset(char *);
 void full_header_image_offset_convert(struct texture_entry *, u32);
 void rs_free(void *);
@@ -136,7 +140,7 @@ void initWaterSprayParticles(void) {
     D_main_bss_8013A8F0.unk10 = 1.5f;
     D_main_bss_8013A920.unk10 = 0.5f;
     load_hmt_and_hob((char *)D_main_8003CEF0, 0, 0, 0);
-    mesh = walkMeshdef0List((char *)D_main_8003CF04);
+    mesh = (struct UnkMeshRoot *)walkMeshdef0List((char *)D_main_8003CF04);
     texId = findTextureByName((char *)D_main_8003CF10);
     releaseTextureLutEntry(texId);
     img = load_asset((char *)D_main_8003CF20);
@@ -392,14 +396,14 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     v[2] = s->unk34[2];
                     if (s->unk58 > 0.0f) {
                         mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->m, v);
-                        addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m, s->unk44);
+                        addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
                     }
                     break;
                 case 1:
                 case 2:
                 case 3:
                     mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->m, s->unk34);
-                    addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m, s->unk44);
+                    addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
                     break;
             }
             break;
@@ -448,9 +452,6 @@ struct UnkBurstVariantTemplate {
     s16 unk7C;
 };
 
-extern s32 gCurrentLevel;
-extern s32 D_main_bss_80130C04;
-extern s32 D_main_bss_80130C08;
 
 
 u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
@@ -552,7 +553,6 @@ u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
     return idx;
 }
 
-extern u8 D_main_bss_80139870[];
 
 u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkBurstVariantTemplate tmpl;
@@ -612,7 +612,7 @@ u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg
 static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     Vec3f delta;
     Vec3f fwd;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = pos[0] - view->unk24;
     delta[1] = pos[1] - view->unk28;
@@ -746,8 +746,6 @@ struct UnkWaterSprayTemplate3 {
 
 extern u8 D_main_bss_8013A944;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
-void orthonormalizeFrame(Mat4x3);
-void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
                                                 void *color) {
@@ -813,7 +811,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             s->m[3][1] += dt * 5.0f;
             vec3NormalizeInto(s->m[1], s->m[3]);
             angle = constMinusSinfApprox(vec3Dot(v, s->m[1])) * 57.29578f;
-            view = &D_main_bss_80138D1C->view;
+            view = &CAM_OBJ->view;
             v[0] = s->m[0][0] - view->unk24;
             v[1] = s->m[0][1] - view->unk28;
             v[2] = s->m[0][2] - view->unk2C;
@@ -873,7 +871,7 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
     Vec3f pos;
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
     f32 dist;
     s32 count;
     s32 i;
@@ -911,8 +909,6 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
 
 extern f32 D_main_bss_80130BA4;
 extern f32 D_main_bss_80136FA8;
-extern u8 D_main_bss_801398C0[];
-extern u8 D_main_bss_80139920[];
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
 static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate) {
@@ -938,7 +934,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
     s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
 
     if (v == 0) {
-        spawnMinimalRandomNpc(arg0, 0.5f, D_main_bss_80139920);
+        spawnMinimalRandomNpc(arg0, 0.5f, (u8 *)D_main_bss_80139920);
         if (arg2 == getPlayerField2(0)) {
             if (D_main_bss_8013A8B0 + 0.1f < D_main_bss_80130BA4) {
                 D_main_bss_8013A8B0 = D_main_bss_80130BA4;
@@ -966,7 +962,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
         pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
         if (gCurrentLevel != 13) {
             spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
-            spawnMinimalRandomNpc(pos, 0.5f, D_main_bss_801398C0);
+            spawnMinimalRandomNpc(pos, 0.5f, (u8 *)D_main_bss_801398C0);
             spawnWaterSprayInline(pos, 1, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
         } else if (arg2 == getPlayerField2(0)) {
             triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
@@ -988,8 +984,6 @@ struct UnkLimbObject {
     Mat4x3 unk28;
 };
 
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -1191,8 +1185,6 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
     return 1;
 }
 
-void extractOrthonormalFrameFromStruct(Mat4x3, Mat4x3);
-void vec3Cross(Vec3f, Vec3f, Vec3f);
 
 void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3, s32 arg4, u8 arg5) {
     Mat4x3 frame;
@@ -1202,7 +1194,7 @@ void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3
     Vec3f side;
     f32 len;
 
-    extractOrthonormalFrameFromStruct(frame, (f32 (*)[3])&D_main_bss_80138D1C->view);
+    extractOrthonormalFrameFromStruct(frame, (f32 (*)[3])&CAM_OBJ->view);
     if (arg5 == 0) {
         if (arg3 == 0) {
             quatFromAxisAngle(q0, frame[2], arg4);
@@ -1404,7 +1396,7 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
                     s->color.a = (1.0f - s->unk60) * (1.0f / s->unk64) * 255.0f;
                 }
                 if (s->unk50 > 0.0f) {
-                    view = &D_main_bss_80138D1C->view;
+                    view = &CAM_OBJ->view;
                     d[0] = view->unk24 - s->pos[0];
                     d[1] = view->unk28 - s->pos[1];
                     d[2] = view->unk2C - s->pos[2];
@@ -1508,8 +1500,6 @@ void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 a
     transformVec3ByMat34(mtx, c, arg1);
 }
 
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
 
 void computeWalkerLimbStrideTargets(u16 arg0, Vec3f arg1, Vec3f arg2, Vec3f arg3, f32 arg4) {
     Vec3f stride;
@@ -1597,17 +1587,12 @@ struct UnkGeneratorDatEntry {
     Vec3f pos; /* 0x10 */
 };
 
-struct UnkLevelDatView {
-    struct dat_file_header *dat;
-};
-
-extern struct UnkLevelDatView D_main_bss_801375D8;
 extern struct UnkColor4 D_main_8003D220;
 extern struct UnkColor4 D_main_8003D224;
 
 static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = arg0[0] - view->unk24;
     delta[1] = arg0[1] - view->unk28;
@@ -1639,7 +1624,7 @@ void npcPowerGeneratorHandleDestruction(void) {
     u8 more;
 
     if (gCurrentLevel == 13 && D_main_bss_80130BA4 > D_main_bss_8013A8B4) {
-        view = &D_main_bss_80138D1C->view;
+        view = &CAM_OBJ->view;
         cam[0] = view->unk24;
         cam[1] = view->unk28;
         cam[2] = view->unk2C;
@@ -1650,10 +1635,10 @@ void npcPowerGeneratorHandleDestruction(void) {
         found = 0;
         more = 1;
         while (more) {
-            if ((u32)i >= D_main_bss_801375D8.dat->type2_count) {
+            if ((u32)i >= D_main_bss_801375D8.unk00->type2_count) {
                 break;
             }
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.dat->type2_ptrs[i];
+            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[i];
             d[0] = obj->pos[0] - cam[0];
             d[1] = obj->pos[1] - cam[1];
             d[2] = obj->pos[2] - cam[2];
@@ -1670,7 +1655,7 @@ void npcPowerGeneratorHandleDestruction(void) {
         if (found != 0) {
             color0 = D_main_8003D220;
             color1 = D_main_8003D224;
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.dat->type2_ptrs[idx[(s16)rand() % found]];
+            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[idx[(s16)rand() % found]];
             scale = 0.2f;
             len = distanceFromCameraToPointInline(obj->pos);
             if (len > 4.0f) {
@@ -1710,7 +1695,7 @@ void npcPowerGeneratorHandleDestruction(void) {
             spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, (s32)&color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
             distanceAndDopplerNpcHelper(ep, 0.2f, 0.4f);
-            spawnMinimalRandomNpc(ep, 2.5f, D_main_bss_801398C0);
+            spawnMinimalRandomNpc(ep, 2.5f, (u8 *)D_main_bss_801398C0);
             if (rand() & 3) {
                 composeRandomRotationMatrix(fwd, dir, 0.6f, 40, 0, 0);
                 ep[0] += fwd[0];
@@ -1823,9 +1808,7 @@ struct UnkWakeState {
     Vec3f unk6C;
     struct D_main_bss_801394E8_type *mesh0;
     struct D_main_bss_801394E8_type *mesh1;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
+    Vec3f unk80;
     f32 unk8C;
     f32 unk90;
     f32 unk94;
@@ -1894,9 +1877,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             applyRgbaTintToMeshVertices(s->mesh0, &s->color);
             applyRgbaTintToMeshVertices(s->mesh1, &s->color);
             s->unk9C = s->mesh0->object_entry->afloat_list[2];
-            s->unk80 = 0.2f;
-            s->unk84 = 0.2f;
-            s->unk88 = args->unk14 * 0.2f;
+            s->unk80[0] = 0.2f;
+            s->unk80[1] = 0.2f;
+            s->unk80[2] = args->unk14 * 0.2f;
             s->unk8C = 0.2f;
             s->unk90 = 0.2f;
             s->unk94 = args->unk14 * 0.4f;
@@ -1915,9 +1898,9 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->color.a = 255.0f - s->unkA4 * 255.0f;
                 applyRgbaTintToMeshVertices(s->mesh0, &s->color);
                 applyRgbaTintToMeshVertices(s->mesh1, &s->color);
-                s->unk80 += s->unk8C * dt * s->unkA0;
-                s->unk84 += s->unk90 * dt * s->unkA0;
-                s->unk88 += s->unk94 * dt * s->unkA0;
+                s->unk80[0] += s->unk8C * dt * s->unkA0;
+                s->unk80[1] += s->unk90 * dt * s->unkA0;
+                s->unk80[2] += s->unk94 * dt * s->unkA0;
                 s->m0[0][1] += dt * 0.2f;
                 s->m1[0][1] += dt * 0.2f;
             } else {
@@ -1926,10 +1909,10 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             break;
         case 4:
-            mat34CrossRowsAndCopyPosPtr(s->mesh0->meshdef0[0].mtx, s->m0, &s->unk80);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0, s->unk9C);
-            mat34CrossRowsAndCopyPosPtr(s->mesh1->meshdef0[0].mtx, s->m1, &s->unk80);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1, s->unk9C);
+            mat34CrossRowsAndCopyPosPtr(s->mesh0->meshdef0[0].mtx, s->m0, s->unk80);
+            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0[0], s->unk9C);
+            mat34CrossRowsAndCopyPosPtr(s->mesh1->meshdef0[0].mtx, s->m1, s->unk80);
+            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1[0], s->unk9C);
             break;
     }
     return 1;
@@ -1942,7 +1925,7 @@ s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
 extern struct UnkColor4 D_main_8003D224;
 extern struct UnkColor4 D_main_8003D2D4;
 
-void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                   f32 arg6, s32 arg7, f32 arg8) {
     struct UnkTrailTemplate tmpl;
     struct UnkExplosionTemplate etmpl;
@@ -1960,7 +1943,7 @@ void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg
         D_main_bss_8013A8B8 = D_main_bss_80130BA4 + 0.13333334f;
         if (arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
             if (isTerrainCellBlockedAtWorldXz(((f32 *)arg1)[0], ((f32 *)arg1)[2], D_main_bss_80138058) == 0) {
-                tmpl.unk08 = tmpl.unk0C = D_main_bss_80139920;
+                tmpl.unk08 = tmpl.unk0C = (u8 *)D_main_bss_80139920;
             } else {
                 tmpl.unk08 = D_main_800A0D70;
                 tmpl.unk0C = NULL;
@@ -1979,7 +1962,7 @@ void spawnGatedDistanceEffectPair(s16 arg0, struct UnkTrailSource *arg1, f32 arg
         }
         if (gCurrentLevel == 13) {
             color0 = D_main_8003D2D4;
-            view = &D_main_bss_80138D1C->view;
+            view = &CAM_OBJ->view;
             color1 = D_main_8003D224;
             delta[0] = ((f32 *)arg1)[0] - view->unk24;
             delta[1] = ((f32 *)arg1)[1] - view->unk28;
@@ -2038,7 +2021,7 @@ void spawnRandomParticleWithParent(s32 arg0, u16 arg1, f32 arg2, u8 arg3) {
 
 f32 distanceFromCameraToPoint(Vec3f arg0) {
     Vec3f delta;
-    struct UnkCameraView *view = &D_main_bss_80138D1C->view;
+    struct UnkCameraView *view = &CAM_OBJ->view;
 
     delta[0] = arg0[0] - view->unk24;
     delta[1] = arg0[1] - view->unk28;
@@ -2084,7 +2067,7 @@ u16 spawnEffectNpcWithRampedScale(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 ar
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
 }
 
-u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
+u16 spawnEffectNpcWithRampedScaleExt(s32 arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
                                      f32 arg7, f32 arg8, f32 arg9) {
     return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
 }
@@ -2152,7 +2135,7 @@ void spawnWaterSprayDebrisAndBurst(f32 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 
 }
 
 
-void spawnSpeedGatedTrailEffect(s16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
+void spawnSpeedGatedTrailEffect(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
                                 f32 arg6, s32 arg7, f32 arg8) {
     if (D_main_bss_8013A944 != 0 && arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
         struct UnkTrailTemplate tmpl;
@@ -2286,9 +2269,7 @@ struct PgDebrisMsg {
     struct PgVec3 pos;
 };
 
-u8 *lookupHmtMaterialByName(void *, char *, void *);
 void spawnNpcWithRandomRotation(f32 *);
-u16 spawnHeavyMechSubEffect(struct PgHeavyTmpl *, struct D_80130BB8_type *, char *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
 extern u8 D_main_bss_80130BA0;
@@ -2363,13 +2344,13 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame[0][0], ctx->frame[0][1], ctx->frame[0][2]);
             self->unk08 = (void *)ctx;
             self->unk0C = (u32)ctx->mesh;
-            ctx->node[0] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "base", &ctx->joint[0]);
-            ctx->node[1] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "maintrns", &ctx->joint[1]);
-            ctx->node[2] = (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, "top_top", &ctx->joint[2]);
+            ctx->node[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "base", (s32 *)&ctx->joint[0]);
+            ctx->node[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "maintrns", (s32 *)&ctx->joint[1]);
+            ctx->node[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "top_top", (s32 *)&ctx->joint[2]);
             strcpy(name, "cb_trns1");
             for (i = 0; i < 8; i++) {
                 ctx->coilNode[i] =
-                    (struct meshdef0_inner *)lookupHmtMaterialByName(ctx->mesh, name, &ctx->coilJoint[i]);
+                    (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, name, (s32 *)&ctx->coilJoint[i]);
                 name[7]++;
             }
             strcpy(name, "cb1");
@@ -2425,7 +2406,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         spawnNpcWithRandomRotation((f32 *)&ht);
                         ht.unk18 = 0.0f;
                         sprintf(text, "cb_trns%d", i + 1);
-                        spawnHeavyMechSubEffect(&ht, self, text);
+                        spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, text);
                         destroyNpcSlotByIndex(ctx->coilSlot[i]);
                         ctx->coilSlot[i] = 0xFFFF;
                     }
@@ -2535,7 +2516,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
             }
             mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame, ctx->scale);
-            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame, ctx->radius) != 0 &&
+            if (addNpcToVisibilityBucket(draw->renderCtx, ctx->mesh, ctx->frame[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
@@ -2548,7 +2529,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             scale[2] = ctx->beamScale[2] * (1.0f - ctx->ease);
             if (scale[1] > 0.0f) {
                 mat34CrossRowsAndCopyPosPtr(ctx->beam->meshdef0[0].mtx, ctx->beamMtx, scale);
-                addNpcToVisibilityBucket(draw->renderCtx, ctx->beam, ctx->beamMtx, ctx->radius);
+                addNpcToVisibilityBucket(draw->renderCtx, ctx->beam, ctx->beamMtx[0], ctx->radius);
             }
             for (i = 0; i < 2; i++) {
                 if (ctx->fx[i] != 0xFFFF) {
@@ -2602,7 +2583,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             ctx->coilSlot[idx] = 0xFFFF;
                             spawnNpcWithRandomRotation((f32 *)&ht);
                             ht.unk18 = 0.0f;
-                            spawnHeavyMechSubEffect(&ht, self, name);
+                            spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, name);
                             if (++ctx->coilsDown == 8) {
                                 ctx->state = alive;
                                 spawnNpcWithRandomRotation((f32 *)&ht);
@@ -2615,14 +2596,14 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 ht.unk14 = 2.4f;
                                 ht.unk2C = 5.0f;
                                 ht.unk18 = 2.5f;
-                                ctx->fx[0] = spawnHeavyMechSubEffect(&ht, self, "maintrns");
+                                ctx->fx[0] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "maintrns");
                                 ht.unk08[2] = 0.9f;
                                 ht.unk14 = 1.3f;
                                 ht.unk08[0] = 0.2f;
                                 ht.unk08[1] = 0.2f;
                                 ht.unk2C = 45.0f;
                                 ht.unk18 = 3.4f;
-                                ctx->fx[1] = spawnHeavyMechSubEffect(&ht, self, "base");
+                                ctx->fx[1] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "base");
                                 if (D_main_bss_80130B39 == 0) {
                                     unregisterAndFreeNpcSlot(ctx->slot146, self);
                                     unregisterAndFreeNpcSlot(ctx->slot148, self);

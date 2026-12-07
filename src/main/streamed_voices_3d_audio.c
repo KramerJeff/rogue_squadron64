@@ -290,14 +290,13 @@ struct Unk3DAudioSource {
     f32 unk2C;
 };
 
-extern f32 D_main_8003DEC0;
 
 s32 updateActive3DAudioSource(struct Unk3DAudioSource *arg0, struct Unk3DVec *arg1, struct Unk3DVec *arg2, u8 arg3) {
     f32 volume;
 
     if (gMusyXActiveFlag != 0) {
         factor5MutexAcquire();
-        volume = arg3 / D_main_8003DEC0;
+        volume = arg3 / 127.0f;
         arg0->pos = *arg1;
         arg0->vel = *arg2;
         arg0->unk28 = volume;
@@ -331,7 +330,6 @@ u8 isAudioVoiceActive(struct Unk3DAudioNode *arg0) {
 
 extern struct Unk3DAudioNode *D_main_bss_80153414;
 extern struct Unk3DAudioNode D_main_bss_80152D20;
-extern f32 D_main_8003DEC4;
 void compute3DSourceSpatialMix(struct Unk3DAudioNode *, f32 *, f32 *, f32 *, f32 *, f32 *);
 void applyVoice3DMixParams(struct Unk3DAudioNode *, f32, f32, f32, f32, f32);
 
@@ -349,8 +347,8 @@ s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, str
         if (node == NULL) {
             node = &D_main_bss_80152D20;
         }
-        gain1 = arg7 / D_main_8003DEC4;
-        gain2 = arg8 / D_main_8003DEC4;
+        gain1 = arg7 / 127.0f;
+        gain2 = arg8 / 127.0f;
         node->unk8 = arg5;
         node->pos = *arg1;
         node->vel = *arg2;
@@ -385,24 +383,6 @@ s32 play3DSoundEvent(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, str
     }
     return -1;
 }
-
-// TODO: D_main_8003DEC0 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DEC0\n"
-        "D_main_8003DEC0:\n"
-        ".word 0x42FE0000\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DEC4 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DEC4\n"
-        "D_main_8003DEC4:\n"
-        ".word 0x42FE0000\n"
-        ".section .text\n");
 
 s32 play3DSoundEventVariant(struct Unk3DAudioNode *arg0, struct Unk3DVecCopy *arg1, struct Unk3DVecCopy *arg2, f32 arg3, f32 arg4, s32 arg5, u16 arg6, u16 arg7, u8 arg8, u8 arg9) {
     struct Unk3DAudioNode *node;
@@ -527,8 +507,6 @@ void tickAndReap3DAudioVoices(void) {
     }
 }
 
-extern f32 D_main_8003DECC;
-extern f32 D_main_8003DED0;
 
 s32 setMusyX3DProperties(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *arg3, f32 *arg4, u8 arg5) {
     Mat4x3 m;
@@ -557,7 +535,7 @@ s32 setMusyX3DProperties(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2, f32 *
         m[3][1] = arg0->pos[1];
         m[3][2] = arg0->pos[2];
         invertOrientationMatrix(arg0->unk48, m);
-        arg0->unk84 = arg5 / D_main_8003DECC;
+        arg0->unk84 = arg5 / 127.0f;
         factor5MutexRelease();
     }
     return 1;
@@ -602,7 +580,7 @@ s32 register3DAudioListenerNode(struct Unk3DListener *arg0, f32 *arg1, f32 *arg2
         m[3][2] = arg0->pos[2];
         invertOrientationMatrix(arg0->unk48, m);
         arg0->unk8 = arg8;
-        arg0->unk84 = arg9 / D_main_8003DED0;
+        arg0->unk84 = arg9 / 127.0f;
         factor5MutexRelease();
     }
     return 1;
@@ -734,8 +712,6 @@ u8 enqueueSpatialSoundInPriorityGroup(struct Unk3DAudioNode *arg0, f32 arg1, f32
     return 1;
 }
 
-extern f32 D_main_8003DED4;
-extern f32 D_main_8003DED8;
 
 void dispatchPrioritizedSoundQueue(void) {
     s32 i;
@@ -747,10 +723,10 @@ void dispatchPrioritizedSoundQueue(void) {
         for (e = D_main_bss_80152D70[i].spatial; e != NULL; e = e->next) {
             if (D_main_bss_80152D70[i].head != NULL) {
                 diff = e->prio - D_main_bss_80152D70[i].head->prio;
-                if (diff <= D_main_8003DED4) {
+                if (diff <= 0.08f) {
                     continue;
                 }
-                if (diff <= D_main_8003DED8) {
+                if (diff <= 0.15f) {
                     if (++e->node->unk3E < 20) {
                         continue;
                     }
@@ -778,7 +754,6 @@ void dispatchPrioritizedSoundQueue(void) {
 }
 
 extern s32 D_main_bss_8015341C;
-extern f32 D_main_8003DEDC;
 extern f32 D_main_8003DEE0;
 
 void update3DAudioFrame(void) {
@@ -825,8 +800,9 @@ void update3DAudioFrame(void) {
                         continue;
                     }
                 } else {
-                    node->unk34 = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
-                    if (node->unk34 == -1) {
+                    s32 handle = musyxNoteEventLockedDispatch(node->unk3C, 0x7F, 0x40);
+                    node->unk34 = handle;
+                    if (handle == -1) {
                         if (node->unk8 & 2) {
                             continue;
                         }
@@ -834,8 +810,9 @@ void update3DAudioFrame(void) {
                     }
                 }
             } else {
-                node->unk34 = validateVoiceHandle(node->unk34);
-                if (node->unk34 == -1) {
+                s32 handle = validateVoiceHandle(node->unk34);
+                node->unk34 = handle;
+                if (handle == -1) {
                     if (node->unk8 & 2) {
                         node->unk8 |= 0x20000;
                     } else {
@@ -843,7 +820,7 @@ void update3DAudioFrame(void) {
                     }
                 }
             }
-            if (*(volatile s32 *)&node->unk34 != -1) {
+            if (node->unk34 != -1) {
                 if (node->unk8 & 1) {
                     enqueueSoundInPriorityGroup(node, mix[0]);
                 }
@@ -856,7 +833,7 @@ void update3DAudioFrame(void) {
                 }
             }
             if (node->unk8 & 0x100000) {
-                node->unk40 += D_main_8003DEDC;
+                node->unk40 += 0.3f;
                 if (D_main_8003DEE0 <= node->unk40) {
                     node->unk8 &= ~0x100000;
                 }
@@ -877,51 +854,6 @@ void reset3DAudioLists(void) {
 
 void noopHandler_80099C44(void) {
 }
-
-// TODO: D_main_8003DECC is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DECC\n"
-        "D_main_8003DECC:\n"
-        ".word 0x42FE0000\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DED0 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DED0\n"
-        "D_main_8003DED0:\n"
-        ".word 0x42FE0000\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DED4 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DED4\n"
-        "D_main_8003DED4:\n"
-        ".word 0x3DA3D70A\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DED8 is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DED8\n"
-        "D_main_8003DED8:\n"
-        ".word 0x3E19999A\n"
-        ".section .text\n");
-
-// TODO: D_main_8003DEDC is only used by C code in this file, through an extern.
-// It should become a literal or const there; until then its bytes are emitted here.
-__asm__(".section .rodata\n"
-        ".align 2\n"
-        ".globl D_main_8003DEDC\n"
-        "D_main_8003DEDC:\n"
-        ".word 0x3E99999A\n"
-        ".section .text\n");
 
 INCLUDE_RODATA("asm/nonmatchings/main/streamed_voices_3d_audio", D_main_8003DEE0);
 

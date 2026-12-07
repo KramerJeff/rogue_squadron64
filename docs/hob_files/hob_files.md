@@ -12,7 +12,7 @@ This is mainly in reference to the `meshdef*` names.
 I don't know what a "meshdef" is supposed to be and I don't get what separates type 0 from type 1.
 
 It would greatly behoove you to reference the [XWing HOB file](/docs/hob_files/xwing_hob) that I've annotated while reading the spec.
-There's also a [destroyed buildings HOB file](/docs/hob_files/dest_hob) and a [radar dish HOB file](/docs/hob_files/radar_dish_hob) as well.
+There's also a [destroyed buildings HOB file](/docs/hob_files/destbuild_hob) and a [radar dish HOB file](/docs/hob_files/radar_dish_hob) as well.
 The destoryed buildings file is special because it has multiple objects in it.
 Those other 2 files are not anywhere as well annotated though.
 
@@ -242,7 +242,7 @@ struct facegroup {
 ```
 
 `next_facegroup` and `prev_facegroup` are somewhat speculative, as I've never seen them set to non-zero values.
-However, [func_800587F0.c](/docs/hmt_files/func_800587F0.c) suggests they're link-list style offsets/pointers to other facegroups.
+However, [func_800587F0.c](/docs/hob_files/func_800587F0.c) suggests they're link-list style offsets/pointers to other facegroups.
 
 `face_offset` is what it sounds like, a file offset to faces in this face group.
 
@@ -328,9 +328,9 @@ To be honest, it doesn't make much sense to me reading over it so I doubt its go
 [load_hmt_and_hob.c](/docs/hmt_files/load_hmt_and_hob.c) is the function that DMA's and does initial parsing of the HOB file.
 The big thing that it's doing is converting offsets in the file into pointers.
 
-[func_800587F0.c](/docs/hmt_files/func_800587F0.c) is doing much the same but for the [facegroup](#facegroup) and [face](#face) entries.
+[func_800587F0.c](/docs/hob_files/func_800587F0.c) is doing much the same but for the [facegroup](#facegroup) and [face](#face) entries.
 
-[func_800587F0.c](/docs/hmt_files/func_800587F0.c) appears to be scaling(?) the RGB channels of the vertex colors in each face (the alpha channel is left alone).
+[func_800587F0.c](/docs/hob_files/func_800587F0.c) appears to be scaling(?) the RGB channels of the vertex colors in each face (the alpha channel is left alone).
 It also implies that in the case where there's only a face color (as opposed to per-vertex colors) then there will be exactly one entry in the `vertex_colors` of the face.
 Or, at least, there's only 1 entry that matters.
 

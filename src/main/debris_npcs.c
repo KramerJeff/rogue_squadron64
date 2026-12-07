@@ -6,7 +6,10 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
+#include "main/bss_80130B10.h"
 #include "main/bss_80139020.h"
+#include "main/scene_slots.h"
+#include "levels.h"
 #include "main/random_effect_npcs.h"
 #include "main/mesh_objects.h"
 #include "main/craft_npc_spawning.h"
@@ -14,6 +17,7 @@
 #include "main/explosion_effects.h"
 #include "main/terrain_sampling.h"
 #include "main/192E0.h"
+#include "main/matrix_frame_math.h"
 #include "player.h"
 
 void rs_free(void *);
@@ -66,8 +70,6 @@ struct UnkBurstVariantTemplate {
     u16 unk7C;
 };
 
-extern s32 D_main_bss_80130C04;
-extern u8 D_main_bss_80139870[];
 
 u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkBurstVariantTemplate tmpl;
@@ -115,7 +117,7 @@ u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
 }
 
 struct DebrisVec3 {
-    f32 x, y, z;
+    f32 v[3];
 };
 
 struct Debris1Args {
@@ -159,10 +161,6 @@ struct DebrisVisArg {
 };
 
 extern u8 D_main_bss_80138058[];
-void *walkMeshdef0List(char *);
-void mat34CrossRowsAndCopyPos(Mat4x3, void *, f32);
-f32 wrapAngleToCyclicRange(f32, f32, void *, struct DebrisGroundInfo *);
-void orthonormalizeFrame(void *);
 
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct Debris1State *s;
@@ -182,28 +180,28 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->pos = *((struct Debris1Args *)arg)->pos;
             s->vel = *((struct Debris1Args *)arg)->vel;
             s->fwd = s->vel;
-            f = *(volatile f32 *)&s->fwd.x; // volatile pair keeps the fwd.x load above the fwd.z store (needed to match)
-            *(volatile f32 *)&s->fwd.z = 0.0f;
-            speed = s->fwd.z; // reusing speed here gives it the priority it needs for $f4 in case 3 (needed to match)
+            f = *(volatile f32 *)s->fwd.v; // volatile pair keeps the fwd.x load above the fwd.z store (needed to match)
+            *(volatile f32 *)&s->fwd.v[2] = 0.0f;
+            speed = s->fwd.v[2]; // reusing speed here gives it the priority it needs for $f4 in case 3 (needed to match)
             if (f == speed) {
-                s->fwd.x = speed;
-                s->fwd.y = speed;
-                s->fwd.z = 1.0f;
+                s->fwd.v[0] = speed;
+                s->fwd.v[1] = speed;
+                s->fwd.v[2] = 1.0f;
                 s->spin = 360.0f;
             } else {
-                s->spin = normalize_vector(&s->fwd.x) * 360.0f;
+                s->spin = normalize_vector(s->fwd.v) * 360.0f;
             }
-            s->up.x = 0.0f;
-            s->up.z = 0.0f;
-            s->up.y = 1.0f;
+            s->up.v[0] = 0.0f;
+            s->up.v[2] = 0.0f;
+            s->up.v[1] = 1.0f;
             self->unk08 = (void *)s;
-            s->axis.x = -s->vel.z;
-            s->axis.y = 0.0f;
-            s->axis.z = s->vel.x;
-            if (s->axis.x == 0.0f && s->axis.z == 0.0f) {
-                s->axis.x = 1.0f;
+            s->axis.v[0] = -s->vel.v[2];
+            s->axis.v[1] = 0.0f;
+            s->axis.v[2] = s->vel.v[0];
+            if (s->axis.v[0] == 0.0f && s->axis.v[2] == 0.0f) {
+                s->axis.v[0] = 1.0f;
             }
-            normalize_vector(&s->axis.x);
+            normalize_vector(s->axis.v);
             s->unk50 = 0.0f;
             s->unk44 = 0.0f;
             s->unk4C = 4.0f;
@@ -219,7 +217,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->unk50 = 0.8f;
                 s->unk54 *= 0.5f;
             } else {
-                s->mesh = walkMeshdef0List("debris1");
+                s->mesh = (struct DebrisMesh *)walkMeshdef0List("debris1");
             }
             popNpcSlotFromTail(D_main_bss_80139560[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
@@ -241,51 +239,51 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
             }
             s->unk44 += dt;
-            if (wrapAngleToCyclicRange(s->pos.x, s->pos.z, D_main_bss_80138058, &ground) < s->pos.y) {
-                if (isTerrainCellBlockedAtWorldXz(s->pos.x, s->pos.z, 0) == 1) {
+            if (wrapAngleToCyclicRange(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
+                if (isTerrainCellBlockedAtWorldXz(s->pos.v[0], s->pos.v[2], 0) == 1) {
                     triggerObjectDestructionEffects(s, &s->fwd, 0xFFFF, 0);
                     s->unk54 = 0.0f;
                     break;
                 }
-                speed = vec3NormalizeInto(&n.x, &s->vel.x);
-                d = n.x * ground.normal[0] + n.y * ground.normal[1] + n.z * ground.normal[2];
+                speed = vec3NormalizeInto(n.v, s->vel.v);
+                d = n.v[0] * ground.normal[0] + n.v[1] * ground.normal[1] + n.v[2] * ground.normal[2];
                 d2 = d + d;
                 e = 0.0f;
                 if (d2 > e) {
-                    if (s->unk44 < 0.25f && s->vel.x * s->vel.x + s->vel.z * s->vel.z < 0.2f * 0.2f) {
+                    if (s->unk44 < 0.25f && s->vel.v[0] * s->vel.v[0] + s->vel.v[2] * s->vel.v[2] < 0.2f * 0.2f) {
                         speed = e;
                     }
                     speed *= s->unk48;
                     s->unk44 = 0.0f;
                     if (speed < 0.01f) {
-                        s->vel.x = s->vel.y = s->vel.z = s->unk44;
+                        s->vel.v[0] = s->vel.v[1] = s->vel.v[2] = s->unk44;
                     } else if (s->unk54 < s->unk44 && (e = s->unk44) <= (s->unk54 += 1.0f)) {
                         s->unk54 = e;
                         break;
                     } else {
-                        s->vel.x = (n.x - d2 * ground.normal[0]) * speed;
-                        s->vel.y = (n.y - d2 * ground.normal[1]) * speed;
-                        s->vel.z = (n.z - d2 * ground.normal[2]) * speed;
+                        s->vel.v[0] = (n.v[0] - d2 * ground.normal[0]) * speed;
+                        s->vel.v[1] = (n.v[1] - d2 * ground.normal[1]) * speed;
+                        s->vel.v[2] = (n.v[2] - d2 * ground.normal[2]) * speed;
                     }
                 }
             }
-            s->pos.x += s->vel.x * dt;
-            s->pos.y += s->vel.y * dt;
-            s->pos.z += s->vel.z * dt;
-            s->vel.y += s->unk4C * dt;
-            s->vel.x -= s->vel.x * s->unk50 * dt;
-            s->vel.y -= s->vel.y * s->unk50 * dt;
-            s->vel.z -= s->vel.z * s->unk50 * dt;
-            quatFromAxisAngle(q, &s->axis.x, s->spin * dt);
+            s->pos.v[0] += s->vel.v[0] * dt;
+            s->pos.v[1] += s->vel.v[1] * dt;
+            s->pos.v[2] += s->vel.v[2] * dt;
+            s->vel.v[1] += s->unk4C * dt;
+            s->vel.v[0] -= s->vel.v[0] * s->unk50 * dt;
+            s->vel.v[1] -= s->vel.v[1] * s->unk50 * dt;
+            s->vel.v[2] -= s->vel.v[2] * s->unk50 * dt;
+            quatFromAxisAngle(q, s->axis.v, s->spin * dt);
             n = s->fwd;
-            rotateVec3ByQuat(q, &n.x, &s->fwd.x);
+            rotateVec3ByQuat(q, n.v, s->fwd.v);
             n = s->up;
-            rotateVec3ByQuat(q, &n.x, &s->up.x);
-            orthonormalizeFrame(s);
+            rotateVec3ByQuat(q, n.v, s->up.v);
+            orthonormalizeFrame((f32 (*)[3])s);
             return 1;
         case 4:
             if (s->mesh != NULL) {
-                mat34CrossRowsAndCopyPos(s->mesh->mtx, s, s->unk58);
+                mat34CrossRowsAndCopyPos(s->mesh->mtx, (f32 (*)[3])s, s->unk58);
                 addNpcToVisibilityBucket(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
             }
             break;
@@ -337,10 +335,7 @@ struct UnkVisBucketArg {
 };
 
 extern char *D_main_800A0A90[];
-extern u16 D_main_bss_80139870_u16[] __asm__("D_main_bss_80139870");
 
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 f32 sinf(f32);
 
 #define ONH_ARG ((struct UnkOrientedNpcArgs *)arg)
@@ -394,8 +389,9 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->color.a = s->unk44 * 255.0f;
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
+                u16 *tex = (u16 *)D_main_bss_80139870;
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
-                                              D_main_bss_80139870_u16[(s32)((1.0f - s->unk44) * 20.0f)]);
+                                              tex[(s32)((1.0f - s->unk44) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
                 setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
                                               D_main_bss_80139900[(s32)((1.0f - s->unk44) * 6.0f)]);
@@ -414,7 +410,7 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             r = rot;
             buildRotationMatrixSlot1(r, s->unk50);
             mat3x4Multiply(s->mesh->mtx, r, s->mesh->mtx);
-            addNpcToVisibilityBucket(vis->unk00, s->mesh, s->frame.m, scale + scale);
+            addNpcToVisibilityBucket(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
             break;
     }
     return 1;
@@ -465,7 +461,7 @@ struct UnkSfxRoot {
 extern struct UnkSfxRoot D_main_8013A670;
 
 struct MeVec3 {
-    f32 x, y, z;
+    f32 v[3];
 };
 
 union MeFrame {
@@ -528,10 +524,9 @@ struct MeDrawMsg {
     struct MeDrawList *list;
 };
 
-extern struct MeCamera *D_main_bss_80138D1C;
+#define ME_CAMERA ((struct MeCamera *)D_main_bss_80138D1C)
 extern s32 D_main_bss_8013A894;
 
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -659,19 +654,19 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                 if (frame != NULL) {
                     if (data->count == 0) {
                         data->last = frame->row[0];
-                        setVec3At0x24(data->root.unk1C, data->last.x, data->last.y, data->last.z);
+                        setVec3At0x24(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
                     }
                     if (data->attachId >= 0) {
                         computeNamedAttachPointTransform(meAttachOwner(data), 0, data->attachIdx, &data->attachId,
-                                                         mtx.m, 0, 0);
+                                                         (f32 *)mtx.m, 0, 0);
                         vec3Cross(side, mtx.m[1], mtx.m[2]);
                         pos = mtx.row[0];
                     } else {
                         mat34CrossRowsAndCopyPos(mat, frame->m, 1.0f);
-                        transformVec3ByMat34(mat, &data->offset.x, &pos.x);
-                        side[0] = pos.x - D_main_bss_80138D1C->pos[0];
-                        side[1] = pos.y - D_main_bss_80138D1C->pos[1];
-                        side[2] = pos.z - D_main_bss_80138D1C->pos[2];
+                        transformVec3ByMat34(mat, data->offset.v, pos.v);
+                        side[0] = pos.v[0] - ME_CAMERA->pos[0];
+                        side[1] = pos.v[1] - ME_CAMERA->pos[1];
+                        side[2] = pos.v[2] - ME_CAMERA->pos[2];
                         vec3Cross(side, frame->m[1], side);
                         normalize_vector(side);
                         if (side[0] > 0.0f) {
@@ -680,19 +675,19 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                             side[2] = -side[2];
                         }
                     }
-                    pos.x -= data->last.x;
-                    pos.y -= data->last.y;
-                    pos.z -= data->last.z;
-                    if (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z > 4096.0f) {
-                        mtx.m[0][0] = (frame->m[0][0] - data->last.x) * 256.0f;
-                        mtx.m[0][1] = (frame->m[0][1] - data->last.y) * 256.0f;
-                        mtx.m[0][2] = (frame->m[0][2] - data->last.z) * 256.0f;
-                        pos.x -= frame->m[0][0] - data->last.x;
-                        pos.y -= frame->m[0][1] - data->last.y;
-                        pos.z -= frame->m[0][2] - data->last.z;
+                    pos.v[0] -= data->last.v[0];
+                    pos.v[1] -= data->last.v[1];
+                    pos.v[2] -= data->last.v[2];
+                    if (pos.v[0] * pos.v[0] + pos.v[1] * pos.v[1] + pos.v[2] * pos.v[2] > 4096.0f) {
+                        mtx.m[0][0] = (frame->m[0][0] - data->last.v[0]) * 256.0f;
+                        mtx.m[0][1] = (frame->m[0][1] - data->last.v[1]) * 256.0f;
+                        mtx.m[0][2] = (frame->m[0][2] - data->last.v[2]) * 256.0f;
+                        pos.v[0] -= frame->m[0][0] - data->last.v[0];
+                        pos.v[1] -= frame->m[0][1] - data->last.v[1];
+                        pos.v[2] -= frame->m[0][2] - data->last.v[2];
                         data->last = frame->row[0];
                         v = data->verts;
-                        setVec3At0x24(data->root.unk1C, data->last.x, data->last.y, data->last.z);
+                        setVec3At0x24(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
                         for (j = 16; j > 0; j--) {
                             v->x -= mtx.m[0][0];
                             v->y -= mtx.m[0][1];
@@ -705,23 +700,23 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                     side[2] *= data->width;
                     if (data->count == 0) {
                         v = data->verts;
-                        v[0].x = (pos.x - side[0]) * 256.0f;
-                        v[0].y = (pos.y - side[1]) * 256.0f;
-                        v[0].z = (pos.z - side[2]) * 256.0f;
-                        v[1].x = (pos.x + side[0]) * 256.0f;
-                        v[1].y = (pos.y + side[1]) * 256.0f;
-                        v[1].z = (pos.z + side[2]) * 256.0f;
+                        v[0].x = (pos.v[0] - side[0]) * 256.0f;
+                        v[0].y = (pos.v[1] - side[1]) * 256.0f;
+                        v[0].z = (pos.v[2] - side[2]) * 256.0f;
+                        v[1].x = (pos.v[0] + side[0]) * 256.0f;
+                        v[1].y = (pos.v[1] + side[1]) * 256.0f;
+                        v[1].z = (pos.v[2] + side[2]) * 256.0f;
                         data->accum = 0.0f;
                         data->count++;
                     } else if (data->accum > 1.0f) {
                         prev[0] = data->verts[((data->count - 1) % 8) * 2];
                         prev[1] = data->verts[((data->count - 1) % 8) * 2 + 1];
-                        mtx.m[1][0] = (pos.x - side[0]) * 256.0f - prev[0].x;
-                        mtx.m[1][1] = (pos.y - side[1]) * 256.0f - prev[0].y;
-                        mtx.m[1][2] = (pos.z - side[2]) * 256.0f - prev[0].z;
-                        mtx.m[2][0] = (pos.x + side[0]) * 256.0f - prev[1].x;
-                        mtx.m[2][1] = (pos.y + side[1]) * 256.0f - prev[1].y;
-                        mtx.m[2][2] = (pos.z + side[2]) * 256.0f - prev[1].z;
+                        mtx.m[1][0] = (pos.v[0] - side[0]) * 256.0f - prev[0].x;
+                        mtx.m[1][1] = (pos.v[1] - side[1]) * 256.0f - prev[0].y;
+                        mtx.m[1][2] = (pos.v[2] - side[2]) * 256.0f - prev[0].z;
+                        mtx.m[2][0] = (pos.v[0] + side[0]) * 256.0f - prev[1].x;
+                        mtx.m[2][1] = (pos.v[1] + side[1]) * 256.0f - prev[1].y;
+                        mtx.m[2][2] = (pos.v[2] + side[2]) * 256.0f - prev[1].z;
                         for (t = 1.0f; data->accum - t > 0.0f; t += 1.0f) {
                             r = t / data->accum;
                             v = &data->verts[(data->count % 8) * 2];
@@ -737,12 +732,12 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                     }
                     if (data->accum > 0.0f) {
                         v = &data->verts[(data->count % 8) * 2];
-                        v[0].x = (pos.x - side[0]) * 256.0f;
-                        v[0].y = (pos.y - side[1]) * 256.0f;
-                        v[0].z = (pos.z - side[2]) * 256.0f;
-                        v[1].x = (pos.x + side[0]) * 256.0f;
-                        v[1].y = (pos.y + side[1]) * 256.0f;
-                        v[1].z = (pos.z + side[2]) * 256.0f;
+                        v[0].x = (pos.v[0] - side[0]) * 256.0f;
+                        v[0].y = (pos.v[1] - side[1]) * 256.0f;
+                        v[0].z = (pos.v[2] - side[2]) * 256.0f;
+                        v[1].x = (pos.v[0] + side[0]) * 256.0f;
+                        v[1].y = (pos.v[1] + side[1]) * 256.0f;
+                        v[1].z = (pos.v[2] + side[2]) * 256.0f;
                     }
                     data->active = 0;
                 }
@@ -769,14 +764,14 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                 }
                 v = &data->verts[cur * 2];
                 j %= 8;
-                pos.x = (data->verts[j * 2].x - v->x) * 0.001953125f;
-                pos.y = (data->verts[j * 2].y - v->y) * 0.001953125f;
-                pos.z = (data->verts[j * 2].z - v->z) * 0.001953125f;
-                side[0] = v->x * 0.00390625f + data->last.x + pos.x;
-                side[1] = v->y * 0.00390625f + data->last.y + pos.y;
-                side[2] = v->z * 0.00390625f + data->last.z + pos.z;
+                pos.v[0] = (data->verts[j * 2].x - v->x) * 0.001953125f;
+                pos.v[1] = (data->verts[j * 2].y - v->y) * 0.001953125f;
+                pos.v[2] = (data->verts[j * 2].z - v->z) * 0.001953125f;
+                side[0] = v->x * 0.00390625f + data->last.v[0] + pos.v[0];
+                side[1] = v->y * 0.00390625f + data->last.v[1] + pos.v[1];
+                side[2] = v->z * 0.00390625f + data->last.v[2] + pos.v[2];
                 if (transformVec3ToNpcLocalWithScale(vis->list, NULL, side,
-                                                     sqrtfAsm(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z), NULL)) {
+                                                     sqrtfAsm(pos.v[0] * pos.v[0] + pos.v[1] * pos.v[1] + pos.v[2] * pos.v[2]), NULL)) {
                     q = data->root.quads;
                     c = data->colors;
                     data->root.unkB4 = i;
@@ -804,7 +799,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                         q++;
                     }
                     if (ME_TARGET(data) == getPlayerField2(0) &&
-                        ((D_main_bss_80137F3C.flags & 0x100) || D_main_bss_80138D1C->unk04 == 3)) {
+                        ((D_main_bss_80137F3C.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
                         break;
                     }
                     head = vis->list->head;
@@ -824,8 +819,6 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
 void *rs_malloc(u32, u16);
 extern struct UnkColor4b D_main_800A0B38[];
 extern f32 D_main_800A0B84[];
-extern s32 D_main_bss_80130B50;
-extern u8 *D_main_bss_80130C08;
 
 s32 walkDatTreeAndAllocSubtypeBuffers(struct DatNode *node, void *arg1, void *arg2, s32 arg3, s32 arg4, s32 arg5) {
     s32 idx;
@@ -995,7 +988,6 @@ struct UnkDatAttachOwner {
 
 extern void *D_main_bss_8013A8A0;
 extern f32 D_main_800A0BD0[];
-s32 computeNamedAttachPointTransform(void *, s32, s32, s32 *, void *, s32, s32);
 
 void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner *arg1, struct UnkDatCamera *arg2) {
     Mat4x3 local;
@@ -1019,10 +1011,10 @@ void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner 
     } else if ((arg1->unk08 & 0x20) && D_main_bss_8013A898 != 0) {
         node->unk06 = D_main_bss_8013A89C[--D_main_bss_8013A898];
         mtx = (f32 *)((u8 *)D_main_bss_8013A8A0 + node->unk06 * 0x30);
-        computeNamedAttachPointTransform(arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     } else {
         mtx = local[0];
-        computeNamedAttachPointTransform(arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     }
     diff[0] = mtx[0] - arg2->pos[0];
     diff[1] = mtx[1] - arg2->pos[1];
@@ -1062,15 +1054,13 @@ void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner 
     node->unk10 = (diff[0] - n[0] * k) * 256.0f;
     node->unk12 = (diff[1] - n[1] * k) * 256.0f;
     node->unk14 = (diff[2] - n[2] * k) * 256.0f;
-    do {
-        head = arg2->unk48->unk20;
-        ((struct DatLink *)&node->unk08)->next = head;
-        if (head != NULL) {
-            head->prev = (struct DatLink *)&node->unk08;
-        }
-        ((struct DatLink *)&node->unk08)->prev = NULL;
-        arg2->unk48->unk20 = (struct DatLink *)&node->unk08;
-    } while (0);
+    head = arg2->unk48->unk20;
+    ((struct DatLink *)&node->unk08)->next = head;
+    if (head != NULL) {
+        head->prev = (struct DatLink *)&node->unk08;
+    }
+    ((struct DatLink *)&node->unk08)->prev = NULL;
+    arg2->unk48->unk20 = (struct DatLink *)&node->unk08;
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa4Hi);
@@ -1168,9 +1158,7 @@ struct UnkSfxMesh {
 
 extern struct UnkSfxMeshFlag D_main_800A0C1C[];
 extern void *D_main_bss_8013A8A0;
-extern s32 gCurrentLevel;
 extern s32 D_main_bss_8013A894;
-void *walkMeshdef0List(char *);
 
 
 void loadSfxAsset(void) {
@@ -1234,7 +1222,7 @@ void loadSfxAsset(void) {
     D_main_bss_8013A894 = 0;
     for (i = 0; D_main_800A0C1C[i].name != NULL; i++) {
         if (isHobObjectLoaded(D_main_800A0C1C[i].name)) {
-            m = walkMeshdef0List(D_main_800A0C1C[i].name);
+            m = (struct UnkSfxMesh **)walkMeshdef0List(D_main_800A0C1C[i].name);
             (*m)->unk10->unk18 |= D_main_800A0C1C[i].flags;
             releaseMeshAsset(m);
         }
@@ -1242,7 +1230,7 @@ void loadSfxAsset(void) {
     if (gGameSettings.unk23 != 0) {
         D_main_bss_8013A898 = 0xFF;
     } else {
-        switch (gCurrentLevel) {
+        switch ((s32)gCurrentLevel) {
             case 0:
             case 4:
             case 9:
@@ -1354,7 +1342,6 @@ struct UnkOrientFrame {
     struct UnkVec3 scale;
 };
 
-void orthonormalizeFrame(void *);
 
 void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg2, f32 arg3, f32 arg4) {
     struct UnkOrientFrame frame;
@@ -1376,7 +1363,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, s32 
     frame.scale.z = 1.0f;
     frame.scale.y = 1.0f;
     frame.scale.x = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = k;
@@ -1408,7 +1395,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, s
     frame.scale.z = 1.0f;
     frame.scale.y = 1.0f;
     frame.scale.x = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk10 = arg4;
@@ -1440,7 +1427,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, s32 arg
     frame.side.z = 1.0f - frame.up.z;
     frame.scale.x = 1.0f;
     frame.scale.z = 1.0f;
-    orthonormalizeFrame(&frame);
+    orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
         tmpl.unk0C = arg4;
@@ -1505,7 +1492,7 @@ u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
         if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
-            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((void *)ctx->unk0C, arg3, arg4, &tmpl.unk08, mtx, 0, 0) != 0) {
+            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)ctx->unk0C, (u8 *)arg3, arg4, &tmpl.unk08, (f32 *)mtx, 0, 0) != 0) {
                 tmpl.unk04 = arg4;
                 tmpl.unk00 = arg0;
                 tmpl.unk18 = arg6;

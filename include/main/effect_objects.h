@@ -35,4 +35,8 @@ void requestCinematicNodeEvent(s32 arg0);
 void clearSceneNodeMotionFields(void);
 void refreshAllSceneNodeInverseTransforms(f32); /* argument unused */
 
+void initEffectObjectFromLevelData(s32, char *);
+
+extern char *D_main_8009EC10; /* name of the effect object the objective waits for */
+
 #endif

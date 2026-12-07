@@ -11,5 +11,7 @@ void resetCraftSelectionCounter(void);
 void getAvailableShipsForLevel(void);
 void accumulateClampedFloatField(struct Radar*, f32);
 u8   getDisplayItemStateByte(struct Radar*);
+struct UnkRegisteredObject;
+void registerObjectAndResolveDatItem(struct UnkRegisteredObject *arg0);
 
 #endif

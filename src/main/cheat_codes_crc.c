@@ -81,6 +81,7 @@ u8 applyCheatCodeFromInput(u8 *arg0, u8 arg1, u8 *arg2) {
     if (CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX)) {
         UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX);
         gGameSettings.nabooStarfighterCheatHash = load_naboo_starfighter(temp_a0);
+        // original game bug, kept to match: returns without freeing crc32LUT (1 KiB)
         return 0;
     }
 

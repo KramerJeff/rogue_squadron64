@@ -28,6 +28,6 @@ void func_mission_overlay_801060B4(void);
 void func_mission_overlay_801060E0(void);
 s32  lva_80106100(void);
 s32  lva_calculateFriendliesSaved(void);
-s32  lva_checkComplexObjectives(void);
+s32  lva_checkComplexObjectives(f32 dt);
 
 #endif

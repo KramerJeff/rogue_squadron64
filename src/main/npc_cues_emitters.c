@@ -19,9 +19,14 @@
 #include "factor5_list.h"
 #include "levels.h"
 #include "main/object_collision.h"
+#include "main/bss_80136FD0.h"
+#include "mission_stats.h"
+#include "main/matrix_frame_math.h"
+#include "main/192E0.h"
+#include "main/asset_dma_manifest.h"
 
 
-u8 D_main_8009ECF0[] = {
+u8 D_main_8009ECF0[16] = {
     0x20,
     0x20,
     0x10,
@@ -40,7 +45,7 @@ u8 D_main_8009ECF0[] = {
     0x00,
 };
 
-char *D_main_8009ED00[] = {
+char *D_main_8009ED00[15] = {
     "red_laser",
     "red_laser",
     "green_laser",
@@ -116,8 +121,6 @@ struct CueTracker {
     u8 active;                            /* 0x11C */
 }; // size 0x120
 
-void vec3Cross(f32 *, f32 *, f32 *);
-void orthonormalizeFrame(void *);
 
 void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
     struct Blk30 blk;
@@ -237,14 +240,7 @@ struct CueAudioNode {
     u32 unk40;                     /* 0x40 */
 };
 
-struct MissionStatsLocal {
-    u32 completion_time;
-    u32 shots_fired;
-    u32 shots_landed;
-};
-extern struct MissionStatsLocal missionStats;
 
-extern u32 D_main_bss_8013889C;
 extern u16 D_main_bss_8013957C;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
@@ -255,10 +251,8 @@ extern u8 D_main_bss_8013973A;
 extern s32 D_main_bss_80139740;
 extern f32 D_main_bss_80139B58[3];
 extern u8 D_main_bss_80138058[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 void *rs_malloc(u32, u16);
 f32 cosf(f32);
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
 void spawnByteAnimDebrisWithParam(f32 *arg0, u8 arg1);
 
 static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4) {
@@ -275,6 +269,9 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(arg3, &iter);
+    // original game bug, kept to match: every candidate writes its hit into the caller's buffer arg4, so a later,
+    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
+    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
@@ -581,7 +578,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
     }
     case 4:
         mat34CrossRowsAndCopyPosPtr(s->mesh.meshdef0[0].mtx, s->frame.m, s->scale);
-        addNpcToVisibilityBucket(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m, 1.0f);
+        addNpcToVisibilityBucket(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m[0], 1.0f);
         return 1;
     case 10: {
         struct CueSetMsg *msg = arg2;
@@ -778,10 +775,15 @@ struct SprayProbe {
     struct Vec3s dir;
 };
 
-extern u16 D_80139568_arr[] __asm__("D_main_bss_80139568");
-extern u16 D_80139738_arr[] __asm__("D_main_bss_80139738");
 extern u8 D_main_bss_80130B39;
 
+/*
+ * Case 1 reads D_main_bss_80139738 and D_main_bss_80139568 through a one-member struct cast. The target orders
+ * these loads as if they could alias the stores to the new state block (gcc's MEM_IN_STRUCT rule): they are
+ * aggregate members in the original. D_main_bss_80139568 is element [4] of the NPC slot pool D_main_bss_80139560
+ * (`D_main_bss_80139560[4]` gives the same code, only the relocation name differs); D_main_bss_80139738 sits in
+ * this file's cue state block at 0x80139730..0x80139743.
+ */
 s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *arg2) {
     struct SprayHit hit;
     f32 v[3];
@@ -804,7 +806,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         s->seg0.a = 0xFF;
         s->seg0.off[0] = s->seg0.off[1] = s->seg0.off[2] = 0;
         s->seg0.unk28 = s->seg0.unk2A = 0;
-        s->seg0.unk12 = D_80139738_arr[0];
+        s->seg0.unk12 = ((struct { u16 v; } *)&D_main_bss_80139738)->v;
         s->seg0.unk20 = s->seg0.unk24 = msg->size;
         s->vel = msg->src->vel;
         s->unkC0[0] = msg->size;
@@ -829,7 +831,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         s->kind = msg->kind;
         s->radius = 2.5f;
         s->done = 0;
-        popNpcSlotFromTail(D_80139568_arr[0], self);
+        popNpcSlotFromTail(((struct { u16 v; } *)&D_main_bss_80139568)->v, self);
         return 1;
     }
     case 2:
@@ -990,6 +992,8 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
     tmpl.type = arg0;
     tmpl.owner = arg1;
     tmpl.unk1A = arg4;
+    /* The `if (D_main_bss_80130B39 == 0) func_mission_overlay_800EFD6C(0xFA)` in cases 9, 6, 11 and 2-5 is
+       repeated in the source: the target has four separate calls, each falling into its own case's setup. */
     switch (arg0) {
     case 9:
         if (D_main_bss_80130B39 == 0) {
@@ -1102,9 +1106,6 @@ extern u8 D_main_bss_80139730;
 extern u8 D_main_bss_8013973A;
 extern f32 D_main_bss_8013973C;
 void *rs_malloc(u32, u16);
-s32 findAssetAcrossSegments(OSId, void *, s32, char *, u16);
-s32 teardownAssetDma(OSId, void *);
-u8 setupAssetDma(OSId, void *, void *, u32, u32, void *);
 void initWeaponSlotIndexTable(void);
 void *load_asset(char *);
 
@@ -1155,6 +1156,9 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(arg3, &iter);
+    // original game bug, kept to match: every candidate writes its hit into the caller's buffer arg4, so a later,
+    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
+    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
@@ -1170,7 +1174,8 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     return best;
 }
 
-u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, u16 arg3, u16 arg4, void *arg5) {
+u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, s32 arg3, u16 arg4, void *arg5) {
+    u16 excl = arg3; /* callers pass the excluded index as an int */
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 box[3];
     u16 idx;
@@ -1181,7 +1186,7 @@ u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, u16 arg
     box[2] = arg0[11] * arg2;
     idx = findActiveNpcInSlotChain(arg4, &iter);
     while (idx != 0xFFFF) {
-        if (idx != arg1 && (arg3 == 0xFFFF || arg3 != idx)) {
+        if (idx != arg1 && (excl == 0xFFFF || excl != idx)) {
             obj = getNpcContextByIndex(idx)->unk0C;
             if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, arg5)) {
                 return idx;

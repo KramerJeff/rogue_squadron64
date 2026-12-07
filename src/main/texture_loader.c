@@ -7,6 +7,7 @@
 #include "main/main_heap.h"
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
+#include "main/string_utils.h"
 
 struct TexBytes4 {
     u8 b[4];
@@ -1225,12 +1226,11 @@ void tickTextureMaterialExpiry(void) {
 
 extern struct DisplayListBuffer **D_main_bss_801163FC;
 extern struct DisplayListBuffer *D_main_bss_801163C8[];
-extern u8 D_main_bss_8011A899;
 
 inline struct MaterialPoolEntry *resetMaterialExpiryById(u16 arg0, u32 arg1) {
     struct MaterialPoolEntry *var_v1;
 
-    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A899]) {
+    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A870.frameIndex]) {
         for (var_v1 = D_main_bss_80128F00[arg0]; var_v1 != NULL; var_v1 = var_v1->next) {
             if (var_v1->unk10 == (arg1 & 7)) {
                 if ((((var_v1->unk0C & 0x7F) == 2) && (D_main_bss_8011A908 & 0x80)) ||
@@ -1310,7 +1310,7 @@ Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
     Gfx *g;
     u32 *w;
 
-    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A899]) {
+    if (D_main_bss_801163FC == &D_main_bss_801163C8[D_main_bss_8011A870.frameIndex]) {
         node = popMaterialNodeIntoBucket(id);
         if (node == NULL) {
             struct DisplayListBuffer *evicted = findAndUnlinkSmallestEntry();
@@ -1334,8 +1334,8 @@ Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
             *w++ = 0xB8000000;
             *w = 0;
             D_main_bss_801163D4 = savedEnd;
-            D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A899];
-            D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A899];
+            D_main_bss_801163FC = &D_main_bss_801163C8[D_main_bss_8011A870.frameIndex];
+            D_main_bss_8011A7DC = &D_main_bss_8011A7E0[D_main_bss_8011A870.frameIndex];
             node->unk0C = D_main_bss_8011A908;
             node->unk0D = D_main_bss_801143A8;
             node->unk08 = 0;
@@ -1390,7 +1390,7 @@ s32 releaseTextureLutEntry(u16 arg0) {
             D_main_bss_8011A444[arg0].material_type = 0;
             if (temp_v0_2 & 1) {
                 temp_a0_2 = D_main_bss_8011A444[arg0].D_80128F08_index;
-                for (var_a1 = 0; var_a1 < D_main_bss_8011A8B4; var_a1++) {
+                for (var_a1 = 0; var_a1 < D_main_bss_8011A870.nMats; var_a1++) {
                     if (!((D_main_bss_8011A444[var_a1].material_type == 0) || (D_main_bss_8011A444[var_a1].D_80128F08_index != temp_a0_2))) return 1;
                 }
                 freeTextureDataSlot(temp_a0_2);
@@ -1427,7 +1427,7 @@ s32 initTextureMaterialPools(void) {
     D_main_bss_8011A7D8 = D_main_bss_8011A850;
     D_main_bss_8011A7D0 = D_main_bss_8011A854;
     buildMaterialFreeList();
-    var_a0_2 = &D_main_bss_8011A8B4; // ???
+    var_a0_2 = &D_main_bss_8011A870.nMats; // ???
     for (var_v1 = 1; var_v1 < *var_a0_2; var_v1++) {
         D_main_bss_8011A444[var_v1].material_type = 0;
     }
@@ -1456,13 +1456,11 @@ struct MaterialParams {
 }; // size 0x10
 
 extern f32 D_main_800009F0; // 1.0f in this file's .rodata
-extern struct MaterialParams *D_main_bss_801163B4;
-extern u8 *D_main_bss_801143AC;
 
 u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3, u8 arg4) {
     u16 texIndex;
 
-    if ((slot != D_main_bss_8011A8B4) & (slot != 0xFFFF)) {
+    if ((slot != D_main_bss_8011A870.nMats) & (slot != 0xFFFF)) {
         if (arg3 != 0) {
             mat->misc_float = D_main_800009F0;
             mat->one = D_main_800009F0;
@@ -1482,10 +1480,10 @@ u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry
             mat->material_type |= 1;
         }
         if (D_main_bss_801163B4 != NULL) {
-            D_main_bss_801163B4[slot] = *(struct MaterialParams *)&mat->misc_float;
+            ((struct MaterialParams *)D_main_bss_801163B4)[slot] = *(struct MaterialParams *)&mat->misc_float;
         }
         if (D_main_bss_801143AC != NULL) {
-            rs_strncpy(D_main_bss_801143AC + slot * 16, (u8 *)mat->material_name, 16);
+            rs_strncpy((u8 *)D_main_bss_801143AC + slot * 16, (u8 *)mat->material_name, 16);
         }
         D_main_bss_8011A444[slot].material_type = mat->material_type;
         D_main_bss_8011A444[slot].D_80128F08_index = mat->texture_index;
@@ -1498,7 +1496,7 @@ u16 registerHmtTextureInTable(struct material_entry *arg0, struct texture_entry 
     s32 var_a0;
     struct D_main_bss_8011A444 *var_v1;
 
-    for (var_a0 = 0; var_a0 < D_main_bss_8011A8B4; var_a0++) {
+    for (var_a0 = 0; var_a0 < D_main_bss_8011A870.nMats; var_a0++) {
         var_v1 = &D_main_bss_8011A444[var_a0];
         if (var_v1->material_type == 0) break;
     }
@@ -1547,12 +1545,12 @@ u16 findTextureByName(char *arg0) {
     u16 i;
     u16 type;
 
-    for (i = 0; i < D_main_bss_8011A8B4; i++) {
+    for (i = 0; i < D_main_bss_8011A870.nMats; i++) {
         type = D_main_bss_8011A444[i].material_type;
         if (type != 0) {
             if (D_main_bss_801143AC != NULL) {
                 if (type & 2) {
-                    if (rs_strncmp(D_main_bss_801143AC + i * 16, (u8 *)arg0, 16) == 0) {
+                    if (rs_strncmp((u8 *)D_main_bss_801143AC + i * 16, (u8 *)arg0, 16) == 0) {
                         return i;
                     }
                 } else {

@@ -136,7 +136,7 @@ s32 lva_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lva_checkComplexObjectives(void) {
+s32 lva_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x63) >= 6) {
         setHudEnableBit8();
         playObjectiveVoiceLine2(0x21DU, 0.0f);

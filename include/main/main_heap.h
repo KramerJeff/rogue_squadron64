@@ -25,4 +25,7 @@ void *rs_malloc(u32, u16);
 void  rs_free(void*);
 void buildHeapFreeList(struct heapBlockHeader**, u32, struct D_main_bss_8010FF08_type*, struct heapBlockHeader*, struct heapBlockHeader*, u8);
 
+void initMainHeap(u32, struct D_main_bss_8010FF08_type *, struct heapBlockHeader *, struct heapBlockHeader *);
+void coalesceFreeHeapBlocks(u32, struct D_main_bss_8010FF08_type *, struct heapBlockHeader *, struct heapBlockHeader *);
+
 #endif

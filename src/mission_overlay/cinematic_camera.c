@@ -4,7 +4,10 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "mission_overlay/cinematic_camera.h"
+#include "main/bss_80130B10.h"
+#include "main/scene_slots.h"
 
 // Interim BSS externs
 extern struct D_mission_overlay_8010B6E0_type *D_mission_overlay_8010B6E0;
@@ -26,7 +29,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cinematic_camera", D_mission_ov
 
 extern f32 D_mission_overlay_80109670[3];
 extern u8 D_main_bss_80138058[];
-extern f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 typedef struct { f32 x, y, z; } CamV3;
 
@@ -150,6 +152,8 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                         }
                         c++;
                     } while (c < 4);
+                    // original game bug, kept to match: if all four frames are 1000 or more away, best was never
+                    // set in this call and the stale (or, on the first pass, unset) vector is applied.
                     if (0.17f < bestLen) {
                         f32 k = scaled / bestLen;
                         D_mission_overlay_8010B6E0[idx].unk00[0] += best[0] * k;
@@ -227,8 +231,6 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
     }
 }
 
-extern struct { u8 pad[4]; u8 *cam; } D_main_bss_80138D18;
-
 void submitCameraTrackedObjectToRender(s32 *arg0) {
     Mat4x3 m;
     Vec3f d;
@@ -247,12 +249,12 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
                 idx += 60;
             }
             if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
-                u8 *cam;
+                struct UnkEffectObject *cam;
                 inst = &D_mission_overlay_8010B6E0[idx];
-                cam = D_main_bss_80138D18.cam;
-                d[0] = inst->unk00[0] - *(f32 *)(cam + 0x10);
-                d[1] = inst->unk00[1] - *(f32 *)(cam + 0x14);
-                d[2] = inst->unk00[2] - *(f32 *)(cam + 0x18);
+                cam = D_main_bss_80138D18[0].camera;
+                d[0] = inst->unk00[0] - cam->unk10.f[0];
+                d[1] = inst->unk00[1] - cam->unk10.f[1];
+                d[2] = inst->unk00[2] - cam->unk10.f[2];
                 f = (vec3Length(d) - 1.2f) * 6.2f;
                 if (f < 1.0f) {
                     f = 1.0f;
@@ -344,7 +346,6 @@ s32 emitEffectParticlesAlongPath(f32 *origin, u8 *state, f32 *pts, f32 maxDist, 
 
 extern char D_mission_overlay_800A53E0[];
 extern u8 D_mission_overlay_800A53F8[];
-extern s32 D_main_bss_80130B50;
 extern s32 D_mission_overlay_8010B738;
 
 void loadEffectModelInstancePool(void) {
@@ -383,8 +384,8 @@ s32 getEffectModelPoolHandle(void) {
     return D_mission_overlay_8010B738;
 }
 
-typedef struct { s32 m[12]; } CameraXform12;
-typedef struct { f32 x, y, z; } CameraVec3;
+typedef struct CameraXform12 { s32 m[12]; } CameraXform12;
+typedef struct CameraVec3 { f32 x, y, z; } CameraVec3;
 void beginCameraViewTransition(CameraXform12 *xf, CameraVec3 *target, u8 *flags) {
     u8 *s = (u8 *)&D_mission_overlay_8010B6E8;
 

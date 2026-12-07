@@ -6,6 +6,6 @@
 s32 lve_initializeObjectTracking(void);
 s32 lve_80107E58(void);
 s32 lve_calculateFriendliesSaved(void);
-s32 lve_checkComplexObjectives(void);
+s32 lve_checkComplexObjectives(f32 dt);
 
 #endif

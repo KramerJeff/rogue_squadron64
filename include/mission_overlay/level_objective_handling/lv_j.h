@@ -6,6 +6,6 @@
 s32 lvj_initializeObjectTracking(void);
 s32 lvj_80109628(void);
 s32 lvj_calculateFriendliesSaved(void);
-s32 lvj_checkComplexObjectives(void);
+s32 lvj_checkComplexObjectives(f32 dt);
 
 #endif

@@ -3,6 +3,7 @@
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "main/string_utils.h"
+#include "menu_overlay/jfif_handling.h"
 
 
 typedef struct JfifHuffTable {
@@ -335,6 +336,7 @@ void freeJfifDecodeState(JfifState *s) {
             s->range50 -= 0x100;
             rs_free(s->range50);
         }
+        // original game bug, kept to match: range54 is never freed (1408 bytes leaked per decode)
         if (s->buf7D8 != NULL) {
             rs_free(s->buf7D8);
         }
@@ -1200,6 +1202,9 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         // with hs, so the row offset is the one spilled, as in the target
                         rowoff = (row >> vs) * w1;
                         p = (col >> hs) + rowoff;
+                        // original game bug, kept to match: col is the absolute column but is compared with the tile
+                        // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
+                        // past the buffer
                         if (col != 0 && col != s->widthAlign - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
@@ -1253,6 +1258,9 @@ s32 buildDebrisMeshFromCells(JfifState *s, u8 *dst) {
                         cr = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
                     } else {
                         p = (col >> hs) + (row >> vs) * w1;
+                        // original game bug, kept to match: col is the absolute column but is compared with the tile
+                        // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
+                        // past the buffer
                         if (col != 0 && col != s->widthAlign - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {

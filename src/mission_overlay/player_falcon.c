@@ -1,4 +1,11 @@
 #include "common.h"
+#include "mission_overlay/player_awing.h"
+#include "main/192E0.h"
+#include "main/math_vec_trig.h"
+#include "mission_overlay/attached_sound_emitter.h"
+#include "main/resource_tracking.h"
+#include "main/scene_slots.h"
+#include "mission_overlay/mission_flow.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "mission_overlay/player_falcon.h"
@@ -44,12 +51,8 @@ typedef struct {
     Vec3f v;
 } FalconVec;
 
-u8 *lookupHmtMaterialByName(void *, char *, s32 *);
-void clearVec4QuadStruct(Mat4x3);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void bindFalconSubmodelMaterials(struct inner_player_struct *, FalconState *);
 
-extern s32 D_main_bss_80130B58;
 
 void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
@@ -107,9 +110,6 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     bindFalconSubmodelMaterials(p, state);
 }
 
-extern struct {
-    u8 pad[0x2A0];
-} D_main_bss_8013800C[];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 
@@ -201,7 +201,7 @@ void triggerFalconEngineEffect(s32 *arg0, s32 arg1) {
     dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
     lookupHmtTextureByName((s32)p->object, *name, 1, pos, dir, 1);
     dispatchCueByCategory(0, p->unk0B6, (f32 *)pos, D_mission_overlay_801099A0, 1, 12.5f, p->blasterDamageMultiplier);
-    play3DSoundEvent(0, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)&p->unk028, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
+    play3DSoundEvent(0, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     clip = 0x28C;
     if (gGameSettings.currentLevel != 0xF) {
         clip = 0x133;
@@ -225,10 +225,10 @@ static inline void foldMaterialChain(struct inner_player_struct *p, struct meshd
 void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) {
     f32 zero;
 
-    s->mat[0] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_trns", (s32 *)&s->slot[0]);
-    s->mat[1] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_1", (s32 *)&s->slot[1]);
-    s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "top_tr_2", (s32 *)&s->slot[2]);
-    s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName(p->object, "rohr_t_2", (s32 *)&s->slot[3]);
+    s->mat[0] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "top_trns", (s32 *)&s->slot[0]);
+    s->mat[1] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rohr_t_1", (s32 *)&s->slot[1]);
+    s->mat[2] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "top_tr_2", (s32 *)&s->slot[2]);
+    s->mat[3] = (struct meshdef0 *)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rohr_t_2", (s32 *)&s->slot[3]);
 
     foldMaterialChain(p, s->mat[0], s->m[0]);
     foldMaterialChain(p, s->mat[2], s->m[1]);
@@ -262,16 +262,9 @@ void bindFalconSubmodelMaterials(struct inner_player_struct *p, FalconState *s) 
     s->aimPitch[0] = zero;
 }
 
-u16 acquireLockOnTarget(void *, f32 *, u16, f32, f32, f32, u8);
 void mat3x3InverseInto(Mat4x3, Mat4x3);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
-f32 normalize_vector(Vec3f);
 f32 constMinusSinfApprox(f32);
-void addVec3At0x24(Mat4x3, f32, f32, f32);
-void applyScaleToMat3x4(Mat4x3, f32, f32, f32);
-void composeRotationMatrixSlot0(Mat4x3, f32);
 void composeRotationMatrixSlot1(Mat4x3, f32);
-void composeQuatToMat3x4(Mat4x3, Vec4f);
 
 /* inlined copy of integrateFalconFlightPhysics (defined at the end of the file). The step goes through `s`
    with one shared `arg0 += s` after the arms: the arms then end in different multiplies, jump2 cannot cross-jump
@@ -347,7 +340,7 @@ void playerFalconMainUpdate(struct inner_player_struct *p, FalconState *s, f32 d
     f32 len;
 
     for (i = 0; i < 2; i++) {
-        t = acquireLockOnTarget(&p->posX, target, s->unk28[i], 18.0f, 0.89f, 12.5f, i + 1);
+        t = acquireLockOnTarget(&p->frame, target, s->unk28[i], 18.0f, 0.89f, 12.5f, i + 1);
         if (t != 0xFFFF) {
             s->unk28[i] = t;
             mat3x4Multiply(p->object->meshdef0[0].mtx, s->m[i], m);
@@ -396,8 +389,8 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
             triggerFalconEngineEffect(arg0, (u8)p->blaster_to_fire);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, &p->posX, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, &p->posX, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -408,21 +401,9 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-typedef struct {
-    u8 pad0[4];
-    u8 *p4;
-    u8 pad8[0x144 - 8];
-} FalconUpdCam;
-
-extern FalconUpdCam D_main_bss_80138D18[];
-extern u32 D_mission_overlay_8010CA1C;
 extern u8 D_mission_overlay_80109990[];
 
-void *walkMeshdef0List(char *);
 void playerFalconInit(FalconState *, s32, s32);
-void tryPlaySpatialSoundWithGates(struct inner_player_struct *, void *);
-s32 attached3DSoundEmitterNpcHandler();
-s32 attachedMeshOverlayNpcHandler();
 
 s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     s32 *state = (s32 *)self->unk04;
@@ -440,10 +421,10 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0xC4, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = (struct object_entry *)walkMeshdef0List("falcon");
+        p->object = walkMeshdef0List("falcon");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
-        self->unk08 = &p->posX;
+        self->unk08 = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
             gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
             p->unk0B8 = (s32)*(f32 *)arg2;
@@ -467,7 +448,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         p->unk184 = 2.0f;
         p->unk180.flags = (p->unk180.flags & 0xFFDF) | 0x40;
-        loadPlayerStartPosition(p, &p->posX);
+        loadPlayerStartPosition(p, p->frame.v.pos);
         playerFalconInit((FalconState *)state, p->unk0B8, 0x40);
         resetTransientPlayerStateFlags();
         resetCraftAnimationStateForSlot(0);
@@ -495,13 +476,13 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((s32)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (*(u16 *)(D_main_bss_80138D18[p->unk0B8].p4 + 4) != 3) {
-                addNpcToVisibilityBucket(arg2[0], (s32)p->object, &p->posX, 1.0f);
+            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+                addNpcToVisibilityBucket(arg2[0], (s32)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(arg2[2], arg2[0], &p->posX, p->unk0BC);
+                    advanceNpcOnCurvedPath(arg2[2], arg2[0], (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
-            updatePlayerHudFrame(0, arg2, &p->posX);
+            updatePlayerHudFrame(0, arg2, p->frame.f);
         }
         return 1;
     }

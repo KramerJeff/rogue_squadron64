@@ -3,6 +3,7 @@
 #include "main/guided_effect_npcs.h"
 #include "main/npc_slots.h"
 #include "main/192E0.h"
+#include "main/matrix_frame_math.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/npc_cues_emitters.h"
 #include "main/math_vec_trig.h"
@@ -10,15 +11,15 @@
 #include "main/bss_80139020.h"
 #include "main/grid_cell_mesh.h"
 #include "main/mesh_objects.h"
+#include "main/terrain_sampling.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
 #include "main/random_effect_npcs.h"
 #include "main/debris_npcs.h"
 #include "mission_stats.h"
 #include "common_variables.h"
+#include "main/bss_80130B10.h"
 
-void vec3Cross(f32 *, f32 *, f32 *);
-void orthonormalizeFrame(f32 *);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -86,7 +87,6 @@ s8 bss_pad_5FA70[3];
 u8 D_main_bss_80139864[4];
 
 extern u8 D_main_bss_80138058[];
-f32 wrapAngleToCyclicRange(f32, f32, void *, s32);
 
 void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
     f32 d[3];
@@ -151,7 +151,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
             s->frame.r.dir = n;
             rotateVec3ByQuat(q, s->frame.m[2], n.v);
             s->frame.r.up = n;
-            orthonormalizeFrame(s->frame.m[0]);
+            orthonormalizeFrame(s->frame.m);
         }
         if (s->avoidTerrain == 1) {
             pr[0] = s->frame.r.pos.v[0] + ((s->frame.r.vel.v[0] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[0] * 4.0f) * (dt * 30.0f);
@@ -175,7 +175,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
                         s->frame.r.dir = n;
                         rotateVec3ByQuat(q2, s->frame.m[2], n.v);
                         s->frame.r.up = n;
-                        orthonormalizeFrame(s->frame.m[0]);
+                        orthonormalizeFrame(s->frame.m);
                     } else if (lim > 0.0f) {
                         ang = 15.0f;
                         quatFromAxisAngleSafe(q2, c2, (lim > ang) ? ang : lim);
@@ -183,7 +183,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
                         s->frame.r.dir = n;
                         rotateVec3ByQuat(q2, s->frame.m[2], n.v);
                         s->frame.r.up = n;
-                        orthonormalizeFrame(s->frame.m[0]);
+                        orthonormalizeFrame(s->frame.m);
                     }
                 }
             }
@@ -224,7 +224,7 @@ void levelOrientationToReferenceAxis(GuidedEffect *s, f32 dt) {
             s->frame.r.dir = cr;
             rotateVec3ByQuat(q, s->frame.m[2], cr.v);
             s->frame.r.up = cr;
-            orthonormalizeFrame(s->frame.m[0]);
+            orthonormalizeFrame(s->frame.m);
         }
     }
     x = s->frame.r.dir.v[0] * s->speed;
@@ -426,17 +426,10 @@ typedef struct {
 } GuidedTypeQuery;
 
 extern s32 D_main_bss_80139740;
-extern u8 *D_main_bss_80130C04;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
 extern u16 D_main_bss_8013957C;
 extern f32 D_main_bss_80139B58[3];
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);
-void mat34CrossRowsAndCopyPosPtr(Mat4x3, Mat4x3, Vec3f);
-/* The definition (main/npc_cues_emitters) takes the excluded index as u16; this caller passes it as an int
- * (li a3,-1 / lhu with no andi), so the original prototype it saw had an int there. */
-u16 findNpcInScaledBoxRegionExcludingPair(f32 *, u16, f32, s32, u16, void *);
-void spawnByteAnimDebrisDefault(f32 *);
 
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     GuidedTrailTmpl tmpl;
@@ -676,7 +669,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     }
     case 4:
         mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
-        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m, 1.0f);
+        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
             updateActive3DAudioSource((struct Unk3DAudioSource *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
                                       (struct Unk3DVec *)s->frame.m[3], 0x28);
