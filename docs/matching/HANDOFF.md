@@ -223,14 +223,14 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
 - **A function split by an `alabel`.** When the target `.s` has an `alabel func_...` inside a function (spimdisasm
   guessed a second entry), `build/ref` keeps that split and `check_func.py` reports `MISSING` for a correct draft.
   Enable it by hand, build, check the hash, then re-snapshot; the file then prints `OBJECT MATCH`
-  (`initObjectAnimAndDetail`, wave 16).
+  (`initAtPtObject`, wave 16).
 - **Switching drafts on.** Switching a standard draft on means deleting its `INCLUDE_ASM` line, the blank line,
   `#if 0`, the comment and the matching `#endif`. A ten-line Python script that does this (and asserts the shape)
   avoids hand edits on files of several thousand lines. `try_enable_drafts.py <file.c>` does it for every draft that
   now matches.
 - **Prototype requests.** Try them, then check every file that includes the header (`bash tools/check_all.sh`).
   When the definition and a caller need different parameter types (`isMeshSphereVisible`,
-  `findNpcInScaledBoxRegionExcludingPair`), leave no header prototype and keep commented local declarations. When
+  `findNpcHitAlongVelocityExcluding`), leave no header prototype and keep commented local declarations. When
   moving a prototype into a header, find **every** local declaration form
   (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter lists) and add the
   header's `#include` where a caller lacks it. A caller left with no declaration still compiles and matches through
@@ -283,13 +283,13 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | `getGlyphTextureIdA(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
 | `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
 | `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
-| `func_mission_overlay_800EFDE0(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
+| `updateActorTargetSelection(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
 | `printLevelSelectWeaponText(u8)`, `setupPlayerCraftDisplayAnim(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
 
 The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,
 `normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
-`dispatchAudioCommand`, `initActorMotionParams`, `buildMat34FromFrame`, `createTypewriterText`,
+`dispatchAudioCommand`, `initActorTargeting`, `buildMat34FromFrame`, `createTypewriterText`,
 `extractTextBeforeFmtChar`) are fixed in the headers.
 
 ## The permuter batch
@@ -310,8 +310,8 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
   edit only matched after an edit from its first pass was taken out again. With `--seed`, the candidate's `diff.txt`
   is relative to the earlier candidate, not to the draft in the repo.
 - After a `--seed` pass, compare the final candidate's function with the repo draft, not only `diff.txt`: the match
-  can need an edit from each pass (`hangarVehicleDisplayNpcHandler`: 2 and 14 with one edit, 0 with both). The same
-  comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
+  can need an edit from each pass (`cockpitModelNpcHandler`: 2 and 14 with one edit, 0 with both). The same
+  comparison catches undefined behaviour carried over from the seed (`updatePlayerAtStCameraFollow`, rejected).
 - A score-0 candidate that `check_func.py` still scores above 0 may only be missing rodata. Read the `PROBLEM:`
   lines: an `extern` constant whose word belongs to the function's own rodata has to become a literal
   (`findModelAnimKeyframeByPhase`: permuter 0, check 2, match with `4096.0f`).

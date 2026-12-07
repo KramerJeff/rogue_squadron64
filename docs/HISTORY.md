@@ -1399,3 +1399,11 @@ fields. The commit message of each wave lists its global renames.
   level's animated water, `grid_cell_mesh.c` is terrain vertex lighting, `sky_and_walker_effects.c` is the sky, and
   the "cutscene actor" handler is the terrain renderer. Lesson: phase 1 of the next wave can run (read-only) while
   this wave's workers are in phase 2; only the applies and gates have to wait for a quiet tree.
+- **Wave 3, NPC system** (41 files, 10 workers). 292 globals and functions from phase 1, 117 wrong function
+  names from phase 2, and the fields of the NPC slot context (`D_80130BB8_type`: `ctx`, `frame`, `mesh`, `object`,
+  `flags`, `slot`...), its slot nodes and iterator, `GlowNode`, `CraftNpcCtx` (the craft shadow) and
+  `inner_player_struct.npcSlot`. Finds: `npc_mounted_animation.c` is music zones, `hangar_display_npc.c` is the
+  cockpit model, `textured_effect_npcs.c` is the World Devastator and its turrets, the "spline walker" handlers
+  are craft shadows, and the "anim substruct" helpers are the NPC gun fire cycle. Lesson: a renamed overlay
+  symbol whose symbol-file entry has no `segment:` attribute keeps its auto name in the split (the shared overlay
+  vram makes splat ignore it), so the link fails; `rename_symbols.py` now adds the attribute.

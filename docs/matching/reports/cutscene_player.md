@@ -68,7 +68,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
 - Signature `(u8 slot, u8 type, f32 *pos, f32 *dir)`. The local prototype and the one caller
   (`applyNamedEffectParameterDefault`, still MATCH) now pass `(f32 *)arg2`.
 - Local `struct CutsceneBurstTemplate` (0x80 bytes, the same layout as `UnkBurstVariantTemplate` in main/debris_npcs.c) is
-  filled by `initNpcContextFromTransform` and passed to `spawnRandomBurstNpcVariantWrapper`.
+  filled by `initEmitterTemplate` and passed to `spawnParticleEmitter`.
 - The draft is complete and has the right shape: 458 instructions against 460, and the same switch and jump table.
   What is left is scheduling and register choice inside the seven cases. In the target, cases 2/4/5 share a tail
   through cross-jumping, which starts at `sh v1,0xB4` (unk74) with `li v1,100/150` in the jump delay slot.

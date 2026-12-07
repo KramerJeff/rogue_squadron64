@@ -17,7 +17,7 @@ The file's other two unmatched functions are tier B and were not attempted.
 
 The pool is a list of 0x6C0-byte blocks: `free` count at +0, four per-slot free flags at +1..+4, `prev`/`next` at
 +8/+0xC, then four 0x1AC-byte slots from +0x10. Each slot starts with `{block, count, index}`; the pooled object IS
-the slot. `D_mission_overlay_8010C0D0` holds blocks with free slots, `D_mission_overlay_8010C0D4` full blocks. The
+the slot. `gObjectPoolOpenBlocks` holds blocks with free slots, `gObjectPoolFullBlocks` full blocks. The
 globals are now typed `struct PoolBlock *` (same symbols).
 
 Tricks / notes:

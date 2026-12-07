@@ -5,6 +5,6 @@
 
 struct PhasedNpc;
 
-s32 tickCraftWithPhasedDestruction(struct PhasedNpc *npc, u16 action, void *arg);
+s32 npcPhasedCraftUpdate(struct PhasedNpc *npc, u16 action, void *arg);
 
 #endif

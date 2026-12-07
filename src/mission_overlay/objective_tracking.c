@@ -181,12 +181,12 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
             dmg.unk8 = 0;
             slotDispatcherIter(*(u16 *)(item + 6), 5, (UNIDENTIFIED_TYPE *)&dmg);
             npc = getNpcContextByIndex(*(u16 *)(item + 6));
-            if (npc->unk10 != 0) {
-                result = getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(*(u16 *)(item + 6))->unk10);
+            if (npc->object != 0) {
+                result = getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(*(u16 *)(item + 6))->object);
             } else {
                 query.unk0 = 0xFFFF;
                 query.unk2 = -1;
-                slotDispatcherIter(npc->unk16, 11, (UNIDENTIFIED_TYPE *)&query);
+                slotDispatcherIter(npc->slot, 11, (UNIDENTIFIED_TYPE *)&query);
                 if (query.unk2 != -1) {
                     result = query.unk4;
                 } else {
@@ -330,10 +330,10 @@ f32 setObjectiveTimer(s32 timerIndex, f32 timerValue) {
     return blah;
 }
 
-extern f32 D_main_bss_80130BA4;
+extern f32 gMissionElapsedTime;
 
 f32 getGlobalFloatGameState(void) {
-    return D_main_bss_80130BA4;
+    return gMissionElapsedTime;
 }
 
 extern f32 D_mission_overlay_8010C9E4;

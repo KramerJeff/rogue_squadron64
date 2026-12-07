@@ -187,7 +187,7 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
 
 void *rs_malloc(u32, u16);
 u16 loadAndRelocateAsset(char *, char *, u32);
-void *findNamedEntryInCurrentObject(char *);
+void *findCockpitModelNode(char *);
 char *strcpy(char *, const char *);
 
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) {
@@ -308,7 +308,7 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->hudObjectiveSlice[2].y = 0;
     radar->hudObjectiveSlice[2].z = 0;
 
-    node = findNamedEntryInCurrentObject("ckp_ra");
+    node = findCockpitModelNode("ckp_ra");
     if (node != NULL) {
         radar->unkDD0 = 1;
         c[0] = c[1] = c[2] = 0.0f;
@@ -469,7 +469,7 @@ void placeRadarDots(struct Radar *radar, f32 *craft) {
         idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_80109FE4[i]], &iter);
         while (idx != 0xFFFF) {
             ctx = getNpcContextByIndex(idx);
-            if (ctx != NULL && (pos = (f32 *)ctx->unk08) != NULL) {
+            if (ctx != NULL && (pos = (f32 *)ctx->frame) != NULL) {
                 px = 2.0f * (pos[0] * 0.5f) - 1.0f;
                 pz = 2.0f * (pos[2] * 0.5f) - 1.0f;
                 if (minX < px && px < maxX && minZ < pz && pz < maxZ) {
@@ -548,7 +548,7 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
         if (visible) {
             src = (struct RadarTargetSource *)obj->unk2C;
             if (src != NULL) {
-                if (src->npcIdx != 0xFFFF && (p = getNpcContextField8(src->npcIdx)) != NULL) {
+                if (src->npcIdx != 0xFFFF && (p = getNpcFrame(src->npcIdx)) != NULL) {
                     obj->pos = *p;
                 } else {
                     obj->pos = src->pos;
@@ -718,7 +718,7 @@ struct RadarMat43 {
 };
 
 extern f32 D_mission_overlay_8010BFDC;
-f32 getConfigFloatValue(void);
+f32 getCockpitDisplayTimer(void);
 u8 getHudSecondaryWeponCount(void);
 void updateCraftSelectAnimState(struct Radar *, f32 *, f32, f32, f32);
 void findClosestRadarContactAndSetSweep(struct Radar *, f32 *, f32 *, f32);
@@ -735,7 +735,7 @@ void renderRadarMinimap(struct Radar *radar) {
     f32 speed;
     f32 alpha;
 
-    craft = getPlayerCraftRecordByIdx(0);
+    craft = getPlayerCraftPosition(0);
     for (i = radar->numRadarDots - 1; i >= 0; i--) {
         pix = radar->dotBackups[i].tlPixelIndex;
         radar->colorIndexes[pix] = radar->dotBackups[i].tlOrigColorIndex;
@@ -768,10 +768,10 @@ void renderRadarMinimap(struct Radar *radar) {
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = D_mission_overlay_8010BFDC;
     } else {
-        copyCurrentObjectMatrix((struct UnkMat4x3Copy *)radar->radarmeshdef0.mtx);
+        copyCockpitModelMatrix((struct UnkMat4x3Copy *)radar->radarmeshdef0.mtx);
         radar->radarmeshdef1.vertex_pointers[0] = radar->cockpitOctagonCorners;
-        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(D_main_bss_80137F3C.flags & 0x100) &&
-            getConfigFloatValue() == 0.0f && (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount())) {
+        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(gPlayer0FlagWord.flags & 0x100) &&
+            getCockpitDisplayTimer() == 0.0f && (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount())) {
             alpha = 1.0f;
         } else {
             alpha = 0.0f;
@@ -830,7 +830,7 @@ void getAvailableShipsForLevel(void) {
     struct Radar *temp_s1;
 
     temp_s1 = gRadar;
-    temp_v0 = getCraftRecordByIdx(0);
+    temp_v0 = getPlayerPosition(0);
     temp_s1->unk85C = temp_v0[0] * 0.5f;
     temp_s1->unk85E = temp_v0[2] * 0.5f;
     for (var_s0 = -0x10; var_s0 < 0x10; var_s0++) {

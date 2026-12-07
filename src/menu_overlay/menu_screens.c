@@ -6576,8 +6576,8 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             updateCraftEnvMapAndEngineFlicker(arg1->unk14, eye, 3.0f);
         }
         if (arg1->unk18 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat((struct GlowNode *)&arg1->unk18, arg1->unk10, arg3);
-            walkDatTreeAndVisitChildren((struct GlowNode *)&arg1->unk18, (struct UnkDatAttachOwner *)arg1->unk10,
+            advanceMeshGlowBlink((struct GlowNode *)&arg1->unk18, arg1->unk10, arg3);
+            queueMeshGlowsForDraw((struct GlowNode *)&arg1->unk18, (struct UnkDatAttachOwner *)arg1->unk10,
                                         (struct UnkDatCamera *)&D_menu_overlay_800CFE40);
         }
         arg1->unk4 += arg3;
@@ -6603,7 +6603,7 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
                 rs_free(arg1->unk14);
                 arg1->unk14 = NULL;
             }
-            dispatchDatSubtypeByRandomIndex((struct GlowNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
+            createMeshGlows((struct GlowNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
             if (rs_strcmp((u8 *)strMenuImpShuttle, (u8 *)D_menu_overlay_800CD184[arg1->unk1].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_b", &keyB),

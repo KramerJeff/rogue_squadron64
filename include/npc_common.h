@@ -14,14 +14,14 @@ struct UnkColor4b {
     u8 r, g, b, a;
 };
 
-/* A level.dat item node. */
+/* A mesh glow node: glow type, blink phase / progress, the matrix slot it follows and its colour. */
 struct GlowNode {
-    u8 unk00;
-    u8 unk01;
-    s16 unk02;
+    u8 glowType;
+    u8 blinkPhase;
+    s16 blinkProgress;
     u8 unk04;
     u8 unk05;
-    u8 unk06;
+    u8 matrixSlot;
     u8 unk07;
     struct GlowNode *unk08;
     void *unk0C;
@@ -37,7 +37,7 @@ struct GlowNode {
     f32 unk2C;
     s16 unk30;
     s16 unk32;
-    struct UnkColor4b unk34;
+    struct UnkColor4b color;
 };
 
 /* Position and the forward / up axes a banking craft is placed from. */
@@ -63,16 +63,17 @@ struct CraftShadowQuad {
 }; // size 0x28
 
 /* The craft context main/craft_npc_spawning allocates for a flying or ground craft NPC. */
+/* It is the craft's shadow render object (allocateCraftShadow, updateCraftShadow). */
 struct CraftNpcCtx {
-    f32 unk0;          /* 0x000 */
-    f32 unk4;          /* 0x004 */
-    f32 unk8;          /* 0x008 */
-    f32 unkC;          /* 0x00C */
-    f32 unk10;         /* 0x010 */
-    f32 unk14;         /* 0x014 */
-    f32 unk18;         /* 0x018 */
-    s16 unk1C;         /* 0x01C */
-    s16 unk1E;         /* 0x01E */
+    f32 sideOffset;    /* 0x000 */
+    f32 forwardOffset; /* 0x004 */
+    f32 halfWidth;     /* 0x008 */
+    f32 halfLength;    /* 0x00C */
+    f32 lightShift;    /* 0x010 */
+    f32 fadeHeight;    /* 0x014 */
+    f32 alphaScale;    /* 0x018 */
+    s16 occlusionTestDelay; /* 0x01C */
+    s16 fadeAlpha;     /* 0x01E */
     s32 unk20;         /* 0x020 */
     s32 unk24;         /* 0x024 */
     s32 unk28;         /* 0x028 */

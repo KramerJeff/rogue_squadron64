@@ -1,3 +1,9 @@
+// Scripted movement for mission actors (pooled objects owned by an NPC slot): moveType 1 follows a spline path of DAT
+// nodes (UnkType1Anim: speed ramps, timed type-7 effect commands, wait conditions, bob/roll wobble, terrain follow),
+// 2 and 3 wander inside a sphere or box, 4 chases the player inside an area with raycast obstacle avoidance
+// (UnkType4Sub, UnkEffectGrid). Entry points: initActorAsType1-4 and their setters, dispatchEffectByActorType (per
+// frame), runActorEffectCommand (runs one effect command). Also the model animation cache (load_model_animation)
+// and the objective check handles (addBooleanCountHandle, addTimerHandle, checkObjectiveHandles).
 #include "common.h"
 #include "main/bss_80136FD0.h"
 #include "main/npc_slots.h"
@@ -23,67 +29,67 @@ struct UnkType1Vec3 {
 };
 
 struct UnkType1Sub {
-    struct UnkType1Vec3 unk00;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    s32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-    u8 unk34;
-    u8 unk35;
+    struct UnkType1Vec3 dir;
+    f32 returnTurnRate;
+    f32 turnRate;
+    f32 speed;
+    s32 wanderTimer;
+    f32 wanderAngle;
+    f32 wanderAngleRange;
+    f32 wanderInterval;
+    f32 wanderIntervalRange;
+    f32 wanderTurnRate;
+    s32 target;
+    u8 turning;
+    u8 turnDone;
     u8 pad36[2];
-    f32 unk38;
+    f32 heightOffset;
     u8 pad3C[0xC];
-    f32 unk48;
+    f32 pathSpeed;
     u8 pad4C[0x14];
-    f32 unk60;
+    f32 bobAmplitude;
     u8 pad64[0x18];
-    f32 unk7C;
+    f32 bobRollFactor;
     u8 pad80[0x4C];
-    f32 unkCC;
+    f32 maxTurnAngle;
 };
 
 struct UnkType1Actor {
     u8 pad000[8];
     struct UnkType1Sub sub;
     u8 pad0D8[0x24];
-    s32 unkFC;
-    f32 unk100;
-    u8 unk104;
-    u8 unk105;
-    u8 unk106;
-    s32 unk108;
-    f32 unk10C;
-    u16 unk110;
-    u8 unk112;
+    s32 tiltRate;
+    f32 tilt;
+    u8 waitBooleanIdx;
+    u8 waitBooleanValue;
+    u8 waitCountIdx;
+    s32 waitCountMin;
+    f32 waitTime;
+    u16 flags;
+    u8 moveType;
     u8 pad113[0x85];
-    u16 unk198;
+    u16 npcSlot;
     u8 pad19A[0xA];
-    u8 unk1A4;
+    u8 finished;
 };
 
 struct UnkType1RampTarget {
     u8 pad00[0x24];
-    f32 unk24;
+    f32 length;
 };
 
 struct UnkType1Ramp {
     u8 pad00[0x24];
-    struct UnkType1RampTarget *unk24;
+    struct UnkType1RampTarget *node;
     u8 pad28[4];
-    f32 unk2C;
+    f32 paramRate;
     u8 pad30[0x18];
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-    f32 unk58;
-    f32 unk5C;
+    f32 pathSpeed;
+    f32 rampStartSpeed;
+    f32 targetSpeed;
+    f32 rampDelta;
+    f32 rampProgress;
+    f32 rampRate;
 };
 
 struct UnkScriptToken {
@@ -110,14 +116,14 @@ struct UnkScriptLevelItem {
 
 struct UnkScriptActor {
     u8 pad000[0x14];
-    f32 unk14;
+    f32 rotZ;
     u8 pad018[0xC];
-    char *unk24;
-    void *unk28;
+    char *node;
+    void *nextNode;
     u8 pad02C[8];
-    s32 unk34;
+    s32 nodesPassed;
     u8 pad038[0xCC];
-    f32 unk104;
+    f32 waitTime;
 };
 
 
@@ -131,8 +137,8 @@ static inline u8 getScriptObjectiveBoolean(struct UnkScriptOwner *owner, s32 idx
     return returnZero_800F3258(owner, idx);
 }
 
-s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptActor *actor) {
-    struct UnkScriptActor *arg1 = actor; // needed to match: the copy puts arg1 in s1 and str in s2
+s32 resolveScriptedNameTokenList(struct UnkScriptOwner *owner, struct UnkScriptActor *actor) {
+    struct UnkScriptActor *act = actor; // needed to match: the copy puts act in s1 and str in s2
     char *str;
     char buf[0x40];
     s32 i;
@@ -140,17 +146,17 @@ s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptAc
     struct UnkScriptToken *tok;
     struct UnkScriptLevelItem *item;
 
-    tok = ((struct UnkScriptTokenBlock *)arg1->unk24)->tokens;
+    tok = ((struct UnkScriptTokenBlock *)act->node)->tokens;
     for (i = 0; i < 8; i++) {
-        str = arg1->unk24 + tok->strOffset;
+        str = act->node + tok->strOffset;
         switch (tok->type) {
             case 1:
-                if ((s32)tok->a < arg1->unk34) {
+                if ((s32)tok->a < act->nodesPassed) {
                     break;
                 }
                 goto end;
             case 2:
-                if (getScriptObjectiveBoolean(arg0, (s32)tok->a) != (s32)tok->b) {
+                if (getScriptObjectiveBoolean(owner, (s32)tok->a) != (s32)tok->b) {
                     break;
                 }
                 goto copy;
@@ -170,32 +176,32 @@ s32 resolveScriptedNameTokenList(struct UnkScriptOwner *arg0, struct UnkScriptAc
             copy:
                 copyPipeDelimitedField(str, 0, buf);
             lookup:
-                arg1->unk28 = getLevelDatItemByName(buf);
-                arg1->unk34 = 0;
+                act->nextNode = getLevelDatItemByName(buf);
+                act->nodesPassed = 0;
                 return 1;
             case 6:
                 if ((s32)tok->a == 1) {
-                    arg0->unk1A5 = 1;
+                    owner->unk1A5 = 1;
                 }
                 return 0;
             case 7:
                 copyPipeDelimitedField(str, 0, buf);
                 item = getLevelDatItemByName(buf);
-                arg1->unk28 = item;
-                arg1->unk34 = 0;
-                arg1->unk104 = tok->a;
+                act->nextNode = item;
+                act->nodesPassed = 0;
+                act->waitTime = tok->a;
                 if (item->unk50 == 1) {
-                    arg1->unk14 += 180.0f;
+                    act->rotZ += 180.0f;
                 }
                 return 1;
             default:
-                arg1->unk28 = arg1->unk24;
+                act->nextNode = act->node;
                 return 1;
         }
         tok++;
     }
 end:
-    arg1->unk28 = arg1->unk24;
+    act->nextNode = act->node;
     return 1;
 }
 
@@ -220,41 +226,41 @@ struct UnkVec4f {
 
 struct UnkOrientState {
     u8 pad00[0x14];
-    f32 unk14;
+    f32 rotZ;
     u8 pad18[0x30];
-    f32 unk48;
+    f32 pathSpeed;
     u8 pad4C[0x14];
-    f32 unk60;
-    f32 unk64;
-    f32 unk68;
-    f32 unk6C;
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
-    f32 unk8C;
-    f32 unk90;
-    f32 unk94;
-    f32 unk98;
-    f32 unk9C;
-    f32 unkA0;
-    f32 unkA4;
-    f32 unkA8;
-    f32 unkAC;
-    f32 unkB0;
-    f32 unkB4;
-    f32 unkB8;
-    struct UnkVec4f unkBC;
-    f32 unkCC;
+    f32 bobAmplitude;
+    f32 bobAmplitudeOverride;
+    f32 bobAmplitudeCur;
+    f32 bobAmplitudeRate;
+    f32 bobRampTime;
+    f32 bobPhaseRate;
+    f32 rollRate;
+    f32 bobRollFactor;
+    f32 bobPhase;
+    f32 bobPhaseTarget;
+    f32 bobPhaseTimer;
+    f32 bobPhaseProgress;
+    f32 bobPhaseDelta;
+    f32 bobPhaseStart;
+    f32 roll;
+    f32 rollTarget;
+    f32 rollTimer;
+    f32 rollProgress;
+    f32 rollDelta;
+    f32 rollStart;
+    f32 prevPointX;
+    f32 prevPointY;
+    f32 prevPointZ;
+    struct UnkVec4f turnQuat;
+    f32 maxTurnAngle;
 };
 
 f32 cosf(f32);
 
 
-void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
+void computeRandomizedOrientationFrame(void *actor, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
     struct UnkVec4f q;
     struct UnkVec3f rot;
     struct UnkVec3f off;
@@ -269,117 +275,117 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     f32 diff;
     f32 t;
 
-    if (s->unk60 == 0.0f && s->unk64 == 0.0f && s->unk68 == 0.0f) {
+    if (s->bobAmplitude == 0.0f && s->bobAmplitudeOverride == 0.0f && s->bobAmplitudeCur == 0.0f) {
         goto reset;
     }
-    if (s->unk64 != 0.0f) { // needed to match: gives the target=unk64 mov.s copy
-        target = s->unk64;
+    if (s->bobAmplitudeOverride != 0.0f) { // needed to match: gives the target=bobAmplitudeOverride mov.s copy
+        target = s->bobAmplitudeOverride;
     } else {
-        target = s->unk60;
+        target = s->bobAmplitude;
     }
-    if (s->unk68 != target) {
-        if (s->unk6C == 0.0f) {
-            if (s->unk70 != 0.0f) {
-                s->unk6C = fabsf(target - s->unk68) / s->unk70;
+    if (s->bobAmplitudeCur != target) {
+        if (s->bobAmplitudeRate == 0.0f) {
+            if (s->bobRampTime != 0.0f) {
+                s->bobAmplitudeRate = fabsf(target - s->bobAmplitudeCur) / s->bobRampTime;
             } else {
-                s->unk6C = 100000.0f;
+                s->bobAmplitudeRate = 100000.0f;
             }
         }
-        if (s->unk68 < target) {
-            s->unk68 = s->unk68 + s->unk6C * dt;
-            if (target - 0.01f < s->unk68) {
-                s->unk68 = target;
-                s->unk6C = 0.0f;
+        if (s->bobAmplitudeCur < target) {
+            s->bobAmplitudeCur = s->bobAmplitudeCur + s->bobAmplitudeRate * dt;
+            if (target - 0.01f < s->bobAmplitudeCur) {
+                s->bobAmplitudeCur = target;
+                s->bobAmplitudeRate = 0.0f;
             }
         } else {
-            s->unk68 = s->unk68 - s->unk6C * dt;
-            if (s->unk68 < target + 0.01f) {
-                s->unk68 = target;
-                s->unk6C = 0.0f;
+            s->bobAmplitudeCur = s->bobAmplitudeCur - s->bobAmplitudeRate * dt;
+            if (s->bobAmplitudeCur < target + 0.01f) {
+                s->bobAmplitudeCur = target;
+                s->bobAmplitudeRate = 0.0f;
             }
         }
     }
-    s->unk88 -= dt;
-    if (s->unk88 <= 0.0f) {
-        s->unk88 = 120.0f;
+    s->bobPhaseTimer -= dt;
+    if (s->bobPhaseTimer <= 0.0f) {
+        s->bobPhaseTimer = 120.0f;
         {
             f32 x = ((f32)(rand() & 0x7F) - 64.0f) / 160.0f;
             f32 k = 0.1f; // needed to match: 0.1f loaded before the abs.s
             r = fabsfAsm(x) + k;
         }
-        if (0.0f < s->unk90) {
-            s->unk84 -= r;
-            if (s->unk84 < 0.0f) {
-                s->unk84 = 0.0f;
+        if (0.0f < s->bobPhaseDelta) {
+            s->bobPhaseTarget -= r;
+            if (s->bobPhaseTarget < 0.0f) {
+                s->bobPhaseTarget = 0.0f;
             }
         } else {
-            s->unk84 += r;
-            if (1.0f < s->unk84) {
-                s->unk84 = 1.0f;
+            s->bobPhaseTarget += r;
+            if (1.0f < s->bobPhaseTarget) {
+                s->bobPhaseTarget = 1.0f;
             }
         }
-        s->unk8C = 0.0f;
-        s->unk94 = s->unk80;
-        s->unk90 = s->unk84 - s->unk94; // needed to match: re-read of unk94 orders the loads
+        s->bobPhaseProgress = 0.0f;
+        s->bobPhaseStart = s->bobPhase;
+        s->bobPhaseDelta = s->bobPhaseTarget - s->bobPhaseStart; // needed to match: re-read of bobPhaseStart orders the loads
     }
-    if (s->unk80 != s->unk84) {
-        s->unk8C += s->unk74 * (s->unk48 * 0.25f);
-        if (1.0f <= s->unk8C) {
-            s->unk88 = 0.0f;
-            s->unk80 = s->unk84;
+    if (s->bobPhase != s->bobPhaseTarget) {
+        s->bobPhaseProgress += s->bobPhaseRate * (s->pathSpeed * 0.25f);
+        if (1.0f <= s->bobPhaseProgress) {
+            s->bobPhaseTimer = 0.0f;
+            s->bobPhase = s->bobPhaseTarget;
         } else {
-            s->unk80 = s->unk94 + (1.0f - cosf(s->unk8C * 3.1415927f)) * 0.5f * s->unk90;
+            s->bobPhase = s->bobPhaseStart + (1.0f - cosf(s->bobPhaseProgress * 3.1415927f)) * 0.5f * s->bobPhaseDelta;
         }
     } else {
-        s->unk88 = 0.0f;
+        s->bobPhaseTimer = 0.0f;
     }
-    s->unkA0 -= dt;
-    if (s->unkA0 <= 0.0f) {
+    s->rollTimer -= dt;
+    if (s->rollTimer <= 0.0f) {
         {
             f32 k = 10.0f; // needed to match: 10.0f loaded after the 120.0f
-            s->unkA0 = 120.0f;
-            if (s->unkA8 < 0.0f) {
+            s->rollTimer = 120.0f;
+            if (s->rollDelta < 0.0f) {
                 ang = fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + k;
             } else {
                 ang = -(fabsf(((f32)(rand() & 0x7F) - 64.0f) / 0.3764706f) + k);
             }
         }
-        ang *= s->unk48 * 0.25f;
-        s->unk9C = floatModulo(s->unk98 + ang + 360.0f, 360.0f);
-        s->unkA4 = 0.0f;
-        s->unkAC = s->unk98;
-        diff = fabsfAsm(s->unk9C - s->unkAC); // needed to match: unkAC, not unk98
+        ang *= s->pathSpeed * 0.25f;
+        s->rollTarget = floatModulo(s->roll + ang + 360.0f, 360.0f);
+        s->rollProgress = 0.0f;
+        s->rollStart = s->roll;
+        diff = fabsfAsm(s->rollTarget - s->rollStart); // needed to match: rollStart, not roll
         if (180.0f < diff) {
             diff = 360.0f - diff;
         }
-        t = floatModulo(s->unkAC + diff, 360.0f);
-        if (t < s->unk9C - 1.0f || s->unk9C + 1.0f < t) {
+        t = floatModulo(s->rollStart + diff, 360.0f);
+        if (t < s->rollTarget - 1.0f || s->rollTarget + 1.0f < t) {
             diff = -diff;
         }
-        s->unkA8 = diff;
+        s->rollDelta = diff;
     }
-    if (s->unk98 != s->unk9C) {
-        s->unkA4 += s->unk78;
-        if (1.0f <= s->unkA4) {
-            s->unkA0 = 0.0f;
-            s->unk98 = s->unk9C;
+    if (s->roll != s->rollTarget) {
+        s->rollProgress += s->rollRate;
+        if (1.0f <= s->rollProgress) {
+            s->rollTimer = 0.0f;
+            s->roll = s->rollTarget;
         } else {
-            s->unk98 = s->unkAC + (1.0f - cosf(s->unkA4 * 3.1415927f)) * 0.5f * s->unkA8;
+            s->roll = s->rollStart + (1.0f - cosf(s->rollProgress * 3.1415927f)) * 0.5f * s->rollDelta;
         }
     } else {
-        s->unkA0 = 0.0f;
+        s->rollTimer = 0.0f;
     }
-    s->unk98 = floatModulo(s->unk98, 360.0f);
+    s->roll = floatModulo(s->roll, 360.0f);
     off.v[0] = 0.0f;
-    off.v[1] = cosf(s->unk80 * 3.1415927f) * s->unk68 * 0.25f;
-    if (s->unk14 * (s->unk7C * (s->unk48 * 0.25f)) < 90.0f) {
-        off.v[1] *= cosf(s->unk14 * (s->unk7C * (s->unk48 * 0.25f)) * 0.017453292f);
+    off.v[1] = cosf(s->bobPhase * 3.1415927f) * s->bobAmplitudeCur * 0.25f;
+    if (s->rotZ * (s->bobRollFactor * (s->pathSpeed * 0.25f)) < 90.0f) {
+        off.v[1] *= cosf(s->rotZ * (s->bobRollFactor * (s->pathSpeed * 0.25f)) * 0.017453292f);
     } else {
         off.v[1] = 0.0f;
     }
-    off.v[1] *= s->unk48 * 0.25f;
+    off.v[1] *= s->pathSpeed * 0.25f;
     off.v[2] = 0.0f;
-    quatFromAxisAngle(q.v, m->fwd.v, -s->unk98);
+    quatFromAxisAngle(q.v, m->fwd.v, -s->roll);
     rotateVec3ByQuat(q.v, off.v, rot.v);
     m->pos.v[0] += rot.v[0];
     m->pos.v[1] += rot.v[1];
@@ -387,24 +393,24 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     p.v[0] = m->vel.v[0] + rot.v[0];
     p.v[1] = m->vel.v[1] + rot.v[1];
     p.v[2] = m->vel.v[2] + rot.v[2];
-    delta.v[0] = p.v[0] - s->unkB0;
-    delta.v[1] = p.v[1] - s->unkB4;
-    delta.v[2] = p.v[2] - s->unkB8;
-    s->unkB0 = p.v[0];
-    s->unkB4 = p.v[1];
-    s->unkB8 = p.v[2];
+    delta.v[0] = p.v[0] - s->prevPointX;
+    delta.v[1] = p.v[1] - s->prevPointY;
+    delta.v[2] = p.v[2] - s->prevPointZ;
+    s->prevPointX = p.v[0];
+    s->prevPointY = p.v[1];
+    s->prevPointZ = p.v[2];
     if (vec3Length(p.v) > 0.00001f && vec3Length(delta.v) > 0.00001f) {
         normalize_vector(p.v);
         normalize_vector(delta.v);
         vec3Cross(axis.v, delta.v, m->fwd.v);
         ang = acosfApprox(vec3Dot(p.v, m->fwd.v)) * 57.29578f;
-        ang *= s->unk48 * 0.25f;
+        ang *= s->pathSpeed * 0.25f;
         quatFromAxisAngle(q2.v, axis.v, -ang);
-        if (s->unkCC < ang) {
-            slerpQuaternions(s->unkBC.v, q2.v, s->unkCC / ang, q3.v);
+        if (s->maxTurnAngle < ang) {
+            slerpQuaternions(s->turnQuat.v, q2.v, s->maxTurnAngle / ang, q3.v);
             q2 = q3;
         }
-        s->unkBC = q2;
+        s->turnQuat = q2;
         rotateVec3ByQuat(q2.v, m->fwd.v, delta.v);
         m->fwd = delta;
         rotateVec3ByQuat(q2.v, m->up.v, delta.v);
@@ -413,10 +419,10 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
     }
     return;
 reset:
-    quatFromCardinalAxis(s->unkBC.v, 2, 0.0f);
-    s->unkB0 = 0.0f;
-    s->unkB4 = 0.0f;
-    s->unkB8 = 0.0f;
+    quatFromCardinalAxis(s->turnQuat.v, 2, 0.0f);
+    s->prevPointX = 0.0f;
+    s->prevPointY = 0.0f;
+    s->prevPointZ = 0.0f;
 }
 
 union UnkWord {
@@ -427,13 +433,13 @@ union UnkWord {
 struct UnkEffectCmd {
     u16 type;
     u8 pad02[0x26];
-    s32 unk28;
-    s32 unk2C;
-    s32 unk30;
-    s32 unk34;
-    s32 unk38;
-    s32 unk3C;
-    s32 unk40;
+    s32 condBooleanIdx;
+    s32 condCountIdx;
+    s32 condCountMin;
+    s32 addCountIdx;
+    s32 addCountAmount;
+    s32 setBooleanIdx;
+    s32 setBooleanValue;
     union UnkWord p[6];
 };
 
@@ -458,94 +464,94 @@ struct UnkEffectEvent {
 struct UnkEffectActor {
     u8 pad000[8];
     struct UnkType1Ramp ramp;
-    f32 unk68;
+    f32 bobAmplitude;
     u8 pad06C[0xC];
-    f32 unk78;
+    f32 bobRampTime;
     u8 pad07C[0x80];
-    f32 unkFC;
-    f32 unk100;
+    f32 tiltRate;
+    f32 tilt;
     u8 pad104[0xC];
-    u16 unk110;
+    u16 flags;
     u8 pad112[0x12];
     s32 unk124;
     void *unk128;
     u8 unk12C;
     u8 unk12D;
     u8 pad12E[0x6A];
-    u16 unk198;
+    u16 npcSlot;
     u8 pad19A[0xB];
     u8 unk1A5;
     u8 unk1A6;
 };
 
 struct UnkScriptCursor {
-    u8 *unk00;
+    u8 *name;
     u8 pad04[0x14];
-    u8 unk18;
+    u8 kind;
 };
 
-extern struct UnkScriptCursor D_mission_overlay_8010C480;
+extern struct UnkScriptCursor gActorType4NameMsg;
 struct UnkEffectIntensity;
 
 
-static inline void applyRampCmd(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
+static inline void applyRampCmd(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
     struct UnkEffectCmd *c1 = cmd;
     struct UnkType1Ramp *r;
 
-    if (arg0->unk110 & 0x20) {
+    if (actor->flags & 0x20) {
         return;
     }
-    r = &arg0->ramp;
+    r = &actor->ramp;
 
     if (cmd->p[1].i != 0) {
-        r->unk50 = r->unk48 * cmd->p[0].f;
+        r->targetSpeed = r->pathSpeed * cmd->p[0].f;
     } else {
-        r->unk50 = cmd->p[0].f;
+        r->targetSpeed = cmd->p[0].f;
     }
-    if (r->unk50 <= 0.0f) {
-        r->unk50 = 0.1f;
+    if (r->targetSpeed <= 0.0f) {
+        r->targetSpeed = 0.1f;
     }
-    r->unk4C = r->unk48;
-    r->unk54 = r->unk50 - r->unk48;
-    if (r->unk54 != 0.0f) {
-        r->unk58 = 0.0f;
+    r->rampStartSpeed = r->pathSpeed;
+    r->rampDelta = r->targetSpeed - r->pathSpeed;
+    if (r->rampDelta != 0.0f) {
+        r->rampProgress = 0.0f;
         if (0.0f < c1->p[2].f) {
-            r->unk5C = 1.0f / c1->p[2].f;
+            r->rampRate = 1.0f / c1->p[2].f;
         } else {
-            r->unk48 = r->unk50;
-            r->unk2C = r->unk50 / r->unk24->unk24;
+            r->pathSpeed = r->targetSpeed;
+            r->paramRate = r->targetSpeed / r->node->length;
         }
     }
 }
 
-static inline void applyScaleCmd(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
+static inline void applyScaleCmd(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
     struct UnkEffectCmd *c1 = cmd;
 
     if (cmd->p[1].i == 0) {
-        arg0->unk68 = cmd->p[0].f * 0.25f;
+        actor->bobAmplitude = cmd->p[0].f * 0.25f;
     } else {
-        arg0->unk68 *= cmd->p[0].f * 0.25f;
+        actor->bobAmplitude *= cmd->p[0].f * 0.25f;
     }
-    arg0->unk78 = c1->p[2].f;
+    actor->bobRampTime = c1->p[2].f;
 }
 
-s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *cmd) {
+s32 runActorEffectCommand(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
     struct UnkEffectEvent ev;
     u8 *str;
     struct UnkEffectCmd *c = cmd;
     struct UnkEffectCmd *c2;
 
-    if (c->unk28 != 0 && !getScriptObjectiveBoolean((struct UnkScriptOwner *)arg0, c->unk28)) {
+    if (c->condBooleanIdx != 0 && !getScriptObjectiveBoolean((struct UnkScriptOwner *)actor, c->condBooleanIdx)) {
         return 0;
     }
-    if (c->unk2C != 0 && gObjectiveCounts[c->unk2C - 1] < c->unk30) {
+    if (c->condCountIdx != 0 && gObjectiveCounts[c->condCountIdx - 1] < c->condCountMin) {
         return 0;
     }
-    if (c->unk3C != 0) {
-        gObjectiveBooleans[c->unk3C - 1] = c->unk40;
+    if (c->setBooleanIdx != 0) {
+        gObjectiveBooleans[c->setBooleanIdx - 1] = c->setBooleanValue;
     }
-    if (c->unk34 != 0) {
-        gObjectiveCounts[c->unk34 - 1] += c->unk38;
+    if (c->addCountIdx != 0) {
+        gObjectiveCounts[c->addCountIdx - 1] += c->addCountAmount;
     }
     switch (cmd->type) {
         case 0x1A:
@@ -556,41 +562,41 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
             ev.u0C = cmd->p[3].f;
             ev.u10 = cmd->p[4].f;
             ev.u14 = cmd->p[5].f;
-            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
+            slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&ev);
             return 0;
         case 0x1B:
-            applyRampCmd(arg0, cmd);
+            applyRampCmd(actor, cmd);
             break;
         case 0x1C:
-            if (arg0->unk110 & 0x20) {
+            if (actor->flags & 0x20) {
                 return 0;
             }
-            applyScaleCmd(arg0, cmd);
+            applyScaleCmd(actor, cmd);
             break;
         case 0x1D:
             if (cmd->p[0].i != 0) {
-                arg0->unk1A5 = 1;
+                actor->unk1A5 = 1;
             }
-            arg0->unk1A6 = 1;
+            actor->unk1A6 = 1;
             break;
         case 0x20:
-            arg0->unk12C = cmd->p[0].i;
-            arg0->unk12D = cmd->p[1].i;
-            setEffectIntensity((struct UnkEffectIntensity *)arg0, cmd->p[4].f);
+            actor->unk12C = cmd->p[0].i;
+            actor->unk12D = cmd->p[1].i;
+            setEffectIntensity((struct UnkEffectIntensity *)actor, cmd->p[4].f);
             str = (u8 *)(cmd->p[2].i + (s32)cmd);
             if (*str == 0 || *str == '-') {
-                arg0->unk128 = NULL;
+                actor->unk128 = NULL;
             } else {
-                arg0->unk128 = str;
+                actor->unk128 = str;
             }
-            arg0->unk124 = 0;
+            actor->unk124 = 0;
             ev.kind = 4;
             ev.u0.i = cmd->p[3].i;
             ev.u4.f = cmd->p[4].f;
-            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
+            slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&ev);
             return 0;
         case 0x22:
-            if (arg0->unk110 & 0x20) {
+            if (actor->flags & 0x20) {
                 return 0;
             }
             ev.kind = 1;
@@ -613,33 +619,33 @@ s32 updateNpcEffectIntensity(struct UnkEffectActor *arg0, struct UnkEffectCmd *c
             if (ev.u0.f == 0.0f && ev.u8_.b.a == 0 && ev.u8_.b.b == 0) {
                 return 0;
             }
-            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&ev);
+            slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&ev);
             break; // needed to match: break (not return 0) keeps this copy of the call as the cross-jump target
         case 0x23:
             if (cmd->p[0].i != 0) {
-                arg0->unkFC = 1.0f / cmd->p[1].f;
-                arg0->unk100 = 0.0f;
+                actor->tiltRate = 1.0f / cmd->p[1].f;
+                actor->tilt = 0.0f;
             } else {
-                arg0->unkFC = -1.0f / cmd->p[1].f;
-                arg0->unk100 = 1.0f;
+                actor->tiltRate = -1.0f / cmd->p[1].f;
+                actor->tilt = 1.0f;
             }
             break;
         case 0x4E:
-            D_mission_overlay_8010C480.unk18 = 7;
-            D_mission_overlay_8010C480.unk00 = (u8 *)(cmd->p[0].i + (s32)cmd);
+            gActorType4NameMsg.kind = 7;
+            gActorType4NameMsg.name = (u8 *)(cmd->p[0].i + (s32)cmd);
             return 1;
     }
     return 0;
 }
 
-/* One timed event of a type-1 animation: when unk30 reaches `time`, command `cmdIdx` runs. */
+/* One timed event of a type-1 animation: when splineT reaches `time`, command `cmdIdx` runs. */
 struct UnkType1Event {
     f32 time;
     u16 unk4;
     u16 cmdIdx;
 };
 
-/* Entry of the table at (u8 *)src + 0xD4 + src->unkD8. */
+/* Entry of the table at (u8 *)src + 0xD4 + src->cmdTableOffset. */
 struct UnkType1CmdRef {
     u16 unk0;
     u16 idx;
@@ -647,93 +653,93 @@ struct UnkType1CmdRef {
 
 struct UnkType1Src {
     u8 pad00[0x10];
-    u8 unk10[0xC];
+    u8 spline[0xC];
     s32 unk1C;
     struct UnkType1Vec3 *unk20;
-    f32 unk24;
-    s32 unk28;
-    struct UnkType1Event *unk2C;
+    f32 length;
+    s32 eventCount;
+    struct UnkType1Event *events;
     u8 pad30[0x10];
-    s32 unk40;
-    s32 unk44;
-    s32 unk48;
-    s32 unk4C;
+    s32 addCountIdx;
+    s32 addCountAmount;
+    s32 setBooleanIdx;
+    s32 setBooleanValue;
     s32 unk50;
     u8 pad54[0x84];
-    s32 unkD8;
+    s32 cmdTableOffset;
 };
 
 struct UnkType1Anim {
     s32 unk00;
     struct UnkType1Vec3 *unk04;
     struct UnkType1Vec3 *unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    struct UnkVec3f unk18;
-    struct UnkType1Src *unk24;
-    struct UnkType1Src *unk28;
-    f32 unk2C;
-    f32 unk30;
-    s32 unk34;
-    f32 unk38;
-    s32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-    f32 unk58;
-    f32 unk5C;
-    f32 unk60;
-    f32 unk64;
-    f32 unk68;
-    f32 unk6C;
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
+    f32 rotX;
+    f32 rotY;
+    f32 rotZ;
+    struct UnkVec3f groundNormal;
+    struct UnkType1Src *node;
+    struct UnkType1Src *nextNode;
+    f32 paramRate;
+    f32 splineT;
+    s32 nodesPassed;
+    f32 heightOffset;
+    s32 nextEventIdx;
+    f32 nextEventTime;
+    f32 splineArg;
+    f32 pathSpeed;
+    f32 rampStartSpeed;
+    f32 targetSpeed;
+    f32 rampDelta;
+    f32 rampProgress;
+    f32 rampRate;
+    f32 bobAmplitude;
+    f32 bobAmplitudeOverride;
+    f32 bobAmplitudeCur;
+    f32 bobAmplitudeRate;
+    f32 bobRampTime;
+    f32 bobPhaseRate;
+    f32 rollRate;
+    f32 bobRollFactor;
+    f32 bobPhase;
+    f32 bobPhaseTarget;
+    f32 bobPhaseTimer;
     u8 pad8C[4];
-    f32 unk90;
+    f32 bobPhaseDelta;
     u8 pad94[4];
-    f32 unk98;
-    f32 unk9C;
-    f32 unkA0;
+    f32 roll;
+    f32 rollTarget;
+    f32 rollTimer;
     u8 padA4[4];
-    f32 unkA8;
+    f32 rollDelta;
     u8 padAC[4];
-    f32 unkB0;
-    f32 unkB4;
-    f32 unkB8;
-    f32 unkBC[4];
-    f32 unkCC;
-    struct UnkVec3f unkD0;
-    f32 unkDC;
-    f32 unkE0;
-    f32 unkE4;
-    f32 unkE8;
-    f32 unkEC;
-    f32 unkF0;
-    f32 unkF4;
-    f32 unkF8;
-    u8 unkFC;
-    u8 unkFD;
-    u8 unkFE;
+    f32 prevPointX;
+    f32 prevPointY;
+    f32 prevPointZ;
+    f32 turnQuat[4];
+    f32 maxTurnAngle;
+    struct UnkVec3f splinePos;
+    f32 offsetDist;
+    f32 offsetAngle;
+    f32 pushAngle;
+    f32 pushDist;
+    f32 pushProgress;
+    f32 pushRate;
+    f32 tiltRate;
+    f32 tilt;
+    u8 waitBooleanIdx;
+    u8 waitBooleanValue;
+    u8 waitCountIdx;
     u8 padFF;
-    s32 unk100;
-    f32 unk104;
+    s32 waitCountMin;
+    f32 waitTime;
 };
 
 struct UnkSlotEvent5 {
-    u16 unk00;
-    u16 unk02;
-    u16 unk04;
-    u16 unk06;
-    s32 unk08;
+    u16 srcSlot;
+    u16 owner;
+    u16 damageKind;
+    u16 amount;
+    s32 hit;
 };
 
 /* The level DAT header: +0x3C is the type-7 entry table (effect commands). */
@@ -745,7 +751,7 @@ struct UnkType1LevelDat {
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
 
-s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
+s32 executeActorType1Effect(struct UnkType1Actor *actor, f32 dt) {
     Mat4x3 rm;
     struct UnkVec3f prev;
     struct UnkEffectEvent msg;
@@ -755,106 +761,106 @@ s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
     u8 fired;
     f32 t;
 
-    s = (struct UnkType1Anim *)&arg0->sub;
+    s = (struct UnkType1Anim *)&actor->sub;
     stop = 0;
-    m = getNpcContextField8(arg0->unk198);
-    prev = s->unkD0;
+    m = getNpcFrame(actor->npcSlot);
+    prev = s->splinePos;
     fired = 0;
-    t = s->unk104;
-    if (t != 0.0f || (*(s32 *)&s->unkFC & 0xFF00FF00) != 0) { /* unkFC and unkFE tested as one word */
+    t = s->waitTime;
+    if (t != 0.0f || (*(s32 *)&s->waitBooleanIdx & 0xFF00FF00) != 0) { /* waitBooleanIdx and waitCountIdx tested as one word */
         if (t > 0.0f) {
             t -= dt;
-            s->unk104 = t;
+            s->waitTime = t;
             if (t > 0.0f) {
                 goto stopped;
             }
-            s->unk104 = 0.0f;
+            s->waitTime = 0.0f;
         }
-        if (s->unkFC != 0 && gObjectiveBooleans[s->unkFC - 1] != s->unkFD) {
+        if (s->waitBooleanIdx != 0 && gObjectiveBooleans[s->waitBooleanIdx - 1] != s->waitBooleanValue) {
             stop = 1;
             goto anim;
         }
-        if (s->unkFE != 0 && gObjectiveCounts[s->unkFE - 1] < s->unk100) {
+        if (s->waitCountIdx != 0 && gObjectiveCounts[s->waitCountIdx - 1] < s->waitCountMin) {
         stopped:
             stop = 1;
             goto anim;
         }
-        if (arg0->unk110 & 2) {
-            s->unkFE = 0;
-            s->unkFC = 0;
+        if (actor->flags & 2) {
+            s->waitCountIdx = 0;
+            s->waitBooleanIdx = 0;
             msg.kind = 3;
-            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
+            slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&msg);
         }
     }
-    if (s->unk48 != s->unk50) {
-        s->unk58 += s->unk5C * dt;
-        if (s->unk58 >= 1.0f) {
-            s->unk48 = s->unk50;
+    if (s->pathSpeed != s->targetSpeed) {
+        s->rampProgress += s->rampRate * dt;
+        if (s->rampProgress >= 1.0f) {
+            s->pathSpeed = s->targetSpeed;
         } else {
-            s->unk48 = s->unk4C + sinf(s->unk58 * 3.1415927f * 0.5f) * s->unk54;
+            s->pathSpeed = s->rampStartSpeed + sinf(s->rampProgress * 3.1415927f * 0.5f) * s->rampDelta;
         }
-        s->unk2C = s->unk48 / s->unk24->unk24;
-        if (arg0->unk110 & 1) {
+        s->paramRate = s->pathSpeed / s->node->length;
+        if (actor->flags & 1) {
             msg.kind = 2;
-            msg.u0.f = s->unk48;
-            slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
+            msg.u0.f = s->pathSpeed;
+            slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&msg);
         }
     }
-    s->unk30 += s->unk2C * dt;
-    if (s->unk30 > 1.0f) {
+    s->splineT += s->paramRate * dt;
+    if (s->splineT > 1.0f) {
         struct UnkType1Src *cur;
         struct UnkType1Src *nx;
         f32 saved;
-        s->unk34++;
-        cur = s->unk24;
-        if (cur->unk40 != 0) {
-            gObjectiveCounts[cur->unk40 - 1] += cur->unk44;
+        s->nodesPassed++;
+        cur = s->node;
+        if (cur->addCountIdx != 0) {
+            gObjectiveCounts[cur->addCountIdx - 1] += cur->addCountAmount;
         }
-        if (cur->unk48 != 0) {
-            gObjectiveBooleans[cur->unk48 - 1] = cur->unk4C;
+        if (cur->setBooleanIdx != 0) {
+            gObjectiveBooleans[cur->setBooleanIdx - 1] = cur->setBooleanValue;
         }
         /* the callers saw a u8 return */
-        if (!(u8)resolveScriptedNameTokenList((struct UnkScriptOwner *)arg0, (struct UnkScriptActor *)s)) {
-            arg0->unk1A4 = 1;
+        if (!(u8)resolveScriptedNameTokenList((struct UnkScriptOwner *)actor, (struct UnkScriptActor *)s)) {
+            actor->finished = 1;
             return 0;
         }
-        nx = s->unk28;
-        s->unk30 = (s->unk30 - 1.0f) / s->unk2C * (s->unk48 / nx->unk24);
-        saved = s->unk14;
+        nx = s->nextNode;
+        s->splineT = (s->splineT - 1.0f) / s->paramRate * (s->pathSpeed / nx->length);
+        saved = s->rotZ;
         {
-            f32 dd = nx->unk24;
-            s->unk2C = s->unk48 / dd;
+            f32 dd = nx->length;
+            s->paramRate = s->pathSpeed / dd;
         }
-        s->unk24 = nx;
-        s->unk28 = NULL;
+        s->node = nx;
+        s->nextNode = NULL;
         s->unk00 = nx->unk1C;
-        s->unk04 = s->unk24->unk20;
-        s->unk08 = s->unk24->unk20 + s->unk00;
-        setupActorAnchorTransformType1(s, s->unk24->unk10, &s->unkD0, (struct UnkAnchorTransform *)&s->unk0C,
-                                       s->unk30);
-        s->unk14 = saved;
-        s->unk3C = 0;
-        if (s->unk24->unk28 != 0) {
-            s->unk40 = s->unk24->unk2C->time;
+        s->unk04 = s->node->unk20;
+        s->unk08 = s->node->unk20 + s->unk00;
+        setupActorAnchorTransformType1(s, s->node->spline, &s->splinePos, (struct UnkAnchorTransform *)&s->rotX,
+                                       s->splineT);
+        s->rotZ = saved;
+        s->nextEventIdx = 0;
+        if (s->node->eventCount != 0) {
+            s->nextEventTime = s->node->events->time;
         } else {
-            s->unk40 = 10.0f;
+            s->nextEventTime = 10.0f;
         }
     }
 anim:
-    placeOnSplineWithOrientation(s, s->unk24->unk10, &s->unkD0, &s->unk0C, s->unk44, 1.0f, s->unk30);
-    m->vel.v[0] = (s->unkD0.v[0] - prev.v[0]) / dt;
-    m->vel.v[1] = (s->unkD0.v[1] - prev.v[1]) / dt;
-    m->vel.v[2] = (s->unkD0.v[2] - prev.v[2]) / dt;
-    buildRotationMatrixZ(rm, s->unk14);
-    rotateMat34X(rm, s->unk0C);
-    rotateMat34Y(rm, s->unk10);
+    placeOnSplineWithOrientation(s, s->node->spline, &s->splinePos, &s->rotX, s->splineArg, 1.0f, s->splineT);
+    m->vel.v[0] = (s->splinePos.v[0] - prev.v[0]) / dt;
+    m->vel.v[1] = (s->splinePos.v[1] - prev.v[1]) / dt;
+    m->vel.v[2] = (s->splinePos.v[2] - prev.v[2]) / dt;
+    buildRotationMatrixZ(rm, s->rotZ);
+    rotateMat34X(rm, s->rotX);
+    rotateMat34Y(rm, s->rotY);
     m->up.v[0] = rm[0][1];
     m->up.v[1] = rm[1][1];
     m->up.v[2] = rm[2][1];
     m->fwd.v[0] = rm[0][2];
     m->fwd.v[1] = rm[1][2];
     m->fwd.v[2] = rm[2][2];
-    if (arg0->unk110 & 8) {
+    if (actor->flags & 8) {
         struct UnkVec3f up = { { 0.0f, 1.0f, 0.0f } };
         Vec3f c1;
         Vec3f c2;
@@ -870,91 +876,91 @@ anim:
         rotateVec3ByQuat(q, m->fwd.v, up.v);
         m->fwd = up;
     }
-    if (s->unk30 >= s->unk40) {
-        struct UnkType1Src *p = s->unk24;
+    if (s->splineT >= s->nextEventTime) {
+        struct UnkType1Src *p = s->node;
         s32 idx;
         /* the table sits at a byte offset from the source */
-        struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->unkD8 + 0xD4));
-        fired = updateNpcEffectIntensity((struct UnkEffectActor *)arg0,
-                                         ((struct UnkType1LevelDat *)gLevelDat.file)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
-        idx = s->unk3C + 1;
-        s->unk3C = idx;
-        if (idx < s->unk24->unk28) {
-            s->unk40 = s->unk24->unk2C[idx].time;
+        struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->cmdTableOffset + 0xD4));
+        fired = runActorEffectCommand((struct UnkEffectActor *)actor,
+                                         ((struct UnkType1LevelDat *)gLevelDat.file)->cmds[tb[p->events[s->nextEventIdx].cmdIdx].idx]);
+        idx = s->nextEventIdx + 1;
+        s->nextEventIdx = idx;
+        if (idx < s->node->eventCount) {
+            s->nextEventTime = s->node->events[idx].time;
         } else {
-            s->unk40 = 10.0f;
+            s->nextEventTime = 10.0f;
         }
     }
-    if (s->unkDC > 0.0f) {
+    if (s->offsetDist > 0.0f) {
         Vec3f off;
         Vec3f v;
         Vec4f q;
         v[0] = 0.0f;
-        v[1] = s->unkDC * 0.25f;
+        v[1] = s->offsetDist * 0.25f;
         v[2] = 0.0f;
-        quatFromAxisAngle(q, m->fwd.v, -s->unkE0);
+        quatFromAxisAngle(q, m->fwd.v, -s->offsetAngle);
         rotateVec3ByQuat(q, v, off);
-        m->pos.v[0] = s->unkD0.v[0] + off[0];
-        m->pos.v[1] = s->unkD0.v[1] + off[1];
-        m->pos.v[2] = s->unkD0.v[2] + off[2];
+        m->pos.v[0] = s->splinePos.v[0] + off[0];
+        m->pos.v[1] = s->splinePos.v[1] + off[1];
+        m->pos.v[2] = s->splinePos.v[2] + off[2];
     } else {
-        m->pos = s->unkD0;
+        m->pos = s->splinePos;
     }
-    if (s->unkE8 > 0.0f) {
-        s->unkEC += dt * s->unkF0;
-        if (s->unkEC < 1.0f) {
+    if (s->pushDist > 0.0f) {
+        s->pushProgress += dt * s->pushRate;
+        if (s->pushProgress < 1.0f) {
             Vec3f w;
             Vec4f q;
             f32 k;
             w[2] = 0.0f;
             w[0] = 0.0f;
-            k = 1.0f - (cosf((s->unkEC + s->unkEC) * 3.1415927f) + 1.0f) * 0.5f;
-            w[1] = -s->unkE8 * k;
-            quatFromAxisAngle(q, m->fwd.v, s->unkE4);
+            k = 1.0f - (cosf((s->pushProgress + s->pushProgress) * 3.1415927f) + 1.0f) * 0.5f;
+            w[1] = -s->pushDist * k;
+            quatFromAxisAngle(q, m->fwd.v, s->pushAngle);
             rotateVec3ByQuat(q, w, w);
             m->pos.v[0] += w[0];
             m->pos.v[1] += w[1];
             m->pos.v[2] += w[2];
             if (sampleTerrainHeightAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) < m->pos.v[1]) {
                 struct UnkSlotEvent5 msg2;
-                msg2.unk00 = 0xFFFF;
-                msg2.unk02 = 0xFFFF;
-                msg2.unk04 = 7;
-                msg2.unk06 = 0xFFFF;
-                msg2.unk08 = 0;
-                slotDispatcherIter(arg0->unk198, 5, (UNIDENTIFIED_TYPE *)&msg2);
+                msg2.srcSlot = 0xFFFF;
+                msg2.owner = 0xFFFF;
+                msg2.damageKind = 7;
+                msg2.amount = 0xFFFF;
+                msg2.hit = 0;
+                slotDispatcherIter(actor->npcSlot, 5, (UNIDENTIFIED_TYPE *)&msg2);
             }
         } else {
-            s->unkE8 = 0.0f;
+            s->pushDist = 0.0f;
         }
     }
     if (!stop) {
-        computeRandomizedOrientationFrame(arg0, (struct UnkOrientState *)s, m, dt);
+        computeRandomizedOrientationFrame(actor, (struct UnkOrientState *)s, m, dt);
     }
-    if (s->unkF8 != 0.0f || s->unkF4 != 0.0f) {
+    if (s->tilt != 0.0f || s->tiltRate != 0.0f) {
         Vec3f w;
         Vec4f q;
         f32 ang;
         f32 *ax;
-        if (s->unkF4 > 0.0f) {
-            s->unkF8 += s->unkF4 * dt;
-            if (s->unkF8 > 1.0f) {
-                s->unkF8 = 1.0f;
-                s->unkF4 = 0.0f;
+        if (s->tiltRate > 0.0f) {
+            s->tilt += s->tiltRate * dt;
+            if (s->tilt > 1.0f) {
+                s->tilt = 1.0f;
+                s->tiltRate = 0.0f;
             }
-        } else if (s->unkF4 < 0.0f) {
-            s->unkF8 += s->unkF4 * dt;
-            if (s->unkF8 < 0.0f) {
-                s->unkF8 = 0.0f;
-                s->unkF4 = 0.0f;
+        } else if (s->tiltRate < 0.0f) {
+            s->tilt += s->tiltRate * dt;
+            if (s->tilt < 0.0f) {
+                s->tilt = 0.0f;
+                s->tiltRate = 0.0f;
             }
         }
         ax = w;
         vec3Cross(ax, m->up.v, m->fwd.v);
-        if (s->unk24->unk50 == 0) {
-            quatFromAxisAngle(q, ax, acosfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+        if (s->node->unk50 == 0) {
+            quatFromAxisAngle(q, ax, acosfApprox(cosf(s->tilt * 3.1415927f)) * 57.29578f * 0.5f);
         } else {
-            quatFromAxisAngle(q, ax, -acosfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+            quatFromAxisAngle(q, ax, -acosfApprox(cosf(s->tilt * 3.1415927f)) * 57.29578f * 0.5f);
         }
         rotateVec3ByQuat(q, m->fwd.v, w);
         m->fwd = *(struct UnkVec3f *)w;
@@ -962,34 +968,34 @@ anim:
         m->up = *(struct UnkVec3f *)w;
     }
     if (fired) {
-        slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&D_mission_overlay_8010C480);
+        slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&gActorType4NameMsg);
         return 1;
     }
-    if (arg0->unk110 & 4) {
-        if (!(arg0->unk110 & 0x10)) {
-            m->pos.v[1] = sampleTerrainHeightAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) - s->unk38 * 0.25f;
+    if (actor->flags & 4) {
+        if (!(actor->flags & 0x10)) {
+            m->pos.v[1] = sampleTerrainHeightAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) - s->heightOffset * 0.25f;
         } else {
             f32 terr[10];
             struct UnkVec3f c;
             Vec4f q;
             f32 ang;
             m->pos.v[1] = sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr) -
-                          s->unk38 * 0.25f;
-            ang = acosfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+                          s->heightOffset * 0.25f;
+            ang = acosfApprox(vec3Dot(s->groundNormal.v, &terr[3])) * 57.29578f;
             if (ang > 0.0001f) {
                 if (dt * 30.0f < ang) {
                     ang = dt * 30.0f;
                 }
-                vec3Cross(c.v, s->unk18.v, &terr[3]);
+                vec3Cross(c.v, s->groundNormal.v, &terr[3]);
                 quatFromAxisAngleSafe(q, c.v, ang);
-                rotateVec3ByQuat(q, s->unk18.v, c.v);
-                s->unk18 = c;
+                rotateVec3ByQuat(q, s->groundNormal.v, c.v);
+                s->groundNormal = c;
             } else {
-                s->unk18 = *(struct UnkVec3f *)&terr[3];
+                s->groundNormal = *(struct UnkVec3f *)&terr[3];
             }
-            ang = acosfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+            ang = acosfApprox(vec3Dot(s->groundNormal.v, m->up.v)) * 57.29578f;
             if (ang > 0.0001f) {
-                vec3Cross(c.v, m->up.v, s->unk18.v);
+                vec3Cross(c.v, m->up.v, s->groundNormal.v);
                 quatFromAxisAngleSafe(q, c.v, ang);
                 rotateVec3ByQuat(q, m->fwd.v, c.v);
                 m->fwd = c;
@@ -997,27 +1003,27 @@ anim:
                 m->up = c;
             }
         }
-    } else if (arg0->unk110 & 0x10) {
+    } else if (actor->flags & 0x10) {
         f32 terr[10];
         struct UnkVec3f c;
         Vec4f q;
         f32 ang;
         sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr);
-        ang = acosfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->groundNormal.v, &terr[3])) * 57.29578f;
         if (ang > 0.0001f) {
             if (dt * 30.0f < ang) {
                 ang = dt * 30.0f;
             }
-            vec3Cross(c.v, s->unk18.v, &terr[3]);
+            vec3Cross(c.v, s->groundNormal.v, &terr[3]);
             quatFromAxisAngleSafe(q, c.v, ang);
-            rotateVec3ByQuat(q, s->unk18.v, c.v);
-            s->unk18 = c;
+            rotateVec3ByQuat(q, s->groundNormal.v, c.v);
+            s->groundNormal = c;
         } else {
-            s->unk18 = *(struct UnkVec3f *)&terr[3];
+            s->groundNormal = *(struct UnkVec3f *)&terr[3];
         }
-        ang = acosfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->groundNormal.v, m->up.v)) * 57.29578f;
         if (ang > 0.0001f) {
-            vec3Cross(c.v, m->up.v, s->unk18.v);
+            vec3Cross(c.v, m->up.v, s->groundNormal.v);
             quatFromAxisAngleSafe(q, c.v, ang);
             rotateVec3ByQuat(q, m->fwd.v, c.v);
             m->fwd = c;
@@ -1038,23 +1044,23 @@ struct UnkType2Target {
 
 struct UnkType2Sub {
     struct UnkVec3f dir;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 returnTurnRate;
+    f32 turnRate;
+    f32 speed;
+    f32 wanderTimer;
+    f32 wanderAngle;
+    f32 wanderAngleRange;
+    f32 wanderInterval;
+    f32 wanderIntervalRange;
+    f32 wanderTurnRate;
     struct UnkType2Target *target;
-    u8 unk34;
-    u8 unk35;
+    u8 turning;
+    u8 turnDone;
 };
 
 
-void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
-    struct UnkType2Sub *s = (struct UnkType2Sub *)&arg0->sub;
+void executeActorType2Effect(struct UnkType1Actor *actor, f32 dt) {
+    struct UnkType2Sub *s = (struct UnkType2Sub *)&actor->sub;
     struct UnkNpcFrame *ctx;
     Vec3f d;
     struct UnkVec3f dir;
@@ -1066,7 +1072,7 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     f32 r;
     f32 t;
 
-    ctx = getNpcContextField8(arg0->unk198);
+    ctx = getNpcFrame(actor->npcSlot);
     t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
     d[0] = ctx->pos.v[0] + t - s->target->pos.v[0];
     t = ctx->vel.v[1];
@@ -1083,34 +1089,34 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     ang = acosfApprox(vec3Dot(dir.v, ctx->fwd.v)) * 57.29578f;
     len = vec3Length(d);
     if (s->target->radius <= len) {
-        if (s->unk34 == 0) {
-            if (s->unk35 == 0) {
+        if (s->turning == 0) {
+            if (s->turnDone == 0) {
                 quatFromAxisAngle(q, dir.v, 180.0f);
                 rotateVec3ByQuat(q, ctx->fwd.v, dir.v);
                 s->dir.v[0] = -dir.v[0];
                 s->dir.v[1] = -dir.v[1];
                 s->dir.v[2] = -dir.v[2];
-                s->unk34 = 1;
-                s->unk35 = 0;
-                s->unk10 = s->unk0C;
+                s->turning = 1;
+                s->turnDone = 0;
+                s->turnRate = s->returnTurnRate;
             } else if (ang < 112.5f) {
                 vec3Cross(axis, dir.v, ctx->fwd.v);
                 quatFromAxisAngleSafe(q, axis, 180.0f - ang);
                 rotateVec3ByQuat(q, ctx->fwd.v, s->dir.v);
-                s->unk34 = 1;
-                s->unk35 = 0;
-                s->unk10 = s->unk0C;
+                s->turning = 1;
+                s->turnDone = 0;
+                s->turnRate = s->returnTurnRate;
             }
         } else if (s->target->radius + 0.25f <= len) {
-            s->unk34 = 0;
-            s->unk35 = 0;
+            s->turning = 0;
+            s->turnDone = 0;
         }
     } else {
-        if (s->unk24 != 0.0f) {
-            s->unk18 -= arg1;
-            if (s->unk34 == 0 && s->unk18 <= 0.0f) {
-                s->unk18 = s->unk24 + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28));
-                ang = s->unk1C + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20));
+        if (s->wanderInterval != 0.0f) {
+            s->wanderTimer -= dt;
+            if (s->turning == 0 && s->wanderTimer <= 0.0f) {
+                s->wanderTimer = s->wanderInterval + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->wanderIntervalRange));
+                ang = s->wanderAngle + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->wanderAngleRange));
                 if (rand() & 1) {
                     r = ang;
                 } else {
@@ -1118,18 +1124,18 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
                 }
                 quatFromAxisAngle(q, ctx->up.v, r);
                 rotateVec3ByQuat(q, ctx->fwd.v, s->dir.v);
-                s->unk34 = 1;
-                s->unk10 = s->unk2C;
+                s->turning = 1;
+                s->turnRate = s->wanderTurnRate;
             }
         }
-        s->unk35 = 0;
+        s->turnDone = 0;
     }
-    maxTurn = s->unk10 * 30.0f * arg1;
-    if (arg0->unk110 & 4) {
+    maxTurn = s->turnRate * 30.0f * dt;
+    if (actor->flags & 4) {
         s->dir.v[1] = 0.0f;
         normalize_vector(s->dir.v);
     }
-    if (s->unk34 != 0) {
+    if (s->turning != 0) {
         ang = acosfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
         if (0.01f < ang) {
             vec3Cross(axis, ctx->fwd.v, s->dir.v);
@@ -1144,23 +1150,23 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
             orthonormalizeFrame((void *)ctx);
         } else {
             ctx->fwd = s->dir;
-            s->unk34 = 0;
-            s->unk35 = 1;
+            s->turning = 0;
+            s->turnDone = 1;
         }
     }
-    ctx->vel.v[0] = ctx->fwd.v[0] * s->unk14;
-    ctx->vel.v[1] = ctx->fwd.v[1] * s->unk14;
-    ctx->vel.v[2] = ctx->fwd.v[2] * s->unk14;
-    ctx->pos.v[0] += ctx->vel.v[0] * arg1;
-    ctx->pos.v[1] += ctx->vel.v[1] * arg1;
-    ctx->pos.v[2] += ctx->vel.v[2] * arg1;
-    if (arg0->unk110 & 4) {
+    ctx->vel.v[0] = ctx->fwd.v[0] * s->speed;
+    ctx->vel.v[1] = ctx->fwd.v[1] * s->speed;
+    ctx->vel.v[2] = ctx->fwd.v[2] * s->speed;
+    ctx->pos.v[0] += ctx->vel.v[0] * dt;
+    ctx->pos.v[1] += ctx->vel.v[1] * dt;
+    ctx->pos.v[2] += ctx->vel.v[2] * dt;
+    if (actor->flags & 4) {
         ctx->pos.v[1] = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
 
-void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
-    struct UnkType2Sub *s = (struct UnkType2Sub *)&arg0->sub;
+void executeActorType3Effect(struct UnkType1Actor *actor, f32 dt) {
+    struct UnkType2Sub *s = (struct UnkType2Sub *)&actor->sub;
     struct UnkNpcFrame *ctx;
     Vec3f d;
     struct UnkVec3f e;
@@ -1173,7 +1179,7 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
     s32 code;
     f32 t;
 
-    ctx = getNpcContextField8(arg0->unk198);
+    ctx = getNpcFrame(actor->npcSlot);
     t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
     d[0] = ctx->pos.v[0] + t - s->target->pos.v[0];
     t = ctx->vel.v[1];
@@ -1232,35 +1238,35 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
                 break;
         }
         ang = acosfApprox(vec3Dot(e.v, ctx->fwd.v)) * 57.29578f;
-        if (s->unk34 == 0) {
-            if (s->unk35 == 0) {
+        if (s->turning == 0) {
+            if (s->turnDone == 0) {
                 quatFromAxisAngle(q, a, 180.0f);
                 rotateVec3ByQuat(q, ctx->fwd.v, e.v);
                 s->dir.v[0] = -e.v[0];
                 s->dir.v[1] = -e.v[1];
                 s->dir.v[2] = -e.v[2];
-                s->unk34 = 1;
-                s->unk35 = 0;
-                s->unk10 = s->unk0C;
+                s->turning = 1;
+                s->turnDone = 0;
+                s->turnRate = s->returnTurnRate;
             } else if (ang < 112.5f) {
             turn:
                 vec3Cross(axis, e.v, ctx->fwd.v);
                 quatFromAxisAngleSafe(q, axis, 180.0f - ang);
                 rotateVec3ByQuat(q, ctx->fwd.v, s->dir.v);
-                s->unk34 = 1;
-                s->unk35 = 0;
-                s->unk10 = s->unk0C;
+                s->turning = 1;
+                s->turnDone = 0;
+                s->turnRate = s->returnTurnRate;
             }
         } else if (d[0] < -0.25f || s->target->size.v[0] + 0.25f < d[0] || d[2] < -0.25f ||
                    s->target->size.v[2] + 0.25f < d[2]) {
             goto turn;
         }
     } else {
-        if (s->unk24 != 0.0f) {
-            s->unk18 -= arg1;
-            if (s->unk34 == 0 && s->unk18 <= 0.0f) {
-                s->unk18 = s->unk24 + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk28));
-                ang = s->unk1C + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->unk20));
+        if (s->wanderInterval != 0.0f) {
+            s->wanderTimer -= dt;
+            if (s->turning == 0 && s->wanderTimer <= 0.0f) {
+                s->wanderTimer = s->wanderInterval + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->wanderIntervalRange));
+                ang = s->wanderAngle + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / s->wanderAngleRange));
                 if (rand() & 1) {
                     r = ang;
                 } else {
@@ -1268,18 +1274,18 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
                 }
                 quatFromAxisAngle(q, ctx->up.v, r);
                 rotateVec3ByQuat(q, ctx->fwd.v, s->dir.v);
-                s->unk34 = 1;
-                s->unk10 = s->unk2C;
+                s->turning = 1;
+                s->turnRate = s->wanderTurnRate;
             }
         }
-        s->unk35 = 0;
+        s->turnDone = 0;
     }
-    maxTurn = s->unk10 * 30.0f * arg1;
-    if (arg0->unk110 & 4) {
+    maxTurn = s->turnRate * 30.0f * dt;
+    if (actor->flags & 4) {
         s->dir.v[1] = 0.0f;
         normalize_vector(s->dir.v);
     }
-    if (s->unk34 != 0) {
+    if (s->turning != 0) {
         ang = acosfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
         if (0.01f < ang) {
             vec3Cross(axis, ctx->fwd.v, s->dir.v);
@@ -1294,29 +1300,29 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
             orthonormalizeFrame((void *)ctx);
         } else {
             ctx->fwd = s->dir;
-            s->unk34 = 0;
-            s->unk35 = 1;
+            s->turning = 0;
+            s->turnDone = 1;
         }
     }
-    ctx->vel.v[0] = ctx->fwd.v[0] * s->unk14;
-    ctx->vel.v[1] = ctx->fwd.v[1] * s->unk14;
-    ctx->vel.v[2] = ctx->fwd.v[2] * s->unk14;
-    ctx->pos.v[0] += ctx->vel.v[0] * arg1;
-    ctx->pos.v[1] += ctx->vel.v[1] * arg1;
-    ctx->pos.v[2] += ctx->vel.v[2] * arg1;
-    if (arg0->unk110 & 4) {
+    ctx->vel.v[0] = ctx->fwd.v[0] * s->speed;
+    ctx->vel.v[1] = ctx->fwd.v[1] * s->speed;
+    ctx->vel.v[2] = ctx->fwd.v[2] * s->speed;
+    ctx->pos.v[0] += ctx->vel.v[0] * dt;
+    ctx->pos.v[1] += ctx->vel.v[1] * dt;
+    ctx->pos.v[2] += ctx->vel.v[2] * dt;
+    if (actor->flags & 4) {
         ctx->pos.v[1] = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
 
 struct UnkType4Item {
     u8 pad00[2];
-    u8 unk02;
+    u8 category;
     u8 pad03[0xD];
-    struct UnkType1Vec3 unk10;
-    f32 unk1C;
+    struct UnkType1Vec3 pos;
+    f32 radius;
     u8 pad20[8];
-    struct UnkType1Vec3 unk28;
+    struct UnkType1Vec3 size;
 };
 
 union UnkType4Vec {
@@ -1325,35 +1331,35 @@ union UnkType4Vec {
 };
 
 struct UnkType4Sub {
-    union UnkType4Vec unk00;
-    union UnkType4Vec unk0C;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    f32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48[4]; /* the first words of the UnkEffectGrid at actor+0x50 */
+    union UnkType4Vec goal;
+    union UnkType4Vec steerTarget;
+    f32 cruiseSpeed;
+    f32 baseTurnRate;
+    f32 speed;
+    f32 turnRate;
+    f32 goalDist;
+    f32 avoidSpeed;
+    f32 chaseSpeed;
+    f32 reactionScale;
+    f32 rearTurnScale;
+    f32 targetSpeed;
+    f32 speedRampTime;
+    f32 speedRampRate;
+    f32 gridParams[4]; /* the first words of the UnkEffectGrid at actor+0x50 */
     u8 pad58[0x18];
-    union UnkType4Vec unk70;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
-    f32 unk8C;
-    u16 unk90;
-    s16 unk92;
-    s8 unk94;
-    s8 unk95;
-    u8 unk96;
+    union UnkType4Vec avoidPoint;
+    f32 avoidTime;
+    f32 avoidPitch;
+    f32 avoidYaw;
+    f32 avoidClearDist;
+    f32 avoidRecheckTimer;
+    u16 avoidDirCount;
+    s16 otherDirCount;
+    s8 avoidDir;
+    s8 lastDir;
+    u8 avoiding;
     u8 pad97;
-    struct UnkType1Vec3 unk98;
+    struct UnkType1Vec3 homePos;
     f32 unkA4;
     f32 unkA8;
     f32 unkAC;
@@ -1366,62 +1372,62 @@ struct UnkType4Sub {
     union {
         struct UnkType1Vec3 v;
         f32 f[3];
-    } unkC8;
+    } areaOrigin;
     union {
         struct UnkType1Vec3 v;
         f32 f[3];
-    } unkD4;
+    } areaCenter;
     union {
         struct UnkType1Vec3 v;
         f32 f;
         f32 a[3];
-    } unkE0;
-    s16 unkEC;
+    } areaSize;
+    s16 areaShape;
     u8 padEE[2];
-    u16 unkF0;
-    s16 unkF2;
-    f32 unkF4;
-    f32 unkF8;
-    f32 unkFC;
-    f32 unk100;
+    u16 probeHitNpc;
+    s16 outsideArea;
+    f32 straightTime;
+    f32 lastSteerDist;
+    f32 avoidHoldTime;
+    f32 brakeTimer;
 };
 
 
-s32 initActorAsType4(struct UnkType1Actor *arg0, char *name, f32 arg2, f32 arg3, s32 arg4) {
-    struct UnkType4Sub *s = (struct UnkType4Sub *)&arg0->sub;
-    f32 *p = s->unk48;
+s32 initActorAsType4(struct UnkType1Actor *actor, char *name, f32 speed, f32 turnRate, s32 skill) {
+    struct UnkType4Sub *s = (struct UnkType4Sub *)&actor->sub;
+    f32 *p = s->gridParams;
     struct UnkType4Item *item;
     f32 t;
 
-    arg0->unk112 = 4;
+    actor->moveType = 4;
     if (name[0] != 0) {
         item = getLevelDatItemByName(name);
         if (item != NULL) {
-            switch (item->unk02) {
+            switch (item->category) {
                 case 6:
-                    s->unkEC = 1;
-                    s->unkC8.v = item->unk10;
-                    s->unkE0.v = item->unk28;
-                    s->unkD4.f[0] = ((f32 *)&item->unk10)[0] + ((f32 *)&item->unk28)[0] * 0.5f;
-                    s->unkD4.f[1] = ((f32 *)&item->unk10)[1] + ((f32 *)&item->unk28)[1] * 0.5f;
-                    s->unkD4.f[2] = ((f32 *)&item->unk10)[2] + ((f32 *)&item->unk28)[2] * 0.5f;
+                    s->areaShape = 1;
+                    s->areaOrigin.v = item->pos;
+                    s->areaSize.v = item->size;
+                    s->areaCenter.f[0] = ((f32 *)&item->pos)[0] + ((f32 *)&item->size)[0] * 0.5f;
+                    s->areaCenter.f[1] = ((f32 *)&item->pos)[1] + ((f32 *)&item->size)[1] * 0.5f;
+                    s->areaCenter.f[2] = ((f32 *)&item->pos)[2] + ((f32 *)&item->size)[2] * 0.5f;
                     goto common;
                 case 7:
-                    s->unkEC = 2;
-                    s->unkC8.v = item->unk10;
-                    s->unkE0.f = item->unk1C;
-                    s->unkD4.f[0] = s->unkC8.f[0];
-                    s->unkD4.f[1] = s->unkC8.f[1] - s->unkE0.f * 0.5f;
-                    s->unkD4.f[2] = s->unkC8.f[2];
+                    s->areaShape = 2;
+                    s->areaOrigin.v = item->pos;
+                    s->areaSize.f = item->radius;
+                    s->areaCenter.f[0] = s->areaOrigin.f[0];
+                    s->areaCenter.f[1] = s->areaOrigin.f[1] - s->areaSize.f * 0.5f;
+                    s->areaCenter.f[2] = s->areaOrigin.f[2];
                     goto common;
             }
         }
     }
-    s->unkD4.v = *(struct UnkType1Vec3 *)getNpcContextField8(arg0->unk198);
-    s->unkC8.v = s->unkD4.v;
-    s->unkEC = 0;
+    s->areaCenter.v = *(struct UnkType1Vec3 *)getNpcFrame(actor->npcSlot);
+    s->areaOrigin.v = s->areaCenter.v;
+    s->areaShape = 0;
 common:
-    s->unk98 = s->unkD4.v;
+    s->homePos = s->areaCenter.v;
     s->unkA4 = 0.0f;
     s->unkA8 = 0.0f;
     s->unkB0 = 0.0f;
@@ -1429,57 +1435,57 @@ common:
     s->unkBC = 0.0f;
     s->unkC0 = 0.0f;
     s->unkC4 = 0.0f;
-    s->unk96 = 0;
-    s->unk18 = arg2;
-    s->unk20 = arg2;
-    s->unk3C = arg2;
-    s->unk2C = 0.0f;
-    s->unk30 = 0.0f;
+    s->avoiding = 0;
+    s->cruiseSpeed = speed;
+    s->speed = speed;
+    s->targetSpeed = speed;
+    s->avoidSpeed = 0.0f;
+    s->chaseSpeed = 0.0f;
     s->unkAC = 1.0f;
     s->unkB4 = 1.0f;
-    if (arg3 < 10.0f) {
-        arg3 = 10.0f;
+    if (turnRate < 10.0f) {
+        turnRate = 10.0f;
     }
-    if (180.0f < arg3) {
-        arg3 = 180.0f;
+    if (180.0f < turnRate) {
+        turnRate = 180.0f;
     }
-    t = (f32)arg4 / 10.0f;
-    s->unk1C = arg3;
-    s->unk24 = arg3;
-    s->unk34 = 1.0f - t;
-    if (s->unk34 < 0.1f) {
-        s->unk34 = 0.1f;
+    t = (f32)skill / 10.0f;
+    s->baseTurnRate = turnRate;
+    s->turnRate = turnRate;
+    s->reactionScale = 1.0f - t;
+    if (s->reactionScale < 0.1f) {
+        s->reactionScale = 0.1f;
     }
-    s->unkF8 = 10000000.0f;
-    s->unk28 = 10000000.0f;
-    s->unkF4 = 0;
-    s->unkF2 = 0;
-    s->unk38 = t + 1.0f;
+    s->lastSteerDist = 10000000.0f;
+    s->goalDist = 10000000.0f;
+    s->straightTime = 0;
+    s->outsideArea = 0;
+    s->rearTurnScale = t + 1.0f;
     p[0] = 11.25f;
     p[1] = 22.5f;
-    p[2] = s->unk34 * 5.0f;
+    p[2] = s->reactionScale * 5.0f;
     if (p[2] < 1.8f) {
         p[2] = 1.0f;
     }
-    p[3] = s->unk34 + s->unk34;
+    p[3] = s->reactionScale + s->reactionScale;
     if (p[3] < 1.0f) {
         p[3] = 0.4f;
     }
-    s->unk100 = 0;
+    s->brakeTimer = 0;
     rs_memset((u8 *)(p + 4), 0xFF, 0x15);
     return 1;
 }
 
 struct UnkEffectGrid {
-    f32 unk00;
-    f32 unk04;
+    f32 yawSpread;
+    f32 pitchStep;
     f32 scale;
     f32 threshold;
     u8 cells[7][3];
 };
 
 
-void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffectGrid *g) {
+void fillObstacleGridFromHit(s32 ray, f32 *normal, f32 dist, struct UnkEffectGrid *g) {
     f32 v[8];
     f32 scale;
     f32 k;
@@ -1487,25 +1493,25 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
 
     scale = g->scale;
     k = 255.0f / scale;
-    d = (1.0f - (asinfApprox(arg1[2]) / 1.5707964f)) * arg2;
-    v[0] = arg2 + d;
+    d = (1.0f - (asinfApprox(normal[2]) / 1.5707964f)) * dist;
+    v[0] = dist + d;
     if (v[0] < 0.0f) {
         v[0] = 0.0f;
     }
     if (scale < v[0]) {
         v[0] = scale;
     }
-    v[4] = arg2 - d;
+    v[4] = dist - d;
     if (v[4] < 0.0f) {
         v[4] = 0.0f;
     }
     if (scale < v[4]) {
         v[4] = scale;
     }
-    d = (asinfApprox(arg1[0]) / 1.5707964f) * (scale - arg2);
-    v[6] = arg2 + d;
-    v[2] = arg2 - d;
-    switch (arg0) {
+    d = (asinfApprox(normal[0]) / 1.5707964f) * (scale - dist);
+    v[6] = dist + d;
+    v[2] = dist - d;
+    switch (ray) {
     case 0:
         g->cells[3][0] = v[0] * k;
         g->cells[3][2] = v[4] * k;
@@ -1519,22 +1525,22 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
         } else {
             g->cells[4][1] = ((f32)g->cells[5][1] + (f32)g->cells[3][1]) * 0.5f;
         }
-        v[7] = v[0] * (v[6] / arg2);
+        v[7] = v[0] * (v[6] / dist);
         if (scale < v[7]) {
             v[7] = scale;
         }
         g->cells[2][0] = v[7] * k;
-        v[1] = v[0] * (v[2] / arg2);
+        v[1] = v[0] * (v[2] / dist);
         if (scale < v[1]) {
             v[1] = scale;
         }
         g->cells[4][0] = v[1] * k;
-        v[5] = v[4] * (v[6] / arg2);
+        v[5] = v[4] * (v[6] / dist);
         if (scale < v[5]) {
             v[5] = scale;
         }
         g->cells[2][2] = v[5] * k;
-        v[3] = v[4] * (v[2] / arg2);
+        v[3] = v[4] * (v[2] / dist);
         if (scale < v[3]) {
             v[3] = scale;
         }
@@ -1550,7 +1556,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
         }
         g->cells[0][1] = v[6] * k;
         if (g->cells[2][0] == 0xFF) {
-            v[1] = v[0] * (v[2] / arg2);
+            v[1] = v[0] * (v[2] / dist);
             if (scale < v[1]) {
                 v[1] = scale;
             }
@@ -1559,7 +1565,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
             g->cells[2][0] = ((f32)g->cells[1][0] + (f32)g->cells[3][0]) * 0.5f;
         }
         if (g->cells[2][2] == 0xFF) {
-            v[3] = v[4] * (v[2] / arg2);
+            v[3] = v[4] * (v[2] / dist);
             if (scale < v[3]) {
                 v[3] = scale;
             }
@@ -1567,12 +1573,12 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
         } else {
             g->cells[2][2] = ((f32)g->cells[1][2] + (f32)g->cells[3][2]) * 0.5f;
         }
-        v[7] = v[0] * (v[6] / arg2);
+        v[7] = v[0] * (v[6] / dist);
         if (scale < v[7]) {
             v[7] = scale;
         }
         g->cells[0][0] = v[7] * k;
-        v[5] = v[4] * (v[6] / arg2);
+        v[5] = v[4] * (v[6] / dist);
         if (scale < v[5]) {
             v[5] = scale;
         }
@@ -1588,7 +1594,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
         }
         g->cells[6][1] = v[2] * k;
         if (g->cells[4][0] == 0xFF) {
-            v[7] = v[0] * (v[6] / arg2);
+            v[7] = v[0] * (v[6] / dist);
             if (scale < v[7]) {
                 v[7] = scale;
             }
@@ -1597,7 +1603,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
             g->cells[4][0] = ((f32)g->cells[5][0] + (f32)g->cells[3][0]) * 0.5f;
         }
         if (g->cells[4][2] == 0xFF) {
-            v[5] = v[4] * (v[6] / arg2);
+            v[5] = v[4] * (v[6] / dist);
             if (scale < v[5]) {
                 v[5] = scale;
             }
@@ -1605,12 +1611,12 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
         } else {
             g->cells[4][2] = ((f32)g->cells[5][2] + (f32)g->cells[3][2]) * 0.5f;
         }
-        v[1] = v[0] * (v[2] / arg2);
+        v[1] = v[0] * (v[2] / dist);
         if (scale < v[1]) {
             v[1] = scale;
         }
         g->cells[6][0] = v[1] * k;
-        v[3] = v[4] * (v[2] / arg2);
+        v[3] = v[4] * (v[2] / dist);
         if (scale < v[3]) {
             v[3] = scale;
         }
@@ -1619,7 +1625,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
     }
 }
 
-void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffectGrid *g) {
+void fillObstacleGridFromPitchedHit(s32 ray, f32 *normal, f32 dist, struct UnkEffectGrid *g) {
     f32 v[8];
     f32 scale;
     f32 k;
@@ -1627,35 +1633,35 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
 
     scale = g->scale;
     k = 255.0f / scale;
-    d = (1.0f - asinfApprox(arg1[2]) / 1.5707964f) * arg2;
-    v[0] = arg2 + d;
+    d = (1.0f - asinfApprox(normal[2]) / 1.5707964f) * dist;
+    v[0] = dist + d;
     if (v[0] < 0.0f) {
         v[0] = 0.0f;
     }
     if (scale < v[0]) {
         v[0] = scale;
     }
-    v[4] = arg2 - d;
+    v[4] = dist - d;
     if (v[4] < 0.0f) {
         v[4] = 0.0f;
     }
     if (scale < v[4]) {
         v[4] = scale;
     }
-    d = asinfApprox(arg1[0]) / 1.5707964f * (scale - arg2);
-    v[6] = arg2 + d;
-    v[2] = arg2 - d;
-    switch (arg0) {
+    d = asinfApprox(normal[0]) / 1.5707964f * (scale - dist);
+    v[6] = dist + d;
+    v[2] = dist - d;
+    switch (ray) {
         case 0:
             g->cells[3][1] = v[0] * k;
             g->cells[2][2] = v[6] * k;
             g->cells[4][2] = v[2] * k;
-            v[7] = v[0] * (v[6] / arg2);
+            v[7] = v[0] * (v[6] / dist);
             if (scale < v[7]) {
                 v[7] = scale;
             }
             g->cells[2][1] = v[7] * k;
-            v[1] = v[0] * (v[2] / arg2);
+            v[1] = v[0] * (v[2] / dist);
             if (scale < v[1]) {
                 v[1] = scale;
             }
@@ -1665,7 +1671,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
             g->cells[1][1] = v[0] * k;
             if (g->cells[3][1] == 0xFF) {
                 g->cells[2][2] = v[2] * k;
-                v[1] = v[0] * (v[2] / arg2);
+                v[1] = v[0] * (v[2] / dist);
                 if (scale < v[1]) {
                     v[1] = scale;
                 }
@@ -1675,7 +1681,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
                 g->cells[2][2] = ((f32)g->cells[3][2] + (f32)g->cells[1][2]) * 0.5f;
             }
             g->cells[0][2] = v[6] * k;
-            v[7] = v[0] * (v[6] / arg2);
+            v[7] = v[0] * (v[6] / dist);
             if (scale < v[7]) {
                 v[7] = scale;
             }
@@ -1685,7 +1691,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
             g->cells[5][1] = v[0] * k;
             if (g->cells[3][1] == 0xFF) {
                 g->cells[4][2] = v[6] * k;
-                v[7] = v[0] * (v[6] / arg2);
+                v[7] = v[0] * (v[6] / dist);
                 if (scale < v[7]) {
                     v[7] = scale;
                 }
@@ -1695,7 +1701,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
                 g->cells[4][2] = ((f32)g->cells[3][2] + (f32)g->cells[5][2]) * 0.5f;
             }
             g->cells[6][2] = v[2] * k;
-            v[1] = v[0] * (v[2] / arg2);
+            v[1] = v[0] * (v[2] / dist);
             if (scale < v[1]) {
                 v[1] = scale;
             }
@@ -1706,24 +1712,24 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
 
 struct UnkProcEffectSub {
     u8 pad00[0xF0];
-    u16 unkF0;
+    u16 probeHitNpc;
 };
 
 struct UnkProcEffectActor {
     u8 pad000[8];
     struct UnkProcEffectSub sub;
     u8 pad0FA[0x16];
-    u16 unk110;
+    u16 flags;
     u8 pad112[0x86];
-    u16 unk198;
+    u16 npcSlot;
 };
 
 void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 
-/* The flags test + buildSineWaveEffectGeometryB call is repeated in each case on purpose: gcc cross-jumps the
+/* The flags test + fillObstacleGridFromPitchedHit call is repeated in each case on purpose: gcc cross-jumps the
    copies, and the extra references give the target's register allocation. */
-void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
+void probeActorObstacleGrid(struct UnkProcEffectActor *actor) {
     Mat4x3 m;
     Mat4x3 inv;
     Vec4f q1;
@@ -1747,80 +1753,80 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
     f32 d;
 
     init = 0;
-    p = &arg0->sub;
-    g = (struct UnkEffectGrid *)((u8 *)arg0 + 0x50);
-    ctx = getNpcContextField8(arg0->unk198);
+    p = &actor->sub;
+    g = (struct UnkEffectGrid *)((u8 *)actor + 0x50);
+    ctx = getNpcFrame(actor->npcSlot);
     fr = &f;
     *fr = *ctx;
     buildMat34FromFrame(m, (f32(*)[3])fr, 1.0f);
     mat3x3InverseInto(inv, m);
     rs_memset(g->cells[0], 0xFF, 0x15);
-    if (!(arg0->unk110 & 0x40)) {
+    if (!(actor->flags & 0x40)) {
         mode = 1;
-        g->cells[3][1] = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, arg0->unk198, &idx, g->scale, 0.0f, &dist[0],
+        g->cells[3][1] = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, actor->npcSlot, &idx, g->scale, 0.0f, &dist[0],
                                                (struct UnkARVec3 *)normals[0], mode, &flags[0]) *
                          (255.0f / g->scale);
-        quatFromAxisAngle(q1, fr->up.v, g->unk00 * -0.6666667f);
+        quatFromAxisAngle(q1, fr->up.v, g->yawSpread * -0.6666667f);
         rotateVec3ByQuat(q1, fr->fwd.v, dir);
-        g->cells[1][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[1],
+        g->cells[1][1] = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, g->scale, 0.0f, &dist[1],
                                                (struct UnkARVec3 *)normals[1], mode, &flags[1]) *
                          (255.0f / g->scale);
-        quatFromAxisAngle(q2, fr->up.v, g->unk00 * 0.6666667f);
+        quatFromAxisAngle(q2, fr->up.v, g->yawSpread * 0.6666667f);
         rotateVec3ByQuat(q2, fr->fwd.v, dir);
-        g->cells[5][1] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f, &dist[2],
+        g->cells[5][1] = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, g->scale, 0.0f, &dist[2],
                                                (struct UnkARVec3 *)normals[2], mode, &flags[2]) *
                          (255.0f / g->scale);
         for (i = 0; i < 3; i++) {
             if (flags[i] & 1) {
                 rotateVec3ByMat3x3(inv, normals[i], normals[i]);
-                buildSineWaveEffectGeometryA(i, normals[i], dist[i], g);
+                fillObstacleGridFromHit(i, normals[i], dist[i], g);
             } else {
                 switch (i) {
                     case 0:
                         if (!init) {
                             init = 1;
                             vec3Cross(axis, fr->up.v, fr->fwd.v);
-                            quatFromAxisAngle(qA, axis, -g->unk04);
+                            quatFromAxisAngle(qA, axis, -g->pitchStep);
                         }
                         rotateVec3ByQuat(qA, fr->fwd.v, dir);
-                        g->cells[3][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                        g->cells[3][2] = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, g->scale, 0.0f,
                                                                &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
-                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                            fillObstacleGridFromPitchedHit(i, normals[i], dist[i], g);
                         }
                         break;
                     case 1:
                         if (!init) {
                             init = 1;
                             vec3Cross(axis, fr->up.v, fr->fwd.v);
-                            quatFromAxisAngle(qA, axis, -g->unk04);
+                            quatFromAxisAngle(qA, axis, -g->pitchStep);
                         }
                         quatMultiply(q1, qA, q3);
                         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-                        g->cells[1][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                        g->cells[1][2] = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, g->scale, 0.0f,
                                                                &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
-                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                            fillObstacleGridFromPitchedHit(i, normals[i], dist[i], g);
                         }
                         break;
                     case 2:
                         if (!init) {
                             init = 1;
                             vec3Cross(axis, fr->up.v, fr->fwd.v);
-                            quatFromAxisAngle(qA, axis, -g->unk04);
+                            quatFromAxisAngle(qA, axis, -g->pitchStep);
                         }
                         quatMultiply(q2, qA, q3);
                         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-                        g->cells[5][2] = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, g->scale, 0.0f,
+                        g->cells[5][2] = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, g->scale, 0.0f,
                                                                &dist[i], (struct UnkARVec3 *)normals[i], mode, &flags[i]) *
                                          (255.0f / g->scale);
                         if (flags[i] & 1) {
                             rotateVec3ByMat3x3(inv, normals[i], normals[i]);
-                            buildSineWaveEffectGeometryB(i, normals[i], dist[i], g);
+                            fillObstacleGridFromPitchedHit(i, normals[i], dist[i], g);
                         }
                         break;
                     default:
@@ -1829,42 +1835,42 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
             }
         }
     }
-    if (!(arg0->unk110 & 0x80)) {
+    if (!(actor->flags & 0x80)) {
         if (!init) {
             vec3Cross(axis, fr->up.v, fr->fwd.v);
         }
-        d = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, arg0->unk198, &idx, (f32)g->cells[3][1] * (g->scale / 255.0f),
+        d = raycastTerrainAndNpcs(fr->pos.v, fr->fwd.v, actor->npcSlot, &idx, (f32)g->cells[3][1] * (g->scale / 255.0f),
                                   0.0f, NULL, NULL, 2, flags);
         if (flags[0] & 2) {
             g->cells[3][1] = d * (255.0f / g->scale);
-            p->unkF0 = idx;
+            p->probeHitNpc = idx;
         } else {
-            p->unkF0 = 0xFFFF;
+            p->probeHitNpc = 0xFFFF;
         }
-        quatFromAxisAngle(q3, axis, g->unk04);
+        quatFromAxisAngle(q3, axis, g->pitchStep);
         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[3][0] * (g->scale / 255.0f), 0.0f,
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, (f32)g->cells[3][0] * (g->scale / 255.0f), 0.0f,
                                   NULL, NULL, 2, flags);
         if (flags[0] & 2) {
             g->cells[3][0] = d * (255.0f / g->scale);
         }
-        quatFromAxisAngle(q3, axis, -g->unk04);
+        quatFromAxisAngle(q3, axis, -g->pitchStep);
         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[3][2] * (g->scale / 255.0f), 0.0f,
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, (f32)g->cells[3][2] * (g->scale / 255.0f), 0.0f,
                                   NULL, NULL, 2, flags);
         if (flags[0] & 2) {
             g->cells[3][2] = d * (255.0f / g->scale);
         }
-        quatFromAxisAngle(q3, fr->up.v, g->unk00 * -0.33333334f);
+        quatFromAxisAngle(q3, fr->up.v, g->yawSpread * -0.33333334f);
         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[2][1] * (g->scale / 255.0f), 0.0f,
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, (f32)g->cells[2][1] * (g->scale / 255.0f), 0.0f,
                                   NULL, NULL, 2, flags);
         if (flags[0] & 2) {
             g->cells[2][1] = d * (255.0f / g->scale);
         }
-        quatFromAxisAngle(q3, fr->up.v, g->unk00 * 0.33333334f);
+        quatFromAxisAngle(q3, fr->up.v, g->yawSpread * 0.33333334f);
         rotateVec3ByQuat(q3, fr->fwd.v, dir);
-        d = raycastTerrainAndNpcs(fr->pos.v, dir, arg0->unk198, &idx, (f32)g->cells[4][1] * (g->scale / 255.0f), 0.0f,
+        d = raycastTerrainAndNpcs(fr->pos.v, dir, actor->npcSlot, &idx, (f32)g->cells[4][1] * (g->scale / 255.0f), 0.0f,
                                   NULL, NULL, 2, flags);
         if (flags[0] & 2) {
             g->cells[4][1] = d * (255.0f / g->scale);
@@ -1878,7 +1884,7 @@ struct UnkEffectGridOwner {
     struct UnkEffectGrid grid;
 };
 
-s32 spawnAndUpdateEffectActors(struct UnkEffectGridOwner *arg0, s32 arg1, f32 *outZ, f32 *outX) {
+s32 pickObstacleAvoidanceDirection(struct UnkEffectGridOwner *owner, s32 dtUnused, f32 *outZ, f32 *outX) {
     f32 m0[3];
     f32 m1[3];
     f32 m2[3];
@@ -1887,7 +1893,7 @@ s32 spawnAndUpdateEffectActors(struct UnkEffectGridOwner *arg0, s32 arg1, f32 *o
     s32 a[3];
     s32 d[3];
     s32 c[3];
-    struct UnkEffectGrid *g = &arg0->grid;
+    struct UnkEffectGrid *g = &owner->grid;
     s32 ret;
     s32 row;
     s32 col;
@@ -2025,8 +2031,8 @@ s32 spawnAndUpdateEffectActors(struct UnkEffectGridOwner *arg0, s32 arg1, f32 *o
                     }
                 }
             }
-            dx = g->unk00 / 3.0f * (f32)(row - 3);
-            dz = g->unk04 * (f32)col;
+            dx = g->yawSpread / 3.0f * (f32)(row - 3);
+            dz = g->pitchStep * (f32)col;
             if (dz == 0.0f) {
                 if (dx == 0.0f) {
                     ret = 8;
@@ -2061,8 +2067,8 @@ s32 spawnAndUpdateEffectActors(struct UnkEffectGridOwner *arg0, s32 arg1, f32 *o
 
 /* Message 9 kind 6 sent to the actor's slot. */
 struct UnkType4Event {
-    u16 unk00;
-    u16 unk02;
+    u16 srcSlot;
+    u16 owner;
     u8 pad04[0x14];
     u8 kind;
 };
@@ -2074,7 +2080,7 @@ struct UnkType4Npc {
     f32 unk48;
 };
 
-void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
+void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
     Vec3f d;
     Vec3f c;
     Vec3f t;
@@ -2099,168 +2105,168 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
     f32 turn;
     f32 ang;
 
-    s = (struct UnkType4Sub *)&arg0->sub;
-    grid = &((struct UnkEffectGridOwner *)arg0)->grid;
-    ctx = getNpcContextField8(arg0->unk198);
-    if (!(getNpcContextByIndex(getPlayerField2(0))->unk14 & 0x10)) {
-        s->unk00.v = *(struct UnkType1Vec3 *)getCraftRecordByIdx(0);
-        vel = getPlayerCraftRecordByIdx(0);
+    s = (struct UnkType4Sub *)&actor->sub;
+    grid = &((struct UnkEffectGridOwner *)actor)->grid;
+    ctx = getNpcFrame(actor->npcSlot);
+    if (!(getNpcContextByIndex(getPlayerNpcSlot(0))->flags & 0x10)) {
+        s->goal.v = *(struct UnkType1Vec3 *)getPlayerPosition(0);
+        vel = getPlayerCraftPosition(0);
         tracking = 1;
     } else {
-        vel = (f32 *)&s->unk98;
-        s->unk00.v = s->unk98;
+        vel = (f32 *)&s->homePos;
+        s->goal.v = s->homePos;
         tracking = 0;
     }
     /* the original callers passed dt to both */
-    ((void (*)(struct UnkType1Actor *, f32))renderNpcAnchoredProceduralEffect)(arg0, dt);
-    dir = ((s32(*)(struct UnkType1Actor *, f32, f32 *, f32 *))spawnAndUpdateEffectActors)(arg0, dt, &a, &b);
-    k = s->unk34 * 0.4f;
-    s->unk24 = s->unk1C;
+    ((void (*)(struct UnkType1Actor *, f32))probeActorObstacleGrid)(actor, dt);
+    dir = ((s32(*)(struct UnkType1Actor *, f32, f32 *, f32 *))pickObstacleAvoidanceDirection)(actor, dt, &a, &b);
+    k = s->reactionScale * 0.4f;
+    s->turnRate = s->baseTurnRate;
     if (dir < 8) {
-        if (s->unk96 == 0) {
+        if (s->avoiding == 0) {
         activate:
-            s->unk96 = 1;
-            s->unk95 = dir;
-            s->unk94 = dir;
-            s->unk90 = 1;
-            s->unk92 = 0;
-            s->unk88 = grid->cells[3][1] * (grid->scale / 255.0f);
-            if (s->unk88 < grid->threshold) {
-                s->unk2C = s->unk20 / 3.0f;
+            s->avoiding = 1;
+            s->lastDir = dir;
+            s->avoidDir = dir;
+            s->avoidDirCount = 1;
+            s->otherDirCount = 0;
+            s->avoidClearDist = grid->cells[3][1] * (grid->scale / 255.0f);
+            if (s->avoidClearDist < grid->threshold) {
+                s->avoidSpeed = s->speed / 3.0f;
             }
-            s->unk7C = 0.0f;
-            s->unk8C = 0.2f;
-            s->unk80 = a;
-            s->unk84 = b;
+            s->avoidTime = 0.0f;
+            s->avoidRecheckTimer = 0.2f;
+            s->avoidPitch = a;
+            s->avoidYaw = b;
             vec3Cross(e, ctx->up.v, ctx->fwd.v);
             quatFromAxisAngle(q1, e, a);
             quatFromAxisAngle(q2, ctx->up.v, b);
             quatMultiply(q2, q1, q);
             rotateVec3ByQuat(q, ctx->fwd.v, t);
-            s->unk70.f[0] = ctx->pos.v[0] + t[0] * s->unk20 * k * s->unk34;
-            s->unk70.f[1] = ctx->pos.v[1] + t[1] * s->unk20 * k * s->unk34;
-            s->unk70.f[2] = ctx->pos.v[2] + t[2] * s->unk20 * k * s->unk34;
-            s->unk0C.v = s->unk70.v;
-            s->unkFC = grid->scale / s->unk20;
+            s->avoidPoint.f[0] = ctx->pos.v[0] + t[0] * s->speed * k * s->reactionScale;
+            s->avoidPoint.f[1] = ctx->pos.v[1] + t[1] * s->speed * k * s->reactionScale;
+            s->avoidPoint.f[2] = ctx->pos.v[2] + t[2] * s->speed * k * s->reactionScale;
+            s->steerTarget.v = s->avoidPoint.v;
+            s->avoidHoldTime = grid->scale / s->speed;
         } else {
-            s->unk7C += dt;
+            s->avoidTime += dt;
             lvl = grid->cells[3][1] * (grid->scale / 255.0f);
-            if (dir == s->unk94) {
-                s->unk90++;
-                s->unk8C -= dt;
-                if (s->unk8C <= 0.0f) {
-                    s->unk8C = 0.2f;
-                    if (s->unk88 < lvl) {
-                        k = s->unk34 * 0.4f;
+            if (dir == s->avoidDir) {
+                s->avoidDirCount++;
+                s->avoidRecheckTimer -= dt;
+                if (s->avoidRecheckTimer <= 0.0f) {
+                    s->avoidRecheckTimer = 0.2f;
+                    if (s->avoidClearDist < lvl) {
+                        k = s->reactionScale * 0.4f;
                     } else {
-                        k = s->unk34;
-                        s->unk24 = 100.0f;
+                        k = s->reactionScale;
+                        s->turnRate = 100.0f;
                     }
                     goto activate;
                 }
-                s->unk92 = 0;
-                s->unk95 = s->unk94;
-            } else if (dir == s->unk95) {
-                s->unk92++;
-                if (s->unk92 >= 20 || lvl < 1.0f) {
+                s->otherDirCount = 0;
+                s->lastDir = s->avoidDir;
+            } else if (dir == s->lastDir) {
+                s->otherDirCount++;
+                if (s->otherDirCount >= 20 || lvl < 1.0f) {
                     goto activate;
                 }
             } else {
-                s->unk95 = dir;
-                s->unk92 = 1;
+                s->lastDir = dir;
+                s->otherDirCount = 1;
             }
         }
     } else {
-        if (s->unk96 != 0) {
-            s->unkFC -= dt;
-            if (s->unkFC > 0.0f) {
-                s->unk70.f[0] = ctx->pos.v[0] + ctx->fwd.v[0] * s->unk20 * k * s->unk34;
-                s->unk70.f[1] = ctx->pos.v[1] + ctx->fwd.v[1] * s->unk20 * k * s->unk34;
-                s->unk70.f[2] = ctx->pos.v[2] + ctx->fwd.v[2] * s->unk20 * k * s->unk34;
-                s->unk0C.v = s->unk70.v;
+        if (s->avoiding != 0) {
+            s->avoidHoldTime -= dt;
+            if (s->avoidHoldTime > 0.0f) {
+                s->avoidPoint.f[0] = ctx->pos.v[0] + ctx->fwd.v[0] * s->speed * k * s->reactionScale;
+                s->avoidPoint.f[1] = ctx->pos.v[1] + ctx->fwd.v[1] * s->speed * k * s->reactionScale;
+                s->avoidPoint.f[2] = ctx->pos.v[2] + ctx->fwd.v[2] * s->speed * k * s->reactionScale;
+                s->steerTarget.v = s->avoidPoint.v;
             } else {
-                s->unk96 = 0;
+                s->avoiding = 0;
             }
         } else {
-            s->unk0C.v = s->unk00.v;
+            s->steerTarget.v = s->goal.v;
         }
-        s->unk2C = 0.0f;
+        s->avoidSpeed = 0.0f;
     }
     ground = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     if (ground <= ctx->pos.v[1] + 0.5f) {
-        s->unk0C.f[0] = ctx->pos.v[0];
-        s->unk0C.f[1] = ground - 10.0f;
-        s->unk0C.f[2] = ctx->pos.v[2];
-        s->unk24 = 100.0f;
+        s->steerTarget.f[0] = ctx->pos.v[0];
+        s->steerTarget.f[1] = ground - 10.0f;
+        s->steerTarget.f[2] = ctx->pos.v[2];
+        s->turnRate = 100.0f;
     }
-    if (s->unkEC != 0) switch (s->unkEC) { /* the guard gives the target's ==0 / ==1 / !=2 test chain */
+    if (s->areaShape != 0) switch (s->areaShape) { /* the guard gives the target's ==0 / ==1 / !=2 test chain */
         case 2:
-            t[0] = ctx->pos.v[0] - s->unkC8.f[0];
-            t[1] = ctx->pos.v[1] - s->unkC8.f[1];
-            t[2] = ctx->pos.v[2] - s->unkC8.f[2];
+            t[0] = ctx->pos.v[0] - s->areaOrigin.f[0];
+            t[1] = ctx->pos.v[1] - s->areaOrigin.f[1];
+            t[2] = ctx->pos.v[2] - s->areaOrigin.f[2];
             lvl = vec3Length(t);
-            if (s->unkF2 == 1) {
-                ang = s->unkE0.f - 4.0f;
+            if (s->outsideArea == 1) {
+                ang = s->areaSize.f - 4.0f;
                 if (ang <= 0.0f) {
                     ang = 0.5f;
                 }
                 if (lvl < ang) {
-                    s->unkF2 = 0;
+                    s->outsideArea = 0;
                 } else {
-                    s->unk0C.v = s->unkD4.v;
+                    s->steerTarget.v = s->areaCenter.v;
                 }
                 break;
             }
-            if (s->unkE0.f <= lvl) {
-                s->unkF2 = 1;
+            if (s->areaSize.f <= lvl) {
+                s->outsideArea = 1;
                 goto snap;
             }
             break;
         case 1:
-            if (s->unkF2 == 1) {
+            if (s->outsideArea == 1) {
                 f32 ex;
                 f32 ey;
                 f32 ez;
-                ex = s->unkE0.a[0] * 0.5f - 4.0f;
+                ex = s->areaSize.a[0] * 0.5f - 4.0f;
                 if (ex <= 0.0f) {
                     ex = 0.5f;
                 }
-                ey = s->unkE0.a[1] * 0.5f - 4.0f;
+                ey = s->areaSize.a[1] * 0.5f - 4.0f;
                 if (ey <= 0.0f) {
                     ey = 0.5f;
                 }
-                ez = s->unkE0.a[2] * 0.5f - 4.0f;
+                ez = s->areaSize.a[2] * 0.5f - 4.0f;
                 if (ez <= 0.0f) {
                     ez = 0.5f;
                 }
-                if (s->unkD4.f[0] - ex < ctx->pos.v[0] && ctx->pos.v[0] < s->unkD4.f[0] + ex &&
-                    s->unkD4.f[1] - ey < ctx->pos.v[1] && ctx->pos.v[1] < s->unkD4.f[1] + ey &&
-                    s->unkD4.f[2] - ez < ctx->pos.v[2] && ctx->pos.v[2] < s->unkD4.f[2] + ez) {
-                    s->unkF2 = 0;
+                if (s->areaCenter.f[0] - ex < ctx->pos.v[0] && ctx->pos.v[0] < s->areaCenter.f[0] + ex &&
+                    s->areaCenter.f[1] - ey < ctx->pos.v[1] && ctx->pos.v[1] < s->areaCenter.f[1] + ey &&
+                    s->areaCenter.f[2] - ez < ctx->pos.v[2] && ctx->pos.v[2] < s->areaCenter.f[2] + ez) {
+                    s->outsideArea = 0;
                     break;
                 }
                 goto snap;
             }
-            if (ctx->pos.v[0] < s->unkC8.f[0] || s->unkC8.f[0] + s->unkE0.a[0] < ctx->pos.v[0] ||
-                ctx->pos.v[1] < s->unkC8.f[1] || s->unkC8.f[1] + s->unkE0.a[1] < ctx->pos.v[1] ||
-                ctx->pos.v[2] < s->unkC8.f[2] || s->unkC8.f[2] + s->unkE0.a[2] < ctx->pos.v[2]) {
-                s->unkF2 = 1;
+            if (ctx->pos.v[0] < s->areaOrigin.f[0] || s->areaOrigin.f[0] + s->areaSize.a[0] < ctx->pos.v[0] ||
+                ctx->pos.v[1] < s->areaOrigin.f[1] || s->areaOrigin.f[1] + s->areaSize.a[1] < ctx->pos.v[1] ||
+                ctx->pos.v[2] < s->areaOrigin.f[2] || s->areaOrigin.f[2] + s->areaSize.a[2] < ctx->pos.v[2]) {
+                s->outsideArea = 1;
             snap:
-                s->unk0C.v = s->unkD4.v;
+                s->steerTarget.v = s->areaCenter.v;
             }
             break;
     }
-    d[0] = s->unk00.f[0] - ctx->pos.v[0];
-    d[1] = s->unk00.f[1] - ctx->pos.v[1];
-    d[2] = s->unk00.f[2] - ctx->pos.v[2];
-    if (s->unk100 > 0.0f) {
-        s->unk100 -= dt;
-        if (s->unk100 < 0.0f) {
-            s->unk100 = 0.0f;
+    d[0] = s->goal.f[0] - ctx->pos.v[0];
+    d[1] = s->goal.f[1] - ctx->pos.v[1];
+    d[2] = s->goal.f[2] - ctx->pos.v[2];
+    if (s->brakeTimer > 0.0f) {
+        s->brakeTimer -= dt;
+        if (s->brakeTimer < 0.0f) {
+            s->brakeTimer = 0.0f;
         }
     }
     if (tracking) {
-        s->unk28 = vec3Length(d);
+        s->goalDist = vec3Length(d);
         if (vec3Dot(d, ctx->fwd.v) >= 0.0f) {
             u8 near;
             turn = 1.0f;
@@ -2273,106 +2279,106 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
                 if (k < 3.0f) {
                     k = 3.0f;
                 }
-                if (s->unk28 <= k) {
-                    s->unk30 = vec3Length(&vel[9]);
-                    if (s->unk18 + 1.0f < s->unk30) {
-                        s->unk30 = s->unk18 + 1.0f;
+                if (s->goalDist <= k) {
+                    s->chaseSpeed = vec3Length(&vel[9]);
+                    if (s->cruiseSpeed + 1.0f < s->chaseSpeed) {
+                        s->chaseSpeed = s->cruiseSpeed + 1.0f;
                     }
-                } else if (s->unk28 >= 18.0f) {
-                    s->unk30 = s->unk18 + 1.0f;
+                } else if (s->goalDist >= 18.0f) {
+                    s->chaseSpeed = s->cruiseSpeed + 1.0f;
                 } else {
-                    s->unk30 = 0.0f;
+                    s->chaseSpeed = 0.0f;
                 }
             } else {
-                if (s->unk100 > 0.0f) {
-                    lvl = s->unk34 + 4.0f;
+                if (s->brakeTimer > 0.0f) {
+                    lvl = s->reactionScale + 4.0f;
                 } else {
                     lvl = 3.0f;
                 }
                 if (k < lvl) {
                     k = lvl;
                 }
-                if (s->unk28 <= k) {
-                    s->unk30 = vec3Length(&vel[9]);
-                    if (s->unk100 > 0.0f) {
-                        s->unk30 = s->unk30 - s->unk30 / 0.075f;
+                if (s->goalDist <= k) {
+                    s->chaseSpeed = vec3Length(&vel[9]);
+                    if (s->brakeTimer > 0.0f) {
+                        s->chaseSpeed = s->chaseSpeed - s->chaseSpeed / 0.075f;
                     } else {
-                        s->unk100 = s->unk34 + 2.0f;
+                        s->brakeTimer = s->reactionScale + 2.0f;
                     }
-                    if (s->unk18 + 1.0f < s->unk30) {
-                        s->unk30 = s->unk18 + 1.0f;
+                    if (s->cruiseSpeed + 1.0f < s->chaseSpeed) {
+                        s->chaseSpeed = s->cruiseSpeed + 1.0f;
                     }
-                } else if (s->unk28 >= 18.0f) {
-                    s->unk30 = s->unk18 + 1.0f;
-                } else if (s->unk100 == 0.0f) {
-                    s->unk30 = 0.0f;
+                } else if (s->goalDist >= 18.0f) {
+                    s->chaseSpeed = s->cruiseSpeed + 1.0f;
+                } else if (s->brakeTimer == 0.0f) {
+                    s->chaseSpeed = 0.0f;
                 } else {
-                    s->unk100 = 0.0f;
+                    s->brakeTimer = 0.0f;
                 }
             }
         } else {
-            turn = s->unk38;
-            s->unk30 = 0.0f;
+            turn = s->rearTurnScale;
+            s->chaseSpeed = 0.0f;
         }
     } else {
-        s->unk30 = 0.0f;
+        s->chaseSpeed = 0.0f;
         turn = 1.0f;
-        s->unk28 = 1000000.0f;
+        s->goalDist = 1000000.0f;
     }
-    if (s->unk20 != s->unk3C) {
-        s->unk40 -= dt;
-        if (s->unk40 > 0.0f) {
-            s->unk20 += s->unk44 * dt;
+    if (s->speed != s->targetSpeed) {
+        s->speedRampTime -= dt;
+        if (s->speedRampTime > 0.0f) {
+            s->speed += s->speedRampRate * dt;
         } else {
-            s->unk20 = s->unk3C;
+            s->speed = s->targetSpeed;
         }
     } else {
-        if (s->unk30 == 0.0f && s->unk2C == 0.0f) {
+        if (s->chaseSpeed == 0.0f && s->avoidSpeed == 0.0f) {
             lvl = 0.0f;
-        } else if (s->unk30 == 0.0f && s->unk2C != 0.0f) {
-            lvl = s->unk2C;
-        } else if (s->unk30 != 0.0f && s->unk2C == 0.0f) {
-            lvl = s->unk30;
+        } else if (s->chaseSpeed == 0.0f && s->avoidSpeed != 0.0f) {
+            lvl = s->avoidSpeed;
+        } else if (s->chaseSpeed != 0.0f && s->avoidSpeed == 0.0f) {
+            lvl = s->chaseSpeed;
         } else {
-            lvl = (s->unk30 < s->unk2C) ? s->unk2C : s->unk30;
+            lvl = (s->chaseSpeed < s->avoidSpeed) ? s->avoidSpeed : s->chaseSpeed;
         }
         if (lvl != 0.0f) {
-            s->unk3C = lvl;
+            s->targetSpeed = lvl;
             if (lvl < 1.0f) {
-                s->unk3C = 1.0f;
+                s->targetSpeed = 1.0f;
             }
-            if (s->unk3C > s->unk20) {
-                s->unk40 = (s->unk34 + s->unk34) * 0.5f;
+            if (s->targetSpeed > s->speed) {
+                s->speedRampTime = (s->reactionScale + s->reactionScale) * 0.5f;
             } else {
-                s->unk40 = s->unk34 * 0.5f;
+                s->speedRampTime = s->reactionScale * 0.5f;
             }
-            s->unk44 = (s->unk3C - s->unk20) / s->unk40;
-        } else if (s->unk3C != s->unk18) {
-            s->unk3C = s->unk18;
-            if (s->unk3C < 1.0f) {
-                s->unk3C = 1.0f;
+            s->speedRampRate = (s->targetSpeed - s->speed) / s->speedRampTime;
+        } else if (s->targetSpeed != s->cruiseSpeed) {
+            s->targetSpeed = s->cruiseSpeed;
+            if (s->targetSpeed < 1.0f) {
+                s->targetSpeed = 1.0f;
             }
-            if (s->unk3C > s->unk20) {
-                s->unk40 = (s->unk34 + s->unk34) * 0.5f;
+            if (s->targetSpeed > s->speed) {
+                s->speedRampTime = (s->reactionScale + s->reactionScale) * 0.5f;
             } else {
-                s->unk40 = s->unk34 * 1.8f * 0.5f;
+                s->speedRampTime = s->reactionScale * 1.8f * 0.5f;
             }
-            s->unk44 = (s->unk3C - s->unk20) / s->unk40;
+            s->speedRampRate = (s->targetSpeed - s->speed) / s->speedRampTime;
         } else {
-            s->unk20 = s->unk3C;
+            s->speed = s->targetSpeed;
         }
     }
-    d[0] = s->unk0C.f[0] - ctx->pos.v[0];
-    d[1] = s->unk0C.f[1] - ctx->pos.v[1];
-    d[2] = s->unk0C.f[2] - ctx->pos.v[2];
+    d[0] = s->steerTarget.f[0] - ctx->pos.v[0];
+    d[1] = s->steerTarget.f[1] - ctx->pos.v[1];
+    d[2] = s->steerTarget.f[2] - ctx->pos.v[2];
     lvl = vec3Length(d);
     zero = 0.0f;
     if (lvl != zero) {
         normalize_vector(d);
         ang = acosfApprox(vec3Dot(d, ctx->fwd.v)) * 57.29578f;
         if (ang != zero) {
-            if (s->unk24 * turn * dt < ang) {
-                ang = s->unk24 * turn * dt;
+            if (s->turnRate * turn * dt < ang) {
+                ang = s->turnRate * turn * dt;
             }
             vec3Cross(c, ctx->fwd.v, d);
             quatFromAxisAngleSafe(q, c, ang);
@@ -2381,11 +2387,11 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
             rotateVec3ByQuat(q, ctx->up.v, c);
             ctx->up = *(struct UnkVec3f *)c;
             orthonormalizeFrameAndSnapToZero((Vec3f *)ctx);
-            s->unkF4 = zero;
+            s->straightTime = zero;
         } else {
-            s->unkF4 += dt;
-            if (s->unkF8 < lvl && s->unkF4 > 0.5f) {
-                quatFromAxisAngle(q, ctx->up.v, ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (s->unk24 * dt)));
+            s->straightTime += dt;
+            if (s->lastSteerDist < lvl && s->straightTime > 0.5f) {
+                quatFromAxisAngle(q, ctx->up.v, ((f32)(rand() & 0x7F) - 64.0f) / (64.0f / (s->turnRate * dt)));
                 rotateVec3ByQuat(q, ctx->fwd.v, c);
                 ctx->fwd = *(struct UnkVec3f *)c;
                 rotateVec3ByQuat(q, ctx->up.v, c);
@@ -2393,11 +2399,11 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
                 orthonormalizeFrameAndSnapToZero((Vec3f *)ctx);
             }
         }
-        s->unkF8 = lvl;
+        s->lastSteerDist = lvl;
     }
-    ctx->vel.v[0] = ctx->fwd.v[0] * s->unk20;
-    ctx->vel.v[1] = ctx->fwd.v[1] * s->unk20;
-    ctx->vel.v[2] = ctx->fwd.v[2] * s->unk20;
+    ctx->vel.v[0] = ctx->fwd.v[0] * s->speed;
+    ctx->vel.v[1] = ctx->fwd.v[1] * s->speed;
+    ctx->vel.v[2] = ctx->fwd.v[2] * s->speed;
     ctx->pos.v[0] += ctx->vel.v[0] * dt;
     ctx->pos.v[1] += ctx->vel.v[1] * dt;
     ctx->pos.v[2] += ctx->vel.v[2] * dt;
@@ -2414,8 +2420,8 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
         vec3Cross(d, ctx->fwd.v, e);
         normalize_vector(d);
         ang = -asinfApprox(vec3Dot(t, d)) * 57.29578f;
-        if (fabsfAsm(ang) > s->unk24 * dt) {
-            f32 lim = s->unk24 * dt;
+        if (fabsfAsm(ang) > s->turnRate * dt) {
+            f32 lim = s->turnRate * dt;
             if (ang < 0.0f) {
                 lim = -lim;
             }
@@ -2428,234 +2434,234 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
     if (ground <= ctx->pos.v[1]) {
     send:
         msg.kind = 6;
-        msg.unk00 = 0xFFFF;
-        msg.unk02 = 0xFFFF;
-        slotDispatcherIter(arg0->unk198, 9, (UNIDENTIFIED_TYPE *)&msg);
-    } else if (grid->cells[3][1] == 0 && s->unkF0 != 0xFFFF) {
-        struct UnkType4Npc **o = (struct UnkType4Npc **)getNpcContextByIndex(s->unkF0)->unk0C;
+        msg.srcSlot = 0xFFFF;
+        msg.owner = 0xFFFF;
+        slotDispatcherIter(actor->npcSlot, 9, (UNIDENTIFIED_TYPE *)&msg);
+    } else if (grid->cells[3][1] == 0 && s->probeHitNpc != 0xFFFF) {
+        struct UnkType4Npc **o = (struct UnkType4Npc **)getNpcContextByIndex(s->probeHitNpc)->mesh;
         if (o != NULL) {
             lvl = 3.0f - (*o)->unk48;
             if (lvl > 0.0f) {
-                msg5.unk00 = 0xFFFF;
-                msg5.unk02 = 0xFFFF;
-                msg5.unk04 = 0;
-                msg5.unk06 = lvl * 66.666664f;
-                msg5.unk08 = 0;
-                slotDispatcherIter(s->unkF0, 5, (UNIDENTIFIED_TYPE *)&msg5);
+                msg5.srcSlot = 0xFFFF;
+                msg5.owner = 0xFFFF;
+                msg5.damageKind = 0;
+                msg5.amount = lvl * 66.666664f;
+                msg5.hit = 0;
+                slotDispatcherIter(s->probeHitNpc, 5, (UNIDENTIFIED_TYPE *)&msg5);
             }
         }
         goto send;
     }
 }
 
-void clearObjectField112(struct UnkType1Actor *arg0) {
-    arg0->unk112 = 0;
+void clearActorMoveType(struct UnkType1Actor *actor) {
+    actor->moveType = 0;
 }
 
 
-s32 initActorAsType1(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
-                     f32 arg6) {
-    struct UnkType1Anim *s = (struct UnkType1Anim *)&arg0->sub;
+s32 initActorAsType1(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist, f32 offsetAngle,
+                     f32 splineArg) {
+    struct UnkType1Anim *s = (struct UnkType1Anim *)&actor->sub;
     struct UnkVec3f *pos;
 
-    arg0->unk112 = 1;
-    s->unk24 = arg1;
-    s->unk28 = 0;
-    s->unk00 = arg1->unk1C;
-    s->unk04 = arg1->unk20;
-    s->unk08 = arg1->unk20 + arg1->unk1C;
-    s->unk14 = 0.0f;
-    s->unk10 = 0.0f;
-    s->unk0C = 0.0f;
-    s->unk34 = 0;
-    s->unk18.v[2] = 0.0f;
-    s->unk18.v[0] = 0.0f;
-    s->unk18.v[1] = 1.0f;
-    s->unk48 = arg2;
-    s->unk50 = arg2;
-    s->unk2C = arg2 / arg1->unk24;
-    s->unk104 = 0.0f;
-    s->unk30 = arg3 * s->unk2C;
-    s->unkFC = 0;
-    s->unkFE = 0;
-    if (1.0f < s->unk30) {
-        s->unk30 = 0.0f;
+    actor->moveType = 1;
+    s->node = node;
+    s->nextNode = 0;
+    s->unk00 = node->unk1C;
+    s->unk04 = node->unk20;
+    s->unk08 = node->unk20 + node->unk1C;
+    s->rotZ = 0.0f;
+    s->rotY = 0.0f;
+    s->rotX = 0.0f;
+    s->nodesPassed = 0;
+    s->groundNormal.v[2] = 0.0f;
+    s->groundNormal.v[0] = 0.0f;
+    s->groundNormal.v[1] = 1.0f;
+    s->pathSpeed = speed;
+    s->targetSpeed = speed;
+    s->paramRate = speed / node->length;
+    s->waitTime = 0.0f;
+    s->splineT = startTime * s->paramRate;
+    s->waitBooleanIdx = 0;
+    s->waitCountIdx = 0;
+    if (1.0f < s->splineT) {
+        s->splineT = 0.0f;
     }
-    if (arg1->unk28 != 0) {
-        s->unk40 = arg1->unk2C->time;
+    if (node->eventCount != 0) {
+        s->nextEventTime = node->events->time;
     } else {
-        s->unk40 = 10.0f;
+        s->nextEventTime = 10.0f;
     }
-    s->unk3C = 0;
-    s->unk44 = arg6;
-    s->unk38 = 0.0f;
-    pos = getNpcContextField8(arg0->unk198);
-    setupActorAnchorTransformType1(s, arg1->unk10, pos, &s->unk0C, s->unk30);
-    s->unkA8 = 0.0f;
-    s->unk60 = 0.0f;
-    s->unk64 = 0.0f;
-    s->unk68 = 0.0f;
-    s->unk6C = 0.0f;
-    s->unk88 = 0.0f;
-    s->unk98 = 0.0f;
-    s->unk9C = 0.0f;
-    s->unkA0 = 0.0f;
-    s->unk90 = 0.0f;
-    s->unk70 = 2.0f;
-    s->unk74 = 0.05f;
-    s->unk78 = 0.022f;
-    s->unk80 = 0.5f;
-    s->unk84 = 0.5f;
-    quatFromCardinalAxis(s->unkBC, 2, s->unkA8);
-    s->unkB0 = 0.0f;
-    s->unkB4 = 0.0f;
-    s->unkB8 = 0.0f;
-    s->unk7C = 0.0f;
-    s->unkDC = arg4;
-    s->unkCC = 360.0f;
-    s->unkE0 = arg5;
-    s->unkD0 = *pos;
-    s->unkE8 = 0.0f;
-    s->unkF4 = 0.0f;
-    s->unkF8 = 0.0f;
+    s->nextEventIdx = 0;
+    s->splineArg = splineArg;
+    s->heightOffset = 0.0f;
+    pos = getNpcFrame(actor->npcSlot);
+    setupActorAnchorTransformType1(s, node->spline, pos, &s->rotX, s->splineT);
+    s->rollDelta = 0.0f;
+    s->bobAmplitude = 0.0f;
+    s->bobAmplitudeOverride = 0.0f;
+    s->bobAmplitudeCur = 0.0f;
+    s->bobAmplitudeRate = 0.0f;
+    s->bobPhaseTimer = 0.0f;
+    s->roll = 0.0f;
+    s->rollTarget = 0.0f;
+    s->rollTimer = 0.0f;
+    s->bobPhaseDelta = 0.0f;
+    s->bobRampTime = 2.0f;
+    s->bobPhaseRate = 0.05f;
+    s->rollRate = 0.022f;
+    s->bobPhase = 0.5f;
+    s->bobPhaseTarget = 0.5f;
+    quatFromCardinalAxis(s->turnQuat, 2, s->rollDelta);
+    s->prevPointX = 0.0f;
+    s->prevPointY = 0.0f;
+    s->prevPointZ = 0.0f;
+    s->bobRollFactor = 0.0f;
+    s->offsetDist = offsetDist;
+    s->maxTurnAngle = 360.0f;
+    s->offsetAngle = offsetAngle;
+    s->splinePos = *pos;
+    s->pushDist = 0.0f;
+    s->tiltRate = 0.0f;
+    s->tilt = 0.0f;
     return 1;
 }
 
-u8 initActorAsType1WithAnchor(struct UnkType1Actor *arg0, struct UnkType1Src *arg1, f32 arg2, f32 arg3, f32 arg4,
-                               f32 arg5, f32 arg6) {
-    struct UnkType1Anim *s = (struct UnkType1Anim *)&arg0->sub;
+u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist,
+                               f32 offsetAngle, f32 splineArg) {
+    struct UnkType1Anim *s = (struct UnkType1Anim *)&actor->sub;
 
-    arg0->unk112 = 1;
-    s->unk24 = arg1;
-    s->unk28 = 0;
-    s->unk00 = arg1->unk1C;
-    s->unk04 = arg1->unk20;
-    s->unk08 = arg1->unk20 + arg1->unk1C;
-    s->unk14 = 0.0f;
-    s->unk10 = 0.0f;
-    s->unk0C = 0.0f;
-    s->unk34 = 0;
-    s->unk18.v[2] = 0.0f;
-    s->unk18.v[0] = 0.0f;
-    s->unk18.v[1] = 1.0f;
-    s->unk48 = arg2;
-    s->unk50 = arg2;
-    s->unk2C = arg2 / arg1->unk24;
-    s->unk104 = 0.0f;
-    s->unk30 = arg3 * s->unk2C;
-    s->unkFC = 0;
-    s->unkFE = 0;
-    if (1.0f < s->unk30) {
-        s->unk30 = 0.0f;
+    actor->moveType = 1;
+    s->node = node;
+    s->nextNode = 0;
+    s->unk00 = node->unk1C;
+    s->unk04 = node->unk20;
+    s->unk08 = node->unk20 + node->unk1C;
+    s->rotZ = 0.0f;
+    s->rotY = 0.0f;
+    s->rotX = 0.0f;
+    s->nodesPassed = 0;
+    s->groundNormal.v[2] = 0.0f;
+    s->groundNormal.v[0] = 0.0f;
+    s->groundNormal.v[1] = 1.0f;
+    s->pathSpeed = speed;
+    s->targetSpeed = speed;
+    s->paramRate = speed / node->length;
+    s->waitTime = 0.0f;
+    s->splineT = startTime * s->paramRate;
+    s->waitBooleanIdx = 0;
+    s->waitCountIdx = 0;
+    if (1.0f < s->splineT) {
+        s->splineT = 0.0f;
     }
-    if (arg1->unk28 != 0) {
-        s->unk40 = arg1->unk2C->time;
+    if (node->eventCount != 0) {
+        s->nextEventTime = node->events->time;
     } else {
-        s->unk40 = 10.0f;
+        s->nextEventTime = 10.0f;
     }
-    s->unk3C = 0;
-    s->unk44 = arg6;
-    s->unk38 = 0.0f;
-    setupActorAnchorTransformType1(s, arg1->unk10, getNpcContextField8(arg0->unk198), &s->unk0C, s->unk30);
-    s->unkF4 = 0.0f;
-    s->unkF8 = 0.0f;
+    s->nextEventIdx = 0;
+    s->splineArg = splineArg;
+    s->heightOffset = 0.0f;
+    setupActorAnchorTransformType1(s, node->spline, getNpcFrame(actor->npcSlot), &s->rotX, s->splineT);
+    s->tiltRate = 0.0f;
+    s->tilt = 0.0f;
     return 1;
 }
 
-s32 setType1ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3) {
+s32 setType1ActorWobble(struct UnkType1Actor *actor, f32 bobAmplitude, f32 bobRollFactor, f32 maxTurnAngle) {
     struct UnkType1Sub *sub;
 
-    if (arg0->unk112 == 1) {
-        sub = &arg0->sub;
-        sub->unk7C = arg2;
-        sub->unkCC = arg3;
-        sub->unk60 = arg1 * 0.25f;
+    if (actor->moveType == 1) {
+        sub = &actor->sub;
+        sub->bobRollFactor = bobRollFactor;
+        sub->maxTurnAngle = maxTurnAngle;
+        sub->bobAmplitude = bobAmplitude * 0.25f;
         return 1;
     }
     return 0;
 }
 
-f32 setType1ActorField40(struct UnkType1Actor *arg0, f32 arg1) {
+f32 setType1ActorHeightOffset(struct UnkType1Actor *actor, f32 heightOffset) {
     f32 old = 0.0f;
 
-    if (arg0->unk112 == 1) {
-        old = arg0->sub.unk38;
-        arg0->sub.unk38 = arg1;
+    if (actor->moveType == 1) {
+        old = actor->sub.heightOffset;
+        actor->sub.heightOffset = heightOffset;
     }
     return old;
 }
 
-s32 initActorAsType2(struct UnkType1Actor *arg0, s32 arg1, f32 arg2, f32 arg3) {
-    struct UnkType1Sub *sub = &arg0->sub;
+s32 initActorAsType2(struct UnkType1Actor *actor, s32 target, f32 speed, f32 turnRate) {
+    struct UnkType1Sub *sub = &actor->sub;
     f32 zero;
 
-    arg0->unk112 = 2;
-    sub->unk00 = *(struct UnkType1Vec3 *)((u8 *)getNpcContextField8(arg0->unk198) + 0xC);
-    sub->unk18 = 0;
-    zero = *(f32 *)&sub->unk18;
-    sub->unk10 = arg3;
-    sub->unk0C = arg3;
-    sub->unk14 = arg2;
-    sub->unk30 = arg1;
-    sub->unk35 = 0;
-    sub->unk34 = 0;
-    sub->unk28 = zero;
-    sub->unk24 = zero;
-    sub->unk20 = zero;
-    sub->unk1C = zero;
-    sub->unk2C = zero;
+    actor->moveType = 2;
+    sub->dir = *(struct UnkType1Vec3 *)((u8 *)getNpcFrame(actor->npcSlot) + 0xC);
+    sub->wanderTimer = 0;
+    zero = *(f32 *)&sub->wanderTimer;
+    sub->turnRate = turnRate;
+    sub->returnTurnRate = turnRate;
+    sub->speed = speed;
+    sub->target = target;
+    sub->turnDone = 0;
+    sub->turning = 0;
+    sub->wanderIntervalRange = zero;
+    sub->wanderInterval = zero;
+    sub->wanderAngleRange = zero;
+    sub->wanderAngle = zero;
+    sub->wanderTurnRate = zero;
     return 1;
 }
 
-s32 setType2ActorVelocity(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+s32 setType2ActorVelocity(struct UnkType1Actor *actor, f32 wanderInterval, f32 wanderIntervalRange, f32 wanderAngle, f32 wanderAngleRange, f32 wanderTurnRate) {
     struct UnkType1Sub *sub;
 
-    if (arg0->unk112 == 2) {
-        sub = &arg0->sub;
-        sub->unk18 = 0;
-        sub->unk24 = arg1;
-        sub->unk28 = arg2;
-        sub->unk1C = arg3;
-        sub->unk20 = arg4;
-        sub->unk2C = arg5;
+    if (actor->moveType == 2) {
+        sub = &actor->sub;
+        sub->wanderTimer = 0;
+        sub->wanderInterval = wanderInterval;
+        sub->wanderIntervalRange = wanderIntervalRange;
+        sub->wanderAngle = wanderAngle;
+        sub->wanderAngleRange = wanderAngleRange;
+        sub->wanderTurnRate = wanderTurnRate;
         return 1;
     }
     return 0;
 }
 
-s32 initActorAsType3(struct UnkType1Actor *arg0, s32 arg1, f32 arg2, f32 arg3) {
-    struct UnkType1Sub *sub = &arg0->sub;
+s32 initActorAsType3(struct UnkType1Actor *actor, s32 target, f32 speed, f32 turnRate) {
+    struct UnkType1Sub *sub = &actor->sub;
     f32 zero;
 
-    arg0->unk112 = 3;
-    sub->unk00 = *(struct UnkType1Vec3 *)((u8 *)getNpcContextField8(arg0->unk198) + 0xC);
-    sub->unk18 = 0;
-    zero = *(f32 *)&sub->unk18;
-    sub->unk10 = arg3;
-    sub->unk0C = arg3;
-    sub->unk14 = arg2;
-    sub->unk30 = arg1;
-    sub->unk35 = 0;
-    sub->unk34 = 0;
-    sub->unk28 = zero;
-    sub->unk24 = zero;
-    sub->unk20 = zero;
-    sub->unk1C = zero;
-    sub->unk2C = zero;
+    actor->moveType = 3;
+    sub->dir = *(struct UnkType1Vec3 *)((u8 *)getNpcFrame(actor->npcSlot) + 0xC);
+    sub->wanderTimer = 0;
+    zero = *(f32 *)&sub->wanderTimer;
+    sub->turnRate = turnRate;
+    sub->returnTurnRate = turnRate;
+    sub->speed = speed;
+    sub->target = target;
+    sub->turnDone = 0;
+    sub->turning = 0;
+    sub->wanderIntervalRange = zero;
+    sub->wanderInterval = zero;
+    sub->wanderAngleRange = zero;
+    sub->wanderAngle = zero;
+    sub->wanderTurnRate = zero;
     return 1;
 }
 
-s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+s32 setType3ActorParams(struct UnkType1Actor *actor, f32 wanderInterval, f32 wanderIntervalRange, f32 wanderAngle, f32 wanderAngleRange, f32 wanderTurnRate) {
     struct UnkType1Sub *sub;
 
-    if (arg0->unk112 == 3) {
-        sub = &arg0->sub;
-        sub->unk18 = 0;
-        sub->unk24 = arg1;
-        sub->unk28 = arg2;
-        sub->unk1C = arg3;
-        sub->unk20 = arg4;
-        sub->unk2C = arg5;
+    if (actor->moveType == 3) {
+        sub = &actor->sub;
+        sub->wanderTimer = 0;
+        sub->wanderInterval = wanderInterval;
+        sub->wanderIntervalRange = wanderIntervalRange;
+        sub->wanderAngle = wanderAngle;
+        sub->wanderAngleRange = wanderAngleRange;
+        sub->wanderTurnRate = wanderTurnRate;
         return 1;
     }
     return 0;
@@ -2664,98 +2670,98 @@ s32 setType3ActorParams(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3
 s32 executeActorType1Effect(struct UnkType1Actor *, f32);
 void executeActorType4Effect(struct UnkType1Actor *, f32);
 
-void dispatchEffectByActorType(struct UnkType1Actor *arg0, f32 arg1) {
-    switch (arg0->unk112) {
+void dispatchEffectByActorType(struct UnkType1Actor *actor, f32 dt) {
+    switch (actor->moveType) {
         case 1:
-            executeActorType1Effect(arg0, arg1);
+            executeActorType1Effect(actor, dt);
             break;
         case 2:
-            executeActorType2Effect(arg0, arg1);
+            executeActorType2Effect(actor, dt);
             break;
         case 3:
-            executeActorType3Effect(arg0, arg1);
+            executeActorType3Effect(actor, dt);
             break;
         case 4:
-            executeActorType4Effect(arg0, arg1);
+            executeActorType4Effect(actor, dt);
             break;
     }
 }
 
-s32 setType1ActorParams(struct UnkType1Actor *arg0, f32 arg1, u8 arg2, u8 arg3, u8 arg4, s32 arg5) {
-    if (arg0->unk112 == 1) {
-        arg0->unk10C = arg1;
-        arg0->unk104 = arg2;
-        arg0->unk105 = arg3;
-        arg0->unk106 = arg4;
-        arg0->unk108 = arg5;
+s32 setType1ActorParams(struct UnkType1Actor *actor, f32 waitTime, u8 waitBooleanIdx, u8 waitBooleanValue, u8 waitCountIdx, s32 waitCountMin) {
+    if (actor->moveType == 1) {
+        actor->waitTime = waitTime;
+        actor->waitBooleanIdx = waitBooleanIdx;
+        actor->waitBooleanValue = waitBooleanValue;
+        actor->waitCountIdx = waitCountIdx;
+        actor->waitCountMin = waitCountMin;
         return 1;
     }
     return 0;
 }
 
-void updateObjectFlags110(struct UnkType1Actor *arg0, s32 arg1, s32 arg2) {
-    arg0->unk110 = (arg0->unk110 | arg1) & ~arg2;
+void updateActorFlags(struct UnkType1Actor *actor, s32 set, s32 clear) {
+    actor->flags = (actor->flags | set) & ~clear;
 }
 
-void resetType1FxFields(struct UnkType1Actor *arg0) {
-    if (arg0->unk112 == 1) {
-        arg0->unkFC = 0;
-        arg0->unk100 = 1.0f;
+void resetType1ActorTilt(struct UnkType1Actor *actor) {
+    if (actor->moveType == 1) {
+        actor->tiltRate = 0;
+        actor->tilt = 1.0f;
     }
 }
 
-void updateType1AnimRamp(struct UnkType1Actor *arg0, f32 arg1, f32 arg2, f32 arg3, u8 arg4) {
+void updateType1AnimRamp(struct UnkType1Actor *actor, f32 speed, f32 minSpeed, f32 rampTime, u8 relative) {
     struct UnkType1Ramp *ramp;
 
-    if (arg0->unk112 == 1) {
-        ramp = (struct UnkType1Ramp *)&arg0->sub;
-        if (arg4 == 1) {
-            ramp->unk50 = ramp->unk48 * arg1;
+    if (actor->moveType == 1) {
+        ramp = (struct UnkType1Ramp *)&actor->sub;
+        if (relative == 1) {
+            ramp->targetSpeed = ramp->pathSpeed * speed;
         } else {
-            ramp->unk50 = arg1;
+            ramp->targetSpeed = speed;
         }
-        if (ramp->unk50 < arg2) {
-            ramp->unk50 = arg2;
+        if (ramp->targetSpeed < minSpeed) {
+            ramp->targetSpeed = minSpeed;
         }
-        ramp->unk4C = ramp->unk48;
-        ramp->unk54 = ramp->unk50 - ramp->unk48;
-        if (ramp->unk54 != 0.0f) {
-            ramp->unk58 = 0.0f;
-            if (0.0f < arg3) {
-                ramp->unk5C = 1.0f / arg3;
+        ramp->rampStartSpeed = ramp->pathSpeed;
+        ramp->rampDelta = ramp->targetSpeed - ramp->pathSpeed;
+        if (ramp->rampDelta != 0.0f) {
+            ramp->rampProgress = 0.0f;
+            if (0.0f < rampTime) {
+                ramp->rampRate = 1.0f / rampTime;
                 return;
             }
-            ramp->unk48 = ramp->unk50;
-            ramp->unk2C = ramp->unk50 / ramp->unk24->unk24;
+            ramp->pathSpeed = ramp->targetSpeed;
+            ramp->paramRate = ramp->targetSpeed / ramp->node->length;
         }
     }
 }
 
-f32 getActorCurrentValueByType(struct UnkType1Actor *arg0) {
-    switch (arg0->unk112) {
+f32 getActorSpeed(struct UnkType1Actor *actor) {
+    switch (actor->moveType) {
         case 1:
-            return arg0->sub.unk48;
+            return actor->sub.pathSpeed;
         case 4:
-            return arg0->sub.unk20;
+            return actor->sub.wanderAngleRange; /* the type-4 speed shares this word */
     }
     return 0.0f;
 }
 
 struct UnkType1Frame {
     u8 pad00[0x14];
-    f32 unk14;
+    f32 rotZ;
     u8 pad18[0xCC];
-    f32 unkE4;
-    f32 unkE8;
-    f32 unkEC;
-    f32 unkF0;
+    f32 pushAngle;
+    f32 pushDist;
+    f32 pushProgress;
+    f32 pushRate;
 };
 
 void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 f32 sinf(f32);
 
-void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg1) {
+void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *actor, Vec3f push) {
     Mat4x3 m;
     Mat4x3 inv;
     Vec3f v;
@@ -2763,12 +2769,12 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg
     f32 ang;
     f32 s;
 
-    if (arg0->unk112 == 1) {
-        f = (struct UnkType1Frame *)&arg0->sub;
-        if (f->unkE8 == 0.0f) {
-            buildMat34FromFrame(m, getNpcContextField8(arg0->unk198), 1.0f);
+    if (actor->moveType == 1) {
+        f = (struct UnkType1Frame *)&actor->sub;
+        if (f->pushDist == 0.0f) {
+            buildMat34FromFrame(m, getNpcFrame(actor->npcSlot), 1.0f);
             mat3x3InverseInto(inv, m);
-            rotateVec3ByMat3x3(inv, arg1, v);
+            rotateVec3ByMat3x3(inv, push, v);
             if (v[0] == 0.0f && v[1] == 0.0f) {
                 return;
             }
@@ -2776,36 +2782,36 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg
             ang = atan2Approx(v[0], v[1]);
             s = sinf(ang + ang);
             ang *= 57.29578f;
-            f->unkE4 = ang;
+            f->pushAngle = ang;
             ang = s * 45.0f;
-            f->unkE8 = vec3Length(arg1);
-            f->unkEC = 0.0f;
-            f->unkF0 = 0.5f;
-            f->unk14 += ang;
+            f->pushDist = vec3Length(push);
+            f->pushProgress = 0.0f;
+            f->pushRate = 0.5f;
+            f->rotZ += ang;
         }
     }
 }
 
 extern u16 D_main_bss_8013957C;
 
-u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {
+u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage) {
     struct UnkSlotEvent5 ev5;
     u16 ev6;
     s32 ret;
     u16 idx;
 
     ret = 0;
-    idx = findNpcInScaledBoxRegionExcludingPair(getNpcContextField8(arg0->unk198), arg0->unk198, arg1, 0xFFFF,
+    idx = findNpcHitAlongVelocityExcluding(getNpcFrame(actor->npcSlot), actor->npcSlot, range, 0xFFFF,
                                                 D_main_bss_8013957C, 0);
     if (idx != 0xFFFF) {
-        ev6 = arg0->unk198;
+        ev6 = actor->npcSlot;
         slotDispatcherIter(idx, 6, (UNIDENTIFIED_TYPE *)&ev6);
-        if (arg2 != 0) {
-            ev5.unk00 = 0xFFFF;
-            ev5.unk02 = 0xFFFF;
-            ev5.unk04 = 7;
-            ev5.unk06 = arg2;
-            ev5.unk08 = 0;
+        if (damage != 0) {
+            ev5.srcSlot = 0xFFFF;
+            ev5.owner = 0xFFFF;
+            ev5.damageKind = 7;
+            ev5.amount = damage;
+            ev5.hit = 0;
             slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&ev5);
         }
         ret = 1;
@@ -2814,15 +2820,15 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *arg0, f32 arg1, s32 arg2) {
 }
 
 struct UnkModelAnimation {
-    void *unk00;
-    u8 pad04[0x20];
+    void *anim;
+    u8 name[0x20];
 };
 
-extern struct UnkModelAnimation D_mission_overlay_8010C4A0[];
+extern struct UnkModelAnimation gModelAnimationCache[];
 
 void *load_asset(char *);
 
-extern u8 D_mission_overlay_8010C4A4[];
+extern u8 gModelAnimationCacheNames[];
 
 void *load_model_animation(char *name) {
     s32 i;
@@ -2834,9 +2840,9 @@ void *load_model_animation(char *name) {
     i = 0;
     freeSlot = -1;
     for (; i < 16; i++) {
-        if (D_mission_overlay_8010C4A0[i].unk00 != NULL) {
-            if (rs_strcmp(D_mission_overlay_8010C4A0[i].pad04, (u8 *)name) == 0) {
-                return D_mission_overlay_8010C4A0[i].unk00;
+        if (gModelAnimationCache[i].anim != NULL) {
+            if (rs_strcmp(gModelAnimationCache[i].name, (u8 *)name) == 0) {
+                return gModelAnimationCache[i].anim;
             }
         } else {
             freeSlot = i;
@@ -2846,9 +2852,9 @@ void *load_model_animation(char *name) {
         return NULL;
     }
     off = freeSlot * 0x24;
-    rs_strcpy(D_mission_overlay_8010C4A4 + off, (u8 *)name);
+    rs_strcpy(gModelAnimationCacheNames + off, (u8 *)name);
     p = load_asset(name);
-    slot = (void **)(D_mission_overlay_8010C4A4 - 4 + off);
+    slot = (void **)(gModelAnimationCacheNames - 4 + off);
     *slot = p;
     model_animation_offset_convert(*slot);
     return *slot;
@@ -2860,7 +2866,7 @@ s32 reset_model_animations(void) {
 
     resetModelAnimSlotTable();
     for (i = 15; i >= 0; i--) {
-        D_mission_overlay_8010C4A0[i].unk00 = NULL;
+        gModelAnimationCache[i].anim = NULL;
     }
     return 1;
 }
@@ -2871,16 +2877,16 @@ s32 reset_and_free_model_animations(void) {
     s32 i;
 
     for (i = 0; i < 16; i++) {
-        if (D_mission_overlay_8010C4A0[i].unk00 != NULL) {
-            rs_free(D_mission_overlay_8010C4A0[i].unk00);
+        if (gModelAnimationCache[i].anim != NULL) {
+            rs_free(gModelAnimationCache[i].anim);
         }
-        D_mission_overlay_8010C4A0[i].unk00 = NULL;
+        gModelAnimationCache[i].anim = NULL;
     }
     resetModelAnimSlotTable();
     return 1;
 }
 
-s32 checkObjectiveHandles(f32 arg0) {
+s32 checkObjectiveHandles(f32 dt) {
     s32 i;
     struct simpleCheckHandle *e;
 
@@ -2891,12 +2897,12 @@ s32 checkObjectiveHandles(f32 arg0) {
             case 0:
                 if ((e->checks.boolcount.objectiveBooleanIndex != 0) && (gObjectiveBooleans[e->checks.boolcount.objectiveBooleanIndex - 1] != e->checks.boolcount.objectiveBooleanValue)) continue;
                 if (e->checks.boolcount.objectiveCountIndex == 0) break;
-                if ((e->checks.boolcount.unk07 == 0) && (gObjectiveCounts[e->checks.boolcount.objectiveCountIndex - 1] < e->objectiveCountValue)) continue;
-                if (e->checks.boolcount.unk07 != 1) break;
+                if ((e->checks.boolcount.countBelow == 0) && (gObjectiveCounts[e->checks.boolcount.objectiveCountIndex - 1] < e->objectiveCountValue)) continue;
+                if (e->checks.boolcount.countBelow != 1) break;
                 if (gObjectiveCounts[e->checks.boolcount.objectiveCountIndex - 1] >= e->objectiveCountValue) continue;
                 break;
             case 1:
-                e->checks.timer.timer -= arg0;
+                e->checks.timer.timer -= dt;
                 if (e->checks.timer.timer > 0.0f) continue;
                 break;
             default:
@@ -2911,52 +2917,52 @@ s32 checkObjectiveHandles(f32 arg0) {
 }
 
 s32 initializeObjectiveHandles(void) {
-    s32 var_v1;
+    s32 i;
 
-    for (var_v1 = 0x2F; var_v1 >= 0; var_v1--) {
-        simpleCheckHandles[var_v1].active = 0;
+    for (i = 0x2F; i >= 0; i--) {
+        simpleCheckHandles[i].active = 0;
     }
     return 1;
 }
 
-s32 addBooleanCountHandle(void (*handle)(), u8 booleanIndex, u8 booleanValue, u8 checkIndex, u32 checkCount, u8 arg5) {
-    s32 var_v1;
+s32 addBooleanCountHandle(void (*handle)(), u8 booleanIndex, u8 booleanValue, u8 checkIndex, u32 checkCount, u8 countBelow) {
+    s32 i;
 
-    for (var_v1 = 0; var_v1 < 0x30; var_v1++) {
-        if (simpleCheckHandles[var_v1].active == 0) break;
+    for (i = 0; i < 0x30; i++) {
+        if (simpleCheckHandles[i].active == 0) break;
     }
 
-    if (var_v1 == 0x30) {
+    if (i == 0x30) {
         return 0;
     } else { 
-        simpleCheckHandles[var_v1].active = 1;
-        simpleCheckHandles[var_v1].unk0D = 0;
-        simpleCheckHandles[var_v1].checkType = 0;
-        simpleCheckHandles[var_v1].handle = handle;
-        simpleCheckHandles[var_v1].checks.boolcount.objectiveBooleanIndex = booleanIndex;
-        simpleCheckHandles[var_v1].checks.boolcount.objectiveBooleanValue = booleanValue;
-        simpleCheckHandles[var_v1].checks.boolcount.objectiveCountIndex = checkIndex;
-        simpleCheckHandles[var_v1].objectiveCountValue = checkCount;
-        simpleCheckHandles[var_v1].checks.boolcount.unk07 = arg5;
+        simpleCheckHandles[i].active = 1;
+        simpleCheckHandles[i].unk0D = 0;
+        simpleCheckHandles[i].checkType = 0;
+        simpleCheckHandles[i].handle = handle;
+        simpleCheckHandles[i].checks.boolcount.objectiveBooleanIndex = booleanIndex;
+        simpleCheckHandles[i].checks.boolcount.objectiveBooleanValue = booleanValue;
+        simpleCheckHandles[i].checks.boolcount.objectiveCountIndex = checkIndex;
+        simpleCheckHandles[i].objectiveCountValue = checkCount;
+        simpleCheckHandles[i].checks.boolcount.countBelow = countBelow;
         return 1;
     }
 }
 
 s32 addTimerHandle(void (*handle)(), f32 timerValue) {
-    s32 var_v1;
+    s32 i;
 
-    for (var_v1 = 0; var_v1 < 0x30; var_v1++) {
-        if (simpleCheckHandles[var_v1].active == 0) break;
+    for (i = 0; i < 0x30; i++) {
+        if (simpleCheckHandles[i].active == 0) break;
     }
 
-    if (var_v1 == 0x30) {
+    if (i == 0x30) {
         return 0;
     } else {
-        simpleCheckHandles[var_v1].active = 1;
-        simpleCheckHandles[var_v1].unk0D = 0;
-        simpleCheckHandles[var_v1].checkType = 1;
-        simpleCheckHandles[var_v1].handle = handle;
-        simpleCheckHandles[var_v1].checks.timer.timer = timerValue;
+        simpleCheckHandles[i].active = 1;
+        simpleCheckHandles[i].unk0D = 0;
+        simpleCheckHandles[i].checkType = 1;
+        simpleCheckHandles[i].handle = handle;
+        simpleCheckHandles[i].checks.timer.timer = timerValue;
         return 1;
     }
 }

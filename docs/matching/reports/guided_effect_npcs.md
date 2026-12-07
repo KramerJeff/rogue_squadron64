@@ -44,15 +44,15 @@ go (compiled first time) about 25 min; 90 -> 19 about 30 min; the last s3/s4 swa
   targeting 0xC3. `levelOrientationToReferenceAxis` and `emitTrailPuffAndCue` were moved onto it (their `f32 *` /
   `TrailPuffObj` views are gone; both still match). `emitTrailPuffAndCue` gained an unused `f32 dt` parameter: the
   handler passes `dt` in `a1`.
-- `D_main_bss_80139750` is now `GuidedAudioNode[4]` (0x44-byte 3D audio nodes) instead of `u8[4][0x44]`;
-  `D_main_bss_80139860` / `80139864` are `u8` (the handler reads them with `lbu`). `initWeaponSlotIndexTable` still
+- `gGuidedSoundNodes` is now `GuidedAudioNode[4]` (0x44-byte 3D audio nodes) instead of `u8[4][0x44]`;
+  `gGuidedSoundFreeCount` / `80139864` are `u8` (the handler reads them with `lbu`). `initGuidedSoundFreeList` still
   matches with a `u8 *`.
 - Message structs: `GuidedSpawnTmpl` (message 1, the same layout as npc_cues_emitters's `CueSpawnTmpl`), `GuidedTrailTmpl`
   (npc_cues_emitters's `UnkByteDebrisTemplate`), `GuidedHitMsg`/`GuidedHurtMsg` (message 5 out / in), `GuidedDrawMsg`,
   `GuidedSetMsg` (message 10), `GuidedTypeQuery` (message 11).
 
 ### What decided the match
-- **The excluded index of `findNpcInScaledBoxRegionExcludingPair` is an `int` at the call** (`li a3,-1` / `lhu`
+- **The excluded index of `findNpcHitAlongVelocityExcluding` is an `int` at the call** (`li a3,-1` / `lhu`
   with no `andi`). With the definition's `u16` the caller adds `andi a3,0xffff`. Local prototype with `s32`
   (commented); see NEEDS ORCHESTRATOR. Written as the ternary `s->age < 1.0f ? s->owner : -1` in the argument list,
   which also puts the `self->unk16` load before the compare as in the target.
@@ -79,11 +79,11 @@ go (compiled first time) about 25 min; 90 -> 19 about 30 min; the last s3/s4 swa
 
 Casts left, all at call boundaries: `(npc_update)terrainPointLightNpcHandler` (grid_cell_mesh.h declares it with a
 `struct DebrisMsg *`), the audio pointer types of the streamed_voices_3d_audio.h prototypes, `(s32)` for the `s32` pointer parameters of
-spawnMultiEventNpcWrapper / spawnRandomScaleEffectDefault / spawnNpcType0xAFromTemplate, and `npc->unk08` / `unk0C`
+spawnTrailNpc / spawnRandomScaleEffectDefault / spawnExplosionSprite, and `npc->unk08` / `unk0C`
 (`void *` / `u32` fields of `struct D_80130BB8_type`).
 
 ### NEEDS ORCHESTRATOR
-- `findNpcInScaledBoxRegionExcludingPair` (defined in main/npc_cues_emitters.c with `u16 arg3`, no header prototype): the
+- `findNpcHitAlongVelocityExcluding` (defined in main/npc_cues_emitters.c with `u16 arg3`, no header prototype): the
   caller here needs arg 3 as `s32`. A header prototype with `s32` (and, if it still matches, the definition changed
   to `s32`) would remove the local prototype here.
 - `instantiateHobObjectByName` has no header prototype (defined in mesh_objects.c as `struct MeshInstance *(u8 *)`;

@@ -1,3 +1,9 @@
+// The cockpit model NPC (the file name is historical: this is not the hangar). mission_flow.c spawns one
+// cockpitModelNpcHandler per player with the craft's "pl_crafts/c_*" model; it follows the player's camera, sways
+// with the stick and with hits (nudgeCockpitSway), blinks the cockpit lights of craftCockpitLightLists, and is
+// linked into the draw list only in cockpit view, with its own near/far planes (getCockpitClipPlanes).
+// Other entry points: getCockpitDisplayTimer, findCockpitModelNode / copyCockpitModelMatrix (the HUD and
+// radar find their cockpit parts through gActiveCockpitNpc) and accumulateVectorInObjectFrame.
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -19,39 +25,39 @@
 #include "PR/os_cont.h"
 #include "main/bss_80130B10.h"
 
-void *findNamedEntryInCurrentObject(char *arg0);
+void *findCockpitModelNode(char *name);
 
-struct HangarDisplayItem {
+struct CockpitLightItem {
     char *name;
     u8 type;
 };
 
-struct HangarDisplayElement {
+struct CockpitLightElement {
     u8 pad00[0x48];
 };
 
-struct HangarDisplayState {
+struct CockpitLightState {
     u8 pad00[0x18];
-    struct HangarDisplayElement elements[6]; /* 0x18 */
+    struct CockpitLightElement elements[6]; /* 0x18 */
     f32 timers[6];                           /* 0x1C8 */
     u8 count;                                /* 0x1E0 */
     u8 phase[6];                             /* 0x1E1 */
 };
 
-extern struct HangarDisplayItem *D_mission_overlay_8010A420[];
-extern f32 D_mission_overlay_8010A204[][4];
+extern struct CockpitLightItem *craftCockpitLightLists[];
+extern f32 cockpitLightPhaseDurations[][4];
 
-void initHangarDisplayItemTimers(struct HangarDisplayState *state, u8 idx) {
+void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
     u8 i;
-    void *entry;
+    void *node;
 
-    if (D_mission_overlay_8010A420[idx] != NULL) {
+    if (craftCockpitLightLists[vehicleId] != NULL) {
         state->count = 0;
-        for (i = 0; D_mission_overlay_8010A420[idx][i].name != NULL; i++) {
-            entry = findNamedEntryInCurrentObject(D_mission_overlay_8010A420[idx][i].name);
-            if (entry != NULL) {
-                findHudElementExtremes(&state->elements[state->count], entry, 1);
-                state->timers[state->count] = D_mission_overlay_8010A204[D_mission_overlay_8010A420[idx][state->count].type][0];
+        for (i = 0; craftCockpitLightLists[vehicleId][i].name != NULL; i++) {
+            node = findCockpitModelNode(craftCockpitLightLists[vehicleId][i].name);
+            if (node != NULL) {
+                findHudElementExtremes(&state->elements[state->count], node, 1);
+                state->timers[state->count] = cockpitLightPhaseDurations[craftCockpitLightLists[vehicleId][state->count].type][0];
                 state->phase[state->count] = 0;
                 state->count++;
             }
@@ -93,58 +99,58 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", D_mission_overlay_800A6904);
 
-extern struct rgba D_mission_overlay_8010A414;
-extern struct rgba D_mission_overlay_8010A418;
-extern struct rgba D_mission_overlay_8010A41C;
+extern struct rgba gCockpitLightWhite;
+extern struct rgba gCockpitLightYellow;
+extern struct rgba gCockpitLightRed;
 
-void tickHangarDisplayItemAnimations(struct HangarDisplayState *state, u8 idx, f32 dt) {
+void tickCockpitLights(struct CockpitLightState *state, u8 vehicleId, f32 dt) {
     u8 i;
-    f32 t;
+    f32 phaseFraction;
     u8 alpha;
     struct rgba *color;
 
-    if (D_mission_overlay_8010A420[idx] != NULL && state->count != 0) {
+    if (craftCockpitLightLists[vehicleId] != NULL && state->count != 0) {
         i = 0;
         do {
             state->timers[i] -= dt;
             if (state->timers[i] <= 0.0f) {
                 state->phase[i] = (state->phase[i] + 1) & 3;
-                state->timers[i] = D_mission_overlay_8010A204[D_mission_overlay_8010A420[idx][i].type][state->phase[i]];
+                state->timers[i] = cockpitLightPhaseDurations[craftCockpitLightLists[vehicleId][i].type][state->phase[i]];
             }
-            t = state->timers[i] / D_mission_overlay_8010A204[D_mission_overlay_8010A420[idx][i].type][state->phase[i]];
+            phaseFraction = state->timers[i] / cockpitLightPhaseDurations[craftCockpitLightLists[vehicleId][i].type][state->phase[i]];
             switch (state->phase[i]) {
             case 0:
                 alpha = 0;
                 break;
             case 1:
-                alpha = (1.0f - t) * 255.0f;
+                alpha = (1.0f - phaseFraction) * 255.0f;
                 break;
             case 2:
                 alpha = 255;
                 break;
             case 3:
-                alpha = t * 255;
+                alpha = phaseFraction * 255;
                 break;
             }
-            // No default, as in the original: color is left unset if name[5] is not 'r', 'g' or 'w'. The hangar
-            // item names are expected to always have one of these (not yet checked against the data). alpha is
+            // No default, as in the original: color is left unset if name[5] is not 'r', 'g' or 'w'. The cockpit
+            // light names in the data ("ckpg1r", "ckpg2w"...) all have one of these. alpha is
             // always set, since phase is masked to 0-3.
-            switch (D_mission_overlay_8010A420[idx][i].name[5]) {
+            switch (craftCockpitLightLists[vehicleId][i].name[5]) {
             case 'r':
-                color = &D_mission_overlay_8010A41C;
+                color = &gCockpitLightRed;
                 break;
             case 'g':
-                color = &D_mission_overlay_8010A418;
+                color = &gCockpitLightYellow;
                 break;
             case 'w':
-                color = &D_mission_overlay_8010A414;
+                color = &gCockpitLightWhite;
                 break;
             }
             color->a = alpha;
             if (state->phase[i] == 0) {
                 setRenderObjectTargetOrClear((void *)&state->elements[i], 0xFFFF, color);
             } else {
-                setRenderObjectTargetOrClear((void *)&state->elements[i], *(u16 *)(D_main_bss_80130C08 + 0x24), color);
+                setRenderObjectTargetOrClear((void *)&state->elements[i], *(u16 *)(gParticleSprites + 0x24), color);
             }
             i++;
         } while (i < state->count);
@@ -155,44 +161,44 @@ struct UnkMat4x3Copy {
     f32 m[4][3];
 };
 
-struct UnkCurrentObject {
+struct CockpitModel {
     u8 pad00[0x28];
-    struct UnkMat4x3Copy unk28;
+    struct UnkMat4x3Copy mtx; /* model matrix */
 };
 
-extern struct UnkCurrentObject **D_mission_overlay_8010C090;
+extern struct CockpitModel **gActiveCockpitNpc;
 
-struct HangarNode {
-    struct HangarNode *next;
-    struct HangarNode *prev;
+struct CockpitDrawNode {
+    struct CockpitDrawNode *next;
+    struct CockpitDrawNode *prev;
 };
 
-struct HangarMesh {
+struct CockpitMesh {
     u8 pad00[0xC];
-    struct HangarNode node; /* 0x0C */
+    struct CockpitDrawNode node; /* 0x0C */
 };
 
-struct HangarNpc {
-    struct UnkCurrentObject *obj; /* 0x00 */
+struct CockpitNpc {
+    struct CockpitModel *obj; /* 0x00 */
     s32 player;                   /* 0x04 */
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 swayX;                    /* 0x08: sway offsets, stick and hit driven, decaying to 0 */
+    f32 swayY;                    /* 0x0C */
+    f32 swayZ;                    /* 0x10 */
     f32 timer;                    /* 0x14 */
     u8 pad18[0x1E8 - 0x18];
 };
 
-struct HangarMsg {
+struct CockpitMsg {
     f32 dt;                  /* 0x00 */
     u8 pad04[0xC - 4];
-    struct HangarNode **head; /* 0x0C */
+    struct CockpitDrawNode **head; /* 0x0C */
 };
 
-struct HangarPlayerView {
+struct CockpitPlayerView {
     u8 pad00[0x58];
-    f32 unk58;
-    f32 unk5C;
-    f32 unk60;
+    f32 eyeOffsetX; /* 0x58: cockpit view offset, from craftCockpitViewOffsets */
+    f32 eyeOffsetY;
+    f32 eyeOffsetZ;
     f32 unk64;
     f32 unk68;
     f32 unk6C;
@@ -204,106 +210,106 @@ extern u16 gNpcCategoryHeads[];
 extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
 extern char *D_mission_overlay_8010A0FC[];
-extern f32 D_mission_overlay_8010A090[][3];
-extern f32 D_mission_overlay_8010A120[];
-extern f32 D_mission_overlay_8010A1B0[];
-extern f32 D_mission_overlay_8010A1D4[];
-extern f32 D_mission_overlay_8010A200;
-extern f32 D_mission_overlay_8010A1F8;
-extern f32 D_mission_overlay_8010A1FC;
+extern f32 craftCockpitViewOffsets[][3];
+extern f32 craftCockpitModelScales[];
+extern f32 craftCockpitNearPlanes[];
+extern f32 craftCockpitFarPlanes[];
+extern f32 gCockpitDisplayTimer;
+extern f32 gCockpitNearPlane;
+extern f32 gCockpitFarPlane;
 
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void *arg2) {
-    struct HangarNpc *npc = (struct HangarNpc *)arg0->unk04;
-    struct HangarMsg *msg = arg2;
-    struct HangarMsg *msg4;
-    struct HangarNode *node;
-    Vec3f v10;
-    Vec3f v20;
-    Vec3f v30;
+s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data) {
+    struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;
+    struct CockpitMsg *msg = data;
+    struct CockpitMsg *msg4;
+    struct CockpitDrawNode *node;
+    Vec3f offset;
+    Vec3f tmp;
+    Vec3f shifted;
     Mat4x3 mtx;
-    Mat4x3 scale;
-    f32 fs;
-    s32 id;
-    s32 p;
+    Mat4x3 scaleMtx;
+    f32 modelScale;
+    s32 vehicleId;
+    s32 playerIndex;
 
-    switch (arg1) {
+    switch (action) {
     case 1:
         npc = rs_malloc(0x1E8, 0);
-        arg0->unk04 = (void *)npc;
-        npc->player = (s32)*(f32 *)arg2;
+        self->ctx = (void *)npc;
+        npc->player = (s32)*(f32 *)data;
         npc->obj = instantiateHobObjectByName(D_mission_overlay_8010A0FC[getPlayerVehicleId(npc->player)]);
-        setMat34Identity(npc->obj->unk28.m);
-        popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
+        setMat34Identity(npc->obj->mtx.m);
+        linkNpcIntoChain(gNpcCategoryHeads[10], self);
         setMeshInstanceFlags((void *)npc->obj, 0, 0x10008, 0);
         npc->timer = 0.0f;
-        D_mission_overlay_8010C090 = (struct UnkCurrentObject **)npc;
-        npc->unk08 = 0.0f;
-        npc->unk0C = 0.0f;
-        npc->unk10 = 0.0f;
-        D_mission_overlay_8010A200 = npc->timer;
-        setMat34Identity(npc->obj->unk28.m);
-        initHangarDisplayItemTimers((struct HangarDisplayState *)npc, getPlayerVehicleId(npc->player));
+        gActiveCockpitNpc = (struct CockpitModel **)npc;
+        npc->swayX = 0.0f;
+        npc->swayY = 0.0f;
+        npc->swayZ = 0.0f;
+        gCockpitDisplayTimer = npc->timer;
+        setMat34Identity(npc->obj->mtx.m);
+        initCockpitLightTimers((struct CockpitLightState *)npc, getPlayerVehicleId(npc->player));
         break;
     case 2:
         releaseMeshInstance((void *)npc->obj);
         break;
     case 3:
-        D_mission_overlay_8010A200 = npc->timer;
-        fs = D_mission_overlay_8010A120[getPlayerVehicleId(npc->player)];
-        scaleVec3ByScalar(v10, fs, D_mission_overlay_8010A090[getPlayerVehicleId(npc->player)]);
+        gCockpitDisplayTimer = npc->timer;
+        modelScale = craftCockpitModelScales[getPlayerVehicleId(npc->player)];
+        scaleVec3ByScalar(offset, modelScale, craftCockpitViewOffsets[getPlayerVehicleId(npc->player)]);
         *(struct UnkMat4x3Copy *)mtx = *(struct UnkMat4x3Copy *)D_main_bss_8013800C[npc->player].mtx.m;
-        id = getPlayerVehicleId(npc->player);
-        if (id != 1) {
-            if (id == 5) {
-                v20[0] = v10[0];
-                v20[1] = 0.0f;
-                v20[2] = 0.0f;
-                transformVec3ByMat34(mtx, v20, v30);
-                mtx[3][0] = v30[0];
-                mtx[3][1] = v30[1];
-                mtx[3][2] = v30[2];
+        vehicleId = getPlayerVehicleId(npc->player);
+        if (vehicleId != 1) {
+            if (vehicleId == 5) {
+                tmp[0] = offset[0];
+                tmp[1] = 0.0f;
+                tmp[2] = 0.0f;
+                transformVec3ByMat34(mtx, tmp, shifted);
+                mtx[3][0] = shifted[0];
+                mtx[3][1] = shifted[1];
+                mtx[3][2] = shifted[2];
             }
         }
-        p = npc->player;
-        if (gPlayers[p].inner.unk180.flags & 1) {
-            if (!(gPolledControllerPads[p].button & gControllerBindings[p].asStruct.roll) &&
-                !(gPolledControllerPads[p].button & gControllerBindings[p].asStruct.look_around) &&
-                fabsfAsm(gStickNormalized[p][0]) > 0.1f) {
-                if (fabsfAsm(npc->unk08) < 0.024999999f) {
-                    npc->unk08 += gStickNormalized[p][0] * -0.005f;
-                    if (fabsfAsm(npc->unk08) > 0.024999999f) {
-                        npc->unk08 = (npc->unk08 > 0.0f) ? 0.024999999f : -0.024999999f;
+        playerIndex = npc->player;
+        if (gPlayers[playerIndex].inner.unk180.flags & 1) {
+            if (!(gPolledControllerPads[playerIndex].button & gControllerBindings[playerIndex].asStruct.roll) &&
+                !(gPolledControllerPads[playerIndex].button & gControllerBindings[playerIndex].asStruct.look_around) &&
+                fabsfAsm(gStickNormalized[playerIndex][0]) > 0.1f) {
+                if (fabsfAsm(npc->swayX) < 0.024999999f) {
+                    npc->swayX += gStickNormalized[playerIndex][0] * -0.005f;
+                    if (fabsfAsm(npc->swayX) > 0.024999999f) {
+                        npc->swayX = (npc->swayX > 0.0f) ? 0.024999999f : -0.024999999f;
                     }
                 }
-                npc->unk0C += gStickNormalized[npc->player][1] * 0.005f;
-                if (fabsfAsm(npc->unk0C) > 0.015f) {
-                    npc->unk0C = (npc->unk0C > 0.0f) ? 0.015f : -0.015f;
+                npc->swayY += gStickNormalized[npc->player][1] * 0.005f;
+                if (fabsfAsm(npc->swayY) > 0.015f) {
+                    npc->swayY = (npc->swayY > 0.0f) ? 0.015f : -0.015f;
                 }
             }
-            npc->unk10 = gStickNormalized[npc->player][1] * 0.005f;
-            if (npc->unk08 > 0.0f) {
-                npc->unk08 -= 0.00125f;
-                if (npc->unk08 < 0.0f) {
-                    npc->unk08 = 0.0f;
+            npc->swayZ = gStickNormalized[npc->player][1] * 0.005f;
+            if (npc->swayX > 0.0f) {
+                npc->swayX -= 0.00125f;
+                if (npc->swayX < 0.0f) {
+                    npc->swayX = 0.0f;
                 }
             } else {
-                npc->unk08 += 0.00125f;
-                if (npc->unk08 > 0.0f) {
-                    npc->unk08 = 0.0f;
+                npc->swayX += 0.00125f;
+                if (npc->swayX > 0.0f) {
+                    npc->swayX = 0.0f;
                 }
             }
-            if (npc->unk0C > 0.0f) {
-                npc->unk0C -= 0.00125f;
-                if (npc->unk0C < 0.0f) {
-                    npc->unk0C = 0.0f;
+            if (npc->swayY > 0.0f) {
+                npc->swayY -= 0.00125f;
+                if (npc->swayY < 0.0f) {
+                    npc->swayY = 0.0f;
                 }
             } else {
-                npc->unk0C += 0.00125f;
-                if (npc->unk0C > 0.0f) {
-                    npc->unk0C = 0.0f;
+                npc->swayY += 0.00125f;
+                if (npc->swayY > 0.0f) {
+                    npc->swayY = 0.0f;
                 }
             }
             npc->timer -= msg->dt;
@@ -315,71 +321,71 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         }
         // both arms are the same on purpose: this keeps the store ahead of the player index load, as in the original
         if (npc) {
-            D_mission_overlay_8010A200 = npc->timer;
+            gCockpitDisplayTimer = npc->timer;
         } else {
-            D_mission_overlay_8010A200 = npc->timer;
+            gCockpitDisplayTimer = npc->timer;
         }
         {
-            struct HangarPlayerView *pv = (struct HangarPlayerView *)&gPlayerViewCameras[npc->player];
+            struct CockpitPlayerView *pv = (struct CockpitPlayerView *)&gPlayerViewCameras[npc->player];
 
-            pv->unk58 = v10[0];
-            pv->unk5C = pv->unk68 - v10[1];
-            pv->unk60 = pv->unk6C - v10[2];
+            pv->eyeOffsetX = offset[0];
+            pv->eyeOffsetY = pv->unk68 - offset[1];
+            pv->eyeOffsetZ = pv->unk6C - offset[2];
         }
-        v10[0] = npc->unk08;
-        v10[1] = npc->unk0C;
-        v10[2] = npc->unk10;
-        transformVec3ByMat34(mtx, v10, v20);
-        buildScaleMat34(scale, fs, fs, fs);
-        mat3x4Multiply(mtx, scale, mtx);
-        mtx[3][0] = v20[0];
-        mtx[3][1] = v20[1];
-        mtx[3][2] = v20[2];
-        npc->obj->unk28 = *(struct UnkMat4x3Copy *)mtx;
-        tickHangarDisplayItemAnimations((struct HangarDisplayState *)npc, getPlayerVehicleId(npc->player), msg->dt);
+        offset[0] = npc->swayX;
+        offset[1] = npc->swayY;
+        offset[2] = npc->swayZ;
+        transformVec3ByMat34(mtx, offset, tmp);
+        buildScaleMat34(scaleMtx, modelScale, modelScale, modelScale);
+        mat3x4Multiply(mtx, scaleMtx, mtx);
+        mtx[3][0] = tmp[0];
+        mtx[3][1] = tmp[1];
+        mtx[3][2] = tmp[2];
+        npc->obj->mtx = *(struct UnkMat4x3Copy *)mtx;
+        tickCockpitLights((struct CockpitLightState *)npc, getPlayerVehicleId(npc->player), msg->dt);
         break;
     case 4:
-        msg4 = arg2;
+        msg4 = data;
         if (gSceneViewSlots[npc->player].camera->viewMode == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {
-            D_mission_overlay_8010A1FC = D_mission_overlay_8010A1D4[getPlayerVehicleId(npc->player)];
-            D_mission_overlay_8010A1F8 = D_mission_overlay_8010A1B0[getPlayerVehicleId(npc->player)];
+            gCockpitFarPlane = craftCockpitFarPlanes[getPlayerVehicleId(npc->player)];
+            gCockpitNearPlane = craftCockpitNearPlanes[getPlayerVehicleId(npc->player)];
             // reading next back through a pointer taken before the store keeps the original's load order
-            node = &((struct HangarMesh *)npc->obj)->node;
-            ((struct HangarMesh *)npc->obj)->node.next = *msg4->head;
+            node = &((struct CockpitMesh *)npc->obj)->node;
+            ((struct CockpitMesh *)npc->obj)->node.next = *msg4->head;
             if (node->next != NULL) {
-                ((struct HangarMesh *)npc->obj)->node.next->prev = &((struct HangarMesh *)npc->obj)->node;
+                ((struct CockpitMesh *)npc->obj)->node.next->prev = &((struct CockpitMesh *)npc->obj)->node;
             }
-            *msg4->head = &((struct HangarMesh *)npc->obj)->node;
+            *msg4->head = &((struct CockpitMesh *)npc->obj)->node;
         }
         break;
     }
     return 1;
 }
 
-void applyNpcPositionDrift(struct inner_player_struct *player, f32 *dir, f32 scale) {
-    f32 *npc = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->unk04;
+void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale) {
+    f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->unk0B8].inner.unk28A)->ctx;
 
     if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
-        npc[2] -= 0.005f;
+        cockpit[2] -= 0.005f;
     } else {
-        npc[2] += 0.005f;
+        cockpit[2] += 0.005f;
     }
     if ((dir[1] > 0.0f && player->frame.v.up[1] > 0.0f) || (dir[1] < 0.0f && player->frame.v.up[1] < 0.0f)) {
-        npc[3] += 0.005f;
+        cockpit[3] += 0.005f;
     } else {
-        npc[3] -= 0.005f;
+        cockpit[3] -= 0.005f;
     }
 }
 
-extern f32 D_mission_overlay_8010A1F8;
-extern f32 D_mission_overlay_8010A1FC;
+extern f32 gCockpitNearPlane;
+extern f32 gCockpitFarPlane;
 
-void getConfigFloatPair(f32 *arg0, f32 *arg1) {
-    *arg0 = D_mission_overlay_8010A1F8;
-    *arg1 = D_mission_overlay_8010A1FC;
+void getCockpitClipPlanes(f32 *nearPlane, f32 *farPlane) {
+    *nearPlane = gCockpitNearPlane;
+    *farPlane = gCockpitFarPlane;
 }
 
 void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame) {
@@ -391,19 +397,19 @@ void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame) {
     out[2] = out[2] + (side[2] * local[0] + frame[9] * local[1] + frame[6] * local[2]);
 }
 
-extern f32 D_mission_overlay_8010A200;
+extern f32 gCockpitDisplayTimer;
 
-f32 getConfigFloatValue(void) {
-    return D_mission_overlay_8010A200;
+f32 getCockpitDisplayTimer(void) {
+    return gCockpitDisplayTimer;
 }
 
 
-void *findNamedEntryInCurrentObject(char *arg0) {
-    return findModelChildNodeByName((struct UnkModelChildOwner *)*D_mission_overlay_8010C090, (u8 *)arg0);
+void *findCockpitModelNode(char *name) {
+    return findModelChildNodeByName((struct UnkModelChildOwner *)*gActiveCockpitNpc, (u8 *)name);
 }
 
-void copyCurrentObjectMatrix(struct UnkMat4x3Copy *arg0) {
-    *arg0 = (*D_mission_overlay_8010C090)->unk28;
+void copyCockpitModelMatrix(struct UnkMat4x3Copy *out) {
+    *out = (*gActiveCockpitNpc)->mtx;
 }
 
 const u32 D_mission_overlay_800A695C = 0x8FC30014;

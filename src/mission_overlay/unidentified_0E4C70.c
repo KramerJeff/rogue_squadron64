@@ -29,14 +29,14 @@ typedef struct {
 
 s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) {
     u8 *arg2 = arg;
-    NpcA *s1 = (NpcA *)self->unk04;
+    NpcA *s1 = (NpcA *)self->ctx;
     u8 *s0;
     u32 a0;
 
     switch (arg1) {
     case 1:
         s0 = (u8 *)s1 + 4;
-        self->unk08 = (void *)s0;
+        self->frame = (void *)s0;
         setFrameFromEulerAngles((f32 (*)[3])s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         s1->x = *(f32 *)(arg2 + 0x10);
         s1->y = *(f32 *)(arg2 + 0x14);
@@ -56,7 +56,7 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) 
             *(u16 *)(m + 8) |= 0x20;
         }
         buildMat34FromFrameScaled3((f32 (*)[3])(s1->mesh + 0x28), (f32 (*)[3])s0, (f32 *)(arg2 + 0x28));
-        self->unk0C = (u32)s1->mesh;
+        self->mesh = (u32)s1->mesh;
         {
             f32 v;
             if (*(f32 *)(s1->rec + 0x2C) > *(f32 *)(s1->rec + 0x28)) {
@@ -75,30 +75,30 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) 
             }
             s1->f38 = *(f32 *)(*(u8 **)s1->mesh + 0x44) * v;
         }
-        popNpcSlotFromTail(gNpcCategoryHeads[0xE], self);
+        linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
         if (*(u16 *)arg2 != 0x4F) {
-            self->unk14 |= 0x100;
+            self->flags |= 0x100;
             s1->b3E = 0;
             if (*(s32 *)(arg2 + 0x70) == 0) {
-                popNpcSlotFromTail(gNpcCategoryHeads[0x15], self);
+                linkNpcIntoChain(gNpcCategoryHeads[0x15], self);
             }
             a0 = gNpcCategoryHeads[0xA];
         } else {
             s1->b3E = 1;
             if (*(s32 *)(arg2 + 0x70) == 0) {
-                popNpcSlotFromTail(gNpcCategoryHeads[0x13], self);
+                linkNpcIntoChain(gNpcCategoryHeads[0x13], self);
             }
             a0 = gNpcCategoryHeads[6];
         }
-        popNpcSlotFromTail(a0, self);
-        dispatchDatSubtypeByRandomIndex((u8 *)s1 + 0x40, s1->mesh);
+        linkNpcIntoChain(a0, self);
+        createMeshGlows((u8 *)s1 + 0x40, s1->mesh);
         s1->b3F = 1;
         s1->b3D = 0;
         break;
     case 2:
         *(u16 *)(s1->rec + 6) = 0xFFFF;
         insertDatItemIntoGrid(s1->rec, (u8 *)s1 + 4);
-        walkDatTreeAndCollectSubtypes((u8 *)s1 + 0x40, s1->mesh);
+        releaseMeshGlows((u8 *)s1 + 0x40, s1->mesh);
         releaseMeshInstance(s1->mesh);
         return 1;
     case 3:
@@ -107,13 +107,13 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) 
         } else {
             s1->b3C++;
             if (s1->b3C >= 0x15) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 break;
             }
         }
         if (s1->b3F != 0) {
             if (s1->tree[0] != 0xFF) {
-                walkDatTreeAndScaleLeafByFloat((u8 *)s1 + 0x40, s1->mesh, *(f32 *)arg2);
+                advanceMeshGlowBlink((u8 *)s1 + 0x40, s1->mesh, *(f32 *)arg2);
                 return 1;
             }
             return 1;
@@ -122,7 +122,7 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) 
     case 4:
         s1->b3F = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, (u8 *)s1 + 4, s1->f38);
         if (s1->b3F != 0 && s1->tree[0] != 0xFF) {
-            walkDatTreeAndVisitChildren((u8 *)s1 + 0x40, s1->mesh, arg2);
+            queueMeshGlowsForDraw((u8 *)s1 + 0x40, s1->mesh, arg2);
             return 1;
         }
         break;
@@ -136,7 +136,7 @@ s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) 
             } else {
                 extrapolateNpcPositionForCurrentMode(msg);
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)((u8 *)s1 + 4), (struct Unk3DVecCopy *)((u8 *)s1 + 0x28), 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
-                if (*(u16 *)s1->rec == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerField2(0) && s1->b3D == 0) {
+                if (*(u16 *)s1->rec == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerNpcSlot(0) && s1->b3D == 0) {
                     s1->b3D = 1;
                     playSpeechClip(0x15B, 0x73, 0, 8);
                 }

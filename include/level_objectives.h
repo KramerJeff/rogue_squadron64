@@ -17,7 +17,7 @@ struct simpleCheckHandle {
             u8 objectiveBooleanIndex; /* 0x04 */
             u8 objectiveBooleanValue; /* 0x05 */
             u8 objectiveCountIndex;   /* 0x06 */
-            u8 unk07;                 /* 0x07 */
+            u8 countBelow;            /* 0x07 0: fires when count >= value, 1: when count < value */
         } boolcount;
         struct level_objectives
         {

@@ -92,21 +92,21 @@ void func_mission_overlay_80108260(f32 arg0) {
     } else {
         if (D_mission_overlay_8010D1A0 != 2) {
             D_mission_overlay_8010D1A0 = 2;
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 2);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 2);
         }
         return;
     }
     if (temp_fv0 < 30.0f) {
         if (D_mission_overlay_8010D1A0 != 1) {
             D_mission_overlay_8010D1A0 = 1;
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 1);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
         }
         D_mission_overlay_8010D1A4 = 6.0f;
     } else if (D_mission_overlay_8010D1A0 == 1) {
         D_mission_overlay_8010D1A4 -= arg0;
         if (D_mission_overlay_8010D1A4 <= 0.0f) {
             D_mission_overlay_8010D1A0 = 0;
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 0);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 0);
         }
     }
 }

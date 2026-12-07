@@ -57,7 +57,7 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, vo
     s32 v;
     s32 r;
     f32 dist;
-    c = (Emitter3DCtx *)npc->unk04;
+    c = (Emitter3DCtx *)npc->ctx;
     d = c->desc;
     switch (action) {
     case 1:
@@ -66,35 +66,35 @@ s32 attached3DSoundEmitterNpcHandler(struct D_80130BB8_type *npc, u16 action, vo
         c->b6 = 0;
         d = &D_mission_overlay_80109B00[c->descIdx];
         c->desc = d;
-        t = getNpcContextField8(c->type);
+        t = getNpcFrame(c->type);
         if (t == NULL) {
         destroy:
-            destroyNpcSlotByIndex(npc->unk16);
+            destroyNpcSlotByIndex(npc->slot);
             return 1;
         }
-        c->slot = findFreeNpcSlotByKey(npc->unk16, c->type);
-        if (!(D_main_bss_80130B58[0] & 2) || c->descIdx != 3 || c->type != (u16)getPlayerField2(0)) {
+        c->slot = createNpcReference(npc->slot, c->type);
+        if (!(D_main_bss_80130B58[0] & 2) || c->descIdx != 3 || c->type != (u16)getPlayerNpcSlot(0)) {
             vol = d->vol;
         } else {
             vol = 0x78;
         }
         play3DSoundEvent((struct Unk3DAudioNode *)c->source, (struct Unk3DVecCopy *)t, (struct Unk3DVecCopy *)&t->x, d->f8, d->f4, 0xF, vol, d->b3, d->b2);
-        popNpcSlotFromTail(D_main_bss_80139598, npc);
+        linkNpcIntoChain(D_main_bss_80139598, npc);
         return 1;
     case 2:
         destroyNpcSlotChain(c->slot);
         factor5RemoveListNode((struct factor5_list_node *)c->source);
         return 1;
     case 3:
-        id = getNextSlotNpcTypeId(c->slot);
+        id = getNextNpcIndexInChain(c->slot);
         if (id == 0xFFFF) {
             goto destroy;
         }
-        t = getNpcContextField8(id);
+        t = getNpcFrame(id);
         if (t == NULL) {
             goto destroy;
         }
-        if (id == (u16)getPlayerField2(0) && (D_main_bss_80137F3C.flags & 0x100)) {
+        if (id == (u16)getPlayerNpcSlot(0) && (gPlayer0FlagWord.flags & 0x100)) {
             updateActive3DAudioSource(c->source, t, &t->x, 0);
             return 1;
         }

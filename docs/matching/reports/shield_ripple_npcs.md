@@ -7,12 +7,12 @@ Source: `MikeSemicolonD/rogue_squadron64`, branch `build-check` (b470215). `OBJE
 Matched:
 - `allocateNpcMeshVertexBuffer` (86): ported as is.
 - `npcDeformingMeshUpdate` (114): their `SQRTF` became `sqrtfAsm`; the local matrix became `Mat4x3`.
-- `heavyAttachedAudioEmitterNpcHandler` (404): `gNpcCategoryHeads` uses our `u16[]` header (entries 6 and 14);
+- `attachedShieldNpcHandler` (404): `gNpcCategoryHeads` uses our `u16[]` header (entries 6 and 14);
   `rand()` needs an `(s16)` cast (header returns `u16`). The `do { } while (0)` around the case 4 list insert is
   needed for load order. Their comma expression in case 5 was replaced by a nested `if`.
 - `loadShieldPalette` (12): their version does not match. What does is a `static inline` helper that takes the
   destination address and the name as arguments, so the address is computed before the call and kept in `s0`.
-  The string is a `const char D_main_8003D624[12]` because the target has a garbage `'0'` in its padding byte.
+  The string is a `const char strShieldPal[12]` because the target has a garbage `'0'` in its padding byte.
 
 Odd but defined, kept as in the target: case 5 writes `s->v[0]` three times from `m168`, discards a `rand()` result,
 and stores `unk14` twice; all of it is overwritten.
@@ -22,7 +22,7 @@ Not attempted: `transformMeshVerticesForNpc` (their version uses a register pin 
 
 Local declarations (no header declares them): `instantiateHobObjectByName`, `play3DSoundEvent`,
 `spawnRandomScaleColoredEffectFromCaller`, `isMeshSphereVisible`, `transformMeshVerticesForNpc`,
-`D_main_800A0D80/84/88`, `D_main_bss_8013A970`. Local types: `HaSlot`, `HaBlk48`, `HaV3`, `HaMesh`.
+`shieldHitRippleThreshold/84/88`, `gShieldPalette`. Local types: `HaSlot`, `HaBlk48`, `HaV3`, `HaMesh`.
 
 ## Legitimacy fixes
 
@@ -30,7 +30,7 @@ Declarations of the shared functions called here now agree with their definition
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
 
-### heavyAttachedAudioEmitterNpcHandler: back to assembly
+### attachedShieldNpcHandler: back to assembly
 
 The original passes `mm[9..11]` (sp+0xBC..0xC7) to `buildMat34FromFrame` without ever writing them, and that
 function copies them into the position row of the matrix at `d+0x148`. Valid C cannot reproduce this. The draft zeroes
@@ -49,7 +49,7 @@ Final: `OBJECT MATCH`, 5 functions in C. Compiler unchanged (gcc 2.8.1 -O2).
 
 ### npcShieldUpdate (840) - MATCHED
 NPC handler: 1 init, 2 free, 3 update (four phases in `phase` at 0x17C), 4 draw, 5 hit. Same 0x180-byte state as
-heavyAttachedAudioEmitterNpcHandler, now typed for both: `ShieldState` (mesh, item, `Mat4x3 frame` = position, two
+attachedShieldNpcHandler, now typed for both: `ShieldState` (mesh, item, `Mat4x3 frame` = position, two
 axes, velocity; `HaMeshState ms` at 0x38 = the block allocateNpcMeshVertexBuffer / npcDeformingMeshUpdate /
 transformMeshVerticesForNpc use, with four 0x3C-byte `HaSlot` ripples; timer, radius, scale, local matrix, ctx,
 outOfRange, phase). Also `ShieldItem` (the level.dat item: pos, scale, range check, objective boolean/count
@@ -66,7 +66,7 @@ What decided the match (wrong first, then fixed):
 - `fabsfAsm` for the ripple angle wrap: keeps the `ry` store before `abs.s` and the bc1f delay slot empty.
 - Phase 3 loop is `for (i = 0; i < 4 && slot[i].active == 0; i++) {}` (gives the rotated loop with slot 0 tested
   on its own).
-- Message 5 palette pointer: `(struct UnkColor4b *)(i * 4 + (s32)D_main_bss_8013A970)`, in a block-local
+- Message 5 palette pointer: `(struct UnkColor4b *)(i * 4 + (s32)gShieldPalette)`, in a block-local
   variable. Every pointer form puts the base first in the `addu`; the block-local is needed so local-alloc ties the
   `sll` result to s0. Integer address arithmetic, with a comment (same form heavy's case 5 matched with).
 - Case 4: `mesh = d->mesh;` before the `do { list insert } while (0)` (load order).
@@ -87,7 +87,7 @@ Odd but kept as in the target: each spawn writes `v[0]` three times from the rot
 result is discarded except in phase 0; phase 2 does not check that it found a slot (comment: phase 1 left that
 ripple with speed 0, so it never expires and `i` stays below 4).
 
-### heavyAttachedAudioEmitterNpcHandler (404) - MATCHED
+### attachedShieldNpcHandler (404) - MATCHED
 The earlier note was wrong: `buildMat34FromFrame` reads rows 0-2 of its second argument only (position from
 row 0, see its definition in main/matrix_frame_math.c), so the unset row 3 of `mm` is never read. No uninitialised read; the
 draft matches without the three zero stores. Retyped onto the shared structs (no byte offsets): `ShieldState`,
@@ -105,7 +105,7 @@ draft matches without the three zero stores. Retyped onto the shared structs (no
   copy changed nothing. Also the clamp branch layout and a b/a register swap.
 
 ### For the orchestrator
-- Header: `heavyAttachedAudioEmitterNpcHandler` is declared K&R `s32 ...();` in main/textured_effect_npcs.c and cast at its use;
+- Header: `attachedShieldNpcHandler` is declared K&R `s32 ...();` in main/textured_effect_npcs.c and cast at its use;
   it can now get a real prototype with the handler signature. `instantiateHobObjectByName` is declared locally here as
   `struct MeshInstance *instantiateHobObjectByName(u8 *)` (matches its definition in mesh_objects.c; not in mesh_objects.h).
 - Note for the owner: no UB left in the two new matches (the heavy "unset matrix row" was a misreading).

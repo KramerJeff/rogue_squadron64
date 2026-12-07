@@ -51,7 +51,7 @@ const u8 padded_string_lv_1[32] = {
 void func_mission_overlay_80101AF8(void) {
     playObjectiveVoiceLine2(0x4CU, 0.0f);
     playObjectiveVoiceLine2(0x29CU, 3.0f);
-    delegateToLevelStageTick(padded_string_lv_1, 0);
+    playStageMusicForNamedDatItem(padded_string_lv_1, 0);
     // If matching isn't a concern, use this instead of the call above
     //func_mission_overlay_800C7D60("MUSICRNG_ConvoyStart", 0);
 }

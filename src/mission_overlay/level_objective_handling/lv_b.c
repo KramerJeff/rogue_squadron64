@@ -46,7 +46,7 @@ s32 lvb_initializeObjectTracking(void) {
     getAndSetByteAtLevelStateTable(0, 0U);
     getAndSetByteAtLevelStateTable(1, 0U);
     setObjectiveBoolean(0xC, 1U);
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80106B08, 0x37, 1, 0, 0);
     addBooleanCountHandleWrapper(func_mission_overlay_80106B40, 0, 0, 0xB, 4);
     addBooleanCountHandleWrapper(func_mission_overlay_80106B78, 0x5C, 1, 0, 0);
@@ -167,7 +167,7 @@ s32 lvb_checkComplexObjectives(f32 arg0) {
             triggerSoundCueByType(3);
             setObjectiveTimer(7, 9.0f);
             setHudFlagBit40AndStoreArg("FacilityCamera");
-            dispatchHudEffectUpdate();
+            resetSpeechPlaybackState();
             playObjectiveVoiceLine2(0x21DU, 1.0f);
             return 0;
         } else {
@@ -237,7 +237,7 @@ void func_mission_overlay_8010695C(f32 arg0) {
                 D_mission_overlay_8010D0F0 = temp_v0;
                 if (D_mission_overlay_8010D0FC != 2) {
                     D_mission_overlay_8010D0FC = 0;
-                    delegateToLevelStageTick("MUSICRNG_LevelSettings", 0);
+                    playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 0);
                 }
             }
         }
@@ -248,14 +248,14 @@ void func_mission_overlay_8010695C(f32 arg0) {
         D_mission_overlay_8010D0F8 = temp_a1;
         if (D_mission_overlay_8010D0FC != 2) {
             D_mission_overlay_8010D0FC = temp_a1;
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 1);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
         }
     }
     if ((getObjectiveBoolean(0x7C) == 0) && (getObjectiveBoolean(0x7D) == 1)) {
         if (getObjectiveBoolean(0x6F) != 0) {
             if (D_mission_overlay_8010D0FC != 2) {
                 D_mission_overlay_8010D0FC = 2;
-                delegateToLevelStageTick("MUSICRNG_LevelSettings", 2);
+                playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 2);
             }
             D_mission_overlay_8010D100 = 6.0f;
             return;
@@ -264,12 +264,12 @@ void func_mission_overlay_8010695C(f32 arg0) {
             D_mission_overlay_8010D100 -= arg0;
             if (D_mission_overlay_8010D100 <= 0.0f) {
                 D_mission_overlay_8010D0FC = D_mission_overlay_8010D0F8;
-                delegateToLevelStageTick("MUSICRNG_LevelSettings", D_mission_overlay_8010D0F8);
+                playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", D_mission_overlay_8010D0F8);
             }
         }
     } else if (D_mission_overlay_8010D0FC == 2) {
         D_mission_overlay_8010D0FC = D_mission_overlay_8010D0F8;
-        delegateToLevelStageTick("MUSICRNG_LevelSettings", D_mission_overlay_8010D0F8);
+        playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", D_mission_overlay_8010D0F8);
     }
 }
 

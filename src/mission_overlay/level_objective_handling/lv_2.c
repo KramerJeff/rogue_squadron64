@@ -13,7 +13,7 @@ s32 lv2_initializeObjectTracking(void) {
     D_mission_overlay_8010B6C4 = 0;
     D_mission_overlay_8010B6C8 = 0;
     D_mission_overlay_8010B6CC = 0;
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     setObjectiveBoolean(0x20, 1U);
     addBooleanCountHandleWrapper(func_mission_overlay_801026CC, 0, 0, 0x3D, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_801026EC, 4, 1, 0, 0);
@@ -154,7 +154,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             setHudFlagBit40AndStoreArg("Camera_01");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(&D_mission_overlay_8010B6C0, 0);
-            delegateToLevelStageTick(string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     temp_v0_6 = getObjectiveBoolean(0x63);
@@ -165,7 +165,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             setHudFlagBit40AndStoreArg("Camera_02");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(&D_mission_overlay_8010B6C0, 0);
-            delegateToLevelStageTick(string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     temp_v0_8 = getObjectiveBoolean(0x63);
@@ -176,7 +176,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             setHudFlagBit40AndStoreArg("Camera_03");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(&D_mission_overlay_8010B6C0, 0);
-            delegateToLevelStageTick(string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     if (getObjectiveBoolean(0x1F) == 0) {

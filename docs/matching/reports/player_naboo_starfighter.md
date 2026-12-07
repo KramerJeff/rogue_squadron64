@@ -42,7 +42,7 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
   and the `if (t != 0xFFFF) lockTarget = t; else lockTarget = 0xFFFF;` tail for the lock-on result.
   Player index is `s32` (signed).
 - `playerNabooStarfighterUpdate`: modelled on `playerFalconUpdate`. Needs the second copy of `arg2` (`spawnArgs`) and
-  the string `"koelsch"`, floats `0.15f`/`0.25f` (`allocateAndInitCraftNpcContext(.., .., 8)`), `2.0f`.
+  the string `"koelsch"`, floats `0.15f`/`0.25f` (`allocateCraftShadow(.., .., 8)`), `2.0f`.
   Case order in the C switch is 1, 12, 2, 3, 5, 4 as in the Falcon file. The case 2 teardown order differs from Falcon
   (rs_free and releaseMeshInstance last). The trailing `INCLUDE_RODATA(D_mission_overlay_800A61D8)` is gone (the compiler
   emits `2.0f`); the file ends with `__asm__(".section .rodata\n.word 0x93C20012 ...")` for the padding word that was

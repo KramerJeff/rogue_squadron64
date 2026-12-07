@@ -43,7 +43,7 @@ const u8 lv_6_string[] = {
 };
 
 s32 lv6_initializeObjectTracking(void) {
-    setLevelObjectTrackingScalar(15.0f);
+    setHomingCueTurnRate(15.0f);
     addBooleanCountHandleWrapper(func_mission_overlay_8010444C, 0, 0, 0x14, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_8010447C, 0, 0, 0x15, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_80104498, 0, 0, 0xD, 1);
@@ -73,7 +73,7 @@ void func_mission_overlay_80104498(void) {
 }
 
 void func_mission_overlay_801044B4(void) {
-    delegateToLevelStageTick(lv_6_string, 0);
+    playStageMusicForNamedDatItem(lv_6_string, 0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/level_objective_handling/lv_6", fake_func_801044D8);

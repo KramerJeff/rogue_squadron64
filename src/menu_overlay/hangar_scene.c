@@ -558,7 +558,7 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
         }
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 0xC0) {
             hangarInitializeShipShadowHob((struct ShadowHob *)&gHangarBayDescriptorArrayPtr[i].node,
-                                          D_main_bss_8013A528[(gHangarBayDescriptorArrayPtr[i].flags.h & 0x80) ? 10 : 11],
+                                          gCraftShadowTextureIds[(gHangarBayDescriptorArrayPtr[i].flags.h & 0x80) ? 10 : 11],
                                           hangarRedColor);
         }
     }
@@ -658,7 +658,7 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
             gHangarBayDescriptorArrayPtr[i].unk20C = (s32)allocAndSetupModelInstance(gHangarBayDescriptorArrayPtr[i].model);
         }
         hangarInitializeShipShadowHob((struct ShadowHob *)&gHangarBayDescriptorArrayPtr[i].node,
-                                      D_main_bss_8013A528[D_menu_overlay_800CC520[i]], hangarRedColor);
+                                      gCraftShadowTextureIds[D_menu_overlay_800CC520[i]], hangarRedColor);
         D_menu_overlay_800CDA20[i - 1] = 0.0f;
     }
     loadFontIcons(0);
@@ -1626,7 +1626,7 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
     hob->faces[2].unk08 = v;
     hob->faces[1].unk08 = v;
     hob->faces[0].unk08 = v;
-    if (texture == D_main_bss_8013A528[5] || texture == D_main_bss_8013A528[12]) {
+    if (texture == gCraftShadowTextureIds[5] || texture == gCraftShadowTextureIds[12]) {
         hob->faces[3].unk18 = 0x800;
         hob->faces[3].unk14 = 0x800;
         hob->faces[2].unk20 = 0x800;
@@ -1852,7 +1852,7 @@ void hangarLoadShadows(void) {
         full_header_image_offset_convert(&var_s1->ent, (u32)&var_s1->ent);
         var_s1->ent.flags_type |= 0x2000;
         sp10.material_type = 1;
-        D_main_bss_8013A528[var_s2] = registerHmtTextureInTable(&sp10, &var_s1->ent, 1U);
+        gCraftShadowTextureIds[var_s2] = registerHmtTextureInTable(&sp10, &var_s1->ent, 1U);
     }
     rs_free(temp_s4);
 }

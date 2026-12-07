@@ -80,7 +80,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
   and `fwd = D_8010BDD8[1] * 2.5` (double constant, emitted as `mul.d`). The "first condition false" path is a plain
   fall-through into the second `if` (no goto), the "true" path jumps to `after:`.
 
-- `updateSceneViewCameras` (189): takes `f32 dt` (it was declared `void`; `updateCamerasAndViewMatrices(f32 dt)` now passes `dt` through). Matched with a permuter hint: the first test and the last call read the node as `gSceneViewSlots[i].pad000[0]` / `gSceneViewSlots[i].unk04`, every other access uses `node = &gSceneViewSlots[i]` (a `node++` pointer makes a separate `node+4` register). Second slot loop: `s32 id = getNextSlotNpcTypeId(..) & 0xFFFF` with the inner test written `!= 0xFFFF` (gcc substitutes `id`).
+- `updateSceneViewCameras` (189): takes `f32 dt` (it was declared `void`; `updateCamerasAndViewMatrices(f32 dt)` now passes `dt` through). Matched with a permuter hint: the first test and the last call read the node as `gSceneViewSlots[i].pad000[0]` / `gSceneViewSlots[i].unk04`, every other access uses `node = &gSceneViewSlots[i]` (a `node++` pointer makes a separate `node+4` register). Second slot loop: `s32 id = getNextNpcIndexInChain(..) & 0xFFFF` with the inner test written `!= 0xFFFF` (gcc substitutes `id`).
 
 ### Drafts (all compile; all still `INCLUDE_ASM` with the draft under `#if 0`)
 
@@ -165,7 +165,7 @@ Three of the five assigned functions match, one is down to a relocation name, on
   - `obj->unk0C` is read at every use, never cached: the target reloads it after each float store to `obj`.
   - New local declarations: `craftCockpitLookLimits` moved above it (with a comment on the a/b/c limits),
     `D_main_bss_80138838`, a second `extern u8 D_main_bss_80137CF4`, and local prototypes `u8
-    getHudSecondaryWeponCount(void)`, `u8 isHudSecondaryWeaponActive(void)`, `f32 getConfigFloatValue(void)` (they
+    getHudSecondaryWeponCount(void)`, `u8 isHudSecondaryWeaponActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
     agree with `include/mission_overlay/hud_targeting.h` and `hangar_display_npc.h`).
 
 ### Drafts

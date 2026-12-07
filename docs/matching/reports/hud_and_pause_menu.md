@@ -118,7 +118,7 @@ lists, 5 starts the screen fade, 12 resets the lives display.
 Types: local `struct HudState` (the whole object: `texIds[0xC]`, `fontTexIds[0x10]`, `barTexIds[2]`, `elems[9]`
 at 0x3C, `countXy[2]`/`radarXy[4]`, `colors[9]` at 0x204, radar, fade, medal, `dimState`, `cockpit[7]` at 0xD84).
 `struct PauseMenuElem` and `PauseRenderTarget`/`PauseRenderCtx` moved above handleHUD (the target gained `width` at
-0x10); `struct UnkRenderTargetObject` too. Local prototypes for `findNamedEntryInCurrentObject`, `instantiateHobObjectByName`,
+0x10); `struct UnkRenderTargetObject` too. Local prototypes for `findCockpitModelNode`, `instantiateHobObjectByName`,
 `findModelChildNodeByName`, `initializeRadar`, `renderRadarMinimap`, `loadSpriteSheetTextureFrames`, `sprintf`;
 `gPrimaryViewCamera` is a local `struct HudCamState *` (mode at +4). New includes: main/main_heap, random_numbers, string_utils, asset_subchunk_loading,
 mesh_objects, craft_npc_spawning, mission_overlay/hud_targeting.
@@ -138,7 +138,7 @@ What decided it, roughly by score:
 - Unused strings `"gnrc_stuff/r_logo"` and `""` sit in the target's .rodata between the used ones: dead stores
   `name = "...";` at those points.
 - `fontTexIds[n]` sub-array (`lhu 24(v0)` indexing), `radarXy[i]` loop, msg 12 texIds statement first, `u16 step`.
-- `popNpcSlotFromTail(D_main_bss_80139576[0], self)`: the symbol is element [11] of the NPC slot pool; read as an
+- `linkNpcIntoChain(D_main_bss_80139576[0], self)`: the symbol is element [11] of the NPC slot pool; read as an
   array element (MEM_IN_STRUCT) the load is no longer scheduled above the preceding `barTexIds[1]` store.
 - `if ((hud->elems[4].count = (i < 10) ? 1 : 2) == 1)`: the assignment in the test gives the reload + `andi 0xffff`.
 - The draw-loop switch: case order 1, 4/5/6, 2/3/7/8, 0, default, and in case 4/5/6

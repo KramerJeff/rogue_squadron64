@@ -5,7 +5,7 @@
 #include "mission_overlay/level_objective_handling/lv_a.h"
 
 s32 lva_initializeObjectTracking(void) {
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80105ED0, 0, 0, 0x32, 9);
     addBooleanCountHandleWrapper(func_mission_overlay_80105EF8, 0, 0, 0x31, 7);
     addBooleanCountHandleWrapper(func_mission_overlay_80105F20, 0, 0, 0x35, 0xA);

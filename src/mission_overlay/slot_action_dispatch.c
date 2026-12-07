@@ -1,36 +1,42 @@
+// NPC message 7 handler shared by many NPC update handlers: when the message's flag is set, it turns the message
+// into a kind-5 (hit / damage) message {src 0xFFFF, damage kind 7, amount} sent to the slot the message names.
+// No code sends message 7 today (docs/code_audit/ISSUES.md); the turret reaches it by falling through from case 9.
+// Entry point: dispatchSlotAction5IfActive.
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
+/* The 12-byte kind-5 hit message; padC is stack padding. */
 struct UnkSlotAction5Event {
-    u16 unk0;
+    u16 srcSlot;
     u8 pad2[2];
-    s16 unk4;
-    u16 unk6;
-    s32 unk8;
+    s16 damageKind;
+    u16 amount;
+    s32 hit;
     u8 padC[4];
 };
 
+/* The kind-7 message this reads. */
 struct UnkSlotAction5Source {
     u8 pad0[2];
-    u16 unk2;
-    s32 unk4;
-    u16 *unk8;
+    u16 targetSlot;
+    s32 active;
+    u16 *amountPtr;
 };
 
-s32 dispatchSlotAction5IfActive(void *arg0, struct UnkSlotAction5Source *arg1) {
+s32 dispatchSlotAction5IfActive(void *self, struct UnkSlotAction5Source *msg) {
     struct UnkSlotAction5Event event;
-    u16 *src;
+    u16 *amountPtr;
 
-    if (arg1->unk4 != 1) {
+    if (msg->active != 1) {
         return 0;
     }
-    src = arg1->unk8;
-    event.unk0 = 0xFFFF;
-    event.unk4 = 7;
-    event.unk6 = src[0];
-    event.unk8 = 0;
-    slotDispatcherIter(arg1->unk2, 5, (UNIDENTIFIED_TYPE *)&event);
+    amountPtr = msg->amountPtr;
+    event.srcSlot = 0xFFFF;
+    event.damageKind = 7;
+    event.amount = amountPtr[0];
+    event.hit = 0;
+    slotDispatcherIter(msg->targetSlot, 5, (UNIDENTIFIED_TYPE *)&event);
     return 1;
 }
 

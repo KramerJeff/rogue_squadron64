@@ -5,10 +5,10 @@ report; the notes on the older drafts are in their `// NON_MATCHING` comments.
 
 ## Depth pass
 
-Assigned: transformLimbStrideAnchorsLocal, buildRandomCameraFacingOrientation, spawnDebrisBurstFromTemplate,
+Assigned: getNpcModelExtentAndCenter, buildRandomCameraFacingOrientation, spawnDebrisBurstFromTemplate,
 heavyRandomBurstNpcHandler. No other draft or function in the file was touched.
 
-### transformLimbStrideAnchorsLocal (116): MATCHED
+### getNpcModelExtentAndCenter (116): MATCHED
 The old draft (score 36 with -ffast-math) matched as soon as `sqrtf` in its `len3Inline` helper was replaced by
 the standard `sqrtfAsm` inline (`__asm__ volatile("sqrt.s %0,%1" ...)`), without -ffast-math. The scheduling
 note in the old comment (p1-p0 loads hoisted above the sqrt.s) was caused by the builtin sqrt; the volatile asm
@@ -83,7 +83,7 @@ here.
 
 ## Depth pass 2 (2026-11-28)
 
-Assigned: spawnDebrisBurstFromTemplate, extrapolateNpcPositionForCurrentMode, distanceAndDopplerNpcHelper,
+Assigned: spawnDebrisBurstFromTemplate, extrapolateNpcPositionForCurrentMode, spawnCameraConeSparkBurst,
 spawnDistanceScaledDebrisBurst, buildNpcAnchoredCameraEffectTransform, explosionEffectNpcHandler.
 
 ### spawnDebrisBurstFromTemplate (240): MATCHED
@@ -115,7 +115,7 @@ pointer at 0x08), plus the inline `spawnColoredWaterSprayInline` (same as spawnW
 unk20[1] store second, as in spawnWaterSprayDebrisAndBurst, and `unk08 = color`). INCLUDE_RODATA D_main_8003D088
 deleted: it is the `{0, -1, 0}` initializer of the case-3 local, which must be declared inside a `case 3: { }`
 block, after `cross` (slot order). The sampleTerrainHeightAtWorldXz result reuses the `angle` variable (keeps it in
-f20). Last fix: in case 1 the `s->unk64 = 0.0f` store sat in popNpcSlotFromTail's delay slot; reading
+f20). Last fix: in case 1 the `s->unk64 = 0.0f` store sat in linkNpcIntoChain's delay slot; reading
 D_main_bss_80139574 through a struct-typed alias
 (`extern struct { u16 v; } D_main_bss_80139574_s __asm__("D_main_bss_80139574");`) makes the load in-struct, so
 it conflicts with the store and stays below it. `*(f32 *)&s->unk64` did not help.
@@ -129,18 +129,18 @@ Three things, found in this order:
 - Permuter run on that restructured version (score 0 in 4 iterations): the 256.0f of the unk72 conversion goes
   through a local set just before `tmpl.unk64 = ...` (`k = 256.0f; ... (u32)(arg1 * k + 1.0f)`). This is what
   moves `li v1,4` (the gCurrentLevel compare) to the top in the target. The permuter's other edit (a pointer to
-  D_main_bss_80130C08) is not needed.
+  gParticleSprites) is not needed.
 Things that did not help before that: switch / ternary / reversed `if` for the gCurrentLevel test, a/b computed
 after the stores (Anchored-style order, gives an extra lui), and `if (4 == gCurrentLevel)`.
 
-### distanceAndDopplerNpcHelper (188): IMPROVED, score 22 -> 2
+### spawnCameraConeSparkBurst (188): IMPROVED, score 22 -> 2
 Same statement-order descent as spawnDistanceScaledDebrisBurst (22 -> 19 -> 4), then swapping the unk38 and
 unk40 statements (4 -> 2, and the function's .lit4 order is now right). Kept order is in the draft. What is
-left: `lw v0,%lo(D_main_bss_80130C08)` is one slot above `li.s $f2,0.025` (the target has it below). This is the
+left: `lw v0,%lo(gParticleSprites)` is one slot above `li.s $f2,0.025` (the target has it below). This is the
 sched2 tie-break between two priority-1 insns, decided by their order in the sched1 output.
 Tried without effect at score 2: a grid over every position of the unk64 and unk38 statements, the 256.0f local
 from spawnDistanceScaledDebrisBurst (any position), a float local for 0.025f (any position), a struct-typed alias,
-a volatile read and a `u8 *` alias of D_main_bss_80130C08, `0x1E + D_...`, `0x100 + D_...C04`. One permuter run
+a volatile read and a `u8 *` alias of gParticleSprites, `0x1E + D_...`, `0x100 + D_...C04`. One permuter run
 (900 s, about 7000 iterations) on the score-2 version found nothing better.
 
 ### How the scheduling was understood (notes for later workers)
@@ -166,9 +166,9 @@ D_main_8003D088 deleted). initWaterSprayParticles is still blocked as described 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final state: `OBJECT MATCH`.
 
 - `initWaterSprayParticles` (117): matched, old score-1 draft removed. This lifts the earlier rodata block without
-  asm: the four strings stay named symbols. D_main_8003CEF0 is now a `const char[]` in C; the CF04, CF10 and CF20
+  asm: the four strings stay named symbols. strGnrcStuffWtrspray is now a `const char[]` in C; the CF04, CF10 and CF20
   INCLUDE_RODATA lines stay (npcWaterSprayUpdate, still asm, uses CF04) and are used through externs. The
-  "waterwhite_1" copy is `__builtin_memcpy(mat.material_name, D_main_8003CF10, 13)` with CF10 declared `u32[]`
+  "waterwhite_1" copy is `__builtin_memcpy(mat.material_name, strWaterwhite1, 13)` with CF10 declared `u32[]`
   (gives the lw/lw/lw/lb copy). The CF38-CF44 includes are deleted (compiler float literals).
 - When npcWaterSprayUpdate is matched, these can become ordinary literals.
 
@@ -185,9 +185,9 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Depth pass 3 (2026-11-29, worker d738f0)
 
-Assigned: distanceAndDopplerNpcHelper, randomParticleWithParentNpcHandler, npcPowerGeneratorHandleDestruction,
+Assigned: spawnCameraConeSparkBurst, randomParticleWithParentNpcHandler, updateSullustAmbientBursts,
 npcWakeUpdate, npcWaterSprayUpdate. New includes: main/main_heap.h, main/display_list_builder.h, main/streamed_voices_3d_audio.h, dat.h, main/matrix_frame_math.h.
-`fabsfAsm` moved up next to the top of the file (one definition, used by several functions); `D_main_bss_8013A8B4`
+`fabsfAsm` moved up next to the top of the file (one definition, used by several functions); `gNextSullustBurstTime`
 is now declared `f32` (it is a float timer; initWaterSprayParticles stores `0.0f`, same code).
 
 ### npcWakeUpdate (411): MATCHED
@@ -196,7 +196,7 @@ two "wake" mesh instances at 0x78/0x7C, six floats at 0x80, rgba at 0x98, radius
 template is `struct UnkTrailTemplate` (its definition moved above the function). Matrix copies are struct copies
 (`struct UnkMat43Copy`), quaternion copy via `struct Vec4Struct`. The one thing that mattered: the colour bytes are
 read as `((u8 *)args->unk08)[i]` each time (the target reloads the pointer after each byte store); a local copy of
-the pointer changes the schedule. popNpcSlotFromTail uses the existing `D_main_bss_80139574_s` struct alias (see
+the pointer changes the schedule. linkNpcIntoChain uses the existing `D_main_bss_80139574_s` struct alias (see
 below).
 
 ### npcWaterSprayUpdate (547): MATCHED
@@ -214,12 +214,12 @@ mattered:
 - msg 3 type 1-3: `if (t < 1.0f) {...} else destroy` orientation, and `if (type == 2) { if (flag == 0 && ...) }`
   nested: with `type == 2 && flag == 0` in one condition gcc merges the two adjacent byte compares into one lw.
 - `a = sinf(...); b = sinf(...);` as separate statements before the product.
-Rodata: the now-unneeded INCLUDE_RODATA of D_main_8003CF04 is replaced by `const char D_main_8003CF04[] =
-"wtrspray";` (placed right after D_main_8003CEF0). D_main_8003CF10 stays asm data (the 13-byte word copy in
-initWaterSprayParticles), and so does D_main_8003CF20: a C definition placed after an INCLUDE_RODATA line is emitted
+Rodata: the now-unneeded INCLUDE_RODATA of strWtrspray is replaced by `const char strWtrspray[] =
+"wtrspray";` (placed right after strGnrcStuffWtrspray). strWaterwhite1 stays asm data (the 13-byte word copy in
+initWaterSprayParticles), and so does strGnrcStuffWtrsprayAnm: a C definition placed after an INCLUDE_RODATA line is emitted
 into .text (gcc does not know the asm block switched sections back), which breaks the whole .rodata.
 
-### npcPowerGeneratorHandleDestruction (395): NEW DRAFT, score 8
+### updateSullustAmbientBursts (395): NEW DRAFT, score 8
 `void (void)`. Level 13 only: scans the type-2 DAT entries (`gLevelDat.dat->type2_*`, local view
 `struct UnkLevelDatView`/`UnkGeneratorDatEntry`) for ones within 30 units in front of the camera, picks one at
 random, spawns a cluster of explosionEffectNpcHandler NPCs, a flash, debris, a sound and sets the next-time timer.
@@ -244,14 +244,14 @@ node with Mat4x3 at 0x2C) at 0x10, a meshdef1 at 0x5C, then a burst-state-like t
 - field reads after field stores give the target's mov.s copies; `s->unkF8 = s->unkF4 * 2 - s->unkF4` before
   `s->unkD8 = s->unkDC = s->unkF4 + 0.0001f` (D8/DC chain in that order); `unk0C` before `unkEC` in msg 3.
 - `s->unkC8 = 0x300; s->unkC8 |= rand() & 0x1C00;` then the colour bytes.
-- popNpcSlotFromTail through the `D_main_bss_80139574_s` alias (same reason as explosionEffectNpcHandler).
+- linkNpcIntoChain through the `D_main_bss_80139574_s` alias (same reason as explosionEffectNpcHandler).
 - Remaining: `addiu s0,s1,92` (&s->mesh) is first in the target, with the 0x49000000 store relative to s1. With
   `mesh->unk0C = ...` the addiu moves up but the store becomes `12(s0)`; with `s->mesh.unk0C` the addiu sinks
   below `addiu v0,s1,184`. Tried: mesh local at several positions, `self->unk04 = s = rs_malloc()`, the node.mesh
   store first, `&(s = rs_malloc())->mesh`, `(mesh + 1)` for the facegroup pointer. With sched1 off the addiu
   is at the top as in the target, so sched1 sinks it to its first use. One permuter run (900 s): nothing better.
 
-### distanceAndDopplerNpcHelper (188): UNCHANGED, score 2
+### spawnCameraConeSparkBurst (188): UNCHANGED, score 2
 One more permuter run (900 s, ~6400 iterations) on the score-2 draft: nothing better. `tmpl.unk64 = 0x1E;
 tmpl.unk64 += D_...` is worse (7).
 
@@ -261,7 +261,7 @@ tmpl.unk64 += D_...` is worse (7).
 
 ## Depth pass 4 (2026-11-29)
 
-Assigned: randomParticleWithParentNpcHandler, distanceAndDopplerNpcHelper, npcPowerGeneratorHandleDestruction.
+Assigned: randomParticleWithParentNpcHandler, spawnCameraConeSparkBurst, updateSullustAmbientBursts.
 Rechecked first after the D_main_bss_80139574 -> gNpcCategoryHeads[10] symbol change: the drafts already use
 `gNpcCategoryHeads[10]`, scores unchanged (1 / 2 / 8). Nothing matched; the file is `OBJECT MATCH`.
 
@@ -272,10 +272,10 @@ Rechecked first after the D_main_bss_80139574 -> gNpcCategoryHeads[10] symbol ch
   top, so there it must have had an early use. Tried: `s->mesh.unk0C` forms (2), a second `mesh = &s->mesh`, a
   `void *`/typed malloc temp that dies at the mesh computation, `self->unk04 = rs_malloc(); s = self->unk04;`,
   `mesh = &(s = rs_malloc())->mesh`. One more permuter run (900 s, ~5500 iterations): nothing better.
-- **distanceAndDopplerNpcHelper, score 2 (unchanged).** Tried `(u16 *)`, `(u8 *)` and `(u32)` forms of
-  `D_main_bss_80130C08 + 0x1E` (the global is really a u16 table pointer, see the `+ 0xC + idx * 2` reads), and the
+- **spawnCameraConeSparkBurst, score 2 (unchanged).** Tried `(u16 *)`, `(u8 *)` and `(u32)` forms of
+  `gParticleSprites + 0x1E` (the global is really a u16 table pointer, see the `+ 0xC + idx * 2` reads), and the
   count clamp as if/else. No permuter run (four done already).
-- **npcPowerGeneratorHandleDestruction, score 8 (unchanged).** Tried a local for the jittered scale, `scale +=` in
+- **updateSullustAmbientBursts, score 8 (unchanged).** Tried a local for the jittered scale, `scale +=` in
   the inline, a trailing `return`. Not permuted again (two runs already). One untested idea: the target's fifth loop
   invariant may be a hoisted pseudo that got no hard register and was rematerialised by reload (an `sp+const`
   address such as `&tmpl` has a REG_EQUIV), which would explain why it is invisible.
@@ -284,7 +284,7 @@ Nothing needed outside the file.
 
 ## Depth pass (2026-11-30)
 
-Assigned: randomParticleWithParentNpcHandler, distanceAndDopplerNpcHelper, npcPowerGeneratorHandleDestruction.
+Assigned: randomParticleWithParentNpcHandler, spawnCameraConeSparkBurst, updateSullustAmbientBursts.
 File ends `OBJECT MATCH` (32 functions in C). Nothing needed outside the file.
 
 ### randomParticleWithParentNpcHandler (309): MATCHED
@@ -299,7 +299,7 @@ Two pieces, both about gcc 2.8.1's first scheduler:
   must be the first insn there: `{ u32 meshFlags = 0x49000000; self->unk04 = s; s->mesh.unk0C = meshFlags; }`.
   With the constant written in the store, or the stores swapped, the score stays 2.
 
-### npcPowerGeneratorHandleDestruction (395): MATCHED
+### updateSullustAmbientBursts (395): MATCHED
 The earlier note was right that loop.c stops after five movables, but the limit is the `threshold * savings *
 lifetime >= insn_count` test, and insn_count is the loop's size at loop.c time (48 real insns here). With 48
 insns, five movables are moved (64.0, 106.67, 640.0, 0.0 and the 0.001f); with 50, only four are, and the
@@ -310,12 +310,12 @@ first ones ("done move-insn matches") and cse2 cleans up. The `spawnExplosionNpc
 `&tmpl` parameter was the extra movable that sat in s0) is gone; the scale jitter is written out in the loop.
 Wrapping the second statement instead, or both together in one block, gives 17. `-dL` (loop dump) shows the
 insn count and every move/"not desirable" decision.
-D_main_8003D220 stays INCLUDE_RODATA + extern: it is only used here, but it sits right before D_main_8003D224
+gSullustBurstColor stays INCLUDE_RODATA + extern: it is only used here, but it sits right before gSullustSplashColor
 (also used by a C function further down), and a C definition placed after this file's earlier INCLUDE_RODATA
 lines lands in .text (see the npcWaterSprayUpdate note above).
 
-### distanceAndDopplerNpcHelper (188): UNCHANGED, score 2
-Same `lw D_main_bss_80130C08` / `li.s 0.025` swap. Both are birthing insns in sched1, so each sits directly
+### spawnCameraConeSparkBurst (188): UNCHANGED, score 2
+Same `lw gParticleSprites` / `li.s 0.025` swap. Both are birthing insns in sched1, so each sits directly
 above its use (the unk64 store chain and the unk38 store); the sched2 tie between them follows the sched1 order.
 Tried: an empty `do { } while (0);` barrier before each template statement (best 7), the unk38 statement at
 every position (2 at best), the unk64 statement at every position again (2 at best), an `s32` temp for the C08
@@ -329,9 +329,9 @@ value with `+=` (50). No permuter run (five already).
 
 ## Depth pass: giant npcPowerGeneratorUpdate (2026-11-30)
 
-Assigned: npcPowerGeneratorUpdate only (distanceAndDopplerNpcHelper left alone). **MATCHED** (1235 insns per
+Assigned: npcPowerGeneratorUpdate only (spawnCameraConeSparkBurst left alone). **MATCHED** (1235 insns per
 check_func, 1283 in the queue; one jump table). File ends `OBJECT MATCH`, 33 functions in C; only
-distanceAndDopplerNpcHelper and the `fake_func_80079278` padding stay asm. No permuter run.
+spawnCameraConeSparkBurst and the `fake_func_80079278` padding stay asm. No permuter run.
 
 Started from the build-check fork's C (`~/rs64_work/build-check-fork`, b470215) for control flow and literal
 order only; every alias, byte offset and the fork's stack union are gone. The function is the **power generator**
@@ -358,7 +358,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   `pgJointBegin` / `pgJointEnd` (same code as poseSpeederFlap in mission_overlay/player_snow_speeder), around each joint's own
   rotation. `pgIsAlive` is the `B39 == 0 ? health > 0 : 1` u8 helper.
 - Includes added: mission_overlay/object_context_pool.h, main/dat_file_loading.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, npc_common.h.
-  Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), spawnNpcWithRandomRotation,
+  Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), setRandomPartLaunch,
   spawnHeavyMechSubEffect, sprintf, quadraticEaseInOut, `extern u8 D_main_bss_80130BA0 / 80130B39`
   (common_variables.h clashes with this file's `gCurrentLevel`). Strings and floats are literals; the
   "cb_trns1"/"cb1" copies are `strcpy` (gcc expands them to the lw/lw/lb and lw/sw block moves).
@@ -388,16 +388,16 @@ compiler literal, so that entry is only a label for splat.)
 
 ## Depth pass (2026-12-03)
 
-Assigned: distanceAndDopplerNpcHelper only. **MATCHED** (188 insns). File ends `OBJECT MATCH`, 34 functions in C;
+Assigned: spawnCameraConeSparkBurst only. **MATCHED** (188 insns). File ends `OBJECT MATCH`, 34 functions in C;
 only the `fake_func_80079278` padding stays asm. No permuter run.
 
-### distanceAndDopplerNpcHelper (188): MATCHED (was draft, score 2)
+### spawnCameraConeSparkBurst (188): MATCHED (was draft, score 2)
 - The fix: write the template stores in plain field order, as in the sibling spawners (unk00, pos, unk14, unk10,
   unk18 ... unk34, unk38, unk3C, unk3E, unk40 ... unk5C, unk64, unk6C, unk68, unk6D, b, unk70, unk72, unk74, unk78,
   unk7C). It matched on the first compile. The old draft's order came from a single-move statement-order descent
   (22 -> 2), which got stuck in a local minimum: every single move from there scored 2 or worse (re-checked here:
   moving unk64 to each position gives 2 to 57).
-- How it was found: the `-dS -dR` dumps showed the problem was the sched2 tie between the `lw D_main_bss_80130C08`
+- How it was found: the `-dS -dR` dumps showed the problem was the sched2 tie between the `lw gParticleSprites`
   and the `li.s 0.025` (both priority 3, both independent of the insn scheduled just before them, so the later luid,
   meaning the later position in the sched1 output, is placed lower). Both are birthing insns in sched1 and sit just
   above their uses, so the order they come out of sched1 depends on which stores come first in the source. Single

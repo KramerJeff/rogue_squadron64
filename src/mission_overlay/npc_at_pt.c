@@ -1,3 +1,8 @@
+// The AT-PT walker NPC ("atpt_imp"), placed from a level DAT item (AtPtTemplate). It walks on the walk/start/stop
+// animations with footstep sounds (playAtPtFootstepSounds, switchAtPtWalkAnim), turns its gun toward a target
+// (aimAtPtGunAtTarget) and fires through tickAtPtCannonFireEffect, then breaks up into debris
+// and fire when destroyed. AtPt is the NPC context. Entry points: npcAtPtUpdate (the NPC message handler) and
+// resetAtPtHitSpeechCooldown (from object_context_pool.c).
 #include "common.h"
 #include "main/object_collision.h"
 #include "main/npc_cues_emitters.h"
@@ -54,25 +59,25 @@ struct AtPtTemplate {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x1C];                    /* 0x34: to func_mission_overlay_800AA6D0 */
+    u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C */
     struct UnkObjectiveArgs objective;  /* 0x70 */
-    s32 unk88;                          /* 0x88: destroy when out of range */
+    s32 despawnOutOfRange;              /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
-    f32 unk90;                          /* 0x90: walk speed */
+    f32 walkSpeed;                      /* 0x90 */
     f32 unk94;                          /* 0x94 */
     f32 unk98;                          /* 0x98 */
     f32 unk9C;                          /* 0x9C */
-    s32 unkA0;                          /* 0xA0: detail level */
+    s32 detailLevel;                    /* 0xA0 */
     s32 unkA4;                          /* 0xA4 */
     s32 unkA8;                          /* 0xA8: wants a fourth NPC slot */
-    s32 unkAC;                          /* 0xAC: to func_mission_overlay_800EFDE0 */
-    s32 unkB0;                          /* 0xB0: to func_mission_overlay_800EFDE0 */
-    f32 unkB4[9];                       /* 0xB4: per-difficulty motion parameters, then the cue parameters */
+    s32 targetMode;                     /* 0xAC: to updateActorTargetSelection */
+    s32 targetAlt;                      /* 0xB0: to updateActorTargetSelection */
+    f32 motionParams[9];                /* 0xB4: per-difficulty motion parameters, then the cue parameters */
     f32 unkD8[3];                       /* 0xD8: per-difficulty cue range */
 };
 
-/* Object record handled by this file (self->unk04). */
+/* Object record handled by this file (self->ctx). */
 typedef struct {
     /* 0x00 */ AtPtFrame frame;
     /* 0x30 */ struct MeshInstance *mesh;
@@ -85,16 +90,16 @@ typedef struct {
     /* 0x4C */ struct CraftNpcCtx *path;
     /* 0x50 */ f32 radius;
     /* 0x54 */ f32 scale;
-    /* 0x58 */ f32 unk58;
+    /* 0x58 */ f32 aimTurnRate;
     /* 0x5C */ f32 fade;
     /* 0x60 */ f32 recoil;
-    /* 0x64 */ f32 unk64;
-    /* 0x68 */ f32 unk68;
+    /* 0x64 */ f32 aimYaw;
+    /* 0x68 */ f32 aimPitch;
     /* 0x6C */ s16 state;
     /* 0x6E */ s16 unk6E;
-    /* 0x70 */ f32 unk70;
-    /* 0x74 */ f32 unk74;
-    /* 0x78 */ u16 unk78;
+    /* 0x70 */ f32 stepPhase;
+    /* 0x74 */ f32 nextStepTime;
+    /* 0x78 */ u16 stepIdx;
     /* 0x7A */ u16 slot7A;
     /* 0x7C */ u16 slot7C;
     /* 0x7E */ u16 pad7E;
@@ -122,272 +127,272 @@ struct AtPtSlot {
     AtPt *ctx; /* 0x04 */
 };
 
-void initObjectAnimAndDetail(struct AtPtSlot *arg0);
-s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1);
+void initAtPtObject(struct AtPtSlot *owner);
+s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel);
 
 extern s32 gMissionDifficulty;
 
-void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
+void initAtPtObject(struct AtPtSlot *owner) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
 
-    ctx = arg0->ctx;
+    ctx = owner->ctx;
     if (setNpcHealth(ctx->obj, &ctx->tmpl->health, (void *)ctx->tmpl) > 0) {
         tmpl = ctx->tmpl;
         ctx->state = 0;
         ctx->recoil = 0.0f;
         ctx->unk6E = 0;
         ctx->fade = 1.0f;
-        ctx->unk58 = (gMissionDifficulty + ctx->tmpl->unkB4)[2] * 10.0f;
-        initActorMotionParams(ctx->obj, (gMissionDifficulty + ctx->tmpl->unkB4)[0],
-                              (gMissionDifficulty + ctx->tmpl->unkB4)[1], (gMissionDifficulty + ctx->tmpl->unkB4)[3],
-                              (gMissionDifficulty + ctx->tmpl->unkB4)[4]);
-        initObjectAnimSubstruct(ctx->obj, tmpl->unkB4[5], tmpl->unkB4[6], tmpl->unkB4[7], tmpl->unkB4[8],
-                                spawnObjectImpactEffectWithSound, 0, 10.0f, 15.0f, 0.0f);
-        setObjectDetailLevel(ctx->obj, ctx->tmpl->unkA0);
+        ctx->aimTurnRate = (gMissionDifficulty + ctx->tmpl->motionParams)[2] * 10.0f;
+        initActorTargeting(ctx->obj, (gMissionDifficulty + ctx->tmpl->motionParams)[0],
+                              (gMissionDifficulty + ctx->tmpl->motionParams)[1], (gMissionDifficulty + ctx->tmpl->motionParams)[3],
+                              (gMissionDifficulty + ctx->tmpl->motionParams)[4]);
+        initActorGun(ctx->obj, tmpl->motionParams[5], tmpl->motionParams[6], tmpl->motionParams[7], tmpl->motionParams[8],
+                                tickAtPtCannonFireEffect, 0, 10.0f, 15.0f, 0.0f);
+        setObjectDetailLevel(ctx->obj, ctx->tmpl->detailLevel);
     } else {
         ctx->state = 3;
     }
 }
 
-extern f32 D_mission_overlay_8010B184[];
-extern u8 D_mission_overlay_8010B198[];
-extern f32 D_mission_overlay_8010B19C[];
-extern u8 D_mission_overlay_8010B1AC[];
-extern f32 D_mission_overlay_8010B1B0[];
-extern u8 D_mission_overlay_8010B1B8[];
+extern f32 gAtPtWalkStepTimes[];
+extern u8 gAtPtWalkStepSounds[];
+extern f32 gAtPtStartStepTimes[];
+extern u8 gAtPtStartStepSounds[];
+extern f32 gAtPtStopStepTimes[];
+extern u8 gAtPtStopStepSounds[];
 
-void playStateGatedDestroySound(AtPt *o, f32 dt, u8 arg2) {
-    f32 *tbl;
-    u8 *flags;
+void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
+    f32 *stepTimes;
+    u8 *stepSounds;
     f32 t;
 
-    switch (o->animIdx) {
+    switch (ctx->animIdx) {
     case 0:
-        tbl = D_mission_overlay_8010B184;
-        flags = D_mission_overlay_8010B198;
+        stepTimes = gAtPtWalkStepTimes;
+        stepSounds = gAtPtWalkStepSounds;
         break;
     case 1:
-        tbl = D_mission_overlay_8010B19C;
-        flags = D_mission_overlay_8010B1AC;
+        stepTimes = gAtPtStartStepTimes;
+        stepSounds = gAtPtStartStepSounds;
         break;
     case 2:
-        tbl = D_mission_overlay_8010B1B0;
-        flags = D_mission_overlay_8010B1B8;
+        stepTimes = gAtPtStopStepTimes;
+        stepSounds = gAtPtStopStepSounds;
         break;
     default:
         return;
     }
-    t = o->unk70 + dt / o->dur;
-    o->unk70 = t;
+    t = ctx->stepPhase + dt / ctx->dur;
+    ctx->stepPhase = t;
     if (t > 1.0f) {
-        o->unk78 = 0;
-        o->unk70 = o->phase;
-        o->unk74 = tbl[0];
+        ctx->stepIdx = 0;
+        ctx->stepPhase = ctx->phase;
+        ctx->nextStepTime = stepTimes[0];
         return;
     }
-    if (arg2 == 0 && o->unk74 <= t) {
-        if (flags[(s16)o->unk78++] == 0) {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)o->frame.m[3], 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
+    if (silent == 0 && ctx->nextStepTime <= t) {
+        if (stepSounds[(s16)ctx->stepIdx++] == 0) {
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x62, 0x78, 0x28);
         } else {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)o, (struct Unk3DVecCopy *)o->frame.m[3], 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
+            play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 12.0f, 0.3f, 0, 0x63, 0x78, 0x28);
         }
-        o->unk74 = tbl[(s16)o->unk78];
+        ctx->nextStepTime = stepTimes[(s16)ctx->stepIdx];
     }
 }
 
-extern f32 D_mission_overlay_8010B178[];
+extern f32 gAtPtShotScale[];
 
-s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1) {
-    Mat4x3 sp28;
+s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
+    Mat4x3 muzzle;
     /* slot message; the trailing words are unused here but set the stack frame size */
     struct {
         s16 a;
         s16 b;
-        s32 sp58[2];
+        s32 unk04[2];
         f32 c;
         f32 d;
         s32 pad[2];
-    } sp58;
-    s32 result;
-    AtPt *obj;
+    } msg;
+    s32 hit;
+    AtPt *ctx;
 
-    obj = arg0->ctx;
-    computeAttachPointTransform(obj->mesh, (u8 *)"a_b", arg1, (f32 *)sp28, 0, 0);
-    if (arg1 == 0) {
-        setObjectSubstructF10IfReady(obj->obj, 0.06666667f, 0);
-        obj->fade = 0.0f;
+    ctx = owner->ctx;
+    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", barrel, (f32 *)muzzle, 0, 0);
+    if (barrel == 0) {
+        setActorGunBarrelDelay(ctx->obj, 0.06666667f, 0);
+        ctx->fade = 0.0f;
     }
-    result = tickProgressChannel(obj->obj, (f32 *)sp28, 0, 0);
-    if (result == 1) {
-        sp58.a = 0;
-        sp58.b = getObjectNpcTypeId(obj->obj);
-        sp58.c = 5.0f;
-        sp58.d = *(gMissionDifficulty + obj->tmpl->unkD8); /* index first: addu (idx, base) */
-        slotDispatcherIter(triggerCueWithSlotEffect(obj->obj, 4, (f32 *)sp28, D_mission_overlay_8010B178, result, 10.0f, -1.0f), 0xA, (void *)&sp58);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)obj->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
+    hit = checkGunLineOfFire(ctx->obj, (f32 *)muzzle, 0, 0);
+    if (hit == 1) {
+        msg.a = 0;
+        msg.b = getObjectNpcTypeId(ctx->obj);
+        msg.c = 5.0f;
+        msg.d = *(gMissionDifficulty + ctx->tmpl->unkD8); /* index first: addu (idx, base) */
+        slotDispatcherIter(triggerCueWithSlotEffect(ctx->obj, 4, (f32 *)muzzle, gAtPtShotScale, hit, 10.0f, -1.0f), 0xA, (void *)&msg);
+        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
 }
 
-extern f32 D_mission_overlay_8010B16C[];
+extern f32 gAtPtForwardAxis[];
 
 typedef struct { f32 x, y, z; } AimVec3;
 
-void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
+void aimAtPtGunAtTarget(AtPt *npc, f32 dt) {
     f32 mtx[12];
     f32 inv[12];
-    f32 dir[3];
-    f32 v80[3];
-    f32 v90[3];
-    f32 meshbuf[12];
+    f32 targetDir[3];
+    f32 aimDir[3];
+    f32 targetPos[3];
+    f32 targetBuf[12];
     f32 ang;
-    f32 lim;
-    f32 b;
+    f32 maxStep;
+    f32 pitch;
 
     if (isPendingChildNpcActive(npc->obj) == 1 && computeActorAnchorDeltaAfterLOS(npc->obj) == 1) {
         f32 axis[4];
         f32 q[4];
-        f32 cr[4];
-        f32 t1[4];
-        f32 t2[4];
+        f32 cross[4];
+        f32 flatAxis[4];
+        f32 flatAim[4];
 
-        computeAnchorRelativePositionByDistanceRatio(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, (u8 *)meshbuf), 10.0f, v90);
+        predictTargetLeadPosition(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, (u8 *)targetBuf), 10.0f, targetPos);
         buildMat34FromFrame((void *)mtx, npc->frame.m, 1.0f);
         mat3x3InverseInto((void *)inv, (void *)mtx);
-        transformVec3ByMat34((void *)inv, v90, v80);
-        v80[0] += npc->scale * -0.033912f;
-        v80[1] += npc->scale * 13.6147f;
-        v80[2] += npc->scale * -6.70809f;
-        vec3NormalizeInto(dir, v80);
-        buildRotationMatrixX((void *)mtx, npc->unk68);
-        rotateMat34Y((void *)mtx, npc->unk64);
-        transformVec3ByMat34((void *)mtx, D_mission_overlay_8010B16C, v80);
-        ang = acosfApprox(vec3Dot(v80, dir)) * 57.29578f;
+        transformVec3ByMat34((void *)inv, targetPos, aimDir);
+        aimDir[0] += npc->scale * -0.033912f;
+        aimDir[1] += npc->scale * 13.6147f;
+        aimDir[2] += npc->scale * -6.70809f;
+        vec3NormalizeInto(targetDir, aimDir);
+        buildRotationMatrixX((void *)mtx, npc->aimPitch);
+        rotateMat34Y((void *)mtx, npc->aimYaw);
+        transformVec3ByMat34((void *)mtx, gAtPtForwardAxis, aimDir);
+        ang = acosfApprox(vec3Dot(aimDir, targetDir)) * 57.29578f;
         if (0.001f < ang) {
-            lim = npc->unk58 * dt;
-            if (lim < ang) {
-                ang = lim;
+            maxStep = npc->aimTurnRate * dt;
+            if (maxStep < ang) {
+                ang = maxStep;
             }
-            vec3Cross(axis, v80, dir);
+            vec3Cross(axis, aimDir, targetDir);
             normalize_vector(axis);
             quatFromAxisAngle(q, axis, ang);
-            rotateVec3ByQuat(q, v80, dir);
+            rotateVec3ByQuat(q, aimDir, targetDir);
             axis[1] = 0.0f;
-            axis[0] = dir[0];
-            axis[2] = dir[2];
-            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
-            *(AimVec3 *)t1 = *(AimVec3 *)D_mission_overlay_8010B16C;
-            t1[1] = 0.0f;
-            *(AimVec3 *)t2 = *(AimVec3 *)axis;
-            t2[1] = 0.0f;
-            vec3Cross(cr, t1, t2);
-            if (!(0.0f <= cr[1])) {
+            axis[0] = targetDir[0];
+            axis[2] = targetDir[2];
+            ang = acosfApprox(vec3Dot(gAtPtForwardAxis, axis) / (vec3Length(gAtPtForwardAxis) * vec3Length(axis))) * 57.29578f;
+            *(AimVec3 *)flatAxis = *(AimVec3 *)gAtPtForwardAxis;
+            flatAxis[1] = 0.0f;
+            *(AimVec3 *)flatAim = *(AimVec3 *)axis;
+            flatAim[1] = 0.0f;
+            vec3Cross(cross, flatAxis, flatAim);
+            if (!(0.0f <= cross[1])) {
                 ang = -ang;
             }
             buildRotationMatrixY((void *)mtx, -ang);
-            transformVec3ByMat34((void *)mtx, dir, axis);
+            transformVec3ByMat34((void *)mtx, targetDir, axis);
             axis[0] = 0.0f;
-            npc->unk64 = ang;
-            b = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            npc->aimYaw = ang;
+            pitch = acosfApprox(vec3Dot(gAtPtForwardAxis, axis) / (vec3Length(gAtPtForwardAxis) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
-                b = -b;
+                pitch = -pitch;
             }
-            npc->unk68 = b;
-            if (25.0f < npc->unk64) {
-                npc->unk64 = 25.0f;
-            } else if (npc->unk64 < -25.0f) {
-                npc->unk64 = -25.0f;
+            npc->aimPitch = pitch;
+            if (25.0f < npc->aimYaw) {
+                npc->aimYaw = 25.0f;
+            } else if (npc->aimYaw < -25.0f) {
+                npc->aimYaw = -25.0f;
             }
-            if (25.0f < npc->unk68) {
-                npc->unk68 = 25.0f;
-            } else if (npc->unk68 < -25.0f) {
-                npc->unk68 = -25.0f;
+            if (25.0f < npc->aimPitch) {
+                npc->aimPitch = 25.0f;
+            } else if (npc->aimPitch < -25.0f) {
+                npc->aimPitch = -25.0f;
             }
         }
     } else {
-        f32 m[12];
-        f32 r[4];
-        f32 v[4];
+        f32 rot[12];
+        f32 turned[4];
+        f32 curDir[4];
         f32 axis[4];
         f32 q[4];
-        f32 cr[4];
-        f32 t1[4];
-        f32 t2[4];
+        f32 cross[4];
+        f32 flatAxis[4];
+        f32 flatAim[4];
 
-        buildRotationMatrixX((void *)m, npc->unk68);
-        rotateMat34Y((void *)m, npc->unk64);
-        transformVec3ByMat34((void *)m, D_mission_overlay_8010B16C, v);
-        ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, v)) * 57.29578f;
+        buildRotationMatrixX((void *)rot, npc->aimPitch);
+        rotateMat34Y((void *)rot, npc->aimYaw);
+        transformVec3ByMat34((void *)rot, gAtPtForwardAxis, curDir);
+        ang = acosfApprox(vec3Dot(gAtPtForwardAxis, curDir)) * 57.29578f;
         if (0.001f < ang) {
-            if (npc->unk58 * (dt * 30.0f) < ang) {
-                ang = npc->unk58 * (dt * 30.0f);
+            if (npc->aimTurnRate * (dt * 30.0f) < ang) {
+                ang = npc->aimTurnRate * (dt * 30.0f);
             }
-            vec3Cross(axis, v, D_mission_overlay_8010B16C);
+            vec3Cross(axis, curDir, gAtPtForwardAxis);
             normalize_vector(axis);
             quatFromAxisAngle(q, axis, ang);
-            rotateVec3ByQuat(q, v, r);
+            rotateVec3ByQuat(q, curDir, turned);
             axis[1] = 0.0f;
-            axis[0] = r[0];
-            axis[2] = r[2];
-            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
-            *(AimVec3 *)t1 = *(AimVec3 *)D_mission_overlay_8010B16C;
-            t1[1] = 0.0f;
-            *(AimVec3 *)t2 = *(AimVec3 *)axis;
-            t2[1] = 0.0f;
-            vec3Cross(cr, t1, t2);
-            if (!(0.0f <= cr[1])) {
+            axis[0] = turned[0];
+            axis[2] = turned[2];
+            ang = acosfApprox(vec3Dot(gAtPtForwardAxis, axis) / (vec3Length(gAtPtForwardAxis) * vec3Length(axis))) * 57.29578f;
+            *(AimVec3 *)flatAxis = *(AimVec3 *)gAtPtForwardAxis;
+            flatAxis[1] = 0.0f;
+            *(AimVec3 *)flatAim = *(AimVec3 *)axis;
+            flatAim[1] = 0.0f;
+            vec3Cross(cross, flatAxis, flatAim);
+            if (!(0.0f <= cross[1])) {
                 ang = -ang;
             }
-            buildRotationMatrixY((void *)m, -ang);
-            transformVec3ByMat34((void *)m, r, axis);
+            buildRotationMatrixY((void *)rot, -ang);
+            transformVec3ByMat34((void *)rot, turned, axis);
             axis[0] = 0.0f;
-            npc->unk64 = ang;
-            b = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            npc->aimYaw = ang;
+            pitch = acosfApprox(vec3Dot(gAtPtForwardAxis, axis) / (vec3Length(gAtPtForwardAxis) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
-                b = -b;
+                pitch = -pitch;
             }
-            npc->unk68 = b;
+            npc->aimPitch = pitch;
         }
     }
 }
 
 
-void func_mission_overlay_800EA470(AtPt *arg0) {
-    clearModelAnimChannelEntry(arg0->chan);
-    releaseModelAnimSlot(arg0->animSlot);
-    switch (arg0->pendingState) {
+void switchAtPtWalkAnim(AtPt *ctx) {
+    clearModelAnimChannelEntry(ctx->chan);
+    releaseModelAnimSlot(ctx->animSlot);
+    switch (ctx->pendingState) {
     case 1:
-        arg0->animIdx = 2;
-        arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-        arg0->rate = 0.14400001f / arg0->scale;
+        ctx->animIdx = 2;
+        ctx->dur = 1.0f / (ctx->dur * ctx->rate);
+        ctx->rate = 0.14400001f / ctx->scale;
         break;
     case 2:
-        arg0->phase = 0.0f;
-        arg0->animIdx = 1;
-        arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-        arg0->rate = 0.074999996f / arg0->scale;
+        ctx->phase = 0.0f;
+        ctx->animIdx = 1;
+        ctx->dur = 1.0f / (ctx->dur * ctx->rate);
+        ctx->rate = 0.074999996f / ctx->scale;
         break;
     case 3:
-        arg0->animIdx = 0;
-        arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-        arg0->rate = 0.06f / arg0->scale;
+        ctx->animIdx = 0;
+        ctx->dur = 1.0f / (ctx->dur * ctx->rate);
+        ctx->rate = 0.06f / ctx->scale;
         break;
     default:
         return;
     }
-    arg0->dur = 1.0f / (arg0->dur * arg0->rate);
-    arg0->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)arg0->mesh->meshdef0[0].unknown_meshdef0_pointer1, arg0->anim[arg0->animIdx]);
-    arg0->chan = markModelAnimChannelEntryActive(arg0->animSlot, 0);
-    setModelAnimSlotCycleDuration(arg0->animSlot, arg0->dur);
-    playStateGatedDestroySound(arg0, 10.0f, 1);
-    arg0->pendingState = 0;
+    ctx->dur = 1.0f / (ctx->dur * ctx->rate);
+    ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
+    ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
+    setModelAnimSlotCycleDuration(ctx->animSlot, ctx->dur);
+    playAtPtFootstepSounds(ctx, 10.0f, 1);
+    ctx->pendingState = 0;
 }
 
 /* Spawn record when the AT-PT is a child of another NPC (slot flag 0x20). */
 struct AtPtParentKind {
     u8 unk00[2];
-    u8 unk02;
+    u8 kind;
 };
 
 struct AtPtParent {
@@ -406,10 +411,10 @@ struct AtPtDrawMsg {
 
 /* Message 5 (hit). */
 struct AtPtHitMsg {
-    u16 unk00;                    /* 0x00: projectile slot */
-    u16 unk02;                    /* 0x02: attacker */
+    u16 projectileSlot;           /* 0x00 */
+    u16 attacker;                 /* 0x02 */
     u16 unk04;
-    u16 unk06;                    /* 0x06: damage */
+    u16 damage;                   /* 0x06 */
 };
 
 /* Message 9. */
@@ -417,13 +422,13 @@ struct AtPtSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-    } unk00;                      /* 0x00 */
+    } value;                      /* 0x00 */
     s32 unk04;                    /* 0x04 */
     u8 unk08;                     /* 0x08 */
     u8 unk09;                     /* 0x09 */
     u8 unk0A;                     /* 0x0A */
     u8 unk0B[0xD];
-    u8 unk18;                     /* 0x18 */
+    u8 kind;                      /* 0x18 */
 };
 
 /* The camera object; its view matrix holds the camera position in row 3. */
@@ -432,8 +437,8 @@ struct AtPtCamera {
     Mat4x3 view;                  /* 0x28 */
 };
 
-extern f32 D_mission_overlay_8010C0C0;
-extern f32 D_mission_overlay_8010B160[3];
+extern f32 gAtPtHitSpeechReadyTime;
+extern f32 gAtPtLodDistances[3];
 extern u8 D_main_bss_80138058[];
 
 
@@ -446,8 +451,8 @@ static inline s32 atPtAimHasLos(AtPt *ctx) {
     hit = 0;
     if (isPendingChildNpcActive(ctx->obj) == 1) {
         saved = ctx->frame;
-        buildRotationMatrixX(mtx, ctx->unk68);
-        rotateMat34Y(mtx, ctx->unk64);
+        buildRotationMatrixX(mtx, ctx->aimPitch);
+        rotateMat34Y(mtx, ctx->aimYaw);
         transformVec3ByMat34(mtx, saved.m[1], ctx->frame.m[1]);
         transformVec3ByMat34(mtx, saved.m[2], ctx->frame.m[2]);
         if (validateActorTargetLOS(ctx->obj) == 1) {
@@ -458,7 +463,7 @@ static inline s32 atPtAimHasLos(AtPt *ctx) {
     return hit;
 }
 
-s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
     AtPt *ctx;
     struct AtPtTemplate *tmpl;
     struct AtPtParent *parent;
@@ -467,17 +472,17 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     f32 t;
     f32 inv;
     f32 step;
-    f32 *pal;
+    f32 *lods;
     struct MeshInstance *mesh;
 
-    ctx = self->unk04;
+    ctx = self->ctx;
     switch (msg) {
     case 1:
     case 8:
-        tmpl = arg2;
-        parent = arg2;
-        if (!(self->unk14 & 0x20)) {
-            ctx->tmpl = arg2;
+        tmpl = arg;
+        parent = arg;
+        if (!(self->flags & 0x20)) {
+            ctx->tmpl = arg;
             ctx->frame.m[0][0] = tmpl->pos[0];
             ctx->frame.m[0][1] = tmpl->pos[1];
             ctx->frame.m[0][2] = tmpl->pos[2];
@@ -486,7 +491,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         } else {
             tmpl = parent->tmpl;
             ctx->tmpl = tmpl;
-            if (parent->kind->unk02 == 3) {
+            if (parent->kind->kind == 3) {
                 ctx->frame.row[0] = *parent->pos;
                 name = parent->name;
             } else {
@@ -496,14 +501,14 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->frame.m[0][2] = 0.0f;
             }
         }
-        /* The mesh store comes from v0 and the copy in a0 is used for the palette. */
+        /* The mesh store comes from v0 and the copy in a0 is used for the LOD table. */
         mesh = ctx->mesh = instantiateHobObjectByName("atpt_imp");
         if (gGameSettings.unk23 != 0) {
-            pal = D_mission_overlay_8010B160;
+            lods = gAtPtLodDistances;
         } else {
-            pal = &D_mission_overlay_8010B160[2];
+            lods = &gAtPtLodDistances[2];
         }
-        mesh->lodDistances = pal;
+        mesh->lodDistances = lods;
         setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
@@ -513,40 +518,40 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
         rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
         translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
-        self->unk08 = ctx;
-        self->unk0C = (u32)ctx->mesh;
-        ctx->slot7A = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        ctx->slot7C = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
+        self->frame = ctx;
+        self->mesh = (u32)ctx->mesh;
+        ctx->slot7A = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        ctx->slot7C = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
         ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
         ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
-        ctx->slot80 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
+        ctx->slot80 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
-            ctx->slot82 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
+            ctx->slot82 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
         } else {
             ctx->slot82 = 0xFFFF;
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
-        ctx->unk64 = 0.0f;
-        ctx->unk68 = 0.0f;
+        ctx->aimYaw = 0.0f;
+        ctx->aimPitch = 0.0f;
         ctx->outOfRange = 0;
-        ctx->path = allocateAndInitCraftNpcContext(ctx->scale * 6.0f, ctx->scale * 10.0f, 10);
-        ctx->path->unk14 = 1.0f;
-        ctx->path->unk4 = ctx->scale * 0.0f;
-        ctx->path->unk10 = 0.0f;
-        ctx->path->unk18 = 0.6f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initObjectAnimAndDetail,
+        ctx->path = allocateCraftShadow(ctx->scale * 6.0f, ctx->scale * 10.0f, 10);
+        ctx->path->fadeHeight = 1.0f;
+        ctx->path->forwardOffset = ctx->scale * 0.0f;
+        ctx->path->lightShift = 0.0f;
+        ctx->path->alphaScale = 0.6f;
+        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
                             msg == 1 ? NULL : (void *)parent);
         if (*name != '-') {
             void *item = getLevelDatItemByName(name);
 
-            initActorAsType1(ctx->obj, item, ctx->tmpl->unk90, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
-            updateObjectFlags110(ctx->obj, 0x17, 0);
+            initActorAsType1(ctx->obj, item, ctx->tmpl->walkSpeed, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+            updateActorFlags(ctx->obj, 0x17, 0);
         }
         ctx->animIdx = 0;
-        ctx->unk70 = 0.0f;
+        ctx->stepPhase = 0.0f;
         ctx->rate = 0.06f / ctx->scale;
-        ctx->unk74 = D_mission_overlay_8010B184[0];
-        ctx->unk78 = 0;
+        ctx->nextStepTime = gAtPtWalkStepTimes[0];
+        ctx->stepIdx = 0;
         ctx->pendingState = 0;
         ctx->anim[0] = load_model_animation("reb_stuff/atpt_walk");
         ctx->anim[1] = load_model_animation("reb_stuff/atpt_start");
@@ -554,7 +559,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].unknown_meshdef0_pointer1, ctx->anim[ctx->animIdx]);
         ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
         ctx->phase = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f);
-        ctx->dur = 1.0f / (ctx->tmpl->unk90 * ctx->rate);
+        ctx->dur = 1.0f / (ctx->tmpl->walkSpeed * ctx->rate);
         setModelAnimSlotCycleDuration(ctx->animSlot, ctx->dur);
         seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, 0.0f);
         return 1;
@@ -570,7 +575,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)arg;
         /* Computed before the fade test, as in the target. */
         step = dt * 4.0f;
         if (ctx->fade < 1.0f) {
@@ -591,28 +596,28 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 1:
             switch (ctx->animIdx) {
             case 0:
-                func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
+                checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
                 dispatchEffectByActorType(ctx->obj, dt);
                 ctx->phase += dt / ctx->dur;
                 if (ctx->phase >= 1.0f) {
                     ctx->phase -= 1.0f;
                     if (ctx->pendingState != 0) {
-                        func_mission_overlay_800EA470(ctx);
+                        switchAtPtWalkAnim(ctx);
                     }
                 }
-                playStateGatedDestroySound(ctx, dt, 0);
+                playAtPtFootstepSounds(ctx, dt, 0);
                 break;
             case 1:
-                func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
+                checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
                 dispatchEffectByActorType(ctx->obj, dt);
                 ctx->phase += dt / ctx->dur;
                 if (ctx->phase >= 1.0f) {
                     /* Phase before the flag store: the other order reuses the sum through a mov.s. */
                     ctx->phase -= 1.0f;
                     ctx->pendingState = 3;
-                    func_mission_overlay_800EA470(ctx);
+                    switchAtPtWalkAnim(ctx);
                 }
-                playStateGatedDestroySound(ctx, dt, 0);
+                playAtPtFootstepSounds(ctx, dt, 0);
                 break;
             case 2:
                 if (ctx->phase < 1.0f) {
@@ -621,25 +626,25 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         ctx->phase = 1.0f;
                         setType1ActorParams(ctx->obj, ctx->unkA8, ctx->unkB1, ctx->unkB2, ctx->unkB0, ctx->unkAC);
                     } else {
-                        func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
+                        checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
                         dispatchEffectByActorType(ctx->obj, dt);
-                        playStateGatedDestroySound(ctx, dt, 0);
+                        playAtPtFootstepSounds(ctx, dt, 0);
                     }
                 } else {
                     dispatchEffectByActorType(ctx->obj, dt);
                     if (ctx->pendingState != 0) {
-                        func_mission_overlay_800EA470(ctx);
+                        switchAtPtWalkAnim(ctx);
                     }
                 }
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkAC, ctx->tmpl->unkB0, dt)) {
+            if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
                 ctx->state = 1;
             }
-            computeNpcOrientationFromAimVectors(ctx, dt);
+            aimAtPtGunAtTarget(ctx, dt);
             if (atPtAimHasLos(ctx) == 1) {
-                applyToObjectSubstructByFlag(ctx->obj, dt, 0.0f, 0);
+                tickActorGun(ctx->obj, dt, 0.0f, 0);
             }
             break;
         case 2:
@@ -648,22 +653,22 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 f32 at[3];
                 f32 dir[3];
                 struct AtPtVec3 center;
-                u8 col[4] = {0x9C, 0x52, 0x10, 0xFF};
-                f32 sc;
+                u8 color[4] = {0x9C, 0x52, 0x10, 0xFF};
+                f32 fxScale;
                 s32 n;
                 s32 i;
                 f32 a, b;
 
-                sc = ctx->scale * 13.333f;
+                fxScale = ctx->scale * 13.333f;
                 transformMeshPartIntoWorld(ctx->mesh, &center.x);
-                spawnNpcType0xAFromTemplate(&center, ctx->radius * 3.0f);
-                spawnByteAnimDebrisDefault(ctx->frame.m[0]);
+                spawnExplosionSprite(&center, ctx->radius * 3.0f);
+                spawnTerrainPointLight(ctx->frame.m[0]);
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
                 /* The level test sits after the spawns in the target and jumps back into them. */
                 if (gGameSettings.unk23 != 0) {
                 spawnFire:
-                    spawnOrientedNpc(0x8002, (void *)&center, NULL, 0, sc * 0.75f, sc * 1.2f, 1.0f, 0.6f);
-                    spawnOrientedNpc(0x8003, (void *)&center, NULL, col, sc * 0.6f, sc, 1.0f, 0.6f);
+                    spawnOrientedNpc(0x8002, (void *)&center, NULL, 0, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
+                    spawnOrientedNpc(0x8003, (void *)&center, NULL, color, fxScale * 0.6f, fxScale, 1.0f, 0.6f);
                 } else {
                     /* s32: the target's decision tree uses slti (enum Level compares unsigned). */
                     switch ((s32)gCurrentLevel) {
@@ -676,10 +681,10 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         goto spawnFire;
                     }
                 }
-                spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.6f, sc * 1.6f, 1.4f, 1.0f);
+                spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.6f, fxScale * 1.6f, 1.4f, 1.0f);
                 n = (s16)((s16)rand() % 3) + 4;
                 for (i = 0; i < n; i++) {
-                    composeRandomRotationMatrix(at, dir, ctx->radius * 0.5f, 0x3C, 0, 0);
+                    randomDirectionInCone(at, dir, ctx->radius * 0.5f, 0x3C, 0, 0);
                     at[0] += center.x;
                     at[1] += center.y;
                     at[2] += center.z;
@@ -689,23 +694,23 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     spawnDebris1Npc(at, dir, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
                 /* 0x41666667: one ulp above 14.4f, probably a folded product in the original. */
-                spawnSplineWalkerCraft(ctx, ctx->scale * 14.400001f, ctx->scale * 20.0f, 0xC);
+                spawnStaticShadowNpc(ctx, ctx->scale * 14.400001f, ctx->scale * 20.0f, 0xC);
                 ctx->state = 3;
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
         }
-        if (ctx->tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
+        if (ctx->tmpl->despawnOutOfRange == 0 || isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
             ctx->outOfRange = 0;
         } else if (++ctx->outOfRange >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         destroyObjectOwnedNpcSlot(ctx->obj);
         return 1;
     case 4:
         {
-            struct AtPtDrawMsg *draw = arg2;
+            struct AtPtDrawMsg *draw = arg;
 
             if (isMeshSphereVisible(draw->render, (s32)ctx->mesh, ctx, ctx->radius) != 0) {
                 if (ctx->state != 3) {
@@ -714,7 +719,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     struct AtPtVec3 ray;
                     struct meshdef0 *part;
                     f32 (*m)[3];
-                    s32 fl;
+                    s32 partFlags;
 
                     below.x = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->scale * 0.3f;
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
@@ -733,8 +738,8 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     part = ctx->gunPart;
                     m = ctx->gunMat->mtx;
                     translateMat34(m, -part->somevector0[0], -part->somevector0[1], -part->somevector0[2]);
-                    rotateMat34X(m, ctx->unk68);
-                    rotateMat34Y(m, ctx->unk64);
+                    rotateMat34X(m, ctx->aimPitch);
+                    rotateMat34Y(m, ctx->aimYaw);
                     translateMat34(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
                     part = ctx->barrelPart;
                     m = ctx->barrelMat->mtx;
@@ -749,13 +754,13 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         rotateMat34ByQuat(m, part->somequat0);
                     }
                     translateMat34(m, 0.0f, 0.0f, ctx->recoil * -2.0f);
-                    fl = part->flags;
-                    if ((fl & 9) == 9) {
+                    partFlags = part->flags;
+                    if ((partFlags & 9) == 9) {
                         translateMat34(m, part->somevector2[0] + part->somevector0[0], part->somevector2[1] + part->somevector0[1],
                                       part->somevector2[2] + part->somevector0[2]);
-                    } else if ((fl & 9) == 8) {
+                    } else if ((partFlags & 9) == 8) {
                         translateMat34(m, part->somevector2[0], part->somevector2[1], part->somevector2[2]);
-                    } else if (fl & 1) {
+                    } else if (partFlags & 1) {
                         translateMat34(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
                     }
                 }
@@ -766,18 +771,18 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             }
             if (ctx->path != NULL) {
-                advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
             }
         }
         return 1;
     case 5:
         {
-            struct AtPtHitMsg *hit = arg2;
+            struct AtPtHitMsg *hit = arg;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode((void *)hit);
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
-                if (dealDamageToNpc(ctx->obj, hit->unk06) <= 0) {
+                if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     ctx->state = 2;
                     unregisterAndFreeNpcSlot(ctx->slot7A, self);
                     unregisterAndFreeNpcSlot(ctx->slot7C, self);
@@ -785,7 +790,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->slot82 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot82, self);
                     }
-                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
                     {
                         struct AtPtTemplate *t = ctx->tmpl;
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
@@ -794,11 +799,11 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     tallyMidDetailObject(self);
                     clearPendingChildNpc(ctx->obj);
                     setObjectFlagBit4((void *)self);
-                } else if (hit->unk02 != 0xFFFF && getObjectDetailLevel(ctx->obj) == 0 && hit->unk02 == getPlayerField2(0)
-                           && D_mission_overlay_8010C0C0 < D_main_bss_80130BA4) {
+                } else if (hit->attacker != 0xFFFF && getObjectDetailLevel(ctx->obj) == 0 && hit->attacker == getPlayerNpcSlot(0)
+                           && gAtPtHitSpeechReadyTime < gMissionElapsedTime) {
                     s32 clip;
 
-                    D_mission_overlay_8010C0C0 = D_main_bss_80130BA4 + 20.0f;
+                    gAtPtHitSpeechReadyTime = gMissionElapsedTime + 20.0f;
                     /* Nested if/else: the && form puts the 0x217 arm in the fall-through. */
                     if (gCurrentLevel == 0xB) {
                         if (rand() & 1) {
@@ -812,15 +817,15 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     playSpeechClip(clip, 0x73, 0.0f, 0);
                 }
             }
-            if (hit->unk00 != 0xFFFF) {
-                destroyNpcSlotByIndex(hit->unk00);
+            if (hit->projectileSlot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->projectileSlot);
             }
         }
         return 1;
     case 9:
         {
-            struct AtPtSetMsg *set = arg2;
-            s32 kind = set->unk18;
+            struct AtPtSetMsg *set = arg;
+            s32 kind = set->kind;
 
             switch (kind) {
             case 1:
@@ -828,11 +833,11 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->unkB2 = set->unk0A;
                 ctx->unkB0 = set->unk08;
                 ctx->unkAC = set->unk04;
-                ctx->unkA8 = set->unk00.asFloat;
+                ctx->unkA8 = set->value.asFloat;
                 ctx->pendingState = 1;
                 break;
             case 2:
-                ctx->dur = 1.0f / (set->unk00.asFloat * ctx->rate);
+                ctx->dur = 1.0f / (set->value.asFloat * ctx->rate);
                 setModelAnimSlotCycleDuration(ctx->animSlot, ctx->dur);
                 return 1;
             case 3:
@@ -841,30 +846,30 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot7C, self);
-                    ctx->slot7C = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot7C = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot80, self);
-                    ctx->slot80 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot80 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot82 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot82, self);
                         if (ctx->tmpl->unkA8 != 0) {
-                            ctx->slot82 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot82 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->obj, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->obj, set->value.asInt);
                 }
                 return 1;
             }
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, arg);
         break;
     }
     return 1;
 }
 
-void resetObjectPoolListHead(void) {
-    D_mission_overlay_8010C0C0 = 0.0f;
+void resetAtPtHitSpeechCooldown(void) {
+    gAtPtHitSpeechReadyTime = 0.0f;
 }
 
 /* Garbage words in the alignment padding after the last literal. */

@@ -37,7 +37,7 @@ void func_mission_overlay_80103E5C(void) {
     playObjectiveVoiceLine2(0x2A3U, 8.0f);
     setObjectiveBoolean(0x6E, 1U);
     triggerSoundCueByType(0);
-    delegateToLevelStageTick("MUSICRNG_LevelDefaults", 0);
+    playStageMusicForNamedDatItem("MUSICRNG_LevelDefaults", 0);
     getAndSetByteAtLevelStateTable(0, 0);
     addTimerHandleWrapper(func_mission_overlay_801040F0, 10.0f);
 }

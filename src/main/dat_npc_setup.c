@@ -44,7 +44,7 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
+s32 npcWorldDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 
@@ -465,7 +465,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
         break;
     case 14:
-        slot = spawnNpcOfType((npc_update)npcProbeDriod, item, 4, 0x55);
+        slot = spawnNpcOfType((npc_update)npcProbeDroid, item, 4, 0x55);
         break;
     case 15:
         slot = spawnNpcOfType(npcAtAtUpdate, item, 2, 0x55);
@@ -498,7 +498,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcGroundTransportUpdate, item, 2, 0x5A);
         break;
     case 16:
-        slot = spawnNpcOfType(craftMountedAnimationNpcHandler, item, 1, 0x64);
+        slot = spawnNpcOfType(musicZoneNpcHandler, item, 1, 0x64);
         break;
     case 25:
         slot = spawnNpcOfType(datItemActorNpcHandler, item, 1, 0x64);
@@ -519,10 +519,10 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x5A);
         break;
     case 55:
-        slot = spawnNpcOfType(npcWordDevastatorUpdate, item, 4, 0x55);
+        slot = spawnNpcOfType(npcWorldDevastatorUpdate, item, 4, 0x55);
         break;
     case 70:
-        slot = spawnNpcOfType((npc_update)tickCraftWithPhasedDestruction, item, 2, 0x28);
+        slot = spawnNpcOfType((npc_update)npcPhasedCraftUpdate, item, 2, 0x28);
         break;
     case 74:
         slot = spawnNpcOfType(npcPowerGeneratorUpdate, item, 4, 0x64);

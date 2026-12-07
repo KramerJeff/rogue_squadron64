@@ -121,7 +121,7 @@ extern GridTileSet gWaterTiles[];
 extern s32 gWaterLevel;
 extern s32 gWaterBlendCountMax;
 
-extern f32 D_main_bss_80136FA8;
+extern f32 gWaterWaveAmplitudeWorld;
 extern u8 gWaterEnabled;
 extern f32 gWaterWavePhaseX;
 extern f32 gWaterWavePhaseZ;
@@ -159,7 +159,7 @@ void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
     gWaterWaveAmplitude = (f32)item->waveAmplitude;
     gWaterWaveSpeedX = item->waveSpeedX;
     gWaterWaveSpeedZ = item->waveSpeedZ;
-    D_main_bss_80136FA8 = gWaterWaveAmplitude * terrain->heightScale * 0.00390625f;
+    gWaterWaveAmplitudeWorld = gWaterWaveAmplitude * terrain->heightScale * 0.00390625f;
     tile = tiles;
     for (i = 0; i < tileCount; i++, tile++) {
         if (!(tile->min_height < gWaterLevel)) {

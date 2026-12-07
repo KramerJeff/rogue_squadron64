@@ -192,7 +192,7 @@ A draft is the `#if 0 // NON_MATCHING: score N - why` block under an `INCLUDE_AS
 
 1. Before anything else, check the `build-check` fork for the function (see "Leads from the build-check fork"): its
    shape matched four stuck drafts on 2026-12-03 and two more in wave 16 on the first compile
-   (`setupCraftEnvMapAndEngineNodes` 2 -> 0, `initObjectAnimAndDetail` 3 -> 0).
+   (`setupCraftEnvMapAndEngineNodes` 2 -> 0, `initAtPtObject` 3 -> 0).
 2. Switch it on (remove the `INCLUDE_ASM` line and the `#if 0` / comment / `#endif` wrapper) and run
    `check_func.py <file> <func>`. Confirm you see the score and the difference the comment describes. If the draft
    needs an `INCLUDE_RODATA` line removed to be enabled, its comment or the report says so.
@@ -385,7 +385,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - **A caller masks a return value** (`andi 0xFF` after the call) that the definition returns as `s32`: the original
   caller saw a `u8` return. Use a commented `(u8)` cast at the call.
 - **The target uses a callee's `u16`/`u8` result without masking it after the call:** call through a commented cast
-  to an `s32`-returning function pointer rather than changing the shared prototype (`func_mission_overlay_800EFDE0`,
+  to an `s32`-returning function pointer rather than changing the shared prototype (`updateActorTargetSelection`,
   mission_overlay/npc_power_up).
 - **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
   the original callers saw a different prototype. Use a commented local declaration in your file and report it. Do
@@ -449,7 +449,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
     works even on a 460-insn function (`spawnNpcBurstAlongSegment`: 193 -> 58).
   - A store order found by moving one statement at a time can stall at a small score, because each single move also
     changes register allocation (sched1 runs before local-alloc). Restart from the struct's natural field order, or
-    a matched sibling's order (`distanceAndDopplerNpcHelper`, main/explosion_effects: stuck at 2 through two permuter
+    a matched sibling's order (`spawnCameraConeSparkBurst`, main/explosion_effects: stuck at 2 through two permuter
     passes, matched on the first compile in field order).
 
 ## Frame and stack slots
@@ -461,7 +461,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - A frame too big by a multiple of 8 when two branches each have their own vector locals: gcc 2.8.1 reuses only 12
   of the 16 bytes of a freed 12-byte `Vec3`-sized slot, so the second branch's locals do not fit into the first
   branch's slots. Moving those vectors into an `inline` helper (its locals form one chunk) fixed this in
-  `tickCraftSplineOrientationDual` (mission_overlay/npc_train_car).
+  `aimTrainCarGuns` (mission_overlay/npc_train_car).
 - **Stack slots of block locals.** A block-local whose address is taken moves out one block level after every
   expression statement at its level, and is freed when the block at its current level ends. Inline bodies and
   `({ ... })` blocks free their slots, and so do braced blocks with no expression statement after the use. Block
@@ -570,7 +570,7 @@ One C variable or several:
 
 - **One C variable, several roles.** A spill slot or saved register shared in the target means one C variable with
   several roles: a loop index reused as a later snapshot, centroid sums reused as accumulators, dx/dy/dz reused as a
-  factor took `computeNpcGroupCentroidAndCull` (main/npc_spawn_groups) from 157 to 5; merging variables took
+  factor took `updateEmitterParticles` (main/npc_spawn_groups) from 157 to 5; merging variables took
   `loadSkyHorizonHob` from 343 to 132; in `load_level_hmp` merging three pairs of short-lived values into one
   variable each took the score from 153 to 9 and gave the whole s-register layout at once. Giants often share one
   local across roles (clamp result and loop counter); read the target's register reuse before declaring separate
@@ -595,7 +595,7 @@ One C variable or several:
   register, and write `&pool[i]` at each short use (`musyx_synth` `tickAllAudioChannels`).
 - When the target keeps the **second** of two loads of one field in a saved register (`move s0,v0` in a delay slot),
   the named variable is probably the first, early load: set it before the stores and use the field directly
-  elsewhere, so cse reloads it for the later use (`initObjectAnimAndDetail`, mission_overlay/npc_at_pt: 3 -> 0).
+  elsewhere, so cse reloads it for the later use (`initAtPtObject`, mission_overlay/npc_at_pt: 3 -> 0).
 - A `u8` call result kept for later that takes an extra `move sN, v0`: declare the local `s32` if it is only stored
   back into a `u8` field.
 - A flag computed in v1 and copied to an s register in a later call's delay slot: `skip = f(); res = 0; if (skip)
@@ -870,7 +870,7 @@ Cross-jumping (jump2):
 - A computation after a `switch` join that is tied to the wrong register or misordered (a conversion or division
   that the target does once at the join): write it in **every** arm instead (`case 0: r = x / 100.0f; break;`). The
   variable then lives in several blocks, so local-alloc stops tying it, and cross-jumping merges the identical arm
-  tails back into one copy at the join (`tickProgressChannel`, mission_overlay/npc_actor_helpers, after three
+  tails back into one copy at the join (`checkGunLineOfFire`, mission_overlay/npc_actor_helpers, after three
   permuter passes failed). The same works for a read-modify-write the target splits at a join (`w1 |= ...` after an
   if/else, with w1 loaded before the operand): write the update in both arms (`emitTexturedFaceDl`,
   main/display_list_builder).
@@ -882,7 +882,7 @@ Identical-arms branches and dead stores (see "Dead code and no-op branches" for 
   shows; keep a copy that cse would merge (the target loads into an argument register and copies to a saved register
   before a call); make a pseudo span blocks so global-alloc rather than local-alloc assigns it. The same goes for a
   dead store that ends up deleted (`name = NULL;` in `dat_npc_setup`). Comment it as a no-op branch
-  (`npcSpawnInitTimedEffect`, main/textured_effect_npcs).
+  (`initWorldDevastatorActor`, main/textured_effect_npcs).
 - Test with `>`/`<` on a register that is live anyway, not `==`/`!=`: cse substitutes the constant in one arm and the
   arms stop being identical. The test adds references too: `> x` only to the variables in the arms, but `== K` also to
   the constant-K pseudo cse reuses for the compare, which can flip a near-tie in global allocation. An identical-arms
@@ -911,10 +911,10 @@ Identical-arms branches and dead stores (see "Dead code and no-op branches" for 
   `sw aN`, or a load scheduled first): check the fork for a dead compare/clamp before blaming sched1 or combine.
   `{ f32 x = g; if (x < d) x = d; }` keeps `d` live across a block so global-alloc assigns it; flow and jump2 later
   delete the clamp. Its operands hold registers during allocation too: a `double` compare pushes the kept value to
-  $f4, an `f32` one to $f2. Comment it as a dead store (`playerAtStUpdate`, `spawnScaledBootVec4Effect`,
+  $f4, an `f32` one to $f2. Comment it as a dead store (`playerAtStUpdate`, `updatePlayerAtStCameraFollow`,
   mission_overlay/npc_at_st).
 - A dead-looking `npc = NULL` plus a constant field store in a caller's tail can be an inlined call to a matched
-  helper (`assignNpcTargetAndPosition(..., NULL, 0.0f)` in `spawnRandomBurstNpc`). Look for one first.
+  helper (`attachEmitterToNpc(..., NULL, 0.0f)` in `spawnRandomBurstNpc`). Look for one first.
 - **`do {} while (0)` before a `goto end`:** often just `return`.
 
 ## Loops
@@ -1008,7 +1008,7 @@ Loop shapes:
   stays `li`, but `0x8000` becomes `li -0x8000`, and a `u16` local gets an `andi`). When the target caller passes a
   value unextended, the prototype it saw had an `int` there. If the definition only uses the value narrowed, make
   its parameter `s32` and narrow into a local (`u16 excl = arg3;`): that kept
-  `findNpcInScaledBoxRegionExcludingPair` matching. For `initVideoBootWrapper` and `advanceVideoFrame` it took every
+  `findNpcHitAlongVelocityExcluding` matching. For `initVideoBootWrapper` and `advanceVideoFrame` it took every
   narrow parameter at once (typed as the caller passes it, narrowed into a local of the old type); changing only
   the signature gave DIFF 22. A `u16` message parameter that the target never masks was an `s32`
   (`npcWingmanUpdate`).

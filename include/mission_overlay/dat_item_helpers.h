@@ -5,16 +5,16 @@
 
 f32  calculateDatItemDistanceToPlayer(u8*);
 f32  getScaledPlayerCraftSpeed(void);
-void spawnEffectOnNamedDatItem(u8*, f32, s32, f32);
+void rampNamedDatItemPathSpeed(u8*, f32, s32, f32);
 s32  initAnchoredActorTowardNamedDatItem(u8*, u8*);
 s32  getDatItemHealth(u8*);
 f32  getDatItemHealthPercentage(u8*);
-void setLevelObjectTrackingScalar(f32);
+void setHomingCueTurnRate(f32);
 void playObjectiveVoiceLine1(u32);
 void playObjectiveVoiceLine2(u32, f32);
-void delegateToLevelStageTick(u8*, s32);
-void triggerNamedAssetCue(u8*, s32);
+void playStageMusicForNamedDatItem(u8*, s32);
+void playStageAmbientForNamedDatItem(u8*, s32);
 void triggerSoundCueByType(s32);
-void dispatchHudEffectUpdate(void);
+void resetSpeechPlaybackState(void);
 
 #endif

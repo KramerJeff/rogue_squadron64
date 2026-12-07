@@ -261,7 +261,7 @@ static inline void emitTexturedEffectCueBody(s32 *arg0, s32 arg1, EffectCueVec *
     if (gSceneViewSlots[*arg0].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(&sp20->v, &D_mission_overlay_801098E4[s2], s1);
     }
-    dispatchCueByCategory(0, s1->unk0B6, (f32 *)&sp20->v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
+    dispatchCueByCategory(0, s1->npcSlot, (f32 *)&sp20->v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
     *arg2 = sp20->v;
 }
 
@@ -276,7 +276,7 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
     struct inner_player_struct *p;
 
     p = &gPlayers[st->playerIdx].inner;
-    ctx = (f32 *)getNpcContextByIndex(gPlayers[p->unk0B8].inner.unk28A)->unk04;
+    ctx = (f32 *)getNpcContextByIndex(gPlayers[p->unk0B8].inner.unk28A)->ctx;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         if (0.0f < p->unk160[0]) {
             p->unk160[0] = p->unk160[0] - dt;
@@ -293,14 +293,14 @@ void spawnTexturedExplosionBurst(YwingState *st, f32 dt) {
             }
             play3DSoundEvent(0, (struct Unk3DVecCopy *)&pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->playerIdx].button & 0xFF) & (u8)gControllerBindings[st->playerIdx].asStruct.fire_secondary, &out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out.half[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->playerIdx].button & 0xFF) & (u8)gControllerBindings[st->playerIdx].asStruct.fire_secondary, &out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out.half[0]);
             if (gSceneViewSlots[p->unk0B8].camera->viewMode == 3) {
                 ctx[5] = 2.0f;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(1, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->playerIdx].button & 0xFF) & (u8)gControllerBindings[st->playerIdx].asStruct.special, &out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(1, p->unk0B6, p->frame.f, (void *)p->object, 1, p->blaster_to_fire, out.half[0]);
+        if (tickHudInstanceTargetingAndSpawns(1, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->playerIdx].button & 0xFF) & (u8)gControllerBindings[st->playerIdx].asStruct.special, &out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(1, p->npcSlot, p->frame.f, (void *)p->object, 1, p->blaster_to_fire, out.half[0]);
         }
         if (gPolledControllerPads[st->playerIdx].button & gControllerBindings[st->playerIdx].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -316,7 +316,7 @@ extern u8 D_mission_overlay_801098DC[];
 void spawnTexturedExplosionBurst(YwingState *, f32);
 
 s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
-    YwingState *state = (YwingState *)self->unk04;
+    YwingState *state = (YwingState *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -329,14 +329,14 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     case 1:
         spawnArgs = (f32 *)arg2;
         state = rs_malloc(0x18, 0);
-        self->unk04 = (void *)state;
+        self->ctx = (void *)state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
         p->object = instantiateHobObjectByName("ywing");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
-            gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
+            gPlayers[(s32)*(f32 *)arg2].unk002 = self->slot;
             p->unk0B8 = (s32)*(f32 *)arg2;
             hasSlot = 1;
         } else {
@@ -347,13 +347,13 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         configurePlayerSecondaryWeaponHud(1, 1, 0xFF, 0);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_801098DC);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.15f, 0.3f, 3);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.15f, 0.3f, 3);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->playerIdx].inner;
@@ -371,7 +371,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         return 1;
     case 3:
         tickCraftAbilityCooldown(state, *(f32 *)arg2);
@@ -390,7 +390,7 @@ s32 playerYwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
+                    updateCraftShadow((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);
@@ -414,7 +414,7 @@ void emitTexturedEffectCue(s32 *arg0, s32 arg1, EffectCueVec *arg2) {
     if (gSceneViewSlots[*arg0].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(&sp20.v, &D_mission_overlay_801098E4[s2], s1);
     }
-    dispatchCueByCategory(0, s1->unk0B6, (f32 *)&sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
+    dispatchCueByCategory(0, s1->npcSlot, (f32 *)&sp20.v, D_mission_overlay_801098B0, 1, 12.5f, s1->blasterDamageMultiplier);
     *arg2 = sp20.v;
 }
 

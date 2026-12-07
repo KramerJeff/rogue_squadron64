@@ -251,13 +251,13 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
             for (n = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_8010B4B4[k]], &iter); n != 0xFFFF;
                  n = revalidateNpcSlotIterator(&iter)) {
                 ctx = getNpcContextByIndex(n);
-                if (ctx->unk14 & 0x100) {
+                if (ctx->flags & 0x100) {
                     continue;
                 }
-                if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C, p.v);
+                if (ctx->mesh != 0) {
+                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, p.v);
                 } else {
-                    p = *(struct HudVec3 *)ctx->unk08;
+                    p = *(struct HudVec3 *)ctx->frame;
                 }
                 d.v[0] = p.v[0] - pos[0];
                 d.v[1] = p.v[1] - pos[1];
@@ -460,7 +460,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
                         h->locked = 1;
                         h->targetPos = found;
                         h->lockTimer = 2.5f;
-                        h->lockSlot = findFreeNpcSlotByKey(key, h->target);
+                        h->lockSlot = createNpcReference(key, h->target);
                         if (group >= 4) {
                             bsearchFactor5TableByU16Key(0x69, 0x6E, 0xFF);
                         } else {
@@ -474,14 +474,14 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             } else if (n != h->target) {
                 h->lockTimer = h->lockTimer - dt;
                 if (0.0f <= h->lockTimer) {
-                    if (getNextSlotNpcTypeId(h->lockSlot) != 0xFFFF) {
+                    if (getNextNpcIndexInChain(h->lockSlot) != 0xFFFF) {
                         ctx = getNpcContextByIndex(h->target);
                         if (ctx) {
-                            if (ctx->unk0C != 0) {
-                                transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C,
+                            if (ctx->mesh != 0) {
+                                transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh,
                                                            h->targetPos.v);
                             } else {
-                                h->targetPos = *(struct HudVec3 *)ctx->unk08;
+                                h->targetPos = *(struct HudVec3 *)ctx->frame;
                             }
                         }
                     } else {
@@ -498,7 +498,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstan
             } else {
                 h->targetPos = found;
                 h->lockTimer = 2.5f;
-                if (getNextSlotNpcTypeId(h->lockSlot) == 0xFFFF) {
+                if (getNextNpcIndexInChain(h->lockSlot) == 0xFFFF) {
                     goto shortDrop;
                 }
             }
@@ -972,7 +972,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         }
         h->elements[9].next = NULL;
         (*cam)->tail = &h->elements[9];
-        if (!h->locked || getNextSlotNpcTypeId(h->lockSlot) == 0xFFFF) {
+        if (!h->locked || getNextNpcIndexInChain(h->lockSlot) == 0xFFFF) {
             break;
         }
         *(struct HudVec3 *)pts[0] = h->targetPos;

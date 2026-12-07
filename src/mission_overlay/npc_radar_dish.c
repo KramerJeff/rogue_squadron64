@@ -1,3 +1,7 @@
+// The radar dish NPC ("b_lrsp" model), placed from a level dat item (RadarDishTmpl). npcRadarDishUpdate is its
+// message handler and struct RadarDish its state. While gRadarDishAimEnabled is set it either spins or turns its
+// top (yaw) and dish (pitch) nodes toward its target (npcRadarDishComputeAimMotion); when destroyed it explodes
+// into debris. initRadarDishObject is the object init callback.
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "PR/ultratypes.h"
@@ -41,13 +45,13 @@ struct RadarDishTmpl {
     f32 rot[3];      /* 0x1C */
     f32 scale[3];    /* 0x28 */
     u8 pad34[0x38];
-    s32 unk6C;       /* 0x6C: health */
+    s32 health;      /* 0x6C */
     s32 objective[6]; /* 0x70 */
     s32 unk88;
-    s32 unk8C;       /* 0x8C: detail level */
-    s32 unk90;       /* 0x90: wants the fourth slot */
-    f32 unk94;       /* 0x94: turn speed */
-    s32 unk98;       /* 0x98: spin only */
+    s32 detailLevel; /* 0x8C */
+    s32 wantsFourthSlot; /* 0x90 */
+    f32 turnSpeed;   /* 0x94 */
+    s32 spinOnly;    /* 0x98: turn round and round instead of aiming */
     s32 unk9C;
 };
 
@@ -74,80 +78,80 @@ struct RadarDish {
     struct GlowNode dat;                     /* 0xB4 */
 };
 
-extern RadarVec3 D_mission_overlay_8010A950;
+extern RadarVec3 gRadarDishForwardAxis;
 
 void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
-    Mat4x3 m1;
-    Mat4x3 m2;
-    RadarVec4 tgt;
+    Mat4x3 frameMtx;
+    Mat4x3 invMtx;
+    RadarVec4 toTarget;
     RadarVec4 dir;
-    f32 *pos;
-    f32 ang;
-    f32 ang2;
-    f32 lim;
-    u8 r;
+    f32 *targetPos;
+    f32 angle;
+    f32 negPitch;
+    f32 pitch;
+    u8 hasTarget;
     s32 los;
 
-    r = isPendingChildNpcActive(npc->obj);
-    if (r == 1 && (los = computeActorAnchorDeltaAfterLOS(npc->obj)) == r) {
-        pos = getObjectMeshTransformOrLocal(npc->obj, NULL);
-        buildMat34FromFrame(m1, npc->frame, 1.0f);
-        mat3x3InverseInto(m2, m1);
-        transformVec3ByMat34(m2, pos, dir.s.v);
+    hasTarget = isPendingChildNpcActive(npc->obj);
+    if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(npc->obj)) == hasTarget) {
+        targetPos = getObjectMeshTransformOrLocal(npc->obj, NULL);
+        buildMat34FromFrame(frameMtx, npc->frame, 1.0f);
+        mat3x3InverseInto(invMtx, frameMtx);
+        transformVec3ByMat34(invMtx, targetPos, dir.s.v);
         dir.s.v[1] -= npc->eyeHeight;
-        vec3NormalizeInto(tgt.s.v, dir.s.v);
-        buildRotationMatrixX(m1, npc->pitch);
-        rotateMat34Y(m1, npc->yaw);
-        transformVec3ByMat34(m1, D_mission_overlay_8010A950.v, dir.s.v);
-        ang = acosfApprox(vec3Dot(dir.s.v, tgt.s.v)) * 57.29578f;
-        if (ang > 0.001f) {
+        vec3NormalizeInto(toTarget.s.v, dir.s.v);
+        buildRotationMatrixX(frameMtx, npc->pitch);
+        rotateMat34Y(frameMtx, npc->yaw);
+        transformVec3ByMat34(frameMtx, gRadarDishForwardAxis.v, dir.s.v);
+        angle = acosfApprox(vec3Dot(dir.s.v, toTarget.s.v)) * 57.29578f;
+        if (angle > 0.001f) {
             RadarVec4 axis;
             Vec4f q;
             RadarVec4 c;
             RadarVec4 a;
             RadarVec4 b;
 
-            if (ang > 10.0f && npc->audioOn == 0) {
+            if (angle > 10.0f && npc->audioOn == 0) {
                 npc->audioOn = los;
                 play3DSoundEventVariant((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 8.0f, 0.1f, 7, 0x4B,
                                         los, 0x64, 0x28);
             }
-            if (npc->turnSpeed * (dt * 30.0f) < ang) {
-                ang = npc->turnSpeed * (dt * 30.0f);
+            if (npc->turnSpeed * (dt * 30.0f) < angle) {
+                angle = npc->turnSpeed * (dt * 30.0f);
             }
-            vec3Cross(axis.s.v, dir.s.v, tgt.s.v);
+            vec3Cross(axis.s.v, dir.s.v, toTarget.s.v);
             normalize_vector(axis.s.v);
-            quatFromAxisAngle(q, axis.s.v, ang);
-            rotateVec3ByQuat(q, dir.s.v, tgt.s.v);
-            axis.s.v[0] = tgt.s.v[0];
+            quatFromAxisAngle(q, axis.s.v, angle);
+            rotateVec3ByQuat(q, dir.s.v, toTarget.s.v);
+            axis.s.v[0] = toTarget.s.v[0];
             axis.s.v[1] = 0.0f;
-            axis.s.v[2] = tgt.s.v[2];
-            ang = acosfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
-                                       (vec3Length(D_mission_overlay_8010A950.v) * vec3Length(axis.s.v))) *
+            axis.s.v[2] = toTarget.s.v[2];
+            angle = acosfApprox(vec3Dot(gRadarDishForwardAxis.v, axis.s.v) /
+                                       (vec3Length(gRadarDishForwardAxis.v) * vec3Length(axis.s.v))) *
                   57.29578f;
-            a.s = D_mission_overlay_8010A950;
+            a.s = gRadarDishForwardAxis;
             a.s.v[1] = 0.0f;
             b.s = axis.s;
             b.s.v[1] = 0.0f;
             vec3Cross(c.s.v, a.s.v, b.s.v);
             if (!(c.s.v[1] >= 0.0f)) {
-                ang = -ang;
+                angle = -angle;
             }
-            buildRotationMatrixY(m1, -ang);
-            transformVec3ByMat34(m1, tgt.s.v, axis.s.v);
+            buildRotationMatrixY(frameMtx, -angle);
+            transformVec3ByMat34(frameMtx, toTarget.s.v, axis.s.v);
             axis.s.v[0] = 0.0f;
-            npc->yaw = ang;
-            ang2 = acosfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
-                                        (vec3Length(D_mission_overlay_8010A950.v) * vec3Length(axis.s.v))) *
+            npc->yaw = angle;
+            negPitch = acosfApprox(vec3Dot(gRadarDishForwardAxis.v, axis.s.v) /
+                                        (vec3Length(gRadarDishForwardAxis.v) * vec3Length(axis.s.v))) *
                    57.29578f;
             if (!(axis.s.v[1] <= 0.0f)) {
-                ang2 = -ang2;
+                negPitch = -negPitch;
             }
-            lim = -ang2;
-            npc->pitch = lim;
-            if (lim > 24.0f) {
+            pitch = -negPitch;
+            npc->pitch = pitch;
+            if (pitch > 24.0f) {
                 npc->pitch = 24.0f;
-            } else if (lim < -50.0f) {
+            } else if (pitch < -50.0f) {
                 npc->pitch = -50.0f;
             }
         } else if (npc->audioOn == los) {
@@ -161,9 +165,9 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern u8 D_main_bss_801399FB;
+extern u8 gRadarDishAimEnabled;
 struct UnkMinimalNpcOwner;
-void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *);
+void initRadarDishObject(struct UnkMinimalNpcOwner *);
 
 /* Poses the top (yaw) part of the dish. */
 static inline void radarDishPoseTop(struct RadarDish *npc, u8 *mat, struct meshdef0 *node) {
@@ -217,24 +221,24 @@ static inline void radarDishPoseDish(struct RadarDish *npc, u8 *mat, struct mesh
 
 /* The hit message (5). */
 struct RadarDishHit {
-    u16 unk00; /* 0x00: projectile slot */
+    u16 projectileSlot; /* 0x00 */
     u16 unk02;
     u16 unk04;
-    u16 unk06; /* 0x06: damage */
+    u16 damage;         /* 0x06 */
 };
 
-s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *data) {
     struct RadarDish *npc;
     f32 dt;
 
-    npc = (struct RadarDish *)self->unk04;
+    npc = (struct RadarDish *)self->ctx;
     switch (msg) {
     case 1:
         {
-            struct RadarDishTmpl *tmpl = arg2;
+            struct RadarDishTmpl *tmpl = data;
             f32 inv;
 
-            npc->tmpl = arg2;
+            npc->tmpl = data;
             npc->mesh = instantiateHobObjectByName("b_lrsp");
             npc->frame[0][0] = tmpl->pos[0];
             npc->frame[0][1] = tmpl->pos[1];
@@ -249,17 +253,17 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             rotateMat34Y(npc->mesh->meshdef0[0].mtx, tmpl->rot[1] + 180.0f);
             rotateMat34Z(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
             translateMat34(npc->mesh->meshdef0[0].mtx, npc->frame[0][0], npc->frame[0][1], npc->frame[0][2]);
-            self->unk08 = (void *)npc;
-            self->unk0C = (u32)npc->mesh;
-            npc->slots[0] = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-            npc->slots[1] = popNpcSlotFromTail(
-                gNpcCategoryHeads[tmpl->unk8C == 1 ? 0x13 : tmpl->unk8C == 0 ? 0x14 : 0x15], self);
+            self->frame = (void *)npc;
+            self->mesh = (u32)npc->mesh;
+            npc->slots[0] = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+            npc->slots[1] = linkNpcIntoChain(
+                gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x13 : tmpl->detailLevel == 0 ? 0x14 : 0x15], self);
             npc->eyeHeight = (npc->scale / 0.05f) * -4.0f;
             npc->topMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
             npc->dishMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
-            npc->slots[2] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 7 : 9], self);
-            if (tmpl->unk90 != 0) {
-                npc->slots[3] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 0xD : 0xC], self);
+            npc->slots[2] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+            if (tmpl->wantsFourthSlot != 0) {
+                npc->slots[3] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
             } else {
                 npc->slots[3] = 0xFFFF;
             }
@@ -268,8 +272,8 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             npc->pitch = 0.0f;
             npc->outOfRange = 0;
             npc->audioOn = 0;
-            createAndInitObject((struct UnkPooledObject **)&npc->obj, 0, self, (void *)npcInitMinimalNoAnim, NULL);
-            dispatchDatSubtypeByRandomIndex(&npc->dat, (void *)npc->mesh);
+            createAndInitObject((struct UnkPooledObject **)&npc->obj, 0, self, (void *)initRadarDishObject, NULL);
+            createMeshGlows(&npc->dat, (void *)npc->mesh);
         }
         return 1;
     case 2:
@@ -280,79 +284,79 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         initActorRenderDescriptorIfUninit(npc->obj, getNpcCurrentHealth(npc->obj) < 1, (void *)npc->tmpl, 0,
                                           (void *)npc->tmpl->objective);
         clearPendingAndDestroyChildNpc(&npc->obj);
-        walkDatTreeAndCollectSubtypes(&npc->dat, npc->mesh);
+        releaseMeshGlows(&npc->dat, npc->mesh);
         releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)data;
         switch (npc->state) {
         case 0: /* gives the target's case tree */
             break;
         case 1:
-            if (D_main_bss_801399FB == 1) {
-                if (npc->tmpl->unk98 != 0) {
+            if (gRadarDishAimEnabled == 1) {
+                if (npc->tmpl->spinOnly != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {
-                    func_mission_overlay_800EFDE0((struct UnkLosActor *)npc->obj, npc->tmpl->unk9C, 6, dt);
+                    updateActorTargetSelection((struct UnkLosActor *)npc->obj, npc->tmpl->unk9C, 6, dt);
                     npcRadarDishComputeAimMotion(npc, dt);
                 }
             }
             break;
         case 2:
             {
-                f32 pos[3];
-                f32 p[3];
-                f32 v[3];
-                f32 sc;
+                f32 blastPos[3];
+                f32 debrisPos[3];
+                f32 debrisVel[3];
+                f32 blastScale;
                 f32 a;
                 f32 b;
-                f32 sc2;
+                f32 walkerScale;
                 s32 i;
-                s32 n;
+                s32 debrisCount;
 
-                transformMeshPartIntoWorld(npc->mesh, pos);
-                sc = npc->scale * 20.0f;
-                spawnNpcType0xAFromTemplate(pos, npc->radius * 3.0f);
-                spawnByteAnimDebrisDefault(npc);
-                spawnOrientedNpc(0x8002, (void *)pos, NULL, 0, sc * 0.75f, sc * 1.2f, 1.0f, 0.4f);
-                spawnDestructionEffectBurst(pos, 0xFFFF, 1.6f, sc * 2.5f, 1.5f, 1.0f);
+                transformMeshPartIntoWorld(npc->mesh, blastPos);
+                blastScale = npc->scale * 20.0f;
+                spawnExplosionSprite(blastPos, npc->radius * 3.0f);
+                spawnTerrainPointLight(npc);
+                spawnOrientedNpc(0x8002, (void *)blastPos, NULL, 0, blastScale * 0.75f, blastScale * 1.2f, 1.0f, 0.4f);
+                spawnDestructionEffectBurst(blastPos, 0xFFFF, 1.6f, blastScale * 2.5f, 1.5f, 1.0f);
                 i = 0;
-                n = (s16)((s16)rand() % 3) + 7;
-                for (; i < n; i++) {
-                    composeRandomRotationMatrix(p, v, npc->radius / 3.0f, 0x3C, 0, 0);
-                    p[0] += pos[0];
-                    p[1] += pos[1];
-                    p[2] += pos[2];
-                    scaleVec3ByRandomRange(v, 1.5f, 3.0f);
+                debrisCount = (s16)((s16)rand() % 3) + 7;
+                for (; i < debrisCount; i++) {
+                    randomDirectionInCone(debrisPos, debrisVel, npc->radius / 3.0f, 0x3C, 0, 0);
+                    debrisPos[0] += blastPos[0];
+                    debrisPos[1] += blastPos[1];
+                    debrisPos[2] += blastPos[2];
+                    scaleVec3ByRandomRange(debrisVel, 1.5f, 3.0f);
                     a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 42.666668f) + 2.5f;
-                    spawnDebris1Npc(p, v, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
+                    spawnDebris1Npc(debrisPos, debrisVel, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 }
-                sc2 = npc->scale * 35.0f;
-                spawnSplineWalkerCraft(npc, sc2, sc2, 0xC);
+                walkerScale = npc->scale * 35.0f;
+                spawnStaticShadowNpc(npc, walkerScale, walkerScale, 0xC);
                 play3DSoundEvent(NULL, (void *)npc, (void *)npc->frame[3], 24.0f, 0.5f, 0, 0x26, 0x7F, 0x50);
             }
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         if (isNpcWithinActiveReferenceRange(npc->frame[0]) != 0) {
             npc->outOfRange = 0;
         } else if (++npc->outOfRange >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         destroyObjectOwnedNpcSlot(npc->obj);
-        if (npc->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&npc->dat, npc->mesh, *(f32 *)arg2);
+        if (npc->dat.glowType != 0xFF) {
+            advanceMeshGlowBlink(&npc->dat, npc->mesh, *(f32 *)data);
         }
         return 1;
     case 4:
         radarDishPoseTop(npc, npc->topMat, npc->topNode);
         radarDishPoseDish(npc, npc->dishMat, npc->dishNode);
         buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-        if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius) != 0 &&
-            npc->dat.unk00 != 0xFF) {
-            walkDatTreeAndVisitChildren(&npc->dat, (void *)npc->mesh, arg2);
+        if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, npc->mesh, npc->frame[0], npc->radius) != 0 &&
+            npc->dat.glowType != 0xFF) {
+            queueMeshGlowsForDraw(&npc->dat, (void *)npc->mesh, data);
         }
         if (npc->audioOn != 0) {
             updateActive3DAudioSource((void *)npc->audio, (void *)npc, (void *)npc->frame[3], 0x64);
@@ -360,15 +364,15 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         return 1;
     case 5:
         {
-            struct RadarDishHit *hit = arg2;
+            struct RadarDishHit *hit = data;
 
             if (getNpcCurrentHealth(npc->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(arg2);
+                extrapolateNpcPositionForCurrentMode(data);
                 play3DSoundEvent(NULL, (void *)npc, (void *)npc->frame[3], 20.0f, 0.5f, 0, 0x2A, 0x7F, 0x50);
                 if (getObjectDetailLevel(npc->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
-                if (dealDamageToNpc(npc->obj, hit->unk06) <= 0) {
+                if (dealDamageToNpc(npc->obj, hit->damage) <= 0) {
                     npc->state = 2;
                     unregisterAndFreeNpcSlot(npc->slots[0], self);
                     unregisterAndFreeNpcSlot(npc->slots[1], self);
@@ -376,7 +380,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (npc->slots[3] != 0xFFFF) {
                         unregisterAndFreeNpcSlot(npc->slots[3], self);
                     }
-                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
                     datItemSetObjectiveBooleanCount(npc->tmpl->objective[2], npc->tmpl->objective[3],
                                                     npc->tmpl->objective[0], npc->tmpl->objective[1],
                                                     npc->tmpl->objective[4], npc->tmpl->objective[5]);
@@ -389,13 +393,13 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     }
                 }
             }
-            if (hit->unk00 != 0xFFFF) {
-                destroyNpcSlotByIndex(hit->unk00);
+            if (hit->projectileSlot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->projectileSlot);
             }
         }
         return 1;
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, data);
         return 1;
     }
     return 1;
@@ -403,10 +407,10 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
 struct UnkMinimalNpcStats {
     u8 pad00[0x6C];
-    u8 unk6C[0x20];
-    s32 unk8C;
+    u8 health[0x20]; /* 0x6C: health block for setNpcHealth */
+    s32 detailLevel;
     u8 pad90[4];
-    f32 unk94;
+    f32 turnSpeed;
     u8 pad98[8];
     f32 unkA0;
     f32 unkA4;
@@ -414,28 +418,28 @@ struct UnkMinimalNpcStats {
 
 struct UnkMinimalNpcCtx {
     u8 pad00[0x34];
-    struct UnkMinimalNpcStats *unk34;
-    void *unk38;
+    struct UnkMinimalNpcStats *tmpl;
+    void *obj;
     u8 pad3C[0x24];
-    f32 unk60;
+    f32 turnSpeed;
     u8 pad64[0x4D];
-    u8 unkB1;
+    u8 state;
 };
 
 struct UnkMinimalNpcOwner {
     u8 pad0[4];
-    struct UnkMinimalNpcCtx *unk4;
+    struct UnkMinimalNpcCtx *ctx;
 };
 
 
-void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *arg0) {
-    struct UnkMinimalNpcCtx *ctx = arg0->unk4;
+void initRadarDishObject(struct UnkMinimalNpcOwner *owner) {
+    struct UnkMinimalNpcCtx *ctx = owner->ctx;
 
-    ctx->unkB1 = 1;
-    ctx->unk60 = ctx->unk34->unk94;
-    setNpcHealth(ctx->unk38, ctx->unk34->unk6C, ctx->unk34);
-    initActorMotionParams(ctx->unk38, ctx->unk34->unkA0, ctx->unk34->unkA4, 0.0f, 0.0f);
-    setObjectDetailLevel(ctx->unk38, ctx->unk34->unk8C);
+    ctx->state = 1;
+    ctx->turnSpeed = ctx->tmpl->turnSpeed;
+    setNpcHealth(ctx->obj, ctx->tmpl->health, ctx->tmpl);
+    initActorTargeting(ctx->obj, ctx->tmpl->unkA0, ctx->tmpl->unkA4, 0.0f, 0.0f);
+    setObjectDetailLevel(ctx->obj, ctx->tmpl->detailLevel);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_radar_dish", fake_func_800DD2C4);

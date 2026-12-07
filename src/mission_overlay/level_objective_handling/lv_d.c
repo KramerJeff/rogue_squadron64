@@ -16,7 +16,7 @@ const u8 lv_d_musicrng_levelsettings[] = {
 
 s32 lvd_initializeObjectTracking(void) {
     D_mission_overlay_8010D150 = 0;
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80107338, 0, 0, 0x32, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_80107354, 0, 0, 0x64, 1);
     return 0;
@@ -40,7 +40,7 @@ s32 lvd_checkComplexObjectives(f32 dt) {
         activateObjectiveCompleteFlag(1);
         playObjectiveVoiceLine2(0xF5U, 0.0f);
         playObjectiveVoiceLine2(0x172U, 0.5f);
-        delegateToLevelStageTick(lv_d_musicrng_levelsettings, 0);
+        playStageMusicForNamedDatItem(lv_d_musicrng_levelsettings, 0);
         triggerSoundCueByType(3);
     }
     return 0;

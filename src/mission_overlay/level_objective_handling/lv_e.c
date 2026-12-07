@@ -66,7 +66,7 @@ s32 lve_initializeObjectTracking(void) {
     setObjectiveBoolean(0x5C, 1U);
     setObjectiveBoolean(0x5D, 1U);
     setObjectiveTimer(7, 4.0f);
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     return 0;
 }
 
@@ -216,7 +216,7 @@ s32 lve_checkComplexObjectives(f32 dt) {
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x1D7U, 0.3f);
             triggerSoundCueByType(4);
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 1);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
             return 0;
         }
         temp_v0_5 = getObjectiveBoolean(0x65);

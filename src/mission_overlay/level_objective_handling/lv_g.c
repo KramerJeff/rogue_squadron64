@@ -182,7 +182,7 @@ void func_mission_overlay_80108A70(f32 arg0) {
         } else if (getObjectiveBoolean(7) != 0) {
             D_mission_overlay_8010D1C0 = 3;
         }
-        delegateToLevelStageTick(lv_g_musicrng_levelsettings, D_mission_overlay_8010D1C0);
+        playStageMusicForNamedDatItem(lv_g_musicrng_levelsettings, D_mission_overlay_8010D1C0);
     } else if (D_mission_overlay_8010D1C4 == 0) {
         if (getObjectiveBoolean(3) != 0) {
             D_mission_overlay_8010D1C4 = 1;

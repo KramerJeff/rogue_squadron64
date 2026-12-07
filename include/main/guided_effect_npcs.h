@@ -3,6 +3,6 @@
 
 #include "PR/ultratypes.h"
 
-void initWeaponSlotIndexTable(void);
+void initGuidedSoundFreeList(void);
 
 #endif

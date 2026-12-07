@@ -52,7 +52,7 @@ void updateCameraPosition(struct CameraObject *, f32);
 void updateCameraOrientation(struct SceneViewSlot *, struct CameraObject *, f32);
 struct UnkEffectPieceDef;
 void setupPlayerViewCameras(struct UnkEffectPieceDef *, s32, void *, f32, s32);
-void getConfigFloatPair(f32 *, f32 *);
+void getCockpitClipPlanes(f32 *, f32 *);
 f32 sinf(f32);
 f32 cosf(f32);
 extern u8 D_main_bss_80138058[];
@@ -463,7 +463,7 @@ static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q,
     }
     self = gPlayers[player].unk002;
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
-        ctx = getNpcContextByIndex(idx)->unk0C;
+        ctx = getNpcContextByIndex(idx)->mesh;
         if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct MeshInstance *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
             return idx;
         }
@@ -501,7 +501,7 @@ void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
             if (found != 0xFFFF) {
                 obj->unkB4 = obj->unkB4 + dt;
                 if (obj->unkB4 > 0.5f) {
-                    pos = getNpcContextField8(found);
+                    pos = getNpcFrame(found);
                     r[0] = p[0] - pos[0];
                     r[1] = p[1] - pos[1];
                     r[2] = p[2] - pos[2];
@@ -929,7 +929,7 @@ extern struct {
 } craftCockpitLookLimits[];
 u8 getHudSecondaryWeponCount(void);
 u8 isHudSecondaryWeaponActive(void);
-f32 getConfigFloatValue(void);
+f32 getCockpitDisplayTimer(void);
 
 
 void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
@@ -1025,7 +1025,7 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
         }
         if (gPlayers[obj->playerIndex].inner.craftType == 1 && getHudSecondaryWeponCount() &&
             gSceneViewSlots[obj->playerIndex].camera->viewMode == 3 &&
-            (getConfigFloatValue() > 0.0f || isHudSecondaryWeaponActive())) {
+            (getCockpitDisplayTimer() > 0.0f || isHudSecondaryWeaponActive())) {
             obj->lookPitch = 45.0f;
         }
     }
@@ -1065,7 +1065,7 @@ void updateSceneViewCameras(f32 dt) {
         if (gSceneViewSlots[i].active != 0) {
             if (D_8010CA20 == 5) {
                 cur = node->camera;
-                if (cur->npcSlot != 0xFFFF && getNextSlotNpcTypeId(cur->npcSlot) == 0xFFFF) {
+                if (cur->npcSlot != 0xFFFF && getNextNpcIndexInChain(cur->npcSlot) == 0xFFFF) {
                     cur->motionMode = 0;
                     cur->viewMode = 0;
                     if (cur->npcSlot != 0xFFFF) {
@@ -1089,7 +1089,7 @@ void updateSceneViewCameras(f32 dt) {
                         } else {
                             obj->transitionTime += dt;
                         }
-                        if (obj->npcSlot != 0xFFFF && getNextSlotNpcTypeId(obj->npcSlot) == 0xFFFF) {
+                        if (obj->npcSlot != 0xFFFF && getNextNpcIndexInChain(obj->npcSlot) == 0xFFFF) {
                             obj->motionMode = 0;
                             obj->viewMode = 0;
                             if (obj->npcSlot != 0xFFFF) {
@@ -1115,7 +1115,7 @@ void updateSceneViewCameras(f32 dt) {
                             obj->transitionTime += dt;
                         }
                         if (obj->npcSlot != 0xFFFF) {
-                            s32 id = getNextSlotNpcTypeId(obj->npcSlot) & 0xFFFF;
+                            s32 id = getNextNpcIndexInChain(obj->npcSlot) & 0xFFFF;
 
                             if (id == 0xFFFF) {
                                 obj->motionMode = 0;
@@ -2050,11 +2050,11 @@ void startNpcTrackCamera(s32 player, u16 npcIndex) {
     obj->itemName.f = 0.0f;
     obj->unkB4 = 0.0f;
     obj->minGroundClearance = 0.3515625f;
-    ctx = (u8 *)getNpcContextByIndex(npcIndex)->unk0C;
+    ctx = (u8 *)getNpcContextByIndex(npcIndex)->mesh;
     if (ctx != NULL) {
         f32 z = 0.0f;
 
-        obj->npcSlot = findFreeNpcSlotByKey(0xFFFF, npcIndex);
+        obj->npcSlot = createNpcReference(0xFFFF, npcIndex);
         obj->flags = 0x13;
         obj->targetMtx = ctx + 0x28;
         obj->anchorMtx = &gNpcTrackCameraEyeMtx;
@@ -2139,7 +2139,7 @@ void placeCameraNearTrackedNpc(s32 player, struct CameraObject *cam) {
         cam->unk78.v.f[2] = 50.0f;
     }
     if ((u16)gNpcTrackCameraTarget != 0xFFFF) {
-        ctx = (u8 *)getNpcContextByIndex(gNpcTrackCameraTarget)->unk0C;
+        ctx = (u8 *)getNpcContextByIndex(gNpcTrackCameraTarget)->mesh;
         if (ctx != NULL) {
             cam->flags = 0x33;
             cam->targetMtx = ctx + 0x28;
@@ -2263,7 +2263,7 @@ void startLevelDatCamera(s32 player, char *itemName) {
                 if (item2 != NULL) {
                     npc = item2->npc;
                     if (npc != 0xFFFF) {
-                        ctx = (u8 *)getNpcContextByIndex(npc)->unk0C;
+                        ctx = (u8 *)getNpcContextByIndex(npc)->mesh;
                         if (ctx != NULL) {
                             obj->targetMtx = ctx + 0x28;
                             obj->unk58.v.f[0] = 0.0f;
@@ -2277,7 +2277,7 @@ void startLevelDatCamera(s32 player, char *itemName) {
                             obj->unk84.f[2] = 0.0f;
                             obj->motionMode = 2;
                             obj->viewMode = 0;
-                            obj->npcSlot = findFreeNpcSlotByKey(0xFFFF, npc);
+                            obj->npcSlot = createNpcReference(0xFFFF, npc);
                         }
                     }
                 }
@@ -2412,7 +2412,7 @@ void renderSceneViewSlots(void) {
             initRenderStateArrays();
             a = node->cam.nearPlane;
             b = node->cam.farPlane;
-            getConfigFloatPair(&node->cam.nearPlane, &node->cam.farPlane);
+            getCockpitClipPlanes(&node->cam.nearPlane, &node->cam.farPlane);
             setClearEnabled(1);
             setClearColorEnabled(0);
             setClearDepth(1);

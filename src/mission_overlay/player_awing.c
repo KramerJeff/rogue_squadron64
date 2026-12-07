@@ -289,11 +289,11 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
         idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_80109874[i]], &iter);
         while (idx != 0xFFFF) {
             ctx = getNpcContextByIndex(idx);
-            if (!(ctx->unk14 & 0x100)) {
-                if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C, (f32 *)&pos);
+            if (!(ctx->flags & 0x100)) {
+                if (ctx->mesh != 0) {
+                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)&pos);
                 } else {
-                    pos = *(LockV3 *)ctx->unk08;
+                    pos = *(LockV3 *)ctx->frame;
                 }
                 d.x = pos.x - origin.x;
                 d.y = pos.y - origin.y;
@@ -305,9 +305,9 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
                     d.z /= dist;
                     if (arg5 != 0.0f) {
                         t = dist / arg5;
-                        aim.x = pos.x + ((f32 *)ctx->unk08)[9] * t;
-                        aim.y = pos.y + ((f32 *)ctx->unk08)[10] * t;
-                        aim.z = pos.z + ((f32 *)ctx->unk08)[11] * t;
+                        aim.x = pos.x + ((f32 *)ctx->frame)[9] * t;
+                        aim.y = pos.y + ((f32 *)ctx->frame)[10] * t;
+                        aim.z = pos.z + ((f32 *)ctx->frame)[11] * t;
                         d.x = aim.x - origin.x;
                         d.y = aim.y - origin.y;
                         d.z = aim.z - origin.z;
@@ -396,7 +396,7 @@ void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
             }
         }
     }
-    dispatchCueByCategory(0, o->unk0B6, m[0], D_mission_overlay_80109800, 1, 15.0f, o->blasterDamageMultiplier);
+    dispatchCueByCategory(0, o->npcSlot, m[0], D_mission_overlay_80109800, 1, 15.0f, o->blasterDamageMultiplier);
     *arg2 = *(ImpV3 *)m[0];
 }
 
@@ -431,8 +431,8 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[arg0->playerIndex].button & 0xFF) & (u8)gControllerBindings[arg0->playerIndex].asStruct.fire_secondary, spD8, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->missileSide, spD8[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[arg0->playerIndex].button & 0xFF) & (u8)gControllerBindings[arg0->playerIndex].asStruct.fire_secondary, spD8, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, (void *)p->object, p->unk178, arg0->missileSide, spD8[0]);
             arg0->missileSide ^= 1;
         }
         if (gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.fire_mode) {
@@ -505,7 +505,7 @@ extern u8 D_mission_overlay_8010986C[];
 void playerAwingInit(s32 *, s32, s32);
 
 s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
-    s32 *state = (s32 *)self->unk04;
+    s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -518,14 +518,14 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     case 1:
         spawnArgs = (f32 *)arg2;
         state = rs_malloc(0x4C, 0);
-        self->unk04 = state;
+        self->ctx = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
         p->object = instantiateHobObjectByName("awing");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
-            gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
+            gPlayers[(s32)*(f32 *)arg2].unk002 = self->slot;
             p->unk0B8 = (s32)*(f32 *)arg2;
             hasSlot = 1;
         } else {
@@ -535,13 +535,13 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         playerAwingInit(state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_8010986C);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 0);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.125f, 0.125f, 0);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -559,7 +559,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         return 1;
     case 3:
         resetEngineTrailQuads((AwingState *)state, *(f32 *)arg2);
@@ -578,7 +578,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
+                    updateCraftShadow((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);

@@ -209,6 +209,9 @@ def main():
         if m:
             line = m.group(0)
             body = f"{m.group(1)}{new}{m.group(2)}"
+            if seg in OVERLAYS and "segment:" not in body:
+                # without it splat ignores the entry in the shared overlay vram and keeps the auto name
+                body += f" segment:{seg}" if "//" in body else f" // segment:{seg}"
             body += " was " + old if "//" in body else " // was " + old
             t = t[: m.start()] + body + m.group(3) + t[m.end():]
         else:

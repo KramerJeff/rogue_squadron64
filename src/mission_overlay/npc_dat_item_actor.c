@@ -1,3 +1,7 @@
+// Spawner NPC for a level DAT item: every interval it picks a name from the item's pipe-delimited list (in order
+// or at random), looks that item up and spawns it with spawnDatStructureNpcByType, within the item's spawn limits
+// and once the item's objective boolean/count gates are met. DatSpawnItem is the DAT record,
+// DatSpawnCtx the NPC context. Entry point: datItemActorNpcHandler (the NPC message handler).
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -13,13 +17,13 @@ typedef struct {
     u8 pad0[2];
     u8 type;
     u8 pad3[3];
-    u16 f6;
+    u16 npcSlot;
     u8 pad8[8];
     f32 x;
     f32 y;
     f32 z;
     u8 pad1C[0xC];
-    s32 f28;
+    s32 nameField;
     s32 spawned;
     s32 f30;
     s32 boolIdx;
@@ -36,7 +40,7 @@ typedef struct {
 
 typedef struct {
     DatSpawnItem *item;
-    f32 f4[3];
+    f32 pos[3];
     f32 f10;
     f32 f14;
     f32 f18;
@@ -59,92 +63,92 @@ typedef struct {
 
 s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
     char buf[0x100];
-    DatSpawnParams p;
-    DatSpawnCtx *c;
-    DatSpawnItem *it;
+    DatSpawnParams params;
+    DatSpawnCtx *ctx;
+    DatSpawnItem *item;
     DatSpawnItem *found;
     f32 dt;
     char *names;
 
-    c = (DatSpawnCtx *)npc->unk04;
+    ctx = (DatSpawnCtx *)npc->ctx;
     switch (action) {
     case 1:
-        c->item = arg;
-        c->f4[0] = ((DatSpawnItem *)arg)->x;
-        c->f4[1] = ((DatSpawnItem *)arg)->y;
-        c->f4[2] = ((DatSpawnItem *)arg)->z;
-        c->f10 = c->f14 = c->f18 = 0.0f;
-        c->f28 = c->f2C = c->f30 = 0.0f;
-        npc->unk08 = (void *)c->f4;
-        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
-        c->outOfRange = 0;
-        c->timer = 0.0f;
+        ctx->item = arg;
+        ctx->pos[0] = ((DatSpawnItem *)arg)->x;
+        ctx->pos[1] = ((DatSpawnItem *)arg)->y;
+        ctx->pos[2] = ((DatSpawnItem *)arg)->z;
+        ctx->f10 = ctx->f14 = ctx->f18 = 0.0f;
+        ctx->f28 = ctx->f2C = ctx->f30 = 0.0f;
+        npc->frame = (void *)ctx->pos;
+        linkNpcIntoChain(gNpcCategoryHeads[10], npc);
+        ctx->outOfRange = 0;
+        ctx->timer = 0.0f;
         break;
     case 2:
-        c->item->f6 = 0xFFFF;
-        if (c->item->f30 < c->item->f6C || c->item->f6C <= 0) {
-            insertDatItemIntoGrid(c->item, &c->item->x);
+        ctx->item->npcSlot = 0xFFFF;
+        if (ctx->item->f30 < ctx->item->f6C || ctx->item->f6C <= 0) {
+            insertDatItemIntoGrid(ctx->item, &ctx->item->x);
         }
         return 1;
     case 3:
         dt = *(f32 *)arg;
-        if (c->item->boolIdx != 0 && gObjectiveBooleans[c->item->boolIdx - 1] == 0) {
+        if (ctx->item->boolIdx != 0 && gObjectiveBooleans[ctx->item->boolIdx - 1] == 0) {
             return 1;
         }
-        if (c->item->countIdx != 0 && gObjectiveCounts[c->item->countIdx - 1] < c->item->countMin) {
+        if (ctx->item->countIdx != 0 && gObjectiveCounts[ctx->item->countIdx - 1] < ctx->item->countMin) {
             return 1;
         }
-        if (c->item->f30 >= c->item->f6C && c->item->f6C > 0) {
+        if (ctx->item->f30 >= ctx->item->f6C && ctx->item->f6C > 0) {
         destroy:
-            destroyNpcSlotByIndex(npc->unk16);
+            destroyNpcSlotByIndex(npc->slot);
             return 1;
         }
-        it = c->item;
-        if (it->spawned < it->maxSpawned && (it->spawned + it->f30 < it->f6C || it->f6C <= 0)) {
-            if (c->timer <= 0.0f) {
-                names = (char *)(it->namesOff + (s32)it);
-                if (it->randomName != 0) {
+        item = ctx->item;
+        if (item->spawned < item->maxSpawned && (item->spawned + item->f30 < item->f6C || item->f6C <= 0)) {
+            if (ctx->timer <= 0.0f) {
+                names = (char *)(item->namesOff + (s32)item);
+                if (item->randomName != 0) {
                     copyRandomPipeDelimitedField(names, buf);
                 } else {
-                    c->item->f28 = copyPipeDelimitedField(names, it->f28, buf);
+                    ctx->item->nameField = copyPipeDelimitedField(names, item->nameField, buf);
                 }
                 found = getLevelDatItemByName(buf);
                 /* the three identical case bodies are needed to match: merged labels compile to range checks */
                 switch (found->type) {
                 case 3:
-                    p.item = found;
-                    p.pos = &found->x;
+                    params.item = found;
+                    params.pos = &found->x;
                     break;
                 case 6:
-                    p.item = found;
-                    p.pos = &found->x;
+                    params.item = found;
+                    params.pos = &found->x;
                     break;
                 case 7:
-                    p.item = found;
-                    p.pos = &found->x;
+                    params.item = found;
+                    params.pos = &found->x;
                     break;
                 default:
-                    p.item = NULL;
+                    params.item = NULL;
                     break;
                 }
-                if (p.item != NULL && !isPointInsideTriggerVolume(p.pos, 2.0f)) {
-                    p.name = buf;
-                    p.target = getLevelDatItemByName((char *)(c->item->targetOff + (s32)c->item));
-                    p.f30 = &c->item->f30;
-                    p.spawned = &c->item->spawned;
-                    c->item->spawned++;
-                    spawnDatStructureNpcByType(&p);
-                    c->timer = c->item->interval;
+                if (params.item != NULL && !isSphereVisibleInSceneView(params.pos, 2.0f)) {
+                    params.name = buf;
+                    params.target = getLevelDatItemByName((char *)(ctx->item->targetOff + (s32)ctx->item));
+                    params.f30 = &ctx->item->f30;
+                    params.spawned = &ctx->item->spawned;
+                    ctx->item->spawned++;
+                    spawnDatStructureNpcByType(&params);
+                    ctx->timer = ctx->item->interval;
                 }
             } else {
-                c->timer = c->timer - dt;
+                ctx->timer = ctx->timer - dt;
             }
         }
-        if (isNpcWithinActiveReferenceRange(c->f4)) {
-            c->outOfRange = 0;
+        if (isNpcWithinActiveReferenceRange(ctx->pos)) {
+            ctx->outOfRange = 0;
             break;
         }
-        if (++c->outOfRange < 0x15) {
+        if (++ctx->outOfRange < 0x15) {
             break;
         }
         goto destroy;

@@ -3,7 +3,7 @@
 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final state: `OBJECT MATCH`.
 
-- `func_mission_overlay_800AA6D0` (104): matched; removed an extra brace block and an unused local. The reuse of
+- `checkDatTriggerZoneCrossings` (104): matched; removed an extra brace block and an unused local. The reuse of
   `d` and `s` as temporaries is kept for FP register allocation. The double literal must be written
   `0.0100000000000000019` (`0.01` differs in the last bit).
 - All INCLUDE_RODATA lines are gone; the padding after the double is

@@ -1,12 +1,12 @@
 # src/mission_overlay/npc_at_st.c (AT-ST NPC + player AT-ST)
 
 Final state: `OBJECT MATCH` under the default compiler (gcc 2.8.1 -O2, Makefile default). No override needed.
-`--try-compilers` on spawnScaledBootVec4Effect: gcc281 -O2 was best; npcInitFromTemplate matched first try at the default.
+`--try-compilers` on updatePlayerAtStCameraFollow: gcc281 -O2 was best; initAtStObject matched first try at the default.
 
 ## Matched (5)
-- npcInitFromTemplate (63)
+- initAtStObject (63)
 - tickAtStCannonFireEffect (92)
-- advanceAtStEffectPhaseSound (95)
+- playAtStFootstepSounds (95)
 - advancePlayerAtStLocomotion (110): the else branch needs two separate temporaries for the negations
   (`t = -vel[0]; pos.x = pos.x + t; u = -vel[2]; pos.z = pos.z + u;`). `a + -b` folds to sub.s, and reusing
   one temp gives the wrong registers.
@@ -14,13 +14,13 @@ Final state: `OBJECT MATCH` under the default compiler (gcc 2.8.1 -O2, Makefile 
   `unk128 = 0.2f` goes just before `unk12C = 0.15f`. The first param is unused (the s16 comes in a1).
 
 ## Drafts (4 functions in C, plus the 16-insn one)
-- spawnScaledBootVec4Effect, score 8. The target does `mtc1 a1,$f4; swc1` for the passed-through f32 arg1,
+- updatePlayerAtStCameraFollow, score 8. The target does `mtc1 a1,$f4; swc1` for the passed-through f32 arg1,
   and `lui a1,0x3d40; move a2,a1` for the two 0.046875f args. With a (s32,s32,s32,...) prototype only the
   arg1 store differs (sw a1). With a proper f32 prototype gcc CSEs the constant into an FPR and uses a pool load.
   Enabling it also needs the D_mission_overlay_800A73B8 INCLUDE_RODATA swapped for the 1.0f literal plus a
   trailing `.word 0x8FBE0008` rodata pad. The scripted_actor_effects.c precedent uses an `__asm__(".section .rodata ...")` block.
   I tested this and the rodata then matched.
-- advanceAtStDeathAnimPhase, score 11. It needs the `setAtStAnimRate` static inline (kept above the draft,
+- switchAtStWalkAnim, score 11. It needs the `setAtStAnimRate` static inline (kept above the draft,
   outside the #if) so the per-case `1.0f` literals are not cross-jumped into one. The only remaining diff is
   $f4/$f6 swapped between the product t and unk54 in the three case blocks. About 20 variants tried (statement
   order, parameters, temps).
@@ -34,7 +34,7 @@ Final state: `OBJECT MATCH` under the default compiler (gcc 2.8.1 -O2, Makefile 
   The count is `(s16)((s16)rand() % 3) + 5`. Remaining: in the target the rand-spread intermediates
   (`((rand()&0x7F)-64.0f)/12.8f` etc.) sit in $f0 and abs.s writes $f22/$f20. Ours ties them. Plus small
   scheduling differences (loop i++, at.z load order).
-- updateAtStBodyKinematics (419), score 52. The code is effectively identical; only the stack layout differs. In
+- aimAtStHeadAtTarget (419), score 52. The code is effectively identical; only the stack layout differs. In
   the else-branch block every local from `from2` onward is 0x10 higher (frame 0x1C8 vs target 0x1B8). The block
   scopes reproduce the target's slot reuse for the then-branch and for m2/out, but not after that. Reordering
   declarations did not help. It may need the two branches as inline functions or a different block nesting.
@@ -62,7 +62,7 @@ All drafts compile when enabled (tested with every #if 0 switched on and those I
   functions (spawnPlayerAtStCannonFire, npcAtStUpdate), so they stay INCLUDE_RODATA and are used via extern.
 
 ## Tricks worth reusing
-- A `static inline` helper keeps duplicate per-case float literals from being cross-jumped (advanceAtStDeathAnimPhase).
+- A `static inline` helper keeps duplicate per-case float literals from being cross-jumped (switchAtStWalkAnim).
 - `li.s` float constants into GPR args work with proper f32 prototypes. The pool order is final instruction order
   (gas emits the literals).
 - A trailing rodata pad after a compiler-literal float can be reproduced with a top-level `__asm__` .word block.
@@ -77,33 +77,33 @@ File ends at `OBJECT MATCH` (7 matched in C). All four drafts compile when enabl
   `if (acquire(&cone) == 0) { dispatchCueByCategory(...buf...); } else { ...; dispatchCueByCategory(...buf...); }`
   with the play3DSoundEvent/return after the if. The two identical dispatch calls are cross-jumped, which gives the
   target's `bnez; j; move a2,s0` (with &buf kept in s0). The D_mission_overlay_800A721C INCLUDE_RODATA is gone.
-- **updateAtStBodyKinematics (419)**: the then-branch vectors (axis, cr, kf, af) are 16-byte types (`AtStVec3P`,
+- **aimAtStHeadAtTarget (419)**: the then-branch vectors (axis, cr, kf, af) are 16-byte types (`AtStVec3P`,
   a vec3 padded with a w). gcc 2.8 temp-slot reuse works on the *requested* sizes: with 12-byte vectors the freed
   then-branch region is too small after the else-branch's m2/out splits, so from2 got a new slot (frame 0x1C8). With
   16-byte ones from2 reuses 0x118 and the frame is 0x1B8. Copies of those vectors use `*(AtStVec3 *)&x` so they stay
   3-word copies. Any three of the four padded also match.
 
 ### Drafts
-- **spawnScaledBootVec4Effect, score 8 (unchanged)**. Root cause found with RTL dumps (`-da`): combine merges
+- **updatePlayerAtStCameraFollow, score 8 (unchanged)**. Root cause found with RTL dumps (`-da`): combine merges
   `p = a1` into the stack-arg store (`sw a1,20(sp)`); the target keeps p in an FPR, which only happens when p lives
   across a block boundary. An if/else with two identical calls (cross-jumped away) produces `mtc1 a1,$f2`, but then the
   register ($f2 not $f4) and the a0/a1/a2 order differ (still score 8). Also tried: f32 prototype for the 0.046875
   args, register/local copies, struct/union params, inline wrappers, do-while, switch, non-static inline (moves the
   function to the end). The batch permuter found the same if/else trick (best 300).
-- **advanceAtStDeathAnimPhase, score 11 (unchanged)**. From the lreg dump: per case, qty {l98, t} (4 refs, long life)
+- **switchAtStWalkAnim, score 11 (unchanged)**. From the lreg dump: per case, qty {l98, t} (4 refs, long life)
   loses to qty {unk54} (2 refs, short) in local-alloc priority, so unk54 takes $f4. sched1 normalises every
   statement order tried, so the lives do not change. Tried: 15 more inline/statement shapes, unkAB/unk7E/unk94 store
   placement, extra inline params, plus a second permuter run (900 s, no candidate). Two permuter passes now: do not
   permute again without a new structure.
 - **npcAtStHandleDestruction, score 38 -> 7**. `fabsfAsm` fixed the whole debris loop. Left: case 1,
-  `spawnSplineWalkerCraft(arg0, unk54 * 1.75f, unk54 * 2.25f, 12)`: combine folds both products straight into a1/a2,
+  `spawnStaticShadowNpc(arg0, unk54 * 1.75f, unk54 * 2.25f, 12)`: combine folds both products straight into a1/a2,
   so the mul results are reload registers; unk54 should be in $f0 and the constants in $f2. Tried temps (block and
   function scope), reordered/split products, constant locals before the switch (CSE folds them), inline helpers of
   several shapes, and one permuter run (900 s, no candidate).
 - **playerAtStUpdate (597), new draft, score 9**. Everything matches except case 3's
   `setCameraFollowDistances(0, 0x3D400000, 0x3D400000, D_main_bss_8013800C, 1.0f, *dt)`: the target loads *dt
   first and stores it (0x14) before the 1.0f (0x10, delay slot) - the same arg-order shape as
-  spawnScaledBootVec4Effect, so they probably share a cause. What mattered to get here:
+  updatePlayerAtStCameraFollow, so they probably share a cause. What mattered to get here:
   - `at` (case 5's first vec3) at function scope, the case-5 tmpl/pos and case-4 matrices block-scoped (stack layout).
   - a typed copy of arg2 per case (`f32 *dt = arg2;`, `struct AtStUpdateArgs *args = arg2;`): this is where the
     target's s0/s1/s6 copies of s5 come from (CSE uses arg2 inside the first extended block, the copy after joins).
@@ -128,7 +128,7 @@ gNpcCategoryHeads and gSceneViewSlots (stride 0x144), and the prototypes it call
 - Two identical calls in if/else arms (cross-jumped later) reproduce a "jump into the middle of the call setup"
   branch and keep a cross-block value in a register (spawnPlayerAtStCannonFire).
 - Stack-slot reuse between sibling blocks depends on the requested sizes of the freed temps, not their rounded
-  slots: padding a few 12-byte vectors to 16 fixed a 0x10 frame difference (updateAtStBodyKinematics).
+  slots: padding a few 12-byte vectors to 16 fixed a 0x10 frame difference (aimAtStHeadAtTarget).
 - A pointer copy of a parameter (`T *p = arg;`) shows up as a separate s-register used only after a control-flow
   join, while uses inside the first extended block still use the parameter's register.
 
@@ -148,7 +148,7 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 ## Depth pass 2
 
 ### Matched
-- **advanceAtStDeathAnimPhase (92)**: the per-case helper is now a plain-block macro `AT_ST_SET_ANIM_RATE(a, k)`
+- **switchAtStWalkAnim (92)**: the per-case helper is now a plain-block macro `AT_ST_SET_ANIM_RATE(a, k)`
   (`{ f32 t_ = l98 * l9C; unk9C = k / unk54; unk98 = 1.0f / t_; }`) instead of a static inline. From the lreg dump:
   with an inline, the parameter `k` is a pseudo set at the very start of each case, so sched1 places the unk54 load
   after the `k` load, its life gets short and its local-alloc priority beats the `{l98, t}` qty (unk54 got `$f4`).
@@ -167,7 +167,7 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
     (`gControllerBindings[4]` ControllerSettings, `gStickNormalized[4][2]` sticks). The local
     `AtStSettingsBE18` view and `extern u16 gPolledControllerPads` are deleted; the playerAtStUpdate draft now uses
     `gControllerBindings[0].asStruct.look_around` and `gPolledControllerPads[0].button`.
-    `extern u8 D_main_bss_80130B92;` (controller 2 status byte, = `gPolledControllerPads[1].errno`) stays a
+    `extern u8 gPolledPad2Errno;` (controller 2 status byte, = `gPolledControllerPads[1].errno`) stays a
     separate symbol because the target relocates against that name.
   - The target has a dead `lwc1 $f2, gStickNormalized[0][0]` right after the stick load: reproduced
     with `sx = *(volatile f32 *)&gStickNormalized[pad][0];` (unused value). The variable `sx` is then
@@ -190,10 +190,10 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
   0.046875f, D_main_bss_8013800C, 1.0f, *dt); }`. Left: the `*dt` load is late (`$f0` instead of `$f2`), and the two
   stack stores come out 0x10 then 0x14 where the target has 0x14 before 0x10 with `move a2,a1` between them. A
   by-value `bootScaleInl(f32 dt)` gets the `$f2` load but a worse order (16). One permuter run (900 s) found
-  nothing better. spawnScaledBootVec4Effect is very likely the out-of-line copy of this same helper (it sits last in
+  nothing better. updatePlayerAtStCameraFollow is very likely the out-of-line copy of this same helper (it sits last in
   the file, where gcc puts deferred inline functions), but a non-static inline would be emitted after the
   fake_func_800D2C98 padding, so it cannot be expressed that way here.
-- **spawnScaledBootVec4Effect, score 8 -> 7**. The draft is now `bootScaleInl(&arg1);` (the same helper as
+- **updatePlayerAtStCameraFollow, score 8 -> 7**. The draft is now `bootScaleInl(&arg1);` (the same helper as
   playerAtStUpdate case 3): the constants come out as the target's `lui a1; move a2,a1`, and what is left is the
   param stored with `sw a1` (plus a dead spill of a1) instead of `mtc1 a1,$f4; swc1`. Calling with a literal
   0.046875f directly is worse (pool load + mfc1); the old s32 bit-pattern call needed a wrong prototype. Combine always merges the param copy into the store unless the param crosses a block
@@ -205,7 +205,7 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
   separate pseudos tied to their dying operand ({u54, P2} with 5 refs ties the constant's priority and wins on qty
   number), i.e. combine did not merge the mul into the a1/a2 copy. Tried: block and function-scope temps for unk54
   and for either product, an inline taking the constants as parameters, one taking unk54. Same "no combine into
-  the argument register" pattern as spawnScaledBootVec4Effect; probably one cause I could not find.
+  the argument register" pattern as updatePlayerAtStCameraFollow; probably one cause I could not find.
 
 ### Tricks worth reusing
 - A static inline's parameter is set at the inline's entry, which lengthens or shortens other values' lives in
@@ -221,7 +221,7 @@ Note: npcAtStUpdate (1155) was not attempted.
 
 ## Depth pass 3 (2026-11-29)
 
-Assigned: updatePlayerAtStBehavior, npcAtStHandleDestruction, spawnScaledBootVec4Effect, playerAtStUpdate.
+Assigned: updatePlayerAtStBehavior, npcAtStHandleDestruction, updatePlayerAtStCameraFollow, playerAtStUpdate.
 
 ### Matched
 - **npcAtStHandleDestruction (285)**: case 1 falls through into `default` instead of repeating
@@ -236,14 +236,14 @@ Assigned: updatePlayerAtStBehavior, npcAtStHandleDestruction, spawnScaledBootVec
   store, so both share `$f0`. Tried: helpers by value (`f32 dt`), with the player index (`&D_main_bss_8013800C[p]`),
   with the constants, the buffer or 1.0f as parameters, all six arguments as parameters, nested inlines, a local
   copy of `*dt` in the helper or the case, an if/else on the value, `return 1` instead of `break` (all 4 or 9).
-  A non-static `inline spawnScaledBootVec4Effect` called from case 3 gives the right `$f2` load but is emitted at
+  A non-static `inline updatePlayerAtStCameraFollow` called from case 3 gives the right `$f2` load but is emitted at
   the end of the file with pool constants (9 / 23). A second permuter run (900 s, ~2200 iterations) found nothing better.
 - **updatePlayerAtStBehavior, score 2 (unchanged).** sched1 output (`--keep --cflags=-fno-schedule-insns2`) is
   already the final order, so this is a sched1 decision: the stick load stays at the top. Tried: unk64 into a
   temp (new or reused `k`) before the stick load, a volatile unk64 read (31), the volatile read without a variable
   (8), `do {} while (0)` after the loads (4), a row pointer (22), the reversed compare, the dead-zone test as a
   ternary or inverted if, `stick = 0` at the top, the stick read through `k`.
-- **spawnScaledBootVec4Effect, score 7 (unchanged; best seen 5).** `if (<anything>) bootScaleV(arg1); else
+- **updatePlayerAtStCameraFollow, score 7 (unchanged; best seen 5).** `if (<anything>) bootScaleV(arg1); else
   bootScaleV(arg1);` with a by-value helper and a float compare (`arg1 > 0.0f`, `arg1 != 0.5f`...) gives the target
   shape except the param register (`$f2`, target `$f4`): score 5. Not kept, since the fake condition is a worse
   source than the draft. Something else must hold `$f2` across the call setup in the target. The out-of-line copy
@@ -258,7 +258,7 @@ from `game_settings.h`, and `D_main_bss_80130B63` reads are `gGameSettings.unk23
 
 ## Depth pass (2026-11-30)
 
-Assigned: updatePlayerAtStBehavior, playerAtStUpdate, spawnScaledBootVec4Effect.
+Assigned: updatePlayerAtStBehavior, playerAtStUpdate, updatePlayerAtStCameraFollow.
 
 ### Matched
 - **updatePlayerAtStBehavior (694)**. The last swap was a sched1 decision, now understood from the `-dS` dump:
@@ -280,9 +280,9 @@ Assigned: updatePlayerAtStBehavior, playerAtStUpdate, spawnScaledBootVec4Effect.
   dependence on the 0x10 (1.0f) stack store (a `mem:SF` through a pointer may alias the outgoing-argument area),
   which is why it comes after that store. A by-value helper (`bootScaleV(*dt)`) loads it first, into `$f2`, but
   sched keeps the stack stores in argument order (0x10, 0x14) where the target has 0x14, `move a2`, 0x10 (score 9).
-  In this big function the a0-a3 sets are not boosted (the hard regs are set many times); in spawnScaledBootVec4Effect
+  In this big function the a0-a3 sets are not boosted (the hard regs are set many times); in updatePlayerAtStCameraFollow
   they are, which is why that function gets the right store order with the same helper. Not permuted again.
-- **spawnScaledBootVec4Effect, score 7 -> 6**: the draft is now `bootScaleV(arg1)` (by-value helper, defined next to
+- **updatePlayerAtStCameraFollow, score 7 -> 6**: the draft is now `bootScaleV(arg1)` (by-value helper, defined next to
   `bootScaleInl`). Store order and the `lui a1; move a2,a1` are right; left: arg1 stored with `sw a1` instead of
   `mtc1 a1,$f4` at entry + `swc1`, and `sw ra` lands late.
 
@@ -298,7 +298,7 @@ Both drafts compile when enabled (checked together: 4 / 6, no rodata PROBLEM). F
 ## Depth pass (2026-11-30): giant npcAtStUpdate
 
 **npcAtStUpdate (1155 insns per check_func, 1192 in the queue; one jump table) MATCHED.** File: `OBJECT MATCH`,
-11 functions in C; only playerAtStUpdate (draft, score 4), spawnScaledBootVec4Effect (draft, score 6) and the
+11 functions in C; only playerAtStUpdate (draft, score 4), updatePlayerAtStCameraFollow (draft, score 6) and the
 fake_func padding stay `INCLUDE_ASM`. Both drafts still compile when enabled and keep their scores (checked together).
 No permuter run.
 
@@ -313,16 +313,16 @@ minutes.
   `frame.m[0][1]`, `frame.m[3]`, and npcAtStHandleDestruction's `*(AtStVec3 *)arg0` is `arg0->frame.row[0]`), mesh 0x30,
   tmpl 0x34, object 0x38, head/chin part nodes 0x3C/0x40 (`struct AtStHmtNode`, matrix at 0x1C) and their materials
   0x44/0x48 (`struct AtStPlayerMaterial *`), path 0x4C (`struct CraftNpcCtx *`, local copy as in the siblings),
-  radius/scale 0x50/0x54, head yaw/pitch 0x58/0x5C, flash timer/amount 0x64/0x68 (0x68 is `f32` now; npcInitFromTemplate
+  radius/scale 0x50/0x54, head yaw/pitch 0x58/0x5C, flash timer/amount 0x64/0x68 (0x68 is `f32` now; initAtStObject
   still matches), slot ids `u16` 0x70-0x7A (0x7A = spawnInheritedNpcVariantA result), anim index `s16` 0x7E (0 walk,
   1 start, 2 stop), setType1ActorParams arguments 0xA0-0xAA, pending phase 0xAB, out-of-range counter `u8` 0xF9, state
   0xFA (0 start, 1 alive, 2 destroyed, 3 remove).
 - `struct AtStTemplate` is the full dat item (pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, health 0x6C, `struct
   UnkObjectiveArgs objective` 0x70, out-of-range flag 0x88, name offset 0x8C, 0x90-0x9C, detail level 0xA0, 0xA4, 0xA8,
-  0xAC/0xB0 for func_mission_overlay_800EFDE0). Health is read as `*(gMissionDifficulty + &tmpl->unk6C)` (index-first
+  0xAC/0xB0 for updateActorTargetSelection). Health is read as `*(gMissionDifficulty + &tmpl->unk6C)` (index-first
   gives `addu (idx, base)`); with the objective at 0x70 this can only be a one-element "array", so the index is
   probably always 0 for this template. Open question, not resolved.
-- `struct AtStModel` gained `f32 *unk04` (LOD distances; `D_mission_overlay_8010A680` is now `f32[]`, +8 = `[2]`) and
+- `struct AtStModel` gained `f32 *unk04` (LOD distances; `gAtStLodDistances` is now `f32[]`, +8 = `[2]`) and
   `Mat4x3 unk28`; `AtStModelHdr` gained `unk44`. `AtStParent` (= GtParent), `AtStDrawMsg`, `AtStHitMsg`, `AtStSetMsg`
   as in the siblings. `extern struct AtStModel *gPrimaryViewCamera` (the camera mesh; it is
   `gSceneViewSlots[0].unk004`, but the target relocates against this name).
@@ -384,14 +384,14 @@ once playerAtStUpdate matches they can all become literals and the five INCLUDE_
 
 ## Seeded permuter pass (2026-12-01)
 
-`spawnScaledBootVec4Effect`: the permuter reached 0 only by reading two uninitialised locals (`if (new_var3)`,
+`updatePlayerAtStCameraFollow`: the permuter reached 0 only by reading two uninitialised locals (`if (new_var3)`,
 `new_var4 = new_var2`). That is undefined behaviour, so it was **rejected** and the draft is unchanged. Seven legal
 forms of the same idea (local copy of `arg1`, same-arm `if` on `arg0`, empty `if`, `do { } while (0)` around the
 copy or the call, self-assignment of `arg1`) all stay one instruction short (15 of 16).
 
 ## Depth pass 3 (2026-12-03)
 
-Assigned: playerAtStUpdate (draft 4), spawnScaledBootVec4Effect (draft 6). Neither moved; both drafts are unchanged
+Assigned: playerAtStUpdate (draft 4), updatePlayerAtStCameraFollow (draft 6). Neither moved; both drafts are unchanged
 apart from a longer note on playerAtStUpdate. File: `OBJECT MATCH`, 11 in C.
 
 Worked from the RTL dumps (cpp, then `cc1n64 -O2 -G0 -mips3 -mhard-float -dsLtjflgcSR`; the dumps have CRLF line
@@ -416,7 +416,7 @@ ends, strip them before matching `;; Function` headers).
   (lives in `$f2`, 12), a function-scope `k` shared with case 4 (`$f20`, 14-18), `f32 v = *dt` locals inside/outside
   a do-while, nested do-whiles, inline taking `(one, dt)`.
 
-### spawnScaledBootVec4Effect, score 6
+### updatePlayerAtStCameraFollow, score 6
 - The arg1 store is `sw a1` because combine folds the `pseudo <- a1` parameter copy into the stack store; it can only
   refuse when the pseudo has a second use, crosses a block, or a1 is set between the copy and the store
   (`use_crosses_set_p`), and the stack stores are always emitted before the register arguments. The target keeps the
@@ -433,7 +433,7 @@ Nothing needed outside the file.
 
 ## Depth pass 4 (2026-12-03)
 
-Assigned: playerAtStUpdate (draft 4), spawnScaledBootVec4Effect (draft 6). **Both MATCHED**; the file is complete
+Assigned: playerAtStUpdate (draft 4), updatePlayerAtStCameraFollow (draft 6). **Both MATCHED**; the file is complete
 (13 functions in C, only `fake_func_800D2C98` padding left). `OBJECT MATCH`. No permuter.
 
 ### What decided both: a dead clamp from the build-check fork
@@ -444,7 +444,7 @@ Assigned: playerAtStUpdate (draft 4), spawnScaledBootVec4Effect (draft 6). **Bot
   it is loaded first into its own FPR (`$f2`) and stored to 0x14 before the 1.0f store: matched on the first compile
   with the existing by-value `bootScaleV(d)` helper. Every earlier pass had attacked this through sched1; the cause was
   the block boundary.
-- **spawnScaledBootVec4Effect (16)**: the same idea. The fork pinned `arg1` with `register asm("$f4")`; the legal form
+- **updatePlayerAtStCameraFollow (16)**: the same idea. The fork pinned `arg1` with `register asm("$f4")`; the legal form
   is a dead clamp before `bootScaleV(arg1)`. With `f32 x` it gives the target shape (`mtc1 a1` at entry, `swc1`) but
   `$f2` (score 2): global-alloc only sees `x` in `$f0`. With **`f64 x = gPlayers[0].inner.unk0CC[7]; if (x < arg1)
   x = arg1;`** the double compare holds `$f0-$f3` (x and the converted arg1) and arg1 lands in `$f4`: MATCH.

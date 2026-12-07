@@ -136,7 +136,7 @@ File ends at `OBJECT MATCH` (26 matched in C; only fake_func padding left in ass
     against constants (`v < 100`, `v < -1`) get folded into one test.
   - The stores inside the arms (rather than A and B before the `if`) are also what gives the target's store order
     (lw, sb, sw 8, then sw 4 in the delay slot).
-  - Owner check: this uses the identical-arms trick (approved, npcSpawnInitTimedEffect) with a second condition
+  - Owner check: this uses the identical-arms trick (approved, initWorldDevastatorActor) with a second condition
     to add references. It is not the nested `do { } while (0)` loop-depth weighting that is not approved, but it
     is also a lever on global-alloc priority, so flag it if that matters.
 

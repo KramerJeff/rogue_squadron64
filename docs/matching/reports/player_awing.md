@@ -33,7 +33,7 @@ re-split.
   test is a `switch (arg6)` (the target's two `vec3Dot` calls share one `bc1t`), and the slot-type list is walked by
   index (`D_mission_overlay_80109874[i]`), not with a pointer, which put the list pointer in s2 and arg0 in s3.
 - `playerAwingUpdate` (279): copied from `playerVwingUpdate` (player_vwing). Differences: `rs_malloc(0x4C)`, `"awing"`,
-  `destroySceneNpcsAndUnlink` comes before `cancelSceneQueueHandle`, `allocateAndInitCraftNpcContext(0.125f, 0.125f, 0)`
+  `destroySceneNpcsAndUnlink` comes before `cancelSceneQueueHandle`, `allocateCraftShadow(0.125f, 0.125f, 0)`
   has no `D_main_bss_80130B58` branch, and case 4 has no scale branch. The 2.0f literal is the last one in the file,
   so the `D_mission_overlay_800A5B14` `INCLUDE_RODATA` is replaced by `const u32 rodata_pad_0B64C0[] = {0x93C20000,
   0x24430001}`, the two padding words after it.

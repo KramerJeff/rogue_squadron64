@@ -222,7 +222,7 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
         *(NabooVec *)dir = *(NabooVec *)m[2];
         rotateVec3ByQuat(quat, dir, m[2]);
     }
-    dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_80109A60, 1, 15.0f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(2, p->npcSlot, m[0], D_mission_overlay_80109A60, 1, 15.0f, p->blasterDamageMultiplier);
     if (arg2 != NULL) {
         *arg2 = *(NabooVec *)m[0];
     }
@@ -250,8 +250,8 @@ void tickPlayerCraftBlinkIndicator(NabooState *arg0, f32 dt) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)sp28, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x71, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[arg0->playerIdx].button & 0xFF) & (u8)gControllerBindings[arg0->playerIdx].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->toggle, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[arg0->playerIdx].button & 0xFF) & (u8)gControllerBindings[arg0->playerIdx].asStruct.fire_secondary, out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, (void *)p->object, p->unk178, arg0->toggle, out[0]);
             arg0->toggle ^= 1;
         }
         if (gPolledControllerPads[arg0->playerIdx].button & gControllerBindings[arg0->playerIdx].asStruct.fire_mode) {
@@ -277,7 +277,7 @@ extern u8 D_mission_overlay_80109AAC[];
 
 
 s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
-    s32 *state = (s32 *)self->unk04;
+    s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -290,14 +290,14 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
     case 1:
         spawnArgs = (f32 *)arg2;
         state = rs_malloc(0x24, 0);
-        self->unk04 = state;
+        self->ctx = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
         p->object = instantiateHobObjectByName("koelsch");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (0.0f <= *(f32 *)arg2) {
-            gPlayers[(s32)*(f32 *)arg2].unk002 = self->unk16;
+            gPlayers[(s32)*(f32 *)arg2].unk002 = self->slot;
             p->unk0B8 = (s32)*(f32 *)arg2;
             hasSlot = 1;
         } else {
@@ -307,13 +307,13 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         playerNabooStarfighterInit(state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_80109AAC);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.15f, 0.25f, 8);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.15f, 0.25f, 8);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -329,7 +329,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         destroySceneNpcsAndUnlink(p);
         cancelSceneQueueHandle(p);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         return 1;
@@ -350,7 +350,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
+                    updateCraftShadow((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);

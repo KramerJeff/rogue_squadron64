@@ -377,20 +377,20 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
         if (arg0->unk10C != 0xFFFF) {
             turnEffectTowardTarget(arg0, pv);
         }
-        dispatchCueByCategory(0, arg1->unk0B6, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        dispatchCueByCategory(0, arg1->npcSlot, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
         sp88 = sp28.r0;
         computeAttachPointTransform((void *)arg1->object, "ab", 1, pv, (void *)&sp58, 1);
         accumulateVectorInObjectFrame(pv, D_mission_overlay_80109654 + 3, arg1);
         if (arg0->unk10C != 0xFFFF) {
             turnEffectTowardTarget(arg0, pv);
         }
-        dispatchCueByCategory(0, arg1->unk0B6, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        dispatchCueByCategory(0, arg1->npcSlot, pv, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     } else {
         computeAttachPointTransform((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
-        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        dispatchCueByCategory(0, arg1->npcSlot, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
         sp88 = sp28.r0;
         computeAttachPointTransform((void *)arg1->object, "ab", 1, sp28.r0.v, (void *)&sp58, 1);
-        dispatchCueByCategory(0, arg1->unk0B6, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
+        dispatchCueByCategory(0, arg1->npcSlot, sp28.r0.v, D_mission_overlay_80109640, 1, 12.5f, arg1->blasterDamageMultiplier);
     }
     sp88.v[0] = (sp28.r0.v[0] + sp88.v[0]) * 0.5f;
     sp88.v[1] = (sp28.r0.v[1] + sp88.v[1]) * 0.5f;
@@ -523,7 +523,7 @@ L_B90:
     }
     if (st->unkF8 > 0.5f) {
         ev.unk18 = 0xE;
-        ev.unk00 = p->unk0B6;
+        ev.unk00 = p->npcSlot;
         ev.unk04 = getEffectModelPoolHandle();
         slotDispatcherIter(st->unkF0, 9, (void *)&ev);
         beginCameraTrackedTransition();
@@ -537,7 +537,7 @@ L_B90:
     }
 L_CF8:
 L_CFC:
-    tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, 0, &sp7C, p->unk0B6);
+    tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, 0, &sp7C, p->npcSlot);
     lock = findLockOnTarget(&p->frame, st->unk110, st->unk10C, 10.0f, 0.987f, 12.5f);
     lo = lock;
     sp7C = lock;
@@ -557,7 +557,7 @@ void composeEffectObjectTransformMatrix(void *, f32);
 
 
 s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
-    struct SnowSpeederState *state = (struct SnowSpeederState *)self->unk04;
+    struct SnowSpeederState *state = (struct SnowSpeederState *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     union {
@@ -599,15 +599,15 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     case 1:
         spawnArgs = arg2;
         state = rs_malloc(0x120, 0);
-        self->unk04 = (void *)state;
+        self->ctx = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
         D_mission_overlay_8010B6D0 = (struct UnkVehicleSlotState *)state;
         p->object = instantiateHobObjectByName("snowspeeder");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (arg2[0] >= 0.0f) {
-            gPlayers[(s32)arg2[0]].unk002 = self->unk16;
+            gPlayers[(s32)arg2[0]].unk002 = self->slot;
             p->unk0B8 = (s32)arg2[0];
             hasSlot = 1;
         } else {
@@ -618,13 +618,13 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         loadEffectModelInstancePool();
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (void *)D_mission_overlay_8010964C);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 4);
-        buf.args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.125f, 0.125f, 4);
+        buf.args[0] = self->slot;
         buf.args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, buf.args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->playerIndex].inner;
@@ -643,7 +643,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         freeEffectModelInstancePool();
         return 1;
     case 3:
@@ -669,7 +669,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(*(void **)a4, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);
+                    updateCraftShadow(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, a4, p->frame.f);

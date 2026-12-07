@@ -1000,10 +1000,10 @@ s32 terrainPointLightNpcHandler(struct D_80130BB8_type *npc, u16 msgId, void *ms
     f32 frame;
     s32 i;
 
-    light = (DebrisData *)npc->unk04;
+    light = (DebrisData *)npc->ctx;
     switch (msg) {
         case 1:
-            popNpcSlotFromTail(D_main_bss_80139596, npc);
+            linkNpcIntoChain(D_main_bss_80139596, npc);
             light->flags = 0;
             light->linkNodes[0] = 0xFFFF;
             light->active = msg;
@@ -1075,7 +1075,7 @@ s32 terrainPointLightNpcHandler(struct D_80130BB8_type *npc, u16 msgId, void *ms
                 light->frame = frame;
                 if (i >= light->frameEnd) {
                     if (light->flags & 0x200) {
-                        destroyNpcSlotByIndex(npc->unk16);
+                        destroyNpcSlotByIndex(npc->slot);
                         return 1;
                     }
                     light->frame = (frame - (f32)i) + (f32)light->frameStart;

@@ -16,14 +16,14 @@ s32 lvk_checkComplexObjectives(f32 dt) {
     if (D_mission_overlay_8010D1F0 == 0) {
         if ((getObjectiveCount(1) == 0x25) && (getObjectiveCount(2) == 0xF)) {
             D_mission_overlay_8010D1F0 = 1;
-            delegateToLevelStageTick(lv_k_musicrng_levelsettings, 0);
+            playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
             triggerSoundCueByType(0);
             addTimerHandleWrapper(func_mission_overlay_80109558, 5.5f);
         } else if (getObjectiveCount(1) == 0x25) {
             temp_v0 = getObjectiveBoolean(4);
             if (temp_v0 == 1) {
                 D_mission_overlay_8010D1F0 = temp_v0;
-                delegateToLevelStageTick(lv_k_musicrng_levelsettings, 0);
+                playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
                 triggerSoundCueByType(1);
                 addTimerHandleWrapper(func_mission_overlay_80109574, 4.5f);
             }

@@ -4,7 +4,7 @@
 
 Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File ends in OBJECT MATCH.
 
-- Matched: npcInitChildLinkedToParent (106, with `fabsfAsm`), advanceNpcSpinOrientation (100).
+- Matched: initDebrisFieldObject (106, with `fabsfAsm`), advanceDebrisFieldSway (100).
 - Local types: `NpcDebrisTemplate`, `NpcDebrisContext`, `NpcDebrisSlot`, `NpcDebrisParent`, `NpcDebrisVec3`.
 - `gMissionDifficulty`-indexed reads of template+0xC8 need the index-first form `(i + (s32 *)tmpl)[0x32]`.
 - Context offsets 0x58 and 0x5C are cleared as integers in the init (`sw zero`) and used as floats in the spin update,
@@ -28,7 +28,7 @@ Structs (all local to the file; the two earlier functions were rewritten onto th
   bytes), audio-active flag 0xC8, state 0xC9 (0 idle, 1 active, 2 spinning, 3 destroyed), `struct GlowNode` 0xCC
   (copied from main/debris_npcs.c, size 0x38).
 - `NpcDebrisTemplate` (the level dat item): pos 0x10, rot 0x1C, scale 0x28, `u16 unk34[]` (passed to
-  func_mission_overlay_800AA6D0), mesh name 0x5C, health s32 0x6C, two `struct UnkObjectiveArgs` (6 words, same
+  checkDatTriggerZoneCrossings), mesh name 0x5C, health s32 0x6C, two `struct UnkObjectiveArgs` (6 words, same
   layout as mission_overlay/npc_actor_helpers.c) at 0x70 (on death) and 0xB0 (on shield/hit-count depletion), out-of-range-destroy
   flag 0x88, name offset 0x8C, `initActorAsType1` floats 0x90-0x9C, 0xA0, detail level 0xA4, 0xA8, 0xAC, `s32 unkC8[4]`.
 - `NpcDebrisParent` (spawn record when slot flag 0x20 is set): name, kind (`u8` at +2), pos pointer, template.
@@ -51,13 +51,13 @@ What decided the match (each one was a visible difference in an earlier draft):
   byte-offset `*(u16 *)(o + b)` form other files use is not needed here.
 - `*(gMissionDifficulty + tmpl->unkC8)` (index-first on the array field) gives `addu (idx, base)`; `unkC8[idx]` gives
   the operands swapped. This also replaced the old `(gMissionDifficulty + (s32 *)tmpl)[0x32]` in
-  npcInitChildLinkedToParent.
+  initDebrisFieldObject.
 - Everything else (register allocation of s2-s7, the reloads of `ctx->tmpl` between stack-argument stores, the
   hoisted 2.0f/64.0f, `fabsfAsm` in the debris loop) came out right from the plain C.
 
 Casts used only at call boundaries where the shared headers name the same object with different forward-declared
-types: `(void *)ctx->audio`, `(void *)ctx`, `(struct UnkPooledObject **)&ctx->object`, `(void *)npcInitChildLinkedToParent`,
-`(s32)vec` for the `s32` parameters of spawnDebris1Npc/spawnNpcType0xAFromTemplate/spawnRandomScaleColoredEffectAltVariant
+types: `(void *)ctx->audio`, `(void *)ctx`, `(struct UnkPooledObject **)&ctx->object`, `(void *)initDebrisFieldObject`,
+`(s32)vec` for the `s32` parameters of spawnDebris1Npc/spawnExplosionSprite/spawnRandomScaleColoredEffectAltVariant
 /dispatchSlotAction5IfActive. No field is accessed through a different struct type.
 
 Advice for the next giant (timings for this one, wall clock):

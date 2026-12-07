@@ -34,7 +34,7 @@ struct inner_player_struct {
     union PlayerFrame frame;          /* 0x004 */
     u16 unk034[0x40];                 /* 0x034 */
     u16 craftType;                    /* 0x0B4 */
-    u16 unk0B6;                       /* 0x0B6 */
+    u16 npcSlot;                      /* 0x0B6 */
     s32 unk0B8;                       /* 0x0B8 */
     void *unk0BC;                     /* 0x0BC */
     f32 currentHealth;                /* 0x0C0 */
@@ -93,6 +93,6 @@ struct player_struct {
 extern struct player_struct gPlayers[]; // 0x80137DB8
 
 /* gPlayers[0].inner.unk180, which the symbol files also name separately. */
-extern union PlayerFlagWord D_main_bss_80137F3C;
+extern union PlayerFlagWord gPlayer0FlagWord;
 
 #endif

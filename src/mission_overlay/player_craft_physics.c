@@ -474,7 +474,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             b = 0.2f;
             if (h < thresh) {
                 if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
-                    spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
+                    spawnGatedDistanceEffectPair(arg0->npcSlot, arg0->frame.v.pos, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
                 }
                 playCutsceneObjectImpactSound(arg0);
             } else if (arg0->unk24C != 0) {
@@ -503,7 +503,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
     }
     if (h < thresh) {
         if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
-            spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
+            spawnGatedDistanceEffectPair(arg0->npcSlot, arg0->frame.v.pos, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
         }
         playCutsceneObjectImpactSound(arg0);
     } else if (arg0->unk24C != 0) {
@@ -825,7 +825,7 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
     D_main_bss_8013800C[arg0->unk0B8].mtx.m[3][2] = arg0->frame.v.pos[2];
     extractFrameFromMat34(arg0->frame.m, (void *)&D_main_bss_8013800C[arg0->unk0B8]);
     computeAngleToTargetFromTransform((void *)&D_main_bss_8013800C[arg0->unk0B8], (f32 *)&rot, arg0->unk0CC);
-    clearObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
+    clearObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
 }
 
 
@@ -860,7 +860,7 @@ static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *a
     u16 temp_a0;
 
     if (arg0->unk1CC != 0xFFFF) {
-        while ((temp_a0 = getNextSlotNpcTypeId(arg0->unk1CC)) != 0xFFFF) {
+        while ((temp_a0 = getNextNpcIndexInChain(arg0->unk1CC)) != 0xFFFF) {
             destroyNpcSlotByIndex(temp_a0);
         }
         destroyNpcSlotChain(arg0->unk1CC);
@@ -911,7 +911,7 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     arg0->unk180.flags = (f2 & 0xFFF6) | 0x190;
     arg0->frame.v.vel[1] = 0.0f;
     arg0->unk184 = 0.5f;
-    setObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
+    setObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
     arg0->unk0CC[29] = 0.0f;
     tgt = gSceneViewSlots[arg0->unk0B8].camera;
     d[0] = arg0->frame.v.pos[0] - tgt->pos.f[0];
@@ -954,17 +954,17 @@ skip:
     if (arg1 == 1 && isTerrainCellBlockedAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058) == 1) {
         spawnWaterSprayDebrisAndBurst(arg0->frame.v.pos, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
     } else {
-        spawnEffectNpcWithRampedScale(arg0->frame.v.pos, arg0->unk0B6, 1.875f, 5.625f, 0.2f);
+        spawnEffectNpcWithRampedScale(arg0->frame.v.pos, arg0->npcSlot, 1.875f, 5.625f, 0.2f);
         spawnOrientedNpc(0x8002, arg0->frame.v.pos, 0, NULL, 0.1875f, 1.875f, 1.0f, 0.6f);
         spawnOrientedNpc(0x8001, arg0->frame.v.pos, 0, color, 0.1875f, 1.875f, 1.0f, 0.4f);
         n = (s16)((s16)rand() % 3) + 2;
         for (i = 0; i < n; i++) {
-            spawnNpcType0xAFromTemplate(arg0->frame.v.pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f));
+            spawnExplosionSprite(arg0->frame.v.pos, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 21.333334f + 1.0f));
         }
     }
     n = (s16)((s16)rand() % 5) + 10;
     for (i = 0; i < n; i++) {
-        composeRandomRotationMatrix(rot, dir, 2.0f, 60, 0, 0);
+        randomDirectionInCone(rot, dir, 2.0f, 60, 0, 0);
         scaleVec3ByRandomRange(dir, 3.0f, 4.0f);
         a = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
         b = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f;
@@ -1011,11 +1011,11 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
     playSpeechClip(gGameSettings.currentLevel != LEVEL_CALAMARI ? r + 0x116 : r + 0x1FE, 0x73, 0.0f, 0x30);
     arg0->unk18C = 6.0f;
     startCrashCameraRandomView(arg0);
-    npc = spawnDestructionDebris(arg0->unk0B6, arg0->frame.v.pos, 1.0f, 20.0f, 3.0f);
+    npc = spawnDebrisSmokeEmitter(arg0->npcSlot, arg0->frame.v.pos, 1.0f, 20.0f, 3.0f);
     if (npc != 0xFFFF) {
-        popNpcSlotFromTail(arg0->unk1CC, getNpcContextByIndex(npc));
+        linkNpcIntoChain(arg0->unk1CC, getNpcContextByIndex(npc));
     }
-    setObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
+    setObjectFlagBit4(getNpcContextByIndex(arg0->npcSlot));
     scheduleSceneFormatMessageTimedInline(arg0, 11);
     if (arg0->unk24C != 0) {
         arg0->unk24C = 0;
@@ -1084,7 +1084,7 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
                     arg0->frame.v.up[1] = 1.0f;
                     orthonormalizeFrame(arg0->frame.m);
                     buildMat34FromFrame((void *)&D_main_bss_8013800C[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnSplineWalkerCraft(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
             spawnSceneDebrisAndEffectCluster(arg0, hit);
@@ -1102,7 +1102,7 @@ void updateSplineCraftTransform(struct inner_player_struct *arg0, f32 arg1) {
                     arg0->frame.v.up[1] = 1.0f;
                     orthonormalizeFrame(arg0->frame.m);
                     buildMat34FromFrame((void *)&D_main_bss_8013800C[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnSplineWalkerCraft(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
             spawnSceneDebrisAndEffectCluster(arg0, hit);
@@ -1291,7 +1291,7 @@ end:
 extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80138838;
 extern OSContPad gPolledControllerPads[];
-s32 func_mission_overlay_800AA6D0(struct MovingPoint *, f32, u16 *);
+s32 checkDatTriggerZoneCrossings(struct MovingPoint *, f32, u16 *);
 void tickCutsceneObject(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
 
 /* advancePitchTowardTarget, inlined */
@@ -1683,7 +1683,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
                     arg0->frame.v.up[2] = 0.0f;
                     orthonormalizeFrame(arg0->frame.m);
                     buildMat34FromFrame((void *)&((struct UnkPlayerMtx *)&gPlayers[0].inner.unk250)[arg0->unk0B8], arg0->frame.m, 1.0f);
-                    spawnSplineWalkerCraft(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
+                    spawnStaticShadowNpc(arg0->frame.v.pos, 0.375f, 0.46875f, 12);
                 }
             }
             spawnSceneDebrisAndEffectCluster(arg0, hit);
@@ -1824,7 +1824,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     frame->vel[1] = arg0->unk0CC[7] * c[1];
     frame->vel[2] = arg0->unk0CC[7] * c[2];
     *(struct UnkVec3f *)frame->fwd = *(struct UnkVec3f *)c;
-    func_mission_overlay_800AA6D0((struct MovingPoint *)frame, dt, arg0->unk034);
+    checkDatTriggerZoneCrossings((struct MovingPoint *)frame, dt, arg0->unk034);
     addScaledVec3ToVec3(frame->pos, frame->pos, dt, frame->vel);
     frame->up[0] = mtx->m[1];
     frame->up[1] = mtx->m[4];
@@ -1967,7 +1967,7 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
             case 11:
             case 13:
                 vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
-                spawnNpcType0xAFromTemplate(tmp, scale * 0.6f);
+                spawnExplosionSprite(tmp, scale * 0.6f);
                 break;
             case 12:
                 vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
@@ -1975,7 +1975,7 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
                 break;
             default:
                 vec3ExtrapolateFirstOrder(src, 0, tmp, -0.1f);
-                distanceAndDopplerNpcHelper(tmp, scale * 0.04f, 0.02f);
+                spawnCameraConeSparkBurst(tmp, scale * 0.04f, 0.02f);
                 break;
         }
     }
@@ -2003,7 +2003,7 @@ void tryPlaySpatialSoundWithGates(struct inner_player_struct *arg0, struct UnkSp
         } else {
             arg0->unk0CC[28] -= arg0->unk0CC[27] * scale;
         }
-        applyNpcPositionDrift(arg0, d, scale);
+        nudgeCockpitSway(arg0, d, scale);
     }
     func_mission_overlay_800EFD64(0, 0);
     event.unk18 = 11;
@@ -2107,7 +2107,7 @@ void destroySceneNpcsAndUnlink(struct inner_player_struct *arg0) {
     u16 temp_a0;
 
     if (arg0->unk1CC != 0xFFFF) {
-        while ((temp_a0 = getNextSlotNpcTypeId(arg0->unk1CC)) != 0xFFFF) {
+        while ((temp_a0 = getNextNpcIndexInChain(arg0->unk1CC)) != 0xFFFF) {
             destroyNpcSlotByIndex(temp_a0);
         }
         destroyNpcSlotChain(arg0->unk1CC);

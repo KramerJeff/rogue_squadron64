@@ -3,6 +3,6 @@
 
 #include "PR/ultratypes.h"
 
-void resetObjectPoolListHead(void);
+void resetAtPtHitSpeechCooldown(void);
 
 #endif

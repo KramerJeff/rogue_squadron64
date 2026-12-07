@@ -343,7 +343,7 @@ extern char *gPlayerCraftAssetPaths[];
 extern char *gSecondaryWeaponAssetPaths[];
 extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
-void *findNamedEntryInCurrentObject(char *);
+void *findCockpitModelNode(char *);
 struct MeshInstance *instantiateHobObjectByName(u8 *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
@@ -434,7 +434,7 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  */
 s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
     char buf[24];
-    struct HudState *hud = (struct HudState *)self->unk04;
+    struct HudState *hud = (struct HudState *)self->ctx;
     char *name;
     s32 i; // one variable for every probe result, the radar loop, the weapon count and the draw loop (s3)
 
@@ -444,7 +444,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         s32 y;
 
         hud = rs_malloc(0xF80, 0);
-        self->unk04 = (UNIDENTIFIED_TYPE *)hud;
+        self->ctx = (UNIDENTIFIED_TYPE *)hud;
         initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
         hud->elems[0].flags |= 0x2400003;
         D_mission_overlay_8010BFD8.r = D_mission_overlay_8010BFD8.g = D_mission_overlay_8010BFD8.b =
@@ -521,18 +521,18 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->unk238 = 0.0f;
         hud->unk244 = 1.0f;
         {
-            void *p = findNamedEntryInCurrentObject("ckp_sy");
+            void *p = findCockpitModelNode("ckp_sy");
 
             if (p != NULL) {
                 findHudElementExtremes((u8 *)&hud->cockpit[0], p, 1);
-                p = findNamedEntryInCurrentObject("ckp_kr");
+                p = findCockpitModelNode("ckp_kr");
                 if (p != NULL) {
                     findHudElementExtremes((u8 *)&hud->cockpit[6], p, 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[1], findNamedEntryInCurrentObject("ckp_n0"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[2], findNamedEntryInCurrentObject("ckp_n1"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[3], findNamedEntryInCurrentObject("ckp_n3"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[4], findNamedEntryInCurrentObject("ckp_li"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[5], findNamedEntryInCurrentObject("ckp_sh"), 1);
+                    findHudElementExtremes((u8 *)&hud->cockpit[1], findCockpitModelNode("ckp_n0"), 1);
+                    findHudElementExtremes((u8 *)&hud->cockpit[2], findCockpitModelNode("ckp_n1"), 1);
+                    findHudElementExtremes((u8 *)&hud->cockpit[3], findCockpitModelNode("ckp_n3"), 1);
+                    findHudElementExtremes((u8 *)&hud->cockpit[4], findCockpitModelNode("ckp_li"), 1);
+                    findHudElementExtremes((u8 *)&hud->cockpit[5], findCockpitModelNode("ckp_sh"), 1);
                     hud->hasCockpit = 1;
                 }
             } else {
@@ -552,7 +552,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->barTexIds[1] = loadAndRelocateAsset("ov/ov_wp", NULL, 0);
         name = ""; // dead store: its string is in the target's .rodata here
         D_mission_overlay_8010BFDC = 1.0f;
-        popNpcSlotFromTail(D_main_bss_80139576[0], self);
+        linkNpcIntoChain(D_main_bss_80139576[0], self);
         hud->player = 0;
         break;
     }

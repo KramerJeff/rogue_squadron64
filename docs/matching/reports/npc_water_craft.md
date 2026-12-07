@@ -1,18 +1,18 @@
 # src/mission_overlay/npc_water_craft.c - worker report
 
-Compiler: Makefile default (gcc 2.8.1 -O2). `--try-compilers` on playAttachmentMaterialSoundSimpleB: gcc281 O2/O3 score 1, gcc272 score 38. No pin needed.
+Compiler: Makefile default (gcc 2.8.1 -O2). `--try-compilers` on fireAssaultBoatSingleGun: gcc281 O2/O3 score 1, gcc272 score 38. No pin needed.
 Final: `check_func.py src/mission_overlay/npc_water_craft.c` -> 6 matched in C, 4 still asm, OBJECT MATCH.
 
 ## Matched (6)
-- resetCraftInstanceMotionState (125): same shape as npc_train_car applyCraftAnimAndDetailParams; `(i + (s32 *)actor->unk34)[off/4]` idiom for the per-difficulty template arrays, `switch (actor->unk99)` with case 0 / case 1.
-- playDualTextureAttachmentCueB (128), playDualTextureAttachmentCueC (127): nested `if (tick(...) == 1) { if (tick(...) == 1) {...} }`; the first triggerCueWithSlotEffect gets literal `1` as 5th arg (gcc's jump-equivalence CSE reuses the register that holds the compared value 1), the second gets 0.
-- playAttachmentMaterialSoundSimpleB (80): the trigger's float arg needed `((f32 *)D_mission_overlay_8010AFBC)[actor->unk99 * 8 + 4]` to get the target's `addu base,idx` operand order (struct indexing gave `idx,base`). The asm uses a separate symbol D_mission_overlay_8010AFBC (= D_mission_overlay_8010AFB0 + 0xC), so it has its own extern.
-- transformCraftAnchorsApplySubFx2 (132): like npc_ground_transport transformCraftDualAnchorsAndApplyMotion, but with `switch (actor->unk99) { case 0: case 1: hit = validateActorTargetLOS(...); break; default: restore; continue; }`. Then `if (hit == 1) switch (i) {...}` and a second restore. Writing the restore twice is what produces the target's duplicated copy loop.
-- tickStructureWithDestructionAndChildren (291): matched on the first try with static inline craftBoneBegin/craftBoneEnd helpers, copied from npc_train_car debrisBoneBegin/End. buildMat34FromFrame is called first in this variant.
+- initWaterCraftObject (125): same shape as npc_train_car initTrainCarObject; `(i + (s32 *)actor->unk34)[off/4]` idiom for the per-difficulty template arrays, `switch (actor->unk99)` with case 0 / case 1.
+- fireAssaultBoatTwinGun (128), fireWaveskimmerGuns (127): nested `if (tick(...) == 1) { if (tick(...) == 1) {...} }`; the first triggerCueWithSlotEffect gets literal `1` as 5th arg (gcc's jump-equivalence CSE reuses the register that holds the compared value 1), the second gets 0.
+- fireAssaultBoatSingleGun (80): the trigger's float arg needed `((f32 *)gWaterCraftGun2ShotParams)[actor->unk99 * 8 + 4]` to get the target's `addu base,idx` operand order (struct indexing gave `idx,base`). The asm uses a separate symbol gWaterCraftGun2ShotParams (= gWaterCraftGunShotParams + 0xC), so it has its own extern.
+- fireWaterCraftTurretsWhenAimed (132): like npc_ground_transport fireGroundTransportGunsWhenVisible, but with `switch (actor->unk99) { case 0: case 1: hit = validateActorTargetLOS(...); break; default: restore; continue; }`. Then `if (hit == 1) switch (i) {...}` and a second restore. Writing the restore twice is what produces the target's duplicated copy loop.
+- poseWaterCraftTurrets (291): matched on the first try with static inline craftBoneBegin/craftBoneEnd helpers, copied from npc_train_car debrisBoneBegin/End. buildMat34FromFrame is called first in this variant.
 
 ## Drafts (2)
 - npcWaterCraftHandleDestruction (389), score 45. Everything except the debris loop matches. The rand-spread temps (`t = ((rand() & 0x7F) - 64.0f) / 12.8f; a = fabsf(t); a += 12.0f;`) land in $f2 instead of $f0, so abs.s is scheduled after the constant load. `at.z += pos.z` load order differs, and the loop `i++` lands in the first rand delay slot (the target has a nop). Other forms I tried scored worse: no temp 75-79; `fabsf(t / k) + c` 85; inline helpers 45 to 119. npc_at_st npcAtStHandleDestruction (score 38) has exactly the same loop problem, so a fix for one will probably fix both.
-- tickCraftSplineOrientationVariant (571), score 171. Control flow, calls and literals line up. The remaining diff is the stack layout. The target reuses the block-1 frame slots for block-2 locals: m2 at 0xD0, dir2 at 0x100, out at 0x110. gcc's temp-slot reuse leaves our block-2 vars after the first one 0x10 too high, so the frame is 0x1F0 vs 0x1D8 and &dir2 gets an extra hoisted pointer. 57.29578f and 0.0f also land in f26/f24 where the target has f24/f26. Swapping declarations and moving refFlat/curFlat into an inner block changed nothing. The original probably used an inline helper or a different block nesting for the flat-angle part.
+- aimWaterCraftTurrets (571), score 171. Control flow, calls and literals line up. The remaining diff is the stack layout. The target reuses the block-1 frame slots for block-2 locals: m2 at 0xD0, dir2 at 0x100, out at 0x110. gcc's temp-slot reuse leaves our block-2 vars after the first one 0x10 too high, so the frame is 0x1F0 vs 0x1D8 and &dir2 gets an extra hoisted pointer. 57.29578f and 0.0f also land in f26/f24 where the target has f24/f26. Swapping declarations and moving refFlat/curFlat into an inner block changed nothing. The original probably used an inline helper or a different block nesting for the flat-angle part.
 
 ## Not attempted
 - npcWaterCraftUpdate (1113 insns, jump table): over 600.
@@ -23,7 +23,7 @@ Final: `check_func.py src/mission_overlay/npc_water_craft.c` -> 6 matched in C, 
 - struct CraftCueDef (D_8010AFB0, stride 0x20: pos[2][3], val[2]); CraftCueDefB view for D_8010AFBC.
 - struct CraftAnchorDef (D_8010AFF0, stride 0x60: unk18[2][3], unk30/38/40/48/50/58 [2]).
 - struct CraftBone (same layout as npc_train_car DebrisBone), CraftMat (f32 m[4][3]), CraftVec3/CraftColor, SplVec3; extern D_8010AF6C (reference vec3), D_800A82D4 ("a", also used by asm), D_800A8304 (color, still INCLUDE_RODATA).
-- Prototypes: buildMat34FromFrame third arg declared f32 (as npc_train_car/npc_at_st do); tickProgressChannel third arg s32 here (npc_train_car uses void *).
+- Prototypes: buildMat34FromFrame third arg declared f32 (as npc_train_car/npc_at_st do); checkGunLineOfFire third arg s32 here (npc_train_car uses void *).
 
 ## Rodata
 - The literals for the matched functions ("b_c", "b", 0.1f, 1.0f, 15.0f) come out of the compiler and the layout checks clean. The INCLUDE_RODATA lines that are still needed were kept: the gun_1/rohr_trn/... strings (used by npcWaterCraftUpdate), D_800A82D4 (named "a" string) and D_800A8304.
@@ -38,9 +38,9 @@ fake_func padding), OBJECT MATCH. Both assigned drafts matched; nothing outside 
     move back to $f0, and the loop `i++` leaves the rand() delay slot: 45 -> 4.
   - `at.z += pos.z;` instead of the draft's `at.z = pos.z + at.z;` (the draft form was a workaround for the abs.s
     scheduling, and is wrong once fabsfAsm is used): 4 -> 0.
-- tickCraftSplineOrientationVariant (571): MATCH (171 -> 2 -> 0). It is the 2-limb sibling of
-  tickCraftSplineOrientationDual in npc_train_car.c. The fix was to reuse that function's two inline helpers, adapted to
-  `SplVec3` / `D_mission_overlay_8010AF6C` and defined just above the function:
+- aimWaterCraftTurrets (571): MATCH (171 -> 2 -> 0). It is the 2-limb sibling of
+  aimTrainCarGuns in npc_train_car.c. The fix was to reuse that function's two inline helpers, adapted to
+  `SplVec3` / `gWaterCraftForwardAxis` and defined just above the function:
   - `craftSignedYaw(SplVec3 *v)` (locals cross/ref/cur, two `return`s) replaces the inline yaw angle plus the
     refFlat/curFlat block in both branches. The inline frame is one chunk, so the block-2 locals sit where the target
     has them (frame 0x1D8), and the f24/f26 constant swap went away with it.
@@ -82,14 +82,14 @@ instruction count) -> MATCH.
   0xF8, audio param 0xF9, wake timer 0xFC, `struct GlowNode dat` 0x100 (copied from main/debris_npcs.c).
 - `struct CraftTmpl` (level dat item, type 0x3E/0x40): pos 0x10, rot 0x1C, scale 0x28, `u16 unk34[]`, health 0x6C,
   `struct UnkObjectiveArgs objective` 0x70, out-of-range flag 0x88, name offset 0x8C, floats 0x90-0xA4 (0xA0 goes to
-  `setType1ActorField40`, 0xA4 is the bobbing amplitude), detail level 0xA8, 0xAC (fourth slot wanted), 0xB0/0xB4
-  (to func_mission_overlay_800EFDE0), then the per-difficulty arrays.
+  `setType1ActorHeightOffset`, 0xA4 is the bobbing amplitude), detail level 0xA8, 0xAC (fourth slot wanted), 0xB0/0xB4
+  (to updateActorTargetSelection), then the per-difficulty arrays.
 - `struct CraftAnchorDef` (D_8010AFF0, stride 0x60) gained its first 0x18 bytes: three `char *[2]` material-name
   pairs (the gun_1 / rohr_trn / ... strings; those stay `INCLUDE_RODATA` because the asm `.data` references them).
 - `struct CraftPathDef` (D_8010AF78, stride 0x1C: wake-path parameters), `extern f32 D_8010AF60[3]` (LOD distances),
   `struct CraftDrawMsg` / `CraftHitMsg` (same as the ground troop's), `struct CraftSetMsg` (message 9; the words
   after 0x00 are a union because sub-kind 1 reads bytes at 0x08 and sub-kind 5 reads floats at 0x04-0x0C).
-- `tickStructureWithDestructionAndChildren` now takes `(actor, f32 dt)`: the handler passes dt in a1 (`mfc1 a1`).
+- `poseWaterCraftTurrets` now takes `(actor, f32 dt)`: the handler passes dt in a1 (`mfc1 a1`).
   dt is unused, the function still matches.
 
 ### What decided it
@@ -148,6 +148,6 @@ tools/compilers/gcc281sn/cc1n64.exe -quiet -O2 -G0 -mips3 -mhard-float -dscl x.c
 
 ## Vec3f cleanup, 2026-12-06
 
-`SplVec3` is now `struct { Vec3f v; }`; its uses became `.v` / `.v[0..2]`, including `D_mission_overlay_8010AF6C` and
-`SPL_POS`. The `(f32 *)actor` argument of `computeAnchorRelativePositionByDistanceRatio` is now `actor->frame.m[0]`.
+`SplVec3` is now `struct { Vec3f v; }`; its uses became `.v` / `.v[0..2]`, including `gWaterCraftForwardAxis` and
+`SPL_POS`. The `(f32 *)actor` argument of `predictTargetLeadPosition` is now `actor->frame.m[0]`.
 Region warnings 14 -> 0. The file stays `OBJECT MATCH`.

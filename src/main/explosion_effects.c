@@ -1,3 +1,9 @@
+// Explosion, debris, water spray and wake effects, most of them spawned as NPCs (category 10), plus the power
+// generator NPC (npcPowerGeneratorUpdate) and the Sullust ambient bursts it ticks. Main structs: the particle
+// emitter template (UnkBurstVariantTemplate, consumed by spawnParticleEmitter), the explosion and heavy-burst sprite
+// states, UnkWaterSprayState and UnkWakeState. Entry points: initWaterSprayParticles, triggerObjectDestructionEffects,
+// the spawn*Burst helpers, spawnWaterSprayNpc, spawnGatedDistanceEffectPair (player craft wake) and
+// spawnEffectNpcWithRampedScale.
 #include "common.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
@@ -40,28 +46,28 @@ struct UnkColor4 {
 };
 
 struct UnkWaterSprayTemplate2 {
-    f32 *unk00;
-    f32 *unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 *scale;
+    f32 *pos;
+    f32 color;
+    f32 spread;
+    f32 rate;
     f32 unk14;
-    f32 unk18;
-    u16 unk1C;
-    s16 unk1E;
-    Vec3f unk20;
+    f32 arcHeight;
+    u16 parent;
+    s16 kind;
+    Vec3f scaleBuf;
 };
 
 struct UnkCameraView {
     u8 pad00[0x8];
-    f32 unk08;
+    f32 fwdX;
     u8 pad0C[0x8];
-    f32 unk14;
+    f32 fwdY;
     u8 pad18[0x8];
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 fwdZ;
+    f32 eyeX;
+    f32 eyeY;
+    f32 eyeZ;
 };
 
 struct UnkCameraObject {
@@ -75,11 +81,11 @@ extern u8 D_main_bss_80138058[];
 
 struct UnkSprayParticleSlot {
     u8 pad00[0xC];
-    s32 unk0C;
-    f32 unk10;
-    s32 unk14;
+    s32 forceX;
+    f32 forceY;
+    s32 forceZ;
     u8 pad18[8];
-    u8 unk20;
+    u8 inactive;
     u8 pad21[0xF];
 }; // size = 0x30
 
@@ -93,13 +99,13 @@ struct UnkMeshRoot {
     struct UnkMeshRootInner *unk1C;
 };
 
-extern f32 D_main_bss_8013A8B0;
-extern f32 D_main_bss_8013A8B4;
-extern f32 D_main_bss_8013A8B8;
+extern f32 gGroundHitMarkerTime;
+extern f32 gNextSullustBurstTime;
+extern f32 gNextCraftWakeTime;
 extern struct UnkSprayParticleSlot D_main_bss_8013A8C0;
 extern struct UnkSprayParticleSlot D_main_bss_8013A8F0;
 extern struct UnkSprayParticleSlot D_main_bss_8013A920;
-extern u8 D_main_bss_8013A944;
+extern u8 gWaterSprayLoaded;
 
 char *strcpy(char *, const char *);
 void *load_asset(char *);
@@ -107,17 +113,17 @@ void full_header_image_offset_convert(struct texture_entry *, u32);
 void rs_free(void *);
 
 /* The strings are named symbols, shared by initWaterSprayParticles and npcWaterSprayUpdate. */
-const char D_main_8003CEF0[] = "gnrc_stuff/wtrspray";
-const char D_main_8003CF04[] = "wtrspray";
+const char strGnrcStuffWtrspray[] = "gnrc_stuff/wtrspray";
+const char strWtrspray[] = "wtrspray";
 
 /* "waterwhite_1", kept as asm data: the 13-byte copy below must read it as words (lw/lw/lw/lb). The string after
  * it stays asm data too: a C definition placed after an INCLUDE_RODATA lands in .text. */
-INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", D_main_8003CF10);
+INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", strWaterwhite1);
 
-INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", D_main_8003CF20);
+INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", strGnrcStuffWtrsprayAnm);
 
-extern u32 D_main_8003CF10[];
-extern char D_main_8003CF20[];
+extern u32 strWaterwhite1[];
+extern char strGnrcStuffWtrsprayAnm[];
 
 void initWaterSprayParticles(void) {
     struct material_entry mat;
@@ -126,40 +132,40 @@ void initWaterSprayParticles(void) {
     struct full_image_header *img;
     u16 matId;
 
-    D_main_bss_8013A8B0 = 0.0f;
-    D_main_bss_8013A8C0.unk20 = 0;
-    D_main_bss_8013A8C0.unk0C = 0;
-    D_main_bss_8013A8C0.unk14 = 0;
-    D_main_bss_8013A8F0.unk20 = 0;
-    D_main_bss_8013A8F0.unk0C = 0;
-    D_main_bss_8013A8F0.unk14 = 0;
-    D_main_bss_8013A920.unk20 = 0;
-    D_main_bss_8013A920.unk0C = 0;
-    D_main_bss_8013A920.unk14 = 0;
-    D_main_bss_8013A8C0.unk10 = 2.0f;
-    D_main_bss_8013A8F0.unk10 = 1.5f;
-    D_main_bss_8013A920.unk10 = 0.5f;
-    load_hmt_and_hob((char *)D_main_8003CEF0, 0, 0, 0);
-    mesh = (struct UnkMeshRoot *)instantiateHobObjectByName((char *)D_main_8003CF04);
-    texId = findTextureByName((char *)D_main_8003CF10);
+    gGroundHitMarkerTime = 0.0f;
+    D_main_bss_8013A8C0.inactive = 0;
+    D_main_bss_8013A8C0.forceX = 0;
+    D_main_bss_8013A8C0.forceZ = 0;
+    D_main_bss_8013A8F0.inactive = 0;
+    D_main_bss_8013A8F0.forceX = 0;
+    D_main_bss_8013A8F0.forceZ = 0;
+    D_main_bss_8013A920.inactive = 0;
+    D_main_bss_8013A920.forceX = 0;
+    D_main_bss_8013A920.forceZ = 0;
+    D_main_bss_8013A8C0.forceY = 2.0f;
+    D_main_bss_8013A8F0.forceY = 1.5f;
+    D_main_bss_8013A920.forceY = 0.5f;
+    load_hmt_and_hob((char *)strGnrcStuffWtrspray, 0, 0, 0);
+    mesh = (struct UnkMeshRoot *)instantiateHobObjectByName((char *)strWtrspray);
+    texId = findTextureByName((char *)strWaterwhite1);
     releaseMaterialSlot(texId);
-    img = load_asset((char *)D_main_8003CF20);
+    img = load_asset((char *)strGnrcStuffWtrsprayAnm);
     mat.material_type = 1;
     mat.zero = 0;
     mat.alwaysa = 1;
     mat.misc_float = 1.0f;
     mat.one = 1.0f;
     /* 13-byte copy of "waterwhite_1" through a word-typed source, as strcpy of the literal would emit */
-    __builtin_memcpy(mat.material_name, D_main_8003CF10, 13);
+    __builtin_memcpy(mat.material_name, strWaterwhite1, 13);
     full_header_image_offset_convert(&img->ent, (u32)&img->ent);
     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
     rs_free(img);
     remapMeshFaceMaterial(mesh->unk1C->unk08, texId, matId);
     releaseMeshInstance(mesh);
-    setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)D_main_8003CF10, (char *)D_main_8003CF20), 12.0f, 0);
-    D_main_bss_8013A944 = 1;
-    D_main_bss_8013A8B4 = 0.0f;
-    D_main_bss_8013A8B8 = 0.0f;
+    setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)strWaterwhite1, (char *)strGnrcStuffWtrsprayAnm), 12.0f, 0);
+    gWaterSprayLoaded = 1;
+    gNextSullustBurstTime = 0.0f;
+    gNextCraftWakeTime = 0.0f;
 }
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -175,84 +181,84 @@ struct UnkSprayVec {
 struct UnkWaterSprayState {
     Mat4x3 m;                               /* 0x00 */
     struct MeshInstance *mesh; /* 0x30 */
-    Vec3f unk34;                            /* 0x34 */
+    Vec3f scale;                            /* 0x34 */
     struct rgba color;                      /* 0x40 */
-    f32 unk44;
-    f32 unk48;
+    f32 radius;
+    f32 progress;
     f32 unk4C;
     f32 unk50;
     f32 unk54;
     f32 unk58;
-    f32 unk5C;
-    f32 unk60;
-    u16 unk64;
-    u16 unk66;
-    u8 unk68;
+    f32 spread;
+    f32 rate;
+    u16 parent;
+    u16 parentRef;
+    u8 kind;
     u8 unk69;
 }; // size 0x6C
 
 struct UnkWaterSprayArgs {
-    f32 *unk00;
-    f32 *unk04;
-    struct rgba *unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 *scale;
+    f32 *pos;
+    struct rgba *color;
+    f32 spread;
+    f32 rate;
     f32 unk14;
-    f32 unk18;
-    u16 unk1C;
+    f32 arcHeight;
+    u16 parent;
     u8 unk1E;
-    u8 unk1F;
+    u8 kind;
 };
 
-extern f32 D_main_bss_80136FA8;
+extern f32 gWaterWaveAmplitudeWorld;
 f32 sinf(f32);
 
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct UnkWaterSprayState *s = self->unk04;
+    struct UnkWaterSprayState *s = self->ctx;
     struct UnkWaterSprayArgs *args;
     Vec3f v;
-    f32 max;
+    f32 maxScale;
     f32 dt;
-    f32 a;
-    f32 b;
+    f32 waveA;
+    f32 waveB;
     u16 parent;
 
     switch (msg) {
         case 1:
             args = arg;
             if (gGameSettings.unk23 == 0) {
-                parent = args->unk1C;
+                parent = args->parent;
                 if (parent == 0xFFFF) {
                     if (findLargestFreeHeapChunk() < 20000 || countFreeDLChunkBytes() < 30000) {
-                        s->unk66 = parent;
+                        s->parentRef = parent;
                         s->mesh = NULL;
-                        destroyNpcSlotByIndex(self->unk16);
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
                 }
             }
-            s->unk64 = args->unk1C;
-            *(struct UnkSprayVec *)s->unk34 = *(struct UnkSprayVec *)args->unk00;
-            max = s->unk34[1] < s->unk34[0] ? s->unk34[0] : s->unk34[1];
-            if (max < s->unk34[2]) {
-                max = s->unk34[2];
+            s->parent = args->parent;
+            *(struct UnkSprayVec *)s->scale = *(struct UnkSprayVec *)args->scale;
+            maxScale = s->scale[1] < s->scale[0] ? s->scale[0] : s->scale[1];
+            if (maxScale < s->scale[2]) {
+                maxScale = s->scale[2];
             }
-            s->unk68 = args->unk1F;
-            switch (s->unk68) {
+            s->kind = args->kind;
+            switch (s->kind) {
                 case 0:
-                    s->mesh = (struct MeshInstance *)instantiateHobObjectByName((char *)D_main_8003CF04);
+                    s->mesh = (struct MeshInstance *)instantiateHobObjectByName((char *)strWtrspray);
                     setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
-                    *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcContextField8(s->unk64);
+                    *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcFrame(s->parent);
                     s->m[0][1] = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
                     s->m[3][0] = s->m[3][1] = s->m[3][2] = 0.0f;
-                    s->unk66 = findFreeNpcSlotByKey(0xFFFF, s->unk64);
-                    if (s->unk66 == 0xFFFF) {
-                        destroyNpcSlotByIndex(self->unk16);
+                    s->parentRef = createNpcReference(0xFFFF, s->parent);
+                    if (s->parentRef == 0xFFFF) {
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
-                    s->unk44 = s->mesh->object_entry->afloat_list[2] * max;
+                    s->radius = s->mesh->object_entry->afloat_list[2] * maxScale;
                     s->unk50 = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f);
-                    s->unk54 = s->unk34[1];
+                    s->unk54 = s->scale[1];
                     s->unk4C = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f);
                     s->unk69 = 1;
                     s->unk58 = 1.0f;
@@ -260,9 +266,9 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 case 1:
                 case 2:
                 case 3:
-                    s->mesh = instantiateNamedMeshInstance((u8 *)D_main_8003CF04);
+                    s->mesh = instantiateNamedMeshInstance((u8 *)strWtrspray);
                     setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
-                    *(struct UnkSprayVec *)s->m[0] = *(struct UnkSprayVec *)args->unk04;
+                    *(struct UnkSprayVec *)s->m[0] = *(struct UnkSprayVec *)args->pos;
                     s->m[1][0] = 0.0f;
                     s->m[1][1] = 0.0f;
                     s->m[1][2] = 1.0f;
@@ -270,11 +276,11 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     s->m[2][1] = 1.0f;
                     s->m[2][2] = 0.0f;
                     s->m[3][0] = s->m[3][1] = s->m[3][2] = s->m[2][2];
-                    s->unk5C = args->unk0C;
-                    s->unk60 = args->unk10;
-                    s->unk48 = 0.0f;
-                    if (s->unk68 == 3) {
-                        s->color = *args->unk08;
+                    s->spread = args->spread;
+                    s->rate = args->rate;
+                    s->progress = 0.0f;
+                    if (s->kind == 3) {
+                        s->color = *args->color;
                     } else {
                         s->color.r = 0xFF;
                         s->color.g = 0xFF;
@@ -282,25 +288,25 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                         s->color.a = 0xFF;
                     }
                     applyRgbaTintToMeshVertices(s->mesh, &s->color);
-                    s->unk66 = 0xFFFF;
-                    s->unk44 = s->mesh->object_entry->afloat_list[2] * max;
-                    if (s->unk68 == 2 || s->unk68 == 3) {
-                        s->unk4C = args->unk18;
-                        s->unk50 = asinfApprox(s->unk34[1] / s->unk4C);
+                    s->parentRef = 0xFFFF;
+                    s->radius = s->mesh->object_entry->afloat_list[2] * maxScale;
+                    if (s->kind == 2 || s->kind == 3) {
+                        s->unk4C = args->arcHeight;
+                        s->unk50 = asinfApprox(s->scale[1] / s->unk4C);
                         s->unk54 = 3.1415927f - s->unk50;
-                        s->unk58 = s->unk34[0] + s->unk5C;
+                        s->unk58 = s->scale[0] + s->spread;
                         s->unk69 = 0;
                     }
                     break;
             }
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
-            if (s->unk66 != 0xFFFF) {
-                destroyNpcSlotChain(s->unk66);
+            if (s->parentRef != 0xFFFF) {
+                destroyNpcSlotChain(s->parentRef);
             }
             if (s->mesh != NULL) {
-                switch (s->unk68) {
+                switch (s->kind) {
                     case 0:
                         releaseMeshInstance(s->mesh);
                         break;
@@ -314,13 +320,13 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             return 1;
         case 3:
             dt = *(f32 *)arg;
-            switch (s->unk68) {
+            switch (s->kind) {
                 case 0:
-                    if (getNextSlotNpcTypeId(s->unk66) == 0xFFFF) {
-                        destroyNpcSlotByIndex(self->unk16);
+                    if (getNextNpcIndexInChain(s->parentRef) == 0xFFFF) {
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
-                    *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcContextField8(s->unk64);
+                    *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcFrame(s->parent);
                     s->m[1][0] = 0.0f;
                     s->m[1][1] = 0.0f;
                     s->m[2][0] = 0.0f;
@@ -348,62 +354,62 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     if (s->unk4C >= 1.0f) {
                         s->unk4C -= 1.0f;
                     }
-                    a = sinf(s->unk50 * 3.1415927f * 2.0f);
-                    b = sinf(s->unk4C * 3.1415927f * 2.0f);
-                    s->unk34[1] = s->unk54 + (a + 1.0f) * 0.5f * ((b + 1.0f) * 0.5f * 2.0f);
-                    if (s->unk34[1] <= 0.0f) {
-                        s->unk34[1] = 0.0001f;
+                    waveA = sinf(s->unk50 * 3.1415927f * 2.0f);
+                    waveB = sinf(s->unk4C * 3.1415927f * 2.0f);
+                    s->scale[1] = s->unk54 + (waveA + 1.0f) * 0.5f * ((waveB + 1.0f) * 0.5f * 2.0f);
+                    if (s->scale[1] <= 0.0f) {
+                        s->scale[1] = 0.0001f;
                     }
                     break;
                 case 1:
                 case 2:
                 case 3:
-                    s->unk48 += s->unk60 * dt;
-                    if (s->unk48 < 1.0f) {
-                        s->unk34[0] += s->unk5C * s->unk60 * dt;
-                        s->unk34[2] += s->unk5C * s->unk60 * dt;
-                        s->color.a = 255.0f - s->unk48 * 255.0f;
+                    s->progress += s->rate * dt;
+                    if (s->progress < 1.0f) {
+                        s->scale[0] += s->spread * s->rate * dt;
+                        s->scale[2] += s->spread * s->rate * dt;
+                        s->color.a = 255.0f - s->progress * 255.0f;
                         applyRgbaTintToMeshVertices(s->mesh, &s->color);
-                        if (s->unk68 == 2 || s->unk68 == 3) {
-                            s->unk50 += s->unk54 * s->unk60 * dt;
-                            s->unk34[1] = sinf(s->unk50) * s->unk4C;
-                            if (s->unk34[1] <= 0.0f) {
-                                s->unk34[1] = 0.01f;
+                        if (s->kind == 2 || s->kind == 3) {
+                            s->unk50 += s->unk54 * s->rate * dt;
+                            s->scale[1] = sinf(s->unk50) * s->unk4C;
+                            if (s->scale[1] <= 0.0f) {
+                                s->scale[1] = 0.01f;
                             }
                         }
-                        if (s->unk68 == 2) {
-                            if (s->unk69 == 0 && s->unk48 > 0.4f) {
+                        if (s->kind == 2) {
+                            if (s->unk69 == 0 && s->progress > 0.4f) {
                                 s->unk69 = 1;
                                 v[0] = s->m[0][0];
-                                v[1] = s->m[0][1] - D_main_bss_80136FA8 - 0.05f;
+                                v[1] = s->m[0][1] - gWaterWaveAmplitudeWorld - 0.05f;
                                 v[2] = s->m[0][2];
                                 spawnOrientedEffectIfBudgetOkAlt((struct UnkVec3 *)v, NULL, 0, 0.01f,
-                                                                 s->unk58 * 0.6f, 1.0f / s->unk60 * 2.2f);
+                                                                 s->unk58 * 0.6f, 1.0f / s->rate * 2.2f);
                             }
                         }
                     } else {
-                        destroyNpcSlotByIndex(self->unk16);
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
                     break;
             }
             break;
         case 4:
-            switch (s->unk68) {
+            switch (s->kind) {
                 case 0:
-                    v[0] = s->unk34[0];
-                    v[1] = s->unk34[1] * s->unk58;
-                    v[2] = s->unk34[2];
+                    v[0] = s->scale[0];
+                    v[1] = s->scale[1] * s->unk58;
+                    v[2] = s->scale[2];
                     if (s->unk58 > 0.0f) {
                         buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->m, v);
-                        submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
+                        submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->radius);
                     }
                     break;
                 case 1:
                 case 2:
                 case 3:
-                    buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->m, s->unk34);
-                    submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->unk44);
+                    buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->m, s->scale);
+                    submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh, s->m[0], s->radius);
                     break;
             }
             break;
@@ -416,194 +422,194 @@ struct UnkVec3Struct {
 };
 
 struct UnkBurstVariantTemplate {
-    f32 unk00;
+    f32 cullRadius;
     struct UnkVec3Struct pos;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    s16 unk3C;
-    s16 unk3E;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
+    f32 velX;
+    f32 velY;
+    f32 velZ;
+    f32 speedJitter;
+    f32 spreadAxisAX;
+    f32 spreadAxisAY;
+    f32 spreadAxisAZ;
+    f32 spreadAxisBX;
+    f32 spreadAxisBY;
+    f32 spreadAxisBZ;
+    f32 posSpread;
+    s16 spreadAngleA;
+    s16 spreadAngleB;
+    f32 spawnRate;
+    f32 spawnRateJitter;
+    f32 spawnRateDecay;
+    f32 lifetime;
+    f32 lifetimeJitter;
+    f32 drag;
     f32 unk58;
     f32 unk5C;
-    s32 unk60;
-    u8 *unk64;
-    u8 *unk68;
-    u8 unk6C;
-    u8 unk6D;
+    s32 childHandler;
+    u8 *sprites;
+    u8 *palette;
+    u8 spriteCount;
+    u8 paletteCount;
     s16 unk6E;
-    s16 unk70;
-    s16 unk72;
-    s16 unk74;
-    s32 unk78;
-    s16 unk7C;
+    s16 startSize;
+    s16 endSize;
+    s16 particleCount;
+    s32 meshFlags;
+    s16 flags;
 };
 
 
 
-u16 spawnDestructionEffectBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+u16 spawnDestructionEffectBurst(f32 *pos, u16 parent, f32 radius, f32 size, f32 fallSpeed, f32 duration) {
     struct UnkBurstVariantTemplate tmpl;
     u16 idx;
-    f32 a;
-    f32 b;
+    f32 startSize;
+    f32 endSize;
 
-    a = arg3 * 0.5f;
-    b = arg3 * 3.0f * 0.5f;
-    tmpl.unk00 = 5.0f;
-    tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk14 = -arg4;
-    tmpl.unk10 = 0.0f;
-    tmpl.unk18 = 0.0f;
-    tmpl.unk1C = 0.0f;
-    tmpl.unk20 = 0.0f;
-    tmpl.unk24 = 0.0f;
-    tmpl.unk28 = 1.0f;
-    tmpl.unk2C = 1.0f;
-    tmpl.unk30 = 0.0f;
-    tmpl.unk34 = 0.0f;
-    tmpl.unk38 = arg2 * 0.1f * 0.25f;
-    tmpl.unk3C = 0;
-    tmpl.unk3E = 0;
-    tmpl.unk40 = arg2 * 4.0f;
-    tmpl.unk44 = 0.0f;
-    tmpl.unk48 = 0.0f;
-    tmpl.unk4C = arg2 / arg4;
-    tmpl.unk50 = 0.0f;
-    tmpl.unk54 = 0.8f;
+    startSize = size * 0.5f;
+    endSize = size * 3.0f * 0.5f;
+    tmpl.cullRadius = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)pos;
+    tmpl.velY = -fallSpeed;
+    tmpl.velX = 0.0f;
+    tmpl.velZ = 0.0f;
+    tmpl.speedJitter = 0.0f;
+    tmpl.spreadAxisAX = 0.0f;
+    tmpl.spreadAxisAY = 0.0f;
+    tmpl.spreadAxisAZ = 1.0f;
+    tmpl.spreadAxisBX = 1.0f;
+    tmpl.spreadAxisBY = 0.0f;
+    tmpl.spreadAxisBZ = 0.0f;
+    tmpl.posSpread = radius * 0.1f * 0.25f;
+    tmpl.spreadAngleA = 0;
+    tmpl.spreadAngleB = 0;
+    tmpl.spawnRate = radius * 4.0f;
+    tmpl.spawnRateJitter = 0.0f;
+    tmpl.spawnRateDecay = 0.0f;
+    tmpl.lifetime = radius / fallSpeed;
+    tmpl.lifetimeJitter = 0.0f;
+    tmpl.drag = 0.8f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x18;
-    tmpl.unk6C = 2;
-    tmpl.unk68 = D_main_bss_80130C04;
-    tmpl.unk6D = 0x10;
-    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
-    tmpl.unk74 = (u32)(tmpl.unk40 * arg5);
-    tmpl.unk78 = 0x09000000;
-    tmpl.unk7C = 3;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    if (arg1 != 0xFFFF) {
-        assignNpcTargetAndPosition(idx, arg1, 0, 0);
+    tmpl.sprites = gParticleSprites + 0x18;
+    tmpl.spriteCount = 2;
+    tmpl.palette = gParticlePalette;
+    tmpl.paletteCount = 0x10;
+    tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+    tmpl.endSize = (u32)(endSize * 256.0f + 1.0f);
+    tmpl.particleCount = (u32)(tmpl.spawnRate * duration);
+    tmpl.meshFlags = 0x09000000;
+    tmpl.flags = 3;
+    idx = spawnParticleEmitter(&tmpl);
+    if (parent != 0xFFFF) {
+        attachEmitterToNpc(idx, parent, 0, 0);
     }
     return idx;
 }
 
-u16 spawnDistanceScaledDebrisBurst(f32 *arg0, f32 arg1, f32 arg2) {
+u16 spawnDistanceScaledDebrisBurst(f32 *pos, f32 size, f32 fallSpeed) {
     struct UnkBurstVariantTemplate tmpl;
     u16 idx;
-    f32 a;
-    f32 k; // needed to match: 256.0f for unk72 held in a local set early
+    f32 startSize;
+    f32 k; // needed to match: 256.0f for endSize held in a local set early
 
-    arg1 *= distanceFromCameraToPoint(arg0) / 4.5f;
-    a = arg1 * 0.5f;
-    arg1 *= 3.0f;
-    arg1 *= 0.5f;
-    tmpl.unk00 = 5.0f;
-    tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk3C = 30;
-    tmpl.unk10 = 0.0f;
-    tmpl.unk14 = -arg2;
-    tmpl.unk38 = 0.025f;
-    tmpl.unk18 = 0.0f;
-    tmpl.unk1C = 0.0f;
-    tmpl.unk20 = 0.0f;
-    tmpl.unk24 = 0.0f;
-    tmpl.unk30 = 0.0f;
-    tmpl.unk34 = 0.0f;
-    tmpl.unk3E = 30;
-    tmpl.unk44 = 0.0f;
-    tmpl.unk48 = 0.0f;
-    tmpl.unk4C = 0.5f;
-    tmpl.unk50 = 0.0f;
-    tmpl.unk28 = 1.0f;
-    tmpl.unk54 = 0.05f;
+    size *= distanceFromCameraToPoint(pos) / 4.5f;
+    startSize = size * 0.5f;
+    size *= 3.0f;
+    size *= 0.5f;
+    tmpl.cullRadius = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)pos;
+    tmpl.spreadAngleA = 30;
+    tmpl.velX = 0.0f;
+    tmpl.velY = -fallSpeed;
+    tmpl.posSpread = 0.025f;
+    tmpl.velZ = 0.0f;
+    tmpl.speedJitter = 0.0f;
+    tmpl.spreadAxisAX = 0.0f;
+    tmpl.spreadAxisAY = 0.0f;
+    tmpl.spreadAxisBY = 0.0f;
+    tmpl.spreadAxisBZ = 0.0f;
+    tmpl.spreadAngleB = 30;
+    tmpl.spawnRateJitter = 0.0f;
+    tmpl.spawnRateDecay = 0.0f;
+    tmpl.lifetime = 0.5f;
+    tmpl.lifetimeJitter = 0.0f;
+    tmpl.spreadAxisAZ = 1.0f;
+    tmpl.drag = 0.05f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk2C = 1.0f;
+    tmpl.spreadAxisBX = 1.0f;
     tmpl.unk58 = 1.0f;
-    tmpl.unk40 = 60.0f;
+    tmpl.spawnRate = 60.0f;
     k = 256.0f;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
-    tmpl.unk6C = 1;
+    tmpl.sprites = gParticleSprites + 0x1C;
+    tmpl.spriteCount = 1;
     if (gCurrentLevel == 4) {
-        tmpl.unk68 = D_main_bss_80130C04 + 0xC0;
+        tmpl.palette = gParticlePalette + 0xC0;
     } else {
-        tmpl.unk68 = D_main_bss_80130C04 + 0x80;
+        tmpl.palette = gParticlePalette + 0x80;
     }
-    tmpl.unk6D = 0x10;
-    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(arg1 * k + 1.0f);
-    tmpl.unk74 = 20;
-    tmpl.unk78 = 0x09000000;
-    tmpl.unk7C = 3;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
+    tmpl.paletteCount = 0x10;
+    tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+    tmpl.endSize = (u32)(size * k + 1.0f);
+    tmpl.particleCount = 20;
+    tmpl.meshFlags = 0x09000000;
+    tmpl.flags = 3;
+    idx = spawnParticleEmitter(&tmpl);
+    addEmitterForceField(idx, &D_main_bss_8013A8C0);
     return idx;
 }
 
 
-u16 spawnDirectionalDebrisBurst(f32 *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+u16 spawnDirectionalDebrisBurst(f32 *pos, u16 parent, f32 radius, f32 size, f32 speed, f32 duration) {
     struct UnkBurstVariantTemplate tmpl;
     u16 idx;
-    f32 a;
-    f32 b;
+    f32 startSize;
+    f32 endSize;
 
-    if (arg1 == 0xFFFF) {
+    if (parent == 0xFFFF) {
         return 0xFFFF;
     }
-    a = arg3 * 0.5f;
-    b = arg3 * 3.0f * 0.5f;
-    if (arg4 == 0.0f) {
-        arg4 = 1.0f;
+    startSize = size * 0.5f;
+    endSize = size * 3.0f * 0.5f;
+    if (speed == 0.0f) {
+        speed = 1.0f;
     }
-    tmpl.unk00 = 5.0f;
-    tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk14 = -0.0001f;
-    tmpl.unk10 = 0.0f;
-    tmpl.unk18 = 0.0f;
-    tmpl.unk1C = 0.0f;
-    tmpl.unk20 = 0.0f;
-    tmpl.unk24 = 0.0f;
-    tmpl.unk28 = 1.0f;
-    tmpl.unk2C = 1.0f;
-    tmpl.unk30 = 0.0f;
-    tmpl.unk34 = 0.0f;
-    tmpl.unk38 = arg2 * 0.1f * 0.25f;
-    tmpl.unk3C = 0;
-    tmpl.unk3E = 0;
-    tmpl.unk40 = arg2 * 4.0f;
-    tmpl.unk44 = 0.0f;
-    tmpl.unk48 = 0.0f;
-    tmpl.unk4C = arg2 / arg4;
-    tmpl.unk50 = 0.0f;
-    tmpl.unk54 = 0.8f;
+    tmpl.cullRadius = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)pos;
+    tmpl.velY = -0.0001f;
+    tmpl.velX = 0.0f;
+    tmpl.velZ = 0.0f;
+    tmpl.speedJitter = 0.0f;
+    tmpl.spreadAxisAX = 0.0f;
+    tmpl.spreadAxisAY = 0.0f;
+    tmpl.spreadAxisAZ = 1.0f;
+    tmpl.spreadAxisBX = 1.0f;
+    tmpl.spreadAxisBY = 0.0f;
+    tmpl.spreadAxisBZ = 0.0f;
+    tmpl.posSpread = radius * 0.1f * 0.25f;
+    tmpl.spreadAngleA = 0;
+    tmpl.spreadAngleB = 0;
+    tmpl.spawnRate = radius * 4.0f;
+    tmpl.spawnRateJitter = 0.0f;
+    tmpl.spawnRateDecay = 0.0f;
+    tmpl.lifetime = radius / speed;
+    tmpl.lifetimeJitter = 0.0f;
+    tmpl.drag = 0.8f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk64 = D_main_bss_80139870;
-    tmpl.unk6C = 0x14;
+    tmpl.sprites = D_main_bss_80139870;
+    tmpl.spriteCount = 0x14;
     tmpl.unk6E = 0x1400;
-    tmpl.unk68 = 0;
-    tmpl.unk6D = 0;
-    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
-    tmpl.unk74 = (u32)(tmpl.unk40 * arg5);
-    tmpl.unk78 = 0x09000000;
-    tmpl.unk7C = 0x1B;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    if (arg1 != 0xFFFF) {
-        assignNpcTargetAndPosition(idx, arg1, 0, 0);
+    tmpl.palette = 0;
+    tmpl.paletteCount = 0;
+    tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+    tmpl.endSize = (u32)(endSize * 256.0f + 1.0f);
+    tmpl.particleCount = (u32)(tmpl.spawnRate * duration);
+    tmpl.meshFlags = 0x09000000;
+    tmpl.flags = 0x1B;
+    idx = spawnParticleEmitter(&tmpl);
+    if (parent != 0xFFFF) {
+        attachEmitterToNpc(idx, parent, 0, 0);
     }
     return idx;
 }
@@ -614,12 +620,12 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     Vec3f fwd;
     struct UnkCameraView *view = &CAM_OBJ->view;
 
-    delta[0] = pos[0] - view->unk24;
-    delta[1] = pos[1] - view->unk28;
-    delta[2] = pos[2] - view->unk2C;
-    fwd[0] = view->unk08;
-    fwd[1] = view->unk14;
-    fwd[2] = view->unk20;
+    delta[0] = pos[0] - view->eyeX;
+    delta[1] = pos[1] - view->eyeY;
+    delta[2] = pos[2] - view->eyeZ;
+    fwd[0] = view->fwdX;
+    fwd[1] = view->fwdY;
+    fwd[2] = view->fwdZ;
     *outDist = vec3Length(delta);
     if (*outDist > 0.0f && vec3Dot(fwd, delta) / *outDist > 0.173648f) {
         return 1;
@@ -627,14 +633,14 @@ static inline u8 isPointInCameraCone(f32 *pos, f32 *outDist) {
     return 0;
 }
 
-u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
+u16 spawnCameraConeSparkBurst(f32 *pos, f32 size, f32 fallSpeed) {
     struct UnkBurstVariantTemplate tmpl;
     f32 dist;
     s32 count;
     u16 idx;
-    f32 b;
+    f32 endSize;
 
-    if (!isPointInCameraCone(arg0, &dist)) {
+    if (!isPointInCameraCone(pos, &dist)) {
         return 0xFFFF;
     }
     count = 20;
@@ -644,42 +650,42 @@ u16 distanceAndDopplerNpcHelper(f32 *arg0, f32 arg1, f32 arg2) {
             count = 1;
         }
     }
-    arg1 *= dist / 4.5f;
-    tmpl.unk00 = 5.0f;
-    tmpl.pos = *(struct UnkVec3Struct *)arg0;
-    tmpl.unk14 = -arg2;
-    tmpl.unk10 = 0;
-    tmpl.unk18 = 0;
-    tmpl.unk1C = 0;
-    tmpl.unk20 = 0;
-    tmpl.unk24 = 0;
-    tmpl.unk28 = 1.0f;
-    tmpl.unk2C = 1.0f;
-    tmpl.unk30 = 0;
-    tmpl.unk34 = 0;
-    tmpl.unk38 = 0.025f;
-    tmpl.unk3C = 360;
-    tmpl.unk3E = 360;
-    tmpl.unk40 = 120.0f;
-    tmpl.unk44 = 0;
-    tmpl.unk48 = 0;
-    tmpl.unk4C = 1.0f;
-    tmpl.unk50 = 0;
-    tmpl.unk54 = 0;
+    size *= dist / 4.5f;
+    tmpl.cullRadius = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)pos;
+    tmpl.velY = -fallSpeed;
+    tmpl.velX = 0;
+    tmpl.velZ = 0;
+    tmpl.speedJitter = 0;
+    tmpl.spreadAxisAX = 0;
+    tmpl.spreadAxisAY = 0;
+    tmpl.spreadAxisAZ = 1.0f;
+    tmpl.spreadAxisBX = 1.0f;
+    tmpl.spreadAxisBY = 0;
+    tmpl.spreadAxisBZ = 0;
+    tmpl.posSpread = 0.025f;
+    tmpl.spreadAngleA = 360;
+    tmpl.spreadAngleB = 360;
+    tmpl.spawnRate = 120.0f;
+    tmpl.spawnRateJitter = 0;
+    tmpl.spawnRateDecay = 0;
+    tmpl.lifetime = 1.0f;
+    tmpl.lifetimeJitter = 0;
+    tmpl.drag = 0;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x1E;
-    tmpl.unk6C = 1;
-    tmpl.unk68 = D_main_bss_80130C04 + 0x100;
-    tmpl.unk6D = 0x10;
-    b = arg1 * 0.0005f;
-    tmpl.unk70 = (u32)(arg1 * 3.0f * 0.5f * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
-    tmpl.unk74 = count;
-    tmpl.unk78 = 0x09000000;
-    tmpl.unk7C = 11;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    attachChildNpcByIndex(idx, &D_main_bss_8013A920);
+    tmpl.sprites = gParticleSprites + 0x1E;
+    tmpl.spriteCount = 1;
+    tmpl.palette = gParticlePalette + 0x100;
+    tmpl.paletteCount = 0x10;
+    endSize = size * 0.0005f;
+    tmpl.startSize = (u32)(size * 3.0f * 0.5f * 256.0f + 1.0f);
+    tmpl.endSize = (u32)(endSize * 256.0f + 1.0f);
+    tmpl.particleCount = count;
+    tmpl.meshFlags = 0x09000000;
+    tmpl.flags = 11;
+    idx = spawnParticleEmitter(&tmpl);
+    addEmitterForceField(idx, &D_main_bss_8013A920);
     return idx;
 }
 
@@ -691,22 +697,22 @@ struct UnkExplosionNode {
 struct UnkExplosionState {
     Mat4x3 m;
     struct UnkExplosionNode node;
-    s16 unk38;
-    s16 unk3A;
-    s16 unk3C;
+    s16 relX;
+    s16 relY;
+    s16 relZ;
     u8 pad3E[2];
-    u16 unk40;
-    u16 unk42;
+    u16 flags;
+    u16 textureId;
     u8 pad44[8];
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
+    f32 angle;
+    f32 scaleX;
+    f32 scaleY;
     s16 unk58;
     s16 unk5A;
     struct UnkColor4 color0;
     struct UnkColor4 color1;
     f32 unk64;
-    f32 unk68;
+    f32 frame;
 };
 
 struct UnkExplosionArgs {
@@ -722,53 +728,53 @@ struct UnkExplosionList {
 };
 
 struct UnkExplosionVis {
-    void *unk00;
+    void *view;
     u8 pad04[0x14];
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
+    f32 originX;
+    f32 originY;
+    f32 originZ;
     u8 pad24[0x24];
-    struct UnkExplosionList *unk48;
+    struct UnkExplosionList *bucket;
 };
 
 struct UnkWaterSprayTemplate3 {
-    f32 *unk00;
-    f32 *unk04;
-    void *unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 *scale;
+    f32 *pos;
+    void *color;
+    f32 spread;
+    f32 rate;
     f32 unk14;
-    f32 unk18;
-    u16 unk1C;
-    s16 unk1E;
-    Vec3f unk20;
+    f32 arcHeight;
+    u16 parent;
+    s16 kind;
+    Vec3f scaleBuf;
 };
 
-extern u8 D_main_bss_8013A944;
+extern u8 gWaterSprayLoaded;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
-static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate,
+static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration,
                                                 void *color) {
     struct UnkWaterSprayTemplate3 tmpl;
 
-    if (D_main_bss_8013A944 != 0) {
-        tmpl.unk1C = 0xFFFF;
-        tmpl.unk20[1] = y;
-        tmpl.unk1E = type;
-        tmpl.unk04 = anchor;
-        tmpl.unk20[0] = x;
-        tmpl.unk20[2] = x;
-        tmpl.unk00 = tmpl.unk20;
-        tmpl.unk18 = unk18;
-        tmpl.unk10 = 1.0f / rate;
-        tmpl.unk0C = range - x;
-        tmpl.unk08 = color;
+    if (gWaterSprayLoaded != 0) {
+        tmpl.parent = 0xFFFF;
+        tmpl.scaleBuf[1] = height;
+        tmpl.kind = type;
+        tmpl.pos = anchor;
+        tmpl.scaleBuf[0] = width;
+        tmpl.scaleBuf[2] = width;
+        tmpl.scale = tmpl.scaleBuf;
+        tmpl.arcHeight = arcHeight;
+        tmpl.rate = 1.0f / duration;
+        tmpl.spread = endWidth - width;
+        tmpl.color = color;
         spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
     }
 }
 
 s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct UnkExplosionState *s = self->unk04;
+    struct UnkExplosionState *s = self->ctx;
     struct UnkExplosionArgs *args;
     struct UnkExplosionVis *vis;
     struct UnkCameraView *view;
@@ -778,17 +784,17 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
     switch (msg) {
         case 1:
             args = arg;
-            s->unk40 = 0x201;
+            s->flags = 0x201;
             s->color0 = *args->color0;
             s->unk5A = 0;
             s->unk58 = 0;
-            s->unk50 = args->scale;
-            s->unk54 = args->scale;
-            s->unk4C = 0.0f;
+            s->scaleX = args->scale;
+            s->scaleY = args->scale;
+            s->angle = 0.0f;
             *(struct UnkVec3Struct *)s->m[0] = *(struct UnkVec3Struct *)args->pos;
-            s->unk68 = 0.0f;
+            s->frame = 0.0f;
             s->color1 = *args->color1;
-            composeRandomRotationMatrix(s->m[2], s->m[1], 0.0f, 50, 0, 0);
+            randomDirectionInCone(s->m[2], s->m[1], 0.0f, 50, 0, 0);
             s->m[2][0] = 1.0f - s->m[1][0];
             s->m[2][1] = 1.0f - s->m[1][1];
             s->m[2][2] = 1.0f - s->m[1][2];
@@ -796,7 +802,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             *(struct UnkVec3Struct *)s->m[3] = *(struct UnkVec3Struct *)s->m[1];
             scaleVec3ByRandomRange(s->m[3], 0.8f, 3.5f);
             s->unk64 = 0.0f;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             break;
@@ -812,19 +818,19 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             vec3NormalizeInto(s->m[1], s->m[3]);
             angle = acosfApprox(vec3Dot(v, s->m[1])) * 57.29578f;
             view = &CAM_OBJ->view;
-            v[0] = s->m[0][0] - view->unk24;
-            v[1] = s->m[0][1] - view->unk28;
-            v[2] = s->m[0][2] - view->unk2C;
+            v[0] = s->m[0][0] - view->eyeX;
+            v[1] = s->m[0][1] - view->eyeY;
+            v[2] = s->m[0][2] - view->eyeZ;
             vec3Cross(cross, v, s->m[1]);
             if (cross[1] >= 0.0f) {
-                s->unk4C = -angle + 45.0f;
+                s->angle = -angle + 45.0f;
             } else {
-                s->unk4C = angle + 45.0f;
+                s->angle = angle + 45.0f;
             }
             if (s->m[3][1] > 0.0f) {
-                s->unk68 += dt * 10.0f;
-                if (s->unk68 > 5.0f) {
-                    s->unk68 = 5.0f;
+                s->frame += dt * 10.0f;
+                if (s->frame > 5.0f) {
+                    s->frame = 5.0f;
                 }
             }
             angle = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
@@ -833,23 +839,23 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
                 v[1] = angle - 0.2f;
                 v[2] = s->m[0][2];
                 spawnColoredWaterSprayInline(v, 3, 0.05f, 0.2f, 0.2f, 0.4f, 0.5f, &s->color1);
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
             }
             break;
         }
         case 4:
             vis = arg;
-            if (isSphereInViewFrustum(vis->unk00, 0, s->m[0], 1.0f, NULL)) {
-                s->unk42 = *(u16 *)(D_main_bss_80130C08 + 0xC + (s32)s->unk68 * 2);
-                s->unk38 = (s->m[0][0] - vis->unk18) * 256.0f;
-                s->unk3A = (s->m[0][1] - vis->unk1C) * 256.0f;
-                s->unk3C = (s->m[0][2] - vis->unk20) * 256.0f;
-                s->node.next = vis->unk48->head;
+            if (isSphereInViewFrustum(vis->view, 0, s->m[0], 1.0f, NULL)) {
+                s->textureId = *(u16 *)(gParticleSprites + 0xC + (s32)s->frame * 2);
+                s->relX = (s->m[0][0] - vis->originX) * 256.0f;
+                s->relY = (s->m[0][1] - vis->originY) * 256.0f;
+                s->relZ = (s->m[0][2] - vis->originZ) * 256.0f;
+                s->node.next = vis->bucket->head;
                 if (s->node.next != NULL) {
                     s->node.next->prev = &s->node;
                 }
                 s->node.prev = NULL;
-                vis->unk48->head = &s->node;
+                vis->bucket->head = &s->node;
             }
             break;
     }
@@ -865,7 +871,7 @@ struct UnkExplosionTemplate {
 };
 
 
-void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
+void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) {
     struct UnkExplosionTemplate tmpl;
     struct UnkColor4 color0 = { 0x80, 0x30, 0x30, 0xFF };
     struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
@@ -876,11 +882,11 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     s32 count;
     s32 i;
 
-    delta[0] = arg0[0] - view->unk24;
-    delta[1] = arg0[1] - view->unk28;
-    delta[2] = arg0[2] - view->unk2C;
+    delta[0] = origin[0] - view->eyeX;
+    delta[1] = origin[1] - view->eyeY;
+    delta[2] = origin[2] - view->eyeZ;
     dist = vec3Length(delta) / 2.5f;
-    arg1 *= dist;
+    scale *= dist;
     if (dist > 0.0f) {
         count = 7.0f / dist;
     } else {
@@ -889,83 +895,83 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     if (count > 7) {
         count = 7;
     }
-    pos[0] = arg0[0];
-    pos[2] = arg0[2];
+    pos[0] = origin[0];
+    pos[2] = origin[2];
     pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
     tmpl.pos = pos;
     tmpl.unk10 = 0xFFFF;
     tmpl.color0 = &color0;
     tmpl.color1 = &color1;
     for (i = 0; i < count; i++) {
-        tmpl.scale = arg1 + ((rand() & 0x7F) - 64.0f) / 1280.0f;
+        tmpl.scale = scale + ((rand() & 0x7F) - 64.0f) / 1280.0f;
         if (tmpl.scale <= 0.0f) {
             tmpl.scale = 0.001f;
         }
         spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
     }
     spawnOrientedNpc(0x8002, pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
-    distanceAndDopplerNpcHelper(pos, 0.1f, 0.4f);
+    spawnCameraConeSparkBurst(pos, 0.1f, 0.4f);
 }
 
-extern f32 D_main_bss_80130BA4;
-extern f32 D_main_bss_80136FA8;
+extern f32 gMissionElapsedTime;
+extern f32 gWaterWaveAmplitudeWorld;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
-static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 x, f32 range, f32 y, f32 unk18, f32 rate) {
+static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration) {
     struct UnkWaterSprayTemplate2 tmpl;
 
-    if (D_main_bss_8013A944 != 0) {
-        tmpl.unk1C = 0xFFFF;
-        tmpl.unk1E = type;
-        tmpl.unk04 = anchor;
-        tmpl.unk20[0] = x;
-        tmpl.unk20[2] = x;
-        tmpl.unk20[1] = y;
-        tmpl.unk00 = tmpl.unk20;
-        tmpl.unk18 = unk18;
-        tmpl.unk10 = 1.0f / rate;
-        tmpl.unk0C = range - x;
+    if (gWaterSprayLoaded != 0) {
+        tmpl.parent = 0xFFFF;
+        tmpl.kind = type;
+        tmpl.pos = anchor;
+        tmpl.scaleBuf[0] = width;
+        tmpl.scaleBuf[2] = width;
+        tmpl.scaleBuf[1] = height;
+        tmpl.scale = tmpl.scaleBuf;
+        tmpl.arcHeight = arcHeight;
+        tmpl.rate = 1.0f / duration;
+        tmpl.spread = endWidth - width;
         spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
     }
 }
 
-s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
+s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32 arg3) {
     Vec3f pos;
-    s32 v = isTerrainCellBlockedAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058);
+    s32 v = isTerrainCellBlockedAtWorldXz(hitPos[0], hitPos[2], D_main_bss_80138058);
 
     if (v == 0) {
-        spawnMinimalRandomNpc(arg0, 0.5f, (u8 *)D_main_bss_80139920);
-        if (arg2 == getPlayerField2(0)) {
-            if (D_main_bss_8013A8B0 + 0.1f < D_main_bss_80130BA4) {
-                D_main_bss_8013A8B0 = D_main_bss_80130BA4;
-                spawnStubMarkerNpc(((struct UnkVec3Struct *)arg0)->x, ((struct UnkVec3Struct *)arg0)->z, 0.08f,
+        spawnSmokePuff(hitPos, 0.5f, (u8 *)gSmokeColorRamp);
+        if (shooter == getPlayerNpcSlot(0)) {
+            if (gGroundHitMarkerTime + 0.1f < gMissionElapsedTime) {
+                gGroundHitMarkerTime = gMissionElapsedTime;
+                spawnFadingShadowNpc(((struct UnkVec3Struct *)hitPos)->x, ((struct UnkVec3Struct *)hitPos)->z, 0.08f,
                                    0.08f, 12);
             }
             v = (s16)((s16)rand() % 100);
             if (v < 2) {
-                pos[0] = arg1[0];
+                pos[0] = velocity[0];
                 pos[1] = -1.0f;
-                pos[2] = arg1[2];
-                spawnDebris1Npc(arg0, pos, 20.0f, 0.5f, 0.1f);
+                pos[2] = velocity[2];
+                spawnDebris1Npc(hitPos, pos, 20.0f, 0.5f, 0.1f);
             } else if (v < 10) {
-                spawnDestructionEffectBurst(arg0, 0xFFFF, 1.2f, 0.25f, 0.8f, 0.5f);
+                spawnDestructionEffectBurst(hitPos, 0xFFFF, 1.2f, 0.25f, 0.8f, 0.5f);
             }
-            if (gCurrentLevel == 13 && arg0[1] >= 10.0f) {
-                triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
+            if (gCurrentLevel == 13 && hitPos[1] >= 10.0f) {
+                triggerDistanceScaledExplosion(hitPos, 0.1f, 0.4f, 1.0f);
             }
         }
         return 0;
     }
     if (v == 1) {
-        pos[0] = arg0[0];
-        pos[2] = arg0[2];
-        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
+        pos[0] = hitPos[0];
+        pos[2] = hitPos[2];
+        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - gWaterWaveAmplitudeWorld;
         if (gCurrentLevel != 13) {
             spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
-            spawnMinimalRandomNpc(pos, 0.5f, (u8 *)D_main_bss_801398C0);
+            spawnSmokePuff(pos, 0.5f, (u8 *)gSmokeColorRampAlt);
             spawnWaterSprayInline(pos, 1, 0.05f, 0.4f, 0.3f, 0.3f, 0.3f);
-        } else if (arg2 == getPlayerField2(0)) {
-            triggerDistanceScaledExplosion(arg0, 0.1f, 0.4f, 1.0f);
+        } else if (shooter == getPlayerNpcSlot(0)) {
+            triggerDistanceScaledExplosion(hitPos, 0.1f, 0.4f, 1.0f);
         }
         return 1;
     }
@@ -991,12 +997,12 @@ static inline f32 len3Inline(f32 x, f32 y, f32 z) {
     return sqrtfAsm(x * x + y * y + z * z);
 }
 
-void transformLimbStrideAnchorsLocal(u16 arg0, Vec3f arg1, Vec3f arg2) {
+void getNpcModelExtentAndCenter(u16 npc, Vec3f outStride, Vec3f outAnchor) {
     Mat4x3 inv;
     Mat4x3 mtx;
     Vec3f a;
     Vec3f b;
-    struct UnkLimbObject *obj = (struct UnkLimbObject *)getNpcContextByIndex(arg0)->unk0C;
+    struct UnkLimbObject *obj = (struct UnkLimbObject *)getNpcContextByIndex(npc)->mesh;
     f32 (*m)[3] = obj->unk28;
     struct UnkLimbModel *model = obj->unk00;
     f32 *p0 = model->unk5C;
@@ -1005,16 +1011,16 @@ void transformLimbStrideAnchorsLocal(u16 arg0, Vec3f arg1, Vec3f arg2) {
     transformVec3ByMat34(m, p0, a);
     p1 = model->unk68;
     transformVec3ByMat34(m, p1, b);
-    arg1[0] = (p1[0] - p0[0]) * len3Inline(m[0][0], m[1][0], m[2][0]);
-    arg1[1] = (p1[1] - p0[1]) * len3Inline(m[0][1], m[1][1], m[2][1]);
-    arg1[2] = (p1[2] - p0[2]) * len3Inline(m[0][2], m[1][2], m[2][2]);
-    if (arg2 != NULL) {
-        arg2[0] = a[0] + (b[0] - a[0]) * 0.5f;
-        arg2[1] = a[1] + (b[1] - a[1]) * 0.5f;
-        arg2[2] = a[2] + (b[2] - a[2]) * 0.5f;
-        buildMat34FromFrame(mtx, getNpcContextField8(arg0), 1.0f);
+    outStride[0] = (p1[0] - p0[0]) * len3Inline(m[0][0], m[1][0], m[2][0]);
+    outStride[1] = (p1[1] - p0[1]) * len3Inline(m[0][1], m[1][1], m[2][1]);
+    outStride[2] = (p1[2] - p0[2]) * len3Inline(m[0][2], m[1][2], m[2][2]);
+    if (outAnchor != NULL) {
+        outAnchor[0] = a[0] + (b[0] - a[0]) * 0.5f;
+        outAnchor[1] = a[1] + (b[1] - a[1]) * 0.5f;
+        outAnchor[2] = a[2] + (b[2] - a[2]) * 0.5f;
+        buildMat34FromFrame(mtx, getNpcFrame(npc), 1.0f);
         mat3x3InverseInto(inv, mtx);
-        transformVec3ByMat34(inv, arg2, arg2);
+        transformVec3ByMat34(inv, outAnchor, outAnchor);
     }
 }
 
@@ -1031,37 +1037,37 @@ struct UnkParticleNode {
 
 struct UnkParentParticleState {
     Vec3f pos;
-    f32 unk0C;
+    f32 frame;
     struct UnkParticleNode node; /* 0x10 */
     struct meshdef1 mesh;        /* 0x5C */
     void *unkB8;
     void *unkBC;
-    s16 unkC0;
-    s16 unkC2;
-    s16 unkC4;
+    s16 relX;
+    s16 relY;
+    s16 relZ;
     u8 padC6[2];
-    u16 unkC8;
-    u16 unkCA;
+    u16 flags;
+    u16 textureId;
     u8 padCC[0xC];
-    f32 unkD8;
-    f32 unkDC;
+    f32 scaleX;
+    f32 scaleY;
     u8 padE0[4];
     struct UnkColor4 color; /* 0xE4 */
-    f32 unkE8;
-    f32 unkEC;
-    f32 unkF0;
-    f32 unkF4;
-    f32 unkF8;
-    f32 unkFC;
-    Vec3f unk100;
-    u16 unk10C;
-    u16 unk10E;
+    f32 age;
+    f32 alpha;
+    f32 baseSize;
+    f32 size;
+    f32 sizeRate;
+    f32 spread;
+    Vec3f localOffset;
+    u16 parent;
+    u16 parentRef;
 }; // size 0x110
 
 struct UnkParentParticleArgs {
-    f32 unk00;
-    f32 unk04;
-    u16 unk08;
+    f32 spread;
+    f32 size;
+    u16 parent;
 };
 
 struct UnkParentParticleVis {
@@ -1069,7 +1075,7 @@ struct UnkParentParticleVis {
 };
 
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct UnkParentParticleState *s = self->unk04;
+    struct UnkParentParticleState *s = self->ctx;
     struct UnkParentParticleArgs *args;
     struct UnkParentParticleVis *vis;
     struct meshdef1 *mesh;
@@ -1085,10 +1091,10 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
                 mesh = &s->mesh;
             } while (0);
             {
-                // needed to match: the flag constant is loaded before the self->unk04 store
+                // needed to match: the flag constant is loaded before the self->ctx store
                 u32 meshFlags = 0x49000000;
 
-                self->unk04 = s;
+                self->ctx = s;
                 s->mesh.flags = meshFlags;
             }
             s->mesh.facegroup_pointer = (struct facegroup *)&s->unkB8;
@@ -1106,72 +1112,72 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
             s->mesh.vertex_counts[0] = 0;
             s->unkBC = NULL;
             s->unkB8 = NULL;
-            s->unkC4 = 0;
-            s->unkC2 = 0;
-            s->unkC0 = 0;
-            s->unkC8 = 0x300;
-            s->unkC8 |= rand() & 0x1C00;
+            s->relZ = 0;
+            s->relY = 0;
+            s->relX = 0;
+            s->flags = 0x300;
+            s->flags |= rand() & 0x1C00;
             s->color.b = 0xFF;
             s->color.g = 0xFF;
             s->color.r = 0xFF;
             s->color.a = 0xFF;
-            s->unkEC = 255.0f;
-            s->unkF0 = args->unk04;
-            s->unkF4 = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * s->unkF0;
-            s->unkF8 = s->unkF4 * 2.0f - s->unkF4;
-            s->unkD8 = s->unkDC = s->unkF4 + 0.0001f;
-            s->unkCA = D_main_bss_80139910[0];
+            s->alpha = 255.0f;
+            s->baseSize = args->size;
+            s->size = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * s->baseSize;
+            s->sizeRate = s->size * 2.0f - s->size;
+            s->scaleX = s->scaleY = s->size + 0.0001f;
+            s->textureId = gIonExplosion2Textures[0];
             resetMeshFrameStamp(mesh);
             s->pos[0] = -100.0f;
             s->pos[1] = -100.0f;
             s->pos[2] = -100.0f;
-            s->unkE8 = fabsfAsm(((rand() & 0x7F) - 64.0f) / 160.0f);
-            s->unk0C = s->unkE8 * 16.0f;
-            s->unkEC = 255.0f - s->unkE8 * 255.0f * 2.0f;
-            s->unk10C = args->unk08;
-            id = findFreeNpcSlotByKey(0xFFFF, args->unk08);
-            s->unk10E = id;
+            s->age = fabsfAsm(((rand() & 0x7F) - 64.0f) / 160.0f);
+            s->frame = s->age * 16.0f;
+            s->alpha = 255.0f - s->age * 255.0f * 2.0f;
+            s->parent = args->parent;
+            id = createNpcReference(0xFFFF, args->parent);
+            s->parentRef = id;
             if (id == 0xFFFF) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            s->unkFC = args->unk00;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
-            forwardToNpcGeneratorSpawn(s->unk10C, (s32)s->unk100, s->unkFC);
+            s->spread = args->spread;
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
+            pickNpcCameraFacingEffectPoint(s->parent, (s32)s->localOffset, s->spread);
             return 1;
         case 2:
-            if (s->unk10E != 0xFFFF) {
-                destroyNpcSlotChain(s->unk10E);
+            if (s->parentRef != 0xFFFF) {
+                destroyNpcSlotChain(s->parentRef);
             }
             return 1;
         case 3:
-            if (getNextSlotNpcTypeId(s->unk10E) == 0xFFFF) {
-                destroyNpcSlotByIndex(self->unk16);
+            if (getNextNpcIndexInChain(s->parentRef) == 0xFFFF) {
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            s->unkE8 += *(f32 *)arg;
-            s->unk0C = s->unkE8 * 16.0f;
-            s->unkEC = 255.0f - s->unkE8 * 255.0f * 2.0f;
-            s->unkF4 +=s->unkF8 * *(f32 *)arg * 2.0f;
-            s->unkD8 = s->unkDC = s->unkF0;
-            if (s->unkE8 <= 0.5f) {
-                s->color.a = s->unkEC;
+            s->age += *(f32 *)arg;
+            s->frame = s->age * 16.0f;
+            s->alpha = 255.0f - s->age * 255.0f * 2.0f;
+            s->size +=s->sizeRate * *(f32 *)arg * 2.0f;
+            s->scaleX = s->scaleY = s->baseSize;
+            if (s->age <= 0.5f) {
+                s->color.a = s->alpha;
             } else {
-                s->unkEC = 255.0f;
-                s->unkE8 = 0.0f;
-                s->unk0C = 0.0f;
-                forwardToNpcGeneratorSpawn(s->unk10C, (s32)s->unk100, s->unkFC);
-                s->unkF4 = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * s->unkF0;
-                s->unkF8 = s->unkF4 * 2.0f - s->unkF4;
-                s->unkD8 = s->unkDC = s->unkF4;
+                s->alpha = 255.0f;
+                s->age = 0.0f;
+                s->frame = 0.0f;
+                pickNpcCameraFacingEffectPoint(s->parent, (s32)s->localOffset, s->spread);
+                s->size = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * s->baseSize;
+                s->sizeRate = s->size * 2.0f - s->size;
+                s->scaleX = s->scaleY = s->size;
             }
-            buildMat34FromFrame(mtx, getNpcContextField8(s->unk10C), 1.0f);
-            transformVec3ByMat34(mtx, s->unk100, s->pos);
+            buildMat34FromFrame(mtx, getNpcFrame(s->parent), 1.0f);
+            transformVec3ByMat34(mtx, s->localOffset, s->pos);
             return 1;
         case 4:
             vis = arg;
             buildTranslationMat34(s->node.mtx, s->pos[0], s->pos[1], s->pos[2]);
-            s->unkCA = D_main_bss_80139910[(s32)s->unk0C % 8];
+            s->textureId = gIonExplosion2Textures[(s32)s->frame % 8];
             if (isSphereInViewFrustum(vis->head, 0, s->pos, 1.0f, NULL)) {
                 s->node.next = *vis->head;
                 if (s->node.next != NULL) {
@@ -1186,7 +1192,7 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
 }
 
 
-void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3, s32 arg4, u8 arg5) {
+void buildRandomCameraFacingOrientation(f32 *outScaled, f32 *outDir, f32 scale, s32 range, s32 baseAngle, u8 mode) {
     Mat4x3 frame;
     Vec4f q0;
     Vec4f q1;
@@ -1195,16 +1201,16 @@ void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3
     f32 len;
 
     extractFrameFromMat34(frame, (f32 (*)[3])&CAM_OBJ->view);
-    if (arg5 == 0) {
-        if (arg3 == 0) {
-            quatFromAxisAngle(q0, frame[2], arg4);
+    if (mode == 0) {
+        if (range == 0) {
+            quatFromAxisAngle(q0, frame[2], baseAngle);
         } else {
-            quatFromAxisAngle(q1, frame[2], arg4 + (s16)rand() % arg3);
+            quatFromAxisAngle(q1, frame[2], baseAngle + (s16)rand() % range);
             quatFromAxisAngle(q2, frame[1], (s16)rand());
             quatMultiply(q2, q1, q0);
         }
-        rotateVec3ByQuat(q0, frame[1], arg1);
-    } else if (arg3 == 0) {
+        rotateVec3ByQuat(q0, frame[1], outDir);
+    } else if (range == 0) {
         Vec3f up = { 0.0f, 1.0f, 0.0f };
         Vec3f fwd;
 
@@ -1222,19 +1228,19 @@ void buildRandomCameraFacingOrientation(f32 *arg0, f32 *arg1, f32 arg2, s32 arg3
         }
         vec3Cross(side, fwd, frame[1]);
         if (vec3Length(side) > 0.00001f) {
-            quatFromAxisAngleSafe(q0, side, arg4);
-            rotateVec3ByQuat(q0, fwd, arg1);
+            quatFromAxisAngleSafe(q0, side, baseAngle);
+            rotateVec3ByQuat(q0, fwd, outDir);
         }
     } else {
-        quatFromAxisAngle(q1, frame[1], arg4 + (s16)rand() % arg3);
+        quatFromAxisAngle(q1, frame[1], baseAngle + (s16)rand() % range);
         quatFromAxisAngle(q2, frame[2], (s16)rand());
         quatMultiply(q2, q1, q0);
-        rotateVec3ByQuat(q0, frame[2], arg1);
+        rotateVec3ByQuat(q0, frame[2], outDir);
     }
-    if (arg0 != NULL) {
-        arg0[0] = arg1[0] * arg2;
-        arg0[1] = arg1[1] * arg2;
-        arg0[2] = arg1[2] * arg2;
+    if (outScaled != NULL) {
+        outScaled[0] = outDir[0] * scale;
+        outScaled[1] = outDir[1] * scale;
+        outScaled[2] = outDir[2] * scale;
     }
 }
 
@@ -1248,21 +1254,21 @@ struct UnkDebrisTemplate {
     f32 unk1C;
 };
 
-extern s32 D_main_bss_80139740;
+extern s32 gLightsPalette;
 
-void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
+void spawnScaledOrientedEffectTriple(f32 *pos, f32 scale) {
     struct UnkColor4 color = { 0xE7, 0xFA, 0xFF, 0xFF };
     struct UnkDebrisTemplate tmpl;
     f32 y;
 
-    spawnOrientedNpc(3, arg0, 0, &color, arg1 * 0.1f, arg1 * 0.7f, arg1 * 0.7f, arg1 * 0.37f);
-    spawnOrientedNpc(1, arg0, 0, &color, arg1 * 0.15f, arg1 * 1.5f, arg1 * 0.5f, arg1 * 0.7f);
-    y = sampleTerrainHeightAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058, 0) - 2.0f;
-    if (y < arg0[1]) {
-        tmpl.pos[0] = arg0[0];
+    spawnOrientedNpc(3, pos, 0, &color, scale * 0.1f, scale * 0.7f, scale * 0.7f, scale * 0.37f);
+    spawnOrientedNpc(1, pos, 0, &color, scale * 0.15f, scale * 1.5f, scale * 0.5f, scale * 0.7f);
+    y = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - 2.0f;
+    if (y < pos[1]) {
+        tmpl.pos[0] = pos[0];
         tmpl.pos[1] = y;
-        tmpl.pos[2] = arg0[2];
-        tmpl.unk14 = D_main_bss_80139740;
+        tmpl.pos[2] = pos[2];
+        tmpl.unk14 = gLightsPalette;
         tmpl.unk0C = 4.0f;
         tmpl.unk18 = 0x30;
         tmpl.unk19 = 0x40;
@@ -1275,43 +1281,43 @@ void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
 struct UnkHeavyBurstState {
     struct UnkHeavyBurstState *next;
     struct UnkHeavyBurstState *prev;
-    s16 unk08;
-    s16 unk0A;
-    s16 unk0C;
+    s16 relX;
+    s16 relY;
+    s16 relZ;
     u8 pad0E[2];
-    u16 unk10;
-    u16 unk12;
+    u16 flags;
+    u16 textureId;
     u8 pad14[8];
     s32 unk1C;
-    f32 unk20;
-    f32 unk24;
+    f32 scaleX;
+    f32 scaleY;
     s16 unk28;
     s16 unk2A;
     struct UnkColor4 color;
     Vec3f pos;
-    f32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-    f32 unk58;
-    f32 unk5C;
-    f32 unk60;
-    f32 unk64;
+    f32 startScale;
+    f32 rate;
+    f32 growth;
+    f32 growthX;
+    f32 growthY;
+    f32 pullToCamera;
+    f32 scaleRange;
+    f32 targetScaleX;
+    f32 targetScaleY;
+    f32 progress;
+    f32 fadeStart;
 };
 
 struct UnkHeavyBurstArgs {
     f32 *pos;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
+    f32 startScale;
+    f32 endScale;
+    f32 rate;
+    f32 growth;
+    f32 growthX;
+    f32 growthY;
+    f32 pullToCamera;
+    f32 fadeStart;
 };
 
 struct UnkHeavyBurstList {
@@ -1320,19 +1326,19 @@ struct UnkHeavyBurstList {
 };
 
 struct UnkHeavyBurstVis {
-    void *unk00;
+    void *view;
     u8 pad04[0x14];
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
+    f32 originX;
+    f32 originY;
+    f32 originZ;
     u8 pad24[0x24];
-    struct UnkHeavyBurstList *unk48;
+    struct UnkHeavyBurstList *bucket;
 };
 
 f32 cosf(f32);
 
 s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct UnkHeavyBurstState *s = self->unk04;
+    struct UnkHeavyBurstState *s = self->ctx;
     struct UnkHeavyBurstArgs *args;
     struct UnkHeavyBurstVis *vis;
     struct UnkCameraView *view;
@@ -1343,69 +1349,69 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
     switch (msg) {
         case 1:
             args = arg;
-            s->unk10 = 0x301;
+            s->flags = 0x301;
             s->color.r = 0xFF;
             s->color.g = 0xFF;
             s->color.b = 0xFF;
             s->color.a = 0xFF;
-            s->unk0C = 0;
-            s->unk0A = 0;
-            s->unk08 = 0;
+            s->relZ = 0;
+            s->relY = 0;
+            s->relX = 0;
             s->unk2A = 0;
             s->unk28 = 0;
             s->unk1C = 0;
-            s->unk3C = args->unk04;
-            s->unk44 = args->unk10;
-            s->unk12 = *(u16 *)(D_main_bss_80130C08 + 0x20);
-            s->unk20 = 0.001f;
-            s->unk24 = 0.001f;
+            s->startScale = args->startScale;
+            s->growth = args->growth;
+            s->textureId = *(u16 *)(gParticleSprites + 0x20);
+            s->scaleX = 0.001f;
+            s->scaleY = 0.001f;
             *(struct UnkVec3Struct *)s->pos = *(struct UnkVec3Struct *)args->pos;
-            s->unk60 = 0.0f;
-            s->unk40 = args->unk0C;
-            s->unk58 = 1.0f;
-            s->unk5C = 1.0f;
-            s->unk54 = args->unk08 - args->unk04;
-            s->unk50 = args->unk1C;
-            s->unk48 = args->unk14;
-            s->unk4C = args->unk18;
-            s->unk64 = args->unk20;
-            if (s->unk64 == 0.0f) {
-                s->unk64 = 0.033333335f;
+            s->progress = 0.0f;
+            s->rate = args->rate;
+            s->targetScaleX = 1.0f;
+            s->targetScaleY = 1.0f;
+            s->scaleRange = args->endScale - args->startScale;
+            s->pullToCamera = args->pullToCamera;
+            s->growthX = args->growthX;
+            s->growthY = args->growthY;
+            s->fadeStart = args->fadeStart;
+            if (s->fadeStart == 0.0f) {
+                s->fadeStart = 0.033333335f;
             }
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             break;
         case 3:
             dt = *(f32 *)arg;
-            s->unk60 += s->unk40 * dt;
-            if (s->unk60 < 1.0f) {
-                s->unk58 = s->unk3C + (1.0f - cosf(s->unk60 * 3.1415927f * 0.5f)) * s->unk54 * (s->unk44 * 3.0f) *
-                                          s->unk48;
-                s->unk5C = s->unk3C + (1.0f - cosf(s->unk60 * 3.1415927f * 0.5f)) * s->unk54 * (s->unk44 * 0.25f) *
-                                          s->unk4C;
-                s->unk20 = s->unk58;
-                if (s->unk20 < 0.001f) {
-                    s->unk20 = 0.001f;
+            s->progress += s->rate * dt;
+            if (s->progress < 1.0f) {
+                s->targetScaleX = s->startScale + (1.0f - cosf(s->progress * 3.1415927f * 0.5f)) * s->scaleRange * (s->growth * 3.0f) *
+                                          s->growthX;
+                s->targetScaleY = s->startScale + (1.0f - cosf(s->progress * 3.1415927f * 0.5f)) * s->scaleRange * (s->growth * 0.25f) *
+                                          s->growthY;
+                s->scaleX = s->targetScaleX;
+                if (s->scaleX < 0.001f) {
+                    s->scaleX = 0.001f;
                 }
-                s->unk24 = s->unk5C;
-                if (s->unk24 < 0.001f) {
-                    s->unk24 = 0.001f;
+                s->scaleY = s->targetScaleY;
+                if (s->scaleY < 0.001f) {
+                    s->scaleY = 0.001f;
                 }
-                if (s->unk60 > s->unk64) {
-                    s->color.a = (1.0f - s->unk60) * (1.0f / s->unk64) * 255.0f;
+                if (s->progress > s->fadeStart) {
+                    s->color.a = (1.0f - s->progress) * (1.0f / s->fadeStart) * 255.0f;
                 }
-                if (s->unk50 > 0.0f) {
+                if (s->pullToCamera > 0.0f) {
                     view = &CAM_OBJ->view;
-                    d[0] = view->unk24 - s->pos[0];
-                    d[1] = view->unk28 - s->pos[1];
-                    d[2] = view->unk2C - s->pos[2];
-                    s->pos[0] += d[0] * s->unk50 * dt;
-                    s->pos[1] += d[1] * s->unk50 * dt;
-                    s->pos[2] += d[2] * s->unk50 * dt;
+                    d[0] = view->eyeX - s->pos[0];
+                    d[1] = view->eyeY - s->pos[1];
+                    d[2] = view->eyeZ - s->pos[2];
+                    s->pos[0] += d[0] * s->pullToCamera * dt;
+                    s->pos[1] += d[1] * s->pullToCamera * dt;
+                    s->pos[2] += d[2] * s->pullToCamera * dt;
                 }
             } else {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
             break;
@@ -1417,40 +1423,40 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
             if (vis == NULL) {
                 vis = NULL;
             }
-            if (isSphereInViewFrustum(vis->unk00, 0, s->pos, (s->unk5C < s->unk58) ? s->unk58 : s->unk5C,
+            if (isSphereInViewFrustum(vis->view, 0, s->pos, (s->targetScaleY < s->targetScaleX) ? s->targetScaleX : s->targetScaleY,
                                                  NULL)) {
-                s->unk08 = (s->pos[0] - vis->unk18) * 256.0f;
-                s->unk0A = (s->pos[1] - vis->unk1C) * 256.0f;
-                s->unk0C = (s->pos[2] - vis->unk20) * 256.0f;
-                s->next = vis->unk48->head;
+                s->relX = (s->pos[0] - vis->originX) * 256.0f;
+                s->relY = (s->pos[1] - vis->originY) * 256.0f;
+                s->relZ = (s->pos[2] - vis->originZ) * 256.0f;
+                s->next = vis->bucket->head;
                 if (s->next != NULL) {
                     s->next->prev = s;
                 }
                 s->prev = NULL;
-                ((struct UnkHeavyBurstVis *)arg)->unk48->head = s;
+                ((struct UnkHeavyBurstVis *)arg)->bucket->head = s;
             }
             break;
     }
     return 1;
 }
 
-void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 arg3) {
+void buildNpcAnchoredCameraEffectTransform(u16 npc, void *outPos, s32 outLocal, f32 spread) {
     Vec3f d;
     Vec3f c;
     Vec3f anchor;
     Mat4x3 mtx;
     struct UnkCameraObject *cam = gPrimaryViewCamera;
-    f32 (*m)[3] = getNpcContextField8(arg0);
+    f32 (*m)[3] = getNpcFrame(npc);
     f32 len; // needed to match: also holds the first dot product
     f32 dotB;
     f32 dotC;
 
-    d[0] = m[0][0] - cam->view.unk24;
-    d[1] = m[0][1] - cam->view.unk28;
-    d[2] = m[0][2] - cam->view.unk2C;
+    d[0] = m[0][0] - cam->view.eyeX;
+    d[1] = m[0][1] - cam->view.eyeY;
+    d[2] = m[0][2] - cam->view.eyeZ;
     len = vec3Length(d);
     if (len == 0.0f) {
-        *(struct UnkVec3Struct *)arg1 = *(struct UnkVec3Struct *)m[0];
+        *(struct UnkVec3Struct *)outPos = *(struct UnkVec3Struct *)m[0];
         return;
     }
     d[0] /= len;
@@ -1460,80 +1466,80 @@ void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 a
     dotB = vec3Dot(m[2], d);
     vec3Cross(c, m[2], m[1]);
     dotC = vec3Dot(c, d);
-    transformLimbStrideAnchorsLocal(arg0, d, anchor);
+    getNpcModelExtentAndCenter(npc, d, anchor);
     switch ((s16)((s16)rand() % 3)) {
         case 0:
-            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * arg3));
-            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * arg3));
+            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * spread));
+            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * spread));
             if (len >= 0.0f) {
-                c[2] = d[2] * -0.5f * arg3;
+                c[2] = d[2] * -0.5f * spread;
             } else {
-                c[2] = d[2] * 0.5f * arg3;
+                c[2] = d[2] * 0.5f * spread;
             }
             break;
         case 1:
-            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * arg3));
+            c[0] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[0] * 0.5f * spread));
             if (dotB >= 0.0f) {
-                c[1] = d[1] * -0.5f * arg3;
+                c[1] = d[1] * -0.5f * spread;
             } else {
-                c[1] = d[1] * 0.5f * arg3;
+                c[1] = d[1] * 0.5f * spread;
             }
-            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * arg3));
+            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * spread));
             break;
         case 2:
             if (dotC >= 0.0f) {
-                c[0] = d[0] * -0.5f * arg3;
+                c[0] = d[0] * -0.5f * spread;
             } else {
-                c[0] = d[0] * 0.5f * arg3;
+                c[0] = d[0] * 0.5f * spread;
             }
-            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * arg3));
-            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * arg3));
+            c[1] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[1] * 0.5f * spread));
+            c[2] = ((rand() & 0x7F) - 64.0f) / (64.0f / (d[2] * 0.5f * spread));
             break;
     }
     c[0] = anchor[0] + c[0];
     c[1] = anchor[1] + c[1];
     c[2] = anchor[2] + c[2];
-    if (arg2 != 0) {
-        *(struct UnkVec3Struct *)arg2 = *(struct UnkVec3Struct *)c;
+    if (outLocal != 0) {
+        *(struct UnkVec3Struct *)outLocal = *(struct UnkVec3Struct *)c;
     }
     buildMat34FromFrame(mtx, m, 1.0f);
-    transformVec3ByMat34(mtx, c, arg1);
+    transformVec3ByMat34(mtx, c, outPos);
 }
 
 
-void computeWalkerLimbStrideTargets(u16 arg0, Vec3f arg1, Vec3f arg2, Vec3f arg3, f32 arg4) {
+void computeWalkerLimbStrideTargets(u16 npc, Vec3f outBase, Vec3f outEdgeA, Vec3f outEdgeB, f32 scale) {
     Vec3f stride;
     Vec3f anchor;
     Vec3f tmp;
     Mat4x3 mtx;
 
-    buildMat34FromFrame(mtx, getNpcContextField8(arg0), 1.0f);
-    transformLimbStrideAnchorsLocal(arg0, stride, anchor);
-    tmp[0] = anchor[0] - stride[0] * 0.5f * arg4;
-    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
-    tmp[2] = anchor[2] - stride[2] * 0.5f * arg4;
-    transformVec3ByMat34(mtx, tmp, arg1);
-    tmp[0] = anchor[0] + stride[0] * 0.5f * arg4;
-    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
-    tmp[2] = anchor[2] - stride[2] * 0.5f * arg4;
+    buildMat34FromFrame(mtx, getNpcFrame(npc), 1.0f);
+    getNpcModelExtentAndCenter(npc, stride, anchor);
+    tmp[0] = anchor[0] - stride[0] * 0.5f * scale;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * scale;
+    tmp[2] = anchor[2] - stride[2] * 0.5f * scale;
+    transformVec3ByMat34(mtx, tmp, outBase);
+    tmp[0] = anchor[0] + stride[0] * 0.5f * scale;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * scale;
+    tmp[2] = anchor[2] - stride[2] * 0.5f * scale;
     transformVec3ByMat34(mtx, tmp, tmp);
-    arg2[0] = tmp[0] - arg1[0];
-    arg2[1] = tmp[1] - arg1[1];
-    arg2[2] = tmp[2] - arg1[2];
-    tmp[0] = anchor[0] - stride[0] * 0.5f * arg4;
-    tmp[1] = anchor[1] + stride[1] * 0.5f * arg4;
-    tmp[2] = anchor[2] + stride[2] * 0.5f * arg4;
+    outEdgeA[0] = tmp[0] - outBase[0];
+    outEdgeA[1] = tmp[1] - outBase[1];
+    outEdgeA[2] = tmp[2] - outBase[2];
+    tmp[0] = anchor[0] - stride[0] * 0.5f * scale;
+    tmp[1] = anchor[1] + stride[1] * 0.5f * scale;
+    tmp[2] = anchor[2] + stride[2] * 0.5f * scale;
     transformVec3ByMat34(mtx, tmp, tmp);
-    arg3[0] = tmp[0] - arg1[0];
-    arg3[1] = tmp[1] - arg1[1];
-    arg3[2] = tmp[2] - arg1[2];
+    outEdgeB[0] = tmp[0] - outBase[0];
+    outEdgeB[1] = tmp[1] - outBase[1];
+    outEdgeB[2] = tmp[2] - outBase[2];
 }
 
 struct UnkMotionNpc {
     u8 pad00[4];
-    u16 unk04;
+    u16 kind;
     u8 pad06[2];
-    f32 *unk08;
+    f32 *motion;
 };
 
 extern s32 D_8010CA20;
@@ -1544,10 +1550,10 @@ static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct 
     dst->z = src[2] - src[5] * t;
 }
 
-void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
+void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *hit) {
     Vec3f pos;
     Vec3f unusedTmp; // needed to match: unused local, gives the 0x40 frame
-    f32 *src = arg0->unk08;
+    f32 *src = hit->motion;
     f32 scale;
 
     if (src != NULL) {
@@ -1556,7 +1562,7 @@ void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
         } else {
             *(struct UnkVec3Struct *)pos = *(struct UnkVec3Struct *)src;
         }
-        switch (arg0->unk04) {
+        switch (hit->kind) {
             case 8:
             case 9:
                 break;
@@ -1567,40 +1573,40 @@ void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *arg0) {
             case 11:
             case 13:
             case 14:
-                spawnNpcType0xAFromTemplate(pos, 0.6f);
+                spawnExplosionSprite(pos, 0.6f);
                 break;
             default:
                 scale = 0.2f;
-                distanceAndDopplerNpcHelper(pos, 0.05f, scale);
-                spawnNpcType0xAFromTemplate(pos, scale);
+                spawnCameraConeSparkBurst(pos, 0.05f, scale);
+                spawnExplosionSprite(pos, scale);
                 break;
         }
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", D_main_8003D220);
+INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustBurstColor);
 
-INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", D_main_8003D224);
+INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustSplashColor);
 
 struct UnkGeneratorDatEntry {
     struct dat_item_header header;
     Vec3f pos; /* 0x10 */
 };
 
-extern struct UnkColor4 D_main_8003D220;
-extern struct UnkColor4 D_main_8003D224;
+extern struct UnkColor4 gSullustBurstColor;
+extern struct UnkColor4 gSullustSplashColor;
 
-static inline f32 distanceFromCameraToPointInline(Vec3f arg0) {
+static inline f32 distanceFromCameraToPointInline(Vec3f point) {
     Vec3f delta;
     struct UnkCameraView *view = &CAM_OBJ->view;
 
-    delta[0] = arg0[0] - view->unk24;
-    delta[1] = arg0[1] - view->unk28;
-    delta[2] = arg0[2] - view->unk2C;
+    delta[0] = point[0] - view->eyeX;
+    delta[1] = point[1] - view->eyeY;
+    delta[2] = point[2] - view->eyeZ;
     return vec3Length(delta);
 }
 
-void npcPowerGeneratorHandleDestruction(void) {
+void updateSullustAmbientBursts(void) {
     Vec3f d;
     Vec3f cam;
     Vec3f fwd;
@@ -1623,14 +1629,14 @@ void npcPowerGeneratorHandleDestruction(void) {
     s32 found;
     u8 more;
 
-    if (gCurrentLevel == 13 && D_main_bss_80130BA4 > D_main_bss_8013A8B4) {
+    if (gCurrentLevel == 13 && gMissionElapsedTime > gNextSullustBurstTime) {
         view = &CAM_OBJ->view;
-        cam[0] = view->unk24;
-        cam[1] = view->unk28;
-        cam[2] = view->unk2C;
-        fwd[0] = view->unk08;
-        fwd[1] = view->unk14;
-        fwd[2] = view->unk20;
+        cam[0] = view->eyeX;
+        cam[1] = view->eyeY;
+        cam[2] = view->eyeZ;
+        fwd[0] = view->fwdX;
+        fwd[1] = view->fwdY;
+        fwd[2] = view->fwdZ;
         i = 0;
         found = 0;
         more = 1;
@@ -1653,8 +1659,8 @@ void npcPowerGeneratorHandleDestruction(void) {
             i++;
         }
         if (found != 0) {
-            color0 = D_main_8003D220;
-            color1 = D_main_8003D224;
+            color0 = gSullustBurstColor;
+            color1 = gSullustSplashColor;
             obj = (struct UnkGeneratorDatEntry *)gLevelDat.file->type2_ptrs[idx[(s16)rand() % found]];
             scale = 0.2f;
             len = distanceFromCameraToPointInline(obj->pos);
@@ -1694,10 +1700,10 @@ void npcPowerGeneratorHandleDestruction(void) {
             }
             spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
-            distanceAndDopplerNpcHelper(ep, 0.2f, 0.4f);
-            spawnMinimalRandomNpc(ep, 2.5f, (u8 *)D_main_bss_801398C0);
+            spawnCameraConeSparkBurst(ep, 0.2f, 0.4f);
+            spawnSmokePuff(ep, 2.5f, (u8 *)gSmokeColorRampAlt);
             if (rand() & 3) {
-                composeRandomRotationMatrix(fwd, dir, 0.6f, 40, 0, 0);
+                randomDirectionInCone(fwd, dir, 0.6f, 40, 0, 0);
                 ep[0] += fwd[0];
                 ep[1] += fwd[1];
                 ep[2] += fwd[2];
@@ -1707,90 +1713,90 @@ void npcPowerGeneratorHandleDestruction(void) {
             }
             fwd[0] = fwd[1] = fwd[2] = 0.0f;
             play3DSoundEvent(0, (struct Unk3DVecCopy *)ep, (struct Unk3DVecCopy *)fwd, 18.0f, 0.5f, 0, 125, 90, 20);
-            D_main_bss_8013A8B4 = D_main_bss_80130BA4 +
+            gNextSullustBurstTime = gMissionElapsedTime +
                                   (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 0.5f) / ((f32)found / 3.0f);
         } else {
-            D_main_bss_8013A8B4 = D_main_bss_80130BA4;
+            gNextSullustBurstTime = gMissionElapsedTime;
         }
     }
 }
 
-u16 spawnDirectionalDebrisBurstAnchored(u16 arg0, f32 *arg1, s32 arg2, f32 arg3, f32 arg4, s32 arg5) {
+u16 spawnDirectionalDebrisBurstAnchored(u16 parent, f32 *pos, s32 offset, f32 size, f32 fallSpeed, s32 palette) {
     struct UnkBurstVariantTemplate tmpl;
     u16 idx;
-    f32 a;
-    f32 b;
+    f32 startSize;
+    f32 endSize;
 
-    tmpl.unk00 = 5.0f;
-    tmpl.pos = *(struct UnkVec3Struct *)arg1;
-    tmpl.unk14 = -arg4;
-    tmpl.unk10 = 0.0f;
-    tmpl.unk18 = 0.0f;
-    tmpl.unk1C = 0.0f;
-    tmpl.unk20 = 0.0f;
-    tmpl.unk24 = 0.0f;
-    tmpl.unk28 = 1.0f;
-    tmpl.unk2C = 1.0f;
-    tmpl.unk30 = 0.0f;
-    tmpl.unk34 = 0.0f;
-    tmpl.unk38 = 0.025f;
-    tmpl.unk3C = 30;
-    tmpl.unk3E = 30;
-    tmpl.unk40 = 10.0f;
-    tmpl.unk44 = 0.0f;
-    tmpl.unk48 = 0.0f;
-    tmpl.unk4C = 0.5f;
-    tmpl.unk50 = 0.0f;
-    tmpl.unk54 = 0.05f;
+    tmpl.cullRadius = 5.0f;
+    tmpl.pos = *(struct UnkVec3Struct *)pos;
+    tmpl.velY = -fallSpeed;
+    tmpl.velX = 0.0f;
+    tmpl.velZ = 0.0f;
+    tmpl.speedJitter = 0.0f;
+    tmpl.spreadAxisAX = 0.0f;
+    tmpl.spreadAxisAY = 0.0f;
+    tmpl.spreadAxisAZ = 1.0f;
+    tmpl.spreadAxisBX = 1.0f;
+    tmpl.spreadAxisBY = 0.0f;
+    tmpl.spreadAxisBZ = 0.0f;
+    tmpl.posSpread = 0.025f;
+    tmpl.spreadAngleA = 30;
+    tmpl.spreadAngleB = 30;
+    tmpl.spawnRate = 10.0f;
+    tmpl.spawnRateJitter = 0.0f;
+    tmpl.spawnRateDecay = 0.0f;
+    tmpl.lifetime = 0.5f;
+    tmpl.lifetimeJitter = 0.0f;
+    tmpl.drag = 0.05f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.unk64 = D_main_bss_80130C08 + 0x1C;
-    tmpl.unk6C = 1;
-    a = arg3 * 0.5f;
-    b = arg3 * 3.0f * 0.5f;
-    if (arg5 == 0) {
-        u8 *v;
+    tmpl.sprites = gParticleSprites + 0x1C;
+    tmpl.spriteCount = 1;
+    startSize = size * 0.5f;
+    endSize = size * 3.0f * 0.5f;
+    if (palette == 0) {
+        u8 *ramp;
 
         if (gCurrentLevel == 4) {
-            v = D_main_bss_80130C04 + 0xC0;
+            ramp = gParticlePalette + 0xC0;
         } else {
-            v = D_main_bss_80130C04 + 0x80;
+            ramp = gParticlePalette + 0x80;
         }
-        tmpl.unk68 = v;
-        tmpl.unk6D = 0x10;
+        tmpl.palette = ramp;
+        tmpl.paletteCount = 0x10;
     } else {
-        tmpl.unk68 = (u8 *)arg5; /* arg5 is an effect table pointer passed as s32 */
-        tmpl.unk6D = 0x10;
+        tmpl.palette = (u8 *)palette; /* palette is an effect table pointer passed as s32 */
+        tmpl.paletteCount = 0x10;
     }
-    tmpl.unk70 = (u32)(a * 256.0f + 1.0f);
-    tmpl.unk72 = (u32)(b * 256.0f + 1.0f);
-    tmpl.unk74 = 5;
-    tmpl.unk78 = 0x09000000;
-    tmpl.unk7C = 3;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    attachChildNpcByIndex(idx, &D_main_bss_8013A8C0);
-    assignNpcTargetAndPosition(idx, arg0, (struct UnkTargetVec3Words *)arg2, 0);
+    tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+    tmpl.endSize = (u32)(endSize * 256.0f + 1.0f);
+    tmpl.particleCount = 5;
+    tmpl.meshFlags = 0x09000000;
+    tmpl.flags = 3;
+    idx = spawnParticleEmitter(&tmpl);
+    addEmitterForceField(idx, &D_main_bss_8013A8C0);
+    attachEmitterToNpc(idx, parent, (struct UnkTargetVec3Words *)offset, 0);
     return idx;
 }
 
 struct UnkTrailSource {
     u8 pad00[0x24];
-    Vec3f unk24;
+    Vec3f velocity;
 };
 
 struct UnkTrailTemplate {
-    struct UnkTrailSource *unk00;
-    s32 unk04;
-    void *unk08;
-    void *unk0C;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    s16 unk2C;
+    struct UnkTrailSource *source;
+    s32 offset;
+    void *color;
+    void *palette;
+    f32 halfWidth;
+    f32 length;
+    f32 roll;
+    f32 yaw;
+    f32 rate;
+    f32 size;
+    f32 fallSpeed;
+    s16 parent;
 };
 
 struct UnkMat43Copy {
@@ -1808,18 +1814,18 @@ struct UnkWakeState {
     Vec3f unk6C;
     struct MeshInstance *mesh0;
     struct MeshInstance *mesh1;
-    Vec3f unk80;
-    f32 unk8C;
-    f32 unk90;
-    f32 unk94;
+    Vec3f scale;
+    f32 growX;
+    f32 growY;
+    f32 growZ;
     struct rgba color;
-    f32 unk9C;
-    f32 unkA0;
-    f32 unkA4;
+    f32 radius;
+    f32 rate;
+    f32 progress;
 };
 
 s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct UnkWakeState *s = self->unk04;
+    struct UnkWakeState *s = self->ctx;
     struct UnkTrailTemplate *args;
     Vec3f side;
     Vec3f pos;
@@ -1837,55 +1843,55 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             setMeshInstanceFlags((struct UnkMeshTree *)s->mesh0, NULL, 0x09010000, 0);
             s->mesh1 = instantiateNamedMeshInstance((u8 *)"wake");
             setMeshInstanceFlags((struct UnkMeshTree *)s->mesh1, NULL, 0x09010000, 0);
-            *(struct UnkMat43Copy *)s->m0 = *(struct UnkMat43Copy *)args->unk00;
+            *(struct UnkMat43Copy *)s->m0 = *(struct UnkMat43Copy *)args->source;
             vec3Cross(side, s->m0[2], s->m0[1]);
-            r = ((rand() & 0x7F) - 64.0f) / (64.0f / args->unk10);
+            r = ((rand() & 0x7F) - 64.0f) / (64.0f / args->halfWidth);
             pos[0] = s->m0[0][0] + side[0] * r;
             pos[1] = s->m0[0][1] + side[1] * r;
             pos[2] = s->m0[0][2] + side[2] * r;
-            spawnDirectionalDebrisBurstAnchored(args->unk2C, pos, args->unk04, args->unk24, args->unk28,
-                                                (s32)args->unk0C);
+            spawnDirectionalDebrisBurstAnchored(args->parent, pos, args->offset, args->size, args->fallSpeed,
+                                                (s32)args->palette);
             *(struct UnkVec3Struct *)s->unk60 = *(struct UnkVec3Struct *)s->m0[1];
             *(struct UnkVec3Struct *)s->unk6C = *(struct UnkVec3Struct *)s->m0[2];
-            s->m0[0][0] -= side[0] * args->unk10;
-            s->m0[0][1] -= side[1] * args->unk10;
-            s->m0[0][2] -= side[2] * args->unk10;
+            s->m0[0][0] -= side[0] * args->halfWidth;
+            s->m0[0][1] -= side[1] * args->halfWidth;
+            s->m0[0][2] -= side[2] * args->halfWidth;
             quatFromAxisAngle(q0, side, 5.0f);
-            quatFromAxisAngle(q1, s->m0[1], args->unk1C);
+            quatFromAxisAngle(q1, s->m0[1], args->yaw);
             quatMultiply(q0, q1, q2);
             *(struct Vec4Struct *)q1 = *(struct Vec4Struct *)q2;
-            quatFromAxisAngle(q2, s->m0[2], args->unk18);
+            quatFromAxisAngle(q2, s->m0[2], args->roll);
             quatMultiply(q1, q2, q0);
             rotateVec3ByQuat(q0, s->m0[1], s->m0[1]);
             rotateVec3ByQuat(q0, s->m0[2], s->m0[2]);
-            *(struct UnkMat43Copy *)s->m1 = *(struct UnkMat43Copy *)args->unk00;
-            s->m1[0][0] += side[0] * args->unk10;
-            s->m1[0][1] += side[1] * args->unk10;
-            s->m1[0][2] += side[2] * args->unk10;
+            *(struct UnkMat43Copy *)s->m1 = *(struct UnkMat43Copy *)args->source;
+            s->m1[0][0] += side[0] * args->halfWidth;
+            s->m1[0][1] += side[1] * args->halfWidth;
+            s->m1[0][2] += side[2] * args->halfWidth;
             quatFromAxisAngle(q0, side, 5.0f);
-            quatFromAxisAngle(q1, s->m1[1], -args->unk1C);
+            quatFromAxisAngle(q1, s->m1[1], -args->yaw);
             quatMultiply(q0, q1, q2);
             *(struct Vec4Struct *)q1 = *(struct Vec4Struct *)q2;
-            quatFromAxisAngle(q2, s->m1[2], -args->unk18);
+            quatFromAxisAngle(q2, s->m1[2], -args->roll);
             quatMultiply(q1, q2, q0);
             rotateVec3ByQuat(q0, s->m1[1], s->m1[1]);
             rotateVec3ByQuat(q0, s->m1[2], s->m1[2]);
-            s->color.r = ((u8 *)args->unk08)[0];
-            s->color.g = ((u8 *)args->unk08)[1];
-            s->color.b = ((u8 *)args->unk08)[2];
+            s->color.r = ((u8 *)args->color)[0];
+            s->color.g = ((u8 *)args->color)[1];
+            s->color.b = ((u8 *)args->color)[2];
             s->color.a = 0xFF;
             applyRgbaTintToMeshVertices(s->mesh0, &s->color);
             applyRgbaTintToMeshVertices(s->mesh1, &s->color);
-            s->unk9C = s->mesh0->object_entry->afloat_list[2];
-            s->unk80[0] = 0.2f;
-            s->unk80[1] = 0.2f;
-            s->unk80[2] = args->unk14 * 0.2f;
-            s->unk8C = 0.2f;
-            s->unk90 = 0.2f;
-            s->unk94 = args->unk14 * 0.4f;
-            s->unkA4 = 0.0f;
-            s->unkA0 = args->unk20;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            s->radius = s->mesh0->object_entry->afloat_list[2];
+            s->scale[0] = 0.2f;
+            s->scale[1] = 0.2f;
+            s->scale[2] = args->length * 0.2f;
+            s->growX = 0.2f;
+            s->growY = 0.2f;
+            s->growZ = args->length * 0.4f;
+            s->progress = 0.0f;
+            s->rate = args->rate;
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             releaseMeshInstance(s->mesh0);
@@ -1893,40 +1899,40 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             return 1;
         case 3:
             dt = *(f32 *)arg;
-            s->unkA4 += dt * s->unkA0;
-            if (s->unkA4 < 1.0f) {
-                s->color.a = 255.0f - s->unkA4 * 255.0f;
+            s->progress += dt * s->rate;
+            if (s->progress < 1.0f) {
+                s->color.a = 255.0f - s->progress * 255.0f;
                 applyRgbaTintToMeshVertices(s->mesh0, &s->color);
                 applyRgbaTintToMeshVertices(s->mesh1, &s->color);
-                s->unk80[0] += s->unk8C * dt * s->unkA0;
-                s->unk80[1] += s->unk90 * dt * s->unkA0;
-                s->unk80[2] += s->unk94 * dt * s->unkA0;
+                s->scale[0] += s->growX * dt * s->rate;
+                s->scale[1] += s->growY * dt * s->rate;
+                s->scale[2] += s->growZ * dt * s->rate;
                 s->m0[0][1] += dt * 0.2f;
                 s->m1[0][1] += dt * 0.2f;
             } else {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
             break;
         case 4:
-            buildMat34FromFrameScaled3(s->mesh0->meshdef0[0].mtx, s->m0, s->unk80);
-            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0[0], s->unk9C);
-            buildMat34FromFrameScaled3(s->mesh1->meshdef0[0].mtx, s->m1, s->unk80);
-            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1[0], s->unk9C);
+            buildMat34FromFrameScaled3(s->mesh0->meshdef0[0].mtx, s->m0, s->scale);
+            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh0, s->m0[0], s->radius);
+            buildMat34FromFrameScaled3(s->mesh1->meshdef0[0].mtx, s->m1, s->scale);
+            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, s->mesh1, s->m1[0], s->radius);
             break;
     }
     return 1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", D_main_8003D2D4);
+INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustWakeBurstColor);
 
-extern u8 D_main_800A0D70[];
+extern u8 gWhiteWakeColor[];
 s32 npcWakeUpdate(struct D_80130BB8_type *, u16, void *);
-extern struct UnkColor4 D_main_8003D224;
-extern struct UnkColor4 D_main_8003D2D4;
+extern struct UnkColor4 gSullustSplashColor;
+extern struct UnkColor4 gSullustWakeBurstColor;
 
-void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
-                                  f32 arg6, s32 arg7, f32 arg8) {
+void spawnGatedDistanceEffectPair(u16 parent, struct UnkTrailSource *source, f32 width, f32 roll, f32 yaw, f32 length,
+                                  f32 duration, s32 offset, f32 size) {
     struct UnkTrailTemplate tmpl;
     struct UnkExplosionTemplate etmpl;
     struct UnkColor4 color0;
@@ -1939,34 +1945,34 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
     s32 count;
     s32 i;
 
-    if (D_main_bss_8013A944 != 0 && !(D_main_bss_80130BA4 < D_main_bss_8013A8B8)) {
-        D_main_bss_8013A8B8 = D_main_bss_80130BA4 + 0.13333334f;
-        if (arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
-            if (isTerrainCellBlockedAtWorldXz(((f32 *)arg1)[0], ((f32 *)arg1)[2], D_main_bss_80138058) == 0) {
-                tmpl.unk08 = tmpl.unk0C = (u8 *)D_main_bss_80139920;
+    if (gWaterSprayLoaded != 0 && !(gMissionElapsedTime < gNextCraftWakeTime)) {
+        gNextCraftWakeTime = gMissionElapsedTime + 0.13333334f;
+        if (length > 0.0f && vec3Length(source->velocity) > 0.0f) {
+            if (isTerrainCellBlockedAtWorldXz(((f32 *)source)[0], ((f32 *)source)[2], D_main_bss_80138058) == 0) {
+                tmpl.color = tmpl.palette = (u8 *)gSmokeColorRamp;
             } else {
-                tmpl.unk08 = D_main_800A0D70;
-                tmpl.unk0C = NULL;
+                tmpl.color = gWhiteWakeColor;
+                tmpl.palette = NULL;
             }
-            tmpl.unk00 = arg1;
-            tmpl.unk14 = arg5;
-            tmpl.unk18 = arg3;
-            tmpl.unk2C = arg0;
-            tmpl.unk1C = arg4;
-            tmpl.unk04 = arg7;
-            tmpl.unk10 = arg2 * 0.5f;
-            tmpl.unk20 = 1.0f / arg6;
-            tmpl.unk24 = arg8;
-            tmpl.unk28 = 0.3f;
+            tmpl.source = source;
+            tmpl.length = length;
+            tmpl.roll = roll;
+            tmpl.parent = parent;
+            tmpl.yaw = yaw;
+            tmpl.offset = offset;
+            tmpl.halfWidth = width * 0.5f;
+            tmpl.rate = 1.0f / duration;
+            tmpl.size = size;
+            tmpl.fallSpeed = 0.3f;
             spawnNpcOfType(npcWakeUpdate, &tmpl, 2, 15);
         }
         if (gCurrentLevel == 13) {
-            color0 = D_main_8003D2D4;
+            color0 = gSullustWakeBurstColor;
             view = &CAM_OBJ->view;
-            color1 = D_main_8003D224;
-            delta[0] = ((f32 *)arg1)[0] - view->unk24;
-            delta[1] = ((f32 *)arg1)[1] - view->unk28;
-            delta[2] = ((f32 *)arg1)[2] - view->unk2C;
+            color1 = gSullustSplashColor;
+            delta[0] = ((f32 *)source)[0] - view->eyeX;
+            delta[1] = ((f32 *)source)[1] - view->eyeY;
+            delta[2] = ((f32 *)source)[2] - view->eyeZ;
             dist = vec3Length(delta) / 2.5f;
             scale = dist * 0.05f;
             if (dist > 0.0f) {
@@ -1977,8 +1983,8 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
             if (count > 7) {
                 count = 7;
             }
-            pos[0] = ((f32 *)arg1)[0];
-            pos[2] = ((f32 *)arg1)[2];
+            pos[0] = ((f32 *)source)[0];
+            pos[2] = ((f32 *)source)[2];
             pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
             etmpl.pos = pos;
             etmpl.unk10 = 0xFFFF;
@@ -1991,175 +1997,175 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
                 }
                 spawnNpcOfType(explosionEffectNpcHandler, &etmpl, 1, 10);
             }
-            distanceAndDopplerNpcHelper(pos, 0.1f, 0.5f);
+            spawnCameraConeSparkBurst(pos, 0.1f, 0.5f);
         }
     }
 }
 
 struct UnkParentParticleTemplate {
-    f32 unk00;
-    f32 unk04;
-    s16 unk08;
+    f32 spread;
+    f32 size;
+    s16 parent;
     u8 pad0A[6];
 };
 
 s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-void spawnRandomParticleWithParent(void *arg0, u16 arg1, f32 arg2, u8 arg3) {
+void spawnRandomParticleWithParent(void *pos, u16 parent, f32 size, u8 withParticle) {
     struct UnkParentParticleTemplate tmpl;
 
-    if (arg0 != NULL) {
-        spawnRandomScaleColoredEffectFromCaller(arg0, arg2, arg2 + arg2, 0);
+    if (pos != NULL) {
+        spawnRandomScaleColoredEffectFromCaller(pos, size, size + size, 0);
     }
-    if (arg3 != 0) {
-        tmpl.unk00 = 0.6f;
-        tmpl.unk08 = arg1;
-        tmpl.unk04 = arg2;
+    if (withParticle != 0) {
+        tmpl.spread = 0.6f;
+        tmpl.parent = parent;
+        tmpl.size = size;
         spawnNpcOfType(randomParticleWithParentNpcHandler, &tmpl, 4, 10);
     }
 }
 
-f32 distanceFromCameraToPoint(Vec3f arg0) {
+f32 distanceFromCameraToPoint(Vec3f point) {
     Vec3f delta;
     struct UnkCameraView *view = &CAM_OBJ->view;
 
-    delta[0] = arg0[0] - view->unk24;
-    delta[1] = arg0[1] - view->unk28;
-    delta[2] = arg0[2] - view->unk2C;
+    delta[0] = point[0] - view->eyeX;
+    delta[1] = point[1] - view->eyeY;
+    delta[2] = point[2] - view->eyeZ;
     return vec3Length(delta);
 }
 
 struct UnkBurstTemplate {
-    void *unk00; /* position */
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
+    void *pos;
+    f32 startScale;
+    f32 endScale;
+    f32 rate;
+    f32 growth;
+    f32 growthX;
+    f32 growthY;
+    f32 pullToCamera;
+    f32 fadeStart;
     s16 unk24;
 };
 
 
-static inline u16 spawnEffectNpcWithRampedScaleInline(void *arg0, s16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
-                                                      f32 arg6, f32 arg7, f32 arg8, f32 arg9) {
+static inline u16 spawnEffectNpcWithRampedScaleInline(void *pos, s16 arg1, f32 startScale, f32 endScale, f32 growth, f32 growthX,
+                                                      f32 growthY, f32 pullToCamera, f32 fadeStart, f32 duration) {
     struct UnkBurstTemplate tmpl;
 
-    tmpl.unk00 = arg0;
-    tmpl.unk0C = 1.0f;
-    if (arg9 > 0.0f) {
-        tmpl.unk0C = 1.0f / arg9;
+    tmpl.pos = pos;
+    tmpl.rate = 1.0f;
+    if (duration > 0.0f) {
+        tmpl.rate = 1.0f / duration;
     }
-    tmpl.unk04 = arg2;
-    tmpl.unk08 = arg3;
-    tmpl.unk10 = arg4;
-    tmpl.unk14 = arg5;
-    tmpl.unk18 = arg6;
-    tmpl.unk1C = arg7;
-    tmpl.unk20 = arg8;
+    tmpl.startScale = startScale;
+    tmpl.endScale = endScale;
+    tmpl.growth = growth;
+    tmpl.growthX = growthX;
+    tmpl.growthY = growthY;
+    tmpl.pullToCamera = pullToCamera;
+    tmpl.fadeStart = fadeStart;
     tmpl.unk24 = arg1;
     return spawnNpcOfType(heavyRandomBurstNpcHandler, &tmpl, 1, 100);
 }
 
-u16 spawnEffectNpcWithRampedScale(void *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4) {
-    return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, arg4);
+u16 spawnEffectNpcWithRampedScale(void *pos, u16 arg1, f32 startScale, f32 endScale, f32 duration) {
+    return spawnEffectNpcWithRampedScaleInline(pos, arg1, startScale, endScale, 1.3333334f, 1.0f, 1.0f, 3.0f, 0.5f, duration);
 }
 
-u16 spawnEffectNpcWithRampedScaleExt(void *arg0, u16 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6,
-                                     f32 arg7, f32 arg8, f32 arg9) {
-    return spawnEffectNpcWithRampedScaleInline(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+u16 spawnEffectNpcWithRampedScaleExt(void *pos, u16 arg1, f32 startScale, f32 endScale, f32 growth, f32 growthX, f32 growthY,
+                                     f32 pullToCamera, f32 fadeStart, f32 duration) {
+    return spawnEffectNpcWithRampedScaleInline(pos, arg1, startScale, endScale, growth, growthX, growthY, pullToCamera, fadeStart, duration);
 }
 
-void vec3ExtrapolateFirstOrder(f32 *arg0, s32 arg1, f32 *arg2, f32 arg3) {
-    arg2[0] = arg0[0] - arg0[3] * arg3;
-    arg2[1] = arg0[1] - arg0[4] * arg3;
-    arg2[2] = arg0[2] - arg0[5] * arg3;
+void vec3ExtrapolateFirstOrder(f32 *motion, s32 unused, f32 *out, f32 t) {
+    out[0] = motion[0] - motion[3] * t;
+    out[1] = motion[1] - motion[4] * t;
+    out[2] = motion[2] - motion[5] * t;
 }
 
 
-void buildNpcAnchoredCameraEffectTransformWrapper(u16 arg0, void *arg1, f32 arg2) {
-    buildNpcAnchoredCameraEffectTransform(arg0, arg1, 0, arg2);
+void buildNpcAnchoredCameraEffectTransformWrapper(u16 npc, void *outPos, f32 spread) {
+    buildNpcAnchoredCameraEffectTransform(npc, outPos, 0, spread);
 }
 
 struct UnkWaterSprayTemplate {
-    f32 *unk00; /* spray velocity */
+    f32 *scale; /* copied into the state's scale */
     u8 pad04[0x18];
-    u16 unk1C;
-    u16 unk1E;
+    u16 parent;
+    u16 kind;
 };
 
-extern u8 D_main_bss_8013A944;
+extern u8 gWaterSprayLoaded;
 s32 npcWaterSprayUpdate(struct D_80130BB8_type *, u16, void *);
 
-u16 spawnWaterSprayNpc(u16 arg0, f32 *arg1) {
+u16 spawnWaterSprayNpc(u16 parent, f32 *scale) {
     struct UnkWaterSprayTemplate tmpl;
     s32 ret;
 
-    if (D_main_bss_8013A944 == 0) {
+    if (gWaterSprayLoaded == 0) {
         ret = 0xFFFF;
     } else {
-        tmpl.unk1C = arg0;
-        tmpl.unk00 = arg1;
-        tmpl.unk1E = 0;
-        ret = spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, getNpcContextByIndex(arg0)->unk19 + 1);
+        tmpl.parent = parent;
+        tmpl.scale = scale;
+        tmpl.kind = 0;
+        ret = spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, getNpcContextByIndex(parent)->priority + 1);
     }
     return ret;
 }
 
 
-extern f32 D_main_bss_80136FA8;
+extern f32 gWaterWaveAmplitudeWorld;
 
-void spawnWaterSprayDebrisAndBurst(f32 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5) {
+void spawnWaterSprayDebrisAndBurst(f32 *pos, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration) {
     struct UnkWaterSprayTemplate2 tmpl;
 
-    if (D_main_bss_8013A944 != 0) {
-        tmpl.unk1C = 0xFFFF;
-        tmpl.unk20[1] = arg3;
-        tmpl.unk1E = 2;
-        tmpl.unk04 = arg0;
-        tmpl.unk20[0] = arg1;
-        tmpl.unk20[2] = arg1;
-        tmpl.unk00 = tmpl.unk20;
-        tmpl.unk18 = arg4;
-        tmpl.unk10 = 1.0f / arg5;
-        tmpl.unk0C = arg2 - arg1;
+    if (gWaterSprayLoaded != 0) {
+        tmpl.parent = 0xFFFF;
+        tmpl.scaleBuf[1] = height;
+        tmpl.kind = 2;
+        tmpl.pos = pos;
+        tmpl.scaleBuf[0] = width;
+        tmpl.scaleBuf[2] = width;
+        tmpl.scale = tmpl.scaleBuf;
+        tmpl.arcHeight = arcHeight;
+        tmpl.rate = 1.0f / duration;
+        tmpl.spread = endWidth - width;
         spawnNpcOfType(npcWaterSprayUpdate, &tmpl, 1, 15);
-        spawnDistanceScaledDebrisBurst(arg0, arg2 * 0.75f, arg4 * 0.4f);
-        tmpl.unk20[0] = arg0[0];
-        tmpl.unk20[1] = (arg0[1] - D_main_bss_80136FA8) - 0.05f;
-        tmpl.unk20[2] = arg0[2];
-        spawnOrientedEffectIfBudgetOkAlt(tmpl.unk20, 0, 0, arg1 * 0.3f, arg2 * 0.6f, arg5 * 2.2f);
+        spawnDistanceScaledDebrisBurst(pos, endWidth * 0.75f, arcHeight * 0.4f);
+        tmpl.scaleBuf[0] = pos[0];
+        tmpl.scaleBuf[1] = (pos[1] - gWaterWaveAmplitudeWorld) - 0.05f;
+        tmpl.scaleBuf[2] = pos[2];
+        spawnOrientedEffectIfBudgetOkAlt(tmpl.scaleBuf, 0, 0, width * 0.3f, endWidth * 0.6f, duration * 2.2f);
     }
 }
 
 
-void spawnSpeedGatedTrailEffect(u16 arg0, struct UnkTrailSource *arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg5,
-                                f32 arg6, s32 arg7, f32 arg8) {
-    if (D_main_bss_8013A944 != 0 && arg5 > 0.0f && vec3Length(arg1->unk24) > 0.0f) {
+void spawnSpeedGatedTrailEffect(u16 parent, struct UnkTrailSource *source, f32 width, f32 roll, f32 yaw, f32 length,
+                                f32 duration, s32 offset, f32 size) {
+    if (gWaterSprayLoaded != 0 && length > 0.0f && vec3Length(source->velocity) > 0.0f) {
         struct UnkTrailTemplate tmpl;
 
-        tmpl.unk00 = arg1;
-        tmpl.unk14 = arg5;
-        tmpl.unk18 = arg3;
-        tmpl.unk2C = arg0;
-        tmpl.unk0C = 0;
-        tmpl.unk1C = arg4;
-        tmpl.unk04 = arg7;
-        tmpl.unk08 = D_main_800A0D70;
-        tmpl.unk10 = arg2 * 0.5f;
-        tmpl.unk20 = 1.0f / arg6;
-        tmpl.unk24 = arg8;
-        tmpl.unk28 = 0.3f;
+        tmpl.source = source;
+        tmpl.length = length;
+        tmpl.roll = roll;
+        tmpl.parent = parent;
+        tmpl.palette = 0;
+        tmpl.yaw = yaw;
+        tmpl.offset = offset;
+        tmpl.color = gWhiteWakeColor;
+        tmpl.halfWidth = width * 0.5f;
+        tmpl.rate = 1.0f / duration;
+        tmpl.size = size;
+        tmpl.fallSpeed = 0.3f;
         spawnNpcOfType(npcWakeUpdate, &tmpl, 2, 15);
     }
 }
 
-void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
+void pickNpcCameraFacingEffectPoint(u16 npc, s32 outLocal, f32 spread) {
     u8 transform[0x10];
 
-    buildNpcAnchoredCameraEffectTransform(arg0, transform, arg1, arg2);
+    buildNpcAnchoredCameraEffectTransform(npc, transform, outLocal, spread);
 }
 
 /* npcPowerGeneratorUpdate: the power generator (level.dat item type 74). Its spinning base / main transmitter / top, eight
@@ -2269,7 +2275,7 @@ struct PgDebrisMsg {
     struct PgVec3 pos;
 };
 
-void spawnNpcWithRandomRotation(f32 *);
+void setRandomPartLaunch(f32 *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
 extern u8 D_main_bss_80130BA0;
@@ -2312,7 +2318,7 @@ static inline u8 pgIsAlive(struct PgCtx *ctx) {
  * "cb_trns1" name at sp+0x28); those of a block that ends normally are freed and reused by later messages, which
  * is why message 1's template and texts sit in the inner block. */
 s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
-    struct PgCtx *ctx = (struct PgCtx *)self->unk04;
+    struct PgCtx *ctx = (struct PgCtx *)self->ctx;
 
     switch (msg) {
     case 1:
@@ -2323,8 +2329,8 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             s32 i;
 
             ctx = rs_malloc(0x214, 0);
-            self->unk04 = (void *)ctx;
-            self->unk14 |= 0x100;
+            self->ctx = (void *)ctx;
+            self->flags |= 0x100;
             ctx->tmpl = tmpl;
             ctx->mesh = (struct MeshInstance *)instantiateHobObjectByName(tmpl->meshName);
             ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
@@ -2342,8 +2348,8 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
             rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
             translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame[0][0], ctx->frame[0][1], ctx->frame[0][2]);
-            self->unk08 = (void *)ctx;
-            self->unk0C = (u32)ctx->mesh;
+            self->frame = (void *)ctx;
+            self->mesh = (u32)ctx->mesh;
             ctx->node[0] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "base", (s32 *)&ctx->joint[0]);
             ctx->node[1] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "maintrns", (s32 *)&ctx->joint[1]);
             ctx->node[2] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "top_top", (s32 *)&ctx->joint[2]);
@@ -2355,7 +2361,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             strcpy(name, "cb1");
             for (i = 0; i < 8; i++) {
-                ctx->coilSlot[i] = spawnInheritedNpcVariantC(self->unk16, name, NULL);
+                ctx->coilSlot[i] = spawnInheritedNpcVariantC(self->slot, name, NULL);
                 name[2]++;
             }
             computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
@@ -2365,14 +2371,14 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->beamScale[0] = ctx->scale * 1.8f;
             ctx->beamScale[1] = 1.5f;
             ctx->beamScale[2] = ctx->scale * 1.8f;
-            ctx->slot148 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 7 : 9], self);
+            ctx->slot148 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detail == 1 ? 7 : 9], self);
             if (tmpl->extraSlot != 0) {
-                ctx->slot14A = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
+                ctx->slot14A = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slot14A = 0xFFFF;
             }
-            ctx->slot144 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-            ctx->slot146 = popNpcSlotFromTail(
+            ctx->slot144 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+            ctx->slot146 = linkNpcIntoChain(
                 gNpcCategoryHeads[tmpl->detail == 1 ? 0x13 : tmpl->detail == 0 ? 0x14 : 0x15], self);
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
             ctx->angleMain = 0.0f;
@@ -2403,7 +2409,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         tag[1] = 'b';
                         tag[2] = i + '1';
                         tag[3] = 0;
-                        spawnNpcWithRandomRotation((f32 *)&ht);
+                        setRandomPartLaunch((f32 *)&ht);
                         ht.unk18 = 0.0f;
                         sprintf(text, "cb_trns%d", i + 1);
                         spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, text);
@@ -2414,7 +2420,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     ctx->coilsDown = 7;
                 }
             }
-            dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->mesh);
+            createMeshGlows(&ctx->dat, (void *)ctx->mesh);
             return 1;
         }
     case 2:
@@ -2426,7 +2432,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             initActorRenderDescriptorIfUninit(ctx->obj, ctx->state == 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
             clearPendingAndDestroyChildNpc(&ctx->obj);
         }
-        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+        releaseMeshGlows(&ctx->dat, ctx->mesh);
         releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
@@ -2434,7 +2440,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             f32 dt = ((struct PgTickMsg *)arg2)->dt;
             f32 d;
 
-            npcPowerGeneratorHandleDestruction();
+            updateSullustAmbientBursts();
             switch (ctx->state) {
             case 0:
                 d = ctx->tmpl->spinSpeed * dt * 30.0f;
@@ -2463,7 +2469,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         spawnDebrisBurstFromTemplate((struct UnkDebrisBurstOwner *)ctx, 1);
                     }
                     if (ctx->debrisDone == 2) {
-                        destroyNpcSlotByIndex(self->unk16);
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
                 }
@@ -2472,11 +2478,11 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             if (ctx->tmpl->destroyOutOfRange == 0 || isNpcWithinActiveReferenceRange(ctx->frame[0]) != 0) {
                 ctx->outOfRange = 0;
             } else if (++ctx->outOfRange >= 0x15) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            if (ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
+            if (ctx->dat.glowType != 0xFF) {
+                advanceMeshGlowBlink(&ctx->dat, ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
             }
             if (gCinematicActive == 0) {
                 destroyObjectOwnedNpcSlot(ctx->obj);
@@ -2517,8 +2523,8 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame, ctx->scale);
             if (submitMeshInstanceIfVisible(draw->renderCtx, ctx->mesh, ctx->frame[0], ctx->radius) != 0 &&
-                ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
+                ctx->dat.glowType != 0xFF) {
+                queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
             computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
             ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
@@ -2575,18 +2581,18 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                              0.8f, 0.5f);
                             spawnOrientedNpc(3, (void *)m, NULL, 0, ctx->scale * 0.9f, ctx->scale * 2.2f, 0.8f,
                                              0.45f);
-                            spawnNpcType0xAFromTemplate(m, ctx->scale * 4.0f);
+                            spawnExplosionSprite(m, ctx->scale * 4.0f);
                             play3DSoundEvent(0, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.6f, 0, 0x23, 0x7D, 0x50);
                             if (ctx->coilSlot[idx] != 0xFFFF) {
                                 destroyNpcSlotByIndex(ctx->coilSlot[idx]);
                             }
                             ctx->coilSlot[idx] = 0xFFFF;
-                            spawnNpcWithRandomRotation((f32 *)&ht);
+                            setRandomPartLaunch((f32 *)&ht);
                             ht.unk18 = 0.0f;
                             spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, name);
                             if (++ctx->coilsDown == 8) {
                                 ctx->state = alive;
-                                spawnNpcWithRandomRotation((f32 *)&ht);
+                                setRandomPartLaunch((f32 *)&ht);
                                 ht.unk20 = 0.0f;
                                 ht.unk24 = 0.0f;
                                 ht.unk28 = 0.0f;
@@ -2610,7 +2616,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                     if (ctx->slot14A != 0xFFFF) {
                                         unregisterAndFreeNpcSlot(ctx->slot14A, self);
                                     }
-                                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+                                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
                                     {
                                         struct PgTemplate *t = ctx->tmpl;
 
@@ -2663,16 +2669,16 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
 struct UnkDebrisBurstOwner {
     u8 pad000[0x104];
-    u16 unk104[2];
-    u16 unk108[2];
-    Vec3f unk10C[2];
-    u8 unk124;
+    u16 fx[2];
+    u16 debris[2];
+    Vec3f debrisPos[2];
+    u8 debrisDone;
 };
 
 float fabsf(float);
 
 
-void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
+void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
     f32 *base;
     Vec3f pos;
     Vec3f dir;
@@ -2684,8 +2690,8 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
     u8 i;
 
     for (i = 0; i < 12; i++) {
-        composeRandomRotationMatrix(pos, dir, 1.5f, 120, 0, 0);
-        base = (f32 *)(arg1 * 12 + (s32)arg0 + 0x10C);
+        randomDirectionInCone(pos, dir, 1.5f, 120, 0, 0);
+        base = (f32 *)(which * 12 + (s32)owner + 0x10C);
         pos[0] = base[0] + pos[0];
         pos[1] = base[1] + pos[1];
         pos[2] = base[2] + pos[2];
@@ -2695,22 +2701,22 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *arg0, u8 arg1) {
         c = (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.6f) * 1.5f;
         spawnDebris1Npc(pos, dir, a, b, c);
         if (i & 1) {
-            composeRandomRotationMatrix(pos, dir, 5.0f, 120, 0, 0);
+            randomDirectionInCone(pos, dir, 5.0f, 120, 0, 0);
             scaleVec3ByRandomRange(pos, 0.25f, 1.5f);
             pos[0] = base[0] + pos[0];
             pos[1] = base[1] + pos[1];
             pos[2] = base[2] + pos[2];
-            spawnNpcType0xAFromTemplate(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
+            spawnExplosionSprite(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, arg0->unk10C[arg1], &up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, arg0->unk10C[arg1], &up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
-    destroyNpcSlotByIndex(arg0->unk108[arg1]);
-    arg0->unk108[arg1] = 0xFFFF;
-    arg0->unk104[arg1] = 0xFFFF;
-    arg0->unk124++;
+    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, owner->debrisPos[which], &up, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, owner->debrisPos[which], &up, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    destroyNpcSlotByIndex(owner->debris[which]);
+    owner->debris[which] = 0xFFFF;
+    owner->fx[which] = 0xFFFF;
+    owner->debrisDone++;
 }
 
 struct UnkSpawnedNpcStats {
@@ -2721,12 +2727,12 @@ struct UnkSpawnedNpcStats {
 
 struct UnkSpawnedNpcCtx {
     u8 pad000[0x68];
-    struct UnkSpawnedNpcStats *unk68;
-    void *unk6C;
+    struct UnkSpawnedNpcStats *tmpl;
+    void *obj;
     u8 pad070[0x64];
-    s32 unkD4[8];
+    s32 coilHealth[8];
     u8 padF4[0x31];
-    u8 unk125;
+    u8 state;
 };
 
 struct UnkSpawnedNpcOwner {
@@ -2736,16 +2742,16 @@ struct UnkSpawnedNpcOwner {
 
 extern s32 gMissionDifficulty;
 
-void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *arg0) {
-    struct UnkSpawnedNpcCtx *ctx = arg0->unk4;
+void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *owner) {
+    struct UnkSpawnedNpcCtx *ctx = owner->unk4;
     s32 i;
 
-    ctx->unk125 = 0;
+    ctx->state = 0;
     for (i = 0; i < 8; i++) {
-        ctx->unkD4[i] = *(gMissionDifficulty + ctx->unk68->unk6C);
+        ctx->coilHealth[i] = *(gMissionDifficulty + ctx->tmpl->unk6C);
     }
-    setNpcHealth(ctx->unk6C, ctx->unk68->unk6C, ctx->unk68);
-    setObjectDetailLevel(ctx->unk6C, ctx->unk68->unk8C);
+    setNpcHealth(ctx->obj, ctx->tmpl->unk6C, ctx->tmpl);
+    setObjectDetailLevel(ctx->obj, ctx->tmpl->unk8C);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/explosion_effects", fake_func_80079278);

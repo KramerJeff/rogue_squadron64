@@ -24,7 +24,7 @@ tickMissionTransitionAndTeardown (132), choosePlayerCraftAssets (201), func_miss
   f32 at 0x1C/0x20), `CamDispatchArgs` (6 ptrs + 12 floats + ptr, passed to slotDispatcherIter mode 4), and
   `MissionTickEntry` (D_mission_overlay_8010B350: {u8 id; s32 (*fn)(u8, f32);}, terminated by id 0xFF).
 - Externs: D_main_bss_80137DBC as `struct inner_player_struct` (= gPlayers[0].inner, but the asm uses this separate symbol),
-  D_main_bss_80137F3C (u32), D_main_bss_80130B41 (u8, = gGameSettings.vehicleId, separate symbol), D_main_bss_80130B14,
+  gPlayer0FlagWord (u32), D_main_bss_80130B41 (u8, = gGameSettings.vehicleId, separate symbol), D_main_bss_80130B14,
   gNpcCategoryHeads (u16 slot-id table), plus many prototypes.
 - **Header conflicts:** `D_mission_overlay_8010C9E4` is f32 (objective_tracking.c agrees). `stageSoundCueRequestByIdAndParam` is called
   with 4 args here (0x1D, 0x37, 0, 1), but song_slots_cues.c defines it with 2. `setScreenColorOverlay` is called as

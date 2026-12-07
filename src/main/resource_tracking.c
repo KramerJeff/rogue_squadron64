@@ -334,18 +334,18 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
     u16 *state;
     s32 i;
 
-    state = (u16 *)self->unk04;
+    state = (u16 *)self->ctx;
     switch (message) {
     case 1:
         *state = *(u16 *)payload;
-        model = (u8 *)getNpcContextByIndex(*state)->unk0C;
+        model = (u8 *)getNpcContextByIndex(*state)->mesh;
         if (model == NULL) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
         *(char **)(model + 4) = D_main_8009EBD0;
-        popNpcSlotFromTail(D_main_bss_80139594, self);
+        linkNpcIntoChain(D_main_bss_80139594, self);
         return 1;
     case 2:
         for (i = 0; i < 2; i++) {
@@ -353,9 +353,9 @@ s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, voi
         }
         return 1;
     case 4:
-        model = (u8 *)getNpcContextByIndex(*state)->unk0C;
+        model = (u8 *)getNpcContextByIndex(*state)->mesh;
         if (model != NULL) {
-            vel = getNpcContextField8(*state);
+            vel = getNpcFrame(*state);
             len = sqrtfAsm(*(f32 *)(vel + 0x24) * *(f32 *)(vel + 0x24) + *(f32 *)(vel + 0x28) * *(f32 *)(vel + 0x28) +
                            *(f32 *)(vel + 0x2C) * *(f32 *)(vel + 0x2C));
             eye[0] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x4C);

@@ -203,7 +203,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
             rotateVec3ByQuat(quat, dir, m[2]);
         }
     }
-    dispatchCueByCategory(2, p->unk0B6, m[0], D_mission_overlay_801099B0, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(2, p->npcSlot, m[0], D_mission_overlay_801099B0, 1, 12.5f, p->blasterDamageMultiplier);
     play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
 
@@ -243,8 +243,8 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_mode) {
             p->fire_mode++;
@@ -273,7 +273,7 @@ void computeTieInterceptorTransform(TieState *, f32);
 
 
 s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
-    s32 *state = (s32 *)self->unk04;
+    s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -286,14 +286,14 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
     case 1:
         spawnArgs = arg2; /* the target keeps a second copy of arg2 for the playerTieInterceptorInit call */
         state = rs_malloc(0x18, 0);
-        self->unk04 = state;
+        self->ctx = state;
         p = &gPlayers[(s32)arg2[0]].inner;
         p->object = instantiateHobObjectByName("tie_inter");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (arg2[0] >= 0.0f) {
-            gPlayers[(s32)arg2[0]].unk002 = self->unk16;
+            gPlayers[(s32)arg2[0]].unk002 = self->slot;
             p->unk0B8 = (s32)arg2[0];
             hasSlot = 1;
         } else {
@@ -303,13 +303,13 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         playerTieInterceptorInit(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_801099BC);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 7);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.125f, 0.125f, 7);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state[0]].inner;
@@ -327,7 +327,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         return 1;
     case 3:
         computeTieInterceptorTransform((TieState *)state, *(f32 *)arg2);
@@ -346,7 +346,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
+                    updateCraftShadow(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);

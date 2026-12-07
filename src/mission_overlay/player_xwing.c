@@ -45,7 +45,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", D_mission_overla
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", D_mission_overlay_800A5848);
 
-// Per-craft state of the X-wing player NPC (self->unk04).
+// Per-craft state of the X-wing player NPC (self->ctx).
 typedef struct {
     s32 idx;
     f32 f4;
@@ -307,7 +307,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
         *(XwVec3 *)dir = *(XwVec3 *)m[2];
         rotateVec3ByQuat(quat, dir, m[2]);
     }
-    dispatchCueByCategory(0, p->unk0B6, m[0], D_mission_overlay_80109730, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(0, p->npcSlot, m[0], D_mission_overlay_80109730, 1, 12.5f, p->blasterDamageMultiplier);
     if (out != NULL) {
         *(XwVec3 *)out = *(XwVec3 *)m[0];
     }
@@ -369,8 +369,8 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         } else {
             e->b18 = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, e->b19, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, p->object, p->unk178, e->b19, out[0]);
             e->b19 ^= 1;
         }
         if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_mode) {
@@ -409,7 +409,7 @@ extern u8 D_mission_overlay_801097BC[];
 void playWeaponFireSound(XwState *, f32);
 
 s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
-    XwState *state = (XwState *)self->unk04;
+    XwState *state = (XwState *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -422,14 +422,14 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     case 1:
         spawnArgs = arg2; /* the target keeps a second copy of arg2 for the playerXwingInit call */
         state = rs_malloc(0x28, 0);
-        self->unk04 = (void *)state;
+        self->ctx = (void *)state;
         p = &gPlayers[(s32)arg2[0]].inner;
         p->object = instantiateHobObjectByName("xwing");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (arg2[0] >= 0.0f) {
-            gPlayers[(s32)arg2[0]].unk002 = self->unk16;
+            gPlayers[(s32)arg2[0]].unk002 = self->slot;
             p->unk0B8 = (s32)arg2[0];
             hasSlot = 1;
         } else {
@@ -439,13 +439,13 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         playerXwingInit(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_801097BC);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.25f, 0.25f, 2);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.25f, 0.25f, 2);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->idx].inner;
@@ -461,7 +461,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         cancelSceneQueueHandle(p);
         destroySceneNpcsAndUnlink(p);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         return 1;
@@ -482,7 +482,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
+                    updateCraftShadow(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);

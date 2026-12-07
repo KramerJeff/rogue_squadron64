@@ -190,15 +190,15 @@ void playerT16MainUpdate(s32 *arg0, f32 dt) {
             p->unk160[0] = p->unk160[0] + p->unk160[1];
             q = &gPlayers[*arg0].inner;
             computeAttachPointTransform(q->object, D_mission_overlay_800A6074, p->blaster_to_fire & 1, tex, 0, 0);
-            cue = dispatchCueByCategory(0, q->unk0B6, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, q->blasterDamageMultiplier);
+            cue = dispatchCueByCategory(0, q->npcSlot, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, q->blasterDamageMultiplier);
             args.unk0 = 1;
             args.unk18 = 0.7f;
             slotDispatcherIter(cue, 10, &args);
             play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)q->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[*arg0].button & 0xFF) & (u8)gControllerBindings[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
-            dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[*arg0].button & 0xFF) & (u8)gControllerBindings[*arg0].asStruct.fire_secondary, out, p->npcSlot)) {
+            dispatchHudInstanceWeaponEffect(0, p->npcSlot, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
         if (gPolledControllerPads[*arg0].button & gControllerBindings[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
@@ -214,7 +214,7 @@ extern u8 D_mission_overlay_80109A40[];
 void computeT16Transform(T16State *, f32);
 
 s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
-    s32 *state = (s32 *)self->unk04;
+    s32 *state = (s32 *)self->ctx;
     struct inner_player_struct *p;
     s32 hasSlot;
     u16 args[2];
@@ -227,14 +227,14 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     case 1:
         spawnArgs = arg2; /* the target keeps a second copy of arg2 for the playerT16Init call */
         state = rs_malloc(8, 0);
-        self->unk04 = state;
+        self->ctx = state;
         p = &gPlayers[(s32)arg2[0]].inner;
         p->object = instantiateHobObjectByName("t16");
-        p->unk0B6 = self->unk16;
-        self->unk0C = (u32)p->object;
-        self->unk08 = p->frame.f;
+        p->npcSlot = self->slot;
+        self->mesh = (u32)p->object;
+        self->frame = p->frame.f;
         if (arg2[0] >= 0.0f) {
-            gPlayers[(s32)arg2[0]].unk002 = self->unk16;
+            gPlayers[(s32)arg2[0]].unk002 = self->slot;
             p->unk0B8 = (s32)arg2[0];
             hasSlot = 1;
         } else {
@@ -244,13 +244,13 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         playerT16Init(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_80109A40);
-        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
-        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-        p->unk0BC = allocateAndInitCraftNpcContext(0.25f, 0.25f, 6);
-        args[0] = self->unk16;
+        linkNpcIntoChain(gNpcCategoryHeads[1], self);
+        linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        p->unk0BC = allocateCraftShadow(0.25f, 0.25f, 6);
+        args[0] = self->slot;
         args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
+        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state[0]].inner;
@@ -268,7 +268,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         rs_free(p->unk0BC);
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
-        freePlayerAuxBuffersIfActive(0);
+        freeCraftAnimationSlot(0);
         return 1;
     case 3:
         computeT16Transform((T16State *)state, *(f32 *)arg2);
@@ -287,7 +287,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
             if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
-                    advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
+                    updateCraftShadow(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }
             }
             updatePlayerHudFrame(0, arg2, p->frame.f);
@@ -304,7 +304,7 @@ void triggerT16Effect(s32 *arg0, s32 arg1) {
     u16 cue;
 
     computeAttachPointTransform(p->object, D_mission_overlay_800A6074, arg1 & 1, tex, 0, 0);
-    cue = dispatchCueByCategory(0, p->unk0B6, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
+    cue = dispatchCueByCategory(0, p->npcSlot, (f32 *)tex, D_mission_overlay_80109A48, 1, 12.5f, p->blasterDamageMultiplier);
     args.unk0 = 1;
     args.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &args);

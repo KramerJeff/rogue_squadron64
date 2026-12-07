@@ -12,7 +12,7 @@ s32 lvc_initializeObjectTracking(void) {
     D_mission_overlay_8010D140 = 0;
     D_mission_overlay_8010D144 = 0;
     D_mission_overlay_8010D148 = 1;
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80106F80, 0xB, 1, 0, 0);
     addBooleanCountHandleWrapper(func_mission_overlay_80106FC4, 0, 0, 0xA, 2);
     addBooleanCountHandleWrapper(func_mission_overlay_80106FF4, 0x3D, 1, 0, 0);
@@ -95,14 +95,14 @@ void func_mission_overlay_80106E94(f32 arg0) {
     if (temp_fv0 < 20.0f) {
         if (D_mission_overlay_8010D144 == 0) {
             D_mission_overlay_8010D144 = 1;
-            delegateToLevelStageTick(lv_c_musicrng_levelsettings, 1);
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 1);
         }
         D_mission_overlay_8010D140 = 10.0f;
     } else if (D_mission_overlay_8010D144 != 0) {
         D_mission_overlay_8010D140 -= arg0;
         if (D_mission_overlay_8010D140 <= 0.0f) {
             D_mission_overlay_8010D144 = 0;
-            delegateToLevelStageTick(lv_c_musicrng_levelsettings, 0);
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
         }
     }
 }
@@ -128,7 +128,7 @@ void func_mission_overlay_80107018(void) {
     triggerSoundCueByType(4);
     setObjectiveBoolean(0x78, 1U);
     D_mission_overlay_8010D148 = 0;
-    delegateToLevelStageTick(lv_c_musicrng_levelsettings, 0);
+    playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
 }
 
 void func_mission_overlay_80107070(void) {
@@ -157,7 +157,7 @@ void func_mission_overlay_80107124(void) {
 }
 
 void func_mission_overlay_8010715C(void) {
-    spawnEffectOnNamedDatItem(lv_8_train_engine, 0.0f, 0, 2.0f);
+    rampNamedDatItemPathSpeed(lv_8_train_engine, 0.0f, 0, 2.0f);
     activateObjectiveCompleteFlag(1);
 }
 

@@ -1,3 +1,8 @@
+// Particle emitters. An emitter is an NPC (particleEmitterNpcHandler, state ParticleEmitter, spawned from a 0x80-byte
+// NpcCtxInit template by spawnParticleEmitter) that spawns sprite particles into gParticlePool (128 entries of 0x6C,
+// part_spr / part_pal frames), moves them under its force fields (wind and attractors, addEmitterForceField) and
+// links them for drawing (updateEmitterParticles). It can follow an NPC (attachEmitterToNpc) or be placed
+// (setEmitterPosition). Entry points: allocAndInitParticlePool, initEmitterTemplate, spawnParticleEmitter.
 #include "common.h"
 
 #include "main/npc_slots.h"
@@ -13,8 +18,8 @@
 #include "main/asset_subchunk_loading.h"
 #include "main/bss_80130B10.h"
 
-extern void *D_main_bss_80130BD0;
-extern s16 D_main_bss_80130BD4;
+extern void *gParticlePool;
+extern s16 gParticleFreeHead;
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 
@@ -24,19 +29,19 @@ void allocAndInitParticlePool(void) {
     u8 *pal;
 
     p = rs_malloc(0x3600, 0);
-    D_main_bss_80130BD0 = p;
+    gParticlePool = p;
     i = 0;
     do {
         p[i].prev = i != 0 ? i - 1 : -1;
         p[i].next = i != 0x7f ? i + 1 : -1;
         i++;
     } while (i < 0x80);
-    D_main_bss_80130BD4 = 0;
-    D_main_bss_80130C08 = (void *)loadAssetAndIterateSubchunks("part_spr", 0, 0, 0, 0);
-    D_main_bss_80130C04 = load_asset("part_pal");
+    gParticleFreeHead = 0;
+    gParticleSprites = (void *)loadAssetAndIterateSubchunks("part_spr", 0, 0, 0, 0);
+    gParticlePalette = load_asset("part_pal");
     i = 0;
     do {
-        pal = (u8 *)(i * 4 + (s32)D_main_bss_80130C04);
+        pal = (u8 *)(i * 4 + (s32)gParticlePalette);
         i++;
         pal[3] = pal[0x200];
     } while (i < 0x80);
@@ -56,31 +61,31 @@ typedef union {
 } BurstWord;
 
 typedef struct {
-    f32 w0;
-    f32 f4;
-    f32 f8;
-    f32 fC;
+    f32 cullRadius;
+    f32 posX;
+    f32 posY;
+    f32 posZ;
     u8 pad10[0x10];
-    s32 w20;
-    s32 w24;
-    s32 w28;
+    s32 fwdX;
+    s32 fwdY;
+    s32 fwdZ;
     u8 pad2C[0x14];
-    f32 f40;
-    f32 f44;
-    f32 f48;
+    f32 spawnRate;
+    f32 spawnRateJitter;
+    f32 spawnRateDecay;
     u8 pad4C[0x28];
-    u16 h74;
+    u16 particleLimit;
     u8 pad76[2];
     s32 w78;
-    u16 h7C;
+    u16 flags;
     u8 pad7E[2];
-    BurstNode n80;
+    BurstNode drawLink;
     s32 w88;
     s32 w8C;
     void *p90;
     s32 w94;
     u8 pad98[4];
-    u8 v9C[0x30];
+    u8 mtx[0x30];
     s32 wCC;
     s32 wD0;
     s32 wD4;
@@ -89,52 +94,52 @@ typedef struct {
     s32 wE0;
     s32 wE4;
     u8 padE8[4];
-    s32 wEC;
+    s32 particleList;
     u8 padF0[0x38];
-    BurstWord f128;
-    BurstWord f12C;
-    u16 h130;
+    BurstWord spawnAccum;
+    BurstWord elapsed;
+    u16 particleHead;
     u8 pad132[2];
-    s32 w134;
+    s32 forceFields;
     u8 pad138[8];
-    u16 h140;
+    u16 followRef;
     u8 pad142[2];
-    f32 f144[3];
-    f32 f150[3]; /* 0x150: x, y, z offset added to each spawned particle */
-    f32 f15C;
-    u8 b160;
-} BurstNpc;
+    f32 followOffset[3];
+    f32 inheritVel[3]; /* 0x150: x, y, z offset added to each spawned particle */
+    f32 inheritScale;
+    u8 finished;
+} ParticleEmitter;
 
-void computeNpcGroupCentroidAndCull(u8 *, f32, f32 *, void *, void *);
+void updateEmitterParticles(u8 *, f32, f32 *, void *, void *);
 
-s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *arg2) {
-    BurstNpc *s = self->unk04;
-    f32 v[3];
-    f32 sp28[3];
+s32 particleEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *msgData) {
+    ParticleEmitter *s = self->ctx;
+    f32 drift[3];
+    f32 offset[3];
     u8 mtx[0x30];
-    u8 *ctx;
-    u16 id;
+    u8 *followFrame;
+    u16 followed;
     f32 one;
     f32 i;
     f32 t;
-    void *a2; /* Matching artifact: copy of arg2 for the case 4 tail. */
+    void *renderMsg; /* Matching artifact: copy of msgData for the case 4 tail. */
     BurstNode *head;
 
-    switch (arg1) {
+    switch (msgId) {
     case 1:
         s = rs_malloc(0x164, 0);
-        self->unk04 = s;
-        zmemcpy((u8 *)s, arg2, 0x80);
-        s->h130 = 0xFFFF;
-        s->h140 = 0xFFFF;
-        s->f128.bits = 0;
-        s->f12C.bits = 0;
-        s->w134 = 0;
-        s->b160 = 0;
+        self->ctx = s;
+        zmemcpy((u8 *)s, msgData, 0x80);
+        s->particleHead = 0xFFFF;
+        s->followRef = 0xFFFF;
+        s->spawnAccum.bits = 0;
+        s->elapsed.bits = 0;
+        s->forceFields = 0;
+        s->finished = 0;
         s->w8C = 0;
         s->w88 = 0;
-        s->n80.b = 0;
-        s->n80.a = 0;
+        s->drawLink.b = 0;
+        s->drawLink.a = 0;
         s->p90 = &s->wCC;
         s->w94 = 0;
         s->wD4 = 0;
@@ -143,101 +148,101 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         s->wDC = 0;
         s->wE4 = 0;
         s->wE0 = 0;
-        s->wEC = 0;
-        s->f144[0] = s->f144[1] = s->f144[2] = 0.0f;
-        s->f150[0] = s->f150[1] = s->f150[2] = 0.0f;
+        s->particleList = 0;
+        s->followOffset[0] = s->followOffset[1] = s->followOffset[2] = 0.0f;
+        s->inheritVel[0] = s->inheritVel[1] = s->inheritVel[2] = 0.0f;
         s->wD8 = s->w78 | 0x40000000;
         resetMeshFrameStamp((struct meshdef1 *)&s->wCC);
-        popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+        linkNpcIntoChain(gNpcCategoryHeads[10], self);
         break;
     case 2:
-        destroyNpcSlotChain(s->h140);
-        if (s->h130 != 0xFFFF) {
-            v[0] = v[1] = v[2] = 0.0f;
-            computeNpcGroupCentroidAndCull((u8 *)s, 10000.0f, v, NULL, NULL);
+        destroyNpcSlotChain(s->followRef);
+        if (s->particleHead != 0xFFFF) {
+            drift[0] = drift[1] = drift[2] = 0.0f;
+            updateEmitterParticles((u8 *)s, 10000.0f, drift, NULL, NULL);
         }
         break;
     case 3:
-        if (s->b160 != 0) {
-            s->f128.f = 0.0f;
-            if (s->h130 == 0xFFFF) {
-                destroyNpcSlotByIndex(self->unk16);
+        if (s->finished != 0) {
+            s->spawnAccum.f = 0.0f;
+            if (s->particleHead == 0xFFFF) {
+                destroyNpcSlotByIndex(self->slot);
             }
         } else {
-            s->f128.f = s->f128.f + *(f32 *)arg2 * (s->f40 + s->f44 * (f32)((s16)rand() % 100) / 100.0f);
+            s->spawnAccum.f = s->spawnAccum.f + *(f32 *)msgData * (s->spawnRate + s->spawnRateJitter * (f32)((s16)rand() % 100) / 100.0f);
         }
-        s->f12C.f = s->f12C.f + *(f32 *)arg2;
+        s->elapsed.f = s->elapsed.f + *(f32 *)msgData;
         break;
     case 4:
-        a2 = arg2;
-        v[0] = v[1] = v[2] = 0.0f;
-        if (s->h140 != 0xFFFF && 0.0f < s->f12C.f) {
-            id = getNextSlotNpcTypeId(s->h140);
-            if (id != 0xFFFF) {
-                ctx = getNpcContextField8(id);
+        renderMsg = msgData;
+        drift[0] = drift[1] = drift[2] = 0.0f;
+        if (s->followRef != 0xFFFF && 0.0f < s->elapsed.f) {
+            followed = getNextNpcIndexInChain(s->followRef);
+            if (followed != 0xFFFF) {
+                followFrame = getNpcFrame(followed);
                 one = 1.0f;
-                buildMat34FromFrame((f32 (*)[3])mtx, (f32 (*)[3])ctx, one);
-                transformVec3ByMat34((f32 (*)[3])mtx, s->f144, v);
-                v[0] = v[0] - s->f4;
-                s->f4 = s->f4 + v[0];
-                v[1] = v[1] - s->f8;
-                s->f8 = s->f8 + v[1];
-                v[2] = v[2] - s->fC;
-                s->fC = s->fC + v[2];
-                s->f150[0] = v[0] / s->f12C.f * s->f15C;
-                s->f150[1] = v[1] / s->f12C.f * s->f15C;
-                s->f150[2] = v[2] / s->f12C.f * s->f15C;
-                if ((s->h7C & 2) && one < s->f128.f) {
-                    *(BurstV3w *)&s->w20 = *(BurstV3w *)(ctx + 0xC);
-                    vec3Cross((f32 *)s->pad2C, (f32 *)(ctx + 0xC), (f32 *)(ctx + 0x18));
+                buildMat34FromFrame((f32 (*)[3])mtx, (f32 (*)[3])followFrame, one);
+                transformVec3ByMat34((f32 (*)[3])mtx, s->followOffset, drift);
+                drift[0] = drift[0] - s->posX;
+                s->posX = s->posX + drift[0];
+                drift[1] = drift[1] - s->posY;
+                s->posY = s->posY + drift[1];
+                drift[2] = drift[2] - s->posZ;
+                s->posZ = s->posZ + drift[2];
+                s->inheritVel[0] = drift[0] / s->elapsed.f * s->inheritScale;
+                s->inheritVel[1] = drift[1] / s->elapsed.f * s->inheritScale;
+                s->inheritVel[2] = drift[2] / s->elapsed.f * s->inheritScale;
+                if ((s->flags & 2) && one < s->spawnAccum.f) {
+                    *(BurstV3w *)&s->fwdX = *(BurstV3w *)(followFrame + 0xC);
+                    vec3Cross((f32 *)s->pad2C, (f32 *)(followFrame + 0xC), (f32 *)(followFrame + 0x18));
                 }
             } else {
-                s->b160 = 1;
+                s->finished = 1;
             }
         }
-        v[0] = -v[0] * 0.25f;
-        v[1] = -v[1] * 0.25f;
-        v[2] = -v[2] * 0.25f;
-        if (1.0f <= s->f128.f) {
-            for (i = 1.0f; i <= s->f128.f; i += 1.0f) {
-                t = i / s->f128.f + -1.0f;
-                sp28[0] = v[0] * t;
-                sp28[1] = v[1] * t;
-                sp28[2] = v[2] * t;
-                spawnNpcFormationWithRandomOrientation((u8 *)s, s->f150, &s->h130, sp28);
-                if (s->h74 != 0) {
-                    s->h74 = s->h74 - 1;
-                    if (s->h74 == 0) {
-                        s->b160 = 1;
+        drift[0] = -drift[0] * 0.25f;
+        drift[1] = -drift[1] * 0.25f;
+        drift[2] = -drift[2] * 0.25f;
+        if (1.0f <= s->spawnAccum.f) {
+            for (i = 1.0f; i <= s->spawnAccum.f; i += 1.0f) {
+                t = i / s->spawnAccum.f + -1.0f;
+                offset[0] = drift[0] * t;
+                offset[1] = drift[1] * t;
+                offset[2] = drift[2] * t;
+                spawnEmitterParticle((u8 *)s, s->inheritVel, &s->particleHead, offset);
+                if (s->particleLimit != 0) {
+                    s->particleLimit = s->particleLimit - 1;
+                    if (s->particleLimit == 0) {
+                        s->finished = 1;
                         break;
                     }
                 }
             }
-            s->f128.f = s->f128.f - (i - 1.0f);
+            s->spawnAccum.f = s->spawnAccum.f - (i - 1.0f);
         }
-        s->f40 = s->f40 - s->f48 * s->f12C.f;
-        if (s->f40 < 0.0f) {
-            s->b160 = 1;
+        s->spawnRate = s->spawnRate - s->spawnRateDecay * s->elapsed.f;
+        if (s->spawnRate < 0.0f) {
+            s->finished = 1;
         }
-        s->wEC = 0;
-        computeNpcGroupCentroidAndCull((u8 *)s, s->f12C.f, v, &s->wEC, a2);
-        s->f12C.f = 0.0f;
-        if (s->wEC != 0) {
-            buildScaleMat34((f32 (*)[3])s->v9C, 0.25f, 0.25f, 0.25f);
-            buildTranslationMat34((f32 (*)[3])s->v9C, s->f4, s->f8, s->fC);
-            if (isSphereInViewFrustum(*(void **)a2, 0, &s->f4, s->w0, 0) & 0xFF) {
-                head = **(BurstNode ***)a2;
-                s->n80.a = head;
+        s->particleList = 0;
+        updateEmitterParticles((u8 *)s, s->elapsed.f, drift, &s->particleList, renderMsg);
+        s->elapsed.f = 0.0f;
+        if (s->particleList != 0) {
+            buildScaleMat34((f32 (*)[3])s->mtx, 0.25f, 0.25f, 0.25f);
+            buildTranslationMat34((f32 (*)[3])s->mtx, s->posX, s->posY, s->posZ);
+            if (isSphereInViewFrustum(*(void **)renderMsg, 0, &s->posX, s->cullRadius, 0) & 0xFF) {
+                head = **(BurstNode ***)renderMsg;
+                s->drawLink.a = head;
                 if (head != NULL) {
-                    head->b = &s->n80;
+                    head->b = &s->drawLink;
                 }
-                s->n80.b = NULL;
-                **(BurstNode ***)a2 = &s->n80;
+                s->drawLink.b = NULL;
+                **(BurstNode ***)renderMsg = &s->drawLink;
             }
         }
         break;
     case 0x1000:
-        *(void **)arg2 = s;
+        *(void **)msgData = s;
         break;
     }
     return 1;
@@ -247,120 +252,120 @@ extern s32 gNpcNextOpenSlot;
 typedef struct { u8 b0, b1, b2, b3; } SfW4;
 typedef struct { s32 a, b, c; } SfV3;
 
-u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *arg3) {
+u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *basePos) {
     u8 *s;
     u16 id;
-    f32 sp10[3];
-    f32 sp20[4];
-    f32 sp30[4];
-    f32 sp40[4];
-    s32 sp50[4];
-    u16 tmp;
+    f32 axis[3];
+    f32 quatA[4];
+    f32 quatB[4];
+    f32 rot[4];
+    s32 childMsg[4];
+    u16 nextFree;
     f32 ft;
-    f32 fs;
-    f32 fs2;
+    f32 speedScale;
+    f32 scale;
     s16 ri;
-    u16 t28;
+    u16 animRate;
 
-    id = (u16)D_main_bss_80130BD4;
+    id = (u16)gParticleFreeHead;
     if (id == 0xFFFF) {
         return 0xFFFF;
     }
-    if ((*(u16 *)(d + 0x7C) & 0x40) && gNpcNextOpenSlot < 4) {
+    if ((*(u16 *)(emitter + 0x7C) & 0x40) && gNpcNextOpenSlot < 4) {
         return 0xFFFF;
     }
     {
-        s = (u8 *)D_main_bss_80130BD0 + (u16)id * 0x6C;
-        tmp = *(u16 *)(s + 2);
-        D_main_bss_80130BD4 = tmp;
-        if (tmp != 0xFFFF) {
-            *(u16 *)((u8 *)D_main_bss_80130BD0 + (u16)D_main_bss_80130BD4 * 0x6C) = 0xFFFF;
+        s = (u8 *)gParticlePool + (u16)id * 0x6C;
+        nextFree = *(u16 *)(s + 2);
+        gParticleFreeHead = nextFree;
+        if (nextFree != 0xFFFF) {
+            *(u16 *)((u8 *)gParticlePool + (u16)gParticleFreeHead * 0x6C) = 0xFFFF;
         }
-        if (arg2 != 0) {
-            *(u16 *)(s + 2) = *(u16 *)arg2;
+        if (listHead != 0) {
+            *(u16 *)(s + 2) = *(u16 *)listHead;
             if (*(u16 *)(s + 2) != 0xFFFF) {
-                *(u16 *)((u8 *)D_main_bss_80130BD0 + *(u16 *)(s + 2) * 0x6C) = id;
+                *(u16 *)((u8 *)gParticlePool + *(u16 *)(s + 2) * 0x6C) = id;
             }
             *(u16 *)(s + 0) = 0xFFFF;
-            *(u16 *)arg2 = id;
+            *(u16 *)listHead = id;
         }
-        *(u16 *)(s + 0x20) = *(u16 *)(d + 0x7C);
-        if (*(f32 *)(d + 0x38) != 0.0f) {
-            vec3Cross(sp10, d + 0x20, d + 0x2C);
-            quatFromAxisAngleSafe(sp20, sp10, (f32)(s16)((s16)rand() % 360));
-            rotateVec3ByQuat(sp20, d + 0x20, sp10);
+        *(u16 *)(s + 0x20) = *(u16 *)(emitter + 0x7C);
+        if (*(f32 *)(emitter + 0x38) != 0.0f) {
+            vec3Cross(axis, emitter + 0x20, emitter + 0x2C);
+            quatFromAxisAngleSafe(quatA, axis, (f32)(s16)((s16)rand() % 360));
+            rotateVec3ByQuat(quatA, emitter + 0x20, axis);
             ri = (s16)rand() % 100;
-            ft = *(f32 *)(d + 0x38);
+            ft = *(f32 *)(emitter + 0x38);
             ft *= (f32)ri;
             ft /= 100.0f;
-            *(f32 *)(s + 4) = ft * sp10[0] + arg3[0];
-            *(f32 *)(s + 8) = ft * sp10[1] + arg3[1];
-            ft *= sp10[2];
-            ft += arg3[2];
+            *(f32 *)(s + 4) = ft * axis[0] + basePos[0];
+            *(f32 *)(s + 8) = ft * axis[1] + basePos[1];
+            ft *= axis[2];
+            ft += basePos[2];
             *(f32 *)(s + 0xC) = ft;
         } else {
-            *(SfV3 *)(s + 4) = *(SfV3 *)arg3;
+            *(SfV3 *)(s + 4) = *(SfV3 *)basePos;
         }
-        if (*(s16 *)(d + 0x3C) != 0) {
-            quatFromAxisAngle(sp20, d + 0x20, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(d + 0x3C)) - (s16)*(u16 *)(d + 0x3C) / 2));
+        if (*(s16 *)(emitter + 0x3C) != 0) {
+            quatFromAxisAngle(quatA, emitter + 0x20, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3C)) - (s16)*(u16 *)(emitter + 0x3C) / 2));
         } else {
-            quatFromCardinalAxis(sp20, 0, 0);
+            quatFromCardinalAxis(quatA, 0, 0);
         }
-        if (*(s16 *)(d + 0x3E) != 0) {
-            quatFromAxisAngle(sp30, d + 0x2C, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(d + 0x3E)) - (s16)*(u16 *)(d + 0x3E) / 2));
+        if (*(s16 *)(emitter + 0x3E) != 0) {
+            quatFromAxisAngle(quatB, emitter + 0x2C, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3E)) - (s16)*(u16 *)(emitter + 0x3E) / 2));
         } else {
-            quatFromCardinalAxis(sp30, 0, 0);
+            quatFromCardinalAxis(quatB, 0, 0);
         }
-        quatMultiply(sp20, sp30, sp40);
-        if (*(f32 *)(d + 0x1C) != 0.0f) {
-            fs = ((*(f32 *)(d + 0x1C) * (f32)(s16)((s16)rand() % 100)) / 100.0f + 1.0f) - *(f32 *)(d + 0x1C) * 0.5f;
-            rotateVec3ByQuat(sp40, d + 0x10, sp10);
-            *(f32 *)(s + 0x10) = sp10[0] * fs;
-            *(f32 *)(s + 0x14) = sp10[1] * fs;
-            *(f32 *)(s + 0x18) = sp10[2] * fs;
+        quatMultiply(quatA, quatB, rot);
+        if (*(f32 *)(emitter + 0x1C) != 0.0f) {
+            speedScale = ((*(f32 *)(emitter + 0x1C) * (f32)(s16)((s16)rand() % 100)) / 100.0f + 1.0f) - *(f32 *)(emitter + 0x1C) * 0.5f;
+            rotateVec3ByQuat(rot, emitter + 0x10, axis);
+            *(f32 *)(s + 0x10) = axis[0] * speedScale;
+            *(f32 *)(s + 0x14) = axis[1] * speedScale;
+            *(f32 *)(s + 0x18) = axis[2] * speedScale;
         } else {
-            rotateVec3ByQuat(sp40, d + 0x10, (f32 *)(s + 0x10));
+            rotateVec3ByQuat(rot, emitter + 0x10, (f32 *)(s + 0x10));
         }
-        /* Only the x term is NULL-checked, as in the target. The only caller (randomBurstNpcHandlerVariant)
-         * passes s->f150 (an f32[3]), so arg1 is never NULL. */
-        if (arg1 != 0) {
-            *(f32 *)(s + 0x10) = *(f32 *)(s + 0x10) + arg1[0];
+        /* Only the x term is NULL-checked, as in the target. The only caller (particleEmitterNpcHandler)
+         * passes s->inheritVel (an f32[3]), so velOffset is never NULL. */
+        if (velOffset != 0) {
+            *(f32 *)(s + 0x10) = *(f32 *)(s + 0x10) + velOffset[0];
         }
-        *(f32 *)(s + 0x14) = *(f32 *)(s + 0x14) + arg1[1];
-        *(f32 *)(s + 0x18) = *(f32 *)(s + 0x18) + arg1[2];
-        ft = *(f32 *)(d + 0x4C) + (*(f32 *)(d + 0x50) * (f32)(s16)((s16)rand() % 100)) / 100.0f;
+        *(f32 *)(s + 0x14) = *(f32 *)(s + 0x14) + velOffset[1];
+        *(f32 *)(s + 0x18) = *(f32 *)(s + 0x18) + velOffset[2];
+        ft = *(f32 *)(emitter + 0x4C) + (*(f32 *)(emitter + 0x50) * (f32)(s16)((s16)rand() % 100)) / 100.0f;
         *(f32 *)(s + 0x1C) = ft;
-        if (*(u16 *)(d + 0x7C) & 0x40) {
+        if (*(u16 *)(emitter + 0x7C) & 0x40) {
             *(f32 *)(s + 0x28) = ft;
-            sp50[0] = (s32)d;
-            sp50[1] = (s32)s;
-            sp50[2] = 0;
-            sp50[3] = 0;
-            *(u16 *)(s + 0x24) = spawnNpcOfType(*(npc_update *)(d + 0x60), sp50, (*(u16 *)(d + 0x7C) & 0x80) ? 2 : 1, 0xF);
-            *(u16 *)(s + 0x26) = findFreeNpcSlotByKey(0xFFFF, *(u16 *)(s + 0x24));
+            childMsg[0] = (s32)emitter;
+            childMsg[1] = (s32)s;
+            childMsg[2] = 0;
+            childMsg[3] = 0;
+            *(u16 *)(s + 0x24) = spawnNpcOfType(*(npc_update *)(emitter + 0x60), childMsg, (*(u16 *)(emitter + 0x7C) & 0x80) ? 2 : 1, 0xF);
+            *(u16 *)(s + 0x26) = createNpcReference(0xFFFF, *(u16 *)(s + 0x24));
         } else {
             *(u16 *)(s + 0x44) = 0;
-            if (*(u16 *)(d + 0x7C) & 8) {
+            if (*(u16 *)(emitter + 0x7C) & 8) {
                 *(u16 *)(s + 0x44) |= rand() & 0x1C00;
             }
-            *(s32 *)(s + 0x64) = *(s32 *)(d + 0x64);
-            if (*(u8 *)(d + 0x6C) >= 2) {
-                *(u16 *)(s + 0x24) = *(u8 *)(d + 0x6C) << 8;
-                if (*(u16 *)(d + 0x7C) & 0x30) {
-                    t28 = (u32)(f32)*(u16 *)(d + 0x6E);
+            *(s32 *)(s + 0x64) = *(s32 *)(emitter + 0x64);
+            if (*(u8 *)(emitter + 0x6C) >= 2) {
+                *(u16 *)(s + 0x24) = *(u8 *)(emitter + 0x6C) << 8;
+                if (*(u16 *)(emitter + 0x7C) & 0x30) {
+                    animRate = (u32)(f32)*(u16 *)(emitter + 0x6E);
                 } else {
-                    t28 = (u32)((f32)*(u16 *)(s + 0x24) / *(f32 *)(s + 0x1C));
+                    animRate = (u32)((f32)*(u16 *)(s + 0x24) / *(f32 *)(s + 0x1C));
                 }
-                *(u16 *)(s + 0x28) = t28;
+                *(u16 *)(s + 0x28) = animRate;
             } else {
                 *(u16 *)(s + 0x24) = 0x100;
                 *(u16 *)(s + 0x28) = 0;
             }
             *(u16 *)(s + 0x26) = 0;
             *(u16 *)(s + 0x46) = **(u16 **)(s + 0x64);
-            *(s32 *)(s + 0x68) = *(s32 *)(d + 0x68);
-            if (*(u8 *)(d + 0x6D) != 0) {
-                *(u16 *)(s + 0x2A) = *(u8 *)(d + 0x6D) << 8;
+            *(s32 *)(s + 0x68) = *(s32 *)(emitter + 0x68);
+            if (*(u8 *)(emitter + 0x6D) != 0) {
+                *(u16 *)(s + 0x2A) = *(u8 *)(emitter + 0x6D) << 8;
                 *(s16 *)(s + 0x2E) = (u32)((f32)*(u16 *)(s + 0x2A) / *(f32 *)(s + 0x1C));
                 *(u16 *)(s + 0x44) |= 0x200;
                 *(SfW4 *)(s + 0x60) = **(SfW4 **)(s + 0x68);
@@ -370,15 +375,15 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *ar
                 *(u16 *)(s + 0x2E) = 0;
                 *(u16 *)(s + 0x2C) = 0;
             }
-            fs2 = (f32)*(u16 *)(d + 0x70) * 0.00390625f;
-            *(f32 *)(s + 0x58) = fs2;
-            *(f32 *)(s + 0x54) = fs2;
-            if (*(u16 *)(d + 0x72) != 0 && *(u16 *)(d + 0x72) != *(u16 *)(d + 0x70)) {
-                *(s16 *)(s + 0x30) = (s32)((f32)(*(u16 *)(d + 0x72) - *(u16 *)(d + 0x70)) / *(f32 *)(s + 0x1C));
+            scale = (f32)*(u16 *)(emitter + 0x70) * 0.00390625f;
+            *(f32 *)(s + 0x58) = scale;
+            *(f32 *)(s + 0x54) = scale;
+            if (*(u16 *)(emitter + 0x72) != 0 && *(u16 *)(emitter + 0x72) != *(u16 *)(emitter + 0x70)) {
+                *(s16 *)(s + 0x30) = (s32)((f32)(*(u16 *)(emitter + 0x72) - *(u16 *)(emitter + 0x70)) / *(f32 *)(s + 0x1C));
             } else {
                 *(s16 *)(s + 0x30) = 0;
             }
-            if (*(u16 *)(d + 0x7C) & 1) {
+            if (*(u16 *)(emitter + 0x7C) & 1) {
                 *(u16 *)(s + 0x44) |= 0x100;
             }
         }
@@ -389,12 +394,12 @@ u16 spawnNpcFormationWithRandomOrientation(u8 *d, f32 *arg1, void *arg2, f32 *ar
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
-void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void *arg4) {
-    u8 **kids = (u8 **)(ctx + 0x134);
+void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, void *renderMsg) {
+    u8 **kids = (u8 **)(emitter + 0x134);
     f32 sx, sy, sz;
-    f32 drag = F(ctx, 0x54);
+    f32 drag = F(emitter, 0x54);
     u16 i;
-    f32 c[3];
+    f32 wind[3];
     u16 cur;
     u8 *part;
     u16 next;
@@ -414,51 +419,51 @@ void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void
             }
         }
     }
-    c[0] = sx * dt;
-    c[1] = sy * dt;
-    c[2] = sz * dt;
+    wind[0] = sx * dt;
+    wind[1] = sy * dt;
+    wind[2] = sz * dt;
     if (next == 0) {
         kids = NULL;
     }
-    for (cur = H(ctx, 0x130); cur != 0xFFFF; cur = next) {
-        part = (u8 *)D_main_bss_80130BD0 + cur * 0x6C;
+    for (cur = H(emitter, 0x130); cur != 0xFFFF; cur = next) {
+        part = (u8 *)gParticlePool + cur * 0x6C;
         F(part, 0x1C) -= dt;
         next = H(part, 2);
-        if (F(part, 0x1C) < 0.0f || ((H(part, 0x20) & 0x40) && getNextSlotNpcTypeId(H(part, 0x26)) == 0xFFFF)) {
+        if (F(part, 0x1C) < 0.0f || ((H(part, 0x20) & 0x40) && getNextNpcIndexInChain(H(part, 0x26)) == 0xFFFF)) {
             if (H(part, 0x20) & 0x40) {
-                if (getNextSlotNpcTypeId(H(part, 0x26)) != 0xFFFF) {
+                if (getNextNpcIndexInChain(H(part, 0x26)) != 0xFFFF) {
                     destroyNpcSlotByIndex(H(part, 0x24));
                 }
                 destroyNpcSlotChain(H(part, 0x26));
             }
             if (H(part, 0) != 0xFFFF) {
-                H((u8 *)D_main_bss_80130BD0 + H(part, 0) * 0x6C, 2) = next;
+                H((u8 *)gParticlePool + H(part, 0) * 0x6C, 2) = next;
                 if (next != 0xFFFF) {
-                    H((u8 *)D_main_bss_80130BD0 + next * 0x6C, 0) = H(part, 0);
+                    H((u8 *)gParticlePool + next * 0x6C, 0) = H(part, 0);
                 }
             } else {
-                H(ctx, 0x130) = next;
+                H(emitter, 0x130) = next;
                 if (next != 0xFFFF) {
-                    H((u8 *)D_main_bss_80130BD0 + next * 0x6C, 0) = 0xFFFF;
+                    H((u8 *)gParticlePool + next * 0x6C, 0) = 0xFFFF;
                 }
             }
-            H(part, 2) = (u16)D_main_bss_80130BD4;
-            if ((u16)D_main_bss_80130BD4 == 0xFFFF) {
+            H(part, 2) = (u16)gParticleFreeHead;
+            if ((u16)gParticleFreeHead == 0xFFFF) {
                 H(part, 0) = 0xFFFF;
             } else {
-                H((u8 *)D_main_bss_80130BD0 + (u16)D_main_bss_80130BD4 * 0x6C, 0) = cur;
+                H((u8 *)gParticlePool + (u16)gParticleFreeHead * 0x6C, 0) = cur;
                 H(part, 0) = 0xFFFF;
             }
-            D_main_bss_80130BD4 = cur;
+            gParticleFreeHead = cur;
             continue;
         }
         {
             f32 t;
             /* i doubles as the frame-counter snapshot */
 
-            sx = c[0];
-            sy = c[1];
-            sz = c[2];
+            sx = wind[0];
+            sy = wind[1];
+            sz = wind[2];
 
             if (kids != NULL) {
                 for (i = 0; kids[i] != NULL; i++) {
@@ -468,17 +473,17 @@ void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void
                         f32 sq0, sq1, d2, r2;
 
                         px = F(part, 4);
-                        cx = F(ctx, 4);
+                        cx = F(emitter, 4);
                         kx = F(k, 0);
                         t = px + cx - kx;
                         sq0 = t * t;
                         py = F(part, 8);
-                        cy = F(ctx, 8);
+                        cy = F(emitter, 8);
                         ky = F(k, 4);
                         t = py + cy - ky;
                         sq1 = t * t;
                         pz = F(part, 0xC);
-                        cz = F(ctx, 0xC);
+                        cz = F(emitter, 0xC);
                         kz = F(k, 8);
                         t = pz + cz - kz;
                         d2 = sq0 + sq1 + t * t;
@@ -511,16 +516,16 @@ void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void
                 sy -= sy * drag;
                 sz -= sz * drag;
             }
-            F(part, 4) += sx + arg2[0];
-            F(part, 8) += sy + arg2[1];
-            F(part, 0xC) += sz + arg2[2];
+            F(part, 4) += sx + drift[0];
+            F(part, 8) += sy + drift[1];
+            F(part, 0xC) += sz + drift[2];
             if (H(part, 0x20) & 0x40) {
-                if (getNextSlotNpcTypeId(H(part, 0x26)) != 0xFFFF) {
+                if (getNextNpcIndexInChain(H(part, 0x26)) != 0xFFFF) {
                     void *st[4];
-                    st[0] = ctx;
+                    st[0] = emitter;
                     st[1] = part;
                     *(f32 *)&st[2] = dt;
-                    st[3] = arg4;
+                    st[3] = renderMsg;
                     slotDispatcherIter(H(part, 0x24), 4, st);
                 }
                 continue;
@@ -551,8 +556,8 @@ void computeNpcGroupCentroidAndCull(u8 *ctx, f32 dt, f32 *arg2, void *arg3, void
                 F(part, 0x54) = 0.0001f;
             }
             F(part, 0x58) = F(part, 0x54);
-            if (arg3 != NULL) {
-                BurstNode **head = (BurstNode **)arg3;
+            if (drawList != NULL) {
+                BurstNode **head = (BurstNode **)drawList;
                 BurstNode *n = *head;
                 *(BurstNode **)(part + 0x34) = n;
                 if (n != NULL) {
@@ -572,153 +577,153 @@ typedef struct {
 } NpcV3w;
 
 typedef struct NpcCtxInit {
-    f32 f0;
-    NpcV3w v4;
-    f32 f10, f14, f18, f1C;
-    s32 w20, w24;
-    f32 f28;
-    f32 f2C[3];
-    f32 f38;
-    s16 h3C, h3E;
-    f32 f40, f44, f48, f4C, f50, f54, f58, f5C;
-    s32 w60;
-    s32 w64;
-    s32 w68;
-    u8 b6C, b6D;
+    f32 cullRadius;
+    NpcV3w pos;
+    f32 velX, velY, velZ, speedJitter;
+    s32 fwdX, fwdY;
+    f32 fwdZ;
+    f32 side[3];
+    f32 posJitter;
+    s16 spreadAngleFwd, spreadAngleSide;
+    f32 spawnRate, spawnRateJitter, spawnRateDecay, lifetime, lifetimeJitter, drag, f58, f5C;
+    s32 childHandler;
+    s32 spriteFrames;
+    s32 paletteFrames;
+    u8 spriteFrameCount, paletteFrameCount;
     u8 pad6E[2];
-    s16 h70, h72, h74, h76;
+    s16 scaleStart, scaleEnd, particleLimit, h76;
     s32 w78;
-    s16 h7C;
+    s16 flags;
 } NpcCtxInit;
 
 struct UnkTargetVec3Words {
     s32 v[3];
 };
 
-struct UnkNpcTargetCtx {
+struct EmitterFollowView {
     u8 pad000[0x140];
-    u16 unk140;
+    u16 followRef;
     u8 pad142[2];
-    struct UnkTargetVec3Words unk144;
+    struct UnkTargetVec3Words followOffset;
     u8 pad150[0xC];
-    f32 unk15C;
+    f32 inheritScale;
 };
 
-static inline void initCtxInl(NpcCtxInit *self, u8 *tf) {
+static inline void initEmitterTemplateInl(NpcCtxInit *self, u8 *tf) {
     f32 c10, c2, c1, c07, c5, zero;
-    s32 pal;
+    s32 sprites;
 
-    self->v4 = *(NpcV3w *)tf;
-    *(NpcV3w *)&self->w20 = *(NpcV3w *)(tf + 0xC);
-    vec3Cross(self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
-    pal = (s32)D_main_bss_80130C08;
+    self->pos = *(NpcV3w *)tf;
+    *(NpcV3w *)&self->fwdX = *(NpcV3w *)(tf + 0xC);
+    vec3Cross(self->side, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
+    sprites = (s32)gParticleSprites;
     zero = 0.0f;
     c10 = 10.0f;
     c2 = 2.0f;
     c1 = 1.0f;
     c07 = 0.7f;
     c5 = 5.0f;
-    self->f18 = zero;
-    self->f14 = zero;
-    self->f10 = zero;
-    self->f1C = zero;
-    self->f38 = zero;
-    self->h3E = 0;
-    self->h3C = 0;
-    self->f44 = zero;
-    self->f48 = zero;
-    self->f50 = zero;
-    self->f54 = zero;
-    self->w68 = 0;
-    self->b6C = 0;
-    self->h70 = 0xC;
-    self->b6D = 0;
-    self->h72 = 0;
-    self->h74 = 0;
-    self->h7C = 1;
+    self->velZ = zero;
+    self->velY = zero;
+    self->velX = zero;
+    self->speedJitter = zero;
+    self->posJitter = zero;
+    self->spreadAngleSide = 0;
+    self->spreadAngleFwd = 0;
+    self->spawnRateJitter = zero;
+    self->spawnRateDecay = zero;
+    self->lifetimeJitter = zero;
+    self->drag = zero;
+    self->paletteFrames = 0;
+    self->spriteFrameCount = 0;
+    self->scaleStart = 0xC;
+    self->paletteFrameCount = 0;
+    self->scaleEnd = 0;
+    self->particleLimit = 0;
+    self->flags = 1;
     self->w78 = 0;
-    self->f40 = c10;
-    self->f4C = c2;
+    self->spawnRate = c10;
+    self->lifetime = c2;
     self->f58 = c1;
     self->f5C = c07;
-    self->w64 = pal;
-    self->f0 = c5;
+    self->spriteFrames = sprites;
+    self->cullRadius = c5;
 }
 
 typedef struct {
-    f32 f0;
-    s32 w4;
-    f32 f8;
-    s32 wC, w10, w14;
-    f32 f18, f1C;
-    u8 b20;
-} BurstSpawnerState;
+    f32 posX;
+    s32 posY;
+    f32 posZ;
+    s32 velX, velY, velZ;
+    f32 radiusSq, pull;
+    u8 isAttractor;
+} EmitterForceField;
 
-extern BurstSpawnerState D_main_bss_80130BE0;
-extern u16 D_main_bss_80137E72;
+extern EmitterForceField gBurstEmitterAttractor;
+extern u16 gPlayerNpcSlot;
 
-/* Inlined copy of assignNpcTargetAndPosition (defined below); spawnRandomBurstNpc inlines its body. */
-static inline void assignTargetInl(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
-    struct UnkNpcTargetCtx *ctx = NULL;
+/* Inlined copy of attachEmitterToNpc (defined below); spawnRandomBurstNpc inlines its body. */
+static inline void attachEmitterToNpcInl(u16 emitter, u16 npc, struct UnkTargetVec3Words *offset, f32 inheritScaleArg) {
+    struct EmitterFollowView *ctx = NULL;
 
-    if (arg0 != 0xFFFF && arg1 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+    if (emitter != 0xFFFF && npc != 0xFFFF) {
+        slotDispatcherIter(emitter, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
         if (ctx != NULL) {
-            if (ctx->unk140 == 0xFFFF) {
-                ctx->unk140 = findFreeNpcSlotByKey(arg0, arg1);
+            if (ctx->followRef == 0xFFFF) {
+                ctx->followRef = createNpcReference(emitter, npc);
             }
-            if (arg2 != NULL) {
-                ctx->unk144 = *arg2;
+            if (offset != NULL) {
+                ctx->followOffset = *offset;
             }
-            ctx->unk15C = arg3;
+            ctx->inheritScale = inheritScaleArg;
         }
     }
 }
 
-void spawnRandomBurstNpc(u16 arg0) {
+void spawnRandomBurstNpc(u16 npc) {
     NpcCtxInit tmpl;
     u8 *ctx;
     /* needed to match: the key's address taken up front puts its lui after the 0xFFFF compare constant */
-    u16 *key = &D_main_bss_80137E72;
+    u16 *key = &gPlayerNpcSlot;
     u16 id;
 
-    ctx = getNpcContextField8(arg0);
+    ctx = getNpcFrame(npc);
     if (ctx != NULL) {
-        initCtxInl(&tmpl, ctx);
-        tmpl.f0 = 5.0f;
-        tmpl.w64 = (s32)D_main_bss_80130C08;
-        tmpl.b6C = 6;
-        tmpl.w68 = (s32)D_main_bss_80130C04;
-        tmpl.b6D = 0x10;
-        tmpl.h70 = 0x19;
-        tmpl.h72 = 0x100;
+        initEmitterTemplateInl(&tmpl, ctx);
+        tmpl.cullRadius = 5.0f;
+        tmpl.spriteFrames = (s32)gParticleSprites;
+        tmpl.spriteFrameCount = 6;
+        tmpl.paletteFrames = (s32)gParticlePalette;
+        tmpl.paletteFrameCount = 0x10;
+        tmpl.scaleStart = 0x19;
+        tmpl.scaleEnd = 0x100;
         tmpl.f58 = 1.0f;
-        tmpl.f14 = -1.0f;
-        tmpl.h3C = 0x168;
-        tmpl.h7C |= 2;
-        id = spawnNpcOfType(randomBurstNpcHandlerVariant, &tmpl, 4, 15);
-        D_main_bss_80130BE0.b20 = 1;
-        D_main_bss_80130BE0.w4 = 0;
-        D_main_bss_80130BE0.wC = 0;
-        D_main_bss_80130BE0.w10 = 0;
-        D_main_bss_80130BE0.w14 = 0;
-        D_main_bss_80130BE0.f1C = 1.0f;
-        D_main_bss_80130BE0.f0 = 113.0f;
-        D_main_bss_80130BE0.f8 = 115.0f;
-        D_main_bss_80130BE0.f18 = 128.0f;
+        tmpl.velY = -1.0f;
+        tmpl.spreadAngleFwd = 0x168;
+        tmpl.flags |= 2;
+        id = spawnNpcOfType(particleEmitterNpcHandler, &tmpl, 4, 15);
+        gBurstEmitterAttractor.isAttractor = 1;
+        gBurstEmitterAttractor.posY = 0;
+        gBurstEmitterAttractor.velX = 0;
+        gBurstEmitterAttractor.velY = 0;
+        gBurstEmitterAttractor.velZ = 0;
+        gBurstEmitterAttractor.pull = 1.0f;
+        gBurstEmitterAttractor.posX = 113.0f;
+        gBurstEmitterAttractor.posZ = 115.0f;
+        gBurstEmitterAttractor.radiusSq = 128.0f;
         /* struct view: the in_struct load depends on the stores above, so it stays last as in the target */
-        assignTargetInl(id, ((struct { u16 v; } *)key)->v, NULL, 0.0f);
+        attachEmitterToNpcInl(id, ((struct { u16 v; } *)key)->v, NULL, 0.0f);
     }
 }
 
 
-void freeNpcBurstSpawnerTables(void) {
-    rs_free(D_main_bss_80130BD0);
-    rs_free(D_main_bss_80130C08);
-    rs_free(D_main_bss_80130C04);
+void freeParticlePool(void) {
+    rs_free(gParticlePool);
+    rs_free(gParticleSprites);
+    rs_free(gParticlePalette);
 }
 
-void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf, s32 unused) {
+void initEmitterTemplate(NpcCtxInit *self, u8 *tf, s32 unused) {
     /* Matching artifact: the constants need named locals, loaded together before the stores. */
     f32 c10;
     f32 c2;
@@ -726,80 +731,80 @@ void initNpcContextFromTransform(NpcCtxInit *self, u8 *tf, s32 unused) {
     f32 c07;
     f32 c5;
     f32 zero;
-    s32 pal;
+    s32 sprites;
 
     if (tf != NULL) {
-        self->v4 = *(NpcV3w *)tf;
-        *(NpcV3w *)&self->w20 = *(NpcV3w *)(tf + 0xC);
-        vec3Cross(self->f2C, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
+        self->pos = *(NpcV3w *)tf;
+        *(NpcV3w *)&self->fwdX = *(NpcV3w *)(tf + 0xC);
+        vec3Cross(self->side, (f32 *)(tf + 0xC), (f32 *)(tf + 0x18));
     } else {
         f32 one = 1.0f;
 
-        self->w20 = 0;
-        self->w24 = 0;
-        self->f2C[1] = 0.0f;
-        self->f2C[2] = 0.0f;
-        self->f28 = one;
-        self->f2C[0] = one;
+        self->fwdX = 0;
+        self->fwdY = 0;
+        self->side[1] = 0.0f;
+        self->side[2] = 0.0f;
+        self->fwdZ = one;
+        self->side[0] = one;
     }
-    pal = (s32)D_main_bss_80130C08;
+    sprites = (s32)gParticleSprites;
     zero = 0.0f;
     c10 = 10.0f;
     c2 = 2.0f;
     c1 = 1.0f;
     c07 = 0.7f;
     c5 = 5.0f;
-    self->h70 = 0xC;
-    self->h3E = 0;
-    self->h3C = 0;
-    self->w68 = 0;
-    self->b6C = 0;
-    self->b6D = 0;
-    self->h72 = 0;
-    self->h74 = 0;
-    self->h7C = 1;
+    self->scaleStart = 0xC;
+    self->spreadAngleSide = 0;
+    self->spreadAngleFwd = 0;
+    self->paletteFrames = 0;
+    self->spriteFrameCount = 0;
+    self->paletteFrameCount = 0;
+    self->scaleEnd = 0;
+    self->particleLimit = 0;
+    self->flags = 1;
     self->w78 = 0;
-    self->f18 = zero;
-    self->f14 = zero;
-    self->f10 = zero;
-    self->f1C = zero;
-    self->f38 = zero;
-    self->f40 = c10;
-    self->f44 = zero;
-    self->f48 = zero;
-    self->f4C = c2;
-    self->f50 = zero;
-    self->f54 = zero;
+    self->velZ = zero;
+    self->velY = zero;
+    self->velX = zero;
+    self->speedJitter = zero;
+    self->posJitter = zero;
+    self->spawnRate = c10;
+    self->spawnRateJitter = zero;
+    self->spawnRateDecay = zero;
+    self->lifetime = c2;
+    self->lifetimeJitter = zero;
+    self->drag = zero;
     self->f58 = c1;
     self->f5C = c07;
-    self->w64 = pal;
-    self->f0 = c5;
+    self->spriteFrames = sprites;
+    self->cullRadius = c5;
 }
 
-u16 spawnRandomBurstNpcVariantWrapper(void *arg0) {
-    return spawnNpcOfType(randomBurstNpcHandlerVariant, arg0, 4, 15);
+u16 spawnParticleEmitter(void *tmpl) {
+    return spawnNpcOfType(particleEmitterNpcHandler, tmpl, 4, 15);
 }
 
-void destroyNpcSlotByIndexU16(u16 arg0) {
-    destroyNpcSlotByIndex(arg0);
+void destroyNpcSlotByIndexU16(u16 slot) {
+    destroyNpcSlotByIndex(slot);
 }
 
-struct UnkChildAttachCtx {
+struct EmitterForceFieldView {
     u8 pad000[0x134];
-    void *children[3];
+    void *forceFields[3];
 };
 
-void attachChildNpcByIndex(u16 arg0, void *arg1) {
-    struct UnkChildAttachCtx *ctx = NULL;
+void addEmitterForceField(u16 emitter, void *field) {
+    struct EmitterForceFieldView *ctx = NULL;
     s32 i;
 
-    if (arg0 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+    if (emitter != 0xFFFF) {
+        slotDispatcherIter(emitter, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
         if (ctx != NULL) {
             for (i = 0; i < 2; i++) {
-                if (ctx->children[i] == NULL) {
-                    ctx->children[i] = arg1;
-                    ctx->children[i + 1] = NULL;
+                if (ctx->forceFields[i] == NULL) {
+                    ctx->forceFields[i] = field;
+                    ctx->forceFields[i + 1] = NULL;
                     return;
                 }
             }
@@ -807,19 +812,19 @@ void attachChildNpcByIndex(u16 arg0, void *arg1) {
     }
 }
 
-void assignNpcTargetAndPosition(u16 arg0, u16 arg1, struct UnkTargetVec3Words *arg2, f32 arg3) {
-    struct UnkNpcTargetCtx *ctx = NULL;
+void attachEmitterToNpc(u16 emitter, u16 npc, struct UnkTargetVec3Words *offset, f32 inheritScaleArg) {
+    struct EmitterFollowView *ctx = NULL;
 
-    if (arg0 != 0xFFFF && arg1 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+    if (emitter != 0xFFFF && npc != 0xFFFF) {
+        slotDispatcherIter(emitter, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
         if (ctx != NULL) {
-            if (ctx->unk140 == 0xFFFF) {
-                ctx->unk140 = findFreeNpcSlotByKey(arg0, arg1);
+            if (ctx->followRef == 0xFFFF) {
+                ctx->followRef = createNpcReference(emitter, npc);
             }
-            if (arg2 != NULL) {
-                ctx->unk144 = *arg2;
+            if (offset != NULL) {
+                ctx->followOffset = *offset;
             }
-            ctx->unk15C = arg3;
+            ctx->inheritScale = inheritScaleArg;
         }
     }
 }
@@ -828,27 +833,27 @@ struct UnkNpcVec3Words {
     s32 v[3];
 };
 
-struct UnkNpcForwardCtx {
+struct EmitterPositionView {
     u8 pad0[4];
-    struct UnkNpcVec3Words unk4;
+    struct UnkNpcVec3Words pos;
 };
 
-void setNpcForwardVectorByIndex(u16 arg0, Vec3f arg1) {
-    struct UnkNpcForwardCtx *ctx = NULL;
+void setEmitterPosition(u16 emitter, Vec3f pos) {
+    struct EmitterPositionView *ctx = NULL;
 
-    if (arg0 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+    if (emitter != 0xFFFF) {
+        slotDispatcherIter(emitter, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
         if (ctx != NULL) {
-            ctx->unk4 = *(struct UnkNpcVec3Words *)arg1;
+            ctx->pos = *(struct UnkNpcVec3Words *)pos;
         }
     }
 }
 
-void *resolveNpcContextByIndex(u16 arg0) {
+void *resolveNpcContextByIndex(u16 slot) {
     void *ctx = NULL;
 
-    if (arg0 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
+    if (slot != 0xFFFF) {
+        slotDispatcherIter(slot, 0x1000, (UNIDENTIFIED_TYPE *)&ctx);
         if (ctx != NULL) {
             return ctx;
         }

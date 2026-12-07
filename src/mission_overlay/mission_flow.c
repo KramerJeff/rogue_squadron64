@@ -57,7 +57,7 @@ struct D_main_bss_80138268_view {
 
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
-extern f32 D_main_bss_80130BA4;
+extern f32 gMissionElapsedTime;
 extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
@@ -109,7 +109,7 @@ void func_mission_overlay_800FA250(void) {
     resetObjectContextPool();
     initializeObjectiveHandles();
     allocAndInitParticlePool();
-    clearTrackedNpcSlots();
+    resetCraftShadowTextureIds();
     selectRenderPresetByIndex(1);
     if ((s16)gBootConfig.unk10.unk6 > 0x10) {
         selectRenderPresetByIndex(0);
@@ -183,7 +183,7 @@ void func_mission_overlay_800FA250(void) {
     initLevelMusicBank();
     preloadSceneSongsWrapper();
     playSimpleAudioCmd(0x7A, 1000, 0xFE);
-    D_main_bss_80130BA4 = 0.0f;
+    gMissionElapsedTime = 0.0f;
     D_mission_overlay_8010C9E4 = 0.0f;
     for (i = 0; i < 8; i++) {
         gObjectiveTimers[i] = 0.0f;
@@ -304,7 +304,7 @@ void func_mission_overlay_800FA6A4(void) {
                 break;
         }
         if (!(gMissionFlags & 1)) {
-            D_main_bss_80130BA4 += dt;
+            gMissionElapsedTime += dt;
             D_mission_overlay_8010C9E4 += dt;
             for (i = 0; i < 8; i++) {
                 gObjectiveTimers[i] += dt;
@@ -628,7 +628,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     struct MissionState *ms;
     s32 mode;
 
-    if (D_main_bss_80137F3C.word & 0x380000) {
+    if (gPlayer0FlagWord.word & 0x380000) {
         ms = &gMissionState;
         if (--((s8 *)ms->numLives)[D_mission_overlay_8010CA18] == 0) {
             ms->unk4 = 3;
@@ -699,7 +699,7 @@ extern f32 D_main_bss_80137CE8[3];
 extern char *D_mission_overlay_8010A0FC[];
 extern char *playerCraftHobObjectNames[];
 extern npc_update playerCraftUpdateFunctions[];
-s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2);
+s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2);
 s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2);
 char *strcpy(char *, const char *);
 
@@ -719,7 +719,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
         spawnNpcOfType(playerAtStUpdate, pos, 2, 100);
         sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[0]);
         load_hmt_and_hob(path, 0, 0, 0);
-        gPlayers[0].inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+        gPlayers[0].inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
         return;
     }
     for (i = 0; i < 1; i++) {
@@ -742,13 +742,13 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
                 sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[p->inner.vehicleId]);
                 load_hmt_and_hob(path, 0, 1, 0x10000);
             }
-            p->inner.unk28A = spawnNpcOfType(hangarVehicleDisplayNpcHandler, pos, 4, 100);
+            p->inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
         }
     }
 }
 
 void endMissionCleanup(void) {
-    missionStats.completion_time = D_main_bss_80130BA4;
+    missionStats.completion_time = gMissionElapsedTime;
     stopAllMusicWithFade(0.8f);
     resetSpeechSubsystem();
     finalizeCurrentSpeechBuffer();
@@ -757,7 +757,7 @@ void endMissionCleanup(void) {
     missionCleanupNoopHook();
     freeTxtFile();
     destroyNpcContextArrays();
-    freeNpcBurstSpawnerTables();
+    freeParticlePool();
     teardownAudioListenerNode();
     waitForAnyAudioSlot();
     freeAnimationPhasePool();
@@ -810,14 +810,14 @@ void func_mission_overlay_800FBBA8(f32 arg0) {
     }
 }
 
-void dispatchSlotActionTwelveByGlobalId(void);
+void resetMusicZones(void);
 
 void func_mission_overlay_800FBC4C(f32 arg0) {
     D_mission_overlay_8010C9EC += arg0;
     if (D_mission_overlay_8010C9F0 == 0 && D_mission_overlay_8010C9EC > 7.0f) {
         D_mission_overlay_8010C9F0 = 1;
     } else if (D_mission_overlay_8010C9F0 == 1) {
-        slotDispatcherIter(getPlayerField2(D_mission_overlay_8010CA18), 0xC, 0);
+        slotDispatcherIter(getPlayerNpcSlot(D_mission_overlay_8010CA18), 0xC, 0);
         D_mission_overlay_8010C9EC = 0.0f;
         D_mission_overlay_8010C9F0 = 2;
     } else if (D_mission_overlay_8010C9F0 == 2) {
@@ -825,7 +825,7 @@ void func_mission_overlay_800FBC4C(f32 arg0) {
             broadcastSceneShutdownAndCleanup();
             func_mission_overlay_800C72E8();
             commitStagedSongAndPlay();
-            dispatchSlotActionTwelveByGlobalId();
+            resetMusicZones();
             resetSpeechSubsystem();
             clearSpeechActiveFlags();
             D_mission_overlay_8010CA20 = 0;

@@ -9,16 +9,16 @@ All 7 tier A functions matched when ported (the three spawn variants were later 
 | Function | Insns | What it took |
 |---|---|---|
 | `revalidateNpcSlotIterator` | 58 | Mapped their iterator struct onto `struct findActiveNpcInSlotChain_arg1` |
-| `relinkNpcSlotToNewParentGroup` | 59 | Same |
-| `reinsertNpcIntoSortedFreeList` | 89 | Shared block struct; removed a dead `else if` + `goto` |
-| `slotDispatcherInner` | 113 | Block struct needs `s8 cnt` / `s8 idx[]` (with `u8`, the decrement is `addiu 255`, score 2) |
+| `findNextNpcFrameInSlotChain` | 59 | Same |
+| `freeNpcDataBlock` | 89 | Shared block struct; removed a dead `else if` + `goto` |
+| `allocNpcDataBlock` | 113 | Block struct needs `s8 cnt` / `s8 idx[]` (with `u8`, the decrement is `addiu 255`, score 2) |
 | `spawnInheritedNpcVariantA/B/C` | 103/101/121 | Their hand-expanded spawn body replaced by a `static inline` copy of `spawnNpcOfType` |
 
 Local additions: `struct NpcDataBlock` (header of the 0x204C-byte pool block: `s8 cnt`, `s8 idx[0x40]`, `prev` at 0x44,
 `next` at 0x48, entries from 0x4C), `struct InheritedSpawnMsg`, `static inline spawnNpcOfTypeInline`, and a local
 prototype for `computeNamedAttachPointTransform` (same as the one in `main/debris_npcs.c`).
 
-Artifacts in `reinsertNpcIntoSortedFreeList` (defined behaviour, commented in the code):
+Artifacts in `freeNpcDataBlock` (defined behaviour, commented in the code):
 - `base = (u8 *)arg0->unk04 - 0x4C;` is repeated in both branches. Hoisting it scored 11; folding it into one
   expression per branch scored 13.
 - `u8 t` holds the new count and is indexed as `idx[(s8)t]`. Without the cast, score 5.
@@ -28,11 +28,11 @@ asm) was not checked for which fields it reads per `type`.
 
 `spawnNpcOfTypeInline` duplicates `spawnNpcOfType`, which is defined later in the file.
 
-Not attempted: `popNpcSlotFromTail` (tier C, their version uses asm barriers; our older `#if 0 ... #else` draft
+Not attempted: `linkNpcIntoChain` (tier C, their version uses asm barriers; our older `#if 0 ... #else` draft
 was left alone) and `spawnChildNpcWithTransform` (tier C).
 
 Header suggestions (optional, nothing is blocked): declare `revalidateNpcSlotIterator`,
-`relinkNpcSlotToNewParentGroup` and `spawnInheritedNpcVariantA/B/C` in `include/main/npc_slots.h`.
+`findNextNpcFrameInSlotChain` and `spawnInheritedNpcVariantA/B/C` in `include/main/npc_slots.h`.
 `main/textured_effect_npcs.c` declares `u16 spawnInheritedNpcVariantB(u16, void *)`; the definition is `(s16, s32)`.
 
 ## Legitimacy fixes
@@ -72,7 +72,7 @@ kept so that they still compile.
 
 ## Second pass (b3f160)
 
-`popNpcSlotFromTail` (83): back to `INCLUDE_ASM` with a draft, score 11 (the old `#if 0 ... #else` draft was 12, size 81).
+`linkNpcIntoChain` (83): back to `INCLUDE_ASM` with a draft, score 11 (the old `#if 0 ... #else` draft was 12, size 81).
 The draft is the old one reshaped; it has the target's size and layout except two things:
 - The target tests `a1` twice: `beqz a1` at the top jumps straight past both tests with `move t2,zero` in its delay slot,
   and the "count < 16" path tests `a1` again before `lbu t2,25(a1)`. In the draft the first `beqz` targets the second test
@@ -85,7 +85,7 @@ The draft is the old one reshaped; it has the target's size and layout except tw
 
 ## Depth pass 2 (2026-11-29)
 
-`popNpcSlotFromTail` (83): MATCHED (was a score 11 draft). Three things were needed, each commented in the code:
+`linkNpcIntoChain` (83): MATCHED (was a score 11 draft). Three things were needed, each commented in the code:
 - The priority value comes from a `static inline u8 npcPriorityOf(p)` written as `if (p == NULL) return 0; return p->unk19;`.
   Its int-typed `return 0` becomes a `(set (subreg:SI t2) 0)`, so the first jump pass can no longer fold the if/else into
   `t2 = 0; if (p) t2 = ...` (the destinations differ in mode). With the ternary, an `if/else` or the inline in the other
@@ -118,7 +118,7 @@ scored 60. What each step took:
   alias rule lets sched1 move a scalar global load above stores through struct pointers, and the target keeps the
   `lhu` after `self->unk08`/`unk0C` stores. The array access is in_struct, so it stays (this is what the fork's
   `__asm__` array alias was for). Score with the copy fixed: 9 -> 2.
-- **Case 3's next-slot lookup is an inline copy of `getNextSlotNpcTypeId`** (`nextSlotNpcTypeIdInline`). Written
+- **Case 3's next-slot lookup is an inline copy of `getNextNpcIndexInChain`** (`nextSlotNpcTypeIdInline`). Written
   out (both with the fork's integer address and with `gNpcSlotList[h].next_idx`) local-alloc tied the entry address
   to the `sll` result (v0); through the inline it lands in v1 as in the target (the fork forced this with register
   asm). 2 -> 0.

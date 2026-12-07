@@ -1,3 +1,9 @@
+// Craft shadows and destructible structures. allocateCraftShadow builds a CraftNpcCtx: a 3x3 grid of
+// shadow quads textured from "pl_crafts/shadows_TM" (loadCraftShadowTextures, gCraftShadowTextureIds);
+// updateCraftShadow places it on the terrain under a craft's BankingBasis, shifted along the light, and fades it
+// when terrain hides it from the camera. staticShadowNpcHandler and fadingShadowNpcHandler are standalone shadow NPCs.
+// updateDestructionDebrisNpc is the handler of a destructible dat structure (DebrisState / DebrisParams): hits,
+// health per difficulty, debris and swap to a wrecked model (attachDebrisModelVariant). Also small gPlayers getters.
 #include "common.h"
 #include "main/192E0.h"
 
@@ -35,7 +41,7 @@
 
 
 // Interim BSS externs
-extern u16 D_main_bss_8013A528[14];
+extern u16 gCraftShadowTextureIds[14];
 
 #include "npc_common.h"
 
@@ -50,7 +56,7 @@ struct SplineWalkerArgs {
         f32 f;
         void *p;
     } unk4, unk8;
-    u16 unkC;
+    u16 shadowType;
 };
 
 extern f32 D_main_8003C9A0;
@@ -75,7 +81,7 @@ struct StubMarkerArgs {
     union F32OrPtr unk4;
     union F32OrPtr unk8;
     union F32OrPtr unkC;
-    u16 unk10;
+    u16 shadowType;
 };
 
 struct CurvePathParams {
@@ -83,7 +89,7 @@ struct CurvePathParams {
 };
 
 
-extern u8 D_main_800A09C0[];
+extern u8 craftShadowQuadTemplate[];
 
 
 /* The level dat item a destructible structure is placed from (spawned by main/dat_npc_setup.c). */
@@ -105,11 +111,11 @@ struct DebrisParams {
             struct UnkObjectiveArgs args; /* 0x70: objective on destruction */
         } objective;
     } u6C;
-    s32 unk88;                     /* 0x88: detail level */
+    s32 detailLevel;                     /* 0x88: detail level */
     s32 unk8C;                     /* 0x8C: wants a fourth slot */
     s32 variant;                   /* 0x90 */
     f32 scaleOverride[3];          /* 0x94 */
-    s32 unkA0;                     /* 0xA0: only damaged by others than player 0 */
+    s32 ignoresPlayer0;                     /* 0xA0: only damaged by others than player 0 */
     s32 unkA4;                     /* 0xA4: no second slot */
 };
 
@@ -117,7 +123,7 @@ struct DebrisVec3 {
     f32 v[3];
 };
 
-/* Context of updateDestructionDebrisNpc (self->unk04). */
+/* Context of updateDestructionDebrisNpc (self->ctx). */
 struct DebrisState {
     Mat4x3 frame;                          /* 0x00: rows position, forward, up, velocity */
     struct MeshInstance *mesh; /* 0x30 */
@@ -130,7 +136,7 @@ struct DebrisState {
     u8 outOfRange;                         /* 0x44 */
     u8 destroyed;                          /* 0x45 */
     u8 visible;                            /* 0x46 */
-    struct GlowNode dat;                    /* 0x48 */
+    struct GlowNode glows;                    /* 0x48 */
 };
 
 /* The projectile of message 5. */
@@ -182,9 +188,9 @@ struct CraftPrimList {
 
 struct CurvedPathRefA {
     u8 pad0[0x10];
-    f32 unk10;
+    f32 lightDirX;
     u8 pad14[4];
-    f32 unk18;
+    f32 lightDirZ;
 };
 
 struct CurvedPathRefB {
@@ -192,8 +198,8 @@ struct CurvedPathRefB {
     f32 pos[3]; /* 0x4C */
 };
 
-extern u32 D_main_bss_8013A524;
-extern u16 D_main_bss_8013A520;
+extern u32 gShadowOcclusionTestFrame;
+extern u16 gShadowOcclusionTestCount;
 
 
 void loadCraftShadowTextures(s32 idx) {
@@ -203,7 +209,7 @@ void loadCraftShadowTextures(s32 idx) {
     u8 *asset;
     s32 i;
 
-    if (D_main_bss_8013A528[idx] == 0xFFFF) {
+    if (gCraftShadowTextureIds[idx] == 0xFFFF) {
         asset = load_asset("pl_crafts/shadows_TM");
         while (1) {
             hdr = (struct full_image_header *)asset;
@@ -215,14 +221,14 @@ void loadCraftShadowTextures(s32 idx) {
             hdr->ent.flags_type |= 0x2000;
             mat.material_type = 1;
             mat.material_name[0] = 0;
-            D_main_bss_8013A528[idx] = registerHmtTextureInTable(&mat, tex, 1);
-            if (D_main_bss_8013A528[9] == 0xFFFF) {
+            gCraftShadowTextureIds[idx] = registerHmtTextureInTable(&mat, tex, 1);
+            if (gCraftShadowTextureIds[9] == 0xFFFF) {
                 idx = 9;
-            } else if (D_main_bss_8013A528[10] == 0xFFFF) {
+            } else if (gCraftShadowTextureIds[10] == 0xFFFF) {
                 idx = 10;
-            } else if (D_main_bss_8013A528[11] == 0xFFFF) {
+            } else if (gCraftShadowTextureIds[11] == 0xFFFF) {
                 idx = 11;
-            } else if (D_main_bss_8013A528[12] == 0xFFFF) {
+            } else if (gCraftShadowTextureIds[12] == 0xFFFF) {
                 idx = 12;
             } else {
                 break;
@@ -233,63 +239,63 @@ void loadCraftShadowTextures(s32 idx) {
 }
 
 
-void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasis *basis, f32 arg3, f32 arg4) {
+void sampleCraftShadowGrid(f32 *pos, struct CraftNpcCtx *ctx, struct BankingBasis *basis, f32 unusedA, f32 unusedB) {
     f32 side[3];
-    f32 w;
-    f32 l;
-    f32 (*g)[3];
+    f32 halfWidth;
+    f32 halfLength;
+    f32 (*grid)[3];
 
-    w = ctx->unk8;
-    l = ctx->unkC;
-    g = ctx->grid;
+    halfWidth = ctx->halfWidth;
+    halfLength = ctx->halfLength;
+    grid = ctx->grid;
     if (basis->up[1] >= 0.0f) {
-        side[0] = (basis->up[1] * basis->fwd[2] - basis->up[2] * basis->fwd[1]) * w;
-        side[1] = (basis->up[2] * basis->fwd[0] - basis->up[0] * basis->fwd[2]) * w;
-        side[2] = (basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * w;
+        side[0] = (basis->up[1] * basis->fwd[2] - basis->up[2] * basis->fwd[1]) * halfWidth;
+        side[1] = (basis->up[2] * basis->fwd[0] - basis->up[0] * basis->fwd[2]) * halfWidth;
+        side[2] = (basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * halfWidth;
     } else {
-        side[0] = -(basis->up[1] * basis->fwd[2] - basis->up[2] * basis->fwd[1]) * w;
-        side[1] = -(basis->up[2] * basis->fwd[0] - basis->up[0] * basis->fwd[2]) * w;
-        side[2] = -(basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * w;
+        side[0] = -(basis->up[1] * basis->fwd[2] - basis->up[2] * basis->fwd[1]) * halfWidth;
+        side[1] = -(basis->up[2] * basis->fwd[0] - basis->up[0] * basis->fwd[2]) * halfWidth;
+        side[2] = -(basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * halfWidth;
     }
-    g[0][0] = basis->fwd[0] * l - side[0];
-    g[0][2] = basis->fwd[2] * l - side[2];
-    g[2][0] = basis->fwd[0] * l + side[0];
-    g[2][2] = basis->fwd[2] * l + side[2];
-    g[6][0] = -basis->fwd[0] * l - side[0];
-    g[6][2] = -basis->fwd[2] * l - side[2];
-    g[8][0] = -basis->fwd[0] * l + side[0];
-    g[8][2] = -basis->fwd[2] * l + side[2];
-    g[0][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[0][0], pos[2] + g[0][2], D_main_bss_80138058, NULL) - pos[1];
-    g[2][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[2][0], pos[2] + g[2][2], D_main_bss_80138058, NULL) - pos[1];
-    g[6][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[6][0], pos[2] + g[6][2], D_main_bss_80138058, NULL) - pos[1];
-    g[8][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[8][0], pos[2] + g[8][2], D_main_bss_80138058, NULL) - pos[1];
-    g[1][0] = g[0][0] + (g[2][0] - g[0][0]) * 0.5f;
-    g[1][2] = g[0][2] + (g[2][2] - g[0][2]) * 0.5f;
-    g[3][0] = g[0][0] + (g[6][0] - g[0][0]) * 0.5f;
-    g[3][2] = g[0][2] + (g[6][2] - g[0][2]) * 0.5f;
-    g[4][0] = g[0][0] + (g[8][0] - g[0][0]) * 0.5f;
-    g[4][2] = g[0][2] + (g[8][2] - g[0][2]) * 0.5f;
-    g[5][0] = g[8][0] + (g[2][0] - g[8][0]) * 0.5f;
-    g[5][2] = g[8][2] + (g[2][2] - g[8][2]) * 0.5f;
-    g[7][0] = g[8][0] + (g[6][0] - g[8][0]) * 0.5f;
-    g[7][2] = g[8][2] + (g[6][2] - g[8][2]) * 0.5f;
-    g[1][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[1][0], pos[2] + g[1][2], D_main_bss_80138058, NULL) - pos[1];
-    g[3][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[3][0], pos[2] + g[3][2], D_main_bss_80138058, NULL) - pos[1];
-    g[4][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[4][0], pos[2] + g[4][2], D_main_bss_80138058, NULL) - pos[1];
-    g[5][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[5][0], pos[2] + g[5][2], D_main_bss_80138058, NULL) - pos[1];
-    g[7][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[7][0], pos[2] + g[7][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[0][0] = basis->fwd[0] * halfLength - side[0];
+    grid[0][2] = basis->fwd[2] * halfLength - side[2];
+    grid[2][0] = basis->fwd[0] * halfLength + side[0];
+    grid[2][2] = basis->fwd[2] * halfLength + side[2];
+    grid[6][0] = -basis->fwd[0] * halfLength - side[0];
+    grid[6][2] = -basis->fwd[2] * halfLength - side[2];
+    grid[8][0] = -basis->fwd[0] * halfLength + side[0];
+    grid[8][2] = -basis->fwd[2] * halfLength + side[2];
+    grid[0][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[0][0], pos[2] + grid[0][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[2][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[2][0], pos[2] + grid[2][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[6][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[6][0], pos[2] + grid[6][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[8][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[8][0], pos[2] + grid[8][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[1][0] = grid[0][0] + (grid[2][0] - grid[0][0]) * 0.5f;
+    grid[1][2] = grid[0][2] + (grid[2][2] - grid[0][2]) * 0.5f;
+    grid[3][0] = grid[0][0] + (grid[6][0] - grid[0][0]) * 0.5f;
+    grid[3][2] = grid[0][2] + (grid[6][2] - grid[0][2]) * 0.5f;
+    grid[4][0] = grid[0][0] + (grid[8][0] - grid[0][0]) * 0.5f;
+    grid[4][2] = grid[0][2] + (grid[8][2] - grid[0][2]) * 0.5f;
+    grid[5][0] = grid[8][0] + (grid[2][0] - grid[8][0]) * 0.5f;
+    grid[5][2] = grid[8][2] + (grid[2][2] - grid[8][2]) * 0.5f;
+    grid[7][0] = grid[8][0] + (grid[6][0] - grid[8][0]) * 0.5f;
+    grid[7][2] = grid[8][2] + (grid[6][2] - grid[8][2]) * 0.5f;
+    grid[1][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[1][0], pos[2] + grid[1][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[3][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[3][0], pos[2] + grid[3][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[4][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[4][0], pos[2] + grid[4][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[5][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[5][0], pos[2] + grid[5][2], D_main_bss_80138058, NULL) - pos[1];
+    grid[7][1] = sampleTerrainHeightAtWorldXz(pos[0] + grid[7][0], pos[2] + grid[7][2], D_main_bss_80138058, NULL) - pos[1];
 }
 
-struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
+struct CraftNpcCtx *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shadowType) {
     struct CraftNpcCtx *ctx;
-    u16 *tbl;
+    u16 *texIds;
     u16 tex;
     s32 zero;
 
     ctx = rs_malloc(sizeof(struct CraftNpcCtx), 0);
-    loadCraftShadowTextures(type & 0xF);
-    tbl = D_main_bss_8013A528;
-    tex = tbl[type & 0xF];
+    loadCraftShadowTextures(shadowType & 0xF);
+    texIds = gCraftShadowTextureIds;
+    tex = texIds[shadowType & 0xF];
     zero = ctx->unk24 = ctx->unk28 = ctx->unk2C = 0; /* needed to match: chain stored before unk80 */
     ctx->unk80 = 9;
     ctx->unk8C = &ctx->unkC8;
@@ -306,27 +312,27 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     ctx->unkC8 = ctx->unkCC = 0;
     ctx->unkD0 = ctx->quads;
     ctx->unkD4 = 4;
-    zmemcpy((u8 *)ctx->quads, (u8 *)D_main_800A09C0, sizeof(ctx->quads));
+    zmemcpy((u8 *)ctx->quads, (u8 *)craftShadowQuadTemplate, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
-    if (tex == tbl[5] || tex == tbl[12]) {
+    if (tex == texIds[5] || tex == texIds[12]) {
         ctx->quads[0].u1C = ctx->quads[0].u20 = ctx->quads[1].u14 = ctx->quads[1].u18 =
             ctx->quads[2].u1C = ctx->quads[2].u20 = ctx->quads[3].u14 = ctx->quads[3].u18 = 0x800;
         ctx->quads[1].u1C = ctx->quads[1].u20 = ctx->quads[3].u1C = ctx->quads[3].u20 = 0x1000;
     }
-    ctx->unk8 = a;
-    ctx->unkC = b;
-    ctx->unk1C = 0;
-    ctx->unk1E = 0xFF;
-    ctx->unk0 = ctx->unk4 = 0.0f;
-    ctx->unk14 = 2.0f;
-    ctx->unk18 = 1.0f;
-    ctx->unk10 = 0.5f;
+    ctx->halfWidth = halfWidth;
+    ctx->halfLength = halfLength;
+    ctx->occlusionTestDelay = 0;
+    ctx->fadeAlpha = 0xFF;
+    ctx->sideOffset = ctx->forwardOffset = 0.0f;
+    ctx->fadeHeight = 2.0f;
+    ctx->alphaScale = 1.0f;
+    ctx->lightShift = 0.5f;
     return ctx;
 }
 
-void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBasis *path, struct CraftNpcCtx *ctx) {
+void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBasis *basis, struct CraftNpcCtx *ctx) {
     f32 pos[3];
-    f32 delta[3];
+    f32 toCamera[3];
     f32 t;
     u8 alpha;
     u32 i;
@@ -334,62 +340,62 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
     struct CraftShadowQuad *q;
     struct CraftNode *next;
 
-    if (path != NULL) {
-        pos[0] = path->pos[0] + path->fwd[0] * ctx->unk4 + (path->up[1] * path->fwd[2] - path->up[2] * path->fwd[1]) * ctx->unk0;
-        pos[2] = path->pos[2] + path->fwd[2] * ctx->unk4 + (path->up[0] * path->fwd[1] - path->up[1] * path->fwd[0]) * ctx->unk0;
+    if (basis != NULL) {
+        pos[0] = basis->pos[0] + basis->fwd[0] * ctx->forwardOffset + (basis->up[1] * basis->fwd[2] - basis->up[2] * basis->fwd[1]) * ctx->sideOffset;
+        pos[2] = basis->pos[2] + basis->fwd[2] * ctx->forwardOffset + (basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * ctx->sideOffset;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
-        t = (pos[1] - path->pos[1]) * ctx->unk10;
-        pos[0] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->unk10 * t;
-        pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->unk18 * t;
+        t = (pos[1] - basis->pos[1]) * ctx->lightShift;
+        pos[0] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirX * t;
+        pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirZ * t;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
         pos[0] = ctx->unk60;
         pos[1] = ctx->unk64;
         pos[2] = ctx->unk68;
     }
-    if (head != NULL && !isSphereInViewFrustum(ref, 0, pos, 1.0f, NULL)) {
+    if (drawList != NULL && !isSphereInViewFrustum(view, 0, pos, 1.0f, NULL)) {
         return;
     }
-    if (--ctx->unk1C <= 0) {
-        if (D_main_bss_8013A524 != gFrameCounter) {
-            D_main_bss_8013A524 = gFrameCounter;
-            D_main_bss_8013A520 = 0;
+    if (--ctx->occlusionTestDelay <= 0) {
+        if (gShadowOcclusionTestFrame != gFrameCounter) {
+            gShadowOcclusionTestFrame = gFrameCounter;
+            gShadowOcclusionTestCount = 0;
         }
-        if (D_main_bss_8013A520 < 3) {
-            delta[0] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[0] - pos[0];
-            delta[1] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[1] - pos[1];
-            delta[2] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[2] - pos[2];
-            D_main_bss_8013A520++;
-            if (raycastTerrain(pos, delta, D_main_bss_80138058, NULL)) {
-                ctx->unk1E = -ABS(ctx->unk1E);
-            } else if (ctx->unk1E <= 0) {
-                if (ctx->unk1E != 0) {
-                    ctx->unk1E = -ctx->unk1E;
+        if (gShadowOcclusionTestCount < 3) {
+            toCamera[0] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[0] - pos[0];
+            toCamera[1] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[1] - pos[1];
+            toCamera[2] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[2] - pos[2];
+            gShadowOcclusionTestCount++;
+            if (raycastTerrain(pos, toCamera, D_main_bss_80138058, NULL)) {
+                ctx->fadeAlpha = -ABS(ctx->fadeAlpha);
+            } else if (ctx->fadeAlpha <= 0) {
+                if (ctx->fadeAlpha != 0) {
+                    ctx->fadeAlpha = -ctx->fadeAlpha;
                 } else {
-                    ctx->unk1E = 1;
+                    ctx->fadeAlpha = 1;
                 }
             }
-            ctx->unk1C = (rand() & 7) + 4;
+            ctx->occlusionTestDelay = (rand() & 7) + 4;
         } else {
-            ctx->unk1C = rand() & 7;
+            ctx->occlusionTestDelay = rand() & 7;
         }
     }
-    if (ctx->unk1E == 0) {
+    if (ctx->fadeAlpha == 0) {
         return;
     }
-    if (ctx->unk1E < 0) {
-        ctx->unk1E += 0x20;
-        if (ctx->unk1E >= 0) {
-            ctx->unk1E = 0;
+    if (ctx->fadeAlpha < 0) {
+        ctx->fadeAlpha += 0x20;
+        if (ctx->fadeAlpha >= 0) {
+            ctx->fadeAlpha = 0;
         }
     } else {
-        ctx->unk1E += 0x20;
-        if (ctx->unk1E >= 0x100) {
-            ctx->unk1E = 0xFF;
+        ctx->fadeAlpha += 0x20;
+        if (ctx->fadeAlpha >= 0x100) {
+            ctx->fadeAlpha = 0xFF;
         }
     }
-    if (path == NULL) {
-        alpha = (u32)(ctx->unk18 * ABS(ctx->unk1E));
+    if (basis == NULL) {
+        alpha = (u32)(ctx->alphaScale * ABS(ctx->fadeAlpha));
         list = (struct CraftPrimList *)&ctx->unkC8;
         q = list->quads;
         for (i = 0; i < list->count; i++) {
@@ -397,51 +403,51 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
             q++;
         }
     } else {
-        t = 1.0f - (pos[1] - path->pos[1]) / ctx->unk14;
+        t = 1.0f - (pos[1] - basis->pos[1]) / ctx->fadeHeight;
         if (t < 0.0f) {
             return;
         }
         if (1.0f < t) {
             t = 1.0f;
         }
-        t *= ctx->unk18;
-        alpha = (u32)(t * ABS(ctx->unk1E));
+        t *= ctx->alphaScale;
+        alpha = (u32)(t * ABS(ctx->fadeAlpha));
         list = (struct CraftPrimList *)&ctx->unkC8;
         q = list->quads;
         for (i = 0; i < list->count; i++) {
             q->alpha = alpha;
             q++;
         }
-        applyCentripetalBankingToNpcCorners(pos, ctx, path, 0.5f, 0.5f);
+        sampleCraftShadowGrid(pos, ctx, basis, 0.5f, 0.5f);
         buildTranslationMat34((f32 (*)[3])((u8 *)ctx + 0x3C), pos[0], pos[1], pos[2]);
     }
-    if (head != NULL) {
-        next = *head;
+    if (drawList != NULL) {
+        next = *drawList;
         ((struct CraftNode *)&ctx->unk20)->next = next;
         if (next != NULL) {
             next->prev = &((struct CraftNode *)&ctx->unk20)->next;
         }
-        *head = (struct CraftNode *)&ctx->unk20;
+        *drawList = (struct CraftNode *)&ctx->unk20;
         ((struct CraftNode *)&ctx->unk20)->prev = NULL;
     }
 }
 
-s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct SplineWalkerState *state = (struct SplineWalkerState *)self->unk04;
+s32 staticShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+    struct SplineWalkerState *state = (struct SplineWalkerState *)self->ctx;
     struct SplineWalkerArgs *args = arg;
     struct CraftNpcCtx *ctx;
 
     switch (msg) {
         case 1:
-            ctx = allocateAndInitCraftNpcContext(args->unk4.f, args->unk8.f, args->unkC);
+            ctx = allocateCraftShadow(args->unk4.f, args->unk8.f, args->shadowType);
             state->ctx = ctx;
             if (ctx == NULL) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            ctx->unk10 = 0.0f;
-            ctx->unk14 = 100.0f;
-            advanceNpcOnCurvedPath(NULL, NULL, args->unk0, ctx);
+            ctx->lightShift = 0.0f;
+            ctx->fadeHeight = 100.0f;
+            updateCraftShadow(NULL, NULL, args->unk0, ctx);
             ctx->unk78.b.mode = 4;
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
@@ -449,24 +455,24 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
             /* D_main_bss_80139594 is element [26] of the slot pool gNpcCategoryHeads (`gNpcCategoryHeads[26]`
                gives the same code; only the relocation name differs). Read as an aggregate member, as in the
                original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
-            popNpcSlotFromTail(((struct { u16 v; } *)&D_main_bss_80139594)->v, self);
+            linkNpcIntoChain(((struct { u16 v; } *)&D_main_bss_80139594)->v, self);
             return 1;
         case 2:
             rs_free(state->ctx);
             return 1;
         case 4:
             if (!isNpcWithinActiveReferenceRange((f32 *)state)) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            advanceNpcOnCurvedPath(args->unk8.p, args->unk0, NULL, state->ctx);
+            updateCraftShadow(args->unk8.p, args->unk0, NULL, state->ctx);
             break;
     }
     return 1;
 }
 
-s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
-    struct StubMarkerState *state = (struct StubMarkerState *)self->unk04;
+s32 fadingShadowNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+    struct StubMarkerState *state = (struct StubMarkerState *)self->ctx;
     struct StubMarkerArgs *args = arg;
     struct CraftNpcCtx *ctx;
     struct CurvePathParams params;
@@ -475,15 +481,15 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             state->timer = 1.0f;
-            ctx = allocateAndInitCraftNpcContext(args->unk8.f, args->unkC.f, args->unk10);
+            ctx = allocateCraftShadow(args->unk8.f, args->unkC.f, args->shadowType);
             state->ctx = ctx;
             if (ctx == NULL) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            ctx->unk18 = state->timer;
-            ctx->unk10 = 0.0f;
-            ctx->unk14 = 100.0f;
+            ctx->alphaScale = state->timer;
+            ctx->lightShift = 0.0f;
+            ctx->fadeHeight = 100.0f;
             params.v[0] = args->unk0.f;
             params.v[1] = 0.0f;
             params.v[2] = args->unk4.f;
@@ -493,12 +499,12 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             params.v[6] = 0.0f;
             params.v[7] = 1.0f;
             params.v[8] = 0.0f;
-            advanceNpcOnCurvedPath(NULL, NULL, &params, ctx);
+            updateCraftShadow(NULL, NULL, &params, ctx);
             ctx->unk78.b.mode = 4;
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -507,64 +513,64 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             t = state->timer - args->unk0.f * 0.5f;
             state->timer = t;
             if (t <= 0.0f) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            state->ctx->unk18 = t;
+            state->ctx->alphaScale = t;
             break;
         case 4:
-            advanceNpcOnCurvedPath(args->unk8.p, args->unk0.p, NULL, state->ctx);
+            updateCraftShadow(args->unk8.p, args->unk0.p, NULL, state->ctx);
             break;
     }
     return 1;
 }
 
-void clearTrackedNpcSlots(void) {
+void resetCraftShadowTextureIds(void) {
     s32 i;
     u16 v = 0xFFFF;
 
     for (i = 13; i >= 0; i--) {
-        D_main_bss_8013A528[i] = v;
+        gCraftShadowTextureIds[i] = v;
     }
 }
 
 struct UnkSplineWalkerTemplate {
-    void *unk0;
-    f32 unk4;
-    f32 unk8;
-    s16 unkC;
+    void *basis;
+    f32 halfWidth;
+    f32 halfLength;
+    s16 shadowType;
 };
 
 
-void spawnSplineWalkerCraft(void *arg0, f32 arg1, f32 arg2, s16 arg3) {
+void spawnStaticShadowNpc(void *basis, f32 halfWidth, f32 halfLength, s16 shadowType) {
     struct UnkSplineWalkerTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk4 = arg1;
-    tmpl.unk8 = arg2;
-    tmpl.unkC = arg3;
-    spawnNpcOfType(splineWalkerCraftNpcHandler, &tmpl, 1, 10);
+    tmpl.basis = basis;
+    tmpl.halfWidth = halfWidth;
+    tmpl.halfLength = halfLength;
+    tmpl.shadowType = shadowType;
+    spawnNpcOfType(staticShadowNpcHandler, &tmpl, 1, 10);
 }
 
 struct UnkStubMarkerTemplate {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    s16 unk10;
+    f32 x;
+    f32 z;
+    f32 halfWidth;
+    f32 halfLength;
+    s16 shadowType;
     u8 pad12[6];
 };
 
 
-u16 spawnStubMarkerNpc(f32 arg0, f32 arg1, f32 arg2, f32 arg3, s16 arg4) {
+u16 spawnFadingShadowNpc(f32 x, f32 z, f32 halfWidth, f32 halfLength, s16 shadowType) {
     struct UnkStubMarkerTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk4 = arg1;
-    tmpl.unk8 = arg2;
-    tmpl.unkC = arg3;
-    tmpl.unk10 = arg4;
-    return spawnNpcOfType(stubNpcHandler, &tmpl, 1, 10);
+    tmpl.x = x;
+    tmpl.z = z;
+    tmpl.halfWidth = halfWidth;
+    tmpl.halfLength = halfLength;
+    tmpl.shadowType = shadowType;
+    return spawnNpcOfType(fadingShadowNpcHandler, &tmpl, 1, 10);
 }
 
 
@@ -610,24 +616,24 @@ u32 load_naboo_starfighter(u32 key) {
     return ret;
 }
 
-f32 *getCraftRecordByIdx(s32 arg0) {
-    return gPlayers[arg0].inner.frame.v.pos;
+f32 *getPlayerPosition(s32 playerIdx) {
+    return gPlayers[playerIdx].inner.frame.v.pos;
 }
 
-f32 *getPlayerCraftRecordByIdx(s32 arg0) {
-    return gPlayers[arg0].inner.frame.v.pos;
+f32 *getPlayerCraftPosition(s32 playerIdx) {
+    return gPlayers[playerIdx].inner.frame.v.pos;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     return gPlayers[playerId].inner.vehicleId;
 }
 
-u16 *getPlayerRecordTargetBuffer(s32 arg0) {
-    return gPlayers[arg0].inner.unk034;
+u16 *getPlayerRecordTargetBuffer(s32 playerIdx) {
+    return gPlayers[playerIdx].inner.unk034;
 }
 
-u16 getPlayerField2(s32 arg0) {
-    return gPlayers[arg0].unk002;
+u16 getPlayerNpcSlot(s32 playerIdx) {
+    return gPlayers[playerIdx].unk002;
 }
 
 /* The ten bytes that follow the "pl_crafts/koelsch_HMT" literal (0x16 bytes) in the target's .rodata, up to the
@@ -665,7 +671,7 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
             state->mesh = NULL;
             return 0;
     }
-    self->unk0C = 0;
+    self->mesh = 0;
     mesh = instantiateHobObjectByName(name);
     state->mesh = mesh;
     mtx = mesh->meshdef0[0].mtx;
@@ -689,7 +695,7 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
     rotateMat34Y(state->mesh->meshdef0[0].mtx, state->params->rot[1]);
     rotateMat34Z(state->mesh->meshdef0[0].mtx, state->params->rot[2]);
     translateMat34(state->mesh->meshdef0[0].mtx, state->frame[0][0], state->frame[0][1], state->frame[0][2]);
-    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+    linkNpcIntoChain(gNpcCategoryHeads[10], self);
     return 1;
 }
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -713,20 +719,20 @@ union DestructionDebrisMsg {
 s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union DestructionDebrisMsg *arg) {
     struct DebrisState *ctx;
     struct DebrisVec3 hitpos;
-    struct DebrisVec3 at;
+    struct DebrisVec3 spawnPos;
     struct DebrisVec3 dir;
     struct DebrisVec3 pos;
-    Mat4x3 m;
+    Mat4x3 frameCopy;
     s32 i;
 
-    ctx = self->unk04;
+    ctx = self->ctx;
     switch (msg) {
     case 1:
         {
-            f32 s;
-            u8 r;
+            f32 maxScale;
+            u8 alreadyDestroyed;
 
-            self->unk08 = ctx;
+            self->frame = ctx;
             ctx->params = &arg->tmpl;
             ctx->frame[0][0] = arg->tmpl.pos[0];
             ctx->frame[0][1] = arg->tmpl.pos[1];
@@ -739,45 +745,45 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             if (ctx->params->scale[1] > ctx->params->scale[0]) {
                 if (ctx->params->scale[2] < ctx->params->scale[1]) {
                     ctx->mesh->flags |= 0x400;
-                    s = ctx->params->scale[1];
+                    maxScale = ctx->params->scale[1];
                 } else {
                     ctx->mesh->flags |= 0x800;
-                    s = ctx->params->scale[2];
+                    maxScale = ctx->params->scale[2];
                 }
             } else if (ctx->params->scale[0] < ctx->params->scale[2]) {
                 ctx->mesh->flags |= 0x800;
-                s = ctx->params->scale[2];
+                maxScale = ctx->params->scale[2];
             } else {
-                s = ctx->params->scale[0];
+                maxScale = ctx->params->scale[0];
             }
-            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * s;
+            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
             if (gCinematicActive != 0) {
-                r = applyNamedEffectParameterDefault(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
+                alreadyDestroyed = applyNamedEffectParameterDefault(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
             } else {
-                r = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
+                alreadyDestroyed = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
             }
-            if (r == 0) {
+            if (alreadyDestroyed == 0) {
                 buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
-                ctx->slot40 = popNpcSlotFromTail(gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 6 : 8], self);
+                ctx->slot40 = linkNpcIntoChain(gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 6 : 8], self);
                 if (arg->tmpl.unkA4 == 0) {
-                    ctx->slot3E = popNpcSlotFromTail(
-                        gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 0x13 : arg->tmpl.unk88 == 0 ? 0x14 : 0x15], self);
+                    ctx->slot3E = linkNpcIntoChain(
+                        gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 0x13 : arg->tmpl.detailLevel == 0 ? 0x14 : 0x15], self);
                 } else {
                     ctx->slot3E = 0xFFFF;
-                    self->unk14 |= 0x100;
+                    self->flags |= 0x100;
                 }
                 if (arg->tmpl.unk8C != 0) {
-                    ctx->slot42 = popNpcSlotFromTail(gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 0xD : 0xC], self);
+                    ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 0xD : 0xC], self);
                 } else {
                     ctx->slot42 = 0xFFFF;
                 }
-                ctx->slot3C = popNpcSlotFromTail(D_main_bss_8013957C, self);
-                self->unk0C = (u32)ctx->mesh;
+                ctx->slot3C = linkNpcIntoChain(D_main_bss_8013957C, self);
+                self->mesh = (u32)ctx->mesh;
                 ctx->mesh->flags |= 0x20;
             } else {
                 attachDebrisModelVariant(self, ctx);
             }
-            dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->mesh);
+            createMeshGlows(&ctx->glows, (void *)ctx->mesh);
             ctx->visible = 1;
         }
         break;
@@ -786,7 +792,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         if (ctx->destroyed == 0) {
             insertDatItemIntoGrid(ctx->params, ctx->params->pos);
         }
-        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+        releaseMeshGlows(&ctx->glows, ctx->mesh);
         if (ctx->mesh != NULL) {
             releaseMeshInstance(ctx->mesh);
         }
@@ -795,17 +801,17 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         if (isNpcWithinActiveReferenceRange(ctx->frame[0]) != 0) {
             ctx->outOfRange = 0;
         } else if (++ctx->outOfRange >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, arg->dt);
+        if (ctx->visible != 0 && ctx->glows.glowType != 0xFF) {
+            advanceMeshGlowBlink(&ctx->glows, ctx->mesh, arg->dt);
         }
         return 1;
     case 4:
         ctx->visible = submitMeshInstanceIfVisible(arg->render, ctx->mesh, ctx->frame[0], ctx->radius);
-        if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)arg);
+        if (ctx->visible != 0 && ctx->glows.glowType != 0xFF) {
+            queueMeshGlowsForDraw(&ctx->glows, (void *)ctx->mesh, (void *)arg);
         }
         return 1;
     case 5:
@@ -814,7 +820,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             s32 *health = ctx->params->u6C.health;
 
             if (*(gMissionDifficulty + health) > 0) {
-                if (ctx->params->unkA0 == 0 || hit->owner != getPlayerField2(0)) {
+                if (ctx->params->ignoresPlayer0 == 0 || hit->owner != getPlayerNpcSlot(0)) {
                     *(gMissionDifficulty + health) -= hit->damage;
                 }
                 if (hit->proj != NULL) {
@@ -834,13 +840,13 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     case 11:
                     case 13:
                     case 14:
-                        spawnNpcType0xAFromTemplate(hitpos.v, 0.6f);
+                        spawnExplosionSprite(hitpos.v, 0.6f);
                         spawned = 1;
                         break;
                     default:
-                        spawnNpcType0xAFromTemplate(hitpos.v, 0.2f);
+                        spawnExplosionSprite(hitpos.v, 0.2f);
                         spawned = 1;
-                        distanceAndDopplerNpcHelper(hitpos.v, 0.05f, 0.2f);
+                        spawnCameraConeSparkBurst(hitpos.v, 0.05f, 0.2f);
                     case 8:
                     case 9:
                         break;
@@ -861,71 +867,71 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                 }
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(gMissionDifficulty + health) <= 0) {
-                    f32 rad;
-                    f32 f;
-                    f32 c;
-                    f32 h;
-                    f32 e;
+                    f32 meshRadius;
+                    f32 power;
+                    f32 clampedPower;
+                    f32 halfPower;
+                    f32 burstSize;
                     f32 k;
-                    s32 n;
+                    s32 debrisCount;
 
-                    rad = sqrtfAsm(ctx->mesh->object_entry->afloat_list[3]);
+                    meshRadius = sqrtfAsm(ctx->mesh->object_entry->afloat_list[3]);
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
-                    spawnNpcType0xAFromTemplate(pos.v, rad);
-                    f = 1.0f;
+                    spawnExplosionSprite(pos.v, meshRadius);
+                    power = 1.0f;
                     if (hit->proj != NULL) {
-                        f = hit->proj->power;
+                        power = hit->proj->power;
                     }
-                    if (f > 3.0f) {
-                        zmemcpy((u8 *)m, (u8 *)ctx->frame, sizeof(Mat4x3));
-                        transformLimbStrideAnchorsLocal(self->unk16, m[3], NULL);
-                        gameStateByteGatedNpcHelper(2, m, 0, 0.8f, 1.0f, 0.4f);
+                    if (power > 3.0f) {
+                        zmemcpy((u8 *)frameCopy, (u8 *)ctx->frame, sizeof(Mat4x3));
+                        getNpcModelExtentAndCenter(self->slot, frameCopy[3], NULL);
+                        spawnShockwaveAtFrame(2, frameCopy, 0, 0.8f, 1.0f, 0.4f);
                     }
-                    if (f > 6.0f) {
-                        f = 6.0f;
+                    if (power > 6.0f) {
+                        power = 6.0f;
                     }
-                    c = f > 3.0f ? 3.0f : f < 1.0f ? 1.0f : f;
-                    h = f * 0.5f;
-                    if (f < 1.0f) {
-                        f = 1.0f;
+                    clampedPower = power > 3.0f ? 3.0f : power < 1.0f ? 1.0f : power;
+                    halfPower = power * 0.5f;
+                    if (power < 1.0f) {
+                        power = 1.0f;
                     }
-                    /* needed to match: the do-while (0) loop notes raise the register priority of n and of the
-                       loop's hoisted 64.0f above c (the weight of a reference grows with loop depth) */
+                    /* needed to match: the do-while (0) loop notes raise the register priority of debrisCount and of the
+                       loop'maxScale hoisted 64.0f above clampedPower (the weight of a reference grows with loop depth) */
                     do {
-                        n = (s16)((s16)rand() % 3) + 4;
-                        n *= f;
+                        debrisCount = (s16)((s16)rand() % 3) + 4;
+                        debrisCount *= power;
                         if ((gCurrentLevel == 3 || gCurrentLevel == 6 || gCurrentLevel == 9 || gCurrentLevel == 13) &&
-                            gGameSettings.unk23 == 0 && n > 12) {
-                            n = 12;
+                            gGameSettings.unk23 == 0 && debrisCount > 12) {
+                            debrisCount = 12;
                         }
-                        for (i = 0; i < n; i++) {
+                        for (i = 0; i < debrisCount; i++) {
                             f32 a;
                             f32 b;
 
-                            composeRandomRotationMatrix(at.v, dir.v, ctx->radius * 0.5f, 0x3C, 0, 0);
-                            at.v[0] += ctx->frame[0][0];
-                            at.v[1] += ctx->frame[0][1];
-                            at.v[2] += ctx->frame[0][2];
+                            randomDirectionInCone(spawnPos.v, dir.v, ctx->radius * 0.5f, 0x3C, 0, 0);
+                            spawnPos.v[0] += ctx->frame[0][0];
+                            spawnPos.v[1] += ctx->frame[0][1];
+                            spawnPos.v[2] += ctx->frame[0][2];
                             scaleVec3ByRandomRange(dir.v, 2.0f, 3.5f);
                             a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
                             a += 12.0f;
-                            b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) * c + c;
-                            spawnDebris1Npc(at.v, dir.v, a, b,
-                                            (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f) * h);
+                            b = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) * clampedPower + clampedPower;
+                            spawnDebris1Npc(spawnPos.v, dir.v, a, b,
+                                            (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f) * halfPower);
                         }
                     } while (0);
-                    e = h * 2.5f;
-                    if (e < 1.0f) {
-                        e = 1.0f;
+                    burstSize = halfPower * 2.5f;
+                    if (burstSize < 1.0f) {
+                        burstSize = 1.0f;
                     }
-                    if (e > 3.0f) {
-                        e = 3.0f;
+                    if (burstSize > 3.0f) {
+                        burstSize = 3.0f;
                     }
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
                     pos.v[1] = sampleTerrainHeightAtWorldXz(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
-                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? e / 1.5f : e, c * 0.8f,
-                                                c * 0.8f, k);
+                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
+                                                clampedPower * 0.8f, k);
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                     unregisterAndFreeNpcSlot(ctx->slot3C, self);
                     unregisterAndFreeNpcSlot(ctx->slot40, self);
@@ -951,10 +957,10 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                         if (hit->slot != 0xFFFF) {
                             destroyNpcSlotByIndex(hit->slot);
                         }
-                        destroyNpcSlotByIndex(self->unk16);
+                        destroyNpcSlotByIndex(self->slot);
                         return 1;
                     }
-                    walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+                    releaseMeshGlows(&ctx->glows, ctx->mesh);
                 }
             }
             if (hit->slot != 0xFFFF) {
@@ -971,21 +977,21 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     unregisterAndFreeNpcSlot(ctx->slot3E, self);
                 }
                 if (ctx->params->unkA4 == 0) {
-                    ctx->slot3E = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
+                    ctx->slot3E = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
                 }
                 unregisterAndFreeNpcSlot(ctx->slot40, self);
-                ctx->slot40 = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
+                ctx->slot40 = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
                 if (ctx->slot42 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot42, self);
                     if (ctx->params->unk8C != 0) {
-                        ctx->slot42 = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
+                        ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
                     }
                 }
-                self->unk14 |= (3 - set->level) << 6;
+                self->flags |= (3 - set->level) << 6;
             }
         }
         // original game bug, kept to match: no break, so every message 9 also runs the type query below and
-        // overwrites bytes 2-7 of the sender's message (within its object; no sender reads them back).
+        // overwrites bytes 2-7 of the sender'maxScale message (within its object; no sender reads them back).
     case 11:
         arg->info.type = 0x14;
         arg->info.health = *(gMissionDifficulty + ctx->params->u6C.health);

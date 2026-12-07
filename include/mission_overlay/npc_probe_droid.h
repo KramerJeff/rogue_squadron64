@@ -4,6 +4,6 @@
 #include "PR/ultratypes.h"
 
 
-s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2);
+s32 npcProbeDroid(u8 *self, u16 action, u8 *data);
 
 #endif

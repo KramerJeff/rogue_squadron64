@@ -86,14 +86,14 @@ void func_mission_overlay_8010922C(void) {
     D_mission_overlay_8010D1E8 = 1;
     setObjectiveBoolean(0x78, 1U);
     D_mission_overlay_8010D1E0 = 2;
-    delegateToLevelStageTick("MUSICRNG_LevelSettings", 2);
+    playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 2);
     triggerSoundCueByType(4);
 }
 
 void func_mission_overlay_801092E4(void) {
     addTimerHandleWrapper(func_mission_overlay_80109324, 5.0f);
     D_mission_overlay_8010D1E0 = 1;
-    delegateToLevelStageTick("MUSICRNG_LevelSettings", 1);
+    playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
 }
 
 const u8 lv_i_camera_on_rogue[24] = {

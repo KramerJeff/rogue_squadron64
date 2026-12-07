@@ -1,3 +1,9 @@
+// Effect NPCs and mesh glows. npcDebris1Update is a bouncing "debris1" chunk with a smoke emitter
+// (spawnDebris1Npc, spawnDebrisSmokeEmitter); shockwaveNpcHandler a growing, spinning, fading shockwave mesh
+// (shockwaveMeshNames; spawnOrientedNpc and its wrappers); trailNpcHandler a ribbon trail of up to 8
+// segments behind an NPC (spawnTrailNpc, spawnAttachPointTrailNpc; gTrailRenderNodeTemplate).
+// The GlowNode functions (createMeshGlows, advanceMeshGlowBlink, queueMeshGlowsForDraw, releaseMeshGlows) put
+// blinking light glows on a mesh's "glw*" attach points. loadSfxAsset sets up the trail template and glow tables.
 #include "common.h"
 #include "game_settings.h"
 #include "main/display_list_builder.h"
@@ -25,9 +31,9 @@ void *rs_malloc(u32, u16);
 
 #include "npc_common.h"
 
-extern u8 D_main_bss_8013A898;
-extern u8 *D_main_bss_8013A89C;
-extern u16 D_main_800A0AA0[][4];
+extern u8 gGlowMatrixFreeCount;
+extern u8 *gGlowMatrixFreeList;
+extern u16 glowBlinkPhaseRates[][4];
 
 struct UnkBurstVec3 {
     f32 x, y, z;
@@ -71,18 +77,18 @@ struct UnkBurstVariantTemplate {
 };
 
 
-u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
+u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkBurstVariantTemplate tmpl;
     struct UnkBurstVec3 target;
     u16 idx;
     f32 zero;
 
-    initNpcContextFromTransform(&tmpl, arg1, 0);
+    initEmitterTemplate(&tmpl, origin, 0);
     tmpl.unk64 = D_main_bss_80139870;
     tmpl.unk6C = 11;
     tmpl.unk6E = 0x1E00;
     tmpl.unk6D = 0x10;
-    tmpl.unk68 = D_main_bss_80130C04 + 0x40;
+    tmpl.unk68 = gParticlePalette + 0x40;
     tmpl.unk7C |= 0x18;
     if (arg2 < 0.0f) {
         tmpl.unk6C = 20;
@@ -106,12 +112,12 @@ u16 spawnDestructionDebris(u16 arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
     tmpl.unk38 = zero;
     tmpl.unk54 = 0.8f;
     tmpl.unk78 |= 0x09000000;
-    idx = spawnRandomBurstNpcVariantWrapper(&tmpl);
-    if (arg0 != 0xFFFF) {
+    idx = spawnParticleEmitter(&tmpl);
+    if (attachSlot != 0xFFFF) {
         target.x = zero;
         target.z = zero;
         target.y = zero;
-        assignNpcTargetAndPosition(idx, arg0, &target, zero);
+        attachEmitterToNpc(idx, attachSlot, &target, zero);
     }
     return idx;
 }
@@ -141,13 +147,13 @@ struct Debris1State {
     struct DebrisMesh *mesh;
     struct DebrisVec3 axis;
     f32 spin;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-    f32 unk58;
-    u16 unk5C;
+    f32 airTime;
+    f32 bounce;
+    f32 gravity;
+    f32 drag;
+    f32 lifetime;
+    f32 meshScale;
+    u16 emitter;
 };
 
 struct DebrisGroundInfo {
@@ -164,17 +170,17 @@ extern u8 D_main_bss_80138058[];
 
 s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct Debris1State *s;
-    struct DebrisVec3 n;
+    struct DebrisVec3 dir;
     struct DebrisGroundInfo ground;
     Vec4f q;
     f32 dt;
     f32 e;
     f32 speed;
-    f32 d;
-    f32 d2;
+    f32 dot;
+    f32 twiceDot;
     f32 f;
 
-    s = (struct Debris1State *)self->unk04;
+    s = (struct Debris1State *)self->ctx;
     switch (msg) {
         case 1:
             s->pos = *((struct Debris1Args *)arg)->pos;
@@ -194,7 +200,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->up.v[0] = 0.0f;
             s->up.v[2] = 0.0f;
             s->up.v[1] = 1.0f;
-            self->unk08 = (void *)s;
+            self->frame = (void *)s;
             s->axis.v[0] = -s->vel.v[2];
             s->axis.v[1] = 0.0f;
             s->axis.v[2] = s->vel.v[0];
@@ -202,26 +208,26 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->axis.v[0] = 1.0f;
             }
             normalize_vector(s->axis.v);
-            s->unk50 = 0.0f;
-            s->unk44 = 0.0f;
-            s->unk4C = 4.0f;
-            s->unk48 = 0.5f;
-            s->unk54 = 2.0f;
-            s->unk58 = ((struct Debris1Args *)arg)->unk10 * 0.05f;
-            if (s->unk58 < 0.0f || !(rand() & 3)) {
-                if (s->unk58 < 0.0f) {
+            s->drag = 0.0f;
+            s->airTime = 0.0f;
+            s->gravity = 4.0f;
+            s->bounce = 0.5f;
+            s->lifetime = 2.0f;
+            s->meshScale = ((struct Debris1Args *)arg)->unk10 * 0.05f;
+            if (s->meshScale < 0.0f || !(rand() & 3)) {
+                if (s->meshScale < 0.0f) {
                     ((struct Debris1Args *)arg)->unk10 = -((struct Debris1Args *)arg)->unk10;
                 }
-                s->unk4C = 0.0f;
+                s->gravity = 0.0f;
                 s->mesh = NULL;
-                s->unk50 = 0.8f;
-                s->unk54 *= 0.5f;
+                s->drag = 0.8f;
+                s->lifetime *= 0.5f;
             } else {
                 s->mesh = (struct DebrisMesh *)instantiateHobObjectByName("debris1");
             }
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
-            s->unk5C = spawnDestructionDebris(self->unk16, self->unk08, s->mesh == NULL ? -f : f, ((struct Debris1Args *)arg)->unk0C,
+            s->emitter = spawnDebrisSmokeEmitter(self->slot, self->frame, s->mesh == NULL ? -f : f, ((struct Debris1Args *)arg)->unk0C,
                                               ((struct Debris1Args *)arg)->unk10);
             break;
         case 2:
@@ -231,59 +237,59 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             return 1;
         case 3:
             dt = *(f32 *)arg;
-            if (s->unk54 >= 0.0f) {
-                s->unk54 -= dt;
-                if (s->unk54 < 0.0f) {
-                    destroyNpcSlotByIndex(self->unk16);
+            if (s->lifetime >= 0.0f) {
+                s->lifetime -= dt;
+                if (s->lifetime < 0.0f) {
+                    destroyNpcSlotByIndex(self->slot);
                     return 1;
                 }
             }
-            s->unk44 += dt;
+            s->airTime += dt;
             if (sampleTerrainHeightAtWorldXz(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
                 if (isTerrainCellBlockedAtWorldXz(s->pos.v[0], s->pos.v[2], 0) == 1) {
                     triggerObjectDestructionEffects(s, &s->fwd, 0xFFFF, 0);
-                    s->unk54 = 0.0f;
+                    s->lifetime = 0.0f;
                     break;
                 }
-                speed = vec3NormalizeInto(n.v, s->vel.v);
-                d = n.v[0] * ground.normal[0] + n.v[1] * ground.normal[1] + n.v[2] * ground.normal[2];
-                d2 = d + d;
+                speed = vec3NormalizeInto(dir.v, s->vel.v);
+                dot = dir.v[0] * ground.normal[0] + dir.v[1] * ground.normal[1] + dir.v[2] * ground.normal[2];
+                twiceDot = dot + dot;
                 e = 0.0f;
-                if (d2 > e) {
-                    if (s->unk44 < 0.25f && s->vel.v[0] * s->vel.v[0] + s->vel.v[2] * s->vel.v[2] < 0.2f * 0.2f) {
+                if (twiceDot > e) {
+                    if (s->airTime < 0.25f && s->vel.v[0] * s->vel.v[0] + s->vel.v[2] * s->vel.v[2] < 0.2f * 0.2f) {
                         speed = e;
                     }
-                    speed *= s->unk48;
-                    s->unk44 = 0.0f;
+                    speed *= s->bounce;
+                    s->airTime = 0.0f;
                     if (speed < 0.01f) {
-                        s->vel.v[0] = s->vel.v[1] = s->vel.v[2] = s->unk44;
-                    } else if (s->unk54 < s->unk44 && (e = s->unk44) <= (s->unk54 += 1.0f)) {
-                        s->unk54 = e;
+                        s->vel.v[0] = s->vel.v[1] = s->vel.v[2] = s->airTime;
+                    } else if (s->lifetime < s->airTime && (e = s->airTime) <= (s->lifetime += 1.0f)) {
+                        s->lifetime = e;
                         break;
                     } else {
-                        s->vel.v[0] = (n.v[0] - d2 * ground.normal[0]) * speed;
-                        s->vel.v[1] = (n.v[1] - d2 * ground.normal[1]) * speed;
-                        s->vel.v[2] = (n.v[2] - d2 * ground.normal[2]) * speed;
+                        s->vel.v[0] = (dir.v[0] - twiceDot * ground.normal[0]) * speed;
+                        s->vel.v[1] = (dir.v[1] - twiceDot * ground.normal[1]) * speed;
+                        s->vel.v[2] = (dir.v[2] - twiceDot * ground.normal[2]) * speed;
                     }
                 }
             }
             s->pos.v[0] += s->vel.v[0] * dt;
             s->pos.v[1] += s->vel.v[1] * dt;
             s->pos.v[2] += s->vel.v[2] * dt;
-            s->vel.v[1] += s->unk4C * dt;
-            s->vel.v[0] -= s->vel.v[0] * s->unk50 * dt;
-            s->vel.v[1] -= s->vel.v[1] * s->unk50 * dt;
-            s->vel.v[2] -= s->vel.v[2] * s->unk50 * dt;
+            s->vel.v[1] += s->gravity * dt;
+            s->vel.v[0] -= s->vel.v[0] * s->drag * dt;
+            s->vel.v[1] -= s->vel.v[1] * s->drag * dt;
+            s->vel.v[2] -= s->vel.v[2] * s->drag * dt;
             quatFromAxisAngle(q, s->axis.v, s->spin * dt);
-            n = s->fwd;
-            rotateVec3ByQuat(q, n.v, s->fwd.v);
-            n = s->up;
-            rotateVec3ByQuat(q, n.v, s->up.v);
+            dir = s->fwd;
+            rotateVec3ByQuat(q, dir.v, s->fwd.v);
+            dir = s->up;
+            rotateVec3ByQuat(q, dir.v, s->up.v);
             orthonormalizeFrame((f32 (*)[3])s);
             return 1;
         case 4:
             if (s->mesh != NULL) {
-                buildMat34FromFrame(s->mesh->mtx, (f32 (*)[3])s, s->unk58);
+                buildMat34FromFrame(s->mesh->mtx, (f32 (*)[3])s, s->meshScale);
                 submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
             }
             break;
@@ -305,9 +311,9 @@ struct UnkOrientedNpcArgs {
     struct UnkMtxBlock *frame;
     struct UnkColor4b *color;
     s32 flags;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
+    f32 startScale;
+    f32 endScale;
+    f32 duration;
 };
 
 struct UnkOrientedMesh {
@@ -322,25 +328,25 @@ struct UnkOrientedNpcState {
     struct UnkMtxBlock frame;
     struct UnkColor4b color;
     s32 flags;
-    f32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
+    f32 baseScale;
+    f32 scaleRange;
+    f32 life;
+    f32 fadeRate;
+    f32 spinRate;
+    f32 spinAngle;
 };
 
 struct UnkVisBucketArg {
     struct UnkRenderCtx *unk00;
 };
 
-extern char *D_main_800A0A90[];
+extern char *shockwaveMeshNames[];
 
 f32 sinf(f32);
 
 #define ONH_ARG ((struct UnkOrientedNpcArgs *)arg)
 
-s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 shockwaveNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     struct UnkOrientedNpcState *s;
     struct UnkVisBucketArg *vis;
     Vec3f pos;
@@ -349,20 +355,20 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     f32 dt;
     f32 scale;
 
-    s = (struct UnkOrientedNpcState *)self->unk04;
+    s = (struct UnkOrientedNpcState *)self->ctx;
     switch (msg) {
         case 1:
             s->frame = *ONH_ARG->frame;
-            self->unk08 = (void *)&s->frame;
+            self->frame = (void *)&s->frame;
             s->flags = ONH_ARG->flags;
-            s->mesh = instantiateNamedMeshInstance(D_main_800A0A90[s->flags & 0xFF]);
+            s->mesh = instantiateNamedMeshInstance(shockwaveMeshNames[s->flags & 0xFF]);
             s->mesh->unk64 = (s->mesh->unk64 & 0xF03FFFFF) | 0x09000000;
-            s->unk3C = ONH_ARG->unk0C;
-            s->unk40 = ONH_ARG->unk10 - ONH_ARG->unk0C;
-            s->unk44 = 1.0f;
-            s->unk4C = 640.0f;
-            s->unk50 = 0.0f;
-            s->unk48 = 1.0f / ONH_ARG->unk14;
+            s->baseScale = ONH_ARG->startScale;
+            s->scaleRange = ONH_ARG->endScale - ONH_ARG->startScale;
+            s->life = 1.0f;
+            s->spinRate = 640.0f;
+            s->spinAngle = 0.0f;
+            s->fadeRate = 1.0f / ONH_ARG->duration;
             if (ONH_ARG->color == NULL) {
                 s->color.r = 0xFF;
                 s->color.g = 0xFF;
@@ -370,45 +376,45 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             } else {
                 s->color = *ONH_ARG->color;
             }
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             releaseMeshInstance(s->mesh);
             return 1;
         case 3:
             dt = *(f32 *)arg;
-            s->unk44 -= dt * s->unk48;
-            if (s->unk44 <= 0.0f) {
-                destroyNpcSlotByIndex(self->unk16);
+            s->life -= dt * s->fadeRate;
+            if (s->life <= 0.0f) {
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            s->unk50 += s->unk4C * dt;
+            s->spinAngle += s->spinRate * dt;
             break;
         case 4:
             vis = arg;
-            s->color.a = s->unk44 * 255.0f;
+            s->color.a = s->life * 255.0f;
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
                 u16 *tex = (u16 *)D_main_bss_80139870;
                 remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
-                                              tex[(s32)((1.0f - s->unk44) * 20.0f)]);
+                                              tex[(s32)((1.0f - s->life) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
                 remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
-                                              D_main_bss_80139900[(s32)((1.0f - s->unk44) * 6.0f)]);
+                                              gIonExplosionTextures[(s32)((1.0f - s->life) * 6.0f)]);
             }
             if (!(s->flags & 0x8000)) {
-                scale = s->unk3C + sinf((1.0f - s->unk44) * 3.1415927f * 0.5f) * s->unk40;
-            } else if (s->unk44 > 0.5f) {
-                scale = s->unk3C + sinf((1.0f - s->unk44) * 3.1415927f) * s->unk40;
+                scale = s->baseScale + sinf((1.0f - s->life) * 3.1415927f * 0.5f) * s->scaleRange;
+            } else if (s->life > 0.5f) {
+                scale = s->baseScale + sinf((1.0f - s->life) * 3.1415927f) * s->scaleRange;
             } else {
-                scale = sinf((1.0f - s->unk44) * 3.1415927f) * (s->unk3C + s->unk40);
+                scale = sinf((1.0f - s->life) * 3.1415927f) * (s->baseScale + s->scaleRange);
             }
             pos[0] = s->frame.m[3][0] * scale;
             pos[1] = s->frame.m[3][1] * scale;
             pos[2] = s->frame.m[3][2] * scale;
             buildMat34FromFrameScaled3(s->mesh->mtx, s->frame.m, pos);
             r = rot;
-            buildRotationMatrixY(r, s->unk50);
+            buildRotationMatrixY(r, s->spinAngle);
             mat3x4Multiply(s->mesh->mtx, r, s->mesh->mtx);
             submitMeshInstanceIfVisible(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
             break;
@@ -429,10 +435,10 @@ struct UnkSfxQuad {
     struct UnkColor4b col[4];
 }; // size = 0x34
 
-/* The sfx render node (D_main_8013A670 is the template; multiEventTemplateNpcHandler copies it). */
+/* The sfx render node (gTrailRenderNodeTemplate is the template; trailNpcHandler copies it). */
 struct UnkSfxRoot {
-    struct UnkSfxRoot *unk00; /* draw list link: next */
-    struct UnkSfxRoot *unk04; /* draw list link: prev */
+    struct UnkSfxRoot *next; /* draw list link: next */
+    struct UnkSfxRoot *prev; /* draw list link: prev */
     s32 unk08;
     s32 unk0C;
     void *unk10;
@@ -444,21 +450,21 @@ struct UnkSfxRoot {
     s32 unk54;
     s32 unk58;
     s32 unk5C;
-    s32 unk60; /* vertex count */
+    s32 vertexCount; /* vertex count */
     s32 unk64;
     s32 unk68;
     void *unk6C;
-    void *unk70; /* vertex buffer */
+    void *vertexBuffer; /* vertex buffer */
     s32 unk74;
     u8 pad78[0x30];
     s32 unkA8;
     s32 unkAC;
     void *unkB0;
-    s32 unkB4; /* quad count */
+    s32 quadCount; /* quad count */
     struct UnkSfxQuad quads[7];
 }; // size = 0x224
 
-extern struct UnkSfxRoot D_main_8013A670;
+extern struct UnkSfxRoot gTrailRenderNodeTemplate;
 
 struct MeVec3 {
     f32 v[3];
@@ -473,21 +479,21 @@ struct MeVtx {
     s16 x, y, z, pad;
 };
 
-/* spawnMultiEventNpcWrapper / spawnNpcChildForActivePlayerCell build this. */
+/* spawnTrailNpc / spawnAttachPointTrailNpc build this. */
 struct UnkMultiEventTemplate {
-    u16 unk00;                 /* npc slot to follow */
-    s16 unk02;                 /* lifetime in 1/210 s steps */
-    u8 unk04;                  /* attach point index */
+    u16 npc;                 /* npc slot to follow */
+    s16 lifetime;                 /* lifetime in 1/210 s steps */
+    u8 attachIdx;                  /* attach point index */
     u8 pad05[3];
-    s32 unk08;                 /* attach point id, -1 for none */
-    f32 unk0C;                 /* half width */
-    struct MeVec3 *unk10;      /* offset in the npc frame */
-    struct UnkColor4b *unk14;  /* colour, or a colour per segment if unk19 */
-    u8 unk18;
-    u8 unk19;
+    s32 attachId;                 /* attach point id, -1 for none */
+    f32 halfWidth;                 /* half width */
+    struct MeVec3 *offset;      /* offset in the npc frame */
+    struct UnkColor4b *color;  /* colour, or a colour per segment if colorPerSegment */
+    u8 directTarget;
+    u8 colorPerSegment;
 };
 
-/* multiEventTemplateNpcHandler's context (rs_malloc'd, 0x2E0): a trail of up to 8 segments. */
+/* trailNpcHandler's context (rs_malloc'd, 0x2E0): a trail of up to 8 segments. */
 struct MultiEventState {
     u16 key;                    /* 0x00 */
     u16 npc;                    /* 0x02 */
@@ -525,27 +531,27 @@ struct MeDrawMsg {
 };
 
 #define ME_CAMERA ((struct MeCamera *)gPrimaryViewCamera)
-extern s32 D_main_bss_8013A894;
+extern s32 gActiveTrailCount;
 
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
-#define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextSlotNpcTypeId((d)->key) : (d)->npc)
+#define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextNpcIndexInChain((d)->key) : (d)->npc)
 
 /* The mesh the attach point belongs to. Written with the load in each arm (not as ME_TARGET): the inline's return
  * label puts a block boundary between the `lw a0,12(v0)` and the argument setup, which is what keeps the load
  * above `move a1,zero` (needed to match; cross-jumping merges the two arms afterwards). */
 static inline void *meAttachOwner(struct MultiEventState *d) {
     if (d->key != 0xFFFF) {
-        return (void *)getNpcContextByIndex(getNextSlotNpcTypeId(d->key))->unk0C;
+        return (void *)getNpcContextByIndex(getNextNpcIndexInChain(d->key))->mesh;
     }
-    return (void *)getNpcContextByIndex(d->npc)->unk0C;
+    return (void *)getNpcContextByIndex(d->npc)->mesh;
 }
 
 #define MEH_TMPL ((struct UnkMultiEventTemplate *)arg)
 
-s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
+s32 trailNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
     union MeFrame mtx;
     struct MeVtx prev[2];
     struct MeVec3 pos;
@@ -569,24 +575,24 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
     s16 st;
     s16 key; /* s16 temp: the 0xFFFF arm is `li -1` and the call result is stored unextended (needed to match) */
 
-    data = (struct MultiEventState *)self->unk04;
+    data = (struct MultiEventState *)self->ctx;
     switch (msg) {
         case 1:
             data = rs_malloc(0x2E0, 0);
-            self->unk04 = data;
-            key = MEH_TMPL->unk18 == 0 ? findFreeNpcSlotByKey(0xFFFF, MEH_TMPL->unk00) : -1;
+            self->ctx = data;
+            key = MEH_TMPL->directTarget == 0 ? createNpcReference(0xFFFF, MEH_TMPL->npc) : -1;
             data->key = key;
-            data->npc = MEH_TMPL->unk00;
-            zmemcpy((u8 *)&data->root, (u8 *)&D_main_8013A670, sizeof(struct UnkSfxRoot));
+            data->npc = MEH_TMPL->npc;
+            zmemcpy((u8 *)&data->root, (u8 *)&gTrailRenderNodeTemplate, sizeof(struct UnkSfxRoot));
             data->root.unk10 = &data->root.unk4C;
             data->root.unk6C = &data->root.unkA8;
-            data->root.unk70 = data->verts;
+            data->root.vertexBuffer = data->verts;
             data->root.unkB0 = data->root.quads;
-            if (MEH_TMPL->unk14 == NULL) {
+            if (MEH_TMPL->color == NULL) {
                 data->color.r = data->color.g = data->color.b = 0xFF;
                 data->color.a = 0x80;
             } else {
-                data->color = *MEH_TMPL->unk14;
+                data->color = *MEH_TMPL->color;
             }
             q = data->root.quads;
             for (i = 0; i < 7; i++) {
@@ -599,31 +605,31 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
             data->active = 0;
             data->done = 0;
             data->fade = 0;
-            data->colors = MEH_TMPL->unk19 != 0 ? MEH_TMPL->unk14 : NULL;
+            data->colors = MEH_TMPL->colorPerSegment != 0 ? MEH_TMPL->color : NULL;
             data->count = 0;
             data->life = 6;
-            data->width = MEH_TMPL->unk0C;
-            data->attachId = MEH_TMPL->unk08;
-            data->attachIdx = MEH_TMPL->unk04;
-            if (MEH_TMPL->unk10 != NULL) {
-                data->offset = *MEH_TMPL->unk10;
+            data->width = MEH_TMPL->halfWidth;
+            data->attachId = MEH_TMPL->attachId;
+            data->attachIdx = MEH_TMPL->attachIdx;
+            if (MEH_TMPL->offset != NULL) {
+                data->offset = *MEH_TMPL->offset;
             }
             data->accum = 0.0f;
-            data->rate = 210.0f / MEH_TMPL->unk02;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
-            D_main_bss_8013A894++;
+            data->rate = 210.0f / MEH_TMPL->lifetime;
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
+            gActiveTrailCount++;
             break;
         case 2:
             destroyNpcSlotChain(data->key);
-            D_main_bss_8013A894--;
+            gActiveTrailCount--;
             break;
         case 12:
             data->fade = 0x80;
             break;
         case 3:
-            if (data->done != 0 || (data->key != 0xFFFF && getNextSlotNpcTypeId(data->key) == 0xFFFF)) {
+            if (data->done != 0 || (data->key != 0xFFFF && getNextNpcIndexInChain(data->key) == 0xFFFF)) {
                 if (--data->life == 0) {
-                    destroyNpcSlotByIndex(self->unk16);
+                    destroyNpcSlotByIndex(self->slot);
                     return 1;
                 }
                 return 1;
@@ -633,7 +639,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
             if (data->fade != 0) {
                 t = data->fade * 2.0f * *(f32 *)arg; /* `t` reused for the fade step: it is $f6 here as in msg 4 */
                 if (data->root.quads[0].col[0].a <= t) {
-                    destroyNpcSlotByIndex(self->unk16);
+                    destroyNpcSlotByIndex(self->slot);
                     return 1;
                 }
                 q = data->root.quads;
@@ -649,8 +655,8 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
             break;
         case 4:
             vis = arg;
-            if (data->active != 0 && (data->key == 0xFFFF || getNextSlotNpcTypeId(data->key) != 0xFFFF)) {
-                frame = getNpcContextField8(ME_TARGET(data));
+            if (data->active != 0 && (data->key == 0xFFFF || getNextNpcIndexInChain(data->key) != 0xFFFF)) {
+                frame = getNpcFrame(ME_TARGET(data));
                 if (frame != NULL) {
                     if (data->count == 0) {
                         data->last = frame->row[0];
@@ -774,8 +780,8 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                                                      sqrtfAsm(pos.v[0] * pos.v[0] + pos.v[1] * pos.v[1] + pos.v[2] * pos.v[2]), NULL)) {
                     q = data->root.quads;
                     c = data->colors;
-                    data->root.unkB4 = i;
-                    data->root.unk60 = data->count <= 8 ? data->count * 2 : 16;
+                    data->root.quadCount = i;
+                    data->root.vertexCount = data->count <= 8 ? data->count * 2 : 16;
                     step = 0x1000 / i;
                     st = 0x1000;
                     for (; i > 0; i--) {
@@ -798,17 +804,17 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                         }
                         q++;
                     }
-                    if (ME_TARGET(data) == getPlayerField2(0) &&
-                        ((D_main_bss_80137F3C.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
+                    if (ME_TARGET(data) == getPlayerNpcSlot(0) &&
+                        ((gPlayer0FlagWord.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
                         break;
                     }
                     head = vis->list->head;
-                    data->root.unk00 = head;
+                    data->root.next = head;
                     if (head != NULL) {
-                        head->unk04 = &data->root;
+                        head->prev = &data->root;
                     }
                     vis->list->head = &data->root;
-                    data->root.unk04 = NULL;
+                    data->root.prev = NULL;
                 }
             }
             break;
@@ -817,59 +823,59 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
 }
 
 void *rs_malloc(u32, u16);
-extern struct UnkColor4b D_main_800A0B38[];
-extern f32 D_main_800A0B84[];
+extern struct UnkColor4b glowColors[];
+extern f32 glowScales[];
 
-s32 walkDatTreeAndAllocSubtypeBuffers(struct GlowNode *node, void *arg1, void *arg2, s32 arg3, s32 arg4, s32 arg5) {
+s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachName, s32 glowType, s32 pointIdx, s32 startProgress) {
     s32 idx;
     s32 count;
     f32 scale;
 
-    count = findAttachPointByName(arg1, arg2, &idx);
+    count = findAttachPointByName(mesh, attachName, &idx);
     if (count > 0) {
-        if ((count >= 2 || (arg3 & 0x80)) && arg4 < 0) {
-            if (node->unk00 == 0xFF) {
-                node->unk00 = 0x80;
+        if ((count >= 2 || (glowType & 0x80)) && pointIdx < 0) {
+            if (node->glowType == 0xFF) {
+                node->glowType = 0x80;
                 node->unk04 = 0;
                 node->unk08 = rs_malloc(0x2A0, 0);
             }
             for (idx = 0; node->unk04 < 12 && idx < count; idx++, node->unk04++) {
-                node->unk08[node->unk04].unk00 = 0xFF;
-                walkDatTreeAndAllocSubtypeBuffers(&node->unk08[node->unk04], arg1, arg2, arg3 & ~0x80, idx, arg5);
+                node->unk08[node->unk04].glowType = 0xFF;
+                addMeshGlowsAtAttachPoint(&node->unk08[node->unk04], mesh, attachName, glowType & ~0x80, idx, startProgress);
             }
             return 1;
         }
-        if (node->unk00 != 0xFF && (node->unk00 & 0x80)) {
+        if (node->glowType != 0xFF && (node->glowType & 0x80)) {
             if (node->unk04 >= 12) {
                 return 0;
             }
             node->unk04++;
             node = &node->unk08[node->unk04 - 1];
         }
-        node->unk00 = arg3;
-        node->unk01 = 0;
-        node->unk02 = arg5;
+        node->glowType = glowType;
+        node->blinkPhase = 0;
+        node->blinkProgress = startProgress;
         node->unk04 = idx;
-        if (arg4 >= 0) {
-            node->unk05 = arg4;
+        if (pointIdx >= 0) {
+            node->unk05 = pointIdx;
         } else {
             node->unk05 = 0;
         }
         node->unk18 = 0x301;
-        node->unk06 = 0;
+        node->matrixSlot = 0;
         node->unk32 = 0;
         node->unk30 = 0;
         node->unk24 = 45.0f;
-        scale = D_main_800A0B84[arg3 & 0x1F];
+        scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
             node->unk28 = node->unk2C = scale * ((D_main_bss_80130B50 & 1) ? 1.1f : 1.3f);
         } else {
             node->unk28 = node->unk2C = scale;
         }
-        node->unk34 = D_main_800A0B38[arg3 & 0x1F];
-        node->unk1A = *(u16 *)(D_main_bss_80130C08 + 0x24);
+        node->color = glowColors[glowType & 0x1F];
+        node->unk1A = *(u16 *)(gParticleSprites + 0x24);
     } else {
-        node->unk00 = 0xFF;
+        node->glowType = 0xFF;
     }
     return 0;
 }
@@ -884,79 +890,79 @@ struct UnkDatMesh {
     struct UnkDatMeshInfo *info;
 };
 
-s32 dispatchDatSubtypeByRandomIndex(struct GlowNode *node, struct UnkDatMesh **mesh) {
+s32 createMeshGlows(struct GlowNode *node, struct UnkDatMesh **mesh) {
     s32 ret;
-    s32 rnd;
+    s32 startProgress;
     s32 flags;
 
     ret = 0;
-    rnd = rand() & 0x7FF;
-    node->unk00 = 0xFF;
+    startProgress = rand() & 0x7FF;
+    node->glowType = 0xFF;
     flags = (*mesh)->info->flags;
     if (flags & 0xFFFFF) {
         if (flags & 1) {
-            ret = (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0, -1, rnd);
+            ret = (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x200) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 11, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 11, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x20) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 5, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 5, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x4000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 15, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 15, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x2) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 3, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 3, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x400) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 12, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 12, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x4) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0x81, -1, rnd);
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 0x81, -1, rnd);
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwc", 0x81, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0x81, -1, startProgress);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 0x81, -1, startProgress);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwc", 0x81, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x8) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 4, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 4, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x10) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 6, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 6, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x40) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 7, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 7, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x80) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 0, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 0, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x100) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0x8A, -1, rnd);
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 0xC9, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0x8A, -1, startProgress);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 0xC9, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x800) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 12, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 12, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x1000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 13, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 13, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x2000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 14, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 14, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x8000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0x50, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0x50, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x10000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 2, -1, rnd);
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 12, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 2, -1, startProgress);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 12, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x20000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0x11, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0x11, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x40000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwa", 0x12, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwa", 0x12, -1, startProgress);
         }
         if ((*mesh)->info->flags & 0x80000) {
-            ret |= (u8)walkDatTreeAndAllocSubtypeBuffers(node, mesh, "glwb", 0x12, -1, rnd);
+            ret |= (u8)addMeshGlowsAtAttachPoint(node, mesh, "glwb", 0x12, -1, startProgress);
         }
         return ret > 0;
     }
@@ -986,42 +992,42 @@ struct UnkDatAttachOwner {
     u16 unk08;
 };
 
-extern void *D_main_bss_8013A8A0;
-extern f32 D_main_800A0BD0[];
+extern void *gGlowMatrixCache;
+extern f32 glowCameraOffsets[];
 
-void walkDatTreeAndVisitChildren(struct GlowNode *node, struct UnkDatAttachOwner *arg1, struct UnkDatCamera *arg2) {
-    Mat4x3 local;
-    Vec3f n;
-    Vec3f diff;
+void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owner, struct UnkDatCamera *camera) {
+    Mat4x3 localMtx;
+    Vec3f dir;
+    Vec3f fromCamera;
     s32 idx;
     f32 *mtx;
     f32 t;
-    f32 k;
+    f32 cameraOffset;
     struct DatLink *head;
 
     idx = node->unk04;
-    if (node->unk00 & 0x80) {
+    if (node->glowType & 0x80) {
         for (idx = 0; idx < node->unk04; idx++) {
-            walkDatTreeAndVisitChildren(&node->unk08[idx], arg1, arg2);
+            queueMeshGlowsForDraw(&node->unk08[idx], owner, camera);
         }
         return;
     }
-    if (node->unk06 != 0) {
-        mtx = (f32 *)((u8 *)D_main_bss_8013A8A0 + node->unk06 * 0x30);
-    } else if ((arg1->unk08 & 0x20) && D_main_bss_8013A898 != 0) {
-        node->unk06 = D_main_bss_8013A89C[--D_main_bss_8013A898];
-        mtx = (f32 *)((u8 *)D_main_bss_8013A8A0 + node->unk06 * 0x30);
-        computeNamedAttachPointTransform((struct MeshInstance *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
+    if (node->matrixSlot != 0) {
+        mtx = (f32 *)((u8 *)gGlowMatrixCache + node->matrixSlot * 0x30);
+    } else if ((owner->unk08 & 0x20) && gGlowMatrixFreeCount != 0) {
+        node->matrixSlot = gGlowMatrixFreeList[--gGlowMatrixFreeCount];
+        mtx = (f32 *)((u8 *)gGlowMatrixCache + node->matrixSlot * 0x30);
+        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->unk05, &idx, mtx, 0, 0);
     } else {
-        mtx = local[0];
-        computeNamedAttachPointTransform((struct MeshInstance *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        mtx = localMtx[0];
+        computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->unk05, &idx, mtx, 0, 0);
     }
-    diff[0] = mtx[0] - arg2->pos[0];
-    diff[1] = mtx[1] - arg2->pos[1];
-    diff[2] = mtx[2] - arg2->pos[2];
-    vec3NormalizeInto(n, diff);
-    t = -(mtx[3] * n[0] + mtx[4] * n[1] + mtx[5] * n[2]);
-    if (!(node->unk00 & 0x40)) {
+    fromCamera[0] = mtx[0] - camera->pos[0];
+    fromCamera[1] = mtx[1] - camera->pos[1];
+    fromCamera[2] = mtx[2] - camera->pos[2];
+    vec3NormalizeInto(dir, fromCamera);
+    t = -(mtx[3] * dir[0] + mtx[4] * dir[1] + mtx[5] * dir[2]);
+    if (!(node->glowType & 0x40)) {
         t += 0.6f;
     } else {
         t += 0.95f;
@@ -1031,36 +1037,36 @@ void walkDatTreeAndVisitChildren(struct GlowNode *node, struct UnkDatAttachOwner
     } else if (t > 1.0f) {
         t = 1.0f;
     }
-    switch (node->unk01) {
+    switch (node->blinkPhase) {
         case 0:
             break;
         case 1:
-            t *= (0x100 - node->unk02) * 0.00390625f;
+            t *= (0x100 - node->blinkProgress) * 0.00390625f;
             break;
         case 2:
             t = 0.0f;
             break;
         case 3:
-            t *= node->unk02 * 0.00390625f;
+            t *= node->blinkProgress * 0.00390625f;
             break;
     }
-    node->unk34.a = D_main_800A0B38[node->unk00 & 0x1F].a * t;
-    if (node->unk34.a < 4) {
+    node->color.a = glowColors[node->glowType & 0x1F].a * t;
+    if (node->color.a < 4) {
         return;
     }
-    t = n[0] * arg2->dir[0] + n[1] * arg2->dir[1] + n[2] * arg2->dir[2];
+    t = dir[0] * camera->dir[0] + dir[1] * camera->dir[1] + dir[2] * camera->dir[2];
     node->unk24 = t * 180.0f;
-    k = D_main_800A0BD0[node->unk00 & 0x1F];
-    node->unk10 = (diff[0] - n[0] * k) * 256.0f;
-    node->unk12 = (diff[1] - n[1] * k) * 256.0f;
-    node->unk14 = (diff[2] - n[2] * k) * 256.0f;
-    head = arg2->unk48->unk20;
+    cameraOffset = glowCameraOffsets[node->glowType & 0x1F];
+    node->unk10 = (fromCamera[0] - dir[0] * cameraOffset) * 256.0f;
+    node->unk12 = (fromCamera[1] - dir[1] * cameraOffset) * 256.0f;
+    node->unk14 = (fromCamera[2] - dir[2] * cameraOffset) * 256.0f;
+    head = camera->unk48->unk20;
     ((struct DatLink *)&node->unk08)->next = head;
     if (head != NULL) {
         head->prev = (struct DatLink *)&node->unk08;
     }
     ((struct DatLink *)&node->unk08)->prev = NULL;
-    arg2->unk48->unk20 = (struct DatLink *)&node->unk08;
+    camera->unk48->unk20 = (struct DatLink *)&node->unk08;
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa4Hi);
@@ -1156,9 +1162,9 @@ struct UnkSfxMesh {
     } *unk10;
 };
 
-extern struct UnkSfxMeshFlag D_main_800A0C1C[];
-extern void *D_main_bss_8013A8A0;
-extern s32 D_main_bss_8013A894;
+extern struct UnkSfxMeshFlag hobGlowFlags[];
+extern void *gGlowMatrixCache;
+extern s32 gActiveTrailCount;
 
 
 void loadSfxAsset(void) {
@@ -1168,31 +1174,31 @@ void loadSfxAsset(void) {
     s32 i;
 
     load_hmt_and_hob("gnrc_stuff/sfx", 0, 0, 0);
-    D_main_8013A670.unk0C = 0;
-    D_main_8013A670.unk08 = 0;
-    D_main_8013A670.unk04 = 0;
-    D_main_8013A670.unk00 = 0;
-    D_main_8013A670.unk10 = &D_main_8013A670.unk4C;
-    D_main_8013A670.unk14 = 0;
-    setMat34Identity(D_main_8013A670.unk1C);
-    D_main_8013A670.unk58 = 0x100000;
-    D_main_8013A670.unk50 = 0;
-    D_main_8013A670.unk4C = 0;
-    D_main_8013A670.unk54 = 0;
-    D_main_8013A670.unk68 = 0;
-    D_main_8013A670.unk5C = 0;
-    D_main_8013A670.unk60 = 0;
-    D_main_8013A670.unk64 = 0;
-    D_main_8013A670.unk6C = &D_main_8013A670.unkA8;
-    D_main_8013A670.unk70 = 0;
-    D_main_8013A670.unk74 = 0;
-    resetMeshFrameStamp((struct meshdef1 *)&D_main_8013A670.unk4C);
-    D_main_8013A670.unkAC = 0;
-    D_main_8013A670.unkA8 = 0;
-    D_main_8013A670.unkB0 = D_main_8013A670.quads;
-    q = D_main_8013A670.unkB0;
-    D_main_8013A670.unkB4 = 0;
-    v = *(u16 *)(D_main_bss_80130C08 + 0x22) << 16;
+    gTrailRenderNodeTemplate.unk0C = 0;
+    gTrailRenderNodeTemplate.unk08 = 0;
+    gTrailRenderNodeTemplate.prev = 0;
+    gTrailRenderNodeTemplate.next = 0;
+    gTrailRenderNodeTemplate.unk10 = &gTrailRenderNodeTemplate.unk4C;
+    gTrailRenderNodeTemplate.unk14 = 0;
+    setMat34Identity(gTrailRenderNodeTemplate.unk1C);
+    gTrailRenderNodeTemplate.unk58 = 0x100000;
+    gTrailRenderNodeTemplate.unk50 = 0;
+    gTrailRenderNodeTemplate.unk4C = 0;
+    gTrailRenderNodeTemplate.unk54 = 0;
+    gTrailRenderNodeTemplate.unk68 = 0;
+    gTrailRenderNodeTemplate.unk5C = 0;
+    gTrailRenderNodeTemplate.vertexCount = 0;
+    gTrailRenderNodeTemplate.unk64 = 0;
+    gTrailRenderNodeTemplate.unk6C = &gTrailRenderNodeTemplate.unkA8;
+    gTrailRenderNodeTemplate.vertexBuffer = 0;
+    gTrailRenderNodeTemplate.unk74 = 0;
+    resetMeshFrameStamp((struct meshdef1 *)&gTrailRenderNodeTemplate.unk4C);
+    gTrailRenderNodeTemplate.unkAC = 0;
+    gTrailRenderNodeTemplate.unkA8 = 0;
+    gTrailRenderNodeTemplate.unkB0 = gTrailRenderNodeTemplate.quads;
+    q = gTrailRenderNodeTemplate.unkB0;
+    gTrailRenderNodeTemplate.quadCount = 0;
+    v = *(u16 *)(gParticleSprites + 0x22) << 16;
     for (i = 0; i < 7; i++) {
         q->unk00 = 0x9E;
         q->unk04 = 0x0D0C9005;
@@ -1219,88 +1225,88 @@ void loadSfxAsset(void) {
         q->col[3].a = 0xFF;
         q++;
     }
-    D_main_bss_8013A894 = 0;
-    for (i = 0; D_main_800A0C1C[i].name != NULL; i++) {
-        if (isHobObjectLoaded(D_main_800A0C1C[i].name)) {
-            m = (struct UnkSfxMesh **)instantiateHobObjectByName(D_main_800A0C1C[i].name);
-            (*m)->unk10->unk18 |= D_main_800A0C1C[i].flags;
+    gActiveTrailCount = 0;
+    for (i = 0; hobGlowFlags[i].name != NULL; i++) {
+        if (isHobObjectLoaded(hobGlowFlags[i].name)) {
+            m = (struct UnkSfxMesh **)instantiateHobObjectByName(hobGlowFlags[i].name);
+            (*m)->unk10->unk18 |= hobGlowFlags[i].flags;
             releaseMeshInstance(m);
         }
     }
     if (gGameSettings.unk23 != 0) {
-        D_main_bss_8013A898 = 0xFF;
+        gGlowMatrixFreeCount = 0xFF;
     } else {
         switch ((s32)gCurrentLevel) {
             case 0:
             case 4:
             case 9:
             case 10:
-                D_main_bss_8013A898 = 0xAA;
+                gGlowMatrixFreeCount = 0xAA;
                 break;
             default:
-                D_main_bss_8013A898 = 0;
+                gGlowMatrixFreeCount = 0;
                 break;
         }
     }
-    if (D_main_bss_8013A898 != 0) {
-        D_main_bss_8013A89C = rs_malloc(D_main_bss_8013A898, 0);
-        D_main_bss_8013A8A0 = rs_malloc(D_main_bss_8013A898 * 0x30, 0);
-        for (i = 0; i < D_main_bss_8013A898; i++) {
-            D_main_bss_8013A89C[i] = i;
+    if (gGlowMatrixFreeCount != 0) {
+        gGlowMatrixFreeList = rs_malloc(gGlowMatrixFreeCount, 0);
+        gGlowMatrixCache = rs_malloc(gGlowMatrixFreeCount * 0x30, 0);
+        for (i = 0; i < gGlowMatrixFreeCount; i++) {
+            gGlowMatrixFreeList[i] = i;
         }
     }
 }
 
-void composeRandomRotationMatrix(Vec3f arg0, Vec3f arg1, f32 arg2, s32 arg3, s32 arg4, s32 arg5) {
+void randomDirectionInCone(Vec3f outVec, Vec3f outDir, f32 length, s32 pitchSpread, s32 extraPitch, s32 extraYaw) {
     Mat4x3 m;
 
-    buildRotationMatrixX(m, arg3 != 0 ? (f32)((s16)rand() % arg3) : 0.0f);
+    buildRotationMatrixX(m, pitchSpread != 0 ? (f32)((s16)rand() % pitchSpread) : 0.0f);
     rotateMat34Y(m, (s16)rand());
-    if (arg4 != 0) {
-        rotateMat34X(m, arg4);
+    if (extraPitch != 0) {
+        rotateMat34X(m, extraPitch);
     }
-    if (arg5 != 0) {
-        rotateMat34Y(m, arg5);
+    if (extraYaw != 0) {
+        rotateMat34Y(m, extraYaw);
     }
-    arg1[0] = -m[0][1];
-    arg1[1] = -m[1][1];
-    arg1[2] = -m[2][1];
-    arg0[0] = arg1[0] * arg2;
-    arg0[1] = arg1[1] * arg2;
-    arg0[2] = arg1[2] * arg2;
+    outDir[0] = -m[0][1];
+    outDir[1] = -m[1][1];
+    outDir[2] = -m[2][1];
+    outVec[0] = outDir[0] * length;
+    outVec[1] = outDir[1] * length;
+    outVec[2] = outDir[2] * length;
 }
 
-void composeRandomRotationMatrixVariant(Vec3f arg0, Vec3f arg1, f32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6) {
+void composeRandomRotationMatrixVariant(Vec3f outVec, Vec3f outDir, f32 length, s32 pitchSpread, s32 basePitch, s32 extraPitch, s32 extraYaw) {
     Mat4x3 m;
 
-    buildRotationMatrixX(m, arg3 != 0 ? arg4 + (s16)rand() % arg3 : arg4);
+    buildRotationMatrixX(m, pitchSpread != 0 ? basePitch + (s16)rand() % pitchSpread : basePitch);
     rotateMat34Y(m, (s16)rand());
-    if (arg5 != 0) {
-        rotateMat34X(m, arg5);
+    if (extraPitch != 0) {
+        rotateMat34X(m, extraPitch);
     }
-    if (arg6 != 0) {
-        rotateMat34Y(m, arg6);
+    if (extraYaw != 0) {
+        rotateMat34Y(m, extraYaw);
     }
-    arg1[0] = -m[0][1];
-    arg1[1] = -m[1][1];
-    arg1[2] = -m[2][1];
-    arg0[0] = arg1[0] * arg2;
-    arg0[1] = arg1[1] * arg2;
-    arg0[2] = arg1[2] * arg2;
+    outDir[0] = -m[0][1];
+    outDir[1] = -m[1][1];
+    outDir[2] = -m[2][1];
+    outVec[0] = outDir[0] * length;
+    outVec[1] = outDir[1] * length;
+    outVec[2] = outDir[2] * length;
 }
 
-void scaleVec3ByRandomRange(Vec3f arg0, f32 arg1, f32 arg2) {
-    f32 temp_fv0;
+void scaleVec3ByRandomRange(Vec3f vec, f32 minScale, f32 maxScale) {
+    f32 factor;
 
-    temp_fv0 = (((rand() % 4096) * (arg2 - arg1)) / 4095.0f) + arg1;
-    arg0[0] *= temp_fv0;
-    arg0[1] *= temp_fv0;
-    arg0[2] *= temp_fv0;
+    factor = (((rand() % 4096) * (maxScale - minScale)) / 4095.0f) + minScale;
+    vec[0] *= factor;
+    vec[1] *= factor;
+    vec[2] *= factor;
 }
 
 struct UnkDebris1Template {
-    void *unk00; /* position */
-    void *unk04; /* direction */
+    void *pos; /* position */
+    void *vel; /* direction */
     f32 unk08;
     f32 unk0C;
     f32 unk10;
@@ -1309,12 +1315,12 @@ struct UnkDebris1Template {
 
 u32 findLargestFreeHeapChunk(void);
 
-void spawnDebris1Npc(void *arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
+void spawnDebris1Npc(void *pos, void *vel, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;
 
     if (gGameSettings.unk23 != 0 || findLargestFreeHeapChunk() >= 15000) {
-        tmpl.unk00 = arg0;
-        tmpl.unk04 = arg1;
+        tmpl.pos = pos;
+        tmpl.vel = vel;
         tmpl.unk10 = arg3;
         tmpl.unk0C = arg2;
         tmpl.unk08 = arg4;
@@ -1323,12 +1329,12 @@ void spawnDebris1Npc(void *arg0, void *arg1, f32 arg2, f32 arg3, f32 arg4) {
 }
 
 struct UnkOrientedNpcTemplate {
-    void *unk00; /* frame */
-    void *unk04; /* colour */
-    s32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
+    void *frame; /* frame */
+    void *color; /* colour */
+    s32 flags;
+    f32 startScale;
+    f32 endScale;
+    f32 duration;
 };
 
 struct UnkVec3 {
@@ -1343,7 +1349,7 @@ struct UnkOrientFrame {
 };
 
 
-void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void *arg2, f32 arg3, f32 arg4) {
+void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void *color, f32 endScale, f32 duration) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1366,17 +1372,17 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
-        tmpl.unk0C = k;
-        tmpl.unk00 = fp;
-        tmpl.unk04 = arg2;
-        tmpl.unk08 = 0;
-        tmpl.unk10 = arg3;
-        tmpl.unk14 = arg4;
-        spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
+        tmpl.startScale = k;
+        tmpl.frame = fp;
+        tmpl.color = color;
+        tmpl.flags = 0;
+        tmpl.endScale = endScale;
+        tmpl.duration = duration;
+        spawnNpcOfType(shockwaveNpcHandler, &tmpl, 1, 15);
     }
 }
 
-void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, void *arg2, f32 arg3, f32 arg4, f32 arg5) {
+void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, void *color, f32 startScale, f32 endScale, f32 duration) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1398,17 +1404,17 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, v
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
-        tmpl.unk10 = arg4;
-        tmpl.unk00 = fp;
-        tmpl.unk04 = arg2;
-        tmpl.unk08 = 0;
-        tmpl.unk0C = arg3;
-        tmpl.unk14 = arg5;
-        spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
+        tmpl.endScale = endScale;
+        tmpl.frame = fp;
+        tmpl.color = color;
+        tmpl.flags = 0;
+        tmpl.startScale = startScale;
+        tmpl.duration = duration;
+        spawnNpcOfType(shockwaveNpcHandler, &tmpl, 1, 15);
     }
 }
 
-void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *arg3, f32 arg4, f32 arg5, f32 arg6, f32 arg7) {
+void spawnOrientedNpc(s32 flags, struct UnkVec3 *pos, struct UnkVec3 *up, void *color, f32 startScale, f32 endScale, f32 heightScale, f32 duration) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
@@ -1422,7 +1428,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *a
         frame.up.y = 1.0f;
     }
     frame.side.x = 1.0f - frame.up.x;
-    frame.scale.y = arg6;
+    frame.scale.y = heightScale;
     frame.side.y = 1.0f - frame.up.y;
     frame.side.z = 1.0f - frame.up.z;
     frame.scale.x = 1.0f;
@@ -1430,81 +1436,81 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *a
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
-        tmpl.unk0C = arg4;
-        tmpl.unk10 = arg5;
-        tmpl.unk00 = fp;
-        tmpl.unk04 = arg3;
-        tmpl.unk08 = arg0;
-        tmpl.unk14 = arg7;
-        spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
+        tmpl.startScale = startScale;
+        tmpl.endScale = endScale;
+        tmpl.frame = fp;
+        tmpl.color = color;
+        tmpl.flags = flags;
+        tmpl.duration = duration;
+        spawnNpcOfType(shockwaveNpcHandler, &tmpl, 1, 15);
     }
 }
 
-void gameStateByteGatedNpcHelper(s32 arg0, void *arg1, void *arg2, f32 arg3, f32 arg4, f32 arg5) {
+void spawnShockwaveAtFrame(s32 flags, void *frame, void *color, f32 startScale, f32 endScale, f32 duration) {
     struct UnkOrientedNpcTemplate tmpl;
 
     if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
-        tmpl.unk10 = arg4;
-        tmpl.unk00 = arg1;
-        tmpl.unk04 = arg2;
-        tmpl.unk08 = arg0;
-        tmpl.unk0C = arg3;
-        tmpl.unk14 = arg5;
-        spawnNpcOfType(orientedNpcHandler, &tmpl, 1, 15);
+        tmpl.endScale = endScale;
+        tmpl.frame = frame;
+        tmpl.color = color;
+        tmpl.flags = flags;
+        tmpl.startScale = startScale;
+        tmpl.duration = duration;
+        spawnNpcOfType(shockwaveNpcHandler, &tmpl, 1, 15);
     }
 }
 
-extern s32 D_main_bss_8013A894;
+extern s32 gActiveTrailCount;
 
-/* tmpl.unk04 (the attach-point index) is left unset, as in the original. multiEventTemplateNpcHandler copies it
+/* tmpl.attachIdx (the attach-point index) is left unset, as in the original. trailNpcHandler copies it
  * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind
- * `if (data+0xC >= 0)`, and data+0xC is tmpl.unk08, set to -1 here and never rewritten. So it is never used. */
-u16 spawnMultiEventNpcWrapper(u16 arg0, f32 arg1, s32 arg2, s32 arg3, s32 arg4, u8 arg5, u8 arg6) {
+ * `if (data+0xC >= 0)`, and data+0xC is tmpl.attachId, set to -1 here and never rewritten. So it is never used. */
+u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, u8 directTarget, u8 colorPerSegment) {
     struct UnkMultiEventTemplate tmpl;
     struct D_80130BB8_type *ctx;
 
-    ctx = getNpcContextByIndex(arg0);
+    ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
-        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
-            tmpl.unk00 = arg0;
-            tmpl.unk18 = arg5;
-            tmpl.unk19 = arg6;
-            tmpl.unk10 = (struct MeVec3 *)arg3;
-            tmpl.unk02 = arg2;
-            if ((s16)arg2 <= 0) {
-                tmpl.unk02 = 1;
+        if (gGameSettings.unk23 != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
+            tmpl.npc = npc;
+            tmpl.directTarget = directTarget;
+            tmpl.colorPerSegment = colorPerSegment;
+            tmpl.offset = (struct MeVec3 *)offset;
+            tmpl.lifetime = lifetime;
+            if ((s16)lifetime <= 0) {
+                tmpl.lifetime = 1;
             }
-            tmpl.unk08 = -1;
-            tmpl.unk0C = arg1;
-            tmpl.unk14 = (struct UnkColor4b *)arg4;
-            return spawnNpcOfType(multiEventTemplateNpcHandler, &tmpl, 4, ctx->unk19 + 1);
+            tmpl.attachId = -1;
+            tmpl.halfWidth = halfWidth;
+            tmpl.color = (struct UnkColor4b *)colors;
+            return spawnNpcOfType(trailNpcHandler, &tmpl, 4, ctx->priority + 1);
         }
         return 0xFFFF;
     }
     return 0xFFFF;
 }
 
-u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 arg4, s32 arg5, u8 arg6) {
+u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachName, u8 attachIdx, s32 color, u8 directTarget) {
     struct UnkMultiEventTemplate tmpl;
     u8 mtx[0x30];
     struct D_80130BB8_type *ctx;
 
-    ctx = getNpcContextByIndex(arg0);
+    ctx = getNpcContextByIndex(npc);
     if (ctx != NULL) {
-        if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
-            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((struct MeshInstance *)ctx->unk0C, (u8 *)arg3, arg4, &tmpl.unk08, (f32 *)mtx, 0, 0) != 0) {
-                tmpl.unk04 = arg4;
-                tmpl.unk00 = arg0;
-                tmpl.unk18 = arg6;
-                tmpl.unk19 = 0;
-                tmpl.unk10 = NULL;
-                tmpl.unk02 = arg2;
-                if ((s16)arg2 <= 0) {
-                    tmpl.unk02 = 1;
+        if (gGameSettings.unk23 != 0 || npc == getPlayerNpcSlot(0) || gActiveTrailCount < 11) {
+            if (ctx->mesh != 0 && computeNamedAttachPointTransform((struct MeshInstance *)ctx->mesh, (u8 *)attachName, attachIdx, &tmpl.attachId, (f32 *)mtx, 0, 0) != 0) {
+                tmpl.attachIdx = attachIdx;
+                tmpl.npc = npc;
+                tmpl.directTarget = directTarget;
+                tmpl.colorPerSegment = 0;
+                tmpl.offset = NULL;
+                tmpl.lifetime = lifetime;
+                if ((s16)lifetime <= 0) {
+                    tmpl.lifetime = 1;
                 }
-                tmpl.unk0C = arg1;
-                tmpl.unk14 = (struct UnkColor4b *)arg5;
-                return spawnNpcOfType(multiEventTemplateNpcHandler, &tmpl, 4, ctx->unk19 + 1);
+                tmpl.halfWidth = halfWidth;
+                tmpl.color = (struct UnkColor4b *)color;
+                return spawnNpcOfType(trailNpcHandler, &tmpl, 4, ctx->priority + 1);
             }
             goto fail;
         }
@@ -1514,43 +1520,43 @@ fail:
     return 0xFFFF;
 }
 
-void sendSlotActionTwelve(u16 arg0) {
-    if (arg0 != 0xFFFF) {
-        slotDispatcherIter(arg0, 0xC, NULL);
+void sendSlotActionTwelve(u16 slot) {
+    if (slot != 0xFFFF) {
+        slotDispatcherIter(slot, 0xC, NULL);
     }
 }
 
-void walkDatTreeAndCollectSubtypes(struct GlowNode *node, void *arg1) {
+void releaseMeshGlows(struct GlowNode *node, void *mesh) {
     s32 i;
 
-    if (node->unk00 == 0xFF) {
+    if (node->glowType == 0xFF) {
         return;
     }
-    if (node->unk00 & 0x80) {
+    if (node->glowType & 0x80) {
         for (i = 0; i < node->unk04; i++) {
-            if (node->unk08[i].unk06 != 0) {
-                D_main_bss_8013A89C[D_main_bss_8013A898++] = node->unk08[i].unk06;
+            if (node->unk08[i].matrixSlot != 0) {
+                gGlowMatrixFreeList[gGlowMatrixFreeCount++] = node->unk08[i].matrixSlot;
             }
         }
         rs_free(node->unk08);
-        node->unk00 = 0xFF;
-    } else if (node->unk06 != 0) {
-        D_main_bss_8013A89C[D_main_bss_8013A898++] = node->unk06;
+        node->glowType = 0xFF;
+    } else if (node->matrixSlot != 0) {
+        gGlowMatrixFreeList[gGlowMatrixFreeCount++] = node->matrixSlot;
     }
 }
 
-void walkDatTreeAndScaleLeafByFloat(struct GlowNode *node, void *arg1, f32 arg2) {
+void advanceMeshGlowBlink(struct GlowNode *node, void *mesh, f32 dt) {
     s32 i;
 
-    if (node->unk00 & 0x80) {
+    if (node->glowType & 0x80) {
         for (i = 0; i < node->unk04; i++) {
-            walkDatTreeAndScaleLeafByFloat(&node->unk08[i], arg1, arg2);
+            advanceMeshGlowBlink(&node->unk08[i], mesh, dt);
         }
     } else {
-        node->unk02 += D_main_800A0AA0[node->unk00 & 0x1F][node->unk01] * arg2;
-        if (node->unk02 > 0x100) {
-            node->unk02 = 0;
-            node->unk01 = (node->unk01 + 1) & 3;
+        node->blinkProgress += glowBlinkPhaseRates[node->glowType & 0x1F][node->blinkPhase] * dt;
+        if (node->blinkProgress > 0x100) {
+            node->blinkProgress = 0;
+            node->blinkPhase = (node->blinkPhase + 1) & 3;
         }
     }
 }

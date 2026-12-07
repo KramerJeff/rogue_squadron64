@@ -5,9 +5,9 @@
 
 struct TurretOwner;
 
-s32 spawnNpcDestructionEffect(struct TurretOwner *arg0);
-s32 playNpcAmbientEffect(u8 *arg0);
-s32 spawnNpcImpactEffectVariant(u8 *arg0);
-s32 playNpcStateChangeEffect(u8 *arg0);
+s32 fireTurretGuidedShots(struct TurretOwner *self);
+s32 fireTurretSingleLaser(u8 *self);
+s32 fireTurretLasersOrGuidedShots(u8 *self);
+s32 fireTurretTwinLasers(u8 *self);
 
 #endif

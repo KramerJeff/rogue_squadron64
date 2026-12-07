@@ -68,23 +68,23 @@ No header, Makefile, yaml, symbol or reloc file was edited.
 | voice_pool.c:68 | findVoiceSlotByAge / allocAndConfigureNewVoice | `volatile u8 unk1200` member | justified | comment added: same byte as the slot state, shared with the SI callback |
 | voice_pool.c:214/215 | isVoiceHandleActive | identical-arm `if` | justified | `TODO(revisit)` marker added to the existing comment |
 | npc_cues_emitters.c:781 | sprayEffectEmitterNpcHandler | alias `D_main_bss_80139568` as u16[] | replaced | `((struct { u16 v; } *)&D_main_bss_80139568)->v` (cast at the use, the accepted form from the worker brief). Plain scalar: score 15 (load hoisted above the state stores). `gNpcCategoryHeads[4]`: identical code, relocation name only (`gNpcCategoryHeads+0x8`) |
-| npc_cues_emitters.c:782 | sprayEffectEmitterNpcHandler | alias `D_main_bss_80139738` as u16[] | replaced | `((struct { u16 v; } *)&D_main_bss_80139738)->v`. `((u16 *)&x)[0]` folds back to the scalar and does not help |
+| npc_cues_emitters.c:782 | sprayEffectEmitterNpcHandler | alias `gTieBombSprite` as u16[] | replaced | `((struct { u16 v; } *)&gTieBombSprite)->v`. `((u16 *)&x)[0]` folds back to the scalar and does not help |
 | npc_cues_emitters.c:1011, 1035 | dispatchCueByCategory | duplicated case bodies | justified | checked in build/ref: four separate `jal func_mission_overlay_800EFD6C`, so the repeats are real; comment added |
 | speech_playback.c:200 | enqueueSpeechClip | union alias of `D_main_bss_80139BA8` | replaced | the existing `extern s16 D_main_bss_80139BA8` plus `((u8 *)&D_main_bss_80139BA8)[1]` for the low byte; first try, comment |
 | speech_playback.c:462 | getSpeechPlaybackElapsedTime | original-bug comment | approved, no change | listed in docs/code_audit/ISSUES.md (line 82) |
-| debris_npcs.c:340 | orientedNpcHandler | alias `D_main_bss_80139870` as u16[] | replaced | file-local declaration changed from `u8[]` to `u16[]` (one declaration). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does NOT match (+6 insns, the two arms stop cross-jumping) |
-| debris_npcs.c:1065 | walkDatTreeAndVisitChildren | depth-1 `do {} while (0)` with no comment | replaced (removed) | not needed: OBJECT MATCH without it |
+| debris_npcs.c:340 | shockwaveNpcHandler | alias `D_main_bss_80139870` as u16[] | replaced | file-local declaration changed from `u8[]` to `u16[]` (one declaration). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does NOT match (+6 insns, the two arms stop cross-jumping) |
+| debris_npcs.c:1065 | queueMeshGlowsForDraw | depth-1 `do {} while (0)` with no comment | replaced (removed) | not needed: OBJECT MATCH without it |
 | debris_npcs.c:185 | npcDebris1Update | volatile cast pair | justified, no change | comment already present |
-| debris_npcs.c:543 | orientedNpcHandler (meAttachOwner) | comment on inline written with a load per arm | justified, no change | the arms differ (not identical arms, not dead code), so no `TODO(revisit)`; comment already explains it |
+| debris_npcs.c:543 | shockwaveNpcHandler (meAttachOwner) | comment on inline written with a load per arm | justified, no change | the arms differ (not identical arms, not dead code), so no `TODO(revisit)`; comment already explains it |
 | debris_npcs.c:1574 | (file end) | `.word` padding block | justified, no change | comment present; the allowed form |
 | craft_npc_spawning.c:241 | loadCraftShadowTextures | asm-defined global `D_main_8003C960` | replaced | literal `"pl_crafts/shadows_TM"` at the call; first try |
-| craft_npc_spawning.c:650 | load_naboo_starfighter | asm-defined global `D_main_8003C9B0` + 10 junk bytes | replaced | literal `"pl_crafts/koelsch_HMT"` at both uses; junk bytes as `const u16 rodata_junk_koelsch_HMT_0 = 0x8005;` + `const u32 rodata_junk_koelsch_HMT_1[] = { 0x45010004, 0 };` after getPlayerField2. A `const u8[10]` is word-aligned by MIPS gcc (lands at 0x68, .rodata 0x10 too big) |
-| craft_npc_spawning.c:40 | splineWalkerCraftNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; only needed to keep the slot-index load below the pos stores, which the aggregate read below now does |
-| craft_npc_spawning.c:54 | splineWalkerCraftNpcHandler | file-local `extern volatile u16 D_main_bss_80139594` | replaced | non-volatile (as resource_tracking.c), read as `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `gNpcCategoryHeads[26]` also gives identical code, relocation name only |
-| craft_npc_spawning.c:60 | stubNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; was not needed at all |
+| craft_npc_spawning.c:650 | load_naboo_starfighter | asm-defined global `D_main_8003C9B0` + 10 junk bytes | replaced | literal `"pl_crafts/koelsch_HMT"` at both uses; junk bytes as `const u16 rodata_junk_koelsch_HMT_0 = 0x8005;` + `const u32 rodata_junk_koelsch_HMT_1[] = { 0x45010004, 0 };` after getPlayerNpcSlot. A `const u8[10]` is word-aligned by MIPS gcc (lands at 0x68, .rodata 0x10 too big) |
+| craft_npc_spawning.c:40 | staticShadowNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; only needed to keep the slot-index load below the pos stores, which the aggregate read below now does |
+| craft_npc_spawning.c:54 | staticShadowNpcHandler | file-local `extern volatile u16 D_main_bss_80139594` | replaced | non-volatile (as resource_tracking.c), read as `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `gNpcCategoryHeads[26]` also gives identical code, relocation name only |
+| craft_npc_spawning.c:60 | fadingShadowNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; was not needed at all |
 | craft_npc_spawning.c:920 / 918 | updateDestructionDebrisNpc | depth-1 `do {} while (0)` | justified, no change | comment present; re-tested, still needed (OBJECT DIFFERS without it) |
 | craft_npc_spawning.c:1022 | (file end) | `.word` padding block | justified, no change | comment present; the allowed form |
-| craft_npc_spawning.c:310 | allocateAndInitCraftNpcContext | comment | legitimate, no change | |
+| craft_npc_spawning.c:310 | allocateCraftShadow | comment | legitimate, no change | |
 
 Kept with a "no legitimate form found" comment: none.
 
@@ -93,12 +93,12 @@ Kept with a "no legitimate form found" comment: none.
 1. **Slot-pool reads (optional, better C).** `D_main_bss_80139568` and `D_main_bss_80139594` are elements [4] and
    [26] of `gNpcCategoryHeads` (u16[0x20], include/main/bss_80139020.h). Replacing the struct-cast reads with
    `gNpcCategoryHeads[4]` (npc_cues_emitters.c, sprayEffectEmitterNpcHandler) and `gNpcCategoryHeads[26]`
-   (craft_npc_spawning.c, splineWalkerCraftNpcHandler) gives identical code; only the relocation name differs, so the
+   (craft_npc_spawning.c, staticShadowNpcHandler) gives identical code; only the relocation name differs, so the
    ROM bytes are the same. These functions are in C, so no `reloc_addrs.txt` line is needed for the build; the change
    needs a full `make` + hash check + `check_func.py --snapshot` to move build/ref to the new names. I left the
    struct-cast form so both files stay OBJECT MATCH against the current build/ref.
 2. **`D_main_bss_80139870` type.** Add `extern u16 D_main_bss_80139870[];` to include/main/random_effect_npcs.h (next
-   to `D_main_bss_80139900[6]`), then drop the local `extern u8 D_main_bss_80139870[];` and the `(u16 *)` casts in
+   to `gIonExplosionTextures[6]`), then drop the local `extern u8 D_main_bss_80139870[];` and the `(u16 *)` casts in
    src/main/random_effect_npcs.c (:83, :122, :330, :332), src/main/explosion_effects.c (:555; :594 assigns it to an
    s32 field, keep the `(s32)` cast), src/cinematic_overlay/cutscene_player.c (:2669) and src/main/debris_npcs.c (:70).
    Re-check each with `check_func.py`.
@@ -260,7 +260,7 @@ signatures of all non-static functions.
 |---|---|---|---|---|
 | src/main/mesh_objects.c:722,726,732,757 | rebuildMeshInstanceNodesInline | 4 do/while(0) nests, 10 levels, regalloc weights | **kept with comment** ("Matching trick, no legitimate form found yet") | No-nest forms, scores setMesh/addNpc/selectMesh: plain nested for + inner do/while 21/21/21 (loop.c reduces &m->unk08 in the inner loop; count loses v1); goto inner + for outer 23/23/23; goto + do/while outer 23/34/23; while outer 32; m as n + count 32. The goto inner loop is required (target's giv belongs to the outer loop). About 20 min; permuter not run (three callers must agree). |
 | src/main/textured_effect_npcs.c:2509 | npcShieldGeneratorUpdate | 2-deep nest in the debris loop | **replaced** | Plain `for (i = 0; i < n; i++)` with the statements written out matches. The nest predates the fabsfAsm fix. |
-| src/main/textured_effect_npcs.c:2807 | npcSpawnInitTimedEffect | `if ((s32)ctx > 0)` identical arms | **replaced** by `if (ctx != NULL)` (identical arms kept, TODO(revisit)) | `ctx == NULL` and `ctx` also match; `obj`/`data` tests score 7-9. No if: 35; do/while(0): 36; NULL check on the stores only (real branch): 4. |
+| src/main/textured_effect_npcs.c:2807 | initWorldDevastatorActor | `if ((s32)ctx > 0)` identical arms | **replaced** by `if (ctx != NULL)` (identical arms kept, TODO(revisit)) | `ctx == NULL` and `ctx` also match; `obj`/`data` tests score 7-9. No if: 35; do/while(0): 36; NULL check on the stores only (real branch): 4. |
 | src/main/effect_objects.c:2433 | finishLevelDatCamera | `if ((s32)item2 > 0)` identical arms | **replaced** by `if (item2 != NULL)` (identical arms + depth-1 do/while kept, TODO(revisit)) | Without the do/while, or plain statements: 12 (item2/index swap v1/a0). Also 12: a `type` local, flags load moved, `item` reused for both lookups. Real NULL check: 21. |
 | src/main/controller_si_polling.c:196 | serviceRumblePakMotors | empty `do { } while (0);` after osMotorStop | **replaced by a statement macro** `STOP_RUMBLE_MOTOR(pfs)` = `do { osMotorStop(pfs); } while (0)` | Honest caveat: the macro's loop notes are still what match (without any do/while loop.c hoists 4 and &gSIEventMesgQueue, two more s-regs). It is now the standard macro-wrapper shape, not an empty loop; the comment says so. Owner may still class it as a barrier. |
 | src/mission_overlay/npc_actor_helpers.c:582 | resolveNpcAttachmentPos | empty `do {} while (0);` | **replaced** | `fabsfAsm(angle)` (approved helper, already in the file) in place of `fabsf(angle)`: the 0.1f literal then loads after abs.s. |
@@ -284,9 +284,9 @@ signatures of all non-static functions.
 | mesh_objects.c:720/724, 740 | rebuildMeshInstanceNodesInline | covered by the new "Matching trick" block comment and the existing inline comments. |
 | mesh_objects.c:1590 | setMeshTreeFlags | frustration comment made neutral. |
 | textured_effect_npcs.c:545, 1456 | - | comments already present. |
-| textured_effect_npcs.c:2778/2781 | npcSpawnInitTimedEffect | TODO(revisit) added. |
-| npc_actor_helpers.c:140 | func_mission_overlay_800EFDE0 | inline reason comment already on :141. |
-| npc_actor_helpers.c:162/172 | func_mission_overlay_800EFDE0 | comment added: cases 7-10 set flags and fall through into 0-3 (not duplicates). |
+| textured_effect_npcs.c:2778/2781 | initWorldDevastatorActor | TODO(revisit) added. |
+| npc_actor_helpers.c:140 | updateActorTargetSelection | inline reason comment already on :141. |
+| npc_actor_helpers.c:162/172 | updateActorTargetSelection | comment added: cases 7-10 set flags and fall through into 0-3 (not duplicates). |
 | npc_at_st.c:1583, 1722 | - | TODO(revisit) marker already on the line above. |
 | player_craft_physics.c:281, 802 | - | resolved by the replacements. |
 

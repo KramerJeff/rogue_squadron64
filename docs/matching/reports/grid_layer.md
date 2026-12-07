@@ -42,7 +42,7 @@ Both remaining functions matched; the file is at OBJECT MATCH with every functio
   variable (`bot1`) matched. The value expression is a `WAVE_HEIGHT(k, s)` macro (text only).
 - Local types/declarations added: `GridVariantSrc` extended to the full 0xB8 `GridCell` layout of main/grid_cell_mesh.c
   (`flags`, `x`, `z`, `unk1E`, `unk30`, `heights` at 0x44, `unk57`); `GridStartPosItem`; externs for
-  `D_main_bss_80136FA8`, `80137150`-`80137164`, `801374B0`, `80136FD0`; local prototypes for `sinf` and the four
+  `gWaterWaveAmplitudeWorld`, `80137150`-`80137164`, `801374B0`, `80136FD0`; local prototypes for `sinf` and the four
   `main/grid_cell_mesh.c` grid-cell functions taking `GridVariantSrc *` (grid_cell_mesh's `GridCell` is file-local).
 - Symbols: the target addresses the tile buffer `gWaterTiles` through two split labels,
   `gWaterTile0Heights` (tile 0 heights) and `gWaterTile2` (tile 2), used only by this function. They are

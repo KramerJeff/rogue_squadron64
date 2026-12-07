@@ -161,7 +161,7 @@ that means the **single** stream slot `D_main_bss_80154620[0].unk0` is not 0: st
   at 20-30 fps, and the slot is still in state 3.
 - **A stop like that happens before the next clip is queued:**
   - `initSpeechPlaybackState`, reached through `setHudEnableBit4` / `setHudEnableBit8` (`objective_tracking.c:349,
-    356`) and `dispatchHudEffectUpdate` (`dat_item_helpers.c:218`). It resets the queue, sets `C8C = 1` (only
+    356`) and `resetSpeechPlaybackState` (`dat_item_helpers.c:218`). It resets the queue, sets `C8C = 1` (only
     0x40-flagged clips are accepted after that) and `C7C = 1.0`. `tickSpeechSubsystem` then fades the voice over
     0.5 s and stops it at `:383`.
   - `beginSpeechTimingWindow` (pause, `mission_flow.c:539`): the same fade and stop.
@@ -324,7 +324,7 @@ get bit 3, so they never get `0x10`. The missing `col[]`/`e` lists are never wal
 
 ### P14: `spawnChildNpcWithTransform` (`src/main/npc_slots.c`)
 
-**Question.** `PARENT_MTX(par, idx)` sets `par = gNpcSlotList[idx].unk00 ? ->unk08 : NULL`. Message 1 types 0 and 2,
+**Question.** `PARENT_MTX(par, idx)` sets `par = gNpcSlotList[idx].npc ? ->frame : NULL`. Message 1 types 0 and 2,
 and message 3 types 0, 1 and 2, dereference `par` without a check. Can `par` be NULL?
 
 **Callers.** `spawnChildNpcWithTransform` is reached only through the three spawn wrappers in the same file (no
@@ -332,24 +332,24 @@ other reference in `src/`, `asm/` or the symbol files), and each wrapper has cal
 
 | Wrapper (type) | Caller | Parent slot | Parent's `unk08` set before the spawn |
 |---|---|---|---|
-| `spawnInheritedNpcVariantA` (2) | `npc_at_st.c:729` | `self->unk16` | `self->unk08 = ctx` at line 713 (known safe) |
-| `spawnInheritedNpcVariantB` (0) | `textured_effect_npcs.c:710` `spawnNamedTexturedEmitterNpc` | `arg0->unk38->unk198` | see below |
-| `spawnInheritedNpcVariantC` (1) | `npc_at_at.c:966`, `:968` | `self->unk16` | `self->unk08 = ctx` at line 948 |
-| `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`npcPowerGeneratorUpdate`) | `self->unk16` | `self->unk08 = ctx` at line 2362 |
+| `spawnInheritedNpcVariantA` (2) | `npc_at_st.c:729` | `self->slot` | `self->frame = ctx` at line 713 (known safe) |
+| `spawnInheritedNpcVariantB` (0) | `textured_effect_npcs.c:710` `spawnWorldDevastatorVortices` | `arg0->unk38->unk198` | see below |
+| `spawnInheritedNpcVariantC` (1) | `npc_at_at.c:966`, `:968` | `self->slot` | `self->frame = ctx` at line 948 |
+| `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`npcPowerGeneratorUpdate`) | `self->slot` | `self->frame = ctx` at line 2362 |
 
-**The `textured_effect_npcs.c:710` parent.** `spawnNamedTexturedEmitterNpc` calls VariantB only when
+**The `textured_effect_npcs.c:710` parent.** `spawnWorldDevastatorVortices` calls VariantB only when
 `gCinematicActive == 0`; the cinematic caller (`cutscene_player.c:1091`) passes `arg0 = NULL` under that flag and
 never reaches it. The other caller is the World Devastator handler's message 1 (`textured_effect_npcs.c:1729`).
 There `arg0` is the WD's own ctx; `ctx->obj` was created at line 1727 by `createAndInitObject(..., self, ...)`,
-which stores `obj->unk198 = npc->unk16` (`object_context_pool.c:247`), so the parent slot is the World Devastator
-itself. `self->unk08 = ctx` is stored at line 1715, before both calls, and `ctx` is the non-NULL `rs_malloc`
-result. The wrapper and line 702 also dereference `gNpcSlotList[parent].unk00` before the spawn, so the slot is
+which stores `obj->unk198 = npc->slot` (`object_context_pool.c:247`), so the parent slot is the World Devastator
+itself. `self->frame = ctx` is stored at line 1715, before both calls, and `ctx` is the non-NULL `rs_malloc`
+result. The wrapper and line 702 also dereference `gNpcSlotList[parent].npc` before the spawn, so the slot is
 occupied.
 
 **Message 1** (types 0 and 2) therefore always reads a non-NULL `par` (type 1 does not read `par` in message 1).
 
 **Message 3.** `par` is read only after `pid == buf->parentSlot`, where `pid` is the `unk16` of the NPC linked after
-`buf->linkSlot` (the link entry message 1 created with `popNpcSlotFromTail(slot, parent)`, which records it in the
+`buf->linkSlot` (the link entry message 1 created with `linkNpcIntoChain(slot, parent)`, which records it in the
 parent's `unk1C`). `unk08` of an NPC is cleared only by `destroyNpcSlotByIndex` (`npc_slots.c:316`; no parent
 handler writes its `unk08` again: `npc_at_at.c`, `npc_at_st.c`, `explosion_effects.c` and `textured_effect_npcs.c`
 store it once, in message 1). `destroyNpcSlotByIndex` either defers (`unk1A != 0`: only flag 8 is set, `unk08` and
@@ -366,7 +366,7 @@ non-NULL `unk08` before it spawns a child, never clears it, and the link-chain t
 ### Also found
 
 Nothing new. One note for readers of `PARENT_MTX`: `destroyNpcSlotByIndex` does not clear
-`gNpcSlotList[npc->unk16].unk00`, so the macro's `unk00 != NULL` test does not detect a dead parent; the real
+`gNpcSlotList[npc->slot].npc`, so the macro's `npc != NULL` test does not detect a dead parent; the real
 liveness check is the link chain (`pid == buf->parentSlot`). The code relies on that and is correct for every
 caller above.
 
@@ -511,7 +511,7 @@ byte of the 84-byte table (row 20 is `FF FF FF FF`, "no line").
 
 **Not a problem.** Type is at most 7, so `kind` is at most 16 < 18.
 
-### P13: `func_mission_overlay_800EFDE0`, `src/mission_overlay/npc_actor_helpers.c`
+### P13: `updateActorTargetSelection`, `src/mission_overlay/npc_actor_helpers.c`
 
 #### Question
 
@@ -522,7 +522,7 @@ A `mode` outside 0..10 matches no `case`, leaves `ids[0]` unset and uses it as a
 
 `mode` and `alt` are the two arguments, or the overrides `pending.unk18` / `unk19` (object +0x12C / +0x12D) when they
 are not 6. All stores to +0x12C / +0x12D in the ROM (`objdump` of `build/tyler.elf`, `sb` to offsets 300 / 301):
-`createAndInitObject` (6 and 6) and `updateNpcEffectIntensity` `case 0x20` (`scripted_actor_effects.c`), which takes
+`createAndInitObject` (6 and 6) and `runActorEffectCommand` `case 0x20` (`scripted_actor_effects.c`), which takes
 them from a level DAT type-7 command (`gLevelDat->cmds`, DAT header +0x3C) of subtype 0x20, words at +0x44
 and +0x48, stored as `s8`. The two hits in `initVoiceModulatorRecords` / `tickAudioChannel` are other structs.
 
@@ -536,7 +536,7 @@ The arguments, per caller, are words of the NPC's own DAT record (the same recor
 | `npcAtStUpdate` | 31 | +0xAC, +0xB0 | 0..6 |
 | `npcGroundTransportUpdate` | 43, 45, 46 | +0xB0, +0xB4 | 1, 2, 4, 6 |
 | `npcGroundTroopUpdate` | 59 only (`ctx->anim == 0`) | +0xA8, alt 6 | 0, 4, 5, 6, 7 |
-| `npcProbeDriod` | 14 | +0x98, +0x9C | 0..6 |
+| `npcProbeDroid` | 14 | +0x98, +0x9C | 0..6 |
 | `npcRadarDishUpdate` | 42 | +0x9C, alt 6 | 2, 6 |
 | `npcShuttleUpdate` | 36, 44, 72 (`type` 0..2) | +0xC4; +0xC8 only for 72 | 0, 1, 2, 4, 6; 0 |
 | `npcTankDroidUpdate` | 37 | +0xA8, +0xAC | 0, 1, 3, 7 |
@@ -545,7 +545,7 @@ The arguments, per caller, are words of the NPC's own DAT record (the same recor
 | `npcWaterCraftUpdate` | 62, 64 | +0xB0, +0xB4 | 3, 4, 5 |
 | `npcWingmanUpdate` | 39 | +0xB8, +0xBC | 1..6, 8, 9 |
 | `npcTieVariantUpdate` | 12, 18, 19, 41, 67 | +0xBC, alt 6 | 0..7, 9 |
-| `attachedAudioVisualEmitterNpcHandler` | the 5 items named at +0xE4..+0xF4 of each World Devastator (55) record (all subtype 73) | +0x7C, +0x80 | 2, 3, 10 |
+| `worldDevastatorTurretNpcHandler` | the 5 items named at +0xE4..+0xF4 of each World Devastator (55) record (all subtype 73) | +0x7C, +0x80 | 2, 3, 10 |
 | type-7 command 0x20 (43 commands) | | +0x44, +0x48 (as `s8`) | 1, 2, 3, 4, 6, 10 |
 
 Words outside 0..10 exist only where the call is not reached: civilians and rebel pilots (subtypes 60, 61) hold name
@@ -583,11 +583,11 @@ So `createAndInitObject` returns 0 only when no pooled object exists at all and 
 #### What happens to a turret or wingman after a failure
 
 - Turret: `setupNpcUpdateFunctions` sends message 3 right after the spawn. State 0 calls
-  `func_mission_overlay_800EFDE0(ctx->obj = NULL, ...)`, whose first load is `lbu v0,33(s2)` with `s2 = obj + 0x114`
+  `updateActorTargetSelection(ctx->obj = NULL, ...)`, whose first load is `lbu v0,33(s2)` with `s2 = obj + 0x114`
   (0x800EFE2C): a read of address 0x135. The game sets up no TLB mapping for page 0 (`osMapTLBRdb` only), so this is
   a TLB-miss exception.
-- Wingman: still inside the spawn, `func_mission_overlay_800D7974` switches on the type (0..7 in every record, see
-  P12) and calls `initObjectAnimSubstruct(obj = NULL, ...)`, which writes at +0x138.
+- Wingman: still inside the spawn, `initWingmanFireCallback` switches on the type (0..7 in every record, see
+  P12) and calls `initActorGun(obj = NULL, ...)`, which writes at +0x138.
 
 Either way the NPC faults before any objective check can query it.
 
@@ -615,7 +615,7 @@ level. Heap use per level was not measured. Suggested comment:
 The search loop is `for (i = 0; i < 4 - n; i++)` (0x800EC238 `slt v0,t0,t1`, `t1 = 4 - n`), so it never tries the last
 start position. With the sizes used (`n` 1 or 2) slot 3 of every block stays free for ever: each 0x6C0-byte block
 holds at most 3 objects (wasting 0x1AC bytes), no block reaches `free == 0`, and the full-block list
-`D_mission_overlay_8010C0D4` is never used.
+`gObjectPoolFullBlocks` is never used.
 
 **Original game bug, reached** in every level that creates pooled objects. Harmless apart from the wasted memory.
 Suggested comment:
@@ -638,15 +638,15 @@ level DAT files from the ROM (parsed with the s5data investigator's `~/rs64_work
   on top of the free stack. **The next `spawnNpcOfType` therefore gets both the same context and the same primary
   id.** A stale primary id held across a destroy and a spawn usually names the next NPC spawned, not an idle context.
 - What a freed slot keeps: `unk00` (the old context pointer), and the context keeps `update_func`.
-  `reinsertNpcIntoSortedFreeList` sets `unk04 = NULL` (except for `unk14 & 4` contexts, whose `unk04` is `rs_free`d but
+  `freeNpcDataBlock` sets `unk04 = NULL` (except for `unk14 & 4` contexts, whose `unk04` is `rs_free`d but
   not cleared) and `destroyNpcSlotByIndex` sets `unk08 = NULL`.
-- What a stale send does: `slotDispatcherIter` checks only `unk00 != NULL`, then walks `next_idx`. If the stale id
+- What a stale send does: `slotDispatcherIter` checks only `npc != NULL`, then walks `next_idx`. If the stale id
   is now a free node, the walk continues down the free stack and delivers the message to every old context below it
   (most of them reused by live NPCs of any type, some idle with `unk04 = NULL`), until a handler returns 0. If it is now
   a list-membership node of another NPC, the rest of that list gets the message too.
-- **The game's death-safe handle.** `findFreeNpcSlotByKey(owner, target)` allocates an anchor node (`unk00 = NULL`)
+- **The game's death-safe handle.** `createNpcReference(owner, target)` allocates an anchor node (`unk00 = NULL`)
   and links a membership node of the target after it. The target's death frees that membership node, which unlinks it
-  from the anchor, so `getNextSlotNpcTypeId(anchor)` / `findActiveNpcInSlotChain(anchor)` return 0xFFFF afterwards.
+  from the anchor, so `getNextNpcIndexInChain(anchor)` / `findActiveNpcInSlotChain(anchor)` return 0xFFFF afterwards.
   Users: heavy-mech sub-effects (their parent), the burst NPC's `h140`, the cutscene `unk0B8`, the guided missile's
   `targetChain`, the cue tracker's `slot`. These are safe by construction.
 - **The one way a target dies without its holder's knowledge: eviction.** When the pool is empty, `spawnNpcOfType`
@@ -661,8 +661,8 @@ level DAT files from the ROM (parsed with the s5data investigator's `~/rs64_work
 |---|---|---|---|---|
 | `s->trail` (guided missile) | `guided_effect_npcs.c:513`, spawned in case 1 | Only by the holder (case 2 destroys it), teardown, or eviction. The trail has no lifetime: its spawn flags are 0x100, case 1 adds 3, and only flag 0x200 makes `terrainPointLightNpcHandler` destroy itself (0x8004CA2C `andi 0x200`, 0x8004CA3C) | The holder owns it; priority is holder + 10 (22 or 45) | Not a problem, except by eviction |
 | `s->trail` (cue tracker) | `npc_cues_emitters.c:395` | Same; the lifetime path destroys it and sets 0xFFFF (:437-439) | Same | Not a problem, except by eviction |
-| `s->owner` (cue tracker, guided missile) | `t->owner` at spawn | Its shooter can die while the bolt flies (common) | Never sent to after spawn. Later uses are comparisons only (`excl`, `== getPlayerField2(0)`, the `owner` field of a kind-5 message, `triggerObjectDestructionEffects` arg2), and no kind-5 receiver sends to the owner field (`p8_messages.md`, dispatch kind 5 table). The one send, `slotDispatcherIter(s->owner, 0xB, &q)` (:380), is in case 1, synchronous with the shooter's own call | Not a problem |
-| `ctx->unkE8` (AT-AT) | `npc_at_at.c:1408`, from the speeder's sub-14 message = speeder's `p->unk0B6 = self->unk16` | The player speeder | Sent once (:1105), on the AT-AT's next tick (`unk6C = 1` forces `unk80 = 1.0`), then `unkE6 = 2`; the player cannot be destroyed in between | Not a problem |
+| `s->owner` (cue tracker, guided missile) | `t->owner` at spawn | Its shooter can die while the bolt flies (common) | Never sent to after spawn. Later uses are comparisons only (`excl`, `== getPlayerNpcSlot(0)`, the `owner` field of a kind-5 message, `triggerObjectDestructionEffects` arg2), and no kind-5 receiver sends to the owner field (`p8_messages.md`, dispatch kind 5 table). The one send, `slotDispatcherIter(s->owner, 0xB, &q)` (:380), is in case 1, synchronous with the shooter's own call | Not a problem |
+| `ctx->unkE8` (AT-AT) | `npc_at_at.c:1408`, from the speeder's sub-14 message = speeder's `p->npcSlot = self->slot` | The player speeder | Sent once (:1105), on the AT-AT's next tick (`unk6C = 1` forces `unk80 = 1.0`), then `unkE6 = 2`; the player cannot be destroyed in between | Not a problem |
 | `st->unkF0` (speeder, the reverse direction) | `player_snow_speeder.c:458/475` | AT-AT | Used only while `unk2C && unk2D` (the wrap); re-acquired by `findNearestNpcWithinRange` every frame otherwise; the AT-AT cannot die mid-wrap | Not a problem |
 | `obj->link` (WD attached emitter) | `textured_effect_npcs.c:2156` = WD's id | WD | WD case 2 destroys every tracked emitter (:1752). A killed emitter is untracked (:1975) and destroys itself within about 4 frames (count 3, timer ≤ 2/30 s) | Not a problem for tracked emitters; see Also found A4 |
 | `ctx->vortex[]` (WD) | `:702` | Vortex | The vortex dies only after the WD sends it 0x10, and the WD clears `vortex[i]` at that send (:1655, :1881); WD case 2 destroys the rest (:1762). `deadVortex[]` is cleared by the vortex's 0xF/kind-2 report (:1999) or destroyed by the WD (:1933) | Not a problem, except by eviction (priority WD + 1) |
@@ -682,17 +682,17 @@ What a stale id would do if eviction did happen: the evicting spawn takes the fr
 so the stale id names that new NPC. For the guided missile the evicting spawns are its own case 1 to 3 spawns
 (multi-event, cue, debris, random-scale effect) or the hit target's explosion bursts; its case 2 would then destroy
 that new NPC, and its 0x1000 sends would go to it (only `terrainPointLightNpcHandler` and
-`randomBurstNpcHandlerVariant` handle 0x1000; no asm-only function has the constant).
+`particleEmitterNpcHandler` handle 0x1000; no asm-only function has the constant).
 
 ### P8-D2-3: 4-byte type query answered with 8 bytes
 
 **Question.** Do the two 4-byte message-11 senders reach `updateDestructionDebrisNpc` (dat type 20), whose case 11
 writes `type` at +2 and an s32 health at +4 (0x8006D890 `li v0,20`, 0x8006D8B8 `sw v1,4(s0)`)?
 
-**Sender 1, `audioCueDispatcherNpcHandler` (`npc_cues_emitters.c:380`): Not a problem.** The query goes to
+**Sender 1, `weaponCueNpcHandler` (`npc_cues_emitters.c:380`): Not a problem.** The query goes to
 `s->owner` in case 1 only, when `t->unk1A != 0` and the owner is not the player. Every `dispatchCueByCategory` caller
-passes the firing NPC's own live id: player crafts `p->unk0B6 = self->unk16`; actors via `triggerCueWithSlotEffect`,
-`arg0->unk198 = npc->unk16` (`object_context_pool.c:247`); the player AT-ST `pl->unk72 = self->unk16`. The cutscene
+passes the firing NPC's own live id: player crafts `p->npcSlot = self->slot`; actors via `triggerCueWithSlotEffect`,
+`arg0->unk198 = npc->slot` (`object_context_pool.c:247`); the player AT-ST `pl->unk72 = self->slot`. The cutscene
 passes 0xFFFF (no send), and `guided_effect_npcs.c:346` (the only caller with a held owner) passes `arg4 = 0`, which
 skips the query. A type-20 building never fires a cue, so it is never the owner.
 
@@ -700,7 +700,7 @@ skips the query. A type-20 building never fires a cue, so it is never the owner.
 Original game bug, reached, harmless.** P8's premise that debris never joins list 14 is wrong:
 `updateDestructionDebrisNpc` case 1 joins list 14 whenever the object is not already destroyed
 (`craft_npc_spawning.c:778`; 0x8006CE3C `lhu a0,-27268(v0)` = `D_main_bss_8013957C`, 0x8006CE40 `jal
-popNpcSlotFromTail`) and sets `unk0C` to its mesh. The probe list is `D_mission_overlay_8010B4EC = {0x000E, 0xFFFF}`,
+linkNpcIntoChain`) and sets `unk0C` to its mesh. The probe list is `D_mission_overlay_8010B4EC = {0x000E, 0xFFFF}`,
 i.e. list 14, and the player craft runs this every frame it moves, for 6 probe points, against every list-14 member
 with `unk0C != 0`. The shipped level DATs have 955 type-20 records in 18 of the 21 levels. So the 8-byte reply happens
 in normal play. Where it lands: `q` is at sp+0x470 (0x800FF254 `addiu a2,sp,1136`; `q.type` read at 0x800FF268
@@ -713,15 +713,15 @@ dead. Suggested comment at the `struct ProbeQueryMsg q;` in `findProbeNpcHit`:
 ### P8-D2-5: the two message-0x1000 payloads
 
 **Question.** Can a `void **` (4-byte) 0x1000 send reach `terrainPointLightNpcHandler` (which would read flags at
-+0x10 and pos/frames beyond the object), or a `DebrisMsg` reach `randomBurstNpcHandlerVariant`?
++0x10 and pos/frames beyond the object), or a `DebrisMsg` reach `particleEmitterNpcHandler`?
 
 **Verdict: Not a problem.** The harmful direction cannot happen. All five `void **` senders
-(`assignNpcTargetAndPosition`, its inline copy in `spawnRandomBurstNpc`, `attachChildNpcByIndex`,
-`setNpcForwardVectorByIndex`, `resolveNpcContextByIndex`) get their id either straight from
-`spawnRandomBurstNpcVariantWrapper` / `spawnNpcOfType(randomBurstNpcHandlerVariant, ...)` in the same call
+(`attachEmitterToNpc`, its inline copy in `spawnRandomBurstNpc`, `addEmitterForceField`,
+`setEmitterPosition`, `resolveNpcContextByIndex`) get their id either straight from
+`spawnParticleEmitter` / `spawnNpcOfType(particleEmitterNpcHandler, ...)` in the same call
 (`debris_npcs.c:107`, `explosion_effects.c:496/550/604/681/1785`, `textured_effect_npcs.c:1452/1493`,
 `npc_train_car.c:1171-1185`, `npc_wingman.c:506/532/557`, `cutscene_player.c:2882`), or through an anchor that is
-re-checked every frame (`tickCutsceneNpcSlots`: `getNextSlotNpcTypeId(unk0B8)` then `setNpcForwardVectorByIndex`;
+re-checked every frame (`tickCutsceneNpcSlots`: `getNextNpcIndexInChain(unk0B8)` then `setEmitterPosition`;
 the anchor holds only the burst). `resolveNpcContextByIndex` has no callers. The other direction (a stale trail id
 naming a burst) needs the trail to be evicted (see P10); the burst would only store its state pointer into
 `tmpl.unk00`, a per-frame stack template (0x8004045C), which is harmless.
@@ -732,12 +732,12 @@ kind 9 (`unkE8`, `unkF0`, `vortex[]`, `link`) are otherwise always live.
 ### Also found
 
 **A1. The deferred-destroy flag survives the free. Original game bug, not reached (only after a stale send, the P10
-route).** When an NPC is destroyed during its own dispatch (the usual `destroyNpcSlotByIndex(self->unk16)` in
+route).** When an NPC is destroyed during its own dispatch (the usual `destroyNpcSlotByIndex(self->slot)` in
 message 3), `destroyNpcSlotByIndex` sets `unk14 |= 8` (0x8003EDB4) and `slotDispatcherIter` finishes the destroy.
-`reinsertNpcIntoSortedFreeList` then clears only bits 0-1 (0x8003ED60 `andi 0xfffc`). A later stale send to that
+`freeNpcDataBlock` then clears only bits 0-1 (0x8003ED60 `andi 0xfffc`). A later stale send to that
 context takes the flag-8 branch and calls `destroyNpcSlotByIndex` again: message 2 runs with `unk04 = NULL` and the
 context is pushed onto the pool a second time, so two later spawns would share it. Only a spawn clears the flag.
-Suggested comment in `reinsertNpcIntoSortedFreeList`:
+Suggested comment in `freeNpcDataBlock`:
 `// original game bug, kept to match: bit 8 (deferred destroy) is not cleared, so a stale send re-destroys the freed context`
 
 **A2. Spawning with no evictable context reads `gNpcContextArrayPtrs[-1]`. Original game bug, not reached.** If the
@@ -746,17 +746,17 @@ eviction walk finds no context with `unk1A == 0`, `spawnNpcOfType` falls through
 is a few calls deep.
 
 **A3. Slot-node exhaustion. Still open.** If all 2048 nodes are in use, `allocateNpcSlot` returns 0xFFFF and
-`spawnNpcOfType` writes `gNpcSlotList[0xFFFF].unk00`, 0x7FFF8 bytes past the 16 KiB array. The bound is 192
+`spawnNpcOfType` writes `gNpcSlotList[0xFFFF].npc`, 0x7FFF8 bytes past the 16 KiB array. The bound is 192
 contexts x 16 nodes (3072) plus anchors, so the code does not rule it out; a runtime high-water mark of the free stack
 is needed (same instrumentation as P10).
 
 **A4. World Devastator children outliving the WD. Still open.** WD case 2 destroys only the emitters and vortices
 it still tracks. A killed emitter (untracked at :1975, dies within about 4 frames) and a shrinking vortex in
 `deadVortex[]` (dies when `unk38[1]` reaches 0 at 3/s) read their parent every frame through
-`getNpcContextField8(obj->link)` (:2180) and `getNpcContextByIndex(s->unk4C)->unk0C` / `getNpcContextField8(s->unk4C)`
+`getNpcFrame(obj->link)` (:2180) and `getNpcContextByIndex(s->unk4C)->unk0C` / `getNpcFrame(s->unk4C)`
 (:2625, :2632). If the WD is destroyed in that window, the read goes through a freed context (`unk08 = NULL`, a
 NULL dereference, unless the context was already reused). The WD destroys itself only in state 4 or after 21
-frames out of range (:1812, :1818); state 3 is set in `npcWalkerUpdate` (0x8007E228). Whether state 4 can follow a
+frames out of range (:1812, :1818); state 3 is set in `updateWorldDevastatorFall` (0x8007E228). Whether state 4 can follow a
 part kill within that window was not traced.
 
 ## P11: spawn reads that depend on asset data (s5assets)
@@ -776,12 +776,12 @@ return 0 and write nothing. These callers ignore the result, so a missing name w
 | Caller | Call (address of the `jal`) | Model searched | Names |
 |---|---|---|---|
 | `npcAtAtHandleDestruction` (`mission_overlay/npc_at_at.c`), P8-S1-2 | `0x800CCD0C`, `0x800CD080`, `0x800CD0D8` | `actor->unk30 = instantiateHobObjectByName("atat")` | "sb", "sh" |
-| `spawnDatDrivenAudioVisualEmitters` (`main/textured_effect_npcs.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = instantiateHobObjectByName("wrld_dvstr")` (`npcWordDevastatorUpdate`) | "shld" |
-| `spawnNamedTexturedEmitterNpc` (`textured_effect_npcs.c:696`), P8-S2-6, in game | `0x8007D588` | the same `wrld_dvstr` mesh (`arg0->unk30`) | "01" .. "04" |
-| `spawnNamedTexturedEmitterNpc`, cinematic (`cutscene_player.c:1091`) | same | `gCutsceneEntries[i].unk050` for asset index 14 | "01" .. "04" |
+| `spawnWorldDevastatorTurrets` (`main/textured_effect_npcs.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = instantiateHobObjectByName("wrld_dvstr")` (`npcWorldDevastatorUpdate`) | "shld" |
+| `spawnWorldDevastatorVortices` (`textured_effect_npcs.c:696`), P8-S2-6, in game | `0x8007D588` | the same `wrld_dvstr` mesh (`arg0->unk30`) | "01" .. "04" |
+| `spawnWorldDevastatorVortices`, cinematic (`cutscene_player.c:1091`) | same | `gCutsceneEntries[i].unk050` for asset index 14 | "01" .. "04" |
 | `spawnInheritedNpcVariantC` (`main/npc_slots.c`, section 4 row) | `0x8003FA64` | `parent->unk0C` of its two callers, below | see below |
-| `spawnInheritedNpcVariantC` from the AT-AT (`npc_at_at.c:966`, `:968`) | | `self->unk0C = ctx->unk30` = "atat" | "sb", "sh" |
-| `spawnInheritedNpcVariantC` from the power generator `npcPowerGeneratorUpdate` (`explosion_effects.c:2375`) | | `self->unk0C = ctx->mesh = instantiateHobObjectByName(tmpl->meshName)` | "cb1" .. "cb8" |
+| `spawnInheritedNpcVariantC` from the AT-AT (`npc_at_at.c:966`, `:968`) | | `self->mesh = ctx->unk30` = "atat" | "sb", "sh" |
+| `spawnInheritedNpcVariantC` from the power generator `npcPowerGeneratorUpdate` (`explosion_effects.c:2375`) | | `self->mesh = ctx->mesh = instantiateHobObjectByName(tmpl->meshName)` | "cb1" .. "cb8" |
 
 #### Which files the lookup can be made against
 
@@ -819,8 +819,8 @@ and "sh" in both AT-AT models; "shld" and "01".."04" in `wrld_dvstr`; "cb1".."cb
 exact (both strings end at the same byte), and every caller passes index 0, which is below every count.
 
 The other unchecked AT-AT lookups on the same model were checked too and are present: "a" and "b"
-(`tickActorTexturedSoundEffect`, `:1125`), "sf1".."sf4" (`processAtAtSubFeatureSlot`), and the eight leg names of
-`D_mission_overlay_8010A65C` ("llft", "llrt", "rlrt", "rlft", "llfb", "llrb", "rlrb", "rlfb";
+(`fireAtAtCannon`, `:1125`), "sf1".."sf4" (`crushGroundTroopsUnderAtAtFoot`), and the eight leg names of
+`atAtLegAttachPointNames` ("llft", "llrt", "rlrt", "rlft", "llfb", "llrb", "rlrb", "rlfb";
 `findNearestNpcWithinRange`, whose list 16 only AT-ATs join, `npc_at_at.c:1021`). So are the power generator's
 other unchecked lookups: "03" (`explosion_effects.c:2378`, `:2540`) and the coil tags (next section), and the
 World Devastator's "vacu0".
@@ -840,7 +840,7 @@ generator, level d), and all ten names are present, so `computeNamedAttachPointT
 
 #### A1: the coil index in `npcPowerGeneratorUpdate` is bounded by the shipped data
 
-Section 4 (`findNpcInScaledBoxRegion`, P8-D1-2) says the coil handler computes `name[7] - '1'` as an index with no
+Section 4 (`findNpcHitAlongVelocity`, P8-D1-2) says the coil handler computes `name[7] - '1'` as an index with no
 range check, and that the hit part may belong to another NPC. The index is taken only when the part name starts
 with "cb_" (`explosion_effects.c:2576`). The only part names in any HOB that start with "cb_" are
 "cb_trns1".."cb_trns8", all in `pwrgen_HOB` (a byte search of all 172 HOB files), and there is one power generator

@@ -631,7 +631,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
 
     if (gCinematicActive == 0) {
         if (!(D_8010CA1C & 8)) {
-            ref = getCraftRecordByIdx(0);
+            ref = getPlayerPosition(0);
         } else {
             ref = gCameraItemReferencePos;
         }
@@ -641,7 +641,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
     return isPointXzWithinRangeOfRef(ref, pos);
 }
 
-/* Context of npcStaticPropUpdate (self->unk04): a static prop placed from a type 0 dat item. */
+/* Context of npcStaticPropUpdate (self->ctx): a static prop placed from a type 0 dat item. */
 struct DatPropCtx {
     struct MeshInstance *mesh; /* 0x00 */
     struct DatType0Item *item;             /* 0x04 */
@@ -661,7 +661,7 @@ union DatPropMsg {
 };
 
 s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg *arg) {
-    struct DatPropCtx *ctx = self->unk04;
+    struct DatPropCtx *ctx = self->ctx;
     struct DatType0Item *item;
     char *name;
     u8 found;
@@ -680,7 +680,7 @@ s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg 
             }
             ctx->mesh = instantiateHobObjectByName((u8 *)name);
             if (ctx->mesh == NULL) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 0;
             }
             ctx->mesh->flags |= 0x20;
@@ -692,9 +692,9 @@ s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg 
             rotateMat34Z(ctx->mesh->meshdef0[0].mtx, item->rot[2]);
             applyScaleToMat3x4(ctx->mesh->meshdef0[0].mtx, item->scale[0], item->scale[1], item->scale[2]);
             translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->pos[0], ctx->pos[1], ctx->pos[2]);
-            self->unk08 = ctx->pos;
-            self->unk0C = (u32)ctx->mesh;
-            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            self->frame = ctx->pos;
+            self->mesh = (u32)ctx->mesh;
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
             ctx->outOfRange = 0;
             ctx->item = item;
             if (ctx->item->scale[1] > ctx->item->scale[0]) {
@@ -712,25 +712,25 @@ s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg 
                 maxScale = ctx->item->scale[0];
             }
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
-            dispatchDatSubtypeByRandomIndex(&ctx->dat, (struct UnkDatMesh **)ctx->mesh);
+            createMeshGlows(&ctx->dat, (struct UnkDatMesh **)ctx->mesh);
             return 1;
         case 2:
             if (ctx->mesh != NULL) {
                 insertDatItemIntoGrid(ctx->item, ctx->item->pos);
-                walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
+                releaseMeshGlows(&ctx->dat, ctx->mesh);
                 releaseMeshInstance(ctx->mesh);
             }
-            self->unk16 = 0xFFFF;
+            self->slot = 0xFFFF;
             break;
         case 3:
             if (isNpcWithinActiveReferenceRangeInline(ctx->pos) != 0) {
                 ctx->outOfRange = 0;
             } else if (++ctx->outOfRange >= 0x15) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            if (ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, arg->dt);
+            if (ctx->dat.glowType != 0xFF) {
+                advanceMeshGlowBlink(&ctx->dat, ctx->mesh, arg->dt);
             }
             return 1;
         case 5:
@@ -740,8 +740,8 @@ s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg 
             return 1;
         case 4:
             if (submitMeshInstanceIfVisible(arg->render, ctx->mesh, ctx->pos, ctx->radius) != 0 &&
-                ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndVisitChildren(&ctx->dat, (struct UnkDatAttachOwner *)ctx->mesh,
+                ctx->dat.glowType != 0xFF) {
+                queueMeshGlowsForDraw(&ctx->dat, (struct UnkDatAttachOwner *)ctx->mesh,
                                             (struct UnkDatCamera *)arg);
             }
             break;
@@ -830,7 +830,7 @@ void lookupActivePlayerCraftGridCell(void) {
     f32 *pos;
 
     if (!(D_8010CA1C & 8)) {
-        pos = getCraftRecordByIdx(0);
+        pos = getPlayerPosition(0);
     } else {
         pos = gCameraItemReferencePos;
     }

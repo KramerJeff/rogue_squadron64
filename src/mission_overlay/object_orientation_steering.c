@@ -78,11 +78,11 @@ static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *p, f32 *
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
         if (self != idx) {
             ctx = getNpcContextByIndex(idx);
-            if (ctx->unk0C != 0) {
+            if (ctx->mesh != 0) {
                 q.type = -1;
                 slotDispatcherIter(idx, 0xB, (UNIDENTIFIED_TYPE *)&q);
                 if (q.type < 0x1000 &&
-                    findSegmentObjectSphereHit((struct MeshInstance *)ctx->unk0C, p, d, hit)) {
+                    findSegmentObjectSphereHit((struct MeshInstance *)ctx->mesh, p, d, hit)) {
                     return idx;
                 }
             }
@@ -155,7 +155,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             count = 0;
             for (i = 0; i < 6; i++) {
                 for (j = 0; D_mission_overlay_8010B4EC[j] != 0xFFFF; j++) {
-                    found = findProbeNpcHit(gNpcCategoryHeads[D_mission_overlay_8010B4EC[j]], self->unk0B6,
+                    found = findProbeNpcHit(gNpcCategoryHeads[D_mission_overlay_8010B4EC[j]], self->npcSlot,
                                             (struct Struct3f *)probes[i].pos, delta, &hitTmp);
                     if (found != 0xFFFF) {
                         break;
@@ -325,7 +325,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 struct ProbeDamageMsg dm;
                 f32 f;
 
-                om.owner = getPlayerField2(0);
+                om.owner = getPlayerNpcSlot(0);
                 om.flag = 0;
                 slotDispatcherIter(dn->npc, 6, (UNIDENTIFIED_TYPE *)&om);
                 if (om.flag == 0) {

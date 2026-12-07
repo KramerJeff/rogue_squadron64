@@ -1,6 +1,6 @@
 # mission_overlay/npc_radar_dish (radar dish NPC)
 
-No breadth-pass report existed; `npcInitMinimalNoAnim` was already matched.
+No breadth-pass report existed; `initRadarDishObject` was already matched.
 
 ## Depth pass
 
@@ -12,9 +12,9 @@ Local types added at the top of the file:
   eye height 0x5C, turn speed 0x60, four NPC slots 0x64, audio node 0x6C, audio flag 0xB0, state 0xB1,
   out-of-range counter 0xB2, `struct GlowNode` 0xB4).
 - `struct RadarDishTmpl` (the level dat item), `struct RadarDishHit` (message 5), `RadarVec3` / `RadarVec4`
-  (12-byte vector in a 16-byte stack slot; the struct copies of `D_mission_overlay_8010A950` need the struct type).
-- Local prototypes: `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `spawnByteAnimDebrisDefault`, `rand`,
-  `extern u8 D_main_bss_801399FB`, `extern RadarVec3 D_mission_overlay_8010A950`.
+  (12-byte vector in a 16-byte stack slot; the struct copies of `gRadarDishForwardAxis` need the struct type).
+- Local prototypes: `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `spawnTerrainPointLight`, `rand`,
+  `extern u8 gRadarDishAimEnabled`, `extern RadarVec3 gRadarDishForwardAxis`.
 
 ### npcRadarDishComputeAimMotion (252 insns) - MATCH
 Ported from the build-check fork (`rdImpl`). First compile scored 2: the LOS result held as `u8` got its own

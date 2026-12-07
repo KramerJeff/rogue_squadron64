@@ -132,7 +132,7 @@ s32 lv7_initializeObjectTracking(void) {
     D_mission_overlay_8010D098 = 0;
     D_mission_overlay_8010D09C = 0;
     D_mission_overlay_8010D0A0 = 0;
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     return 0;
 }
 

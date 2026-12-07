@@ -120,7 +120,7 @@ MATCHES with it, and the spawnSceneDebrisAndEffectCluster draft uses it (score 1
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 
 - spawnSceneDebrisAndEffectCluster (411): MATCH. It was our score 17 draft, not their body. The one change, suggested
-  by their version: in the first debris loop, pass `fabsfAsm(...)` straight into spawnNpcType0xAFromTemplate instead
+  by their version: in the first debris loop, pass `fabsfAsm(...)` straight into spawnExplosionSprite instead
   of storing it in `a` first (that removed the extra $f26 save). Draft removed, and the INCLUDE_RODATA
   D_mission_overlay_800A55C0 line deleted (the `color[4]` initializer emits it).
 
@@ -128,7 +128,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`include/player.h` now types 0x178-0x1BF (`unk180` is a union of `u32 word` / `u16 flags`, plus `unk184`, `unk18C`, `unk198[3]`, `unk1BC`); the `INNER_*` cast macros and `u32 unk178[]` casts are gone. `applyNpcPositionDrift` is now defined with the 3 parameters this file passes (the third is unused), declared in `mission_overlay/hangar_display_npc.h`. Object match.
+`include/player.h` now types 0x178-0x1BF (`unk180` is a union of `u32 word` / `u16 flags`, plus `unk184`, `unk18C`, `unk198[3]`, `unk1BC`); the `INNER_*` cast macros and `u32 unk178[]` casts are gone. `nudgeCockpitSway` is now defined with the 3 parameters this file passes (the third is unused), declared in `mission_overlay/hangar_display_npc.h`. Object match.
 
 Not changed (C before 9543262): in `tryPlaySpatialSoundWithGates`, `scale` is unset if `unk0B4 > 8`. All craft ids 0-8 are listed, so valid inputs do not reach it. The target's jump-table range check skips the assignment; adding `default:` to the first case scores 1.
 
@@ -214,7 +214,7 @@ table (craft 3/4 rebuild the matrix from yaw/pitch, the others multiply by an eu
 
 Helpers added outside the `#if 0` (unused while it is off): `struct CraftFrame` (posX..unk030 as pos/fwd/up/vel,
 `arg0 + 4` is held in s6 from the prologue), local externs for gMissionDifficulty/80138838/80130B88 and prototypes for
-func_mission_overlay_800AA6D0 and tickCutsceneObject, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
+checkDatTriggerZoneCrossings and tickCutsceneObject, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
 `playCraftSound3DInline`.
 
 What decided it, in order of points:

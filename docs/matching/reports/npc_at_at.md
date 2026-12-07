@@ -15,14 +15,14 @@ fake_func padding are still asm.
   - Case 1 does `i = 0;` before `pos.y -= 0.5f` (the target reuses s2 = 0 for the NULL arguments).
   - The rand spreads use `fabsfAsm`, and the abs result and the sum share one variable:
     `a = fabsfAsm(...); a += 15.0f;`. With `a = fabsfAsm(...) + 15.0f` it was score 8, with abs.s into a temp.
-  - The 4-byte colour initializer `D_mission_overlay_800A6DE0` and the "sh" string `D_mission_overlay_800A6DD0`
-    stay INCLUDE_RODATA plus extern (their rodata sits before processAtAtSubFeatureSlot's floats). The floats are
+  - The 4-byte colour initializer `atAtExplosionColor` and the "sh" string `strAtAtHeadAttach`
+    stay INCLUDE_RODATA plus extern (their rodata sits before crushGroundTroopsUnderAtAtFoot's floats). The floats are
     literals.
-- **tickAtAtBodyTransform (451)**: modelled on updateAtStBodyKinematics (npc_at_st.c). The then-branch vectors are the
+- **tickAtAtBodyTransform (451)**: modelled on aimAtStHeadAtTarget (npc_at_st.c). The then-branch vectors are the
   16-byte padded `AtAtVec3P` (the same stack-slot reuse fix; with 12-byte ones the frame is 0x10 too big). Copies
   into them use `*(struct AtAtVec3 *)&x`. `r2` must be `s32`; as a `u8` it gets an extra `move` and the wrong
   register in the `sb` / stack argument. AT-AT specifics:
-  - `computeAnchorRelativePositionByDistanceRatio(a, p, 10.0f, rel)`, then the three `from += unk54 * k` offsets.
+  - `predictTargetLeadPosition(a, p, 10.0f, rel)`, then the three `from += unk54 * k` offsets.
   - The sound block is `if (ang > 5) { if (unk93 == 0) {...} } else if (unk93 == r2) {...}`, in both branches.
   - `lim = unkF8 * dt`.
   - Clamps of ±22 (unk58) and ±30 (unk5C), in the then-branch only.
@@ -36,7 +36,7 @@ fake_func padding are still asm.
 - `struct UnkAtAtActor` gains unk50, unk58, unk5C, unk93, unk94 (a list node, passed by address) and unkF8.
 - `struct AtAtVec3` and the AT-AT structs moved above tickAtAtBodyTransform.
 - Added `AtAtColor`, `AtAtTmplFlags` (unk34->unk4C) and `AtAtVec3P`, the `AAV` macro, the `fabsfAsm` helper,
-  `extern D_mission_overlay_8010A618`, and prototypes for the spawn/vector/sound helpers.
+  `extern atAtForwardAxis`, and prototypes for the spawn/vector/sound helpers.
 
 ### Left for later
 - npcAtAtUpdate (1536 insns) is out of scope.
@@ -70,7 +70,7 @@ branch offset).** `main/mesh_objects.h` declares that function `u8`; the target 
 declaration returning `s32` (tested only with a temporary local `#define ..._hdr`, which is not in the file) the
 function is `MATCH` and the file `OBJECT MATCH` with the draft enabled. So once the header says `s32`, the draft can be
 switched on as it is (`try_enable_drafts.py` should do it: the draft reaches `"-"` through `extern char
-D_mission_overlay_800A6ECC[]`, whose `INCLUDE_RODATA` line stays). After enabling, that extern and its
+strAtAtNoItemName[]`, whose `INCLUDE_RODATA` line stays). After enabling, that extern and its
 `INCLUDE_RODATA` line can become the literal `"-"` (also checked: OBJECT MATCH). All other strings, both jump tables
 and all floats of the giant come from the compiler; no padding words are needed. File ends at `OBJECT MATCH` (8
 functions in C; the dust-burst and giant drafts and the padding stay asm). No permuter.
@@ -79,7 +79,7 @@ Score history (check_func; the first three with the u8 header, the rest with the
 compiling draft 555 (1539 insns, frame 0x160 vs 0x120) -> 531 (step-sound inline, `ht` in an else block) -> 86 (1536,
 frame right: block structure of messages 3 and 4, `v` inside its if) -> 30 (separate `hp` in message 3: fixed the
 whole s4/s5/s6 rotation) -> 33/36 (cross-jump experiments; `goto remove` gave the target's layout) -> 8
-(`D_mission_overlay_8010A630[0]` directly) -> 6 (unkF4 before unkE7 in message 1) -> MATCH (`D_main_bss_80139580` as
+(`atAtStepSoundTimes[0]` directly) -> 6 (unkF4 before unkE7 in message 1) -> MATCH (`gNpcCategoryHeadTowableAtAts` as
 an array element). Timings (wall clock): briefs, six sibling reports, the AT-ST C, the .s and m2c about 35 minutes;
 typed structs and the whole handler in one go about 25 minutes (compiled first time); 555 -> 86 about 40 minutes
 (mostly working out the stack-slot rule below with small test files under `cc1n64`); 86 -> match about 30 minutes.
@@ -88,7 +88,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
 - `struct UnkAtAtActor` now has the whole AT-AT context: `union AtAtFrame frame` (Mat4x3 / `struct AtAtVec3 row[4]`;
   rows position, forward, up, velocity; the old `unk24` is `frame.m[3]`), mesh 0x30 (`struct UnkAtAtModel`: header
   with scale 0x34 / radius 0x44, LOD pointer 0x04, flags `u16` 0x08, anim tree 0x18, matrix 0x28), `struct
-  AtAtTemplate *` 0x34, `void *` object 0x38 (updateAtAtLegArticulation reads the object's `unk198` through `struct
+  AtAtTemplate *` 0x34, `void *` object 0x38 (spawnAtAtCollapseDust reads the object's `unk198` through `struct
   UnkAtAtObj *`), joint_4/head part nodes 0x3C/0x40 (`struct AtAtHmtNode`, matrix at 0x1C) and their part definitions
   0x44/0x48 (`struct AtAtMaterial`, the AT-ST player material layout), path 0x4C (`struct CraftNpcCtx`),
   radius/scale/head yaw/pitch 0x50-0x5C, slot ids `u16` 0x60-0x6A (0x64 unused), linked flag 0x6C, `s8` death
@@ -98,14 +98,14 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   (0 start, 1 walk, 2 falling, 3 down, 4 head shot off, 5 burning), `s8` step-sound index 0xE7, linked AT-AT
   slot/value 0xE8/0xEC, step-sound phase/next time 0xF0/0xF4, 0xF8 (head turn speed, then the burn timer), LOD
   override timer 0xFC.
-- `struct AtAtTemplate` (dat item): pos/rot/scale, `u16 unk34[0xC]` (func_mission_overlay_800AA6D0), flags `s32` 0x4C
+- `struct AtAtTemplate` (dat item): pos/rot/scale, `u16 unk34[0xC]` (checkDatTriggerZoneCrossings), flags `s32` 0x4C
   (0x40000000 head gone, 0x80000000 linked; the old `AtAtTmplFlags` cast is gone), health 0x6C (read index-first),
-  objective 0x70, 0x88, name offset 0x8C, 0x90-0x9C, detail 0xA0, 0xA4, 0xA8/0xAC (func_mission_overlay_800EFDE0),
+  objective 0x70, 0x88, name offset 0x8C, 0x90-0x9C, detail 0xA0, 0xA4, 0xA8/0xAC (updateActorTargetSelection),
   `f32 unkDC` (health fraction kept when the legs give way; 0 = explode at once).
 - `AtAtParent`, `AtAtDrawMsg`, `AtAtHitMsg` (+ `AtAtHitPart`, part name at 0x24), `AtAtSetMsg` (union `s32`/`u16` at
   0: detail level or sender slot, 0x04, sub-kind 0x18; also the message sent to the linked AT-AT), `AtAtHeavyMechTmpl`
   (as in textured_effect_npcs/npc_at_st).
-- `extern u16 D_main_bss_80139580[]` (was a scalar): it is slot-table entry `gNpcCategoryHeads[16]` under its own
+- `extern u16 gNpcCategoryHeadTowableAtAts[]` (was a scalar): it is slot-table entry `gNpcCategoryHeads[16]` under its own
   splat name, read as `[0]` (findNearestNpcWithinRange still matches).
 
 ### What decided it
@@ -130,11 +130,11 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   plain block (unlike atStHeadHasLos in npc_at_st, where the clear sits in isPendingChildNpcActive's delay slot).
 - **Separate `hp` in message 3** (block-local `s32`): reusing message 1's `health` put it in a saved register and
   rotated self/name/health through s4/s5/s6 (86 -> 30).
-- **Step sounds = static inline `atAtStepSound(ctx, dt, times, kinds)`** (the advanceAtStEffectPhaseSound body): its
+- **Step sounds = static inline `atAtStepSound(ctx, dt, times, kinds)`** (the playAtStFootstepSounds body): its
   pointer parameters give the hoisted `addiu s0,..D_8010A630` / `addiu a0,..D_8010A654`. The reset branch reads
-  `D_mission_overlay_8010A630[0]` directly, like tickAtAtAudioAndWeaponState: an array element is MEM_IN_STRUCT, so
+  `atAtStepSoundTimes[0]` directly, like startAtAtDeathAnimation: an array element is MEM_IN_STRUCT, so
   the load may alias the `unkF0` store and stays after it (`times[0]` was hoisted above it). Same effect in message 1:
-  `ctx->unkF4 = D_...[0]` before `ctx->unkE7 = 0` keeps the `sb` below the load, and `D_main_bss_80139580[0]` (an array
+  `ctx->unkF4 = D_...[0]` before `ctx->unkE7 = 0` keeps the `sb` below the load, and `gNpcCategoryHeadTowableAtAts[0]` (an array
   element) keeps the `unk80` store above the slot-id load.
 - **`goto remove`**: state 3 (health gone) and the out-of-range test jump into state 5's `destroyNpcSlotByIndex(self
   ->unk16); return 1;`. Written out three times, cross-jumping keeps state 3's copy instead (the target keeps the one in
@@ -152,7 +152,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   drop their `#define ..._hdr` workaround at the same time).
 - `spawnInheritedNpcVariantC` has no header prototype; its definition (main/npc_slots.c, still a draft) is `u16 (s16, s32,
   s32)`, but the caller loads `self->unk16` with `lhu` and passes a name and a vector: local prototype `u16 (u16, char
-  *, f32 *)`. `spawnNpcWithRandomRotation`, `spawnHeavyMechSubEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`,
+  *, f32 *)`. `setRandomPartLaunch`, `spawnHeavyMechSubEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`,
   `raycastTerrain`, `setFrameFromEulerAngles`, `applyModelAnimSlotToNodes`, `mat3x4Multiply`, `zmemcpy`,
   `rs_free` and `seekAllModelAnimChannelsInSlotToTime` use local prototypes as in npc_at_st.c.
 - Added includes: main/bss_80139020.h, mission_overlay/object_context_pool.h, main/dat_file_loading.h, mission_overlay/dat_event_triggers.h,

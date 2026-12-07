@@ -3,6 +3,6 @@
 
 #include "PR/ultratypes.h"
 
-void resetCraftSubsystemGlobal(void);
+void resetGroundTransportSpeechTimer(void);
 
 #endif

@@ -16,7 +16,7 @@ s32 lv9_initializeObjectTracking(void) {
     D_mission_overlay_8010D0D8 = 0;
     D_mission_overlay_8010D0DC = 0;
     D_mission_overlay_8010D0E0 = 0;
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80105304, 0, 0, 1, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_8010539C, 0, 0, 2, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_801053C8, 0, 0, 3, 1);

@@ -8,8 +8,8 @@ still asm; it uses `D_mission_overlay_800A747C`, so that `INCLUDE_RODATA` line s
 
 Local types: `ShuttleNpc`, `ShuttleActorRef`, `ShuttleSlotEvent`. Local prototypes (no header covers them).
 
-- `npcInitWithMotionParams`: needs `(u8 *)(difficulty * 4) + (s32)dat`; `dat + difficulty * 4` scores 3.
-- `npcTickEffectChannelWithSlotDispatch`: the `tickProgressChannel` result must be held in an `s32` with a `u8`
+- `npcShuttleResetState`: needs `(u8 *)(difficulty * 4) + (s32)dat`; `dat + difficulty * 4` scores 3.
+- `fireShuttleSecondary`: the `checkGunLineOfFire` result must be held in an `s32` with a `u8`
   return type. In ChannelA and ChannelB a `u8` local matches.
 - `npcShuttleHandleDestruction`: their version relied on dead assignments (`t = r;` and two `r = 0;`). They are
   removed: one variable `i` for both the switch value and the loop counter matches. Their `FABSF_VAL` is
@@ -38,15 +38,15 @@ assignment) -> 13 -> 4 -> MATCH.
   `union ShuttleFrame frame` (Mat4x3 / rows position, forward, up, velocity), mesh 0x30, `struct ShuttleTmpl *tmpl`
   0x34, object 0x38, wing materials `wingA/wingB` 0x3C/0x40 (`struct ShuttleHmNode`, same layout as HmNode in
   main/heavy_mech_effects.c, matrix at 0x1C) and their bones `boneA/boneB` 0x44/0x48 (`struct ShuttleBone`, same layout as
-  CraftBone in npc_water_craft), radius 0x4C, scale 0x50, four slot ids 0x54-0x5A, lampFrame 0x5C, `s16 state` 0x5E (0 idle,
+  CraftBone in npc_water_craft), radius 0x4C, scale 0x50, four slot ids 0x54-0x5A, gunPair 0x5C, `s16 state` 0x5E (0 idle,
   1 active, 2 falling, 3 crashed, 4 gone), wing angle/position/rate 0x60/0x64/0x68, `s32 outOfRange` 0x6C, spin
   axis/speed 0x70/0x7C (set by npcShuttleHandleDestruction), audio node 0x80 (0x44 bytes), audio-on 0xC4, `type` 0xC5
   (0 imp_shuttle 0x24, 1 v_hls_hi 0x2C, 2 mshuttle 0x48, 3 raptor 0x4D), `struct GlowNode` 0xC8.
   The five earlier functions still use the old partial `ShuttleNpc` / byte-offset view; they were not touched.
 - `ShuttleTmpl` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, health 0x6C, objective 0x70, out-of-range
   flag 0x88, name offset 0x8C, actor floats 0x90-0x9C, flags 0xA0/0xA4, 0xA8, f32 0xAC, wings-open 0xB0, 0xB4, 0xB8,
-  detail level 0xBC, fourth slot 0xC0, 0xC4/0xC8 (to func_mission_overlay_800EFDE0), per-difficulty floats 0xE8 for
-  the mshuttle (the words from 0xC8 depend on the kind; see npcInitWithMotionParams).
+  detail level 0xBC, fourth slot 0xC0, 0xC4/0xC8 (to updateActorTargetSelection), per-difficulty floats 0xE8 for
+  the mshuttle (the words from 0xC8 depend on the kind; see npcShuttleResetState).
 - `ShuttleParent` (same as GtParent), `ShuttleDrawMsg`, `ShuttleHitMsg` (f32 *at 0x08 = hit position+velocity),
   `ShuttleSetMsg` (message 9, union words as CraftSetMsg plus `char *` and two u16 halves), `ShuttleEvent` (12 bytes,
   sent with slotDispatcherIter in sub-kind 6). Added includes main/matrix_frame_math.h (setFrameFromEulerAngles,
@@ -61,7 +61,7 @@ assignment) -> 13 -> 4 -> MATCH.
   msg 6 vector, msg 5 hit position), sp+0x38 (rotated row, debris velocity, msg 9 slot event) and sp+0x48 (smoke
   transform). Block-scope arrays never share slots in this compiler (tested), so they are function-level: `f32 v[4]`,
   a union of the 12-byte row / `f32[3]` / event, and `f32 transform[12]`.
-- **u16 `flags`** for `updateObjectFlags110(obj, f, f ^ 0xFFFF)` with `f = (A0 != 0) << 6; if (A4) f |= 0x80;`
+- **u16 `flags`** for `updateActorFlags(obj, f, f ^ 0xFFFF)` with `f = (A0 != 0) << 6; if (A4) f |= 0x80;`
   gives the target's `move a2,a0; ori a2,a0,0x80; move a1,a2` (s32 folds the copy away).
 - **Message 9 sub-kind 0 duplicated arms.** `if (dir == 0) { rate = -1/t; if (type != 3) sound; } else { rate = 1/t;
   if (type != 3) sound; }`: cross-jumping (after reload) merges the identical tails, leaving the target's arms that
@@ -115,9 +115,9 @@ One typed view per object; the file stays `OBJECT MATCH`.
   like npcShuttleUpdate. ShuttleActorRef was the NPC slot (`struct D_80130BB8_type`): createAndInitObject calls the
   init callback with it and its `unk04` is the ShuttleCtx. ShuttleNpc fields mapped to ShuttleCtx: pos 0x24 =
   `frame.m[3]` (the sound position, as in the giant), meshInstance 0x30 = `mesh`, datItem 0x34 = `tmpl`,
-  object 0x38, lampFrame 0x5C, unk5E = `state`, unk60 = `wingAngle` (the guns fire only with the wings at least
+  object 0x38, gunPair 0x5C, unk5E = `state`, unk60 = `wingAngle` (the guns fire only with the wings at least
   70/90 degrees open), type 0xC5.
-- **npcInitWithMotionParams** now has the createAndInitObject callback signature
+- **npcShuttleResetState** now has the createAndInitObject callback signature
   `(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *)`, so the `(void *)` cast at the call is gone.
   The three tick callbacks take `struct D_80130BB8_type *self`.
 - **npcShuttleHandleDestruction** takes `ShuttleCtx *`; the `(u8 *)ctx` cast at its call is gone. Byte offsets
@@ -127,21 +127,21 @@ One typed view per object; the file stays `OBJECT MATCH`.
   `((struct ShuttleObject *)ctx->object)->unk198` because `ctx->object` stays `void *` (the callees each declare
   their own struct for it).
 - **ShuttleTmpl from 0xC8** is a union `byType`: `struct ShuttleTmplGun gun` (types 0/1: motion pair 0xC8, anim
-  0xD0, attachDist 0xE0) and `struct ShuttleTmplTwoGun twoGun` (mshuttle: unkC8, motion 0xCC, anim 0xD4, unkE8
-  0xE8, scndAnim 0xF0, attachDist 0x100). The giant's `t->unkC8` / `t->unkE8` are now `t->byType.twoGun.*`.
+  0xD0, maxAimAngle 0xE0) and `struct ShuttleTmplTwoGun twoGun` (mshuttle: unkC8, motion 0xCC, anim 0xD4, unkE8
+  0xE8, scndAnim 0xF0, maxAimAngle 0x100). The giant's `t->unkC8` / `t->unkE8` are now `t->byType.twoGun.*`.
   Per-difficulty reads are written `(gMissionDifficulty + array)[k]`: this gives the target's addu operand
   order where `array[D]` and `dat + D * 4` swap it (score 2-4). The old
   `(u8 *)(D * 4) + (s32)dat` integer-add artifact is no longer needed.
 - Smaller: the tick functions' `u8 buf[0x30]` is a `Mat4x3` (`buf[0]` where the callee takes `f32 *`); the
-  `D_mission_overlay_8010A850/85C/868` externs are `f32[]` (as triggerCueWithSlotEffect takes); the
+  `gShuttleShotScaleA/85C/868` externs are `f32[]` (as triggerCueWithSlotEffect takes); the
   `(struct Unk3DVecCopy *)` / `(struct UnkActorMotion *)` / `(struct UnkObjectNpcOwner *)` casts on `void *`
   arguments are gone or `(void *)` as in the giant; the frame copy is `zmemcpy(transform, &ctx->frame, 0x30)` and
-  spawnNpcType0xAFromTemplate gets `(s32)ctx->frame.m[0]` (its other caller passes a position too).
+  spawnExplosionSprite gets `(s32)ctx->frame.m[0]` (its other caller passes a position too).
 
 Left as is:
 - Casts at calls into other files whose prototypes use a different type: `(s32)` for the s32 pointer parameters of
-  spawnNpcType0xAFromTemplate, gameStateByteGatedNpcHelper, spawnDebris1Npc, func_mission_overlay_800EFDE0,
-  walkDatTreeAndScaleLeafByFloat; `(struct UnkPooledObject **)&ctx->object` for createAndInitObject (that struct is
+  spawnExplosionSprite, spawnShockwaveAtFrame, spawnDebris1Npc, updateActorTargetSelection,
+  advanceMeshGlowBlink; `(struct UnkPooledObject **)&ctx->object` for createAndInitObject (that struct is
   local to object_context_pool.c); `(void *)tmpl` for setNpcHealth's `struct UnkNpcHealthStats *`.
 - `*(f32 *)arg2` (message 3 dt) and `*(u16 *)arg2` (message 6 slot): scalar message payloads at offset 0, not
   struct fields.

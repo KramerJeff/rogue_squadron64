@@ -53,7 +53,7 @@ s32 lv8_checkComplexObjectives(f32 arg0) {
         setHudEnableBit4();
         setHudFlagBit40AndStoreArg(lv_8_camera1);
         playObjectiveVoiceLine2(0x267U, 0.0f);
-        spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.05f, 0, 5.0f);
+        rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.05f, 0, 5.0f);
         triggerSoundCueByType(6);
     }
     temp_v0_2 = getObjectiveCount(3);
@@ -68,7 +68,7 @@ s32 lv8_checkComplexObjectives(f32 arg0) {
         setHudEnableBit8();
         activateObjectiveCompleteFlag(1);
         activateObjectiveCompleteFlag(2);
-        spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.025f, 0, 5.0f);
+        rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.025f, 0, 5.0f);
         playObjectiveVoiceLine2(0x11EU, 1.0f);
         playObjectiveVoiceLine2(0x277U, 0.0f);
     }
@@ -83,7 +83,7 @@ void func_mission_overlay_80104CCC(f32 arg0) {
         if (calculateDatItemDistanceToPlayer("train_4_cargo") < 17.0f) {
             if (D_mission_overlay_8010D0C0 == 0) {
                 D_mission_overlay_8010D0C0 = 1;
-                delegateToLevelStageTick(lv_8_musicrng_levelsettings, 1);
+                playStageMusicForNamedDatItem(lv_8_musicrng_levelsettings, 1);
             }
             D_mission_overlay_8010D0C8 = 5.0f;
             return;
@@ -92,7 +92,7 @@ void func_mission_overlay_80104CCC(f32 arg0) {
             D_mission_overlay_8010D0C8 -= arg0;
             if (D_mission_overlay_8010D0C8 <= 0.0f) {
                 D_mission_overlay_8010D0C0 = 0;
-                delegateToLevelStageTick(lv_8_musicrng_levelsettings, 0);
+                playStageMusicForNamedDatItem(lv_8_musicrng_levelsettings, 0);
             }
         }
     }
@@ -118,7 +118,7 @@ s32 lv8_initializeObjectTracking(void) {
 s32 lv8_80104E64(void) {
     D_mission_overlay_8010D0C8 = 0;
     D_mission_overlay_8010D0C0 = 0;
-    triggerNamedAssetCue(lv_8_musicrng_levelsettings, 0);
+    playStageAmbientForNamedDatItem(lv_8_musicrng_levelsettings, 0);
     return 0;
 }
 
@@ -142,7 +142,7 @@ void func_mission_overlay_80104F00(void) {
 void func_mission_overlay_80104F1C(void) {
     playObjectiveVoiceLine2(0x26CU, 0.0f);
     playObjectiveVoiceLine2(0x15CU, 0.0f);
-    spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.5f, 0, 5.0f);
+    rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.5f, 0, 5.0f);
 }
 
 void func_mission_overlay_80104F6C(void) {
