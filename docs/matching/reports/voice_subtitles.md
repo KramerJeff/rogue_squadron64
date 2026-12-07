@@ -6,7 +6,7 @@ Matched `linkHudNodeAndComputeScreenPos` (73) and `tickVoiceSubtitleDisplay` (31
 
 - `linkHudNodeAndComputeScreenPos` uses `struct ui_element` and a local `struct subtitle_owner`. The parameter has to be typed directly: a `void *` parameter copied to a local adds two instructions.
 - `struct active_subtitle.unk0C` is read signed (`(s16)` cast); it could be `s16`.
-- `tickVoiceSubtitleDisplay`: their `SETV` macro became `static inline forceSubtitleText`. The short-lived local copies of `D_main_bss_80139010` (`sub`, `info`, `info2`) and their store order are needed for the match.
+- `tickVoiceSubtitleDisplay`: their `SETV` macro became `static inline forceSubtitleText`. The short-lived local copies of `gActiveSubtitle` (`sub`, `info`, `info2`) and their store order are needed for the match.
 - The target passes the text id to `getVoiceTxtStringPtr`, which is declared and defined with no arguments (`main/text_files`). It is called through a function-pointer cast; without the argument the score is 3.
 
 ## Legitimacy fixes

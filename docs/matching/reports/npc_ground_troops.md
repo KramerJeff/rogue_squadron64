@@ -47,7 +47,7 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
 - Local copies of `struct CraftNpcCtx` (first 7 floats) and `struct BankingBasis` from main/craft_npc_spawning.c, so the path
   context and `advanceNpcOnCurvedPath(..., &ctx->frame.basis, ...)` need no casts.
 - Separate externs `D_main_bss_801399EA/EC/F0/F4` and `D_main_bss_80139582`: the target references them as their own
-  symbols (only `D_main_bss_80139560 + 0x14` appears as an addend).
+  symbols (only `gNpcCategoryHeads + 0x14` appears as an addend).
 
 ### What decided the match
 - **Inline helpers with constant arguments.** The target passes `1.0f`/`0.0f` to `initObjectAnimSubstruct` as
@@ -78,14 +78,14 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
   `name = (char *)(tmpl->nameOffset + (s32)tmpl)`, `"-"` for no dat item, `composeEulerRotationXYZ`, the chained
   `m[3][0] = m[3][1] = m[3][2] = 0.0f`, `inv = 1.0f / mesh->object_entry->afloat` scale block, the
   `composeRotationMatrixSlot0/1/2` + `addVec3At0x24` mesh matrix, `self->unk08/unk0C`, slot ids from
-  `D_main_bss_80139560[cond == 1 ? a : b]`, `createAndInitObject(&ctx->obj, 0, self, cb, msg == 1 ? NULL : parent)`.
+  `gNpcCategoryHeads[cond == 1 ? a : b]`, `createAndInitObject(&ctx->obj, 0, self, cb, msg == 1 ? NULL : parent)`.
 - Teardown: `initActorRenderDescriptorIfUninit(obj, health < 1, tmpl, 0, &tmpl->objective)`,
   `clearPendingAndDestroyChildNpc(&obj)`, `releaseMeshAsset`.
 - Tick tail: `if (tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(pos) != 0) counter = 0; else if (++counter >=
   0x15) { destroy; return 1; }` then `destroyObjectOwnedNpcSlot`. Here it compiled to the target's `beql` form first
   time (counter is an `s8` field here, `s32` in the debris field).
-- Hit: play3DSoundEvent, detail level 1 && `D_main_bss_80130B39 == 0` -> `func_mission_overlay_800EFD6C(500)`,
-  `dealDamageToNpc <= 0` -> unregister the four slots, `popNpcSlotFromTail(D_main_bss_80139560[10])`,
+- Hit: play3DSoundEvent, detail level 1 && `gCinematicActive == 0` -> `func_mission_overlay_800EFD6C(500)`,
+  `dealDamageToNpc <= 0` -> unregister the four slots, `popNpcSlotFromTail(gNpcCategoryHeads[10])`,
   `datItemSetObjectiveBooleanCount(t->v[2], t->v[3], t->v[0], t->v[1], t->v[4], ctx->tmpl->v[5])`,
   `tallyMidDetailObject`, `setObjectFlagBit4`; then destroy the projectile slot if not 0xFFFF.
 - Set (msg 9): sub-kind 1 `setType1ActorParams`, 8 detail-level change (re-pop slots with the `== 1 ? :` tables),

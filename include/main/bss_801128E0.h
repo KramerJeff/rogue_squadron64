@@ -85,7 +85,7 @@ struct FrameRenderState {
     /* 0x46 */ u8 pad46[2];
     /* 0x48 */ u32 bucketCount;        /* 8011A8B8: face depth buckets, (nMats + 1) * 2 */
 }; // size 0x4C
-extern struct FrameRenderState D_main_bss_8011A870;
+extern struct FrameRenderState gFrameRenderState;
 
 /* Post-swap flags, 0x8011A8C8, set together by setPostSwapPendingFlags.  The VI thread clears
    rdpResetPending, so the two functions that wait on it read it with a volatile access; the plain
@@ -130,7 +130,7 @@ extern u32         D_main_bss_8011A920;
 extern u32         D_main_bss_8011DC4C;
 extern Gfx        *D_main_bss_8011DC50;
 extern u32         D_main_bss_8011DC54;
-extern Gfx        *D_main_bss_8011DC58;
+extern Gfx        *gDisplayListHead;
 extern s32         D_main_bss_80128E90;
 extern s32         D_main_bss_80128E94;
 extern OSViMode    D_main_bss_80128D50[4];   // the four VI modes swapBufferWithViMode chooses from
@@ -139,7 +139,7 @@ extern ViModeCopy  D_main_bss_80128C90;      // the current VI mode
 extern OSMesgQueue D_main_bss_80128CF0;
 extern volatile u8 D_main_bss_80128D2C;      // VI field being shown (osViGetCurrentField)
 extern u32         D_main_bss_80128D34;
-extern FbArbiter   D_main_bss_80128E98;      // 0x80128E98..0x80128ED7
+extern FbArbiter   gFbArbiter;      // 0x80128E98..0x80128ED7
 extern s32         D_main_bss_80128ED8;
 extern u32         D_main_bss_80128EDC;
 extern u32         D_main_bss_80128EE0;

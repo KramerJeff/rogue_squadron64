@@ -446,7 +446,7 @@ s32 splineWalkerCraftNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            /* D_main_bss_80139594 is element [26] of the slot pool D_main_bss_80139560 (`D_main_bss_80139560[26]`
+            /* D_main_bss_80139594 is element [26] of the slot pool gNpcCategoryHeads (`gNpcCategoryHeads[26]`
                gives the same code; only the relocation name differs). Read as an aggregate member, as in the
                original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
             popNpcSlotFromTail(((struct { u16 v; } *)&D_main_bss_80139594)->v, self);
@@ -498,7 +498,7 @@ s32 stubNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             state->pos[0] = ctx->unk60;
             state->pos[1] = ctx->unk64;
             state->pos[2] = ctx->unk68;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -578,11 +578,11 @@ u32 load_naboo_starfighter(u32 key) {
     u16 i;
     struct texture_entry *tex;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, "pl_crafts/koelsch_HMT");
+    size = get_asset_size_extra(gDataManifestSlot, "pl_crafts/koelsch_HMT");
     buf = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "pl_crafts/koelsch_HMT", 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, buf);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, "pl_crafts/koelsch_HMT", 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, buf);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     decrypt_ns_hmt(buf, size, key);
     off = *(u32 *)(buf + 4);
     ret = 0;
@@ -689,14 +689,14 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
     composeRotationMatrixSlot1(state->mesh->meshdef0[0].mtx, state->params->rot[1]);
     composeRotationMatrixSlot2(state->mesh->meshdef0[0].mtx, state->params->rot[2]);
     addVec3At0x24(state->mesh->meshdef0[0].mtx, state->frame[0][0], state->frame[0][1], state->frame[0][2]);
-    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
     return 1;
 }
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern u16 D_main_bss_8013957C;
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern s32 D_8010CA20;
 s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
 
@@ -751,23 +751,23 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                 s = ctx->params->scale[0];
             }
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * s;
-            if (D_main_bss_80130B39 != 0) {
+            if (gCinematicActive != 0) {
                 r = applyNamedEffectParameterDefault(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
             } else {
-                r = *(D_main_bss_80137CE4 + ctx->params->u6C.health) <= 0;
+                r = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
             }
             if (r == 0) {
                 mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
-                ctx->slot40 = popNpcSlotFromTail(D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 6 : 8], self);
+                ctx->slot40 = popNpcSlotFromTail(gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 6 : 8], self);
                 if (arg->tmpl.unkA4 == 0) {
                     ctx->slot3E = popNpcSlotFromTail(
-                        D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 0x13 : arg->tmpl.unk88 == 0 ? 0x14 : 0x15], self);
+                        gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 0x13 : arg->tmpl.unk88 == 0 ? 0x14 : 0x15], self);
                 } else {
                     ctx->slot3E = 0xFFFF;
                     self->unk14 |= 0x100;
                 }
                 if (arg->tmpl.unk8C != 0) {
-                    ctx->slot42 = popNpcSlotFromTail(D_main_bss_80139560[arg->tmpl.unk88 == 1 ? 0xD : 0xC], self);
+                    ctx->slot42 = popNpcSlotFromTail(gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 0xD : 0xC], self);
                 } else {
                     ctx->slot42 = 0xFFFF;
                 }
@@ -813,15 +813,15 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             struct DebrisHitMsg *hit = &arg->hit;
             s32 *health = ctx->params->u6C.health;
 
-            if (*(D_main_bss_80137CE4 + health) > 0) {
+            if (*(gMissionDifficulty + health) > 0) {
                 if (ctx->params->unkA0 == 0 || hit->owner != getPlayerField2(0)) {
-                    *(D_main_bss_80137CE4 + health) -= hit->damage;
+                    *(gMissionDifficulty + health) -= hit->damage;
                 }
                 if (hit->proj != NULL) {
                     struct DebrisProjectile *proj = hit->proj;
                     u8 spawned = 0;
 
-                    if (D_main_bss_80130B39 == 0 && D_8010CA20 == 0) {
+                    if (gCinematicActive == 0 && D_8010CA20 == 0) {
                         vec3ExtrapolateFirstOrder(proj->pos.v, 0, hitpos.v, 0.2f);
                     } else {
                         hitpos = proj->pos;
@@ -860,7 +860,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     }
                 }
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
-                if (*(D_main_bss_80137CE4 + health) <= 0) {
+                if (*(gMissionDifficulty + health) <= 0) {
                     f32 rad;
                     f32 f;
                     f32 c;
@@ -935,7 +935,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                     if (ctx->slot3E != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot3E, self);
                     }
-                    if (D_main_bss_80130B39 == 0) {
+                    if (gCinematicActive == 0) {
                         struct DebrisParams *t = ctx->params;
 
                         datItemSetObjectiveBooleanCount(t->u6C.objective.args.v[2], t->u6C.objective.args.v[3],
@@ -966,19 +966,19 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         {
             struct DebrisSetMsg *set = &arg->set;
 
-            if (set->kind == 8 && *(D_main_bss_80137CE4 + ctx->params->u6C.health) > 0) {
+            if (set->kind == 8 && *(gMissionDifficulty + ctx->params->u6C.health) > 0) {
                 if (ctx->slot3E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot3E, self);
                 }
                 if (ctx->params->unkA4 == 0) {
-                    ctx->slot3E = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0x17 : 0x16], self);
+                    ctx->slot3E = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
                 }
                 unregisterAndFreeNpcSlot(ctx->slot40, self);
-                ctx->slot40 = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 7 : 9], self);
+                ctx->slot40 = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
                 if (ctx->slot42 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot42, self);
                     if (ctx->params->unk8C != 0) {
-                        ctx->slot42 = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0xD : 0xC], self);
+                        ctx->slot42 = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
                     }
                 }
                 self->unk14 |= (3 - set->level) << 6;
@@ -988,7 +988,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         // overwrites bytes 2-7 of the sender's message (within its object; no sender reads them back).
     case 11:
         arg->info.type = 0x14;
-        arg->info.health = *(D_main_bss_80137CE4 + ctx->params->u6C.health);
+        arg->info.health = *(gMissionDifficulty + ctx->params->u6C.health);
         return 1;
     }
     return 1;

@@ -145,7 +145,7 @@ What moved the score:
   `accumulateShipThrottleCharge` test. Reusing `skip` for the unlock result keeps the copy through cse1, so the
   value is built in `v1` and copied to `s0` in the call's delay slot, as in the target.
 - Clamp written as the `static inline f32 clampUnitF(f32 x)` helper that assigns the bound back into `x`, called as
-  `t = D_menu_overlay_800D0120[i].unk04; t = clampUnitF(t);` (23 -> 13; also fixed the `m`/logo matrix s0/s1 swap).
+  `t = gPostIntroCrawlCraft[i].unk04; t = clampUnitF(t);` (23 -> 13; also fixed the `m`/logo matrix s0/s1 swap).
   A return-form helper gets the branch shape but coalesces the result with `t` in `f20` and grows the frame (89).
 - The logo scale is the literal `* 0.2f` at each of the three uses, not a `scale` variable (13 -> 11).
 - Init order: `logoZ = 10.6f; textElem = buildScaledFormatTextElement(...); showLogo = 1; counter = 0;
@@ -189,7 +189,7 @@ Diagnosis of the clamp from RTL dumps (`-dj -ds -dL -dl`):
   constant (`const_double` counts), with no notes except a matching REG_EQUAL. Forms where `t` is the else value
   (`(t > 1) ? 1 : t`, if/else with `r`, inline with `r`, early returns, `goto clamped`) give `r = t; if (...) r = 1`
   (score 17, size 659; the first bound is already right in all of them). Reading the else value from memory
-  (`r = D_menu_overlay_800D0120[i].unk04`) blocks the jump1 transform but the jump pass after cse does it anyway (17).
+  (`r = gPostIntroCrawlCraft[i].unk04`) blocks the jump1 transform but the jump pass after cse does it anyway (17).
 - The reverse orientation (`!(t > 1.0f) ? t : 1.0f`, `t <= 1.0f`, if/else) is transformed into
   `r = 1.0; if (1 < t) skip; r = t`, which is the right branch shape, but the copy lands before the compare, so the
   `1.0` and `r` share f0 (`li.s f0` + `c.lt.s f0`) and `bc1fl` replaces `bc1t`. It also changes loop.c's

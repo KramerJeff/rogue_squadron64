@@ -99,8 +99,8 @@ s32 get_manifest_entry_type(u32, u8 *);
 s32 get_asset_size_extra(s32, char *);
 void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
-extern s32 D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
+extern s32 gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
 extern s16 D_main_bss_8013805C;
 extern u32 D_main_bss_80130B68;
 
@@ -140,19 +140,19 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             }
         }
         *slash = variant + '0';
-        if (get_manifest_entry_type(D_main_bss_80137CFC, (u8 *)path) != 1) {
+        if (get_manifest_entry_type(gDataManifestSlot, (u8 *)path) != 1) {
             sprintf(path, "%s_HMT", name);
             variant = 0;
         }
     }
-    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    size = get_asset_size_extra(gDataManifestSlot, path);
     hmt = rs_malloc(size, 4);
     if (hmt == NULL) {
         hmt = rs_malloc(size, 0);
     }
-    handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hmt);
-    teardownAssetDma(D_main_bss_80138920, handle);
+    handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
+    teardownAssetDma(gMainLoopWorkerId, handle);
     if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
         decrypt_ns_hmt((u8 *)hmt, size, D_main_bss_80130B68);
         animColors = NULL;
@@ -197,15 +197,15 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
         if (variant > 0) {
             *slash = variant + '0';
         }
-        size = get_asset_size_extra(D_main_bss_80137CFC, path);
+        size = get_asset_size_extra(gDataManifestSlot, path);
         hob = rs_malloc(size, copyMode ? 4 : 16);
         if (hob == NULL) {
             hob = rs_malloc(size, 16);
         }
         base = origBase = (u8 *)hob;
-        handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-        setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hob);
-        teardownAssetDma(D_main_bss_80138920, handle);
+        handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hob);
+        teardownAssetDma(gMainLoopWorkerId, handle);
         if (copyMode) {
             orig = hob;
             hob = rs_malloc(orig->size + 4, 16);
@@ -764,7 +764,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
     arg0->unk0A = count;
 }
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 
 s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Vec3f arg2, f32 arg3) {
     struct object_entry *e;
@@ -779,7 +779,7 @@ s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394
         D_main_8013A498[++D_main_bss_8013A490] = arg1->unk0B;
         arg1->unk0B = 0;
     }
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         if (D_main_bss_8013889C & 1) {
             if (arg1->unk08 & 0x80) {
                 goto check;

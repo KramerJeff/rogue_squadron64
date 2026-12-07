@@ -169,7 +169,7 @@ The build-check fork has it as `executeActorType1EffectS` (an `__asm__("executeA
   `struct UnkType1Src *` (next source), `unk34`/`unk3C` `s32`, `unk104` `f32`, `unkD0` a `struct UnkVec3f`.
   `initActorAsType1` and `initActorAsType1WithAnchor` were adjusted to the new field types (same code, still MATCH).
 - `struct UnkSlotEvent5` moved up; `UnkType1Actor` gains `unk1A4`. New local `struct UnkType1CmdRef` and a
-  `struct UnkType1LevelDat *D_main_bss_801375D8` view (type-7 table at +0x3C).
+  `struct UnkType1LevelDat *gLevelDat` view (type-7 table at +0x3C).
 - The `INCLUDE_RODATA(D_mission_overlay_800A8BB8)` line is gone: it is the `{0, 1, 0}` initializer of the local
   `up` vector, which the compiler now emits.
 - The return type is `s32` (the in-file prototype before `dispatchEffectByActorType` was changed to match).

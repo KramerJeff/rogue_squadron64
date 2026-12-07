@@ -58,7 +58,7 @@ struct D_main_bss_80138268_view {
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
 extern f32 D_main_bss_80130BA4;
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80137CF4;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138839;
@@ -119,23 +119,23 @@ void func_mission_overlay_800FA250(void) {
     initVoiceSubtitleSystem();
     setSubtitleOverlayScreenPos(gGameSettings.vehicleId == 4 ? 0 : 0x24, -10);
     D_mission_overlay_8010CA20 = 0;
-    D_mission_overlay_8010CA1C = 0;
+    gMissionFlags = 0;
     D_mission_overlay_8010C9E0 = 0;
     D_mission_overlay_8010C9E8 = 0;
-    D_main_bss_80137CE4 = gGameSettings.unk02;
+    gMissionDifficulty = gGameSettings.unk02;
     gCurrentLevel = gGameSettings.currentLevel;
     initPlayerMissionStateFromSettings();
     gatherActiveUnlockFlags();
     if (gCurrentLevel == 10) {
-        D_mission_overlay_8010CA1C |= 0x200;
+        gMissionFlags |= 0x200;
     }
     if (gCurrentLevel == 20) {
-        D_mission_overlay_8010CA1C |= 0x800;
+        gMissionFlags |= 0x800;
     }
     if (gGameSettings.unlockAndSettingsFlags[0] & 8) {
-        D_mission_overlay_8010CA1C &= ~0x80;
+        gMissionFlags &= ~0x80;
     } else {
-        D_mission_overlay_8010CA1C |= 0x80;
+        gMissionFlags |= 0x80;
     }
     D_main_bss_80137CF4 = 0;
     D_main_bss_80138890 = 0;
@@ -151,18 +151,18 @@ void func_mission_overlay_800FA250(void) {
     initPlayerStructs();
     initAllPlayersHudTracking();
     for (i = 0; i < 1; i++) {
-        D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.pause;
-        D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.drop_camera;
-        D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.switch_view;
-        D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.fire_mode;
+        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.pause;
+        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.drop_camera;
+        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.switch_view;
+        D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_mode;
         if (gGameSettings.vehicleId != 1) {
-            D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.special;
+            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.special;
         }
     }
     resetSceneNodeShakeStateArray();
     initPlayerVehicleStateTables();
     for (i = 0; i < 1; i++) {
-        struct SceneViewSlot *c = &D_main_bss_80138D18[i];
+        struct SceneViewSlot *c = &gSceneViewSlots[i];
         if (c->active != 0) {
             VIEW_80138268[i].unk0 &= ~1;
             VIEW_80138268[i].unk74 = &D_main_bss_8013800C[i];
@@ -253,7 +253,7 @@ void func_mission_overlay_800FA6A4(void) {
     if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
         func_mission_overlay_800BF408(gGameSettings.demoId);
     }
-    if (!(D_mission_overlay_8010CA1C & 0x40)) {
+    if (!(gMissionFlags & 0x40)) {
         zero = 0.0f;
         do {
         timeSnapshotFiller(&snap);
@@ -303,7 +303,7 @@ void func_mission_overlay_800FA6A4(void) {
                 ((DtFunc)flashMissionAlertObjectsAndPrint)(dt);
                 break;
         }
-        if (!(D_mission_overlay_8010CA1C & 1)) {
+        if (!(gMissionFlags & 1)) {
             D_main_bss_80130BA4 += dt;
             D_mission_overlay_8010C9E4 += dt;
             for (i = 0; i < 8; i++) {
@@ -312,20 +312,20 @@ void func_mission_overlay_800FA6A4(void) {
             if (D_mission_overlay_8010CA20 == 0) {
                 checkComplexObjectives(dt);
             }
-            slotDispatcherIter(D_main_bss_80139560[3], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[4], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[1], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[10], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[5], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[0], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[6], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[8], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[7], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[9], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[31], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[27], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[28], 3, &dtArg);
-            slotDispatcherIter(D_main_bss_80139560[30], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[3], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[4], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[1], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[10], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[5], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[0], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[6], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[8], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[7], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[9], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[31], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[27], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[28], 3, &dtArg);
+            slotDispatcherIter(gNpcCategoryHeads[30], 3, &dtArg);
             updateGridLayerScroll(dt);
             checkObjectiveHandles(dt);
         } else {
@@ -333,7 +333,7 @@ void func_mission_overlay_800FA6A4(void) {
         }
         tickSpeechSubsystem(dt);
         tickVoiceSubtitleDisplay(dt);
-        slotDispatcherIter(D_main_bss_80139560[11], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[11], 3, &dtArg);
         updateMultiNodeAudioListeners();
         refreshAllSceneNodeInverseTransforms(dt);
         updateAudioListenerVelocity(dt);
@@ -344,7 +344,7 @@ void func_mission_overlay_800FA6A4(void) {
         frameStartReset();
         clearSceneNodeMotionFields();
         for (i = 0; i < 1; i++) {
-            cam = &D_main_bss_80138D18[i];
+            cam = &gSceneViewSlots[i];
             if (cam->active != 0) {
                 args.ptrs[0] = &cam->cam.scene;
                 args.ptrs[1] = &cam->layers[0];
@@ -372,18 +372,18 @@ void func_mission_overlay_800FA6A4(void) {
                 cam->meshdef1.facegroup_pointer = NULL;
                 clearStructPair2C30(&cam->meshdef1);
                 args.meshPair = &cam->meshdef1;
-                slotDispatcherIter(D_main_bss_80139560[3], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[4], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[1], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[5], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[0], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[6], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[8], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[7], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[9], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[10], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[26], 4, &args);
-                slotDispatcherIter(D_main_bss_80139560[11], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[3], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[4], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[1], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[5], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[0], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[6], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[8], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[7], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[9], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[10], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[26], 4, &args);
+                slotDispatcherIter(gNpcCategoryHeads[11], 4, &args);
                 if (D_main_bss_80138260 == 1 && D_main_bss_80130BA2 != 0xFFFF) {
                     slotDispatcherIter(D_main_bss_80130BA2, 4, &args);
                 }
@@ -397,7 +397,7 @@ void func_mission_overlay_800FA6A4(void) {
                 cam->cam.scene = (struct meshdef0 *)&cam->mesh;
             }
         }
-        if (!(D_mission_overlay_8010CA1C & 1)) {
+        if (!(gMissionFlags & 1)) {
             tickWrappingTimerAccumulatorList(dt);
             tickTextureAnimSlots(dt);
         }
@@ -405,7 +405,7 @@ void func_mission_overlay_800FA6A4(void) {
         if (D_mission_overlay_8010C9E8 > 0) {
             setFrameLevelStateBytes(0, 0, 0);
             for (i = 0; i < 1; i++) {
-                cam = &D_main_bss_80138D18[i];
+                cam = &gSceneViewSlots[i];
                 if (cam->active != 0) {
                     cam->layers[0] = NULL;
                     cam->layers[1] = NULL;
@@ -429,7 +429,7 @@ void func_mission_overlay_800FA6A4(void) {
         D_main_bss_8013889C++;
         drawFrameProfilerBars();
         submitGfxFrame();
-        } while (!(D_mission_overlay_8010CA1C & 0x40));
+        } while (!(gMissionFlags & 0x40));
     }
     bufferArbiterProducerScanWait();
 }
@@ -447,13 +447,13 @@ void flashMissionAlertObjectsAndPrint(void) {
 
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].unk000 != 0 &&
-            (D_main_bss_80130B88[i].button & D_mission_overlay_8010BE18[i].asStruct.pause) &&
+            (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
             D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
             D_mission_overlay_8010C9E0 |= 0x10;
             D_main_bss_80138925 = 1;
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
-            D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.fire_blasters;
+            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
     if (D_main_bss_80130B4C & 0x04000000) {
@@ -486,9 +486,9 @@ s32 beginMissionEndTransition(void) {
     D_mission_overlay_8010CA20 = 5;
     D_main_bss_80137CF4 = 1;
     D_main_bss_80138925 = 1;
-    D_mission_overlay_8010CA1C |= 1;
-    D_mission_overlay_8010C9F1 = ((D_mission_overlay_8010CA1C >> 8) ^ 1) & 1;
-    D_mission_overlay_8010CA1C |= 0x100;
+    gMissionFlags |= 1;
+    D_mission_overlay_8010C9F1 = ((gMissionFlags >> 8) ^ 1) & 1;
+    gMissionFlags |= 0x100;
     serviceRumblePakMotors();
     setAudioFaderRampLocked(0x32, 500, 0xFD);
     setAudioFaderRampLocked(0, 500, 0xFE);
@@ -496,11 +496,11 @@ s32 beginMissionEndTransition(void) {
     D_main_bss_80139C8F = 0;
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].unk000 != 0 &&
-            (D_main_bss_80130B88[i].button & D_mission_overlay_8010BE18[i].asStruct.pause) &&
+            (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
             D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
-            D_mission_overlay_8010BFA8[i] |= D_mission_overlay_8010BE18[i].asStruct.fire_blasters;
+            D_mission_overlay_8010BFA8[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
     return 1;
@@ -511,9 +511,9 @@ s32 endMissionEndTransition(void) {
 
     if (D_mission_overlay_8010CA20 == 5) {
         D_mission_overlay_8010CA20 = 0;
-        D_mission_overlay_8010CA1C &= ~1;
+        gMissionFlags &= ~1;
         if (D_mission_overlay_8010C9F1) {
-            D_mission_overlay_8010CA1C &= ~0x100;
+            gMissionFlags &= ~0x100;
         }
         D_main_bss_80137CF4 = 0;
         D_main_bss_80138925 = 0;
@@ -522,7 +522,7 @@ s32 endMissionEndTransition(void) {
         endSpeechTimingWindow();
         for (i = 0; i < 1; i++) {
             if (gPlayers[i].unk000 != 0 && D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
-                D_mission_overlay_8010BFA8[i] &= ~D_mission_overlay_8010BE18[i].asStruct.fire_blasters;
+                D_mission_overlay_8010BFA8[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
             }
             clearControllerPakPresence(i);
         }
@@ -599,7 +599,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     }
     if ((s32)D_main_8009EC10 != D_main_8009EBC0) {
         *(struct Vec3Copy *)D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
-        D_mission_overlay_8010CA1C |= 8;
+        gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
     }
     initEffectObjectFromLevelData(0, D_main_8009EC10);
@@ -615,7 +615,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     D_mission_overlay_8010CA20 = 7;
     D_mission_overlay_8010C9F0 = 0;
     D_mission_overlay_8010C9EC = 0.0f;
-    D_mission_overlay_8010CA1C |= 0x104;
+    gMissionFlags |= 0x104;
     D_mission_overlay_8010C9E8 = 3;
     buildGridCellAdjacencyTable();
     releaseFlaggedMeshInstanceMeshes(NULL);
@@ -648,7 +648,7 @@ s32 tickMissionTransitionAndTeardown(void) {
         D_mission_overlay_8010C9EC = 0.0f;
         return 1;
     }
-    D_mission_overlay_8010CA1C &= ~8;
+    gMissionFlags &= ~8;
     resetTransientPlayerStateFlags();
     despawnCraftAnimationSlotNpcs(0);
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
@@ -663,8 +663,8 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010C9F0 = 0;
     D_mission_overlay_8010C9EC = 0.0f;
     D_mission_overlay_8010C9E8 = 3;
-    D_mission_overlay_8010CA1C &= ~4;
-    D_mission_overlay_8010CA1C &= ~0x100;
+    gMissionFlags &= ~4;
+    gMissionFlags &= ~0x100;
     buildGridCellAdjacencyTable();
     releaseFlaggedMeshInstanceMeshes(NULL);
     if (gPlayers[0].inner.unk180.word & 0x780000) {
@@ -709,8 +709,8 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
     s32 i;
 
     D_main_bss_80137CE8[1] = 0.0f;
-    D_main_bss_80137CE8[0] = D_main_bss_80136DC0.unk20[0] + (D_main_bss_80136DC0.unk20[1] - D_main_bss_80136DC0.unk20[0]) * 0.5f;
-    D_main_bss_80137CE8[2] = D_main_bss_80136DC0.unk2C[0] + (D_main_bss_80136DC0.unk2C[1] - D_main_bss_80136DC0.unk2C[0]) * 0.5f;
+    D_main_bss_80137CE8[0] = gLevelTerrain.unk20[0] + (gLevelTerrain.unk20[1] - gLevelTerrain.unk20[0]) * 0.5f;
+    D_main_bss_80137CE8[2] = gLevelTerrain.unk2C[0] + (gLevelTerrain.unk2C[1] - gLevelTerrain.unk2C[0]) * 0.5f;
     if (gCurrentLevel == 0x14) {
         gPlayers[0].inner.vehicleId = CRAFT_XWING;
         sprintf(path, "imp_stuff/atst_hi");
@@ -806,7 +806,7 @@ void func_mission_overlay_800FBBA8(f32 arg0) {
     }
     D_mission_overlay_8010C9EC -= arg0;
     if (D_mission_overlay_8010C9EC < 0.0f) {
-        D_mission_overlay_8010CA1C |= 0x40;
+        gMissionFlags |= 0x40;
     }
 }
 
@@ -838,7 +838,7 @@ s32 clearMissionObjectiveFlagsAndEnterPhaseSix(void) {
     union ControllerSettings *var_a1;
 
     for (var_a2 = 0; var_a2 < 1; var_a2++) {
-        D_mission_overlay_8010BFA8[var_a2] &= ~D_mission_overlay_8010BE18[var_a2].asStruct.fire_blasters;
+        D_mission_overlay_8010BFA8[var_a2] &= ~gControllerBindings[var_a2].asStruct.fire_blasters;
     }
     if (D_mission_overlay_8010CA20 != 6) {
         D_mission_overlay_8010CA20 = 6;

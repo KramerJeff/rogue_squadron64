@@ -370,11 +370,11 @@ u16 load_full_header_image(char *name) {
     struct full_image_header *image;
     s32 handle;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, name);
+    size = get_asset_size_extra(gDataManifestSlot, name);
     image = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, 0, D_main_bss_80137CFC, name, 0);
-    setupAssetDma(D_main_bss_80138920, 0, (void *)handle, 0, size, image);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, 0, gDataManifestSlot, name, 0);
+    setupAssetDma(gMainLoopWorkerId, 0, (void *)handle, 0, size, image);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     full_header_image_offset_convert(&image->ent, (u32)&image->ent);
     mat.material_type = 1;
     mat.zero = 0;

@@ -138,9 +138,9 @@ void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
             break;
         }
         bufs[i] = rs_malloc(size, 0);
-        handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, sp18, 0);
-        setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, bufs[i]);
-        teardownAssetDma(D_main_bss_80138920, handle);
+        handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, sp18, 0);
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, bufs[i]);
+        teardownAssetDma(gMainLoopWorkerId, handle);
         n = i + 1;
     }
     tex.transparency_color.r = ((struct partial_image_header *)bufs[0])->transparency_color.r;

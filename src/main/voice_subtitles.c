@@ -28,7 +28,7 @@ struct active_subtitle {
     f32 unk1C;  /* 0x1C */
 };
 
-struct active_subtitle *D_main_bss_80139010;
+struct active_subtitle *gActiveSubtitle;
 u16 D_main_bss_80139014;
 
 void initVoiceSubtitleSystem(void) {
@@ -37,8 +37,8 @@ void initVoiceSubtitleSystem(void) {
     struct ui_element *temp_v0_2;
 
     loadVoiceTxtFile("voice_TXT");
-    D_main_bss_80139010 = rs_malloc(0x20U, 0U);
-    D_main_bss_80139010->textId = 0xFFFF;
+    gActiveSubtitle = rs_malloc(0x20U, 0U);
+    gActiveSubtitle->textId = 0xFFFF;
     setSubtitleOverlayScreenPos(0, 0);
     if (((f32)getBootConfigField14() / getBootConfigField12()) < 0.5f) {
         D_main_bss_80139014 = 0xA;
@@ -56,7 +56,7 @@ void initVoiceSubtitleSystem(void) {
     setPlayerSlotAnimationFlag(D_main_bss_80139014, "A\nA", 0, -0x64, 0xA);
     temp_v0_2 = getPlayerSlotFieldAt34(D_main_bss_80139014, 0U);
     temp_v0_2->flags |= 0x20;
-    D_main_bss_80139010->unk05 = temp_v0_2->xy_offset_pointer[1].y;
+    gActiveSubtitle->unk05 = temp_v0_2->xy_offset_pointer[1].y;
 }
 
 struct subtitle_owner {
@@ -71,7 +71,7 @@ void linkHudNodeAndComputeScreenPos(struct subtitle_owner *arg0) {
     struct ui_element *node;
     struct ui_element *old;
 
-    if ((D_main_bss_80139010->textId != 0xFFFF) && (D_main_bss_80139010->unk03 != 0)) {
+    if ((gActiveSubtitle->textId != 0xFFFF) && (gActiveSubtitle->unk03 != 0)) {
         node = (struct ui_element *)getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
         old = arg0->head;
         node->prev = old;
@@ -80,24 +80,24 @@ void linkHudNodeAndComputeScreenPos(struct subtitle_owner *arg0) {
         }
         node->next = NULL;
         arg0->head = node;
-        node->xpos = (f32)((-arg0->unk10 / 2) + D_main_bss_80139010->unk12);
-        node->ypos = (f32)((arg0->unk14 / 2) + D_main_bss_80139010->unk14 + (s16)D_main_bss_80139010->unk0C);
-        if ((u32)(D_main_bss_80139010->textId - 0x222) < 2U) {
+        node->xpos = (f32)((-arg0->unk10 / 2) + gActiveSubtitle->unk12);
+        node->ypos = (f32)((arg0->unk14 / 2) + gActiveSubtitle->unk14 + (s16)gActiveSubtitle->unk0C);
+        if ((u32)(gActiveSubtitle->textId - 0x222) < 2U) {
             node->xpos = (f32)(((arg0->unk10 / 2) - node->xy_offset_pointer[node->texture_count - 1].x) - (node->xy_offset_pointer[1].x * 5));
         }
     }
 }
 
 static inline void forceSubtitleText(u16 textId) {
-    if (D_main_bss_80139010->textId != textId) {
-        D_main_bss_80139010->textId = textId;
+    if (gActiveSubtitle->textId != textId) {
+        gActiveSubtitle->textId = textId;
         getVoiceText(textId);
         {
-            struct active_subtitle *sub = D_main_bss_80139010;
+            struct active_subtitle *sub = gActiveSubtitle;
             sub->unk03 = 0;
             sub->unk08 = -1;
         }
-        D_main_bss_80139010->unk02 = 0;
+        gActiveSubtitle->unk02 = 0;
     }
 }
 
@@ -117,31 +117,31 @@ void tickVoiceSubtitleDisplay(f32 dt) {
     s32 n;
     s32 cnt;
 
-    lim = D_main_bss_80139010->unk16;
+    lim = gActiveSubtitle->unk16;
     if (gGameSettings.unk16 != 0) {
         forceSubtitleText(0x222);
     } else if (DEMO_ACTIVE) {
         forceSubtitleText(0x223);
     }
-    if (D_main_bss_80139010->textId == 0xFFFF) {
+    if (gActiveSubtitle->textId == 0xFFFF) {
         return;
     }
-    str = (u8 *)getVoiceTxtStringPtr(D_main_bss_80139010->textId);
+    str = (u8 *)getVoiceTxtStringPtr(gActiveSubtitle->textId);
     if (str == NULL) {
         return;
     }
-    if (D_main_bss_80139010->unk02 == 0) {
+    if (gActiveSubtitle->unk02 == 0) {
         setPlayerSlotAnimationFlag(D_main_bss_80139014, (char *)str, 0, -(getBootConfigField12() * 100) / 320, 10);
         slot = getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
         if (slot->texture_count == 0) {
-            D_main_bss_80139010->textId = 0xFFFF;
+            gActiveSubtitle->textId = 0xFFFF;
             return;
         }
         sub = 0;
         line = sub;
         brk = sub;
-        D_main_bss_80139010->unk02 = 1;
-        D_main_bss_80139010->unk0E = 0;
+        gActiveSubtitle->unk02 = 1;
+        gActiveSubtitle->unk0E = 0;
         glyphs = slot->xy_offset_pointer;
         i = sub;
         for (k = 0; str[k] != 0; k++) {
@@ -151,7 +151,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
             if (((u8 *)getPlayerSlotLookupBase(D_main_bss_80139014))[str[k]] != 0xFF) {
                 glyphs[i].x = glyphs[i].x - sub;
                 if (lim < glyphs[i].x) {
-                    line += D_main_bss_80139010->unk05;
+                    line += gActiveSubtitle->unk05;
                     sub += glyphs[brk].x;
                     for (j = i; j >= brk; j--) {
                         glyphs[j].x = glyphs[j].x - glyphs[brk].x;
@@ -162,40 +162,40 @@ void tickVoiceSubtitleDisplay(f32 dt) {
                 i++;
             }
         }
-        D_main_bss_80139010->unk04 = line / D_main_bss_80139010->unk05 + 1;
+        gActiveSubtitle->unk04 = line / gActiveSubtitle->unk05 + 1;
         {
-            struct active_subtitle *info = D_main_bss_80139010;
+            struct active_subtitle *info = gActiveSubtitle;
             info->unk10 = slot->texture_count;
             info->unk03 = 0;
         }
     }
     {
-        struct active_subtitle *info = D_main_bss_80139010;
+        struct active_subtitle *info = gActiveSubtitle;
         if (info->unk03 == 0) {
             if ((u16)(info->textId - 0x222) < 2) {
                 info->unk18 = 0.0f;
                 info->unk03 = 1;
                 info->unk1C = 2000000.0f;
             } else if (getVoicePlaybackProgressByKey(info->unk08, &duration) > 0.0f) {
-                struct active_subtitle *info2 = D_main_bss_80139010;
+                struct active_subtitle *info2 = gActiveSubtitle;
                 info2->unk18 = 0.0f;
                 info2->unk1C = duration;
                 info2->unk03 = 1;
             }
-            if (D_main_bss_80139010->unk03 == 0) {
+            if (gActiveSubtitle->unk03 == 0) {
                 return;
             }
         }
     }
-    D_main_bss_80139010->unk18 = D_main_bss_80139010->unk18 - dt;
-    if (D_main_bss_80139010->unk18 <= 0.0f) {
+    gActiveSubtitle->unk18 = gActiveSubtitle->unk18 - dt;
+    if (gActiveSubtitle->unk18 <= 0.0f) {
         slot = getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
-        if (D_main_bss_80139010->unk0E >= D_main_bss_80139010->unk10) {
-            D_main_bss_80139010->textId = 0xFFFF;
+        if (gActiveSubtitle->unk0E >= gActiveSubtitle->unk10) {
+            gActiveSubtitle->textId = 0xFFFF;
             getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
             return;
         }
-        if (D_main_bss_80139010->unk03 >= 2) {
+        if (gActiveSubtitle->unk03 >= 2) {
             slot->texture_id_pointer = slot->texture_id_pointer + slot->texture_count;
             slot->xy_offset_pointer = slot->xy_offset_pointer + slot->texture_count;
         }
@@ -203,7 +203,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
         lineGlyphs = slot->xy_offset_pointer;
         line = lineGlyphs[0].y;
         cnt = 1;
-        for (; n + D_main_bss_80139010->unk0E < D_main_bss_80139010->unk10; n++) {
+        for (; n + gActiveSubtitle->unk0E < gActiveSubtitle->unk10; n++) {
             if (line < lineGlyphs[n].y) {
                 if (cnt >= 3) {
                     break;
@@ -213,7 +213,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
             }
         }
         {
-            struct active_subtitle *info = D_main_bss_80139010;
+            struct active_subtitle *info = gActiveSubtitle;
             info->unk0E = info->unk0E + n;
             slot->texture_count = n;
             info->unk0C = -(info->unk05 + line);
@@ -223,31 +223,31 @@ void tickVoiceSubtitleDisplay(f32 dt) {
                 info->unk03 = info->unk03 + 1;
             }
         }
-        D_main_bss_80139010->unk18 = (D_main_bss_80139010->unk1C * (f32)cnt) / (f32)D_main_bss_80139010->unk04;
+        gActiveSubtitle->unk18 = (gActiveSubtitle->unk1C * (f32)cnt) / (f32)gActiveSubtitle->unk04;
     }
 }
 
 void setSubtitleOverlayScreenPos(s16 arg0, s16 arg1) {
-    D_main_bss_80139010->unk12 = ((arg0 + 0x18) * (getBootConfigField12())) / 320;
-    D_main_bss_80139010->unk14 = (arg1 * getBootConfigField14()) / 224;
-    D_main_bss_80139010->unk16 = ((getBootConfigField12() * 0x128) / 320) - D_main_bss_80139010->unk12;
+    gActiveSubtitle->unk12 = ((arg0 + 0x18) * (getBootConfigField12())) / 320;
+    gActiveSubtitle->unk14 = (arg1 * getBootConfigField14()) / 224;
+    gActiveSubtitle->unk16 = ((getBootConfigField12() * 0x128) / 320) - gActiveSubtitle->unk12;
 }
 
 void freeSubtitleOverlay(void) {
     resetPlayerSlotChannelTransform(D_main_bss_80139014);
-    rs_free(D_main_bss_80139010);
+    rs_free(gActiveSubtitle);
 }
 
 void setActiveVoiceLine(u16 arg0, u32 arg1) {
-    D_main_bss_80139010->textId = arg0;
-    getVoiceText(D_main_bss_80139010->textId);
-    D_main_bss_80139010->unk08 = arg1;
-    D_main_bss_80139010->unk03 = 0;
-    D_main_bss_80139010->unk02 = 0;
+    gActiveSubtitle->textId = arg0;
+    getVoiceText(gActiveSubtitle->textId);
+    gActiveSubtitle->unk08 = arg1;
+    gActiveSubtitle->unk03 = 0;
+    gActiveSubtitle->unk02 = 0;
 }
 
 void clearActiveVoiceLine(void) {
-    D_main_bss_80139010->textId = 0xFFFF;
+    gActiveSubtitle->textId = 0xFFFF;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/voice_subtitles", fake_func_80056344);

@@ -38,9 +38,9 @@ u32 D_mission_overlay_8010BCA4;
 u32 D_mission_overlay_8010BCA8;
 u8  D_mission_overlay_8010BCAC;
 u8  D_mission_overlay_8010BCB0[0x128]; // why is it so big???
-f32 D_mission_overlay_8010BDD8[4][2];
+f32 gStickNormalized[4][2];
 f32 D_mission_overlay_8010BDF8[4][2];
-union ControllerSettings D_mission_overlay_8010BE18[4];
+union ControllerSettings gControllerBindings[4];
 f32 D_mission_overlay_8010BEA8[4][0x10];
 u16 D_mission_overlay_8010BFA8[4];
 OSContPad D_mission_overlay_8010BFB0[4];
@@ -74,9 +74,9 @@ void func_mission_overlay_800BEC00(void) {
     applyVolumeSettingsToMixer();
     setRngSeed(1);
     demoStep = 0;
-    D_main_bss_80130B88[0].stick_x = 0;
-    D_main_bss_80130B88[0].stick_y = 0;
-    D_main_bss_80130B88[0].button = 0;
+    gPolledControllerPads[0].stick_x = 0;
+    gPolledControllerPads[0].stick_y = 0;
+    gPolledControllerPads[0].button = 0;
     demoInputs->stick_x = 0;
     demoInputs->stick_y = 0;
     demoInputs->button = 0;
@@ -84,33 +84,33 @@ void func_mission_overlay_800BEC00(void) {
 }
 
 void applyDemoRecordedHudEvents(s32 controllerId, struct demoInput *demoInput) {
-    if ((demoStep == 0x348) || ((D_main_bss_80130B88[controllerId].button != 0) && (D_main_bss_80130B88[controllerId].errno == 1))) {
+    if ((demoStep == 0x348) || ((gPolledControllerPads[controllerId].button != 0) && (gPolledControllerPads[controllerId].errno == 1))) {
         D_mission_overlay_8010C9E0 |= 1;
-        if (D_main_bss_80130B88[controllerId].button != 0) {
+        if (gPolledControllerPads[controllerId].button != 0) {
             gMissionState.unk4 = 5;
         } else {
             gMissionState.unk4 = 4;
         }
     }
     if (demoStep < 0x384) {
-        D_main_bss_80130B88[controllerId].stick_x = demoInput[demoStep].stick_x;
-        D_main_bss_80130B88[controllerId].stick_y = demoInput[demoStep].stick_y;
-        D_main_bss_80130B88[controllerId].button  = demoInput[demoStep].button;
+        gPolledControllerPads[controllerId].stick_x = demoInput[demoStep].stick_x;
+        gPolledControllerPads[controllerId].stick_y = demoInput[demoStep].stick_y;
+        gPolledControllerPads[controllerId].button  = demoInput[demoStep].button;
         demoStep += 1;
     } else {
-        D_main_bss_80130B88[controllerId].stick_x = 0;
-        D_main_bss_80130B88[controllerId].stick_y = 0;
-        D_main_bss_80130B88[controllerId].button  = 0;
+        gPolledControllerPads[controllerId].stick_x = 0;
+        gPolledControllerPads[controllerId].stick_y = 0;
+        gPolledControllerPads[controllerId].button  = 0;
     }
-    D_main_bss_80130B88[controllerId].errno = 1;
+    gPolledControllerPads[controllerId].errno = 1;
 }
 
 void clearPlayerSlotHudTracking(s32 arg0) {
     s32 var_a3;
 
-    D_main_bss_80130B88[arg0].stick_x = 0;
-    D_main_bss_80130B88[arg0].stick_y = 0;
-    D_main_bss_80130B88[arg0].button = 0;
+    gPolledControllerPads[arg0].stick_x = 0;
+    gPolledControllerPads[arg0].stick_y = 0;
+    gPolledControllerPads[arg0].button = 0;
     D_mission_overlay_8010BFB0[arg0].button = D_mission_overlay_8010BFA8[arg0];
     D_mission_overlay_8010BFB0[arg0].stick_x = 0;
     D_mission_overlay_8010BFB0[arg0].stick_y = 0;
@@ -137,7 +137,7 @@ void initAllPlayersHudTracking(void) {
         clearPlayerSlotHudTracking(var_s1);
         var_s0 = &D_mission_overlay_80109AD0[temp_s0]->asArray;
         for (var_a1 = 0; var_a1 < CONTROLLER_INPUT_NUM; var_a1++) {
-            D_mission_overlay_8010BE18[var_s1].asArray[var_a1] = var_s0[var_a1];
+            gControllerBindings[var_s1].asArray[var_a1] = var_s0[var_a1];
         }
     }
     for (var_s1 = 0; var_s1 < 1; var_s1++) {
@@ -162,9 +162,9 @@ void tickPlayerHudIndicators(f32 arg0) {
     u16 temp_v1;
 
     if ((D_main_bss_80130B56 != 0) || (D_mission_overlay_8010CA20 == 7)) {
-        D_main_bss_80130B88[0].stick_x = 0;
-        D_main_bss_80130B88[0].stick_y = 0;
-        D_main_bss_80130B88[0].button = 0;
+        gPolledControllerPads[0].stick_x = 0;
+        gPolledControllerPads[0].stick_y = 0;
+        gPolledControllerPads[0].button = 0;
     }
 
     if (D_main_bss_80130B50 & 0x20) {
@@ -172,33 +172,33 @@ void tickPlayerHudIndicators(f32 arg0) {
     }
 
     for (var_s3 = 0; var_s3 < 4; var_s3++) {
-        if (D_main_bss_80130B88[var_s3].errno == CONT_ERR_NO_CONTROLLER) {
-            temp_v1 = D_main_bss_80130B88[var_s3].button;
-            D_main_bss_80130B88[var_s3].button &= ~(D_mission_overlay_8010BFB0[var_s3].button & D_mission_overlay_8010BFA8[var_s3]);
+        if (gPolledControllerPads[var_s3].errno == CONT_ERR_NO_CONTROLLER) {
+            temp_v1 = gPolledControllerPads[var_s3].button;
+            gPolledControllerPads[var_s3].button &= ~(D_mission_overlay_8010BFB0[var_s3].button & D_mission_overlay_8010BFA8[var_s3]);
             D_mission_overlay_8010BFB0[var_s3].button  = temp_v1;
-            D_mission_overlay_8010BFB0[var_s3].stick_x = D_main_bss_80130B88[var_s3].stick_x;
-            D_mission_overlay_8010BFB0[var_s3].stick_y = D_main_bss_80130B88[var_s3].stick_y;
+            D_mission_overlay_8010BFB0[var_s3].stick_x = gPolledControllerPads[var_s3].stick_x;
+            D_mission_overlay_8010BFB0[var_s3].stick_y = gPolledControllerPads[var_s3].stick_y;
 
-            D_mission_overlay_8010BDD8[var_s3][0] = D_main_bss_80130B88[var_s3].stick_x / 75.0f;
-            if (D_mission_overlay_8010BDD8[var_s3][0] > 1.0f) {
-                D_mission_overlay_8010BDD8[var_s3][0] = 1.0f;
+            gStickNormalized[var_s3][0] = gPolledControllerPads[var_s3].stick_x / 75.0f;
+            if (gStickNormalized[var_s3][0] > 1.0f) {
+                gStickNormalized[var_s3][0] = 1.0f;
             }
-            if (D_mission_overlay_8010BDD8[var_s3][0] < -1.0f) {
-                D_mission_overlay_8010BDD8[var_s3][0] = -1.0f;
+            if (gStickNormalized[var_s3][0] < -1.0f) {
+                gStickNormalized[var_s3][0] = -1.0f;
             }
-            if (fabsfAsm(D_mission_overlay_8010BDD8[var_s3][0]) < 0.015f) {
-                D_mission_overlay_8010BDD8[var_s3][0] = 0.0f;
+            if (fabsfAsm(gStickNormalized[var_s3][0]) < 0.015f) {
+                gStickNormalized[var_s3][0] = 0.0f;
             }
 
-            D_mission_overlay_8010BDD8[var_s3][1] = D_main_bss_80130B88[var_s3].stick_y / 80.0f;
-            if (D_mission_overlay_8010BDD8[var_s3][1] > 1.0f) {
-                D_mission_overlay_8010BDD8[var_s3][1] = 1.0f;
+            gStickNormalized[var_s3][1] = gPolledControllerPads[var_s3].stick_y / 80.0f;
+            if (gStickNormalized[var_s3][1] > 1.0f) {
+                gStickNormalized[var_s3][1] = 1.0f;
             }
-            if (D_mission_overlay_8010BDD8[var_s3][1] < -1.0f) {
-                D_mission_overlay_8010BDD8[var_s3][1] = -1.0f;
+            if (gStickNormalized[var_s3][1] < -1.0f) {
+                gStickNormalized[var_s3][1] = -1.0f;
             }
-            if (fabsfAsm(D_mission_overlay_8010BDD8[var_s3][1]) < 0.015f) {
-                D_mission_overlay_8010BDD8[var_s3][1] = 0.0f;
+            if (fabsfAsm(gStickNormalized[var_s3][1]) < 0.015f) {
+                gStickNormalized[var_s3][1] = 0.0f;
             }
 
             if (D_mission_overlay_8010BDF8[var_s3][0] > 0.0f) {
@@ -235,7 +235,7 @@ void loadPlayerSlotHudPreset(s32 arg0, s32 arg1) {
     clearPlayerSlotHudTracking(arg0);
     temp = D_mission_overlay_80109AD0[arg1];
     for (var_a1 = 0; var_a1 < CONTROLLER_INPUT_NUM; var_a1++) {
-        D_mission_overlay_8010BE18[arg0].asArray[var_a1] = temp->asArray[var_a1];
+        gControllerBindings[arg0].asArray[var_a1] = temp->asArray[var_a1];
     }
 }
 

@@ -50,7 +50,7 @@ All drafts compile when enabled (tested with every #if 0 switched on and those I
 
 ## Local types/externs added (top of file)
 - struct AtStTemplate (NPC template: 6C, A0, A8, C8..D4; per-difficulty arrays at B4.. indexed by
-  D_main_bss_80137CE4 via `(i + (s32 *)tmpl)[N]`), struct AtStModel (unk18), struct AtStActor (AT-ST NPC
+  gMissionDifficulty via `(i + (s32 *)tmpl)[N]`), struct AtStModel (unk18), struct AtStActor (AT-ST NPC
   actor: pos 0..8, 24 vec, 30 model, 34 tmpl, 38 obj, 50..9C motion/anim, AB phase, AC/B0 sound phase, B4 list
   node, F8/FA/FB flags), struct AtStOwner, AtStVec3, struct AtStPlayer (player AT-ST for
   locomotion/cannon), struct AtStPlayerState (D_main_bss_80137DBC = gPlayers[0].inner, fields C0..194).
@@ -120,8 +120,8 @@ File ends at `OBJECT MATCH` (7 matched in C). All four drafts compile when enabl
 ### Local types added
 `AtStModelHdr` (AtStModel.unk00), `AtStPlayerMaterial`, the full `AtStPlayer` layout (0x00-0xB0), `AtStPlayerMesh`
 and the unk000/unk004/unkB6/unkB8/unkBC fields of `AtStPlayerState`, `AtStVec3P`, and above playerAtStUpdate's
-INCLUDE_ASM: `AtStCraftCtx`, `AtStHeavyMechTmpl`, `AtStUpdateArgs`, view structs for D_mission_overlay_8010BE18,
-D_main_bss_80139560 and D_main_bss_80138D18 (stride 0x144), and the prototypes it calls. The atst strings
+INCLUDE_ASM: `AtStCraftCtx`, `AtStHeavyMechTmpl`, `AtStUpdateArgs`, view structs for gControllerBindings,
+gNpcCategoryHeads and gSceneViewSlots (stride 0x144), and the prototypes it calls. The atst strings
 (800A70E0/70E8/70F4/7100) stay INCLUDE_RODATA because npcAtStUpdate (asm) also uses them.
 
 ### Tricks worth reusing
@@ -163,14 +163,14 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
     `unk68`, `unk6C` are `f32` (timer and the two target angles).
   - `advancePlayerAtStLocomotion` now has the signature `u8 (struct AtStPlayer *, f32 dt)`: the caller passes
     `dt` in a1 and masks the result with `andi 0xFF`. The definition still matches (dt unused).
-  - Includes `main/bss_80130B10.h` (`OSContPad D_main_bss_80130B88[]`) and `mission_overlay/player_hud_tracking.h`
-    (`D_mission_overlay_8010BE18[4]` ControllerSettings, `D_mission_overlay_8010BDD8[4][2]` sticks). The local
-    `AtStSettingsBE18` view and `extern u16 D_main_bss_80130B88` are deleted; the playerAtStUpdate draft now uses
-    `D_mission_overlay_8010BE18[0].asStruct.look_around` and `D_main_bss_80130B88[0].button`.
-    `extern u8 D_main_bss_80130B92;` (controller 2 status byte, = `D_main_bss_80130B88[1].errno`) stays a
+  - Includes `main/bss_80130B10.h` (`OSContPad gPolledControllerPads[]`) and `mission_overlay/player_hud_tracking.h`
+    (`gControllerBindings[4]` ControllerSettings, `gStickNormalized[4][2]` sticks). The local
+    `AtStSettingsBE18` view and `extern u16 gPolledControllerPads` are deleted; the playerAtStUpdate draft now uses
+    `gControllerBindings[0].asStruct.look_around` and `gPolledControllerPads[0].button`.
+    `extern u8 D_main_bss_80130B92;` (controller 2 status byte, = `gPolledControllerPads[1].errno`) stays a
     separate symbol because the target relocates against that name.
-  - The target has a dead `lwc1 $f2, D_mission_overlay_8010BDD8[0][0]` right after the stick load: reproduced
-    with `sx = *(volatile f32 *)&D_mission_overlay_8010BDD8[pad][0];` (unused value). The variable `sx` is then
+  - The target has a dead `lwc1 $f2, gStickNormalized[0][0]` right after the stick load: reproduced
+    with `sx = *(volatile f32 *)&gStickNormalized[pad][0];` (unused value). The variable `sx` is then
     reused as a temp in the 4C easing (`sx = arg0->unk6C; unk4C += (sx - unk4C) * dt * 3.0f;`, found by the
     permuter): that fixed the frame (no `$f24` save) and the register choices at the top.
   - The A2/A3 clamp is `if ((A2 && v > 0) || (A3 && v < 0)) v = 0; else if ...`: the shared store block is a
@@ -266,7 +266,7 @@ Assigned: updatePlayerAtStBehavior, playerAtStUpdate, spawnScaledBootVec4Effect.
   live and the register is set exactly once (`birthing_insn_p`). The unk64 load and the `0.0f` were boosted, the
   stick load (`stick` is set twice, by the dead zone) was not, so it was scheduled first. Two changes give the
   target order (unk64, 0.0f, stick, sx):
-  - both stick reads are volatile (`volatile f32 *row = D_mission_overlay_8010BDD8[pad]; stick = row[1];` and the
+  - both stick reads are volatile (`volatile f32 *row = gStickNormalized[pad]; stick = row[1];` and the
     existing `sx = *(volatile f32 *)&...[pad][0]`). Two volatile reads depend on each other in the scheduler, so
     the sx read can only be scheduled after the stick read. The pointer local keeps the target's address form
     (`addiu v0,v1,%lo; lwc1 4(v0)`); `((volatile f32 *)x[pad])[1]` and `*(volatile f32 *)&x[pad][1]` fold to `x+4`.
@@ -319,13 +319,13 @@ minutes.
   0xFA (0 start, 1 alive, 2 destroyed, 3 remove).
 - `struct AtStTemplate` is the full dat item (pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, health 0x6C, `struct
   UnkObjectiveArgs objective` 0x70, out-of-range flag 0x88, name offset 0x8C, 0x90-0x9C, detail level 0xA0, 0xA4, 0xA8,
-  0xAC/0xB0 for func_mission_overlay_800EFDE0). Health is read as `*(D_main_bss_80137CE4 + &tmpl->unk6C)` (index-first
+  0xAC/0xB0 for func_mission_overlay_800EFDE0). Health is read as `*(gMissionDifficulty + &tmpl->unk6C)` (index-first
   gives `addu (idx, base)`); with the objective at 0x70 this can only be a one-element "array", so the index is
   probably always 0 for this template. Open question, not resolved.
 - `struct AtStModel` gained `f32 *unk04` (LOD distances; `D_mission_overlay_8010A680` is now `f32[]`, +8 = `[2]`) and
   `Mat4x3 unk28`; `AtStModelHdr` gained `unk44`. `AtStParent` (= GtParent), `AtStDrawMsg`, `AtStHitMsg`, `AtStSetMsg`
   as in the siblings. `extern struct AtStModel *D_main_bss_80138D1C` (the camera mesh; it is
-  `D_main_bss_80138D18[0].unk004`, but the target relocates against this name).
+  `gSceneViewSlots[0].unk004`, but the target relocates against this name).
 
 ### What decided the match
 - **An inline for the head line-of-sight test.** Message 3 saves the frame, turns rows 1/2 by the head angles, calls
@@ -348,7 +348,7 @@ minutes.
   (scheduling); case 1 of the anim switch is `unk94 -= 1.0f; unkAB = 3;`; set kind 1 stores `unkA0` before `unkAB`.
 - `checkAndReturnByteFlagAsU8` is called with the full return register (no `andi`): the same `#define ..._hdr` around
   `main/mesh_objects.h` plus a local `s32` prototype as in npc_at_pt.c.
-- Adding `common_variables.h` (for `D_main_bss_80130B39`) brings `levels.h`, whose `enum Level gCurrentLevel` is
+- Adding `common_variables.h` (for `gCinematicActive`) brings `levels.h`, whose `enum Level gCurrentLevel` is
   unsigned in this compiler; npcAtStHandleDestruction's switch needs `(s32)gCurrentLevel` to keep its `slti` (the old
   local `extern s32 gCurrentLevel` is gone).
 - Everything else came out right from the sibling idioms: `case 0: ctx->unkFA = 1;` falling into case 1, an explicit
@@ -469,7 +469,7 @@ Nothing needed outside the file.
 ## Phase 4 trick cleanup, 2026-12-06
 
 - `updatePlayerAtStBehavior`: the `volatile f32 *row` and the volatile sx read are **gone**; plain
-  `stick = D_mission_overlay_8010BDD8[pad][1]; sx = D_mission_overlay_8010BDD8[pad][0];` matches (either order).
+  `stick = gStickNormalized[pad][1]; sx = gStickNormalized[pad][0];` matches (either order).
   The owner-approved dead `if (sx < 0.0f) k = sx;` alone keeps the (dead) sx load: flow keeps the load while the
   branch exists, and jump2 deletes the branch later.
 - Final: `13 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

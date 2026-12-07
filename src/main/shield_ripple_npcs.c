@@ -418,8 +418,8 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         d->scale[0] = 1.0f / d->mesh->object_entry->afloat * item->scale;
         d->radius = d->mesh->object_entry->afloat_list[2] * d->item->scale;
         mat34CrossRowsAndCopyPos(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
-        popNpcSlotFromTail(D_main_bss_80139560[6], npc);
-        popNpcSlotFromTail(D_main_bss_80139560[14], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[6], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], npc);
         return 1;
     }
     case 2:
@@ -660,8 +660,8 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
             inv = d->scale[2];
         }
         d->radius = d->mesh->object_entry->afloat_list[2] * inv;
-        popNpcSlotFromTail(D_main_bss_80139560[6], npc);
-        popNpcSlotFromTail(D_main_bss_80139560[14], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[6], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], npc);
         d->ctx = a->ctx;
         ctx = getNpcContextField8(a->ctx);
         mat34CrossRowsAndCopyPos(m28, ctx, one);

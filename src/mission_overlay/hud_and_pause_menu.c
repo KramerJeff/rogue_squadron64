@@ -336,7 +336,7 @@ struct HudState {
 
 
 extern s16 D_main_bss_80137D00;
-// D_main_bss_80139560[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
+// gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
 extern u16 D_main_bss_80139576[];
 extern char *gPlayerCraftAssetPaths[];
@@ -385,7 +385,7 @@ static inline s32 probeNumberedAssetFilenameInline(char *arg0, char *arg1, s32 a
     }
     temp_s2 = *var_s0;
     *var_s0 = arg2 + '0';
-    if (get_manifest_entry_type(D_main_bss_80137CFC, arg0) != 1) {
+    if (get_manifest_entry_type(gDataManifestSlot, arg0) != 1) {
         *var_s0 = temp_s2;
         return 0;
     }
@@ -576,7 +576,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         f32 *dt = (f32 *)arg2;
         u16 step = *dt * 256.0f; // u16: the target converts into v1 and copies to a1
 
-        if (D_mission_overlay_8010CA1C & 0x180) {
+        if (gMissionFlags & 0x180) {
             D_mission_overlay_8010BFDC -= *dt * 2.0f;
             if (D_mission_overlay_8010BFDC < 0.0f) {
                 D_mission_overlay_8010BFDC = 0.0f;
@@ -648,7 +648,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 drawn = 1;
                 *ctx->meshList = m;
             }
-            if (!(D_mission_overlay_8010CA1C & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
+            if (!(gMissionFlags & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
                 D_main_bss_80138D1C->unk04 == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
@@ -807,25 +807,25 @@ s32 evalPauseMenuInputMode(s32 arg0, s32 arg1) {
     var_a2 = 0;
     switch (arg1) {
     case 0:
-        var_a2 = (D_main_bss_80130B88[arg0].button & U_JPAD) | (D_mission_overlay_8010BDD8[arg0][1] > 0.4f);
+        var_a2 = (gPolledControllerPads[arg0].button & U_JPAD) | (gStickNormalized[arg0][1] > 0.4f);
         break;
     case 1:
-        var_a2 = (D_main_bss_80130B88[arg0].button & D_JPAD) | (D_mission_overlay_8010BDD8[arg0][1] < -0.4f);
+        var_a2 = (gPolledControllerPads[arg0].button & D_JPAD) | (gStickNormalized[arg0][1] < -0.4f);
         break;
     case 2:
-        var_a2 = (D_main_bss_80130B88[arg0].button & L_JPAD) | (D_mission_overlay_8010BDD8[arg0][0] < -0.4f);
+        var_a2 = (gPolledControllerPads[arg0].button & L_JPAD) | (gStickNormalized[arg0][0] < -0.4f);
         break;
     case 3:
-        var_a2 = (D_main_bss_80130B88[arg0].button & R_JPAD) | (D_mission_overlay_8010BDD8[arg0][0] > 0.4f);
+        var_a2 = (gPolledControllerPads[arg0].button & R_JPAD) | (gStickNormalized[arg0][0] > 0.4f);
         break;
     case 4:
-        var_a2 = D_main_bss_80130B88[arg0].button & B_BUTTON;
+        var_a2 = gPolledControllerPads[arg0].button & B_BUTTON;
         break;
     case 5:
-        var_a2 = D_main_bss_80130B88[arg0].button & START_BUTTON;
+        var_a2 = gPolledControllerPads[arg0].button & START_BUTTON;
         break;
     case 6:
-        var_a2 = D_main_bss_80130B88[arg0].button & A_BUTTON;
+        var_a2 = gPolledControllerPads[arg0].button & A_BUTTON;
         break;
     }
     return var_a2 != 0;
@@ -1049,8 +1049,8 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
                 D_main_bss_80138928 |= 0xC;
             }
         }
-        if (D_mission_overlay_8010C9F1 != 0 && (D_mission_overlay_8010CA1C & 0x100) && s->dimFade < 0.5f) {
-            D_mission_overlay_8010CA1C &= ~0x100;
+        if (D_mission_overlay_8010C9F1 != 0 && (gMissionFlags & 0x100) && s->dimFade < 0.5f) {
+            gMissionFlags &= ~0x100;
         }
         return;
     }
@@ -1116,9 +1116,9 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         D_main_bss_80138898 &= ~0x1D;
         D_main_bss_80138928 |= 0x1D;
         if (D_main_bss_80138926 != 0) {
-            D_mission_overlay_8010CA1C &= ~1;
+            gMissionFlags &= ~1;
         } else {
-            D_mission_overlay_8010CA1C |= 1;
+            gMissionFlags |= 1;
         }
         return;
     }
@@ -1175,7 +1175,7 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
                     applyVolumeSettingsToMixer();
                 }
             } else if (fl & 2) {
-                D_mission_overlay_8010CA1C ^= 1 << cur->arg;
+                gMissionFlags ^= 1 << cur->arg;
                 s->saveDelay = 3;
             } else if (fl & 0x40) {
                 s->dimState = 2;
@@ -1255,9 +1255,9 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         s->repeatTimer = 0.0f;
     }
     if (gGameSettings.unlockAndSettingsFlags[s->player] & 8) {
-        D_mission_overlay_8010CA1C &= ~0x80;
+        gMissionFlags &= ~0x80;
     } else {
-        D_mission_overlay_8010CA1C |= 0x80;
+        gMissionFlags |= 0x80;
     }
     if (D_mission_overlay_8010CA20 != 5) {
         s->dimState = 2;
@@ -1450,7 +1450,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             } else if (fl & 8) {
                 tmp = gGameSettings.unlockAndSettingsFlags[1] & (1 << menu->arg);
             } else if (fl & 2) {
-                tmp = D_mission_overlay_8010CA1C & (1 << menu->arg);
+                tmp = gMissionFlags & (1 << menu->arg);
             } else {
                 tmp = 1;
             }
@@ -1618,12 +1618,12 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         f32 (*m)[3];
         struct meshdef0_inner *mesh;
 
-        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18[0].camera->unk28.m);
+        extractOrthonormalFrameFromStruct(frame, gSceneViewSlots[0].camera->unk28.m);
         frame[0][0] += frame[1][0];
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
         mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18[0].camera->unk28.m, 0x30);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->unk28.m, 0x30);
         addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;
@@ -1742,7 +1742,7 @@ s32 probeNumberedAssetFilename(char *arg0, char *arg1, s32 arg2) {
     }
     temp_s2 = *var_s0;
     *var_s0 = arg2 + '0';
-    if (get_manifest_entry_type(D_main_bss_80137CFC, arg0) != 1) {
+    if (get_manifest_entry_type(gDataManifestSlot, arg0) != 1) {
         *var_s0 = temp_s2;
         return 0;
     }

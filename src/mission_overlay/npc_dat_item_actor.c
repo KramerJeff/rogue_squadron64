@@ -76,7 +76,7 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
         c->f10 = c->f14 = c->f18 = 0.0f;
         c->f28 = c->f2C = c->f30 = 0.0f;
         npc->unk08 = (void *)c->f4;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
         c->outOfRange = 0;
         c->timer = 0.0f;
         break;

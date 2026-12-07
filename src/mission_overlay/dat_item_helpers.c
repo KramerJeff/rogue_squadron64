@@ -140,7 +140,7 @@ struct UnkHealthQuery {
     s32 unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 s32 getDatItemHealth(u8 *arg0) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
@@ -160,7 +160,7 @@ s32 getDatItemHealth(u8 *arg0) {
                 return query.unk4;
             }
         } else if (item->unk2 == 0) {
-            return (D_main_bss_80137CE4 + (s32 *)item)[27];
+            return (gMissionDifficulty + (s32 *)item)[27];
         }
     }
     return 0x7FFFFFFF;

@@ -647,10 +647,10 @@ u8 enqueueFormatMessage(struct some_texture_context *arg0, char *arg1) {
     msg = rs_malloc(sizeof(struct FormatMsgReq), 0U);
     rs_memset(msg, 0U, sizeof(struct FormatMsgReq));
     msg->unk14 = arg0;
-    msg->unk58 = D_main_bss_80138920;
+    msg->unk58 = gMainLoopWorkerId;
     msg->unk5C = D_menu_overlay_800CC854;
     rs_strcpy(msg->unk18, arg1);
-    sendServiceMessage(D_main_bss_80138920, D_menu_overlay_800CC858, (struct D_80111100_type *)msg, 0);
+    sendServiceMessage(gMainLoopWorkerId, D_menu_overlay_800CC858, (struct D_80111100_type *)msg, 0);
     D_menu_overlay_800CC854++;
     return msg->unk5C;
 }
@@ -661,7 +661,7 @@ struct UnkServiceByteMsg {
 };
 
 s32 pollServiceMessageByte(u8 *arg0) {
-    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(D_main_bss_80138920);
+    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(gMainLoopWorkerId);
 
     if (msg != NULL) {
         *arg0 = msg->unk17;

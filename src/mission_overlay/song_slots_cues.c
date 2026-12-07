@@ -737,7 +737,7 @@ struct SongNode {
     s16 unk6;
 };
 
-extern s32 D_main_bss_80138920;
+extern s32 gMainLoopWorkerId;
 extern u8 D_mission_overlay_8010B2EC[];
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -760,8 +760,8 @@ void preloadSceneReferencedSongs(void) {
     }
     used = rs_malloc(n, 0);
     rs_memset(used, 0, n);
-    for (i = 0; i < ((struct SceneDat *)D_main_bss_801375D8.unk00)->count; i++) {
-        item = ((struct SceneDat *)D_main_bss_801375D8.unk00)->items[i];
+    for (i = 0; i < ((struct SceneDat *)gLevelDat.unk00)->count; i++) {
+        item = ((struct SceneDat *)gLevelDat.unk00)->items[i];
         if (item->flags & 0x80) {
             if (item->unk3C >= 2) {
                 used[item->unk3C - 2] = 1;
@@ -825,7 +825,7 @@ void preloadSceneReferencedSongs(void) {
         }
         for (i = 0; i < n; i++) {
             if (used[i]) {
-                loadSongAssetByName(D_main_bss_80138920, D_mission_overlay_8010B1C0[i].unk2);
+                loadSongAssetByName(gMainLoopWorkerId, D_mission_overlay_8010B1C0[i].unk2);
             }
         }
         rs_free(list);
@@ -970,7 +970,7 @@ extern u8 *D_main_bss_80139B4C;
 extern u8 *D_main_bss_80139B50;
 extern u8 *D_main_bss_80139B54;
 extern void *D_main_8009FCD0;
-extern s32 D_main_bss_80138920;
+extern s32 gMainLoopWorkerId;
 extern u8 D_mission_overlay_8010C424;
 
 s32 initLevelMusicBank(void) {
@@ -983,27 +983,27 @@ s32 initLevelMusicBank(void) {
     gMusicBank.unk26 = 0;
     gMusicBank.unk4 = 0.0f;
     parseSndFiles(D_main_bss_80139B54, 0x1D, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
-    loadSongAssetByName(D_main_bss_80138920, 0x35);
-    loadSongAssetByName(D_main_bss_80138920, 0x36);
-    loadSongAssetByName(D_main_bss_80138920, 0x37);
-    loadSongAssetByName(D_main_bss_80138920, 0x3C);
+    loadSongAssetByName(gMainLoopWorkerId, 0x35);
+    loadSongAssetByName(gMainLoopWorkerId, 0x36);
+    loadSongAssetByName(gMainLoopWorkerId, 0x37);
+    loadSongAssetByName(gMainLoopWorkerId, 0x3C);
     switch ((s32)gCurrentLevel) {
         case 3:
-            loadSongAssetByName(D_main_bss_80138920, 0x3A);
+            loadSongAssetByName(gMainLoopWorkerId, 0x3A);
             break;
         case 8:
-            loadSongAssetByName(D_main_bss_80138920, 0x39);
+            loadSongAssetByName(gMainLoopWorkerId, 0x39);
             break;
         case 9:
-            loadSongAssetByName(D_main_bss_80138920, 0x3A);
-            loadSongAssetByName(D_main_bss_80138920, 0x3B);
+            loadSongAssetByName(gMainLoopWorkerId, 0x3A);
+            loadSongAssetByName(gMainLoopWorkerId, 0x3B);
             break;
         case 0x12:
-            loadSongAssetByName(D_main_bss_80138920, 0x3B);
+            loadSongAssetByName(gMainLoopWorkerId, 0x3B);
             break;
     }
     parseSndFiles(D_main_bss_80139B54, 0x1E, D_main_8009FCD0, D_main_bss_80139B4C, D_main_bss_80139B50);
-    loadSongAssetByName(D_main_bss_80138920, 0x59);
+    loadSongAssetByName(gMainLoopWorkerId, 0x59);
     return 1;
 }
 

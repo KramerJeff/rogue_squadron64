@@ -125,7 +125,7 @@ struct AtPtSlot {
 void initObjectAnimAndDetail(struct AtPtSlot *arg0);
 s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1);
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
     AtPt *ctx;
@@ -138,10 +138,10 @@ void initObjectAnimAndDetail(struct AtPtSlot *arg0) {
         ctx->recoil = 0.0f;
         ctx->unk6E = 0;
         ctx->fade = 1.0f;
-        ctx->unk58 = (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[2] * 10.0f;
-        initActorMotionParams(ctx->obj, (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[0],
-                              (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[1], (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[3],
-                              (D_main_bss_80137CE4 + ctx->tmpl->unkB4)[4]);
+        ctx->unk58 = (gMissionDifficulty + ctx->tmpl->unkB4)[2] * 10.0f;
+        initActorMotionParams(ctx->obj, (gMissionDifficulty + ctx->tmpl->unkB4)[0],
+                              (gMissionDifficulty + ctx->tmpl->unkB4)[1], (gMissionDifficulty + ctx->tmpl->unkB4)[3],
+                              (gMissionDifficulty + ctx->tmpl->unkB4)[4]);
         initObjectAnimSubstruct(ctx->obj, tmpl->unkB4[5], tmpl->unkB4[6], tmpl->unkB4[7], tmpl->unkB4[8],
                                 spawnObjectImpactEffectWithSound, 0, 10.0f, 15.0f, 0.0f);
         setObjectDetailLevel(ctx->obj, ctx->tmpl->unkA0);
@@ -223,7 +223,7 @@ s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1) {
         sp58.a = 0;
         sp58.b = getObjectNpcTypeId(obj->obj);
         sp58.c = 5.0f;
-        sp58.d = *(D_main_bss_80137CE4 + obj->tmpl->unkD8); /* index first: addu (idx, base) */
+        sp58.d = *(gMissionDifficulty + obj->tmpl->unkD8); /* index first: addu (idx, base) */
         slotDispatcherIter(triggerCueWithSlotEffect(obj->obj, 4, (f32 *)sp28, D_mission_overlay_8010B178, result, 10.0f, -1.0f), 0xA, (void *)&sp58);
         play3DSoundEvent(0, (struct Unk3DVecCopy *)obj, (struct Unk3DVecCopy *)obj->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
@@ -515,13 +515,13 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
-        ctx->slot7A = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->slot7C = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
+        ctx->slot7A = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->slot7C = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
         ctx->gunMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
         ctx->barrelMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
-        ctx->slot80 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
+        ctx->slot80 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
-            ctx->slot82 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
+            ctx->slot82 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
         } else {
             ctx->slot82 = 0xFFFF;
         }
@@ -785,7 +785,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->slot82 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot82, self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     {
                         struct AtPtTemplate *t = ctx->tmpl;
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
@@ -841,13 +841,13 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot7C, self);
-                    ctx->slot7C = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot7C = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot80, self);
-                    ctx->slot80 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot80 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot82 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot82, self);
                         if (ctx->tmpl->unkA8 != 0) {
-                            ctx->slot82 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot82 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->obj, set->unk00.asInt);

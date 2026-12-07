@@ -103,7 +103,7 @@ struct SceneViewSlot {
     /* 0x0E8 */ struct meshdef1 meshdef1;   /* its mesh, pointed to by mesh.meshdef1_pointer */
 }; // size = 0x144
 
-extern struct SceneViewSlot D_main_bss_80138D18[];
+extern struct SceneViewSlot gSceneViewSlots[];
 
 /* One entry of D_main_bss_8013800C: the player matrix at its head (gPlayers[i].inner.unk250, 0x254 bytes into gPlayers[i]); the
  * entries are 0x2A0 bytes apart. */
@@ -121,7 +121,7 @@ struct SceneEffectSlot {
 extern struct ScenePlayerMtxSlot D_main_bss_8013800C[];
 extern struct UnkEffectObject D_main_bss_80138268[][6];
 extern struct SceneEffectSlot D_main_bss_80138A28[];
-extern struct UnkEffectObject *D_main_bss_80138D1C; /* the camera of scene view slot 0 (D_main_bss_80138D18[0].camera) */
+extern struct UnkEffectObject *D_main_bss_80138D1C; /* the camera of scene view slot 0 (gSceneViewSlots[0].camera) */
 extern struct SceneViewSlot *D_main_bss_80138894; /* the active slot */
 
 #endif

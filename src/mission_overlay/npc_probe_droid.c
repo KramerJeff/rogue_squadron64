@@ -22,7 +22,7 @@
 #include "main/terrain_sampling.h"
 #include "mission_overlay/dat_event_triggers.h"
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 typedef struct {
     f32 v[3];
@@ -85,9 +85,9 @@ void initNpcActorVariant(struct D_80130BB8_type *self, void *unused1, struct Unk
     probe->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
     rec = probe->rec;
     setNpcHealth(probe->obj, rec + 0x6C, rec);
-    initActorMotionParams((struct UnkActorMotion *)probe->obj, *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA0), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA4), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xA8), *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xAC));
+    initActorMotionParams((struct UnkActorMotion *)probe->obj, *(f32 *)(rec + gMissionDifficulty * 4 + 0xA0), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA4), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA8), *(f32 *)(rec + gMissionDifficulty * 4 + 0xAC));
     setObjectDetailLevel(probe->obj, *(s32 *)(rec + 0x90));
-    initObjectAnimSubstruct((u8 *)probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), spawnProbeDroidGroundImpactEffect, 0, 10.0f, 15.0f, *(f32 *)(rec + D_main_bss_80137CE4 * 4 + 0xC0));
+    initObjectAnimSubstruct((u8 *)probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), spawnProbeDroidGroundImpactEffect, 0, 10.0f, 15.0f, *(f32 *)(rec + gMissionDifficulty * 4 + 0xC0));
     setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
 }
 
@@ -325,7 +325,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         *(Probe **)(arg0 + 8) = probe;
         *(u8 **)(arg0 + 0xC) = probe->mesh;
         {
-            u8 *b = (u8 *)D_main_bss_80139560;
+            u8 *b = (u8 *)gNpcCategoryHeads;
             s32 o;
 
             /* o is a byte offset into the slot table; the do/while(0) is needed to match */
@@ -347,7 +347,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
             }
         }
         {
-            u8 *b = (u8 *)D_main_bss_80139560;
+            u8 *b = (u8 *)gNpcCategoryHeads;
             s32 o;
             probe->slot8C = popNpcSlotFromTail(*(u16 *)(b + 0x1C), arg0);
             o = 0x30;
@@ -529,7 +529,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 spawnNpcType0xAFromTemplate(probe, 0.5f);
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)probe, (struct Unk3DVecCopy *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
                 {
-                    s32 *h = (s32 *)(D_main_bss_80137CE4 * 4 + (s32)probe->rec);
+                    s32 *h = (s32 *)(gMissionDifficulty * 4 + (s32)probe->rec);
                     if (h[0x6C / 4] > 0) {
                         u8 *r;
                         h[0x6C / 4] = 0;
@@ -539,7 +539,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                         if (probe->slot90 != 0xFFFF) {
                             unregisterAndFreeNpcSlot(probe->slot90, arg0);
                         }
-                        popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                        popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
                         r = probe->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
                         tallyMidDetailObject(arg0);
@@ -620,7 +620,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
                 if (probe->slot90 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(probe->slot90, arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
                 {
                     u8 *r = probe->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));

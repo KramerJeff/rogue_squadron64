@@ -26,7 +26,7 @@
 
 void npcTickEffectChannelSharedMode0(s32, s32);
 void npcTickEffectChannelSharedMode1(s32, s32);
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 typedef struct { u8 pad0[0x30]; void *f30; u8 *f34; void *f38; u8 pad3C[0xB7]; u8 bF3; f32 fF4; f32 fF8; s32 fFC; } SmObj;
 typedef struct { u8 pad0[4]; SmObj *obj; } SmActor;
@@ -41,9 +41,9 @@ void npcInitSimpleModel(struct D_80130BB8_type *self, void *unused1, struct UnkO
     o->fF8 = 1.0f;
     p = o->f34;
     o->fFC = 0;
-    o->fF4 = *(f32 *)(D_main_bss_80137CE4 * 4 + (s32)o->f34 + 0xB8);
+    o->fF4 = *(f32 *)(gMissionDifficulty * 4 + (s32)o->f34 + 0xB8);
     setNpcHealth(o->f38, o->f34 + 0x6C, o->f34);
-    t = (u8 *)(D_main_bss_80137CE4 * 4 + (s32)o->f34);
+    t = (u8 *)(gMissionDifficulty * 4 + (s32)o->f34);
     initActorMotionParams((struct UnkActorMotion *)o->f38, *(f32 *)(t + 0xB0), *(f32 *)(t + 0xB4), *(f32 *)(t + 0xBC), *(f32 *)(t + 0xC0));
     initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(p + 0xC4), *(f32 *)(p + 0xC8), *(f32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode0, 0, 10.0f, 15.0f, 0);
     initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(p + 0xC4), *(f32 *)(p + 0xC8), *(f32 *)(p + 0xCC), *(f32 *)(p + 0xD0), npcTickEffectChannelSharedMode1, 1, 10.0f, 15.0f, 0);
@@ -68,7 +68,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
         lookupHmtTextureByName(*(void **)(npc + 0x30), "a", 0, &mtx, 0, 0);
         r = tickProgressChannel(*(void **)(npc + 0x38), &mtx, 0, &prog);
         if (r == 1) {
-            fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xC0))[D_main_bss_80137CE4];
+            fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xC0))[gMissionDifficulty];
             fv = (fv + 10.0f) * 0.25f;
             p.b74 = 0;
             p.f70 = fv;
@@ -82,7 +82,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
         }
     } else {
         lookupHmtTextureByName(*(void **)(npc + 0x30), "b", 0, &mtx, 0, 0);
-        fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xD4))[D_main_bss_80137CE4];
+        fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xD4))[gMissionDifficulty];
         if (fv != 0.0f) {
             resolveNpcAttachmentPos(*(void **)(npc + 0x38), &mtx, 10.0f, fv);
         }
@@ -239,7 +239,7 @@ typedef struct {
     f32 f78, f7C, f80;
 } TdDef;
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern u8 D_mission_overlay_8010A880[];
 void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
 
@@ -297,7 +297,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         *(u8 **)(arg0 + 8) = n;
         *(void **)(arg0 + 0xC) = *(void **)(n + 0x30);
         {
-            u8 *b = (u8 *)D_main_bss_80139560;
+            u8 *b = (u8 *)gNpcCategoryHeads;
             s32 o;
             *(u16 *)(n + 0x60) = popNpcSlotFromTail(*(u16 *)(b + 0x1C), arg0);
             o = 0x2C;
@@ -334,7 +334,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
             if (*name != '-') {
                 void *item = getLevelDatItemByName(name);
-                initActorAsType1((struct UnkType1Actor *)*(void **)(n + 0x38), (struct UnkType1Src *)item, ((f32 *)(*(u8 **)(n + 0x34) + 0x90))[D_main_bss_80137CE4], 0.0f, 0.0f, 0.0f, 0.0f);
+                initActorAsType1((struct UnkType1Actor *)*(void **)(n + 0x38), (struct UnkType1Src *)item, ((f32 *)(*(u8 **)(n + 0x34) + 0x90))[gMissionDifficulty], 0.0f, 0.0f, 0.0f, 0.0f);
                 updateObjectFlags110(*(void **)(n + 0x38), 7, 0);
                 n[0xF1] = 1;
                 play3DSoundEventVariant(n + 0xAC, n, n + 0x24, 12.0f, 0.5f, 0xF, 0x3B, 1, 0x78, 0);
@@ -390,7 +390,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 if (validateActorTargetLOS(*(struct UnkLosActor **)(n + 0x38)) == 1) {
                     applyToObjectSubstructByFlag((u8 *)*(void **)(n + 0x38), dt, 0.0f, 0);
                 }
-                if (evaluateTargetTrackingVisibility(*(struct UnkLosActor **)(n + 0x38), 80.0f, ((f32 *)(*(u8 **)(n + 0x34) + 0xD4))[D_main_bss_80137CE4]) == 1) {
+                if (evaluateTargetTrackingVisibility(*(struct UnkLosActor **)(n + 0x38), 80.0f, ((f32 *)(*(u8 **)(n + 0x34) + 0xD4))[gMissionDifficulty]) == 1) {
                     applyToObjectSubstructByFlag((u8 *)*(void **)(n + 0x38), dt, 0.0f, 1);
                 }
                 *(TickMtx *)n = u.a.save;
@@ -495,7 +495,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         if (getNpcCurrentHealth(*(void **)(n + 0x38)) > 0) {
             extrapolateNpcPositionForCurrentMode(arg2);
             play3DSoundEvent(0, (struct Unk3DVecCopy *)n, (struct Unk3DVecCopy *)(n + 0x24), 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
-            if (getObjectDetailLevel(*(void **)(n + 0x38)) == 1 && D_main_bss_80130B39 == 0) {
+            if (getObjectDetailLevel(*(void **)(n + 0x38)) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)*(void **)(n + 0x38), *(u16 *)(q + 6)) <= 0) {
@@ -506,7 +506,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 if (*(u16 *)(n + 0x66) != 0xFFFF) {
                     unregisterAndFreeNpcSlot(*(u16 *)(n + 0x66), arg0);
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
                 {
                     u8 *r = *(u8 **)(n + 0x34);
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(*(u8 **)(n + 0x34) + 0x84));
@@ -544,7 +544,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
                 u8 *b;
                 s32 o;
                 unregisterAndFreeNpcSlot(*(u16 *)(n + 0x62), arg0);
-                b = (u8 *)D_main_bss_80139560;
+                b = (u8 *)gNpcCategoryHeads;
                 o = 0x2C;
                 if (*(s32 *)arg2 == 1) {
                     o = 0x2E;

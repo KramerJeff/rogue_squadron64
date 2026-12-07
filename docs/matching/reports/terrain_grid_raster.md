@@ -16,7 +16,7 @@ Final state: `OBJECT MATCH` (11 matched in C, 8 still asm, 0 not matching). Comp
 - **cutsceneActorNpcHandler, score 4.** Scheduling only: `sw cell, 0x6C(s)` lands after `addiu s0,s2,0x1C` instead of first in the branch.
   - Getting to 4 needed an explicit `case 2: break;`, `u8 cond`, and arg2 taken as `void *argp`, copied to a typed local in case 4 (this fixes the s1/s3 swap).
   - The B4 store really is `s->unkB4 = (s->unk58 & 0xCFFFFFFF) | 0x30000000` (it reads unk58).
-  - Adds local structs CutsceneActor (0x118), CutsceneActorArg and CameraHolder (D_main_bss_80138D18: {?, cam*}).
+  - Adds local structs CutsceneActor (0x118), CutsceneActorArg and CameraHolder (gSceneViewSlots: {?, cam*}).
 - **buildVisibleTerrainGridAroundCamera, score 6.** The `fov*pi` product gets tied into $f20 (target uses $f8 as a temp, then divides into $f20), which also shifts the trunc scratch from $f10 to $f8. What already matches:
   - the literal (rodata) order;
   - the statement order (idx first; `x = C50*-4` held in a temp and stored as `v[0]` just before `v[1] = -3`);
@@ -32,7 +32,7 @@ Final state: `OBJECT MATCH` (11 matched in C, 8 still asm, 0 not matching). Comp
 - **streamTerrainGridCellsByDistance, score 241.** First full draft: the structure, gotos and sorted doubly-linked insert are right. The caller-saved t-register allocation (first/last/count/clip) and the tile-pointer recompute blocks differ. Its return type is `struct GridNode *`.
 
 ## Not attempted
-- computeGridTileEdgeAdjacencyMasks (505): the old WIP `#if 0 ... #else INCLUDE_ASM #endif` block is left untouched (old shape, incomplete). The second half reads tiles through the separate symbol D_main_bss_80136DC4 (= D_main_bss_80136DC0+4), so it needs `extern struct hmp_tile *D_main_bss_80136DC4;`. The ÷3 magic (0x55555556) needs `/ 3` on s32.
+- computeGridTileEdgeAdjacencyMasks (505): the old WIP `#if 0 ... #else INCLUDE_ASM #endif` block is left untouched (old shape, incomplete). The second half reads tiles through the separate symbol D_main_bss_80136DC4 (= gLevelTerrain+4), so it needs `extern struct hmp_tile *D_main_bss_80136DC4;`. The ÷3 magic (0x55555556) needs `/ 3` on s32.
 - load_level_hmp (620): over 600 instructions.
 
 ## Local declarations added (all in terrain_grid_raster.c)
@@ -78,7 +78,7 @@ asm (load_level_hmp, streamTerrainGridCellsByDistance, fake_func).
   version (score 16) was stopped early: the hand fixes above got there first.
 - **computeGridTileEdgeAdjacencyMasks (505): MATCHED** (the old non-standard WIP block was replaced). What
   mattered:
-  - The first loop walks `p = D_main_bss_80136DC0.tile_indices` with `p++`, and reads the neighbours through
+  - The first loop walks `p = gLevelTerrain.tile_indices` with `p++`, and reads the neighbours through
     `tile_indices[y * width + x +- 1]` / `[x + (y +- 1) * width]`.
   - The second loop is `for (i = 0, t = D_main_bss_80136DC4; ...; i++, t++)` with a pointer biv. loop.c then gives
     the target's +0x10 bias on the pointer. `&tiles[i]` / `tiles[i].x` always produced bias 0.
@@ -161,7 +161,7 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
   - Local prototypes added before the function: `sprintf`, `get_asset_size_extra`, `findAssetAcrossSegments`,
     `setupAssetDma`, `teardownAssetDma` (with `void *` instead of `struct D_80111100_type *`, to avoid including
     `main/asset_dma_manifest.h`), `scaleObjectPosToGridUnits(void *, s32)` (the definition in grid_cell_mesh takes `DebrisData *`),
-    `getLevelTimeLimit`, and externs for `D_main_bss_80137CFC` / `D_main_bss_80138920`.
+    `getLevelTimeLimit`, and externs for `gDataManifestSlot` / `gMainLoopWorkerId`.
   - The header prototype `s32 load_level_hmp(s32, char *)` is kept; loadLevelAssets still calls it through a
     3-argument cast (the third argument is unused).
 

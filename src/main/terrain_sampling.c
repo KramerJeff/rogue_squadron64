@@ -40,10 +40,10 @@ f32 wrapAngleToCyclicRange(f32 x, f32 z, void *unused, f32 *out) {
     HmpTile *cell;
     s32 h0;
 
-    u = x - D_main_bss_80136DC0.unk20[0];
+    u = x - gLevelTerrain.unk20[0];
     if (u < 0.0f) {
         u = (u - 2.0f * (f32)(s32)(u * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk20[1] <= u) {
+    } else if (gLevelTerrain.unk20[1] <= u) {
         u -= 2.0f * (f32)(s32)(u * 0.5f);
     }
     u = 2.0f * u;
@@ -53,10 +53,10 @@ f32 wrapAngleToCyclicRange(f32 x, f32 z, void *unused, f32 *out) {
     tx = fx;
     fx = ix - tx * 4;
     ix = tx;
-    v = z - D_main_bss_80136DC0.unk2C[0];
+    v = z - gLevelTerrain.unk2C[0];
     if (v < 0.0f) {
         v = (v - 2.0f * (f32)(s32)(v * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk2C[1] <= v) {
+    } else if (gLevelTerrain.unk2C[1] <= v) {
         v -= 2.0f * (f32)(s32)(v * 0.5f);
     }
     v = 2.0f * v;
@@ -66,7 +66,7 @@ f32 wrapAngleToCyclicRange(f32 x, f32 z, void *unused, f32 *out) {
     tz = fz;
     fz = iz - tz * 4;
     iz = tz;
-    if (ix < 0 || ix >= D_main_bss_80136DC0.width || iz < 0 || iz >= D_main_bss_80136DC0.height) {
+    if (ix < 0 || ix >= gLevelTerrain.width || iz < 0 || iz >= gLevelTerrain.height) {
         if (out != NULL) {
             out[0] = x;
             out[1] = 0.0f;
@@ -77,8 +77,8 @@ f32 wrapAngleToCyclicRange(f32 x, f32 z, void *unused, f32 *out) {
         }
         return 0.0f;
     }
-    scale = D_main_bss_80136DC0.unk10 * 0.00390625f;
-    cell = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + iz * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+    scale = gLevelTerrain.unk10 * 0.00390625f;
+    cell = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + iz * gLevelTerrain.width] & 0x1FFF) * 0x1E);
     if (u - v >= 0.0f) {
         h0 = cell->h[fz][fx + 1];
         ix = cell->h[fz][fx] - h0;
@@ -142,11 +142,11 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     HmpTile *nb;
     s32 h0;
 
-    s = 256.0f / D_main_bss_80136DC0.unk10;
-    u = x - D_main_bss_80136DC0.unk20[0];
+    s = 256.0f / gLevelTerrain.unk10;
+    u = x - gLevelTerrain.unk20[0];
     if (u < 0.0f) {
         u = (u - 2.0f * (f32)(s32)(u * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk20[1] <= u) {
+    } else if (gLevelTerrain.unk20[1] <= u) {
         u -= 2.0f * (f32)(s32)(u * 0.5f);
     }
     u = 2.0f * u;
@@ -156,10 +156,10 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     tx = fx;
     fx = ix - tx * 4;
     ix = tx;
-    v = z - D_main_bss_80136DC0.unk2C[0];
+    v = z - gLevelTerrain.unk2C[0];
     if (v < 0.0f) {
         v = (v - 2.0f * (f32)(s32)(v * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk2C[1] <= v) {
+    } else if (gLevelTerrain.unk2C[1] <= v) {
         v -= 2.0f * (f32)(s32)(v * 0.5f);
     }
     v = 2.0f * v;
@@ -169,7 +169,7 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     tz = fz;
     fz = iz - tz * 4;
     iz = tz;
-    if (ix < 0 || ix >= D_main_bss_80136DC0.width || iz < 0 || iz >= D_main_bss_80136DC0.height) {
+    if (ix < 0 || ix >= gLevelTerrain.width || iz < 0 || iz >= gLevelTerrain.height) {
         if (out != NULL) {
             out[2] = z;
             out[0] = x;
@@ -180,15 +180,15 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
         }
         return 0.0f;
     }
-    cell = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + iz * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+    cell = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + iz * gLevelTerrain.width] & 0x1FFF) * 0x1E);
     n[1][1] = cell->h[fz][fx];
     n[1][2] = cell->h[fz][fx + 1];
     n[2][1] = cell->h[fz + 1][fx];
     n[2][2] = cell->h[fz + 1][fx + 1];
-    scale = D_main_bss_80136DC0.unk10 * 0.00390625f;
+    scale = gLevelTerrain.unk10 * 0.00390625f;
     if (fx == 0) {
         if (ix > 0) {
-            nb = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix - 1 + iz * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+            nb = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix - 1 + iz * gLevelTerrain.width] & 0x1FFF) * 0x1E);
         } else {
             nb = cell;
         }
@@ -199,8 +199,8 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
         n[2][0] = cell->h[fz + 1][fx - 1];
     }
     if (fx == 3) {
-        if (ix < D_main_bss_80136DC0.width - 1) {
-            nb = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + 1 + iz * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+        if (ix < gLevelTerrain.width - 1) {
+            nb = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + 1 + iz * gLevelTerrain.width] & 0x1FFF) * 0x1E);
         } else {
             nb = cell;
         }
@@ -212,7 +212,7 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     }
     if (fz == 0) {
         if (iz > 0) {
-            nb = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + (iz - 1) * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+            nb = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + (iz - 1) * gLevelTerrain.width] & 0x1FFF) * 0x1E);
         } else {
             nb = cell;
         }
@@ -223,8 +223,8 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
         n[0][2] = cell->h[fz - 1][fx + 1];
     }
     if (fz == 3) {
-        if (iz < D_main_bss_80136DC0.height - 1) {
-            nb = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + (iz + 1) * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E);
+        if (iz < gLevelTerrain.height - 1) {
+            nb = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + (iz + 1) * gLevelTerrain.width] & 0x1FFF) * 0x1E);
         } else {
             nb = cell;
         }
@@ -378,37 +378,37 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
     HmpTile *cell;
 
     t = 0.0f;
-    px = (pos[0] - D_main_bss_80136DC0.unk20[0]) * 0.5f;
+    px = (pos[0] - gLevelTerrain.unk20[0]) * 0.5f;
     if (px == 0.0f) {
         px = 0.1f;
     }
-    pz = (pos[2] - D_main_bss_80136DC0.unk2C[0]) * 0.5f;
+    pz = (pos[2] - gLevelTerrain.unk2C[0]) * 0.5f;
     if (pz == 0.0f) {
         pz = 0.1f;
     }
     dx = dir[0] * 0.5f;
     dz = dir[2] * 0.5f;
-    py = (pos[1] - D_main_bss_80136DC0.unk14[1]) / D_main_bss_80136DC0.unk10 * 256.0f;
-    dy = dir[1] / D_main_bss_80136DC0.unk10 * 256.0f;
+    py = (pos[1] - gLevelTerrain.unk14[1]) / gLevelTerrain.unk10 * 256.0f;
+    dy = dir[1] / gLevelTerrain.unk10 * 256.0f;
     outside = 0;
     if (px < 0.0f) {
-        p = D_main_bss_80136DC0.tile_indices;
+        p = gLevelTerrain.tile_indices;
         outside = 1;
-    } else if ((f32)D_main_bss_80136DC0.width <= px) {
+    } else if ((f32)gLevelTerrain.width <= px) {
         outside = 1;
-        p = &D_main_bss_80136DC0.tile_indices[D_main_bss_80136DC0.width - 1];
+        p = &gLevelTerrain.tile_indices[gLevelTerrain.width - 1];
     } else if (dx < 0.0f && px - (f32)(s32)px == 0.0f) {
-        p = &D_main_bss_80136DC0.tile_indices[(s32)px - 1];
+        p = &gLevelTerrain.tile_indices[(s32)px - 1];
     } else {
-        p = &D_main_bss_80136DC0.tile_indices[(s32)px];
+        p = &gLevelTerrain.tile_indices[(s32)px];
     }
-    if ((f32)D_main_bss_80136DC0.height <= pz) {
+    if ((f32)gLevelTerrain.height <= pz) {
         outside = 1;
-        p += D_main_bss_80136DC0.width * (D_main_bss_80136DC0.height - 1);
+        p += gLevelTerrain.width * (gLevelTerrain.height - 1);
     } else if (pz < 0.0f) {
         outside = 1;
     } else if (dz < 0.0f && pz - (f32)(s32)pz == 0.0f) {
-        p += D_main_bss_80136DC0.width * ((s32)pz - 1);
+        p += gLevelTerrain.width * ((s32)pz - 1);
     } else {
         p += D_main_bss_80136DF8 * (s32)pz;
     }
@@ -465,7 +465,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             if (dx == 0.0f && dz == 0.0f) {
                 break;
             }
-            cell = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (*p & 0x1FFF) * 0x1E);
+            cell = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (*p & 0x1FFF) * 0x1E);
             if (cell->minHeight < py || cell->minHeight < py + dy) {
                 if (px < 0.0f) {
                     fx1 = ((px + 1.0f) - (f32)(s32)px) * 4.0f;
@@ -488,7 +488,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             }
             break;
         } else if (tx < tz) {
-            cell = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (*p & 0x1FFF) * 0x1E);
+            cell = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (*p & 0x1FFF) * 0x1E);
             if (cell->minHeight < py || cell->minHeight < py + dy * tx) {
                 if (px < 0.0f) {
                     fx2 = ((px + 1.0f) - (f32)(s32)px) * 4.0f;
@@ -515,7 +515,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             dz -= a2;
             py += b2;
             dy -= b2;
-            if (!outside || ((m = (s32)px) > 0 && m < D_main_bss_80136DC0.width)) {
+            if (!outside || ((m = (s32)px) > 0 && m < gLevelTerrain.width)) {
                 if (dx >= 0.0f) {
                     p++;
                 } else {
@@ -523,7 +523,7 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
                 }
             }
         } else {
-            cell = (HmpTile *)(((u8 *)D_main_bss_80136DC0.tiles) + (*p & 0x1FFF) * 0x1E);
+            cell = (HmpTile *)(((u8 *)gLevelTerrain.tiles) + (*p & 0x1FFF) * 0x1E);
             if (cell->minHeight < py || cell->minHeight < py + dy * tz) {
                 if (px < 0.0f) {
                     fx3 = ((px + 1.0f) - (f32)(s32)px) * 4.0f;
@@ -550,11 +550,11 @@ s32 sampleTerrainAtNpcPosition(f32 *pos, f32 *dir, void *arg2, f32 *out) {
             dx -= a3;
             py += b3;
             dy -= b3;
-            if (!outside || ((m = (s32)pz) > 0 && m < D_main_bss_80136DC0.height)) {
+            if (!outside || ((m = (s32)pz) > 0 && m < gLevelTerrain.height)) {
                 if (dz >= 0.0f) {
-                    p += D_main_bss_80136DC0.width;
+                    p += gLevelTerrain.width;
                 } else {
-                    p -= D_main_bss_80136DC0.width;
+                    p -= gLevelTerrain.width;
                 }
             }
         }
@@ -580,10 +580,10 @@ s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
     u8 *cell;
     u8 flags;
 
-    x -= D_main_bss_80136DC0.unk20[0];
+    x -= gLevelTerrain.unk20[0];
     if (x < 0.0f) {
         x = (x - 2.0f * (f32)(s32)(x * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk20[1] <= x) {
+    } else if (gLevelTerrain.unk20[1] <= x) {
         x -= 2.0f * (f32)(s32)(x * 0.5f);
     }
     x = 2.0f * x;
@@ -593,10 +593,10 @@ s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
     tx = fx;
     fx = ix - tx * 4;
     ix = tx;
-    z -= D_main_bss_80136DC0.unk2C[0];
+    z -= gLevelTerrain.unk2C[0];
     if (z < 0.0f) {
         z = (z - 2.0f * (f32)(s32)(z * 0.5f)) + 2.0f;
-    } else if (D_main_bss_80136DC0.unk2C[1] <= z) {
+    } else if (gLevelTerrain.unk2C[1] <= z) {
         z -= 2.0f * (f32)(s32)(z * 0.5f);
     }
     z = 2.0f * z;
@@ -604,7 +604,7 @@ s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
     fz = iz / 4;
     tz = fz;
     fz = iz - tz * 4;
-    cell = ((u8 *)D_main_bss_80136DC0.tiles) + (D_main_bss_80136DC0.tile_indices[ix + tz * D_main_bss_80136DC0.width] & 0x1FFF) * 0x1E;
+    cell = ((u8 *)gLevelTerrain.tiles) + (gLevelTerrain.tile_indices[ix + tz * gLevelTerrain.width] & 0x1FFF) * 0x1E;
     flags = cell[2];
     if ((flags & 8) || ((flags & 0x10) && (((s8 *)(cell + (fx + ((fz << 2) + fz))))[5] >= D_main_bss_801375C0))) {
         return 1;

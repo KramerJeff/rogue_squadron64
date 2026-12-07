@@ -67,7 +67,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 arg0, u8 arg1, u8 arg2, u8 arg3) {
     hud->secondaryWeaponReset = arg2;
     hud->secondaryWeaponIsAdvanced = arg3;
     hud->crosshairOnOff = (D_main_bss_80130B4C >> 7) & 1;
-    hud->unknown006 = (D_mission_overlay_8010CA1C >> 0xA) & 1;
+    hud->unknown006 = (gMissionFlags >> 0xA) & 1;
 
     for (i = 0; i < 10; i++) {
         hud->texture_ids[i] = loadAndRelocateAsset(D_mission_overlay_8010B424[i], 0, 0x2000);
@@ -248,7 +248,7 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
     k = 0;
     if (D_mission_overlay_8010B4B4[0] != 0xFFFF) {
         do {
-            for (n = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B4B4[k]], &iter); n != 0xFFFF;
+            for (n = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_8010B4B4[k]], &iter); n != 0xFFFF;
                  n = revalidateNpcSlotIterator(&iter)) {
                 ctx = getNpcContextByIndex(n);
                 if (ctx->unk14 & 0x100) {
@@ -820,7 +820,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
     u8 seeker;
     u8 bomb;
 
-    if (D_mission_overlay_8010CA1C & 0x100) {
+    if (gMissionFlags & 0x100) {
         return;
     }
     h = (struct HudInstance *)&D_mission_overlay_8010CA30[idx];
@@ -843,7 +843,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         } else {
             v[0] = v[1] = v[2] = 0.0f;
         }
-        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
+        if (gSceneViewSlots[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
             pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
             pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
@@ -854,8 +854,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
-                if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
+                if (gSceneViewSlots[i].active) {
+                    m = gSceneViewSlots[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -916,7 +916,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (h->secondaryWeaponState == 0) {
             break;
         }
-        if (D_main_bss_80138D18[0].camera->unk04 != 3) {
+        if (gSceneViewSlots[0].camera->unk04 != 3) {
             pts[0][0] = aim[0] + aim[3] * 2.0f;
             pts[0][1] = aim[1] + aim[4] * 2.0f;
             pts[0][2] = aim[2] + aim[5] * 2.0f;
@@ -927,8 +927,8 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // original game bug, kept to match: if vehicle slot 0 is inactive, m is never set and m[9..11] is
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
-                if (D_main_bss_80138D18[i].active) {
-                    m = D_main_bss_80138D18[i].camera->unk28.m[0];
+                if (gSceneViewSlots[i].active) {
+                    m = gSceneViewSlots[i].camera->unk28.m[0];
                     break;
                 }
             }
@@ -1185,7 +1185,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
         break;
     case SECONDARY_WEAPON_ION_CANNON:
         lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
-        if (D_main_bss_80138D18[gPlayers[0].inner.unk0B8].camera->unk04 == 3 && gPlayers[0].inner.unk0B4 == 1) {
+        if (gSceneViewSlots[gPlayers[0].inner.unk0B8].camera->unk04 == 3 && gPlayers[0].inner.unk0B4 == 1) {
             accumulateVectorInObjectFrame(xf[0], D_mission_overlay_8010B4CC, (f32 *)&gPlayers[0].inner);
         }
         one = 1.0f;

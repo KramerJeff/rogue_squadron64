@@ -38,7 +38,7 @@ lookupHmtTextureByName (135), computeNamedAttachPointTransform (157).
   entries are 36 bytes each).
 - `struct UnkRenderCtx {meshdef0_inner *head; pad; f32 unk28;}` (render list for selectMesh/addNpc).
 - externs: D_main_bss_80139494 (this is &hobObjectListItems[0x5F].nextIndex, referenced by its own symbol), D_main_bss_801394E2/E4,
-  D_main_801394F0[0x60], D_main_bss_80139550 (u8), D_main_bss_80139554, D_main_bss_8013889C, D_main_bss_80130B39 (u8).
+  D_main_801394F0[0x60], D_main_bss_80139550 (u8), D_main_bss_80139554, D_main_bss_8013889C, gCinematicActive (u8).
   The externs for D_main_bss_8013A490 / D_main_8013A498 moved to the top of the file.
 - Prototypes: processMeshdef1ForLod(meshdef1*, s32, s32), transformVec3ToNpcLocalWithScale (moved above its first user).
 - Added `#include "main/192E0.h"` (zmemcpy, mat3x4Multiply, ...) and `"main/matrix_frame_math.h"` (mat34CrossRowsAndCopyPos).

@@ -126,7 +126,7 @@ struct TexEffOwner_7CEA0 {
     struct TexEffCtx_7CEA0 *unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 struct UnkActorMotion;
 
 void initNpcTexturedEffectFromTemplate(struct D_80130BB8_type *self, void *unused1, struct UnkObjectSpawnData *unused2) {
@@ -141,14 +141,14 @@ void initNpcTexturedEffectFromTemplate(struct D_80130BB8_type *self, void *unuse
     ctx->unkAC = 0;
     ctx->unk38->unk1A7 = 1;
     setNpcHealth(ctx->unk38, tmpl->unk60, 0);
-    ctx->unk94 = (D_main_bss_80137CE4 + (f32 *)tmpl)[0x88 / 4] * 30.0f;
+    ctx->unk94 = (gMissionDifficulty + (f32 *)tmpl)[0x88 / 4] * 30.0f;
     ctx->unk9C = 0;
     ctx->unkAE = 0;
     ctx->unk98 = 1.0f;
-    a = (D_main_bss_80137CE4 + (f32 *)tmpl)[0x84 / 4];
-    b = (D_main_bss_80137CE4 + (f32 *)tmpl)[0x8C / 4];
-    c = (D_main_bss_80137CE4 + (f32 *)tmpl)[0x90 / 4];
-    d = (D_main_bss_80137CE4 + (f32 *)tmpl)[0x94 / 4];
+    a = (gMissionDifficulty + (f32 *)tmpl)[0x84 / 4];
+    b = (gMissionDifficulty + (f32 *)tmpl)[0x8C / 4];
+    c = (gMissionDifficulty + (f32 *)tmpl)[0x90 / 4];
+    d = (gMissionDifficulty + (f32 *)tmpl)[0x94 / 4];
     if (ctx->unkA4 != 4) {
         if (b > 50.0f) {
             b = 50.0f;
@@ -187,7 +187,7 @@ void initNpcTexturedEffectFromTemplate(struct D_80130BB8_type *self, void *unuse
             initObjectAnimSubstruct((u8 *)ctx->unk38, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     npcTexturedEffectUpdateWithSlotChain, 0, D_main_800A0D9C[ctx->unkA4].unk24,
                                     50.0f, 0);
-            ctx->unkA0 = (D_main_bss_80137CE4 + (s32 *)tmpl)[0xA8 / 4];
+            ctx->unkA0 = (gMissionDifficulty + (s32 *)tmpl)[0xA8 / 4];
             break;
     }
     setObjectDetailLevel(ctx->unk38, 1);
@@ -323,7 +323,7 @@ struct SlotChainEvent_7CEA0 {
 
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
     struct SlotChainCtx_7CEA0 *ctx = arg0->unk4;
@@ -356,7 +356,7 @@ s32 npcTexturedEffectUpdateWithSlotChain(struct SlotChainOwner_7CEA0 *arg0) {
     ev.unk0 = 0;
     ev.unk2 = getObjectNpcTypeId(ctx->unk38);
     ev.unk4 = 0.0f;
-    f = (D_main_bss_80137CE4 + (s32 *)ctx->unk34)[0xB0 / 4] * 0.033333335f;
+    f = (gMissionDifficulty + (s32 *)ctx->unk34)[0xB0 / 4] * 0.033333335f;
     ev.unk8 = 0;
     ev.unkC = 0;
     ev.unk10 = -1.0f;
@@ -651,13 +651,13 @@ struct NamedEmitterCtx_7CEA0 {
     u16 unk11C[4];
 };
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 int sprintf(char *, const char *, ...);
 struct VortexSelf_7CEA0;
 s32 npcVortexUpdate(struct VortexSelf_7CEA0 *, u16, void *);
 s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *, u16, void *); /* main/shield_ripple_npcs */
 
-/* v.src is set only in cinematic mode (D_main_bss_80130B39 != 0), as in the original. npcVortexUpdate copies it
+/* v.src is set only in cinematic mode (gCinematicActive != 0), as in the original. npcVortexUpdate copies it
  * to s->unk9C on message 1 but reads unk9C only under the same flag (message 3). The flag is set for the whole
  * of cinematicLoopBody and cleared after its resources are freed, so it cannot change while a vortex lives. */
 void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1) {
@@ -672,7 +672,7 @@ void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1
     void *src;
 
     rate = 0.033333335f;
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         v.scale[0] = arg0->unk34->unk28 * 100.0f;
         v.scale[1] = arg0->unk34->unk28 * 100.0f;
         v.scale[2] = arg0->unk34->unk28 * 100.0f;
@@ -689,7 +689,7 @@ void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1
         name[0] = '0';
         name[1] = i + '1';
         name[2] = 0;
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             src = arg0->unk30;
         }
         lookupHmtTextureByName(src, name, 0, (u8 *)&v.tex, 0, 0);
@@ -697,14 +697,14 @@ void spawnNamedTexturedEmitterNpc(struct NamedEmitterCtx_7CEA0 *arg0, void *arg1
         v.tex.rot[0] = -v.tex.rot[0];
         v.tex.rot[1] = -v.tex.rot[1];
         v.tex.rot[2] = -v.tex.rot[2];
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             arg0->unkFC[i] = spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))npcVortexUpdate, &v, 4, getNpcContextByIndex(arg0->unk38->unk198)->unk19 + 1);
             slotDispatcherIter(arg0->unkFC[i], 3, &rate);
             arg0->unk104[i] = 0xFFFF;
         } else {
             slotDispatcherIter(spawnNpcOfType((s32 (*)(struct D_80130BB8_type *, u16, void *))npcVortexUpdate, &v, 4, 0x56), 3, &rate);
         }
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             v.tex.pos[1] -= v.scale[1] * 0.25f;
             arg0->unk114[i] = spawnInheritedNpcVariantB(arg0->unk38->unk198, &v);
             mat34CrossRowsAndCopyPos(m, (f32 (*)[3])arg0, 1.0f);
@@ -1696,11 +1696,11 @@ s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
-        ctx->unk4C = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk4E = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0x19 : 0x18], self);
-        ctx->unk50 = popNpcSlotFromTail(D_main_bss_80139560[5], self);
+        ctx->unk4C = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->unk4E = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0x19 : 0x18], self);
+        ctx->unk50 = popNpcSlotFromTail(gNpcCategoryHeads[5], self);
         if (tmpl->unkB8 != 0) {
-            ctx->unk52 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+            ctx->unk52 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
         } else {
             ctx->unk52 = 0xFFFF;
         }
@@ -2123,8 +2123,8 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
             }
             *(struct AvObj_7CEA0 **)(arg0 + 8) = obj;
             *(u8 **)(arg0 + 0xC) = obj->mesh;
-            obj->slotA8 = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
-            obj->slotAA = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
+            obj->slotA8 = popNpcSlotFromTail(gNpcCategoryHeads[14], arg0);
+            obj->slotAA = popNpcSlotFromTail(gNpcCategoryHeads[6], arg0);
             obj->nodes[0] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[0], (s32 *)&obj->meshNodes[0]);
             obj->nodes[1] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[1], (s32 *)&obj->meshNodes[1]);
             obj->nodes[2] = lookupHmtMaterialByName((struct UnkHmtOwner *)obj->mesh, D_main_800A0D9C[obj->type].unk00[2], (s32 *)&obj->meshNodes[2]);
@@ -2284,7 +2284,7 @@ s32 attachedAudioVisualEmitterNpcHandler(u8 *arg0, u16 action, u8 *arg2) {
                     obj->timer = 0.0f;
                     unregisterAndFreeNpcSlot(obj->slotA8, arg0);
                     unregisterAndFreeNpcSlot(obj->slotAA, arg0);
-                    popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
                     {
                         u8 *r = obj->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x6C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x64), *(s32 *)(r + 0x68), *(s32 *)(r + 0x74), *(s32 *)(obj->rec + 0x78));
@@ -2436,8 +2436,8 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
             mat34CrossRowsAndCopyPos(s->mesh->unk28, (f32 (*)[3])s, s->unk3C);
             arg0->unk08 = s;
             arg0->unk0C = s->mesh;
-            s->unk78 = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
-            s->unk7A = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
+            s->unk78 = popNpcSlotFromTail(gNpcCategoryHeads[14], arg0);
+            s->unk7A = popNpcSlotFromTail(gNpcCategoryHeads[6], arg0);
             s->unk38 = s->mesh->unk00->unk44 * s->unk3C;
             createAndInitObject(&s->unk34, 0, arg0, npcSpawnInitMarkActive, sp);
             s->unk70 = sp->unk44;
@@ -2513,7 +2513,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2
                     s->unk7C = 1;
                     unregisterAndFreeNpcSlot(s->unk78, arg0);
                     unregisterAndFreeNpcSlot(s->unk7A, arg0);
-                    popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
                     setObjectFlagBit4(arg0);
                     ev.unk18 = 0xF;
                     ev.unk00 = arg0->unk16;
@@ -2567,8 +2567,8 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             mat34CrossRowsAndCopyPosPtr(s->mesh->unk28, (f32 (*)[3])s, s->unk38);
             arg0->unk08 = s;
             arg0->unk0C = s->mesh;
-            s->unk4E = popNpcSlotFromTail(D_main_bss_80139560[14], arg0);
-            s->unk50 = popNpcSlotFromTail(D_main_bss_80139560[6], arg0);
+            s->unk4E = popNpcSlotFromTail(gNpcCategoryHeads[14], arg0);
+            s->unk50 = popNpcSlotFromTail(gNpcCategoryHeads[6], arg0);
             s->unk44 = s->mesh->unk00->unk44 * f * v->scale[1] * 100.0f;
             s->unk99 = 0;
             s->unk4C = v->parent;
@@ -2593,7 +2593,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             name[0] = '0';
             name[1] = s->unk52 + '1';
             name[2] = 0;
-            if (D_main_bss_80130B39 != 0) {
+            if (gCinematicActive != 0) {
                 src = s->unk9C;
             } else {
                 src = (void *)(getNpcContextByIndex(s->unk4C)->unk0C);
@@ -2602,7 +2602,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             s->tex.rot[0] = -s->tex.rot[0];
             s->tex.rot[1] = -s->tex.rot[1];
             s->tex.rot[2] = -s->tex.rot[2];
-            if (D_main_bss_80130B39 == 0) {
+            if (gCinematicActive == 0) {
                 *(Vec3s_7CEA0 *)s->tex.unk24 = ((struct VortexFieldCtx_7CEA0 *)getNpcContextField8(s->unk4C))->unk24;
             } else {
                 s->tex.unk24[0] = 0.0f;
@@ -2615,7 +2615,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             if (s->unk99 == 0) {
                 s->unk38[1] = (wrapAngleToCyclicRange(s->tex.pos[0], s->tex.pos[2], D_main_bss_80138058, 0) -
                                s->tex.pos[1] + 0.7f) / s->unk34;
-                if (D_main_bss_80130B39 != 0) {
+                if (gCinematicActive != 0) {
                     s->unk38[1] *= sinf(D_main_bss_80130BA4 * 3.0f) * 0.3f + 2.5f;
                 }
                 if (s->unk38[1] <= 0.0f) {
@@ -2628,7 +2628,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
                 }
                 s->unk38[1] -= dt * 3.0f;
                 if (s->unk38[1] <= 0.0f) {
-                    if (D_main_bss_80130B39 == 0) {
+                    if (gCinematicActive == 0) {
                         ev.unk18 = 0xF;
                         ev.unk00 = arg0->unk16;
                         ev.unk02 = 2;
@@ -2642,7 +2642,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             break;
         case 4:
             mat34CrossRowsAndCopyPosPtr(s->mesh->unk28, (f32 (*)[3])s, s->unk38);
-            if (D_main_bss_80130B39 != 0) {
+            if (gCinematicActive != 0) {
                 if ((s->mesh->node.next = **(struct VortexNode_7CEA0 ***)arg2) != NULL) {
                     s->mesh->node.next->prev = &s->mesh->node;
                 }
@@ -2730,7 +2730,7 @@ struct TimedEffectOwner {
     struct TimedEffectCtx *unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 f32 cosf(f32);
 
 void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
@@ -2772,19 +2772,19 @@ void npcSpawnInitTimedEffect(struct TimedEffectOwner *arg0) {
     ctx->unkD9 = 0;
     ctx->unk6C = 0;
     ctx->unk2B8 = 0;
-    c = cosf(0.017453292f * (D_main_bss_80137CE4 + (f32 *)data)[0xDC / 4]);
-    // TODO(revisit): identical-arms trick (see above). The block split makes the %hi(D_main_bss_80137CE4) pseudo
+    c = cosf(0.017453292f * (gMissionDifficulty + (f32 *)data)[0xDC / 4]);
+    // TODO(revisit): identical-arms trick (see above). The block split makes the %hi(gMissionDifficulty) pseudo
     // span blocks (global), so it gets s2 after ctx/data. Straight-line code scores 35; the stores alone in a
     // do/while(0), 36; the stores alone under the NULL check (a real branch), 4.
     if (ctx != NULL) {
         ctx->unkDC = c;
-        ctx->unkE0 = (D_main_bss_80137CE4 + (f32 *)data)[0xD8 / 4];
-        ctx->unkE4 = (D_main_bss_80137CE4 + (f32 *)data)[0xE0 / 4];
+        ctx->unkE0 = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
+        ctx->unkE4 = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
         setObjectDetailLevel(ctx->unk38, ctx->unk34->unkB4);
     } else {
         ctx->unkDC = c;
-        ctx->unkE0 = (D_main_bss_80137CE4 + (f32 *)data)[0xD8 / 4];
-        ctx->unkE4 = (D_main_bss_80137CE4 + (f32 *)data)[0xE0 / 4];
+        ctx->unkE0 = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
+        ctx->unkE4 = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
         setObjectDetailLevel(ctx->unk38, ctx->unk34->unkB4);
     }
 }

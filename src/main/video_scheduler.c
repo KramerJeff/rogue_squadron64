@@ -57,43 +57,43 @@ void viRetraceHandlerThread(void) {
         applyPendingViChanges();
         osRecvMesg(&D_main_bss_80128D10, NULL, 1);
         D_main_bss_80128ED8 = now;
-        D_main_bss_80128E98.shownRetraces++;
-        for (i = 0; i < D_main_bss_80128E98.count; i++) {
-            if (D_main_bss_80128E98.state[i] == 4) {
-                for (j = 0; j < D_main_bss_80128E98.count; j++) {
-                    if (D_main_bss_80128E98.state[j] == 5) {
-                        D_main_bss_80128E98.state[j] = 0;
-                        D_main_bss_80128E98.lastShownTime = (u32)osGetTime() - D_main_bss_80128E98.shownStart;
-                        D_main_bss_80128E98.lastFrameId = D_main_bss_80128E98.frameId[i];
-                        D_main_bss_80128E98.lastDpTime = D_main_bss_80128E98.dpTime[i];
+        gFbArbiter.shownRetraces++;
+        for (i = 0; i < gFbArbiter.count; i++) {
+            if (gFbArbiter.state[i] == 4) {
+                for (j = 0; j < gFbArbiter.count; j++) {
+                    if (gFbArbiter.state[j] == 5) {
+                        gFbArbiter.state[j] = 0;
+                        gFbArbiter.lastShownTime = (u32)osGetTime() - gFbArbiter.shownStart;
+                        gFbArbiter.lastFrameId = gFbArbiter.frameId[i];
+                        gFbArbiter.lastDpTime = gFbArbiter.dpTime[i];
                         break;
                     }
                 }
-                D_main_bss_80128E98.state[i] = 5;
-                D_main_bss_80128E98.shownRetraces = 0;
-                D_main_bss_80128E98.shownStart = osGetTime();
+                gFbArbiter.state[i] = 5;
+                gFbArbiter.shownRetraces = 0;
+                gFbArbiter.shownStart = osGetTime();
             }
         }
         best = -1;
-        for (i = 0; i < D_main_bss_80128E98.count; i++) {
-            if (D_main_bss_80128E98.state[i] == 3) {
-                age = ++D_main_bss_80128E98.age[i];
-                if (best == -1 || D_main_bss_80128E98.age[best] < age) {
+        for (i = 0; i < gFbArbiter.count; i++) {
+            if (gFbArbiter.state[i] == 3) {
+                age = ++gFbArbiter.age[i];
+                if (best == -1 || gFbArbiter.age[best] < age) {
                     best = i;
                 }
             }
         }
         if (best != -1) {
-            for (j = 0; j < D_main_bss_80128E98.count; j++) {
-                if (D_main_bss_80128E98.state[j] == 5) {
-                    if (D_main_bss_80128E98.shownRetraces < D_main_bss_80128E98.minRetraces - 1) {
+            for (j = 0; j < gFbArbiter.count; j++) {
+                if (gFbArbiter.state[j] == 5) {
+                    if (gFbArbiter.shownRetraces < gFbArbiter.minRetraces - 1) {
                         goto skip;
                     }
                     break;
                 }
             }
-            D_main_bss_80128E98.state[best] = 4;
-            osViSwapBuffer((void *)D_main_bss_80128E98.fb[best]);
+            gFbArbiter.state[best] = 4;
+            osViSwapBuffer((void *)gFbArbiter.fb[best]);
         }
     skip:
         postSwapRdpReset();
@@ -102,7 +102,7 @@ void viRetraceHandlerThread(void) {
             osSendMesg(&D_main_bss_80128CF0, NULL, 1);
         }
         osYieldThread();
-        cb = D_main_bss_8011A870.siCallbacks;
+        cb = gFrameRenderState.siCallbacks;
         for (i = 0; i < 4; i++) {
             if (*cb != NULL) {
                 (*cb)();
@@ -152,16 +152,16 @@ void spTaskSchedulerThread(void) {
     D_main_bss_80128D3C = NULL;
     D_main_bss_80128D44 = 0;
     D_main_bss_80128D40 = NULL;
-    D_main_bss_8011A870.sched.sched.audioActive = 0;
+    gFrameRenderState.sched.sched.audioActive = 0;
     D_main_bss_80128D34 = -1;
     while (1) {
         osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
         switch (msg->type) {
             case 1:
-                if (D_main_bss_8011A870.sched.sched.rspBusy == 0 && D_main_bss_8011A870.sched.sched.audioActive == 0) {
+                if (gFrameRenderState.sched.sched.rspBusy == 0 && gFrameRenderState.sched.sched.audioActive == 0) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D38 = msg->task;
-                    D_main_bss_8011A870.sched.sched.rspBusy = 1;
+                    gFrameRenderState.sched.sched.rspBusy = 1;
                     D_main_bss_80128C78 = getTimeLow32();
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
@@ -171,14 +171,14 @@ void spTaskSchedulerThread(void) {
                 }
                 break;
             case 2:
-                if (D_main_bss_8011A870.sched.sched.audioActive == 0) {
-                    D_main_bss_8011A870.sched.sched.audioActive = 1;
-                    if (D_main_bss_8011A870.sched.sched.rspBusy != 0) {
+                if (gFrameRenderState.sched.sched.audioActive == 0) {
+                    gFrameRenderState.sched.sched.audioActive = 1;
+                    if (gFrameRenderState.sched.sched.rspBusy != 0) {
                         osSpTaskYield();
                         D_main_bss_80128D40 = msg->task;
                     } else {
-                        D_main_bss_8011A870.sched.sched.yieldState = 2;
-                        D_main_bss_8011A870.sched.sched.rspBusy = 1;
+                        gFrameRenderState.sched.sched.yieldState = 2;
+                        gFrameRenderState.sched.sched.rspBusy = 1;
                         osSpTaskLoad(msg->task);
                         osSpTaskStartGo(msg->task);
                     }
@@ -193,34 +193,34 @@ void spTaskSchedulerThread(void) {
                     osSpTaskStartGo(D_main_bss_80128D40);
                     D_main_bss_80128D40 = NULL;
                     if (r == 0) {
-                        D_main_bss_8011A870.sched.sched.yieldState = 0;
+                        gFrameRenderState.sched.sched.yieldState = 0;
                     } else {
-                        D_main_bss_8011A870.sched.sched.yieldState = 1;
+                        gFrameRenderState.sched.sched.yieldState = 1;
                     }
                     break;
                 }
-                if (D_main_bss_8011A870.sched.sched.yieldState == 1) {
-                    D_main_bss_8011A870.sched.sched.audioActive = 0;
+                if (gFrameRenderState.sched.sched.yieldState == 1) {
+                    gFrameRenderState.sched.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 1);
                     osSpTaskLoad(D_main_bss_80128D38);
                     osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_8011A870.sched.sched.yieldState = 0;
+                    gFrameRenderState.sched.sched.yieldState = 0;
                     break;
                 }
-                if (D_main_bss_8011A870.sched.sched.yieldState == 0) {
+                if (gFrameRenderState.sched.sched.yieldState == 0) {
                     if (D_main_bss_80128D44 != 0) {
                         D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
                         D_main_bss_80128D44 = 0;
                         osSendMesg(&D_main_bss_8011A818, NULL, 0);
                     }
-                    if (D_main_bss_8011A870.sched.sched.audioActive != 0) {
-                        D_main_bss_8011A870.sched.sched.audioActive = 0;
+                    if (gFrameRenderState.sched.sched.audioActive != 0) {
+                        gFrameRenderState.sched.sched.audioActive = 0;
                         osSendMesg(&D_main_bss_8011A800, NULL, 0);
                     }
                 } else {
-                    D_main_bss_8011A870.sched.sched.audioActive = 0;
+                    gFrameRenderState.sched.sched.audioActive = 0;
                     osSendMesg(&D_main_bss_8011A800, NULL, 0);
-                    D_main_bss_8011A870.sched.sched.yieldState = 0;
+                    gFrameRenderState.sched.sched.yieldState = 0;
                 }
                 if (D_main_bss_80128D3C != NULL) {
                     D_main_bss_80128D38 = D_main_bss_80128D3C;
@@ -231,7 +231,7 @@ void spTaskSchedulerThread(void) {
                     D_main_bss_80128D44 = 1;
                     D_main_bss_80128D30 = osGetTime();
                 } else {
-                    D_main_bss_8011A870.sched.sched.rspBusy = 0;
+                    gFrameRenderState.sched.sched.rspBusy = 0;
                 }
                 break;
         }
@@ -299,19 +299,19 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     u16 *vs; /* vStart as two halves: [0] first line, [1] last line */
     OSViMode *mode;
 
-    D_main_bss_80128E98.state[0] = 0;
-    D_main_bss_80128E98.state[1] = 0;
-    D_main_bss_80128E98.state[2] = 0;
-    D_main_bss_80128E98.fb[0] = fbs[0];
-    D_main_bss_80128E98.fb[1] = flag7 ? fbs[0] : fbs[1];
-    D_main_bss_80128E98.fb[2] = fbs[2];
-    if (D_main_bss_80128E98.fb[2] != 0) {
-        D_main_bss_80128E98.count = 3;
+    gFbArbiter.state[0] = 0;
+    gFbArbiter.state[1] = 0;
+    gFbArbiter.state[2] = 0;
+    gFbArbiter.fb[0] = fbs[0];
+    gFbArbiter.fb[1] = flag7 ? fbs[0] : fbs[1];
+    gFbArbiter.fb[2] = fbs[2];
+    if (gFbArbiter.fb[2] != 0) {
+        gFbArbiter.count = 3;
     } else {
-        D_main_bss_80128E98.count = 2;
+        gFbArbiter.count = 2;
     }
-    D_main_bss_80128E98.minRetraces = minRetraces;
-    D_main_bss_80128E98.lastShownTime = -1;
+    gFbArbiter.minRetraces = minRetraces;
+    gFbArbiter.lastShownTime = -1;
     initFrameSyncQueue();
     if (!noThreads) {
         clearFourWordTable();
@@ -651,14 +651,14 @@ s32 computeFramebufferByteSize(void) {
 }
 
 void readBufferSwapState(s32 *arg0, s32 *arg1, s32 *arg2) {
-    if (D_main_bss_80128E98.lastShownTime == -1) {
+    if (gFbArbiter.lastShownTime == -1) {
         *arg0 = 0;
         *arg1 = 0;
         *arg2 = 0;
     } else {
-        *arg1 = D_main_bss_80128E98.lastShownTime;
-        *arg2 = D_main_bss_80128E98.lastDpTime;
-        *arg0 = D_main_bss_80128E98.lastFrameId;
+        *arg1 = gFbArbiter.lastShownTime;
+        *arg2 = gFbArbiter.lastDpTime;
+        *arg0 = gFbArbiter.lastFrameId;
     }
 }
 
@@ -668,30 +668,30 @@ void bufferArbiterProducerMark(void) {
     u32 t;
 
     osRecvMesg(&D_main_bss_80128D10, NULL, 1);
-    for (i = 0; i < D_main_bss_80128E98.count; i++) {
-        if (D_main_bss_80128E98.state[i] == 2) {
+    for (i = 0; i < gFbArbiter.count; i++) {
+        if (gFbArbiter.state[i] == 2) {
             /* needed to match: D34 read twice, so the store-flag form is made after cse */
             t = (D_main_bss_80128D34 == (u32)-1) ? 0 : D_main_bss_80128D34;
-            D_main_bss_80128E98.dpTime[i] = t;
-            for (j = 0; j < D_main_bss_80128E98.count; j++) {
-                if (D_main_bss_80128E98.state[j] == 4) {
-                    D_main_bss_80128E98.state[i] = 3;
-                    D_main_bss_80128E98.age[i] = 0;
+            gFbArbiter.dpTime[i] = t;
+            for (j = 0; j < gFbArbiter.count; j++) {
+                if (gFbArbiter.state[j] == 4) {
+                    gFbArbiter.state[i] = 3;
+                    gFbArbiter.age[i] = 0;
                     goto end;
                 }
             }
-            for (j = 0; j < D_main_bss_80128E98.count; j++) {
-                if (D_main_bss_80128E98.state[j] == 5) {
-                    if (D_main_bss_80128E98.shownRetraces < D_main_bss_80128E98.minRetraces - 1) {
-                        D_main_bss_80128E98.state[i] = 3;
-                        D_main_bss_80128E98.age[i] = 0;
+            for (j = 0; j < gFbArbiter.count; j++) {
+                if (gFbArbiter.state[j] == 5) {
+                    if (gFbArbiter.shownRetraces < gFbArbiter.minRetraces - 1) {
+                        gFbArbiter.state[i] = 3;
+                        gFbArbiter.age[i] = 0;
                         goto end;
                     }
                     break;
                 }
             }
-            osViSwapBuffer((void *)D_main_bss_80128E98.fb[i]);
-            D_main_bss_80128E98.state[i] = 4;
+            osViSwapBuffer((void *)gFbArbiter.fb[i]);
+            gFbArbiter.state[i] = 4;
             break;
         }
     }
@@ -709,9 +709,9 @@ inline void waitOnVideoQueue(void) {
 void bufferArbiterMarkSlotReady(void) {
     s32 i;
 
-    for (i = 0; i < D_main_bss_80128E98.count; i++) {
-        if (D_main_bss_80128E98.state[i] == 1) {
-            D_main_bss_80128E98.state[i] = 2;
+    for (i = 0; i < gFbArbiter.count; i++) {
+        if (gFbArbiter.state[i] == 1) {
+            gFbArbiter.state[i] = 2;
             return;
         }
     }
@@ -723,12 +723,12 @@ s32 bufferArbiterAllocSlot(u8 mode) {
     s32 ret;
 
     while (1) {
-        for (i = 0; i < D_main_bss_80128E98.count; i++) {
-            if (D_main_bss_80128E98.state[i] == 0) {
-                D_main_bss_80128E98.state[i] = 1;
-                D_main_bss_80128E98.frameId[i] = D_main_bss_8011A870.frameCounter;
+        for (i = 0; i < gFbArbiter.count; i++) {
+            if (gFbArbiter.state[i] == 0) {
+                gFbArbiter.state[i] = 1;
+                gFbArbiter.frameId[i] = gFrameRenderState.frameCounter;
                 clearFrameReadyFlag();
-                ret = D_main_bss_80128E98.fb[i];
+                ret = gFbArbiter.fb[i];
                 goto out;
             }
         }
@@ -759,9 +759,9 @@ s32 acquireFreeBufferSlot(void) {
     s32 i;
 
     while (1) {
-        for (i = 0; i < D_main_bss_80128E98.count; i++) {
-            if (D_main_bss_80128E98.state[i] == 0) {
-                return D_main_bss_80128E98.fb[i];
+        for (i = 0; i < gFbArbiter.count; i++) {
+            if (gFbArbiter.state[i] == 0) {
+                return gFbArbiter.fb[i];
             }
         }
         waitOnVideoQueue();
@@ -789,8 +789,8 @@ void postSwapRdpReset(void) {
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             osDpSetStatus(0x1C0);
             msg = &D_main_80128CE0;
-            D_main_bss_8011A870.sched.sched.gfxSent = 1;
-            D_main_bss_8011A870.sched.sched.dpNotify = 1;
+            gFrameRenderState.sched.sched.gfxSent = 1;
+            gFrameRenderState.sched.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80128CE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -832,10 +832,10 @@ void dpInterruptHandlerThread(void) {
         osRecvMesg(&D_main_bss_8011A408, NULL, 1);
         D_main_bss_80128D34 = (u32)osGetTime() - D_main_bss_80128D30;
         D_main_bss_80128EDC = getTimeSinceLastFrame();
-        if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
+        if (gFrameRenderState.sched.sched.dpNotify != 0) {
             osSendMesg(&D_main_8011A7E8, NULL, 0);
         }
-        D_main_bss_8011A870.sched.sched.dpDone = 0;
+        gFrameRenderState.sched.sched.dpDone = 0;
     }
 }
 

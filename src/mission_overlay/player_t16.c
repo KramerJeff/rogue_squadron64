@@ -80,7 +80,7 @@ void playerT16Init(void *argv, s32 arg1, s32 arg2) {
     p->unk170[0] = 0.0f;
     p->unk160[2] = 0.5f;
     p->unk170[1] = 0.3f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(gControllerBindings[arg0[0]].asStruct.thrust)] = 0.0f;
 }
 
 
@@ -104,7 +104,7 @@ void computeT16Transform(T16State *e, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
         k = 0.375f;
-        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+        if ((gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust)) {
             k = 0.0f;
             speed -= 0.3f;
         }
@@ -112,14 +112,14 @@ void computeT16Transform(T16State *e, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.6f;
+        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)] * 0.6f;
         /* a max that flow/jump2 later delete (k is reassigned before use); it leaves the second
            countTrailingZeros16 call and the dead k loads, and sets the saved-register numbering */
-        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)];
+        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)];
         if (k < thr) {
             k = thr;
         }
-        if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) {
+        if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust) {
             if (getCraftAnimationSlotFlag(0) == 0) {
                 setCraftAnimationSlotParams(0, 1, 0.0f);
             }
@@ -128,7 +128,7 @@ void computeT16Transform(T16State *e, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        if (!(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
             one = e->f4;
             tmp = one * 3.0f;
             speed += 0.3f;
@@ -186,7 +186,7 @@ void playerT16MainUpdate(s32 *arg0, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         if (0.0f < p->unk160[0]) {
             p->unk160[0] = p->unk160[0] - dt;
-        } else if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_blasters) {
+        } else if (gPolledControllerPads[*arg0].button & gControllerBindings[*arg0].asStruct.fire_blasters) {
             p->unk160[0] = p->unk160[0] + p->unk160[1];
             q = &gPlayers[*arg0].inner;
             lookupHmtTextureByName(q->object, D_mission_overlay_800A6074, p->blaster_to_fire & 1, tex, 0, 0);
@@ -197,10 +197,10 @@ void playerT16MainUpdate(s32 *arg0, f32 dt) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)tex, (struct Unk3DVecCopy *)q->frame.v.vel, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[*arg0].button & 0xFF) & (u8)gControllerBindings[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
-        if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
+        if (gPolledControllerPads[*arg0].button & gControllerBindings[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
             p->fire_mode = (p->fire_mode + 1) & 3;
         }
@@ -220,7 +220,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     u16 args[2];
     f32 *spawnArgs;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -244,8 +244,8 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         playerT16Init(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_80109A40);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.25f, 0.25f, 6);
         args[0] = self->unk16;
         args[1] = p->unk0B4;
@@ -284,7 +284,7 @@ s32 playerT16Update(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state[0]].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);

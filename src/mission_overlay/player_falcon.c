@@ -106,7 +106,7 @@ void playerFalconInit(FalconState *state, s32 player, s32 flags) {
     *(u32 *)&p->unk170[0] = 0;
     p->unk170[1] = 0.1f;
     p->unk160[2] = 0.5f;
-    D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(gControllerBindings[state->player].asStruct.thrust)] = 0;
     bindFalconSubmodelMaterials(p, state);
 }
 
@@ -126,7 +126,7 @@ void computeFalconFlightTransform(FalconState *state, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
         k = 0.65625f;
-        if ((D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.brakes1) && !(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust)) {
+        if ((gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust)) {
             k = 0.0f;
             speed -= 0.09375f;
         }
@@ -134,12 +134,12 @@ void computeFalconFlightTransform(FalconState *state, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)] * 0.1875f;
-        thr = D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(D_mission_overlay_8010BE18[state->player].asStruct.thrust)];
+        speed = speed + D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(gControllerBindings[state->player].asStruct.thrust)] * 0.1875f;
+        thr = D_mission_overlay_8010BEA8[state->player][countTrailingZeros16(gControllerBindings[state->player].asStruct.thrust)];
         if (k < thr) {
             k = thr;
         }
-        if (D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust) {
+        if (gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) {
             if (getCraftAnimationSlotFlag(0) == 0) {
                 setCraftAnimationSlotParams(0, 1, 0.0f);
             }
@@ -148,7 +148,7 @@ void computeFalconFlightTransform(FalconState *state, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.brakes1) && !(D_main_bss_80130B88[state->player].button & D_mission_overlay_8010BE18[state->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
+        if (!(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.brakes1) && !(gPolledControllerPads[state->player].button & gControllerBindings[state->player].asStruct.thrust) && p->unk0CC[7] < 3.0f) {
             tmp = state->one * 3.0f;
             speed += 0.09375f;
             if (tmp < speed) {
@@ -384,15 +384,15 @@ void spawnFalconEngineParticles(s32 *arg0, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         if (0.0f < p->unk160[0]) {
             p->unk160[0] = p->unk160[0] - dt;
-        } else if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_blasters) {
+        } else if (gPolledControllerPads[*arg0].button & gControllerBindings[*arg0].asStruct.fire_blasters) {
             p->unk160[0] = p->unk160[0] + p->unk160[1];
             triggerFalconEngineEffect(arg0, (u8)p->blaster_to_fire);
             p->blaster_to_fire ^= 1;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[*arg0].button & 0xFF) & (u8)D_mission_overlay_8010BE18[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[*arg0].button & 0xFF) & (u8)gControllerBindings[*arg0].asStruct.fire_secondary, out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
-        if (D_main_bss_80130B88[*arg0].button & D_mission_overlay_8010BE18[*arg0].asStruct.fire_mode) {
+        if (gPolledControllerPads[*arg0].button & gControllerBindings[*arg0].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
             p->fire_mode = (p->fire_mode + 1) & 3;
         }
@@ -412,7 +412,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     u16 args[2];
     f32 *spawnArgs;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -436,8 +436,8 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         playerFalconInit((FalconState *)state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_80109990);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.6125f, 0.6125f, 5);
         args[0] = self->unk16;
         args[1] = p->unk0B4;
@@ -476,7 +476,7 @@ s32 playerFalconUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);

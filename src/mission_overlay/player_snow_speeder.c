@@ -162,7 +162,7 @@ f32 cosf(f32);
 #define SPEEDER_MIN(st) ((st)->unk2D == 0 ? 1.875f : 0.9375f)
 #define SPEEDER_BOOST(st) ((st)->unk2D == 0 ? 3.5625f : 1.78125f)
 #define SPEEDER_BTN(st, f) \
-    (D_main_bss_80130B88[(st)->playerIndex].button & D_mission_overlay_8010BE18[(st)->playerIndex].asStruct.f)
+    (gPolledControllerPads[(st)->playerIndex].button & gControllerBindings[(st)->playerIndex].asStruct.f)
 
 /* Rebuilds one flap's transform (the material's matrix at +0x1C) from its node and a rotation angle. */
 static inline void poseSpeederFlap(u8 *obj, struct meshdef0 *node, f32 angle) {
@@ -264,7 +264,7 @@ void composeEffectObjectTransformMatrix(void *argv, f32 dt) {
         poseSpeederFlap(st->unk0C, st->unk1C, st->unk04 * 2.0f * -90.0f);
         poseSpeederFlap(st->unk10, st->unk20, st->unk08 * 2.0f * -90.0f);
         if (!SPEEDER_BTN(st, look_around)) {
-            rot = D_mission_overlay_8010BDD8[st->playerIndex][0];
+            rot = gStickNormalized[st->playerIndex][0];
             if (rot < 0.0f) {
                 rot = 1.0f - cosf(-rot * 1.5707964f);
                 poseSpeederFlap(st->unk14, st->unk24, rot * 45.0f);
@@ -370,7 +370,7 @@ void tickEffectObjectMotionAndOrientation(void *argv, struct inner_player_struct
     EffectV3 sp88;
     f32 *pv;
 
-    if (D_main_bss_80138D18[arg1->unk0B8].camera->unk04 == 3) {
+    if (gSceneViewSlots[arg1->unk0B8].camera->unk04 == 3) {
         lookupHmtTextureByName((void *)arg1->object, "ab", 0, sp28.r0.v, (void *)&sp58, 0);
         accumulateVectorInObjectFrame(&sp28, D_mission_overlay_80109654, arg1);
         pv = sp28.r0.v;
@@ -432,7 +432,7 @@ void tickCinematicEffectObject(void *argv, f32 dt) {
     }
     if (p->unk160[0] > 0.0f) {
         p->unk160[0] = p->unk160[0] - dt;
-    } else if (D_main_bss_80130B88[st->playerIndex].button & D_mission_overlay_8010BE18[st->playerIndex].asStruct.fire_blasters) {
+    } else if (gPolledControllerPads[st->playerIndex].button & gControllerBindings[st->playerIndex].asStruct.fire_blasters) {
         p->unk160[0] = p->unk160[0] + p->unk160[1];
         tickEffectObjectMotionAndOrientation(st, p, p->unk160[1]);
     }
@@ -446,7 +446,7 @@ void tickCinematicEffectObject(void *argv, f32 dt) {
             }
         }
     }
-    if (D_main_bss_80130B88[st->playerIndex].button & D_mission_overlay_8010BE18[st->playerIndex].asStruct.fire_secondary) {
+    if (gPolledControllerPads[st->playerIndex].button & gControllerBindings[st->playerIndex].asStruct.fire_secondary) {
         if (st->unk11C == 0) {
             st->unk11C = 1;
             if (st->unk2C != 0) {
@@ -494,7 +494,7 @@ L_B10:
             st->unk2C = 0;
             st->unk2D = 0;
             releaseEffectObjectNpcSlots(p->unk0B8, p->unk1C8, 1);
-            D_mission_overlay_8010CA1C &= ~0x100;
+            gMissionFlags &= ~0x100;
         }
     } else {
         st->unk11C = 0;
@@ -533,7 +533,7 @@ L_B90:
         playSpeechClipOncePerChange(gGameSettings.currentLevel != 0xF ? 0x128 : 0x20C, 9);
         scheduleSceneFormatMessageTimed(p, 0xA);
         requestCinematicNodeEvent(p->unk0B8);
-        D_mission_overlay_8010CA1C &= ~0x100;
+        gMissionFlags &= ~0x100;
     }
 L_CF8:
 L_CFC:
@@ -592,7 +592,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
             return 1;
         }
     }
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -618,8 +618,8 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         loadEffectModelInstancePool();
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (void *)D_mission_overlay_8010964C);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 4);
         buf.args[0] = self->unk16;
         buf.args[1] = p->unk0B4;
@@ -666,7 +666,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         a4 = arg2;
         enqueueMeshTypeForCleanup((void *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(*(void **)a4, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((void ***)a4)[2], *(void **)a4, (struct BankingBasis *)&p->frame, p->unk0BC);

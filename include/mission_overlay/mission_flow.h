@@ -7,7 +7,7 @@
 extern u32 D_mission_overlay_8010C9E0;
 extern f32 D_mission_overlay_8010C9EC;
 extern u8  D_mission_overlay_8010C9F0;
-extern u32 D_mission_overlay_8010CA1C;
+extern u32 gMissionFlags;
 extern u32 D_mission_overlay_8010CA20;
 
 void func_mission_overlay_800FA250(void);

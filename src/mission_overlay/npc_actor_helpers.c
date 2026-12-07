@@ -48,7 +48,7 @@ struct UnkTargetDatItem {
     u16 unk06;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u16 D_main_bss_80139562;
 extern s32 D_mission_overlay_8010B320[];
 extern s32 D_mission_overlay_8010B330[];
@@ -215,7 +215,7 @@ retry:
     k = 0;
     if (n != 0) {
         do {
-            for (idx = findActiveNpcInSlotChainS32(D_main_bss_80139560[ids[k]], &iter); (u16)idx != 0xFFFF;
+            for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeads[ids[k]], &iter); (u16)idx != 0xFFFF;
                  idx = revalidateNpcSlotIteratorS32(&iter)) {
                 cur = idx;
                 if (getNpcContextByIndex(cur)->unk14 & 0x10) {
@@ -244,10 +244,10 @@ retry:
     if (skipPick == 0 && obj->unk19A == 1) {
         useAlt = 0;
         tryAlt = 0;
-        if (best == 0xFFFF || (s16)((s16)rand() % 100) < D_mission_overlay_8010B320[D_main_bss_80137CE4]) {
+        if (best == 0xFFFF || (s16)((s16)rand() % 100) < D_mission_overlay_8010B320[gMissionDifficulty]) {
             tryAlt = 1;
         }
-        if ((s16)((s16)rand() % 100) < D_mission_overlay_8010B330[D_main_bss_80137CE4]) {
+        if ((s16)((s16)rand() % 100) < D_mission_overlay_8010B330[gMissionDifficulty]) {
             tryAlt = 1;
             range = p->unk0C;
             cone = p->unk08;
@@ -759,7 +759,7 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     cosA = cosf(c->angleDeg * 0.017453292f);
     c->ids[0] = 0xFFFF;
     for (; c->slotTypes[i] != 0xFF; i++) {
-        for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[c->slotTypes[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+        for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[c->slotTypes[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
             if (idx == c->self) {
                 continue;
             }
@@ -985,7 +985,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     if (flags & 2) {
         for (i = 0; D_mission_overlay_8010B340[i].grp != 0xFF; i++) {
             if (D_mission_overlay_8010B340[i].kind == 0) {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
+                for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
                     ctx = getNpcContextByIndex(idx);
                     if (ctx->unk0C != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, (struct Struct3f *)origin, ray, (struct SegmentSphereHit *)&hit) && hit.dist < len) {
                         len = hit.dist;
@@ -997,7 +997,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
                     }
                 }
             } else {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+                for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
                     if (idx == self) {
                         break;
                     }
@@ -1125,14 +1125,14 @@ s32 setNpcHealth(struct UnkNpcHealth *arg0, s32 *arg1, struct UnkNpcHealthStats 
     if (arg0->unk1A7 == 0) {
         arg0->unk190 = (s32)arg1;
         if (arg2->unk54 == 0x80000000) {
-            arg2->unk54 = arg1[D_main_bss_80137CE4];
+            arg2->unk54 = arg1[gMissionDifficulty];
         }
         arg0->unk194 = stats->unk54;
     } else {
-        arg0->unk190 = arg1[D_main_bss_80137CE4];
-        arg0->unk194 = arg1[D_main_bss_80137CE4];
+        arg0->unk190 = arg1[gMissionDifficulty];
+        arg0->unk194 = arg1[gMissionDifficulty];
     }
-    return arg1[D_main_bss_80137CE4];
+    return arg1[gMissionDifficulty];
 }
 
 
@@ -1140,28 +1140,28 @@ s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
     if (arg0->unk1A7 != 0) {
         return arg0->unk190;
     }
-    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+    return ((s32 *)arg0->unk190)[gMissionDifficulty];
 }
 
 s32 dealDamageToNpc(struct UnkNpcHealth *arg0, s32 arg1) {
     if (arg0->unk1A7 != 0) {
         return arg0->unk190 -= arg1;
     }
-    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4] -= arg1;
+    return ((s32 *)arg0->unk190)[gMissionDifficulty] -= arg1;
 }
 
 s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
     if (arg0->unk1A7 != 0) {
         return arg0->unk194 - arg0->unk190;
     }
-    return arg0->unk194 - ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+    return arg0->unk194 - ((s32 *)arg0->unk190)[gMissionDifficulty];
 }
 
 f32 getNpcHealthPercentage(struct UnkNpcHealth *arg0) {
     if (arg0->unk1A7 != 0) {
         return ((f32)arg0->unk190 / (f32)arg0->unk194) * 100.0f;
     }
-    return ((f32)((s32 *)arg0->unk190)[D_main_bss_80137CE4] / (f32)arg0->unk194) * 100.0f;
+    return ((f32)((s32 *)arg0->unk190)[gMissionDifficulty] / (f32)arg0->unk194) * 100.0f;
 }
 
 s32 isVectorWithinConeAndRange(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3) {
@@ -1276,7 +1276,7 @@ u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
 
     i = 0;
     out = local;
-    vol = D_main_bss_80138D18;
+    vol = gSceneViewSlots;
     for (; i < 1; i++) {
         if (vol->active != 0) {
             if (transformVec3ToNpcLocalWithScale(&vol->cam, 0, arg0, arg1, out) != 0) {

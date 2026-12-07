@@ -31,7 +31,7 @@ struct ShuttleVec3 {
 };
 
 /* The words from 0xC8 on for the imperial shuttle and the v_hls_hi (one gun channel). The arrays marked
-   "per difficulty" are read at index D_main_bss_80137CE4 (and the motion pair at that index and the next). */
+   "per difficulty" are read at index gMissionDifficulty (and the motion pair at that index and the next). */
 struct ShuttleTmplGun {
     f32 motion[2];                      /* 0xC8: per difficulty, to initActorMotionParams */
     f32 anim[4];                        /* 0xD0: to initObjectAnimSubstruct */
@@ -167,7 +167,7 @@ struct ShuttleObject {
     u16 unk198;                         /* 0x198: owner NPC slot (createAndInitObject copies self->unk16) */
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern f32 D_mission_overlay_8010A850[];
 extern f32 D_mission_overlay_8010A85C[];
 extern f32 D_mission_overlay_8010A868[];
@@ -188,28 +188,28 @@ void npcInitWithMotionParams(struct D_80130BB8_type *self, void *data, struct Un
     /* (index + array)[k], not array[index + k]: the other order swaps the operands of the addu. */
     switch (ctx->type) {
     case 0:
-        initActorMotionParams(ctx->object, (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[1],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[1]);
+        initActorMotionParams(ctx->object, (gMissionDifficulty + tmpl->byType.gun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[1],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[1]);
         initObjectAnimSubstruct(ctx->object, tmpl->byType.gun.anim[0], tmpl->byType.gun.anim[1],
                                 tmpl->byType.gun.anim[2], tmpl->byType.gun.anim[3], npcTickEffectChannelA, 0, 10.0f,
                                 15.0f, 0);
         break;
     case 1:
-        initActorMotionParams(ctx->object, (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[1],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.gun.motion)[1]);
+        initActorMotionParams(ctx->object, (gMissionDifficulty + tmpl->byType.gun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[1],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.gun.motion)[1]);
         initObjectAnimSubstruct(ctx->object, tmpl->byType.gun.anim[0], tmpl->byType.gun.anim[1],
                                 tmpl->byType.gun.anim[2], tmpl->byType.gun.anim[3], npcTickEffectChannelB, 0, 10.0f,
                                 15.0f, 0);
         break;
     case 2:
-        initActorMotionParams(ctx->object, (D_main_bss_80137CE4 + tmpl->byType.twoGun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.twoGun.motion)[1],
-                              (D_main_bss_80137CE4 + tmpl->byType.twoGun.motion)[0],
-                              (D_main_bss_80137CE4 + tmpl->byType.twoGun.motion)[1]);
+        initActorMotionParams(ctx->object, (gMissionDifficulty + tmpl->byType.twoGun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.twoGun.motion)[1],
+                              (gMissionDifficulty + tmpl->byType.twoGun.motion)[0],
+                              (gMissionDifficulty + tmpl->byType.twoGun.motion)[1]);
         initObjectAnimSubstruct(ctx->object, tmpl->byType.twoGun.anim[0], tmpl->byType.twoGun.anim[1],
                                 tmpl->byType.twoGun.anim[2], tmpl->byType.twoGun.anim[3], npcTickEffectChannelB, 0,
                                 10.0f, 15.0f, 0);
@@ -247,7 +247,7 @@ s32 npcTickEffectChannelA(struct D_80130BB8_type *self, s32 arg1) {
             ctx->lampFrame ^= 1;
         }
     }
-    offset = (D_main_bss_80137CE4 + ctx->tmpl->byType.gun.attachDist)[0];
+    offset = (gMissionDifficulty + ctx->tmpl->byType.gun.attachDist)[0];
     if (offset != 0.0f) {
         resolveNpcAttachmentPos(ctx->object, buf, 10.0f, offset);
     }
@@ -288,9 +288,9 @@ s32 npcTickEffectChannelB(struct D_80130BB8_type *self, s32 arg1) {
         }
     }
     if (ctx->type == 1) {
-        offset = (D_main_bss_80137CE4 + ctx->tmpl->byType.gun.attachDist)[0];
+        offset = (gMissionDifficulty + ctx->tmpl->byType.gun.attachDist)[0];
     } else {
-        offset = (D_main_bss_80137CE4 + ctx->tmpl->byType.twoGun.attachDist)[0];
+        offset = (gMissionDifficulty + ctx->tmpl->byType.twoGun.attachDist)[0];
     }
     if (offset != 0.0f) {
         resolveNpcAttachmentPos(ctx->object, buf, 10.0f, offset);
@@ -319,7 +319,7 @@ s32 npcTickEffectChannelWithSlotDispatch(struct D_80130BB8_type *self) {
     }
     lookupHmtTextureByName(ctx->mesh, "scnd", ctx->lampFrame, buf[0], 0, 0);
     ctx->lampFrame ^= 1;
-    offset = (D_main_bss_80137CE4 + ctx->tmpl->byType.twoGun.attachDist)[0];
+    offset = (gMissionDifficulty + ctx->tmpl->byType.twoGun.attachDist)[0];
     if (offset != 0.0f) {
         resolveNpcAttachmentPos(ctx->object, buf, 5.0f, offset);
     }
@@ -467,7 +467,7 @@ struct ShuttleEvent {
     s32 unk08;
 };
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern u8 D_main_bss_80138058[];
 extern f32 D_mission_overlay_8010A874[];
 f32 cosf(f32);
@@ -597,11 +597,11 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
-        ctx->unk54 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk56 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkBC == 1 ? 0x19 : 0x18], self);
-        ctx->unk58 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkBC == 1 ? 5 : 0], self);
+        ctx->unk54 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->unk56 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkBC == 1 ? 0x19 : 0x18], self);
+        ctx->unk58 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkBC == 1 ? 5 : 0], self);
         if (tmpl->unkC0 != 0) {
-            ctx->unk5A = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkBC == 1 ? 0xD : 0xC], self);
+            ctx->unk5A = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkBC == 1 ? 0xD : 0xC], self);
         } else {
             ctx->unk5A = 0xFFFF;
         }
@@ -685,8 +685,8 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (validateActorTargetLOS(ctx->object) == 1) {
                         applyToObjectSubstructByFlag(ctx->object, dt, 0.0f, 0);
                     }
-                    if (evaluateTargetTrackingVisibility(ctx->object, (D_main_bss_80137CE4 + t->byType.twoGun.unkE8)[1],
-                                                         (D_main_bss_80137CE4 + t->byType.twoGun.unkE8)[0]) == 1) {
+                    if (evaluateTargetTrackingVisibility(ctx->object, (gMissionDifficulty + t->byType.twoGun.unkE8)[1],
+                                                         (gMissionDifficulty + t->byType.twoGun.unkE8)[0]) == 1) {
                         applyToObjectSubstructByFlag(ctx->object, dt, 0.0f, 1);
                     }
                 }
@@ -848,7 +848,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 } else {
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x4F, 0x78, 0x50);
                 }
-                if (getObjectDetailLevel(ctx->object) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 if (dealDamageToNpc(ctx->object, hit->unk06) <= 0) {
@@ -859,7 +859,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->unk5A != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unk5A, self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     {
                         struct ShuttleTmpl *t = ctx->tmpl;
 
@@ -931,13 +931,13 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
                     unregisterAndFreeNpcSlot(ctx->unk56, self);
-                    ctx->unk56 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->unk56 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->unk58, self);
-                    ctx->unk58 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->unk58 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->unk5A != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unk5A, self);
                         if (ctx->tmpl->unkC0 != 0) {
-                            ctx->unk5A = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->unk5A = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->object, set->unk00.asInt);

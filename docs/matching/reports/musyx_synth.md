@@ -78,7 +78,7 @@ Compiler: gcc 2.7.2 -O2 (Makefile pin). Final state: `OBJECT MATCH`.
 - **findActiveVoiceByKeyPair** (237). New draft, score 4, same length. The only difference is one register pair: the
   old key (`lhu D8D4`) lands in v1 and the masked new key in v0, and the target has them the other way round.
   What got it from 92 down to 4:
-  - `u32 i` (sltu/beqz). Index-based view accesses. `voice = &D_main_8013D880[i];` as the first statement of the loop
+  - `u32 i` (sltu/beqz). Index-based view accesses. `voice = &synthVoice[i];` as the first statement of the loop
     body. Assigning it later leaves a `move a1,s1` copy in the glide inline, and a `voice++` loop pointer breaks the
     induction variables.
   - nested `if (flags & 8) { if (!(flags & 0x4000000)) continue; }`
@@ -363,7 +363,7 @@ only; write our own C and rename nothing in a matching change. The field map and
 "MusyX wave" entry of [`docs/HISTORY.md`](../../HISTORY.md#musyx-wave-2026-12-04):
 - allocateSynthVoice is the ancestor of `voiceAllocateFind` (`src/musyx/runtime/synthvoice.c`).
 - tickAudioChannel is `macHandleActive` (`synthmacros.c`).
-- `D_main_8013D880` + i * 0x17C is `synthVoice[i]`.
+- `synthVoice` + i * 0x17C is `synthVoice[i]`.
 
 ## Depth pass, giant: tickAudioChannel (2026-11-30)
 
@@ -373,7 +373,7 @@ scheduling details, listed below.
 
 ### How the draft is built
 - The function is MusyX's `macHandleActive`: a `do { copy the step into cstep; switch (op & 0x7F) {...} } while
-  (!(done & 0xFF))` loop. `D_main_bss_8013ACC0` is the static `cstep` (declared `extern MacroStep`). Almost every case
+  (!(done & 0xFF))` loop. `cstep` is the static `cstep` (declared `extern MacroStep`). Almost every case
   is one of this file's op functions, inlined. Those functions are now non-static `inline` (their out-of-line copies
   still match): soundMacroOpStopVoice, ReturnFromGosub, GosubLoopCounterFiftyFour/Thirty, GosubModulatorLoop,
   GosubRandomLoop, Gosub, GosubAltReturnFrame, clearChannelFieldsAt1Cand20, LoopRandomCount, KeyOffByNote,
@@ -419,50 +419,50 @@ scheduling details, listed below.
 - `reloc_addrs.txt`: splat names `%hi`/`%lo` offsets into cstep as their own symbols (`D_main_bss_8013ACC1`, `..C2`,
   `..C4`, `..C5`, `..C6`, `..C7`); only tickAudioChannel uses them. These 44 lines fold them:
 ```
-rom:0x8CB3C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CB40 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CB8C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CB90 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CBBC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CBC0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CBF0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CBF4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CC0C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CC10 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CC40 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CC44 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CC9C reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CCA0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CCD0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CCD4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8CD48 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CD4C reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CD94 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CD98 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CDCC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x5
-rom:0x8CDD0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x5
-rom:0x8CDFC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CE00 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CEE0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CEE4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CF18 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CF1C reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8CF34 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x1
-rom:0x8CF38 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x1
-rom:0x8CFE4 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CFE8 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8CFEC reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x7
-rom:0x8CFF0 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x7
-rom:0x8D0B8 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8D0BC reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8D0F4 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8D0F8 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8D280 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8D284 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x6
-rom:0x8D2F8 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8D2FC reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x2
-rom:0x8D3C0 reloc:MIPS_HI16 symbol:D_main_bss_8013ACC0 addend:+0x4
-rom:0x8D3C4 reloc:MIPS_LO16 symbol:D_main_bss_8013ACC0 addend:+0x4
+rom:0x8CB3C reloc:MIPS_HI16 symbol:cstep addend:+0x4
+rom:0x8CB40 reloc:MIPS_LO16 symbol:cstep addend:+0x4
+rom:0x8CB8C reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CB90 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CBBC reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CBC0 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CBF0 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8CBF4 reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8CC0C reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CC10 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CC40 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8CC44 reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8CC9C reloc:MIPS_HI16 symbol:cstep addend:+0x4
+rom:0x8CCA0 reloc:MIPS_LO16 symbol:cstep addend:+0x4
+rom:0x8CCD0 reloc:MIPS_HI16 symbol:cstep addend:+0x4
+rom:0x8CCD4 reloc:MIPS_LO16 symbol:cstep addend:+0x4
+rom:0x8CD48 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8CD4C reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8CD94 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8CD98 reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8CDCC reloc:MIPS_HI16 symbol:cstep addend:+0x5
+rom:0x8CDD0 reloc:MIPS_LO16 symbol:cstep addend:+0x5
+rom:0x8CDFC reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CE00 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CEE0 reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CEE4 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CF18 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8CF1C reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8CF34 reloc:MIPS_HI16 symbol:cstep addend:+0x1
+rom:0x8CF38 reloc:MIPS_LO16 symbol:cstep addend:+0x1
+rom:0x8CFE4 reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8CFE8 reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8CFEC reloc:MIPS_HI16 symbol:cstep addend:+0x7
+rom:0x8CFF0 reloc:MIPS_LO16 symbol:cstep addend:+0x7
+rom:0x8D0B8 reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8D0BC reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8D0F4 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8D0F8 reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8D280 reloc:MIPS_HI16 symbol:cstep addend:+0x6
+rom:0x8D284 reloc:MIPS_LO16 symbol:cstep addend:+0x6
+rom:0x8D2F8 reloc:MIPS_HI16 symbol:cstep addend:+0x2
+rom:0x8D2FC reloc:MIPS_LO16 symbol:cstep addend:+0x2
+rom:0x8D3C0 reloc:MIPS_HI16 symbol:cstep addend:+0x4
+rom:0x8D3C4 reloc:MIPS_LO16 symbol:cstep addend:+0x4
 ```
   After the re-split the draft still has the default-block and `lui` differences, so it stays a draft.
 
@@ -485,8 +485,8 @@ build-check fork has no lead (it is `INCLUDE_ASM` there too, in `model_animation
 - MusyX's per-frame voice handler: for each voice, macro tick (`tickAudioChannel`), then (unless `unkB9`) the two
   LFOs, vibrato, the two pitch sweeps, pedal/portamento flags, attack/stop/0x40000 events, the volume (0x8000) and pan
   (0x10000) sweeps, portamento glide, pitch bend, vibrato depth, pitch, volume/pan/surround/fx; then the 32 faders.
-- `sv = (struct UnkChannelVoice *)&D_main_8013D880[i];` at the top of the body. loop.c reduces this long-lived
-  DEST_REG giv into s5 (initialised `move s5,fp`), while the short-lived `&D_main_8013D880[i]` arguments of the inlined
+- `sv = (struct UnkChannelVoice *)&synthVoice[i];` at the top of the body. loop.c reduces this long-lived
+  DEST_REG giv into s5 (initialised `move s5,fp`), while the short-lived `&synthVoice[i]` arguments of the inlined
   modulator calls stay `addu aN,s1,fp`. An explicit `sv++` pointer biv instead loses the `fp` hoist and reduces
   `sv + 0x150` into a saved register of its own.
 - `evaluateVoiceModulatorRecordZero..Eight` and `refreshVoicePlaybackRate` are now non-static `inline` (their
@@ -514,12 +514,12 @@ build-check fork has no lead (it is `INCLUDE_ASM` there too, in `model_animation
     base).
 
 ### Needs the orchestrator
-- `reloc_addrs.txt`: the sweep loop's address pair is `D_main_8013D880 + 0x4C` in the original (cse anchors the four
+- `reloc_addrs.txt`: the sweep loop's address pair is `synthVoice + 0x4C` in the original (cse anchors the four
   sweep field addresses on it); splat names it `D_main_bss_8013D8CC` because resetMusyXEngineState indexes that field.
   These two lines fold it, after which the draft should match (code identical now):
 ```
-rom:0x8D800 reloc:MIPS_HI16 symbol:D_main_8013D880 addend:+0x4C
-rom:0x8D804 reloc:MIPS_LO16 symbol:D_main_8013D880 addend:+0x4C
+rom:0x8D800 reloc:MIPS_HI16 symbol:synthVoice addend:+0x4C
+rom:0x8D804 reloc:MIPS_LO16 symbol:synthVoice addend:+0x4C
 ```
   Writing the loop through the D8CC view (or the four separate views) cannot give one anchored base; so the draft keeps
   the pool-symbol form.
@@ -695,7 +695,7 @@ loop counts 2):
 - The nested-if compare also fixes the v0/v1 order that needed the no-op branch and the A8 weights: the two
   `sltu v0,v0,v1; beqz v0` tails are identical after reload, so jump2 cross-jumps them, and reorg puts the AE
   `sltu` in the `bne` delay slot, the exact target shape. The value-returning inline was never the source.
-- Idea 2 (one struct view over `D_main_8013D880`): loop.c turns the shared base symbol into one pointer giv
+- Idea 2 (one struct view over `synthVoice`): loop.c turns the shared base symbol into one pointer giv
   (`lbu v0,0xB9(t0)`), 194 instructions, score 164. Dead end; no reloc change is needed.
 - Duplicating `i++` into each `continue` path (while loop): loop.c duplicates the giv increment too, so the
   offset giv gains as much as i (score 60).
@@ -760,7 +760,7 @@ functions that differ only in relocation names, because they now use one symbol 
 |---|---|
 | `D_main_bss_8013ACF4_nv` alias (non-volatile view) | Replaced. One `extern volatile u8 D_main_bss_8013ACF4` (MusyX `synthIdleWaitActive`). The menus poll `anyAudioSlotActive` (sndIsIdle) from the game thread while the audio side allocates voices. A plain declaration breaks `initMusyXEngine` (the store goes into a delay slot); the volatile read in allocateSynthVoice still matches. |
 | `D_main_bss_8013D939_b` alias | Replaced. One `extern struct UnkPoolByte D_main_bss_8013D939[]`; `struct UnkVoiceSlotRecord` (the same layout) is deleted. Strict match. |
-| Volatile `D8D4_v`/`D8D5_v`/`D890_v`/`D894_v` aliases (findActiveVoiceByKeyPair, applyNoteEventToGroup) | Replaced with the one pool symbol: `D_main_8013D880[i].unk54` (new `u16` field at +0x54), `[..].unk10`, `[..].unk14`. The +0x55 byte load is the `u16` key passed to the `u8` parameter of musyxComputeNotePlaybackRate (gcc narrows the MEM to the low byte). Same base symbol means gcc sees the real overlap, so no volatile is needed. |
+| Volatile `D8D4_v`/`D8D5_v`/`D890_v`/`D894_v` aliases (findActiveVoiceByKeyPair, applyNoteEventToGroup) | Replaced with the one pool symbol: `synthVoice[i].unk54` (new `u16` field at +0x54), `[..].unk10`, `[..].unk14`. The +0x55 byte load is the `u16` key passed to the `u8` parameter of musyxComputeNotePlaybackRate (gcc narrows the MEM to the low byte). Same base symbol means gcc sees the real overlap, so no volatile is needed. |
 | 6-deep nest in findActiveVoiceByKeyPair | Removed. Not needed with the struct form: the plain read matches. |
 | `D_main_bss_8013ACA0_u` scalar alias (soundMacroOpPlaySampleKeymap) | Replaced. The seven `UnkWordBox`/`UnkByteBox` externs at 0x8013ACA0..B8 are now one `struct UnkSampleInfo D_main_bss_8013ACA0` (MusyX `SAMPLE_INFO newsmp`, the layout of the stack record in streamed_voices_3d_audio.c). The call takes `&D_main_bss_8013ACA0` in place of `(u8 *)&ACA8 - 8`. The rate computation is a small inline, `setVoicePlaybackRateInline` (MusyX DoSetPitch). |
 | 4-deep nest in `pushEffectEventInline` | Removed with the copy. `soundMacroPushEffectEvent` is written in MusyX's inpAddCtrl shape (`n = dest->count++; dest->events[n].type = ...` three times, no `ev` pointer). It matches out of line and inlined, so seqCmdHandler40-46 call it directly. |
@@ -769,7 +769,7 @@ functions that differ only in relocation names, because they now use one symbol 
 | `justify`: two-call third argument | Marked `TODO(revisit)`. The MusyX one-call form `(flags & 0x200) == 0` and a flag local both score 20. |
 
 **Relocation names.** findActiveVoiceByKeyPair, applyNoteEventToGroup and soundMacroOpPlaySampleKeymap now relocate
-against `D_main_8013D880+0xNN` and `D_main_bss_8013ACA0+0xNN`, where the reference object has splat's per-address
+against `synthVoice+0xNN` and `D_main_bss_8013ACA0+0xNN`, where the reference object has splat's per-address
 names (`D_main_bss_8013D8D4`, `D_main_bss_8013ACA8`, ...). The addresses are the same: both name sets are defined at
 those addresses in `build/tyler.elf.map`, so the ROM bytes do not change. The strict check passes after the next
 full build, hash check and `--snapshot`. These are C functions, so `reloc_addrs.txt` needs no change. Verified with
@@ -787,7 +787,7 @@ A legitimate form needs about 26 more pre-loop insns that later passes delete.
 
 **Reusable:**
 - Per-field symbols (`D_main_bss_8013D8xx`) for one struct array make gcc 2.7.2 treat neighbouring fields as
-  independent. Indexing the real base symbol (`D_main_8013D880[i].field`) restores the alias relation that the
+  independent. Indexing the real base symbol (`synthVoice[i].field`) restores the alias relation that the
   volatile views were faking. That can also remove loop-weight nests. The strict check then differs only in
   relocation names, so compare by address.
 - gcc 2.7.2 forces the constant address of a global *struct member* into a pseudo (`memory_address` through

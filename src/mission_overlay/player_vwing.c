@@ -114,8 +114,8 @@ extern f32 D_mission_overlay_80109920[3];
 f32 constMinusSinfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
-extern f32 D_mission_overlay_8010BDD8[4][2];
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
+extern f32 gStickNormalized[4][2];
+extern union ControllerSettings gControllerBindings[4];
 void scheduleSceneFormatMessageTimed(struct inner_player_struct *, s32);
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
@@ -144,8 +144,8 @@ static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
     }
 }
 
-#define VW_BUTTON(st) (D_main_bss_80130B88[(st)->slot].button)
-#define VW_CTRL(st) (D_mission_overlay_8010BE18[(st)->slot].asStruct)
+#define VW_BUTTON(st) (gPolledControllerPads[(st)->slot].button)
+#define VW_CTRL(st) (gControllerBindings[(st)->slot].asStruct)
 #define VW_BOOST(p) (*(f32 *)&(p)->unk190)
 
 void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
@@ -262,8 +262,8 @@ void updateVwingEngineEffect(struct VwingState *st, f32 dt) {
         s.f = 0.375f;
         computeBootConfigScaledVec4(st->slot, s.f, s.f, &D_main_bss_8013800C[st->slot], one, dt);
     }
-    poseVwingNode(st->obj[0], st->node[0], D_mission_overlay_8010BDD8[p->unk0B8][0] * 45.0f);
-    poseVwingNode(st->obj[1], st->node[1], D_mission_overlay_8010BDD8[p->unk0B8][0] * -45.0f);
+    poseVwingNode(st->obj[0], st->node[0], gStickNormalized[p->unk0B8][0] * 45.0f);
+    poseVwingNode(st->obj[1], st->node[1], gStickNormalized[p->unk0B8][0] * -45.0f);
 }
 
 void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 arg3, VwingVec *arg4) {
@@ -283,7 +283,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
     sp90 = arg3;
     s4 = &gPlayers[arg0->slot].inner;
     lookupHmtTextureByName((struct D_main_bss_801394E8_type *)s4->object, (u8 *)name, s0, &sp20m.v[0].x, 0, 0);
-    if (D_main_bss_80138D18[arg0->slot].camera->unk04 == 3) {
+    if (gSceneViewSlots[arg0->slot].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(&sp20m.v[0], &D_mission_overlay_80109974[s0], s4);
     }
     if (gPlayers[arg0->slot].inner.fire_mode == 1) {
@@ -292,7 +292,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         sp20m.v[0].x += sp50.x * 0.015f;
         sp20m.v[0].y += sp50.y * 0.015f;
         sp20m.v[0].z += sp50.z * 0.015f;
-        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
+        if (gSceneViewSlots[arg0->slot].camera->unk04 != 3) {
             goto done;
         }
     }
@@ -305,7 +305,7 @@ void orientVwingSubmodelByQuat(struct VwingState *arg0, s32 arg1, f32 arg2, u8 a
         ang = constMinusSinfApprox(vec3Dot(&sp20m.v[1], &sp70.v)) * 57.295776f;
         axis = &sp80.v;
         vec3Cross(axis, &sp20m.v[1], &sp70.v);
-        if (D_main_bss_80138D18[arg0->slot].camera->unk04 != 3) {
+        if (gSceneViewSlots[arg0->slot].camera->unk04 != 3) {
             ang *= 0.4f;
         } else {
             scale = 0.6f;
@@ -330,7 +330,7 @@ done:
     *arg4 = sp20m.v[0];
 }
 
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
+extern union ControllerSettings gControllerBindings[4];
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
@@ -347,7 +347,7 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
             p->unk160[0] = p->unk160[0] - dt;
             goto lock;
         }
-        if (D_main_bss_80130B88[st->slot].button & D_mission_overlay_8010BE18[st->slot].asStruct.fire_blasters) {
+        if (gPolledControllerPads[st->slot].button & gControllerBindings[st->slot].asStruct.fire_blasters) {
             mode = gPlayers[st->slot].inner.fire_mode;
             if (mode == 1) {
                 if (st->heat < 30.0f || st->unk1C == 0) {
@@ -408,10 +408,10 @@ void tickVwingEngineAudio(struct VwingState *st, f32 dt) {
             }
             st->unk1D = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[st->slot].button & 0xFF) & (u8)D_mission_overlay_8010BE18[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[st->slot].button & 0xFF) & (u8)gControllerBindings[st->slot].asStruct.fire_secondary, out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
-        if (D_main_bss_80130B88[st->slot].button & D_mission_overlay_8010BE18[st->slot].asStruct.fire_mode) {
+        if (gPolledControllerPads[st->slot].button & gControllerBindings[st->slot].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
             p->fire_mode ^= 1;
             st->angle = 0.0f;
@@ -447,7 +447,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     f32 *spawnArgs;
     struct CraftNpcCtx *ctx;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -471,8 +471,8 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         playerVwingInit(state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_8010996C);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         if (D_main_bss_80130B58 & 2) {
             ctx = allocateAndInitCraftNpcContext(0.13f, 0.26f, 0xB);
         } else {
@@ -516,7 +516,7 @@ s32 playerVwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 if (D_main_bss_80130B58 & 2) {
                     f32 sp18[0x30 / 4];
                     initVec4TripletFromArgs((void *)sp18, 1.4f, 1.4f, 1.4f);

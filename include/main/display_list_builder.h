@@ -12,7 +12,7 @@ struct DisplayListBuffer {
     Gfx displayList[0x20];          /* 0x008 */
 }; // size 0x108
 
-struct D_main_bss_8011A444 {
+struct gMaterialSlots {
     /* 0x0 */ u16 material_type;
     /* 0x2 */ u16 D_80128F08_index;
 }; // size 0x4
@@ -44,7 +44,7 @@ struct D_main_bss_8011D498_type {
     struct D_main_bss_80117C08_type *unk100[0x20]; /* 0x100 */
 }; // size 0x180
 
-extern struct D_main_bss_8011A444 *D_main_bss_8011A444;
+extern struct gMaterialSlots *gMaterialSlots;
 
 s32  registerSiCallback(void (*)(void));
 void findAndZeroTableSlotMatching(void (*)(void));

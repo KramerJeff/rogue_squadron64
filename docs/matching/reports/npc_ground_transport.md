@@ -3,7 +3,7 @@
 Final: `check_func.py` prints OBJECT MATCH. 7 newly matched functions, 1 draft, 1 not attempted (1297 insns).
 
 ## Matched
-- npcInitFullModel (147): needed a separate loop counter `j` for the init loop. If you reuse `i` (which also holds D_main_bss_80137CE4), a1 and v1 get swapped.
+- npcInitFullModel (147): needed a separate loop counter `j` for the init loop. If you reuse `i` (which also holds gMissionDifficulty), a1 and v1 get swapped.
 - npcTickEffectChannelC / D, playAttachmentMaterialFadeSound (81 each): same template as playAttachmentMaterialSoundVariantA in npc_train_car.c. The key detail is that the `u8 hit` from tickProgressChannel is passed as arg 5 of triggerCueWithSlotEffect.
 - npcTickEffectChannelE (106): the literal "a_b" comes from the compiler (it was in the function's own .s), and `D_mission_overlay_8010A9F4` is a separate extern (a single NpcCueDef).
 - transformCraftDualAnchorsAndApplyMotion (96): a cut-down copy of transformCraftAnchorsAndApplySubFx in npc_train_car.c (save the matrix struct, rotate, LOS check, switch(i), restore).

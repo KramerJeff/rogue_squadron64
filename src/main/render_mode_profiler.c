@@ -187,7 +187,7 @@ Gfx *emitMaterialRenderModeDL(Gfx *dl, s32 flags, s32 arg2) {
     mask = ~(0x2000 & -(D_main_bss_801143A8 != 0));
     mode = 0;
     if (!(flags & 0x10000)) {
-        mode = (D_main_bss_8011A870.unk28 != 0) << 3;
+        mode = (gFrameRenderState.unk28 != 0) << 3;
     }
     if ((arg2 & 0x14) == 4) {
         mode |= 4;
@@ -213,7 +213,7 @@ Gfx *emitMaterialRenderModeDL(Gfx *dl, s32 flags, s32 arg2) {
         g->words.w0 = 0xBA001402;
         g->words.w1 = 0x100000;
         m2 = (u8)mode;
-        if (!(flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
+        if (!(flags & 0x10000) && gFrameRenderState.unk28 != 0) {
             mode = m2 | 0x18;
         } else {
             mode = m2 | 0x10;
@@ -239,7 +239,7 @@ Gfx *emitMaterialRenderModeDLAlt(Gfx *dl, s32 flags, s32 arg2) {
 
     mode = 0;
     if (!(flags & 0x10000)) {
-        mode = (D_main_bss_8011A870.unk28 != 0) << 3;
+        mode = (gFrameRenderState.unk28 != 0) << 3;
     }
     if ((arg2 & 0x14) == 4) {
         mode |= 4;
@@ -262,7 +262,7 @@ Gfx *emitMaterialRenderModeDLAlt(Gfx *dl, s32 flags, s32 arg2) {
         g->words.w0 = 0xBA001402;
         g->words.w1 = 0x100000;
         m2 = (u8)mode;
-        if (!(flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
+        if (!(flags & 0x10000) && gFrameRenderState.unk28 != 0) {
             mode = m2 | 0x18;
         } else {
             mode = m2 | 0x10;

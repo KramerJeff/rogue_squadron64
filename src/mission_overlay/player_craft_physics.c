@@ -637,7 +637,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             if (0.0f < arg0->unk0CC[4]) {
                 arg0->unk0CC[4] = 0.0f;
             }
-            if (D_mission_overlay_8010BDD8[0][1] < -0.2f) {
+            if (gStickNormalized[0][1] < -0.2f) {
                 D_mission_overlay_8010BC6C = 0.0f;
             } else {
                 if (D_mission_overlay_8010BC6C != f) {
@@ -656,7 +656,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
                 *arg5 = 0;
                 *arg2 = (1.0f - D_mission_overlay_8010BC6C) * *arg2 + ang[0] * D_mission_overlay_8010BC6C;
             }
-            if (fabsfAsm(D_mission_overlay_8010BDD8[0][0]) > 0.2f) {
+            if (fabsfAsm(gStickNormalized[0][0]) > 0.2f) {
                 D_mission_overlay_8010BC70 = 0.0f;
             } else {
                 if (D_mission_overlay_8010BC70 != f) {
@@ -736,8 +736,8 @@ struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
 
     bestDist = 1e7f;
     best = NULL;
-    for (i = 0; i < ((struct SceneObjectList *)D_main_bss_801375D8.unk00)->count; i++) {
-        obj = ((struct SceneObjectList *)D_main_bss_801375D8.unk00)->items[i];
+    for (i = 0; i < ((struct SceneObjectList *)gLevelDat.unk00)->count; i++) {
+        obj = ((struct SceneObjectList *)gLevelDat.unk00)->items[i];
         if (obj->type != 2) {
             continue;
         }
@@ -785,10 +785,10 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
             arg0->frame.v.pos[1] = item->pos.y;
             arg0->frame.v.pos[2] = item->pos.z;
             rot = item->rot;
-            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + item->margin;
-            D_mission_overlay_8010B794 = D_main_bss_80136DC0.unk20[1] - item->margin;
-            D_mission_overlay_8010B798 = D_main_bss_80136DC0.unk2C[0] + item->margin;
-            D_mission_overlay_8010B79C = D_main_bss_80136DC0.unk2C[1] - item->margin;
+            D_mission_overlay_8010B790 = gLevelTerrain.unk20[0] + item->margin;
+            D_mission_overlay_8010B794 = gLevelTerrain.unk20[1] - item->margin;
+            D_mission_overlay_8010B798 = gLevelTerrain.unk2C[0] + item->margin;
+            D_mission_overlay_8010B79C = gLevelTerrain.unk2C[1] - item->margin;
             if (item->rangeMin < item->rangeMax) {
                 D_mission_overlay_8010B7A0 = item->rangeMin;
                 D_mission_overlay_8010B7A4 = item->rangeMax;
@@ -797,18 +797,18 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
                 D_mission_overlay_8010B7A4 = 15.0f;
             }
         } else {
-            arg0->frame.v.pos[0] = D_main_bss_80136DC0.unk20[0] + (D_main_bss_80136DC0.unk20[1] - D_main_bss_80136DC0.unk20[0]) * 0.5f;
-            arg0->frame.v.pos[2] = D_main_bss_80136DC0.unk2C[0] + (D_main_bss_80136DC0.unk2C[1] - D_main_bss_80136DC0.unk2C[0]) * 0.5f;
+            arg0->frame.v.pos[0] = gLevelTerrain.unk20[0] + (gLevelTerrain.unk20[1] - gLevelTerrain.unk20[0]) * 0.5f;
+            arg0->frame.v.pos[2] = gLevelTerrain.unk2C[0] + (gLevelTerrain.unk2C[1] - gLevelTerrain.unk2C[0]) * 0.5f;
             arg0->frame.v.pos[1] = wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - 10.0f;
             D_mission_overlay_8010B7A0 = -15.0f;
             D_mission_overlay_8010B7A4 = 15.0f;
             rot.x = 0.0f;
             rot.y = 0.0f;
             rot.z = 1.0f;
-            D_mission_overlay_8010B790 = D_main_bss_80136DC0.unk20[0] + 15.0f;
-            D_mission_overlay_8010B794 = D_main_bss_80136DC0.unk20[1] - 15.0f;
-            D_mission_overlay_8010B798 = D_main_bss_80136DC0.unk2C[0] + 15.0f;
-            D_mission_overlay_8010B79C = D_main_bss_80136DC0.unk2C[1] - 15.0f;
+            D_mission_overlay_8010B790 = gLevelTerrain.unk20[0] + 15.0f;
+            D_mission_overlay_8010B794 = gLevelTerrain.unk20[1] - 15.0f;
+            D_mission_overlay_8010B798 = gLevelTerrain.unk2C[0] + 15.0f;
+            D_mission_overlay_8010B79C = gLevelTerrain.unk2C[1] - 15.0f;
         }
     } else {
         arg0->frame.v.pos[0] = obj->pos[0];
@@ -907,18 +907,18 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }
     f2 = arg0->unk180.flags;
-    D_mission_overlay_8010CA1C |= 0x100;
+    gMissionFlags |= 0x100;
     arg0->unk180.flags = (f2 & 0xFFF6) | 0x190;
     arg0->frame.v.vel[1] = 0.0f;
     arg0->unk184 = 0.5f;
     setObjectFlagBit4(getNpcContextByIndex(arg0->unk0B6));
     arg0->unk0CC[29] = 0.0f;
-    tgt = D_main_bss_80138D18[arg0->unk0B8].camera;
+    tgt = gSceneViewSlots[arg0->unk0B8].camera;
     d[0] = arg0->frame.v.pos[0] - tgt->unk10.f[0];
     d[1] = arg0->frame.v.pos[1] - tgt->unk10.f[1];
     d[2] = arg0->frame.v.pos[2] - tgt->unk10.f[2];
     len = vec3Length(d);
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3) {
+    if (gSceneViewSlots[arg0->unk0B8].camera->unk04 == 3) {
         goto burst;
     }
     if (!(tgt->unk00 & 0x10) && tgt->unk04 == 2 && len < 0.75f) {
@@ -996,7 +996,7 @@ void spawnNpcDestructionDebris(struct inner_player_struct *arg0) {
     resetHudInstancesAndUnbindNpcs();
     triggerPlayerVehicleSpecialSlotEffect();
     f2 = arg0->unk180.flags;
-    D_mission_overlay_8010CA1C |= 0x100;
+    gMissionFlags |= 0x100;
     arg0->unk180.flags = (f2 & 0xFFFE) | 8;
     if ((f32)(rand() & 0x3F) * 0.015625f < 0.5f) {
         arg0->unk0CC[29] = -60.0f;
@@ -1178,17 +1178,17 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
     orthonormalizeFrame(arg0->frame.m);
     mat34CrossRowsAndCopyPos((void *)mtx, arg0->frame.m, 1.0f);
     updateCraftScaledMatrix(arg0);
-    tgt = D_main_bss_80138D18[arg0->unk0B8].camera;
+    tgt = gSceneViewSlots[arg0->unk0B8].camera;
     if (tgt->unk04 == 4) {
         if (tgt->unkD8 < 0.0f) {
             tgt->unkD8 += 0.5f;
             if (tgt->unkD8 > 0.0f) {
-                D_main_bss_80138D18[arg0->unk0B8].camera->unkD8 = 0.0f;
+                gSceneViewSlots[arg0->unk0B8].camera->unkD8 = 0.0f;
             }
         } else {
             tgt->unkD8 -= 0.5f;
             if (tgt->unkD8 < 0.0f) {
-                D_main_bss_80138D18[arg0->unk0B8].camera->unkD8 = 0.0f;
+                gSceneViewSlots[arg0->unk0B8].camera->unkD8 = 0.0f;
             }
         }
     }
@@ -1288,15 +1288,15 @@ end:
     return 0;
 }
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80138838;
-extern OSContPad D_main_bss_80130B88[];
+extern OSContPad gPolledControllerPads[];
 s32 func_mission_overlay_800AA6D0(struct MovingPoint *, f32, u16 *);
 void tickCutsceneObject(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
 
 /* advancePitchTowardTarget, inlined */
 static inline void advancePitchTowardTargetInline(struct inner_player_struct *arg0, f32 arg1) {
-    if (!(arg0->currentHealth <= 0.0f) && D_main_bss_80137CE4 != 3 && arg0->currentHealth != arg0->maxHealth &&
+    if (!(arg0->currentHealth <= 0.0f) && gMissionDifficulty != 3 && arg0->currentHealth != arg0->maxHealth &&
         D_mission_overlay_801096B8 != 0) {
         switch (arg0->unk0B4) {
             case 0:
@@ -1376,25 +1376,25 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
             arg0->advancedShieldTimer = 0.0f;
         }
     }
-    if (fabsfAsm(D_mission_overlay_8010BDD8[arg0->unk0B8][0]) > arg0->unk0CC[23]) {
-        if (D_mission_overlay_8010BDD8[arg0->unk0B8][0] > 0.0f) {
-            sx = D_mission_overlay_8010BDD8[arg0->unk0B8][0] - arg0->unk0CC[23];
+    if (fabsfAsm(gStickNormalized[arg0->unk0B8][0]) > arg0->unk0CC[23]) {
+        if (gStickNormalized[arg0->unk0B8][0] > 0.0f) {
+            sx = gStickNormalized[arg0->unk0B8][0] - arg0->unk0CC[23];
         } else {
-            sx = D_mission_overlay_8010BDD8[arg0->unk0B8][0] + arg0->unk0CC[23];
+            sx = gStickNormalized[arg0->unk0B8][0] + arg0->unk0CC[23];
         }
     } else {
         sx = 0.0f;
     }
-    if (fabsfAsm(D_mission_overlay_8010BDD8[arg0->unk0B8][1]) > arg0->unk0CC[24]) {
-        if (D_mission_overlay_8010BDD8[arg0->unk0B8][1] > 0.0f) {
-            sy = D_mission_overlay_8010BDD8[arg0->unk0B8][1] - arg0->unk0CC[23];
+    if (fabsfAsm(gStickNormalized[arg0->unk0B8][1]) > arg0->unk0CC[24]) {
+        if (gStickNormalized[arg0->unk0B8][1] > 0.0f) {
+            sy = gStickNormalized[arg0->unk0B8][1] - arg0->unk0CC[23];
         } else {
-            sy = D_mission_overlay_8010BDD8[arg0->unk0B8][1] + arg0->unk0CC[24];
+            sy = gStickNormalized[arg0->unk0B8][1] + arg0->unk0CC[24];
         }
     } else {
         sy = 0.0f;
     }
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 2 || D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3) {
+    if (gSceneViewSlots[arg0->unk0B8].camera->unk04 == 2 || gSceneViewSlots[arg0->unk0B8].camera->unk04 == 3) {
         sx *= 0.85f;
         sy *= 0.85f;
     }
@@ -1413,7 +1413,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     if (D_mission_overlay_801096B0 > 0.0f) {
         D_mission_overlay_801096B0 -= dt;
     }
-    if (D_main_bss_80138838 != 0 && (D_main_bss_80138D18[arg0->unk0B8].camera->unk00 & 0x80)) {
+    if (D_main_bss_80138838 != 0 && (gSceneViewSlots[arg0->unk0B8].camera->unk00 & 0x80)) {
         return;
     }
     flags = *(u16 *)((u8 *)&D_main_bss_8013800C[arg0->unk0B8] - 0xD0);
@@ -1451,7 +1451,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     }
     t = sx * arg0->unk0CC[11];
     if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
-        (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
         rotZ = t * arg0->unk0CC[17] * arg0->unk0CC[12];
         if (arg0->unk0B4 == 0 || arg0->unk0B4 == 5) {
             rotZ *= 1.2f;
@@ -1460,7 +1460,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
         rotZ -= -t * arg0->unk0CC[17] * arg0->unk0CC[12];
     }
     if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
-        !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
         t = sx * arg0->unk0CC[11];
         rotX -= t * arg0->unk0CC[19] * arg0->unk0CC[11];
         switch (arg0->unk0B4) {
@@ -1556,7 +1556,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     b[2] = mtx->m[8];
     ang = 90.0f - sinfApprox(vec3Dot(a, b)) * 57.29578f;
     if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 1) && sy == 0.0f && sx == 0.0f &&
-        !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+        !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
         if (fabsfAsm(ang) > 60.0f && (mtx->m[5] < 0.0f || gGameSettings.currentLevel == LEVEL_TALORAAN)) {
             D_mission_overlay_801096B9 = 1;
         }
@@ -1568,7 +1568,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     }
     if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 2) && sy == 0.0f && sx == 0.0f) {
         if ((gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) &&
-            (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll)) {
+            (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll)) {
             level = 0;
         } else {
             level = 1;
@@ -1596,7 +1596,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     if (gPlayers[arg0->unk0B8].inner.unk180.flags & 2) {
         D_mission_overlay_801096B9 = 1;
         level = 1;
-    } else if (D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.look_around) {
+    } else if (gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.look_around) {
         arg0->unk0CC[3] = 0.0f;
         arg0->unk0CC[4] = 0.0f;
         arg0->unk0CC[5] = 0.0f;
@@ -1721,13 +1721,13 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     }
     cur = arg0->unk0CC[5];
     target = bank + cur;
-    if (!(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll) &&
+    if (!(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll) &&
         (gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000)) {
         if (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
-            !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.look_around)) {
+            !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.look_around)) {
             if (fabsfAsm(mtx->m[5]) < 0.4f) {
                 t = 0.0f;
-                if (D_mission_overlay_8010BDD8[arg0->unk0B8][1] < 0.5f) {
+                if (gStickNormalized[arg0->unk0B8][1] < 0.5f) {
                     t = 1.0f;
                 }
                 if (fabsfAsm(t) != 0.0f) {
@@ -1748,7 +1748,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
     }
     if (!(gGameSettings.unlockAndSettingsFlags[arg0->unk0B8] & 0x01000000) ||
         (!(gPlayers[arg0->unk0B8].inner.unk180.flags & 2) &&
-         !(D_main_bss_80130B88[arg0->unk0B8].button & D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.roll) &&
+         !(gPolledControllerPads[arg0->unk0B8].button & gControllerBindings[arg0->unk0B8].asStruct.roll) &&
          level == 0)) {
         if (fabsfAsm(target) >= arg0->unk0CC[21]) {
             if ((inverted && sx < 0.0f) || (!inverted && sx > 0.0f)) {
@@ -1838,10 +1838,10 @@ void updatePlayerCraftPhysics(struct inner_player_struct *arg0, f32 dt) {
 }
 
 void applyCraftCapabilityFlags(struct inner_player_struct *arg0) {
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.pause;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.drop_camera;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.switch_view;
-    D_mission_overlay_8010BFA8[arg0->unk0B8] |= D_mission_overlay_8010BE18[arg0->unk0B8].asStruct.fire_mode;
+    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.pause;
+    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.drop_camera;
+    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.switch_view;
+    D_mission_overlay_8010BFA8[arg0->unk0B8] |= gControllerBindings[arg0->unk0B8].asStruct.fire_mode;
 }
 
 extern u32 D_main_bss_80130B18;
@@ -1884,7 +1884,7 @@ void initPlayerCraftMovementMode(struct inner_player_struct *arg0) {
     arg0->unk198[2] = 0.0f;
     arg0->unk198[1] = 0.0f;
     arg0->unk198[0] = 0.0f;
-    D_mission_overlay_8010CA1C &= ~0x100;
+    gMissionFlags &= ~0x100;
     applyCraftCapabilityFlags(arg0);
     populateCutsceneSubtitleTextIds();
     switch (arg0->unk0B4) {
@@ -2139,11 +2139,11 @@ struct UnkPitchState {
     f32 unkC4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u8 D_mission_overlay_801096B8;
 
 void advancePitchTowardTarget(struct UnkPitchState *arg0, f32 arg1) {
-    if (!(arg0->unkC0 <= 0.0f) && D_main_bss_80137CE4 != 3 && arg0->unkC0 != arg0->unkC4 && D_mission_overlay_801096B8 != 0) {
+    if (!(arg0->unkC0 <= 0.0f) && gMissionDifficulty != 3 && arg0->unkC0 != arg0->unkC4 && D_mission_overlay_801096B8 != 0) {
         switch (arg0->unkB4) {
             case 0:
             case 1:

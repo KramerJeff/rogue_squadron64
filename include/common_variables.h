@@ -11,6 +11,6 @@ Hopefully it doesn't become a variable landfill.
 */
 
 extern enum   PlayerCraft dDefaultCraftForLevel[NUM_LEVELS];
-extern u8 D_main_bss_80130B39; // 0x80130B39
+extern u8 gCinematicActive; // 0x80130B39
 
 #endif

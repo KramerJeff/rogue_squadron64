@@ -3540,13 +3540,13 @@ gNpcContextArray           = 0x80130BB8; // size:0x04
 gNpcContextArrayPtrs       = 0x80130BBC; // size:0x04
 // - next open slot in gNpcContextArray
 gNpcNextOpenSlot           = 0x80130BC8; // size:0x04
-D_main_bss_80136DC0        = 0x80136DC0; // size:0x58
+gLevelTerrain        = 0x80136DC0; // size:0x58 was D_main_bss_80136DC0
 hmpFile                    = 0x80136FC4; // type:u32
 // - ptr to stride-12 doubly-linked node pool (entry: {h:prev, h:next, w:val0 at +8}) allocated by allocAndInitDoublyLinkedNodePool12 (0x80041EF0); 4 readers in funcs_10 DAT cluster.
 gDoublyLinkedNodePool12    = 0x80136FCC; // type:u32 size:0x4
 D_main_bss_80137450        = 0x80137450; // size:0x58
 // - level dat state read by loadDatFile/updateActiveGridCellState (main/dat_file_loading); grid width/depth at +0x14/+0x18
-D_main_bss_801375D8        = 0x801375D8; // size:0x20
+gLevelDat        = 0x801375D8; // size:0x20 was D_main_bss_801375D8
 gPlayers                   = 0x80137DB8; // size:0x2A0
 
 gObjectiveCounts   = 0x80138060; // type:u32
@@ -3564,7 +3564,7 @@ hobObjectHashMap    = 0x801394B0; // type:u16 size:0x32
 // type_size:0x01 count:0x60
 D_main_801394F0     = 0x801394F0; // type:u8  size:0x60
 // - per-scene NPC slot pool, u16[0x20]; 0x80139574 is element [10] (reloc_addrs.txt)
-D_main_bss_80139560 = 0x80139560;
+gNpcCategoryHeads = 0x80139560; // was D_main_bss_80139560
 // - default MIDI channel controller records, u8[][134]; the 0x80140A17..95 field references are D_main_bss_80140A10 + n (reloc_addrs.txt)
 D_main_bss_80140A10 = 0x80140A10;
 
@@ -3592,12 +3592,12 @@ gPreviousButtonsPressed = 0x8013A950; // type:u32 size:0x10
 gNewButtonsPressed      = 0x8013A960; // type:u32 size:0x10
 
 // type_size:0x6 count:4
-D_main_bss_80130B88 = 0x80130B88; // type:OSContPad size:0x18
+gPolledControllerPads = 0x80130B88; // type:OSContPad size:0x18 was D_main_bss_80130B88
 
 // type_size:0x14 count:0x20
 
 // type_size:0x17C count:0x20
-D_main_8013D880 = 0x8013D880; // type:u32 size:0x2F80
+synthVoice = 0x8013D880; // type:u32 size:0x2F80 was D_main_8013D880
 
 aspTask    = 0x80149470; // type:OSTask size:0x40
 
@@ -3607,7 +3607,7 @@ D_main_bss_80149A00 = 0x80149A00; // type:u32 size:0x77C0
 // type_size:0x18 count:0x100
 D_main_bss_801511C0 = 0x801511C0; // type:u32 size:0x1800
 
-D_main_bss_801529C0 = 0x801529C0; // type:u32
+gCurrentSong = 0x801529C0; // type:u32 was D_main_bss_801529C0
 D_main_bss_801529C4 = 0x801529C4; // type:u32
 D_main_bss_801529CC = 0x801529CC; // type:u32
 D_main_80153420 = 0x80153420; // size:0x1228
@@ -3630,3 +3630,18 @@ junk_800007E8 = 0x800007E8; // type:u32
 junk_8003B40C = 0x8003B40C; // type:u8
 junk_800A1784 = 0x800A1784; // type:u8
 junk_800A5122 = 0x800A5122; // type:u8
+
+// Renamed symbols (tools/rename_symbols.py)
+gDisplayListHead = 0x8011DC58; // was D_main_bss_8011DC58
+gFrameRenderState = 0x8011A870; // was D_main_bss_8011A870
+gMissionDifficulty = 0x80137CE4; // was D_main_bss_80137CE4
+gSceneViewSlots = 0x80138D18; // was D_main_bss_80138D18
+gMainLoopWorkerId = 0x80138920; // was D_main_bss_80138920
+gFbArbiter = 0x80128E98; // was D_main_bss_80128E98
+gCinematicActive = 0x80130B39; // was D_main_bss_80130B39
+gTextureDataSlots = 0x80128F08; // was D_main_bss_80128F08
+gDataManifestSlot = 0x80137CFC; // was D_main_bss_80137CFC
+gMaterialSlots = 0x8011A444; // was D_main_bss_8011A444
+gActiveSubtitle = 0x80139010; // was D_main_bss_80139010
+gVtxCacheStamp = 0x801142C0; // was D_main_bss_801142C0
+cstep = 0x8013ACC0; // was D_main_bss_8013ACC0

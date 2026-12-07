@@ -81,7 +81,7 @@ void playerTieInterceptorInit(void *argv, s32 arg1, s32 arg2) {
     p->unk160[2] = 0.32f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.08f;
-    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(D_mission_overlay_8010BE18[arg0[0]].asStruct.thrust)] = 0.0f;
+    D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(gControllerBindings[arg0[0]].asStruct.thrust)] = 0.0f;
     *(u16 *)(arg0 + 2) = 0xFFFF;
 }
 
@@ -105,7 +105,7 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
         k = 0.375f;
-        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+        if ((gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust)) {
             k = 0.0f;
             speed -= 0.225f;
         }
@@ -113,14 +113,14 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.45f;
+        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)] * 0.45f;
         /* a max that flow/jump2 later delete (k is reassigned before use); it leaves the second
            countTrailingZeros16 call and the dead k loads, and sets the saved-register numbering */
-        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)];
+        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)];
         if (k < thr) {
             k = thr;
         }
-        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
+        if (!(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust) && p->unk0CC[7] < 3.375f) {
             one = e->f4;
             tmp = one * 3.375f;
             speed += 0.225f;
@@ -187,7 +187,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
     } else {
         lookupHmtTextureByName((void *)p->object, (u8 *)"a_b", sd & 1, m[0], NULL, 0);
     }
-    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
+    if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801099C4[(sd & 3) * 3], p);
         if (e->h8 != 0xFFFF) {
             dir[0] = e->target[0] - m[0][0];
@@ -207,7 +207,7 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
     play3DSoundEvent(0, (struct Unk3DVecCopy *)m[0], (struct Unk3DVecCopy *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
 
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
+extern union ControllerSettings gControllerBindings[4];
 
 void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
     struct inner_player_struct *p;
@@ -224,7 +224,7 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
         f = p->unk160[0];
         if (0.0f < f) {
             p->unk160[0] = f - dt;
-        } else if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_blasters) {
+        } else if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_blasters) {
             mode = players[e->idx].inner.fire_mode;
             if (mode == 1) {
                 p->unk160[0] = f + p->unk160[2];
@@ -243,10 +243,10 @@ void computeTieInterceptorOrientation(TieFire *e, f32 dt) {
                 p->blaster_to_fire = (p->blaster_to_fire + 1) & 3;
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, p->blaster_to_fire, out[0]);
         }
-        if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
+        if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_mode) {
             p->fire_mode++;
             if ((s32)p->fire_mode >= 3) {
                 p->fire_mode = 0;
@@ -279,7 +279,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
     u16 args[2];
     f32 *spawnArgs;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -303,8 +303,8 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         playerTieInterceptorInit(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_801099BC);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 7);
         args[0] = self->unk16;
         args[1] = p->unk0B4;
@@ -343,7 +343,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         p = &gPlayers[state[0]].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);

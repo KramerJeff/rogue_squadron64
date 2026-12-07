@@ -33,8 +33,8 @@ u32 getControllerButtonAndStick(u8 arg0) {
     u32 var_s0;
 
     var_s0 = 0;
-    if (D_main_bss_80130B88[arg0].errno == 1) {
-        var_s0 = D_main_bss_80130B88[arg0].button;
+    if (gPolledControllerPads[arg0].errno == 1) {
+        var_s0 = gPolledControllerPads[arg0].button;
     }
     if (gGameSettings.unk16 == 0) {
         var_fv1 = getControllerStickXPercentage(arg0);
@@ -81,7 +81,7 @@ void initNewAndPreviousButtonsPressed(void) {
 }
 
 s32 isControllerStickReady(u8 arg0) {
-    return D_main_bss_80130B88[arg0].errno == 1;
+    return gPolledControllerPads[arg0].errno == 1;
 }
 
 u32 readControllerInputs(u8 arg0) {
@@ -131,11 +131,11 @@ f32 getControllerStickYPercentageGated(u8 arg0) {
 }
 
 f32 getControllerStickXPercentage(u8 arg0) {
-    return (f32)D_main_bss_80130B88[arg0].stick_x / 128.0;
+    return (f32)gPolledControllerPads[arg0].stick_x / 128.0;
 }
 
 f32 getControllerStickYPercentage(u8 arg0) {
-    return (f32)D_main_bss_80130B88[arg0].stick_y / 128.0;
+    return (f32)gPolledControllerPads[arg0].stick_y / 128.0;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/controller_input", fake_func_8007A0E8);

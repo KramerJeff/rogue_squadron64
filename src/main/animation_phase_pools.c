@@ -85,12 +85,12 @@ u16 loadAssetIntoNewSlot(char *name, char *assetName) {
     e->unk6 = 0x8000;
     e->unkC = 0;
     e->unk8 = 0;
-    file = rs_malloc(get_asset_size_extra(D_main_bss_80137CFC, assetName), 0);
-    size = get_asset_size_simple(D_main_bss_80137CFC, assetName);
+    file = rs_malloc(get_asset_size_extra(gDataManifestSlot, assetName), 0);
+    size = get_asset_size_simple(gDataManifestSlot, assetName);
     p = file;
-    h = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, assetName, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)h, 0, size, file);
-    teardownAssetDma(D_main_bss_80138920, (void *)h);
+    h = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)h, 0, size, file);
+    teardownAssetDma(gMainLoopWorkerId, (void *)h);
     e->unk4 = 0;
     while ((u32)(file + size - p) > 0x10) {
         p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);

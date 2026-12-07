@@ -19,7 +19,7 @@ Final: `check_func.py src/mission_overlay/npc_water_craft.c` -> 6 matched in C, 
 
 ## Local types / externs added (all in the .c)
 - struct CraftActor: 0x24 vec, 0x30 hmt, 0x34 tmpl, 0x38 obj, 0x3C/0x44/0x4C child objects [2], 0x54/0x5C/0x64 bones [2], 0x6C/0x70 f32, 0x74/0x7C f32[2] rotations, 0x99 kind, 0x9A/0x9B, 0x9C, 0xA0, 0xA4[2], 0xAC[2] f32.
-- struct CraftTmpl: 0x6C, 0x90, 0xA8, 0xCC..0xD8; per-difficulty arrays at 0xB8..0xC8 and 0xDC, indexed by D_main_bss_80137CE4.
+- struct CraftTmpl: 0x6C, 0x90, 0xA8, 0xCC..0xD8; per-difficulty arrays at 0xB8..0xC8 and 0xDC, indexed by gMissionDifficulty.
 - struct CraftCueDef (D_8010AFB0, stride 0x20: pos[2][3], val[2]); CraftCueDefB view for D_8010AFBC.
 - struct CraftAnchorDef (D_8010AFF0, stride 0x60: unk18[2][3], unk30/38/40/48/50/58 [2]).
 - struct CraftBone (same layout as npc_train_car DebrisBone), CraftMat (f32 m[4][3]), CraftVec3/CraftColor, SplVec3; extern D_8010AF6C (reference vec3), D_800A82D4 ("a", also used by asm), D_800A8304 (color, still INCLUDE_RODATA).
@@ -115,7 +115,7 @@ instruction count) -> MATCH.
 ### Shared with the sibling giants
 - Same handler skeleton as npcDebrisFieldUpdate (npc_debris_field) and npcGroundTroopUpdate (npc_ground_troops): `self` is
   `struct D_80130BB8_type *`, `msg` `u16`, context in `self->unk04`; slot ids from
-  `D_main_bss_80139560[cond == 1 ? a : b]`; `name = (char *)(tmpl->nameOffset + (s32)tmpl)`; the
+  `gNpcCategoryHeads[cond == 1 ? a : b]`; `name = (char *)(tmpl->nameOffset + (s32)tmpl)`; the
   `initActorAsType1(..., ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f)` reload pattern; the
   out-of-range tail `if (unk88 == 0 || isNpcWithinActiveReferenceRange(..) != 0) c = 0; else if (++c >= 0x15) {...}`
   (`s8` counter, compiled to the target's `beql` form first time); teardown, hit and detail-change blocks are the

@@ -121,7 +121,7 @@ struct CinematicLoopCtx {
     u8 pad04[0x5C];
 }; // size = 0x60
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u8 D_main_bss_80130B38;
 extern u8 D_main_bss_80130BA0;
 extern u8 D_cinematic_overlay_800B09B0;
@@ -188,13 +188,13 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         applyVolumeSettingsToMixer();
     }
     gGameSettings.currentLevel = gCurrentLevel = level;
-    D_main_bss_80137CE4 = 0;
+    gMissionDifficulty = 0;
     D_cinematic_overlay_800B0B22 = 0;
     D_cinematic_overlay_800B0B2C = 0.0f;
     D_cinematic_overlay_800B0B1F = 0;
     D_main_bss_8013889C = 0;
     D_cinematic_overlay_800B09B0 = 3;
-    D_main_bss_80130B39 = 1;
+    gCinematicActive = 1;
     D_main_bss_80130BA0 = type == 1;
     b38 = 0;
     if (type == 2) {
@@ -320,13 +320,13 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         npcIncomingMissileUpdate(&ctx.head, dt);
         tickCutsceneNpcSlots(gCurrentCutsceneFile, dt);
         dtArg = dt;
-        slotDispatcherIter(D_main_bss_80139560[6], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[8], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[10], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[3], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[4], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[7], 3, &dtArg);
-        slotDispatcherIter(D_main_bss_80139560[27], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[6], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[8], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[10], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[3], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[4], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[7], 3, &dtArg);
+        slotDispatcherIter(gNpcCategoryHeads[27], 3, &dtArg);
         updateGridLayerScroll(dt);
         tickWrappingTimerAccumulatorList(dt);
         loadGridCellTilesByDistance(dt);
@@ -365,7 +365,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
             gGameSettings.unlockAndSettingsFlags[1] |= 1;
         }
     }
-    D_main_bss_80130B39 = 0;
+    gCinematicActive = 0;
     D_main_bss_80130BA0 = 0;
     D_main_bss_80130B38 = 0;
     if (type == 2 && level == 0x13) {
@@ -631,12 +631,12 @@ void cinematicSlotBatchDispatch(struct CinematicListNode **arg0, u8 arg1) {
     struct CinematicListNode *node;
     struct CinematicListNode *head;
 
-    slotDispatcherIter(D_main_bss_80139560[3], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    slotDispatcherIter(D_main_bss_80139560[4], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    slotDispatcherIter(D_main_bss_80139560[6], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    slotDispatcherIter(D_main_bss_80139560[8], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    slotDispatcherIter(D_main_bss_80139560[10], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
-    slotDispatcherIter(D_main_bss_80139560[7], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[3], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[4], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[6], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[8], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[10], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
+    slotDispatcherIter(gNpcCategoryHeads[7], 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
     slotDispatcherIter(D_main_bss_80130BA2, 4, (UNIDENTIFIED_TYPE *)&D_cinematic_overlay_800B0A00);
     // Probably a list-insert macro in the original: the do/while (0) wrapper is needed to match.
     do {
@@ -1512,7 +1512,7 @@ struct cuts_file_flags {
 extern s32 D_cinematic_overlay_800B1EA0[];
 extern s32 D_cinematic_overlay_800B1EE0;
 extern s32 D_cinematic_overlay_800B1EE4;
-extern OSId D_main_bss_80138920;
+extern OSId gMainLoopWorkerId;
 
 void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
     struct cuts_0058_flags *e;
@@ -1569,7 +1569,7 @@ void initCutsceneAudioChannels(struct cuts_file_constant *arg0) {
         }
         if (!(e->unk08.w & 0x20000)) {
             id = gCutsceneIdMappingTable[e->unk08.w & 0xFFFF].unk0;
-            loadSongAssetByName(D_main_bss_80138920, id);
+            loadSongAssetByName(gMainLoopWorkerId, id);
             D_cinematic_overlay_800B1EA0[D_cinematic_overlay_800B1EE4++] = id;
             for (j = i + 1; j < ((struct cuts_file_flags *)arg0)->unk0058_active_count; j++) {
                 if (((struct cuts_file_flags *)arg0)->unk0058[j].sub_type == 1) {
@@ -1660,7 +1660,7 @@ struct CinematicVideoMode {
 };
 
 extern u8 D_cinematic_overlay_800B0960[];
-extern s32 D_main_bss_80137CFC;
+extern s32 gDataManifestSlot;
 extern u16 D_cinematic_overlay_800B09B2;
 extern u16 D_cinematic_overlay_800B09B4;
 extern u16 D_cinematic_overlay_800B09B6;
@@ -1723,7 +1723,7 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
         } while (0);
     }
     runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
-    D_main_bss_80137CFC = findManifestEntryByName("data");
+    gDataManifestSlot = findManifestEntryByName("data");
     clearSceneBssRegion(2);
     initNpcSlotList();
     allocNpcContextArrays();
@@ -3422,11 +3422,11 @@ void noopHandler_800AEB30(struct cuts_file_constant *arg0) {
 }
 
 extern u8 D_cinematic_overlay_800B0960[];
-extern s32 D_main_bss_80137CFC;
+extern s32 gDataManifestSlot;
 
 void freeCutsceneResources(void) {
     freeTxtFile();
-    freeManifestSegmentAssets(D_main_bss_80137CFC);
+    freeManifestSegmentAssets(gDataManifestSlot);
     zmemcpy((u8 *)&gBootConfig, D_cinematic_overlay_800B0960, 0x50);
 }
 
@@ -3577,7 +3577,7 @@ void destroyAllNpcsInSlotChain(s32 arg0) {
     struct findActiveNpcInSlotChain_arg1 sp10;
     u16 temp_a0;
 
-    while ((temp_a0 = findActiveNpcInSlotChain(D_main_bss_80139560[arg0], &sp10)) != 0xFFFF) {
+    while ((temp_a0 = findActiveNpcInSlotChain(gNpcCategoryHeads[arg0], &sp10)) != 0xFFFF) {
         destroyNpcSlotByIndex(temp_a0);
     }
 }

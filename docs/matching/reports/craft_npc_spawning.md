@@ -107,7 +107,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
   union DebrisMsg *)` or take `void *` with the union kept local.
 - Local prototypes: `applyNamedEffectParameterDefault(char *, char *, s32, u8)` (matches its definition in
   cinematic_overlay/cutscene_player.c) and `transformMeshPartIntoWorld(u8 *, void *)` (matches main/object_collision.c); neither has a
-  header. `D_main_bss_8013957C` is its own splat symbol (element 14 of `D_main_bss_80139560`), declared locally as
+  header. `D_main_bss_8013957C` is its own splat symbol (element 14 of `gNpcCategoryHeads`), declared locally as
   `extern u16`.
 - Housekeeping slip: early in the session I wrote `chk.sh`, `func.c`, `splice.sh` and `new.c` into the session
   scratchpad shared with the orchestrator; `chk.sh` already existed there and was overwritten (`new.c` may have
@@ -126,7 +126,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
 - `volatile` removed from `SplineWalkerState.pos`, `StubMarkerState.pos` and `D_main_bss_80139594`. The volatile
   chain only kept the `D_main_bss_80139594` load below the `state->pos` stores. Reading the slot index as an aggregate
   member does the same: `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `D_main_bss_80139594` is element [26] of
-  the slot pool `D_main_bss_80139560`, and `D_main_bss_80139560[26]` gives identical code with only the relocation name
-  different (`D_main_bss_80139560+0x34`), like the `[10]` uses in this file.
+  the slot pool `gNpcCategoryHeads`, and `gNpcCategoryHeads[26]` gives identical code with only the relocation name
+  different (`gNpcCategoryHeads+0x34`), like the `[10]` uses in this file.
 - Kept, comments present: the trailing `.word` padding block (the allowed form) and the depth-1 `do {} while (0)` in
   `updateDestructionDebrisNpc` (re-tested: still needed, OBJECT DIFFERS without it).

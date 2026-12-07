@@ -374,7 +374,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   enables the draft (`dat_npc_setup`: 39 lines, `cutscene_player`: 17 lines, then exact matches; `menu_screens`
   `menuSubtype02Handler` needed 9 `MIPS_LO16` lines). The `rom:` value is the ROM offset printed first in each asm
   line comment `/* ROM VRAM INSN */`; if a site is a bare offset with no `%lo`, the HI may need a line too.
-- **A target that names `sym+0x14` as its own label** (`D_main_bss_801375EC` instead of `D_main_bss_801375D8 +
+- **A target that names `sym+0x14` as its own label** (`D_main_bss_801375EC` instead of `gLevelDat +
   0x14`): a symbol size in `symbol_files` does not fold such a label; propose `addend:` reloc lines instead
   (`dat_file_loading`), e.g. `rom:0xB9620 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4`.
 - **A `D_*` label inside your function** (`alabel` in the target `.s`; `check_func.py` reports it MISSING and

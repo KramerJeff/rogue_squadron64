@@ -5,13 +5,13 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
 
 - `freeTextureDataSlot` (106): matched, old score-6 draft removed. The copy loop uses byte pointers with `*(u32 *)`
   accesses, and the length `n` is copied into the shared loop counter `i`.
-- Original bug, kept: after the second search loop ends without a hit, `D_main_bss_80128F08[i].unk00` is read with
+- Original bug, kept: after the second search loop ends without a hit, `gTextureDataSlots[i].unk00` is read with
   `i == D_main_bss_80128EF0`, one entry past the table (it is the format argument of freeTextureTlutBlock).
 
 ## Legitimacy fixes
 
 - `freeTextureDataSlot` is back to `INCLUDE_ASM`, with a bug-free draft (score 87). The read described above is out
-  of bounds of the real array, not only past an in-use count: both allocators size `D_main_bss_80128F08` for exactly
+  of bounds of the real array, not only past an in-use count: both allocators size `gTextureDataSlots` for exactly
   `D_main_bss_80128EF0` entries of 0x24 bytes, and every loop treats that value as the capacity (unused slots have
   `unk00 == 0`).
 - The original game does this. At ROM 0x1F53C-0x1F554 it reloads the table, indexes it with `a1` (the counter of the
@@ -67,7 +67,7 @@ Nothing needed outside the file.
 
 ## Original-bug reproduction (2026-12-01)
 
-`freeTextureDataSlot`: **MATCH**. Owner decision: reproduce the original bug. The `format` local is gone; the TLUT format is read as `D_main_bss_80128F08[i].unk00` with `i == D_main_bss_80128EF0`, one entry past the table, as the target does.
+`freeTextureDataSlot`: **MATCH**. Owner decision: reproduce the original bug. The `format` local is gone; the TLUT format is read as `gTextureDataSlots[i].unk00` with `i == D_main_bss_80128EF0`, one entry past the table, as the target does.
 
 ## Depth pass: loadTextureTile (2026-12-03)
 

@@ -66,10 +66,10 @@ s32 loadSaveDataIfNotLoaded(void);
 
 extern u8 D_main_bss_8013A5B1;
 extern u8 D_main_bss_80130B38;
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern u8 D_main_bss_80130B3A;
 extern u8 D_main_bss_80130BA0;
-extern s32 D_main_bss_80137CFC;
+extern s32 gDataManifestSlot;
 
 void runIdleFramesAndLoadSaveData(void) {
     struct IdleCameraArgs camera;
@@ -98,7 +98,7 @@ void runIdleFramesAndLoadSaveData(void) {
     } while (i < 0x20);
     rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
-    D_main_bss_80137CFC = findManifestEntryByName("data");
+    gDataManifestSlot = findManifestEntryByName("data");
     D_main_bss_8013A5B0 = 0;
     D_main_bss_8013A5B1 = 0;
     asset = load_asset("gamesave");
@@ -115,9 +115,9 @@ void runIdleFramesAndLoadSaveData(void) {
         goto reset;
     }
     i = 0;
-    freeManifestSegmentAssets(D_main_bss_80137CFC);
+    freeManifestSegmentAssets(gDataManifestSlot);
     D_main_bss_80130B3A = 0;
-    D_main_bss_80130B39 = 0;
+    gCinematicActive = 0;
     D_main_bss_80130BA0 = 0;
     D_main_bss_80130B38 = 0;
     gMissionState.unk20 = 1;
@@ -722,7 +722,7 @@ void triggerSaveMessage(void) {
     struct D_80111100_type *msg = rs_malloc(0x14, 0);
 
     rs_memset((u8 *)msg, 0, 0x14);
-    sendServiceMessage(D_main_bss_80138920, D_main_800A0A60, msg, 0);
+    sendServiceMessage(gMainLoopWorkerId, D_main_800A0A60, msg, 0);
 }
 
 void *recvServiceMessage(s32);

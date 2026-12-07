@@ -21,7 +21,7 @@ struct MaterialPoolEntry {
     struct DisplayListBuffer *unk14;   /* 0x14 */
 }; // size 0x18
 
-struct D_main_bss_80128F08 {
+struct gTextureDataSlots {
     u16   unk00;            /* 0x00 */
     u8    unk02;            /* 0x02 */
     u8    unk03;            /* 0x03 */

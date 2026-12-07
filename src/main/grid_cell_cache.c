@@ -224,7 +224,7 @@ void loadLevelTextureCache(s32 arg0) {
         D_main_bss_80137614[i].unk08 = 0xFFFF;
     }
     rs_free(cache);
-    D_main_bss_80137A48 = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "level/tex", 0);
+    D_main_bss_80137A48 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, "level/tex", 0);
     for (i = 0; i < 0x20; i++) {
         D_main_bss_80137A20[i] = 0;
         D_main_bss_80137620[i].busySlot = i;
@@ -279,16 +279,16 @@ struct GridCellNode *getGridCellValueAt(s32 col, s32 row, s32 mode) {
     struct GridCellNode *cell;
     struct hmp_tile *tile;
 
-    if (col < 0 || col >= D_main_bss_80136DC0.width || row < 0 || row >= D_main_bss_80136DC0.height) {
+    if (col < 0 || col >= gLevelTerrain.width || row < 0 || row >= gLevelTerrain.height) {
         return clampGridCellLookup(col, row);
     }
-    idx = col + row * D_main_bss_80136DC0.width;
-    i = D_main_bss_80136DC0.unk08[idx];
+    idx = col + row * gLevelTerrain.width;
+    i = gLevelTerrain.unk08[idx];
     entryIdx = i;
     if (entryIdx != 0xFFFF && (i & 0x8000) && mode) {
         return (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
     }
-    if ((D_main_bss_80136DC0.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
+    if ((gLevelTerrain.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
         return NULL;
     }
     cells = D_main_bss_80137A5C;
@@ -317,7 +317,7 @@ struct GridCellNode *getGridCellValueAt(s32 col, s32 row, s32 mode) {
             if (gDoublyLinkedNodePool12[i].prev != 0xFFFF) {
                 gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[i].prev].next = gDoublyLinkedNodePool12[i].next;
             } else {
-                D_main_bss_80136DC0.unk08[cell->col + cell->row * D_main_bss_80136DC0.width] = gDoublyLinkedNodePool12[i].next;
+                gLevelTerrain.unk08[cell->col + cell->row * gLevelTerrain.width] = gDoublyLinkedNodePool12[i].next;
             }
             if (gDoublyLinkedNodePool12[i].next != 0xFFFF) {
                 gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[i].next].prev = gDoublyLinkedNodePool12[i].prev;
@@ -358,8 +358,8 @@ done:
     }
     cell->col = col;
     cell->row = row;
-    tile = &D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[idx] & 0x1FFF];
-    cell->unk50 = (tile->min_height + (tile->max_height - tile->min_height) * 0.5f) * D_main_bss_80136DC0.unk10 *
+    tile = &gLevelTerrain.tiles[gLevelTerrain.tile_indices[idx] & 0x1FFF];
+    cell->unk50 = (tile->min_height + (tile->max_height - tile->min_height) * 0.5f) * gLevelTerrain.unk10 *
                   0.00390625f * 0.5f;
     cell->u.s.flags = 3;
     return cell;
@@ -367,7 +367,7 @@ done:
 
 /* Clamps (col, row) into the height map and returns the cell for it, creating it when missing. As in the
    original, an in-range col with row >= 0 always clamps y to the last row. D_main_bss_80136DFA is
-   D_main_bss_80136DC0.height; the asm names it separately. */
+   gLevelTerrain.height; the asm names it separately. */
 struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     s32 x;
     s32 y;
@@ -393,11 +393,11 @@ struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
         y = 0;
         goto done;
     }
-    inRange = col < D_main_bss_80136DC0.width;
+    inRange = col < gLevelTerrain.width;
     if (!inRange) {
-        x = D_main_bss_80136DC0.width - 1;
+        x = gLevelTerrain.width - 1;
         if (row >= 0) {
-            lim = D_main_bss_80136DC0.height;
+            lim = gLevelTerrain.height;
             y = row;
 clampY:
             if (row >= lim) {
@@ -411,7 +411,7 @@ clampY:
         if (col >= 0) {
             x = col;
             if (!inRange) {
-                x = D_main_bss_80136DC0.width - 1;
+                x = gLevelTerrain.width - 1;
             }
         }
         y = 0;
@@ -420,13 +420,13 @@ clampY:
         if (col >= 0) {
             x = col;
             if (!inRange) {
-                x = D_main_bss_80136DC0.width - 1;
+                x = gLevelTerrain.width - 1;
             }
         }
         y = D_main_bss_80136DFA - 1;
     }
 done:
-    entry = D_main_bss_80136DC0.unk08[x + y * D_main_bss_80136DC0.width];
+    entry = gLevelTerrain.unk08[x + y * gLevelTerrain.width];
     entryIdx = entry;
     if (entryIdx != 0xFFFF && (entry & 0x8000)) {
         head = (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].ukn08;
@@ -470,7 +470,7 @@ done:
     return clampGridCellLookup(col, row);
 }
 
-extern u16 *D_main_bss_80136DCC; /* D_main_bss_80136DC0.tex_pointer; the asm names it separately */
+extern u16 *D_main_bss_80136DCC; /* gLevelTerrain.tex_pointer; the asm names it separately */
 extern s32 D_main_8009DED0;
 
 void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
@@ -516,7 +516,7 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
             processGridCellByDistance(&D_main_bss_80137A5C[cell->unk08], 1.0f);
         }
     } else {
-        i = cell->col + cell->row * D_main_bss_80136DC0.width;
+        i = cell->col + cell->row * gLevelTerrain.width;
         pool = D_main_bss_80137A5C;
         slot = D_main_bss_80136FC0;
         pool[cell->next].prev = cell->prev;
@@ -529,7 +529,7 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         D_main_bss_80137A5C[0].next = cell->index;
         if (cell->u.s.flags & 0x20) {
             link = &D_main_bss_80137A5C[cell->unk08];
-            i = link->col + link->row * D_main_bss_80136DC0.width;
+            i = link->col + link->row * gLevelTerrain.width;
             cell->unk1E = link->unk1E;
             processGridCellByDistance(link, 1.0f);
         } else {
@@ -546,16 +546,16 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
             } else {
                 D_main_bss_80136FC0 = gDoublyLinkedNodePool12[slot].next;
             }
-            gDoublyLinkedNodePool12[slot].next = D_main_bss_80136DC0.unk08[i];
+            gDoublyLinkedNodePool12[slot].next = gLevelTerrain.unk08[i];
             if (gDoublyLinkedNodePool12[slot].next != 0xFFFF) {
-                gDoublyLinkedNodePool12[D_main_bss_80136DC0.unk08[i]].prev = slot;
+                gDoublyLinkedNodePool12[gLevelTerrain.unk08[i]].prev = slot;
             }
             gDoublyLinkedNodePool12[slot].prev = 0xFFFF;
             gDoublyLinkedNodePool12[slot].unk04 = 0;
             do {
                 gDoublyLinkedNodePool12[slot].unk06 = i;
             } while (0);
-            D_main_bss_80136DC0.unk08[i] = slot | 0x8000;
+            gLevelTerrain.unk08[i] = slot | 0x8000;
             gDoublyLinkedNodePool12[slot].ukn08 = (u32)cell;
             cell->unk1E = slot;
         }
@@ -563,13 +563,13 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
             /* integer address arithmetic: ofs holds the tile offset here and the tex entry address below; sharing
                one variable gives the later address the a2 preference this one has */
             ofs = i * 2;
-            tileIdx = *(u16 *)(ofs + (s32)D_main_bss_80136DC0.tile_indices);
+            tileIdx = *(u16 *)(ofs + (s32)gLevelTerrain.tile_indices);
         } while (0);
-        tile = &D_main_bss_80136DC0.tiles[tileIdx & 0x1FFF];
+        tile = &gLevelTerrain.tiles[tileIdx & 0x1FFF];
         if (tileIdx & 0x8000) {
             cell->u.s.flags |= 4;
         }
-        if (*(u16 *)(ofs + (s32)D_main_bss_80136DC0.tile_indices) & 0x4000) {
+        if (*(u16 *)(ofs + (s32)gLevelTerrain.tile_indices) & 0x4000) {
             cell->u.s.flags |= 8;
         }
         if (tile->flags & 8) {
@@ -599,7 +599,7 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         return;
     }
     slot = (s32)tex;
-    ctx = &D_main_bss_80136DC0;
+    ctx = &gLevelTerrain;
     // TODO(revisit): owner-approved dead-code trick (2026-12-03): a dead store behind a NULL check on tex.
     // flow deletes the store (nx is reassigned below) and jump2 the empty branch, but the test keeps the shift
     // in tex live past ctx's birth, which keeps ctx out of a1 so that it takes t2.
@@ -655,9 +655,9 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
         return;
     }
     layer = &D_main_bss_80137614[entry];
-    ((u16 *)D_main_bss_80136DC0.tex_pointer)[(u16)(slot | 1)] = entry;
+    ((u16 *)gLevelTerrain.tex_pointer)[(u16)(slot | 1)] = entry;
     if (layer->unk08 != 0xFFFF) {
-        ((u16 *)D_main_bss_80136DC0.tex_pointer)[layer->unk08 | 1] = 0xFFFF;
+        ((u16 *)gLevelTerrain.tex_pointer)[layer->unk08 | 1] = 0xFFFF;
     }
     D_main_bss_80137614[layer->next].prev = layer->prev;
     D_main_bss_80137614[layer->prev].next = layer->next;
@@ -671,8 +671,8 @@ void processGridCellByDistance(struct GridCellNode *cell, f32 dist) {
     layer->isLoaded = 0;
     D_main_bss_80137A20[i] = 1;
     D_main_bss_80137620[i].texture = (struct HudTextureRef *)layer;
-    D_main_bss_80137620[i].index = ((u16 *)D_main_bss_80136DC0.tex_pointer)[layer->unk08];
-    sendServiceMessage(D_main_bss_80138920, D_main_bss_80137A40, (struct D_80111100_type *)&D_main_bss_80137620[i], 0);
+    D_main_bss_80137620[i].index = ((u16 *)gLevelTerrain.tex_pointer)[layer->unk08];
+    sendServiceMessage(gMainLoopWorkerId, D_main_bss_80137A40, (struct D_80111100_type *)&D_main_bss_80137620[i], 0);
     D_main_8009DED0++;
 }
 
@@ -752,7 +752,7 @@ void teardownGridLayerWorker(void) {
     // original game bug, kept to match: unregisters the HUD texture worker without waiting for an in-flight
     // setupAssetDma reply; safe only because its queue drains during the last frame's wait (ISSUES.md P2a)
     unregisterServiceWorker(D_main_bss_80137A40);
-    teardownAssetDma(D_main_bss_80138920, D_main_bss_80137A48);
+    teardownAssetDma(gMainLoopWorkerId, D_main_bss_80137A48);
 }
 
 extern u8 D_main_bss_80137A20[];

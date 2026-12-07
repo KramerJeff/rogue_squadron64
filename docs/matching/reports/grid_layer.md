@@ -17,7 +17,7 @@ Matched: `selectGridCellTileVariant`, `buildGridCellLabel`, `populateCraftSelect
 - `loadGridCellTilesByDistance`: their body.
 - Rodata: removed `INCLUDE_RODATA D_main_8003A604`; the two padding words are now
   `const u32 D_main_8003A608[2]` after `populateCraftSelectGrid`.
-- Local types: `GridTileEnt`, `GridTileSet`, `GridCellEnt`, `GridHdr` (view of `D_main_bss_80136DC0`),
+- Local types: `GridTileEnt`, `GridTileSet`, `GridCellEnt`, `GridHdr` (view of `gLevelTerrain`),
   `SelCell`, `GridVariantSrc`, `GridColor`, `GridColorSet`, `LblCell`, `CraftGridEnt`.
 - Not touched: `initGridLayerFromLevelData`, `updateGridLayerScroll` (tier B).
 - Header note: `src/main/terrain_grid_raster.c` declares `selectGridCellTileVariant` with 4 arguments; the definition uses

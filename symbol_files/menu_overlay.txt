@@ -649,7 +649,7 @@ gConcertHallDisplayIndex = 0x800CFE3D; // type:u8 segment:menu_overlay
 gConcertHallPlayingIndex = 0x800CFE3E; // type:u8 segment:menu_overlay
 
 // type_size:0x90 count:0x04
-D_menu_overlay_800D0120 = 0x800D0120; // type:u32 size:0x240 segment:menu_overlay
+gPostIntroCrawlCraft = 0x800D0120; // type:u32 size:0x240 segment:menu_overlay was D_menu_overlay_800D0120
 
 D_menu_overlay_800D03D0 = 0x800D03D0; // type:u32 size:0xC segment:menu_overlay
 medalInfo               = 0x800D03DC; // type:u32          segment:menu_overlay
@@ -667,3 +667,9 @@ jtbl_800A76B0 = 0x800A76B0; // type:jtbl size:0x24
 junk_800A76D4 = 0x800A76D4; // type:u8 segment:menu_overlay
 
 D_menu_overlay_800CEF31 = 0x800CEF31; // type:u8 size:0x1 segment:menu_overlay
+
+// Renamed symbols (tools/rename_symbols.py)
+gMenuCameraSetup = 0x800CF090; // segment:menu_overlay was D_menu_overlay_800CF090
+gMenuUiElementTable = 0x800CF078; // segment:menu_overlay was D_menu_overlay_800CF078
+gMenuSaveSlots = 0x800CF180; // segment:menu_overlay was D_menu_overlay_800CF180
+gMedalShSprite = 0x800CFE30; // segment:menu_overlay was D_menu_overlay_800CFE30

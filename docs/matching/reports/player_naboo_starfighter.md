@@ -34,7 +34,7 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 - `playerNabooStarfighterInit`: modelled on `playerTieInterceptorInit` in player_tie_interceptor. The `unk0CC[11] = 1.6f` store has to
   sit right after `unk0CC[12] = 3.0f`; earlier or later placements swap `$f10`/`$f12` (scores 9 to 30).
   `D_mission_overlay_8010BEA8` is declared locally (`f32 [4][0x10]`, as in player_hud_tracking.h) with a local
-  `D_mission_overlay_8010BE18`. State layout: `[0]` player index, `+4` u8 toggle, `+6` u16 lock target, `+0x14/+0x18`
+  `gControllerBindings`. State layout: `[0]` player index, `+4` u8 toggle, `+6` u16 lock target, `+0x14/+0x18`
   the two material out-values, `+0x1C/+0x20` the `f_trns_l` / `f_trns_r` materials.
 - `tickPlayerCraftBlinkIndicator`: same shape as `spawnFalconEngineParticles`. Needs: `gPlayers[arg0->playerIdx].inner.fire_mode == 1`
   (reading it through `gPlayers[...]` rather than `p` is what produces the target's separate `-4` base register),
@@ -56,8 +56,8 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 
 ## Local declarations added (no header edits)
 
-`NabooCamSlot`, `NabooVec`, `NabooState`, `D_main_bss_80138D18` (u16 at `unk4->unk4`), `D_mission_overlay_80109AB4`,
-`D_mission_overlay_80109A60`, `D_mission_overlay_8010BE18`, `D_mission_overlay_8010BEA8`, `D_mission_overlay_80109AAC`,
+`NabooCamSlot`, `NabooVec`, `NabooState`, `gSceneViewSlots` (u16 at `unk4->unk4`), `D_mission_overlay_80109AB4`,
+`D_mission_overlay_80109A60`, `gControllerBindings`, `D_mission_overlay_8010BEA8`, `D_mission_overlay_80109AAC`,
 `D_main_bss_80130B58`, and local prototypes for `accumulateVectorInObjectFrame`, `tickHudInstanceTargetingAndSpawns`,
 `dispatchHudInstanceWeaponEffect`, `walkMeshdef0List`, `lookupHmtMaterialByName`, `countTrailingZeros16`,
 `tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`, the two NPC handlers, `playerNabooStarfighterInit`,

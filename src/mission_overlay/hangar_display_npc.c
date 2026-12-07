@@ -199,10 +199,10 @@ struct HangarPlayerView {
     u8 pad70[0x5D0 - 0x70];
 };
 
-extern OSContPad D_main_bss_80130B88[];
-extern u16 D_main_bss_80139560[];
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
-extern f32 D_mission_overlay_8010BDD8[4][2];
+extern OSContPad gPolledControllerPads[];
+extern u16 gNpcCategoryHeads[];
+extern union ControllerSettings gControllerBindings[4];
+extern f32 gStickNormalized[4][2];
 extern char *D_mission_overlay_8010A0FC[];
 extern f32 D_mission_overlay_8010A090[][3];
 extern f32 D_mission_overlay_8010A120[];
@@ -236,7 +236,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         npc->player = (s32)*(f32 *)arg2;
         npc->obj = walkMeshdef0List(D_mission_overlay_8010A0FC[getPlayerVehicleId(npc->player)]);
         clearVec4QuadStruct(npc->obj->unk28.m);
-        popNpcSlotFromTail(D_main_bss_80139560[10], arg0);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
         applyFlagsToMeshTreeOrList((void *)npc->obj, 0, 0x10008, 0);
         npc->timer = 0.0f;
         D_mission_overlay_8010C090 = (struct UnkCurrentObject **)npc;
@@ -269,21 +269,21 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         }
         p = npc->player;
         if (gPlayers[p].inner.unk180.flags & 1) {
-            if (!(D_main_bss_80130B88[p].button & D_mission_overlay_8010BE18[p].asStruct.roll) &&
-                !(D_main_bss_80130B88[p].button & D_mission_overlay_8010BE18[p].asStruct.look_around) &&
-                fabsfAsm(D_mission_overlay_8010BDD8[p][0]) > 0.1f) {
+            if (!(gPolledControllerPads[p].button & gControllerBindings[p].asStruct.roll) &&
+                !(gPolledControllerPads[p].button & gControllerBindings[p].asStruct.look_around) &&
+                fabsfAsm(gStickNormalized[p][0]) > 0.1f) {
                 if (fabsfAsm(npc->unk08) < 0.024999999f) {
-                    npc->unk08 += D_mission_overlay_8010BDD8[p][0] * -0.005f;
+                    npc->unk08 += gStickNormalized[p][0] * -0.005f;
                     if (fabsfAsm(npc->unk08) > 0.024999999f) {
                         npc->unk08 = (npc->unk08 > 0.0f) ? 0.024999999f : -0.024999999f;
                     }
                 }
-                npc->unk0C += D_mission_overlay_8010BDD8[npc->player][1] * 0.005f;
+                npc->unk0C += gStickNormalized[npc->player][1] * 0.005f;
                 if (fabsfAsm(npc->unk0C) > 0.015f) {
                     npc->unk0C = (npc->unk0C > 0.0f) ? 0.015f : -0.015f;
                 }
             }
-            npc->unk10 = D_mission_overlay_8010BDD8[npc->player][1] * 0.005f;
+            npc->unk10 = gStickNormalized[npc->player][1] * 0.005f;
             if (npc->unk08 > 0.0f) {
                 npc->unk08 -= 0.00125f;
                 if (npc->unk08 < 0.0f) {
@@ -340,7 +340,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         break;
     case 4:
         msg4 = arg2;
-        if (D_main_bss_80138D18[npc->player].camera->unk04 == 3 &&
+        if (gSceneViewSlots[npc->player].camera->unk04 == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {

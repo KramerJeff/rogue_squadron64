@@ -303,7 +303,7 @@ s32 craftMountedAnimationNpcHandler(struct D_80130BB8_type *arg0, u16 msg0, void
         src = p->src;
         if (src->hasRef != 0) {
             s32 idx = *(u16 *)(src->refOff + (s32)src + 0xA6);
-            CmRef *t = ((CmTable *)D_main_bss_801375D8.unk00)->refs[idx];
+            CmRef *t = ((CmTable *)gLevelDat.unk00)->refs[idx];
             p->rx = t->x;
             p->rz = t->z;
             p->tx = p->rx + t->dx;

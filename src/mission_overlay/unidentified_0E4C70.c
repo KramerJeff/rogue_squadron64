@@ -75,20 +75,20 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
             }
             s1->f38 = *(f32 *)(*(u8 **)s1->mesh + 0x44) * v;
         }
-        popNpcSlotFromTail(D_main_bss_80139560[0xE], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[0xE], self);
         if (*(u16 *)arg2 != 0x4F) {
             self->unk14 |= 0x100;
             s1->b3E = 0;
             if (*(s32 *)(arg2 + 0x70) == 0) {
-                popNpcSlotFromTail(D_main_bss_80139560[0x15], self);
+                popNpcSlotFromTail(gNpcCategoryHeads[0x15], self);
             }
-            a0 = D_main_bss_80139560[0xA];
+            a0 = gNpcCategoryHeads[0xA];
         } else {
             s1->b3E = 1;
             if (*(s32 *)(arg2 + 0x70) == 0) {
-                popNpcSlotFromTail(D_main_bss_80139560[0x13], self);
+                popNpcSlotFromTail(gNpcCategoryHeads[0x13], self);
             }
-            a0 = D_main_bss_80139560[6];
+            a0 = gNpcCategoryHeads[6];
         }
         popNpcSlotFromTail(a0, self);
         dispatchDatSubtypeByRandomIndex((u8 *)s1 + 0x40, s1->mesh);

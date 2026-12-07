@@ -55,7 +55,7 @@ struct NpcDebrisTemplate {
     s32 unkA8;                          /* 0xA8 */
     s32 unkAC;                          /* 0xAC */
     struct UnkObjectiveArgs objective2; /* 0xB0 */
-    s32 unkC8[4];                       /* 0xC8: indexed by D_main_bss_80137CE4 as *(i + unkC8) to get addu (idx, base) */
+    s32 unkC8[4];                       /* 0xC8: indexed by gMissionDifficulty as *(i + unkC8) to get addu (idx, base) */
 };
 
 /* Rows: position, forward, up, velocity. */
@@ -140,7 +140,7 @@ struct NpcDebrisSetMsg {
     u8 unk18;       /* 0x18 */
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 f32 sinf(f32);
 
 void npcInitChildLinkedToParent(struct NpcDebrisSlot *npc, s32 arg1, struct NpcDebrisParent *parent) {
@@ -153,14 +153,14 @@ void npcInitChildLinkedToParent(struct NpcDebrisSlot *npc, s32 arg1, struct NpcD
     setObjectDetailLevel(ctx->object, ctx->tmpl->unkA4);
     if (!(npc->unk14 & 0x20)) {
         if ((ctx->unk50 = tmpl->unk58) == 0) {
-            if ((ctx->unk50 = *(D_main_bss_80137CE4 + tmpl->unkC8)) == 0) {
+            if ((ctx->unk50 = *(gMissionDifficulty + tmpl->unkC8)) == 0) {
                 ctx->unk50 = 1;
             }
         }
-        ctx->unk54 = *(D_main_bss_80137CE4 + tmpl->unkC8);
+        ctx->unk54 = *(gMissionDifficulty + tmpl->unkC8);
     } else {
         tmpl = parent->tmpl;
-        if ((ctx->unk50 = *(D_main_bss_80137CE4 + tmpl->unkC8)) == 0) {
+        if ((ctx->unk50 = *(gMissionDifficulty + tmpl->unkC8)) == 0) {
             ctx->unk50 = 1;
         }
         ctx->unk54 = ctx->unk50;
@@ -255,11 +255,11 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
-        ctx->unk40 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk42 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0x17 : tmpl->unkA4 == 0 ? 0x16 : 0x15], self);
-        ctx->unk44 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 5 : 0], self);
+        ctx->unk40 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->unk42 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 0x17 : tmpl->unkA4 == 0 ? 0x16 : 0x15], self);
+        ctx->unk44 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 5 : 0], self);
         if (tmpl->unkA8 != 0) {
-            ctx->unk46 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0xD : 0xC], self);
+            ctx->unk46 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 0xD : 0xC], self);
         } else {
             ctx->unk46 = 0xFFFF;
         }
@@ -378,13 +378,13 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 }
                 if (ctx->unk54 > 0) {
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x35, 0x7D, 0x50);
-                    if (getObjectDetailLevel(ctx->object) == 1 && D_main_bss_80130B39 == 0) {
+                    if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                         func_mission_overlay_800EFD6C(500);
                     }
                     if ((ctx->unk54 -= hit->unk06) <= 0) {
                         ctx->unk54 = 0;
                         if (!(self->unk14 & 0x20)) {
-                            *(D_main_bss_80137CE4 + ctx->tmpl->unkC8) = 0;
+                            *(gMissionDifficulty + ctx->tmpl->unkC8) = 0;
                             initActorRenderDescriptorWithNpcVelocity(ctx->object, (void *)ctx->tmpl);
                         }
                         play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.8f, 0, 0x44, 0x7E, 0x5A);
@@ -402,7 +402,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             } else if (getNpcCurrentHealth(ctx->object) > 0) {
                 extrapolateNpcPositionForCurrentMode((void *)hit);
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x4F, 0x78, 0x28);
-                if (getObjectDetailLevel(ctx->object) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 if (dealDamageToNpc(ctx->object, hit->unk06) <= 0) {
@@ -413,7 +413,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->unk46 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unk46, self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     {
                         struct NpcDebrisTemplate *t = ctx->tmpl;
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
@@ -448,13 +448,13 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
                     unregisterAndFreeNpcSlot(ctx->unk42, self);
-                    ctx->unk42 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->unk42 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->unk44, self);
-                    ctx->unk44 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->unk44 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->unk46 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unk46, self);
                         if (ctx->tmpl->unkA8 != 0) {
-                            ctx->unk46 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->unk46 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->object, set->unk00.asInt);

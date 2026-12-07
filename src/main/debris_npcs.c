@@ -219,7 +219,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             } else {
                 s->mesh = (struct DebrisMesh *)walkMeshdef0List("debris1");
             }
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
             s->unk5C = spawnDestructionDebris(self->unk16, self->unk08, s->mesh == NULL ? -f : f, ((struct Debris1Args *)arg)->unk0C,
                                               ((struct Debris1Args *)arg)->unk10);
@@ -370,7 +370,7 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             } else {
                 s->color = *ONH_ARG->color;
             }
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             releaseMeshAsset(s->mesh);
@@ -610,7 +610,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
             }
             data->accum = 0.0f;
             data->rate = 210.0f / MEH_TMPL->unk02;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             D_main_bss_8013A894++;
             break;
         case 2:

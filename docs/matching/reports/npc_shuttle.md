@@ -129,7 +129,7 @@ One typed view per object; the file stays `OBJECT MATCH`.
 - **ShuttleTmpl from 0xC8** is a union `byType`: `struct ShuttleTmplGun gun` (types 0/1: motion pair 0xC8, anim
   0xD0, attachDist 0xE0) and `struct ShuttleTmplTwoGun twoGun` (mshuttle: unkC8, motion 0xCC, anim 0xD4, unkE8
   0xE8, scndAnim 0xF0, attachDist 0x100). The giant's `t->unkC8` / `t->unkE8` are now `t->byType.twoGun.*`.
-  Per-difficulty reads are written `(D_main_bss_80137CE4 + array)[k]`: this gives the target's addu operand
+  Per-difficulty reads are written `(gMissionDifficulty + array)[k]`: this gives the target's addu operand
   order where `array[D]` and `dat + D * 4` swap it (score 2-4). The old
   `(u8 *)(D * 4) + (s32)dat` integer-add artifact is no longer needed.
 - Smaller: the tick functions' `u8 buf[0x30]` is a `Mat4x3` (`buf[0]` where the callee takes `f32 *`); the

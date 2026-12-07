@@ -40,9 +40,9 @@ void mainGameLoop(s32 *arg0) {
     s32 m20;
     s32 m800;
 
-    D_main_bss_80138920 = *arg0;
+    gMainLoopWorkerId = *arg0;
     setProfilerBarGate(0);
-    bindControllerStatusBuffer(1, D_main_bss_80130B88);
+    bindControllerStatusBuffer(1, gPolledControllerPads);
     initAllPlayerSlots();
     setRngSeed(1);
     loadOverlay(1);
@@ -125,11 +125,11 @@ void mainGameLoop(s32 *arg0) {
             }
             applyLevelScreenAndCameraSettings();
             runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
-            D_main_bss_80137CFC = findManifestEntryByName("data");
+            gDataManifestSlot = findManifestEntryByName("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();
-            freeManifestSegmentAssets(D_main_bss_80137CFC);
+            freeManifestSegmentAssets(gDataManifestSlot);
             ms->unk21 = 0;
             gGameSettings.currentLevel = 0;
             goto menuLoop;
@@ -148,11 +148,11 @@ void mainGameLoop(s32 *arg0) {
             func_mission_overlay_800BF358();
             applyLevelScreenAndCameraSettings();
             runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
-            D_main_bss_80137CFC = findManifestEntryByName("data");
+            gDataManifestSlot = findManifestEntryByName("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();
-            freeManifestSegmentAssets(D_main_bss_80137CFC);
+            freeManifestSegmentAssets(gDataManifestSlot);
             if (ms->unk4 != 4 && ms->unk4 != 5 && ms->unk4 != 1) {
                 syncMissionUnlockBitsToSettings();
             }

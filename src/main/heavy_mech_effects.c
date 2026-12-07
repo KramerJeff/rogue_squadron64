@@ -130,9 +130,9 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         (*(HmNode **)(d + 4))->parent = NULL;
         n = *(HmNode **)(d + 4);
         n->next = n->prev = NULL;
-        // Stored through a plain pointer: the load of D_main_bss_80139560[10] below must not move above it.
+        // Stored through a plain pointer: the load of gNpcCategoryHeads[10] below must not move above it.
         *(u8 **)((u8 *)npc + 8) = d + 8;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
         slotDispatcherIter(npc->unk16, 0xE, 0);
         break;
     }

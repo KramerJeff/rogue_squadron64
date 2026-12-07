@@ -51,7 +51,7 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
     x = arg0->x + arg0->vx * dt;
     y = arg0->y + arg0->vy * dt;
     z = arg0->z + arg0->vz * dt;
-    objs = ((DatObjectList *)D_main_bss_801375D8.unk00)->objs;
+    objs = ((DatObjectList *)gLevelDat.unk00)->objs;
     do {
         o = objs[v & 0xFFF];
         if (v & 0x4000) {
@@ -105,7 +105,7 @@ typedef struct DatItem {
 
 extern u16 *getPlayerRecordTargetBuffer(s32);
 extern void resetCraftSelectionCounter(void);
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 void parseDatEventTriggers(u8 **arg0, s32 arg1) {
     u8 *s0;
@@ -148,7 +148,7 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
                 s0 = NULL;
                 break;
             }
-            if (s0 != NULL && parseDatSpawnPositions(obj, D_main_bss_80137CE4) == 1) {
+            if (s0 != NULL && parseDatSpawnPositions(obj, gMissionDifficulty) == 1) {
                 s3 = *(u16 *)(obj + 4);
                 if (s2 != 0) {
                     s3 |= 0x4000;

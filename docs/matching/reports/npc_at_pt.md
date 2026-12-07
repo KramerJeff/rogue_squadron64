@@ -26,7 +26,7 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
   file splits it at 0x800E9B10, right after the delay slot `lui $v0, 0x8013` of the first `blez`. They cannot
   match separately. A one-function C draft (`NON_MATCHING: score 58`) is under the first `INCLUDE_ASM`. It
   compiles to 69 insns against 69; what differs is scheduling: the target loads the 1.0f constant, the
-  `D_main_bss_80137CE4` index and `obj->rec` before the three zero stores and loads 10.0f after them, and keeps
+  `gMissionDifficulty` index and `obj->rec` before the three zero stores and loads 10.0f after them, and keeps
   `rec` in `v0` (copied to `s0` in the delay slot of the jal). The 800E9B10 symbol would have to be dropped from
   `symbol_files/mission_overlay.txt` (and its `INCLUDE_ASM`) once this matches.
   Matching attempts: local `rec`, `ten`, `idx` variables, reload orders, assignment inside the address expression.
@@ -77,7 +77,7 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
   setType1ActorParams arguments 0xA8-0xB2, `pendingState` 0xB3, out-of-range counter `s32` 0xB4.
 - `AtPtTemplate` (level dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, health 0x6C, `struct UnkObjectiveArgs`
   0x70, out-of-range flag 0x88, name offset 0x8C, floats 0x90-0x9C, detail level 0xA0, fourth-slot flag 0xA8,
-  0xAC/0xB0 (to func_mission_overlay_800EFDE0), `f32 unkB4[9]` (read index-first as `(D_main_bss_80137CE4 + t->unkB4)[k]`
+  0xAC/0xB0 (to func_mission_overlay_800EFDE0), `f32 unkB4[9]` (read index-first as `(gMissionDifficulty + t->unkB4)[k]`
   for k = 0..4, plainly for 5..8), `f32 unkD8[3]` (per-difficulty cue range, index-first).
 - `AtPtSlot` (the slot record the callbacks get: ctx at +4), `AtPtParent`, `AtPtDrawMsg`, `AtPtHitMsg`, `AtPtSetMsg`
   (same layouts as the sibling handlers), `AtPtCamera` (D_main_bss_80138D1C: view matrix at 0x28, position in row 3).
@@ -179,7 +179,7 @@ read `tmpl = ctx->tmpl` at the **top** of the then-block, before the four stores
 between), the stores force a reload of `ctx->tmpl` for the second row, and that reload is what ends up in v0 with the
 `move s0,v0` in the jal delay slot: `tmpl`'s pseudo is now set before the stores, lives across the call and is
 allocated s0, while the reload stays in v0. The fork's integer address arithmetic and its `one = 1.0f` local are not
-needed: the typed `(D_main_bss_80137CE4 + ctx->tmpl->unkB4)[k]` form gives the same code.
+needed: the typed `(gMissionDifficulty + ctx->tmpl->unkB4)[k]` form gives the same code.
 
 Verified with `check_func.py --keep` + objdump against `build/ref`: all 69 instructions identical, `.rodata`
 byte-identical, and the whole `.text` differs only in the two `%lo` addends of the 10.0f / 15.0f loads (ref:

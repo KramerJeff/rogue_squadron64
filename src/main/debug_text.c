@@ -51,7 +51,7 @@ Gfx *flushDebugTextOverlay(Gfx *dl) {
     if (D_main_bss_8012BF28 != 0) {
         DBG_DL_CHECK(dl);
         gDPPipeSync(dl++);
-        dl = findOrCreateMaterial(dl, D_main_bss_8011A444[D_main_bss_80128F22].D_80128F08_index, 2);
+        dl = findOrCreateMaterial(dl, gMaterialSlots[D_main_bss_80128F22].D_80128F08_index, 2);
         DBG_DL_CHECK(dl);
         gDPSetRenderMode(dl++, G_RM_NOOP, G_RM_NOOP2);
         DBG_DL_CHECK(dl);

@@ -100,7 +100,7 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
         c->f20 = c->f24 = s;
         *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
         c->f3C = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:
@@ -180,7 +180,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
         c->f3C = 0.0f;
         c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:
@@ -276,7 +276,7 @@ s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
         *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
         c->f3C = 0.0f;
         c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        popNpcSlotFromTail(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:

@@ -32,7 +32,7 @@ processPendingSoundCueRequest (498).
   stageSongFromRequestDescriptor / startLevelBackgroundMusic / tickObjectSoundCueState), `struct SongParams` (8010C430),
   `struct MusicBankFull` + `gMusicBank` macro (full view of 8010C230; the old `UnkMusicBankState` is still the
   declared type, forward-declared incomplete before use), `struct StageMusicDatItem`, `struct SceneDat` /
-  `struct SceneSongItem` (D_main_bss_801375D8 is used as a POINTER here: `lw` then `lw 0x30`), `struct SongNode`.
+  `struct SceneSongItem` (gLevelDat is used as a POINTER here: `lw` then `lw 0x30`), `struct SongNode`.
 - `D_mission_overlay_8010C300` changed to `f32` (it is a float timer; `= 0` still emits `sw zero`).
 - Separate externs for mid-struct symbols the asm references by name: `D_mission_overlay_8010C0E4`, `8010C114`,
   `8010C1A4` (s32 words at +4 of C0E0/C110/C1A0) and `D_mission_overlay_8010C17A` (s16 at C170+0xA).

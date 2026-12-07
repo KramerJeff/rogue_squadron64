@@ -67,7 +67,7 @@ struct DatLink {
 };
 
 /* 0xC8 onwards of the engine (0x2F) and the defense car (0x30). The f32 arrays are read per difficulty, at
-   [D_main_bss_80137CE4 + k] (index-first), so the entries of neighbouring parameters overlap. */
+   [gMissionDifficulty + k] (index-first), so the entries of neighbouring parameters overlap. */
 struct CraftGunData {
     s32 unkC8;                          /* 0xC8: passed to func_mission_overlay_800EFDE0 */
     s32 unkCC;                          /* 0xCC */
@@ -199,7 +199,7 @@ struct AttachCueEvent {
     u8 pad15[0xB];
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern char D_mission_overlay_800A7FB0[];
 extern char D_mission_overlay_800A7FB8[];
 extern char D_mission_overlay_800A7FC0[];
@@ -257,7 +257,7 @@ void applyCraftAnimAndDetailParams(struct D_80130BB8_type *arg0, struct AttachSt
     kind = actor->unkB2;
     switch (kind) {
     case 0:
-        i = D_main_bss_80137CE4;
+        i = gMissionDifficulty;
         state->unk8 = (i + actor->unk34->u.gun.unkD0)[2];
         initActorMotionParams((struct UnkActorMotion *)actor->unk38, (i + actor->unk34->u.gun.unkD0)[0],
                               (i + actor->unk34->u.gun.unkD0)[1], (i + actor->unk34->u.gun.unkD0)[3],
@@ -276,7 +276,7 @@ void applyCraftAnimAndDetailParams(struct D_80130BB8_type *arg0, struct AttachSt
         D_mission_overlay_8010C0B4 = 0.0f;
         break;
     case 1:
-        i = D_main_bss_80137CE4;
+        i = gMissionDifficulty;
         state->unk8 = (i + actor->unk34->u.gun.unkD0)[2];
         initActorMotionParams((struct UnkActorMotion *)actor->unk38, (i + actor->unk34->u.gun.unkD0)[0],
                               (i + actor->unk34->u.gun.unkD0)[1], (i + actor->unk34->u.gun.unkD0)[3],
@@ -315,7 +315,7 @@ s32 playAttachmentMaterialSoundVariantA(struct D_80130BB8_type *arg0, s32 arg1) 
             state->unk10[0] = 0;
         }
     }
-    weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
+    weight = (gMissionDifficulty + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010ABA0[actor->unkB2].val[0], weight);
     }
@@ -341,7 +341,7 @@ s32 playAttachmentMaterialSoundVariantB(struct D_80130BB8_type *arg0, s32 arg1) 
         setObjectSubstructF10IfReady(actor->unk38, 0.033333335f, 1);
         state->unk10[1] = 0;
     }
-    weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
+    weight = (gMissionDifficulty + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010ABA0[actor->unkB2].val[1], weight);
     }
@@ -402,7 +402,7 @@ s32 playDualTextureAttachmentCue(struct D_80130BB8_type *arg0, s32 arg1, s32 mod
                            extra, 0);
     lookupHmtTextureByName(actor->unk30, (mode == 0) ? D_mission_overlay_800A7FB0 : D_mission_overlay_800A7FB8, 1, buf1,
                            extra, 1);
-    weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
+    weight = (gMissionDifficulty + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010ABA0[actor->unkB2].val[mode], weight);
         resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010ABA0[actor->unkB2].val[mode], weight);
@@ -444,7 +444,7 @@ s32 playAttachmentMaterialSoundSimple(struct D_80130BB8_type *arg0) {
     actor->unkC.v[1] = -actor->unkC.v[1];
     actor->unkC.v[2] = -actor->unkC.v[2];
     lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7FC0, actor->unkB6, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[0];
+    weight = (gMissionDifficulty + actor->unk34->u.gun.unkF4)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010ABA0[actor->unkB2].val[2], weight);
     }
@@ -502,8 +502,8 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
                     vis = validateActorTargetLOS((struct UnkLosActor *)actor->unk38);
                 } else if (i == 1) {
                     vis = evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
-                                                           (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[4],
-                                                           (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[3]);
+                                                           (gMissionDifficulty + actor->unk34->u.gun.unkF4)[4],
+                                                           (gMissionDifficulty + actor->unk34->u.gun.unkF4)[3]);
                 }
                 break;
             case 1:
@@ -515,8 +515,8 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
                     actor->unkC.v[1] = -actor->unkC.v[1];
                     actor->unkC.v[2] = -actor->unkC.v[2];
                     vis = evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
-                                                           (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[4],
-                                                           (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[3]);
+                                                           (gMissionDifficulty + actor->unk34->u.gun.unkF4)[4],
+                                                           (gMissionDifficulty + actor->unk34->u.gun.unkF4)[3]);
                     actor->unkC = savedFwd;
                 }
                 break;
@@ -550,9 +550,9 @@ void transformCraftAnchorsAndApplySubFx(struct AttachActor *actor, f32 dt) {
             if (state->unkB3 == 0) {
                 state->unkB3 = 1;
                 initActorMotionParams((struct UnkActorMotion *)actor->unk38, 180.0f,
-                                      (D_main_bss_80137CE4 + actor->unk34->u.gun.unkD0)[1],
-                                      (D_main_bss_80137CE4 + actor->unk34->u.gun.unkD0)[3],
-                                      (D_main_bss_80137CE4 + actor->unk34->u.gun.unkD0)[4]);
+                                      (gMissionDifficulty + actor->unk34->u.gun.unkD0)[1],
+                                      (gMissionDifficulty + actor->unk34->u.gun.unkD0)[3],
+                                      (gMissionDifficulty + actor->unk34->u.gun.unkD0)[4]);
                 setPoolEntryPhaseAndMarkActive(actor->unkC8, 5000.0f, 0);
                 actor->unkC7 = 0;
             }
@@ -773,8 +773,8 @@ void tickCraftSplineOrientationDual(struct AttachActor *actor, f32 dt) {
             actor->unkC.v[2] = -actor->unkC.v[2];
             if (isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->unk38) == 1) {
                 ok = (u8)evaluateTargetTrackingVisibility((struct UnkLosActor *)actor->unk38,
-                                                          (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[2],
-                                                          (D_main_bss_80137CE4 + actor->unk34->u.gun.unkF4)[1]) == 1;
+                                                          (gMissionDifficulty + actor->unk34->u.gun.unkF4)[2],
+                                                          (gMissionDifficulty + actor->unk34->u.gun.unkF4)[1]) == 1;
             }
             actor->unkC = dir;
             break;
@@ -917,7 +917,7 @@ struct TrainDat {
     s32 count;
     struct CraftTemplate **ptrs;
 };
-#define TRAIN_DAT ((struct TrainDat *)D_main_bss_801375D8.unk00)
+#define TRAIN_DAT ((struct TrainDat *)gLevelDat.unk00)
 
 /* The first link of a dat item's self-relative list. */
 #define DAT_REL_LINKS(list) ((struct DatLink *)((u8 *)&(list) + (list).offset))
@@ -1370,11 +1370,11 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->unk54[i] = NULL;
             }
         }
-        ctx->unkA8 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unkAA = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0x17 : 0x16], self);
-        ctx->unkAC = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 7 : 9], self);
+        ctx->unkA8 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->unkAA = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 0x17 : 0x16], self);
+        ctx->unkAC = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
-            ctx->unkAE = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA4 == 1 ? 0xD : 0xC], self);
+            ctx->unkAE = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA4 == 1 ? 0xD : 0xC], self);
         } else {
             ctx->unkAE = 0xFFFF;
         }
@@ -1625,13 +1625,13 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     spawnRandomScaleColoredEffectAltVariant((s32)pos, 0.4f);
                 }
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->unk24, 18.0f, 0.3f, 0, 0x35, 0x78, 0x50);
-                if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 /* The base is computed before the unkB1 test and indexed index-first (addu idx,base). */
                 hp = &ctx->unk34->unkC4;
                 if (ctx->unkB1 == 0) {
-                    if ((*(D_main_bss_80137CE4 + hp) -= hit->unk06) <= 0) {
+                    if ((*(gMissionDifficulty + hp) -= hit->unk06) <= 0) {
                         struct CraftTemplate *t;
                         s32 k;
 
@@ -1675,7 +1675,7 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             break;
                         }
                     }
-                    if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                    if (getObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38) == 1 && gCinematicActive == 0) {
                         func_mission_overlay_800EFD6C(500);
                     }
                     if (dealDamageToNpc((struct UnkNpcHealth *)ctx->unk38, hit->unk06) <= 0) {
@@ -1737,13 +1737,13 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth((struct UnkNpcHealth *)ctx->unk38) > 0) {
                     unregisterAndFreeNpcSlot(ctx->unkAA, self);
-                    ctx->unkAA = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->unkAA = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->unkAC, self);
-                    ctx->unkAC = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->unkAC = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->unkAE != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unkAE, self);
                         if (ctx->unk34->unkA8 != 0) {
-                            ctx->unkAE = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->unkAE = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel((struct UnkNpcDetail *)ctx->unk38, set->unk00.asInt);

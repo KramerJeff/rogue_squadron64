@@ -70,7 +70,7 @@ quad's matrix and spins the medal model. Arguments: a render context (`struct Pa
 Types added (all local, in the `.c`): `struct PauseMenuElem` (the 0x30 element; 0x00 is the forward link, 0x04
 the back link, the reverse of hud.h's `prev`/`next` names), `PauseMedalObj` (meshdef0_inner at +0xC),
 `PauseMedalModel`, `PauseRenderTarget`/`PauseRenderCtx`, `PauseCamera` (Mat4x3 at +0x28 of
-`D_main_bss_80138D18.cam`), `PauseLight` (`D_mission_overlay_80109F24`, Vec3f at +0x70, past its 0x58 symbol size).
+`gSceneViewSlots.cam`), `PauseLight` (`D_mission_overlay_80109F24`, Vec3f at +0x70, past its 0x58 symbol size).
 `struct PauseScreenHud` gained 0x38 `barTexId`, 0x250 `medal`, 0x254 `medalModel`, the element / texture-id /
 xy arrays at 0x264 / 0x564 / 0x7C6, and typed `mini_meshdef0` links; `initOrUpdatePauseScreenDim` still matches.
 `measurePlayerSlotTextLayout` has no header; a local prototype matching its definition in `main/font_and_player_anim.c` is used.

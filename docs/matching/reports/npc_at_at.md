@@ -105,7 +105,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
 - `AtAtParent`, `AtAtDrawMsg`, `AtAtHitMsg` (+ `AtAtHitPart`, part name at 0x24), `AtAtSetMsg` (union `s32`/`u16` at
   0: detail level or sender slot, 0x04, sub-kind 0x18; also the message sent to the linked AT-AT), `AtAtHeavyMechTmpl`
   (as in textured_effect_npcs/npc_at_st).
-- `extern u16 D_main_bss_80139580[]` (was a scalar): it is slot-table entry `D_main_bss_80139560[16]` under its own
+- `extern u16 D_main_bss_80139580[]` (was a scalar): it is slot-table entry `gNpcCategoryHeads[16]` under its own
   splat name, read as `[0]` (findNearestNpcWithinRange still matches).
 
 ### What decided it

@@ -37,7 +37,7 @@ Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File
   - Still differing: `x`/`y` in the wrong saved registers (target x=s2, y=s1), the chain-walk `idx` temp in v1 instead of
     v0, and the new cell's `move v0,a1` being scheduled early.
   - Uses `hmp_context` from `hmp.h` (`unk08` is the `u16 *` cell table, `width` 0x38, `height` 0x3A) and
-    `hmp_related_linked_list` (`ukn08` at 8) from `main/terrain_grid_raster.h`. `D_main_bss_80136DFA` (= `D_main_bss_80136DC0 + 0x3A`)
+    `hmp_related_linked_list` (`ukn08` at 8) from `main/terrain_grid_raster.h`. `D_main_bss_80136DFA` (= `gLevelTerrain + 0x3A`)
     has to stay a separate extern, the asm names it.
 - `allocAndInitGridCellArray` (173): DRAFT, score 44, size 173 = target. Loop structure and every store match; what
   differs is register choice: target keeps the malloc result and the later 3-cell pointer in a0 and counters in a1
@@ -113,7 +113,7 @@ Struct changes (local to the file; offsets unchanged, every matched function sti
 - To enable it, replace `INCLUDE_RODATA("asm/nonmatchings/main/grid_cell_cache", D_main_8003A810);` (0.5f, which the C emits)
   with the three padding words that follow it in the original:
   `__asm__(".section .rodata\n.word 0xAFB005A8\n.word 0xAFA70564\n.word 0xAFA00010\n.section .text\n");`
-  With that check_func reports no rodata problem. `D_main_bss_80136DCC` (= `D_main_bss_80136DC0.tex_pointer`) and
+  With that check_func reports no rodata problem. `D_main_bss_80136DCC` (= `gLevelTerrain.tex_pointer`) and
   `D_main_8009DED0` (s32 counter) are declared as externs because the asm names them separately.
 
 Nothing outside the file is needed.
@@ -138,7 +138,7 @@ Nothing outside the file is needed.
   - Tried without success:
     - An inline helper for region C (55).
     - A `node` split for region B (30).
-    - A `ctx` pointer to D_main_bss_80136DC0 (22/29).
+    - A `ctx` pointer to gLevelTerrain (22/29).
     - Declaration reorders.
     - Routing `&tex[slot]` through map/tex/link/cells/pool/tile/layer (6-27).
     - Variant s11b, which reads tex_pointer through a cast instead of via `tex`: 11, with val/tex1 right but the
@@ -185,7 +185,7 @@ Scripted sweeps (scratch generators in `~/rs64_work/depth16_48A50/`, about 0.6 s
 note; the file is `OBJECT MATCH`. Scripts and variants are in `~/rs64_work/depth17_48A50/` (`gen*.py`, `xc48.py`).
 
 New observations (pseudo roles: S = the `unk1C << 1` shift, F = first `tex_pointer` load, B = the
-`&D_main_bss_80136DC0` base, I = `slot << 1`, A = `&tex[slot]`, K = the 0xFFFF constant, T = second load):
+`&gLevelTerrain` base, I = `slot << 1`, A = `&tex[slot]`, K = the 0xFFFF constant, T = second load):
 - The target's B is `t2` in both the tex-map block and the tail. A single `struct hmp_context *ctx` set in both
   places (one pseudo, union of both conflict sets) gives the right picture in principle, but its priority
   (8 refs / 70 insns) puts it ahead of K and the tail's `%hi(D_main_bss_80137614)` pseudo, so it takes `t0`
@@ -219,19 +219,19 @@ New observations (pseudo roles: S = the `unk1C << 1` shift, F = first `tex_point
   `INCLUDE_RODATA` for `D_main_8003A810` is replaced by the three padding words, as the earlier passes described.
 - Mechanism (worked out from the `.greg`/`.sched` dumps and a global-alloc simulator that reproduced the compiler's
   choices with no mismatches). Target registers in the tex-map block: shift a1, slot t1, 0xFFFF t0,
-  `&D_main_bss_80136DC0` base t2, first tex_pointer load v1, slot<<1 a3, entry address a2, value a0. Three changes,
+  `&gLevelTerrain` base t2, first tex_pointer load v1, slot<<1 a3, entry address a2, value a0. Three changes,
   each needed (removing any one gives score 3, 6 or 74):
   1. **Role-merge for a preference.** The address `&tex[slot]` could only get a2 through a hard-register
      preference. An integer address variable `ofs` that also holds the tile offset `i * 2` earlier (where its
      pseudo is copied to an a2 call argument) carries that preference, and writing `ofs = slot * 2 + tex_pointer`
      also fixes the `addu` operand order. `ofs = i * 2` has to sit inside the existing tile do-while, or the
      tile block's schedule changes (score 74).
-  2. **NULL-check dead store to extend a life.** `if (tex == NULL) { nx = 0; }` after `ctx = &D_main_bss_80136DC0`
+  2. **NULL-check dead store to extend a life.** `if (tex == NULL) { nx = 0; }` after `ctx = &gLevelTerrain`
      keeps the shift (held in `tex`) live past ctx's birth, so ctx conflicts with a1 and is pushed to t2. flow
      deletes the store and jump2 the empty branch; no code is left. A store of `tex` itself (`tex = NULL`) scores 3.
   3. **do-while to raise priority.** `do { if (ent != 0xFFFF) ... } while (0);` doubles the 0xFFFF constant's
      refs so it outranks ctx and takes t0 first. A do-while around the `unk1C == 0xFFFF` return instead works too.
-- A named `ctx` pointer is needed (spelling `D_main_bss_80136DC0.tex_pointer` directly scores 3); a separate
+- A named `ctx` pointer is needed (spelling `gLevelTerrain.tex_pointer` directly scores 3); a separate
   temporary for the first tex_pointer load is not.
 - Tried and rejected: merging ctx with the tail's base (ctx and the constant swap t0/t2, since ctx's priority beats
   both), merging the address with the tail's request pointer (changes the tail schedule), and many shift/temporary

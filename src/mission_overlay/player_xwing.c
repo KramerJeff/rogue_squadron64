@@ -109,7 +109,7 @@ void playerXwingInit(XwState *e, s32 slot, s32 flags) {
     p->unk160[1] = 0.1f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.1f;
-    D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] = 0;
+    D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)] = 0;
     e->f4 = 0.0f;
     e->w8 = 0;
     D_mission_overlay_8010BC80[e->idx] = 0;
@@ -152,7 +152,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         speed = p->unk0CC[8];
         k = 0.28125f;
-        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust)) {
+        if ((gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust)) {
             speed -= 0.1875f;
             k = -0.09375f;
         }
@@ -161,14 +161,14 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         if (speed < tmp) {
             speed = tmp;
         }
-        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)] * 0.1875f;
+        speed = speed + D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)] * 0.1875f;
         /* a max that flow/jump2 later delete (k is reassigned before use); it leaves the second
            countTrailingZeros16 call and the dead k loads, and sets the saved-register numbering */
-        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(D_mission_overlay_8010BE18[e->idx].asStruct.thrust)];
+        thr = D_mission_overlay_8010BEA8[e->idx][countTrailingZeros16(gControllerBindings[e->idx].asStruct.thrust)];
         if (k < thr) {
             k = thr;
         }
-        if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && weaponSlotReadyInline(e->idx)) {
+        if ((gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust) && weaponSlotReadyInline(e->idx)) {
             if (getCraftAnimationSlotFlag(0) == 0) {
                 setCraftAnimationSlotParams(0, 1, 0.0f);
             }
@@ -177,7 +177,7 @@ void playWeaponFireSound(XwState *e, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1) && !(D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.thrust) && p->unk0CC[7] < 2.625f) {
+        if (!(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1) && !(gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.thrust) && p->unk0CC[7] < 2.625f) {
             tmp = e->f14 * 2.625f;
             speed += 0.1875f;
             if (tmp < speed) {
@@ -209,8 +209,8 @@ void playWeaponFireSound(XwState *e, f32 dt) {
         }
         if (e->w8 == 0) {
             if (e->f4 == 0.0f) {
-                if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) {
-                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
+                if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.special) {
+                    if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x4D, 0x78, 0x40);
                     } else {
                         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x20, 0x5A, 0);
@@ -230,8 +230,8 @@ void playWeaponFireSound(XwState *e, f32 dt) {
             }
         } else {
             if (e->f4 == 1.0f) {
-                if ((D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.special) || (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.brakes1)) {
-                    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
+                if ((gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.special) || (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.brakes1)) {
+                    if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
                         bsearchFactor5TableByU16Key(0x37, 0x78, 0x40);
                     } else {
                         play3DSoundEvent(NULL, (struct Unk3DVecCopy *)p->frame.v.pos, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.0f, 0, 0x1F, 0x5A, 0);
@@ -285,7 +285,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
 
     p = &gPlayers[e->idx].inner;
     lookupHmtTextureByName((void *)p->object, (side & 2) ? (u8 *)"b" : (u8 *)"a", side & 1, m[0], NULL, 0);
-    if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
+    if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801097C4[side * 3], p);
     }
     if (e->h1A != 0xFFFF) {
@@ -297,7 +297,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch; the != 3 arm first gives the rodata order 0.8, 0.4 */
-        if (D_main_bss_80138D18[e->idx].camera->unk04 != 3) {
+        if (gSceneViewSlots[e->idx].camera->unk04 != 3) {
             quatFromAxisAngleSafe(quat, axis, angle * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, angle * 0.8f);
@@ -313,7 +313,7 @@ void playerXwingFireBlaster(XwState *e, u32 side, f32 *out) {
     }
 }
 
-extern union ControllerSettings D_mission_overlay_8010BE18[4];
+extern union ControllerSettings gControllerBindings[4];
 
 
 void playerXwingFireBlaster(XwState *, u32, f32 *);
@@ -337,7 +337,7 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         f = p->unk160[0];
         if (0.0f < f) {
             p->unk160[0] = f - dt;
-        } else if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_blasters) {
+        } else if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_blasters) {
             w = e->w8;
             if (w != 1) {
                 mode = players[e->idx].inner.fire_mode;
@@ -369,11 +369,11 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         } else {
             e->b18 = 0;
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asArray[14], out, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, p->object, gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asArray[14], out, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, p->object, p->unk178, e->b19, out[0]);
             e->b19 ^= 1;
         }
-        if (D_main_bss_80130B88[e->idx].button & D_mission_overlay_8010BE18[e->idx].asStruct.fire_mode) {
+        if (gPolledControllerPads[e->idx].button & gControllerBindings[e->idx].asStruct.fire_mode) {
             p->fire_mode++;
             if ((s32)p->fire_mode >= 3) {
                 p->fire_mode = 0;
@@ -388,7 +388,7 @@ void playXwingEngineSound(XwState *e, f32 dt) {
         s32 prevTarget = e->h1A;
         u16 found;
         s32 target;
-        if (D_main_bss_80138D18[e->idx].camera->unk04 == 3) {
+        if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
             range = 16.0f;
         }
         found = findLockOnTarget(m, lockState, prevTarget, range, 0.992f, 12.5f);
@@ -415,7 +415,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
     u16 args[2];
     f32 *spawnArgs;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -439,8 +439,8 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         playerXwingInit(state, (s32)spawnArgs[0], hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot(p, 0, D_mission_overlay_801097BC);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.25f, 0.25f, 2);
         args[0] = self->unk16;
         args[1] = p->unk0B4;
@@ -479,7 +479,7 @@ s32 playerXwingUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2) {
         p = &gPlayers[state->idx].inner;
         enqueueMeshTypeForCleanup(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);

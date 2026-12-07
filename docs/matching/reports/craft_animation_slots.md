@@ -25,24 +25,24 @@ orchestrator adds the reloc lines below. After a re-split, both drafts can be sw
 
 - New local structs: `CraftGlowVtx` (s16 x,y,z,w), `CraftGlowMesh` (faces at 0x08, faceCount at 0x0C),
   `CraftGlowNode` (flags 0x0C, mesh 0x20, verts 0x24), `CraftGlowParams` (36-byte table at
-  `D_mission_overlay_8010B534`). `CraftAnimCamera` (`D_mission_overlay_8010CF38`) now has its full layout:
+  `D_mission_overlay_8010B534`). `CraftAnimCamera` (`gPlayerEngineGlow`) now has its full layout:
   `nodes[2]`, `nodeCount` 0x10, `quadCount` 0x11, `quadVerts[4][4]` 0x14, `restVerts[4][4]` 0x54,
   `centers[4][4]` 0xD4, `unkF4`, `unkF8`. The matched functions still match.
 - Added `#include "main/192E0.h"` (vec3Cross) and `"main/math_vec_trig.h"` (vec3Dot, quatFromAxisAngleSafe,
   rotateVec3ByQuat). `findModelChildNodeByName` has no header; it is declared locally as `void *(void *, char *)`,
   like `main/resource_tracking.c`.
 - `resolveCraftAnimationNodeHandles` (242 insns): score 4. The `default:` case's `nodeCount = 0` store goes through
-  `%hi/%lo(D_mission_overlay_8010CF48)` in the target, which is `D_mission_overlay_8010CF38 + 0x10`.
+  `%hi/%lo(D_mission_overlay_8010CF48)` in the target, which is `gPlayerEngineGlow + 0x10`.
 - `applyCraftAnimationKeyframePose` (243 insns): score 2. The last store goes through
-  `D_mission_overlay_8010D02C`, which is `D_mission_overlay_8010CF38 + 0xF4` (`unkF4`).
+  `D_mission_overlay_8010D02C`, which is `gPlayerEngineGlow + 0xF4` (`unkF4`).
 
 Reloc lines for `reloc_addrs.txt`:
 ```
-rom:0x100A30 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0x10
-rom:0x100A38 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0x10
-rom:0x100A40 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0x10
-rom:0x100A48 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0x10
-rom:0x101150 reloc:MIPS_HI16 symbol:D_mission_overlay_8010CF38 addend:+0xF4
-rom:0x101154 reloc:MIPS_LO16 symbol:D_mission_overlay_8010CF38 addend:+0xF4
+rom:0x100A30 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0x10
+rom:0x100A38 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0x10
+rom:0x100A40 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0x10
+rom:0x100A48 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0x10
+rom:0x101150 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0xF4
+rom:0x101154 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0xF4
 ```
 The two labels are referenced only by these two functions and `asm/data/mission_overlay/craft_animation_slots.bss.s`.

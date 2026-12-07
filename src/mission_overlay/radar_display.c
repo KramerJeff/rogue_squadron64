@@ -115,14 +115,14 @@ void plotRadarBlipColumn(struct Radar *radar, s32 x) {
 
     y = radar->unk85E - 16;
     end = radar->unk85E + 16;
-    maxY = D_main_bss_80136DC0.height - 1;
+    maxY = gLevelTerrain.height - 1;
     col = &radar->colorIndexes[x & 0x1F];
     if (x < 0) {
-        idx = D_main_bss_80136DC0.tile_indices;
-    } else if (x >= D_main_bss_80136DC0.width) {
-        idx = D_main_bss_80136DC0.tile_indices + (D_main_bss_80136DC0.width - 1);
+        idx = gLevelTerrain.tile_indices;
+    } else if (x >= gLevelTerrain.width) {
+        idx = gLevelTerrain.tile_indices + (gLevelTerrain.width - 1);
     } else {
-        idx = D_main_bss_80136DC0.tile_indices + x;
+        idx = gLevelTerrain.tile_indices + x;
     }
     if (y > 0) {
         if (y <= maxY) {
@@ -131,7 +131,7 @@ void plotRadarBlipColumn(struct Radar *radar, s32 x) {
             idx += maxY * D_main_bss_80136DF8;
         }
     }
-    tiles = D_main_bss_80136DC0.tiles;
+    tiles = gLevelTerrain.tiles;
     while (y < end) {
         tile = &tiles[*idx & 0x1FFF];
         px = &col[(y & 0x1F) << 6];
@@ -139,7 +139,7 @@ void plotRadarBlipColumn(struct Radar *radar, s32 x) {
         y++;
         px[0x20] = (((tile->height_values[10] + 0x80) * 16 / 22) & ~0xF) | ((u8)(tile->height_values[12] - 0x80) / 22);
         if (y > 0 && y < maxY) {
-            idx += D_main_bss_80136DC0.width;
+            idx += gLevelTerrain.width;
         }
     }
 }
@@ -156,14 +156,14 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
 
     x = radar->unk85C - 16;
     end = radar->unk85C + 16;
-    maxX = D_main_bss_80136DC0.width - 1;
+    maxX = gLevelTerrain.width - 1;
     row = &radar->colorIndexes[(y & 0x1F) << 6];
     if (y < 0) {
-        idx = D_main_bss_80136DC0.tile_indices;
-    } else if (y < D_main_bss_80136DC0.height) {
-        idx = D_main_bss_80136DC0.tile_indices + y * D_main_bss_80136DC0.width;
+        idx = gLevelTerrain.tile_indices;
+    } else if (y < gLevelTerrain.height) {
+        idx = gLevelTerrain.tile_indices + y * gLevelTerrain.width;
     } else {
-        idx = D_main_bss_80136DC0.tile_indices + (D_main_bss_80136DC0.height - 1) * D_main_bss_80136DC0.width;
+        idx = gLevelTerrain.tile_indices + (gLevelTerrain.height - 1) * gLevelTerrain.width;
     }
     if (x > 0) {
         if (x <= maxX) {
@@ -225,7 +225,7 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->material.alwaysa = 1;
     strcpy(radar->material.material_name, "radar_disp");
     radar->texture.pixel_offsets[0] = radar;
-    if (D_mission_overlay_8010CA1C & 0x200) {
+    if (gMissionFlags & 0x200) {
         radar->texture.plte_offset = gRadarPaletteInverted;
     } else {
         radar->texture.plte_offset = gRadarPaletteNormal;
@@ -466,7 +466,7 @@ void placeRadarDots(struct Radar *radar, f32 *craft) {
             break;
         }
         color = D_mission_overlay_80109FE4[i + 1];
-        idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_80109FE4[i]], &iter);
+        idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_80109FE4[i]], &iter);
         while (idx != 0xFFFF) {
             ctx = getNpcContextByIndex(idx);
             if (ctx != NULL && (pos = (f32 *)ctx->unk08) != NULL) {

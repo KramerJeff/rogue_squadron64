@@ -59,13 +59,13 @@ rom:0xB6390 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 - `playWeaponFireSound`: draft, score 193 (target 462, draft 454 instructions). Structure follows m2c and matches
   the control flow, but: the target loads `0.28125f` and `-0.09375f` into a float (`$f22`) that is dead until it is
   reassigned (a plain dead local is deleted by gcc, so the original has a different shape), keeps the
-  `D_mission_overlay_8010BE18` base in s3 and `D_mission_overlay_8010BEA8` in s0, and the frame is 88 bytes (draft 80).
+  `gControllerBindings` base in s3 and `D_mission_overlay_8010BEA8` in s0, and the frame is 88 bytes (draft 80).
   `(u8)idx` is read as `lbu 3(e)`, written `((u8 *)&e->idx)[3]`.
 - No header, symbol or reloc fixes needed for these three.
 
 ## Third pass (playWeaponFireSound, playerXwingFireBlaster)
 
-- `playWeaponFireSound` draft improved 193 -> 52. What helped: the `player_tie_interceptor` never-false test `if (p->unk0CC || fs1)` keeps the dead `0.28125f` local alive (frame becomes 88 bytes); testing `(speed - [7]) < -[0xA]` un-negated; `bea = D_mission_overlay_8010BEA8;` assigned right after `speed = p->unk0CC[8]` so the BEA8 base takes a saved register; no `btn` temporaries (plain `D_main_bss_80130B88[e->idx].button & ...`); `==3` arm first in the two 3-way sound tests; `ready = !(...)`. Left: saved-register numbering (target e=s2 p=s1 BE18=s3 BEA8=s0, ours BEA8=s3), dt move to $f24 and idx in a2, the extra `move v0,a1` on `ready`, tail fs1 order. Calling it needs a `f32` prototype (`playWeaponFireSound(state, *arg2)`), which compiles the caller identically.
+- `playWeaponFireSound` draft improved 193 -> 52. What helped: the `player_tie_interceptor` never-false test `if (p->unk0CC || fs1)` keeps the dead `0.28125f` local alive (frame becomes 88 bytes); testing `(speed - [7]) < -[0xA]` un-negated; `bea = D_mission_overlay_8010BEA8;` assigned right after `speed = p->unk0CC[8]` so the BEA8 base takes a saved register; no `btn` temporaries (plain `gPolledControllerPads[e->idx].button & ...`); `==3` arm first in the two 3-way sound tests; `ready = !(...)`. Left: saved-register numbering (target e=s2 p=s1 BE18=s3 BEA8=s0, ours BEA8=s3), dt move to $f24 and idx in a2, the extra `move v0,a1` on `ready`, tail fs1 order. Calling it needs a `f32` prototype (`playWeaponFireSound(state, *arg2)`), which compiles the caller identically.
 - `playerXwingFireBlaster`: unchanged, still score 36.
 
 ## Depth pass (2026-11-30)

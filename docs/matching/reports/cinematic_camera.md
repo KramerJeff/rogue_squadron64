@@ -10,7 +10,7 @@ Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `l
 - `emitEffectParticlesAlongPath`: their `char i` with `(u8)` casts was simplified to `u8 i` (still matches).
   `idx` is read unset if all four distances are >= 1000 and `maxDist` >= 1000; the target never sets it either.
 - `submitCameraTrackedObjectToRender` passes `(u8 *)inst + 0x68` (offset 0x28 in `unk40`, inside `meshdef0`) as a
-  matrix. Local views: `D_main_bss_80138D18` (`cam` pointer at +4), and local prototypes for
+  matrix. Local views: `gSceneViewSlots` (`cam` pointer at +4), and local prototypes for
   `addNpcToVisibilityBucket` and `applyFlagsToMeshTreeOrList`.
 
 ## Legitimacy fixes
@@ -55,7 +55,7 @@ file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The bu
   `cur->unk0C += dt * 0.22f;`. The store to `unk00[1]` between them stops CSE reusing the first load, and sched
   moves the store down again. The draft's `y = ...; unk0C += ...; unk00[1] = y;` loaded it once. The `st->unk44` /
   `unk4C` block after the loop already had this shape. (593 insns, 60 -> 91 with the next item wrong.)
-- **Case 1 tail:** `unk0C = 0.0f` before `unkF5 = 0`, all through `D_mission_overlay_8010B6E0->`. The byte store
+- **Case 1 tail:** `unk0C = 0.0f` before `unkF5 = 0`, all through `gTowCableSegments->`. The byte store
   to `unkF5` forces the reload of the pointer before `unkF4`; `unk0C` must be stored before it to use the old copy
   (`swc1 $f20,12(v1)`). A block-local pointer copy made it worse. (-> 50)
 - **Offset-first `addu` for `&D[idx]`.** `p = &D[idx]` expands as `base + offset` (base first). The target has

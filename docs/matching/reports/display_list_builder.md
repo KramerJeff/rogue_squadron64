@@ -80,7 +80,7 @@ All six assigned functions match; `check_func.py src/main/display_list_builder.c
 ### resetVertexCacheSlot (206) - MATCHED (new)
 - Local structs SortFace, SortFaceList (head at 0x20) and FaceBucketNode {next, face}; the node pool is `(FaceBucketNode *)D_main_bss_801143B0`. Externs: D_main_bss_8011A8BC, `D_main_bss_8010E8B0[0x200]`, and D_main_bss_8010E8A8 as `void *`.
 - The `(flags & 3)` tests are written `if (x) B else A` to get the target branch sense. The clamp is `if (d >= 0) { b = 0x1FF; if (d < 0x200) b = d; } else b = 0; d = b;`.
-- One variable `d` serves as both the depth bucket and the material bucket. The material index is read as `d = f->matIdx; if (D_main_bss_8011A444[d].material_type & 1) d = (...[d].D_80128F08_index + 1) * 2; else d = 0;`. A `mat` pointer local always left the final addu operands swapped.
+- One variable `d` serves as both the depth bucket and the material bucket. The material index is read as `d = f->matIdx; if (gMaterialSlots[d].material_type & 1) d = (...[d].D_80128F08_index + 1) * 2; else d = 0;`. A `mat` pointer local always left the final addu operands swapped.
 - In the material branch, D_main_bss_8010E8AC is read through a struct alias (`D_main_bss_8010E8AC_s`, MEM_IN_STRUCT trick) so that it is reloaded after the node stores.
 
 ### emitFaceDLCommands (229) - MATCHED (new)
@@ -104,7 +104,7 @@ All six assigned functions match; `check_func.py src/main/display_list_builder.c
 - Expression details:
   - The second branch's header word must start with the constant: `0x05000000 | ((t & 0xFF) << 16) | ...`.
   - `((t - 1) >> sh) + 1` is written inline twice inside the g[4] expression, not as a separate statement.
-- The material lookup uses the same no-pointer form as resetVertexCacheSlot: `D_main_bss_8011A444[m->matIdx].field` twice.
+- The material lookup uses the same no-pointer form as resetVertexCacheSlot: `gMaterialSlots[m->matIdx].field` twice.
 
 ### Reusable findings
 - A `mat = &table[idx]` pointer local in gcc 2.7 -O3 left the addu operands swapped every time. Indexing the table twice and letting CSE merge it matched (twice in this file).
@@ -141,7 +141,7 @@ shows why two stores come out in a given order.
   as `if (y0 < 0) { t = ...; y0 = 0; } else { t = 0; }` stops that (80 -> 32).
 - Operand order `if (y1 > D_main_bss_8011A83C * 4)` (32 -> 24).
 - The command is `gDPTextureRectangle(p, x0, y0, x1, y1, G_TX_RENDERTILE, s << 5, t << 5, dsdx, dtdy)` with
-  `p = D_main_bss_8011DC58` (24 -> 1). `u16 s, t` give the `& 0xFFE0` mask (1 -> 0).
+  `p = gDisplayListHead` (24 -> 1). `u16 s, t` give the `& 0xFFE0` mask (1 -> 0).
 - A K&R definition compiles to the same code as the prototype one.
 
 ### processSceneNode (362) - MATCHED (new)
@@ -278,7 +278,7 @@ renderLitTexturedMeshFaces (31). Nothing outside the file needs to change.
 - emitCombinerStateAndPatch and computeFrameDeltaTime are auto-inlined (call them).
 - 89E / 89D are read through two separate `volatile u8 *` locals (address in a register, else-branch store kept out
   of the beqz delay slot). One local reused for both gave the 89E load a dependency on the 914 store.
-- The slot byte at D_main_bss_801142C0+2 (the asm uses 801142C0+2, not the 801142C2 symbol) is accessed through
+- The slot byte at gVtxCacheStamp+2 (the asm uses 801142C0+2, not the 801142C2 symbol) is accessed through
   three asm aliases `D_main_bss_801142C0_a/_b/_c` (one per access) so CSE does not put the address in a register.
   The wrap test is `if ((u8)(s + 1) == 0x20)`.
 - `(*(u32 *)&D_main_bss_8011A890)++` (non-struct) keeps the counter store before the 899 store; the struct view
@@ -288,7 +288,7 @@ renderLitTexturedMeshFaces (31). Nothing outside the file needs to change.
 - `DL_ENSURE_ROOM()` macro (gSPLine3D + allocateDisplayListBuffer, auto-inlined) before each command; gbi macros
   for pipe sync, render mode (G_RM_OPA_SURF/2), cycle type and fill colour (`>= 0x18` branch first).
 - First rectangle uses gDPFillRectangle; the other three use `FILL_RECT_W`: non-struct u32 stores, with
-  `D_main_bss_8011DC58 = (Gfx *)_w + 1` between the w0 and w1 stores (score 107 -> 0).
+  `gDisplayListHead = (Gfx *)_w + 1` between the w0 and w1 stores (score 107 -> 0).
 - D_main_bss_8011A880/882/884 declarations changed from s16 to u16 (lhu); setScreenColorOverlay still matches.
 
 ### heapFreeListDequeue (642) - NEW DRAFT, score 41
@@ -329,7 +329,7 @@ New `__asm__` symbol aliases are not allowed, so the four added in wave 4 are go
   (same in_struct effect, no alias).
 - submitGfxFrame is back to INCLUDE_ASM with its draft, score 6. The draft uses the plain `D_main_bss_801142C2`
   and its instructions are identical to the target; only the six relocations differ, because the target .s names
-  the byte `D_main_bss_801142C0 + 0x2`. Fix outside the file: add to reloc_addrs.txt, then re-split:
+  the byte `gVtxCacheStamp + 0x2`. Fix outside the file: add to reloc_addrs.txt, then re-split:
   ```
   rom:0xD27C reloc:MIPS_HI16 symbol:D_main_bss_801142C2
   rom:0xD280 reloc:MIPS_LO16 symbol:D_main_bss_801142C2
@@ -371,7 +371,7 @@ The six `D_main_bss_801142C2` reloc lines are in `reloc_addrs.txt`. `submitGfxFr
   `buildAndRegisterDefaultMaterial` asm references as `8011A89B+n`.
 - Every match kept. `timeSnapshotFiller` needed one change: as a struct field, gcc 2.7.2 keeps `&minRetraces` in s1
   across `getViModePeriod`, where the target reloads it by its own address. The first read goes through
-  `((volatile FbArbiter *)&D_main_bss_80128E98)->minRetraces` (same type, volatile-qualified), which fixes it.
+  `((volatile FbArbiter *)&gFbArbiter)->minRetraces` (same type, volatile-qualified), which fixes it.
   Volatile casts of the field alone (`*(volatile u8 *)&...minRetraces`), `> 1`, and indexing `state[]` did not.
 - The `buildAndRegisterDefaultMaterial` draft went from 33 to 41: gcc now keeps `&dpDone` in a register for its store.
 
@@ -394,7 +394,7 @@ back to 13 (it had silently become 93 after B6). transformSceneLights matches, b
 - Prototype in the file is still `s32 renderLitTexturedMeshFaces();` (K&R definition, four parameters).
 
 ### renderFlatMeshFaceGroup (772) - MATCHED (new), first try
-- It is renderUnlitMeshFaces' material emission written straight into `D_main_bss_8011DC58` (10 words per
+- It is renderUnlitMeshFaces' material emission written straight into `gDisplayListHead` (10 words per
   material, `+= 5`). Around it are the node DL setup, `allocateDisplayListBuffer` / `appendRdpStateDl` /
   `emitMaterialTexturedDL`, and the inlined `recordDeferredDrawRefA` (per material) and `recordDeferredDrawRefB`
   (at the end). It ends with heapWalker's list-pointer restore.
@@ -503,7 +503,7 @@ compiled at 906 instructions, score 144.
   - `if (D_main_bss_801142C4 != NULL) list = D_main_bss_801142C4; else {...}` gives the separate load pseudo and the
     `move s7,v0` in the delay slot (62 -> 46).
   - The last 46 were the entry block. sched1 boosted the three colour loads (birthing insns: set once, live out)
-    to the end of the block, which pulled the `D_main_bss_8011DC58` stores above the depth-buffer test. A hack
+    to the end of the block, which pulled the `gDisplayListHead` stores above the depth-buffer test. A hack
     that set r/g/b a second time matched the block, confirming the boost. Reading the colours in_struct as well
     gives them an anti-dependence on the Gfx stores, so they cannot move below them: exact match (46 -> 0).
 - Tried, no better: `do { } while (0)` around the colour loads (32: the loop notes are a barrier in sched2 too),
@@ -519,7 +519,7 @@ File: `68 matched in C, 10 still asm, 0 not matching`, `OBJECT MATCH`. Nothing o
 
 ### beginFrameDLChunk (877) - MATCHED (new), first compile
 - Read from the build-check fork's C (its `CFR_ENSURE` macro is this file's `DL_ENSURE_ROOM()`; its open-coded
-  first allocation is just `D_main_bss_8011DC58 = allocateDisplayListBuffer();`, auto-inlined).
+  first allocation is just `gDisplayListHead = allocateDisplayListBuffer();`, auto-inlined).
 - What it does: opens the frame's first DL chunk and links it from the previous frame's `0x07` command at
   `D_main_bss_8011DC50` (w1 = the chunk header, `DC58 - 1`), or on the first frame records it in
   `D_main_bss_8011A4C0` and calls `D_main_80037658`. Then for each of the `D_main_bss_80117C00` render passes it
@@ -962,7 +962,7 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 ### Declared
 - `D_main_bss_80114300` is used as `u32[0x20]` in `transformSceneLights` too (the zero loop wrote
   `(&D_main_bss_8011437C)[d - 0x1F]`); the declaration moved above that function and `D_main_bss_8011437C` is gone.
-- `struct FrameRenderState D_main_bss_8011A870` (0x4C bytes, 0x8011A870..0x8011A8BB), declared at the top of the
+- `struct FrameRenderState gFrameRenderState` (0x4C bytes, 0x8011A870..0x8011A8BB), declared at the top of the
   file with `struct FogRgb {u8 r, g, b;}`: `unk00..unk02` (870..872; 871/872 are emitFrameRdpInitDl's clearDepth /
   clearColor, `unk00` is also read as a word with them), `fog` (873, FogRgb), `fogNear`/`fogFar` (878/87C), the
   colour overlay `overlayX0/Y0/X1/Y1` (880..886), `overlayR/G/B` (888..88A), `overlayOn/Mode/Frames` (88C..88E),
@@ -971,7 +971,7 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 - Every use of 870..88E, 890, 894, 898, 899 and 8B8 in this file goes through the struct; the separate externs,
   the struct views on them (`((struct { s32 v; } *)&D_main_bss_8011A894)->v` etc.), `FOG_RGB`, `FOG_VIA_8B8` and
   the `extern struct { u32 v; } D_main_bss_8011A890` are gone. The fog colour in renderLitMeshFaceGroup is now
-  `&D_main_bss_8011A870.fog`; cse derives it from the `&bucketCount` register of the loop test (use_related_value),
+  `&gFrameRenderState.fog`; cse derives it from the `&bucketCount` register of the loop test (use_related_value),
   which is what the target's `8B8 - 0x45` was.
 - `D_main_bss_8011A8BC` (buckets cleared per frame) is outside the object range and stays its own `u32` extern.
   As a member at 0x4C it does not match: the loop test's constant-offset address goes into a pseudo that loop.c
@@ -979,11 +979,11 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 
 ### What it took to keep the match
 - All 27 changed functions differ from build/ref only by relocations (`D_main_bss_8011A8B8` ->
-  `D_main_bss_8011A870+0x48` etc.); no instruction or register changed.
+  `gFrameRenderState+0x48` etc.); no instruction or register changed.
 - A constant-offset field read inside a loop gets its address in a register that loop.c hoists (and cse shares
   with neighbouring fields), where the target re-materialises `lui/lw` each time. Two inline helpers, in the
   style of the existing `frameState*` views (an inline's constant argument is substituted straight into the mem):
-  - `isBucketCount(n, &D_main_bss_8011A870.bucketCount)` for the bucket wrap test in transformSceneLights,
+  - `isBucketCount(n, &gFrameRenderState.bucketCount)` for the bucket wrap test in transformSceneLights,
     resetVertexCacheSlot and drawSubtitleText. `frameStateU32` there matched except that the pre-expanded inline
     loaded the count before the bucket index (v0/v1 swapped); passing the index as the first argument keeps the
     target order.

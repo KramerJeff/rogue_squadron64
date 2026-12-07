@@ -121,7 +121,7 @@ s32 findAssetAcrossSegments(OSId, struct D_80111100_type *, s32, char *, u16);
 s32 teardownAssetDma(OSId, void *);
 s32 get_asset_size_extra(s32, char *);
 u8 setupAssetDma(OSId, struct D_80111100_type *, void *, u32, u32, void *);
-extern s32 D_main_bss_80137CFC;
+extern s32 gDataManifestSlot;
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A76E0);
 
@@ -146,7 +146,7 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     if (r != 0) {
         goto fail;
     }
-    size = get_asset_size_extra(D_main_bss_80137CFC, name);
+    size = get_asset_size_extra(gDataManifestSlot, name);
     if (size == 0) {
         goto badsize;
     }
@@ -157,7 +157,7 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     if (s->data == NULL) {
         goto nomem;
     }
-    h = (void *)findAssetAcrossSegments(dmaCtx, NULL, D_main_bss_80137CFC, name, 0);
+    h = (void *)findAssetAcrossSegments(dmaCtx, NULL, gDataManifestSlot, name, 0);
     if (setupAssetDma(dmaCtx, NULL, h, 0, size, s->data) != 0) {
         goto dmafail;
     }

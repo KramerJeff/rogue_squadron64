@@ -47,7 +47,7 @@ about 15 minutes together.
 - `struct HudVec3` moved above `findNearestTargetableNpcInRange` (it was already used by projectForwardTerrainImpactPoint).
 - `struct HudCueArgs` (0x20, the 0xA message block for a spawned missile's slot chain: target u16 at 2, speed at 8,
   two per-level floats at 0xC/0x10).
-- `struct HudVehicleSlot` / `HudVehicleSlotState`: `D_main_bss_80138D18` (stride 0x144, only `state->mode` at +4
+- `struct HudVehicleSlot` / `HudVehicleSlotState`: `gSceneViewSlots` (stride 0x144, only `state->mode` at +4
   read). effect_objects has the same object as `struct UnkSceneNode`, player_t16 as a byte view; no header declares it.
 - Local prototypes matching the definitions: `mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *)`,
   `accumulateVectorInObjectFrame(f32 *, f32 *, f32 *)` (called with `(f32 *)&gPlayers[0].inner`, the frame the

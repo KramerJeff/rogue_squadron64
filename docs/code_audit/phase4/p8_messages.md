@@ -28,7 +28,7 @@ Kind 7 (P1) and the known section 4 and section 8 items are not repeated here.
 
 Walk model (src/main/npc_slots.c:140-174): the walk follows next_idx from the given slot and stops when a
 handler returns 0. An NPC's own slot (`ctx->unk16`, from allocateNpcSlot or findFreeNpcSlotByKey) is a standalone
-head with prev/next = 0xFFFF. Handlers join category lists through `popNpcSlotFromTail(D_main_bss_80139560[k], self)`.
+head with prev/next = 0xFFFF. Handlers join category lists through `popNpcSlotFromTail(gNpcCategoryHeads[k], self)`.
 So a send to an own slot (or to a private head such as `s->targetChain` or `s->slot`) reaches exactly one handler.
 A send to a category head reaches every handler registered in that category.
 
@@ -238,7 +238,7 @@ Scope: every `slotDispatcherIter` call whose message kind is a constant above 8.
   `unk00->update_func(ctx, msg, arg)`. It stops early when a handler returns 0. Every handler in scope returns 1, so
   a walk only stops at the end of the chain.
 - An NPC's own slot (`ctx->unk16`, from `allocateNpcSlot`) is a chain of one. Nothing links after it: every
-  `popNpcSlotFromTail(X, ...)` in `src/` uses a category anchor (`D_main_bss_80139560[k]`, `8013957C`,
+  `popNpcSlotFromTail(X, ...)` in `src/` uses a category anchor (`gNpcCategoryHeads[k]`, `8013957C`,
   `80139580`, ...) or a private anchor from `allocateNpcSlot` / `findFreeNpcSlotByKey`. So a send to an id that
   came from `spawnNpcOfType` reaches exactly that NPC. Only sends to an anchor reach several NPCs.
 - Receivers were found by listing every handler passed to `spawnNpcOfType` / `spawnNpcWithSubtype`, the
@@ -492,7 +492,7 @@ excluded `spawnInheritedNpcVariantA/B/C`; line 838 is the definition), `src/main
 - Every path name offset (`+0x8C`, `+0x94` for 0x27, `+0x90` for 0x46) in every DAT resolves to a string, and every
   non-`-`/`+` name resolves to a DAT item (type 3, 6 or 7), so the `getLevelDatItemByName` results used without a
   NULL check (`npcGroundTroopUpdate` reads `item->kind`) are never NULL with the shipped data.
-- `D_main_bss_80137CE4` (difficulty index used as `[d + k]`) is `gGameSettings.unk02`. Its only non-zero writer
+- `gMissionDifficulty` (difficulty index used as `[d + k]`) is `gGameSettings.unk02`. Its only non-zero writer
   is menu state 4 ("CHOOSE DIFFICULTY:", `menu_init_and_unlocks.c:159`); no code sets
   `D_menu_overlay_800CFF50` to 4 (callers of `menuOverlayInit` pass 1, 2, 3, 8, 9; the loop writes 0, 1, 2, 5,
   6, 8, 10, 11, 12). It is also zeroed at boot and set to 0 at `:176`, `:277`, `main_game_loop.c:120` and by
@@ -633,7 +633,7 @@ Offsets are message offsets. "all set" means every byte the handler's message-1 
 | npc_cues_emitters.c:1216 | `spawnByteAnimDebrisDefault` | `byteAnimatedDebrisNpcHandler` | `UnkByteDebrisTemplate` | flags 0x300: all read fields set |
 | npc_cues_emitters.c:1231 | `spawnByteAnimDebrisWithParam` | `byteAnimatedDebrisNpcHandler` | `UnkByteDebrisTemplate` | As above |
 | textured_effect_npcs.c:568-588 (5) | `spawnDatDrivenAudioVisualEmitters` | `attachedAudioVisualEmitterNpcHandler` | `AVEmitterSpawn_7CEA0` | Reads +0x00, +0x04..+0x33 (see P8-S2-2a), +0x34, +0x38, +0x3A (0..4): set |
-| textured_effect_npcs.c:602 | `spawnDatDrivenAudioVisualEmitters` | `npcShieldGeneratorUpdate` (+ `createAndInitObject`, `npcSpawnInitMarkActive`) | `ShieldSpawn_7CEA0` (0x48) | +0x30 f32, +0x44 u16 set; `setNpcHealth` reads `sh+0x34` as `s32[D_main_bss_80137CE4]`, the 0x10 bytes copied from `unkBC` (in range for an index of 0..3); see P8-S2-1, -2b |
+| textured_effect_npcs.c:602 | `spawnDatDrivenAudioVisualEmitters` | `npcShieldGeneratorUpdate` (+ `createAndInitObject`, `npcSpawnInitMarkActive`) | `ShieldSpawn_7CEA0` (0x48) | +0x30 f32, +0x44 u16 set; `setNpcHealth` reads `sh+0x34` as `s32[gMissionDifficulty]`, the 0x10 bytes copied from `unkBC` (in range for an index of 0..3); see P8-S2-1, -2b |
 | textured_effect_npcs.c:702, :706 | `spawnNamedTexturedEmitterNpc` | `npcVortexUpdate` | `VortexSpawn_7CEA0` | scale, parent, idx set; `src` is U2 (section 8); row 3 is P8-S2-2c. Its nested `spawnWaterSprayNpc` passes a fully set `spray[3]` |
 | textured_effect_npcs.c:726 | `spawnNamedTexturedEmitterNpc` | `heavyAttachedAudioEmitterNpcHandler` (shield_ripple_npcs.c) | `HeavyEmitterSpawn_7CEA0` | scale (+0x30), ctx (+0x3C), name (+0x40) set; row 3 is P8-S2-2d |
 | debris_npcs.c:1333 | `spawnDebris1Npc` | `npcDebris1Update` | `UnkDebris1Template` | Reads +0x00, +0x04 (pointers), +0x08, +0x0C, +0x10: set. Its nested `spawnDestructionDebris` passes `self->unk08` = state (non-NULL), so `initNpcContextFromTransform` takes the `tf` path |

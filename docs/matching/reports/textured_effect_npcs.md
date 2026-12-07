@@ -12,7 +12,7 @@ twoPointPositionedNpcHandler (202).
 ## Drafts (#if 0 // NON_MATCHING)
 - npcSpawnInitTimedEffect score 3: only the copy direction of ctx->unk34 differs (target `lw a2; move s1,a2`,
   mine `lw s1; move a2,s1`). Needed a `do { ... } while (0)` around the whole body to get the float-constant
-  order/scheduling right (loop opt hoists the 1.0/0.0174 constants). Index-first `(D_main_bss_80137CE4 + (f32 *)data)[N]`.
+  order/scheduling right (loop opt hoists the 1.0/0.0174 constants). Index-first `(gMissionDifficulty + (f32 *)data)[N]`.
 - npcTexturedEffectUpdateWithSlotChain score 1: first early `return` gets `move v0,s3` (cse of done=0) where target has
   `move v0,zero`. Everything else matches. Tried goto/nesting/moving done=0.
 - spawnDatDrivenAudioVisualEmitters score 26: loop optimizer in target hoists `&av` (sp+0x28) and the
@@ -61,7 +61,7 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 16 functions in C.
   `npcSpawnInitMarkActive` forward declaration is `void` to agree with its definition.
 - New local types for the NPC handlers: `Vortex{Node,MeshDef,Mesh,State,Self,Event,Kill,FieldCtx}_7CEA0`,
   `ShieldState_7CEA0`, `ShieldDamageMsg_7CEA0`, `VacuumSeg_7CEA0`, `VacuumCtx_7CEA0`, local prototypes for their
-  callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 D_main_bss_80139560[]`
+  callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 gNpcCategoryHeads[]`
   (gActiveSlots, indexed [14] and [6]).
 
 ### npcVortexUpdate (394) - MATCHED
@@ -149,9 +149,9 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Audit fixes, 2026-11-29
 
-U2 (`spawnNamedTexturedEmitterNpc` sets `v.src` only when `D_main_bss_80130B39 != 0`, `npcVortexUpdate` message 1
+U2 (`spawnNamedTexturedEmitterNpc` sets `v.src` only when `gCinematicActive != 0`, `npcVortexUpdate` message 1
 always copies it to `s->unk9C`): not a bug in effect. `unk9C` is read only in message 3, under the same
-`D_main_bss_80130B39 != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
+`gCinematicActive != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
 and clears it at 0x800A6568 after `freeCutsceneResources`; `runIdleFramesAndLoadSaveData` also clears it. It does
 not change while a vortex exists. No code change; a comment above the function records this. Object match.
 
@@ -303,7 +303,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
 ### Shared with the sibling giants (npc_debris_field, npc_ground_troops)
 Same NPC handler skeleton (1 init, here from the template only, 2 teardown, 3 tick with an inner
 state switch and the shared out-of-range tail, 4 draw, 5 hit, 9 set, 7 dispatchSlotAction5IfActive), the
-`popNpcSlotFromTail(D_main_bss_80139560[cond == 1 ? a : b])` selection, `createAndInitObject`, the integer-add
+`popNpcSlotFromTail(gNpcCategoryHeads[cond == 1 ? a : b])` selection, `createAndInitObject`, the integer-add
 name pointer, the objective-args calls, and an inline whose strings set the rodata order. New here: inline
 functions also decide the stack layout and address-register sharing.
 
@@ -336,7 +336,7 @@ cross-jumping (jump2, after reload) deletes.
   cse no longer knows `data == p`: p dies at the a2 argument, and `data` gets its own saved register. The copy is
   the last insn before the jal, so reorg puts `move s1,a2` in the delay slot. With `q` (the a1 argument) computed
   in the arms ahead of the copy, the copy ends up last. Without `q`, the `addiu a1` takes the delay slot (35).
-- With that split, ctx and data became global pseudos and the `%hi(D_main_bss_80137CE4)` pseudo, local to the last
+- With that split, ctx and data became global pseudos and the `%hi(gMissionDifficulty)` pseudo, local to the last
   block, got s0 from local-alloc ahead of them (ctx s1 / data s2 / hi s0, score 4). A second identical-arms branch
   after the cosf call, `if ((s32)ctx > 0) { tail } else { tail }`, with both arms holding the remaining D_main
   reads, makes the hi pseudo span blocks (cse path-follows into both arms, so it stays one pseudo). It becomes

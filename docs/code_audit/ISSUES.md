@@ -46,7 +46,7 @@ done.
 | ID | Where | Problem | Notes |
 |---|---|---|---|
 | B6 | `FACE_VTXBUF`, `src/main/display_list_builder.c:391-394` | An `__asm__` symbol alias plus `[-1]` reaches the variable that precedes `D_main_bss_8011A450`. | **Fixed** (phase 1f): one `struct FaceVtxLoad` at `D_main_bss_8011A44C`, reloc lines for the asm. `emitFaceDLCommands` went back to `INCLUDE_ASM` (draft, score 17: the target reads the count through two different addresses). |
-| B8 | `src/main/video_scheduler.c` | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Fixed** (phase 1f): one `FbArbiter` struct at `D_main_bss_80128E98`, `SpSchedFlags` at `8011A89B`, `PostSwapFlags` at `8011A8C8`, a `ViModeCopy` union (`OSViMode` + halfword view) at `80128C90`, `D2C` volatile in `bss_801128E0.h`; 46 reloc lines for the asm. No aliases or cross-symbol arithmetic left; every function still matches and `viRetraceHandlerThread` now matches too. Left: display_list_builder.c still declares the per-byte symbols (`8011A8C8` is `u8` there). |
+| B8 | `src/main/video_scheduler.c` | Pointer arithmetic from one global into its neighbours, including `vs += 10` from a single object. | **Fixed** (phase 1f): one `FbArbiter` struct at `gFbArbiter`, `SpSchedFlags` at `8011A89B`, `PostSwapFlags` at `8011A8C8`, a `ViModeCopy` union (`OSViMode` + halfword view) at `80128C90`, `D2C` volatile in `bss_801128E0.h`; 46 reloc lines for the asm. No aliases or cross-symbol arithmetic left; every function still matches and `viRetraceHandlerThread` now matches too. Left: display_list_builder.c still declares the per-byte symbols (`8011A8C8` is `u8` there). |
 | B9 | `struct inner_player_struct`, `include/player.h` | `pos = &arg0->posX; pos[2]` reached `posZ` through the `posX` field, and `&p->posX` was passed as a whole 4x3 frame. | **Fixed** (2026-12-06): 0x004-0x033 is `union PlayerFrame frame` (rows `v.pos`, `v.fwd`, `v.up`, `v.vel`; `m` as a `Mat4x3`; `f` as 12 floats for the HUD aim functions and the frame pointer weapon NPCs keep). The `PlayerPosView` and `CraftFrame` casts are gone. Same code. |
 | B10 | `bridgeLoadShipBlueprints`, `src/menu_overlay/craft_select_menus.c` | `bridgeShipBlueprintTextureIds` was declared `[8]`; the loop writes 9 entries (same in the original, `sltiu 9` at `0x800B17D0`; the symbol is 0x20 bytes). | **Fixed** (phase 4): declared `[9]`. |
 | B11 | `&v.x` / `&obj->unk010` (first float of an x,y,z triple) passed or indexed as a `Vec3f` | 205 GCC sites and 5 analyzer sites in 22 files (pattern P1 in [`phase4/triage.md`](phase4/triage.md#out-of-bounds-null-and-related-diagnostics)). | **Mostly fixed** (2026-12-06): the file-local triples are `{ f32 v[3]; }` structs or `f32[3]` members in 19 files, the player frame as B9, and `addNpcToVisibilityBucket` takes the `Vec3f` it reads (it only transforms the position) with frame callers passing row 0. Left: `hangar_scene.c` (the bay table read through `D_menu_overlay_800CD714`, DIFF when retyped; `clearVec4QuadStruct(HANGAR_VIEW.unk2C)` over several globals, needs B12-style data layout), shared `struct Struct3f` (`include/common_types.h`) members passed as vectors, and 8 `addNpcToVisibilityBucket` calls that pass a whole context (`textured_effect_npcs.c` 3, `npc_wingman.c` 2, `npc_phased_destruction.c`, `npc_tank_droid.c`, `unidentified_0E4C70.c`) whose position is the first member. Three GCC reports of 48 bytes in 12 (`npc_turret.c` `updateNpcOrientationFromMotion`, `npc_at_pt.c` `computeNpcOrientationFromAimVectors`, `explosion_effects.c` beam matrix) pass a real `Mat4x3` member; GCC false positives. |
@@ -172,7 +172,7 @@ local prototypes in `.c` files that disagree with the definition (the triage in
 [`phase4/triage.md`](phase4/triage.md#part-3-high-class-entries-of-declaration_mismatchesmd) part 3 checked each: none changes behaviour, because the caller
 ignores a result declared `void` elsewhere or a pointer and an integer travel in the same register). The fix is the
 one from `349a37a`: delete the local copy and include the owning header. The real cases (C16 to C18) are fixed.
-`D_main_bss_801375D8` is a struct in `dat_file_loading.c` and a pointer elsewhere; every user reads its first word.
+`gLevelDat` is a struct in `dat_file_loading.c` and a pointer elsewhere; every user reads its first word.
 
 **Status 2026-12-06 (roadmap step 1, high-class functions):** 26 of the 27 fixed. Each now has one prototype in its
 owning header (new headers `menu_overlay/jfif_handling.h`, `main/voice_decode.h`, `main/image_downscale.h`), the
@@ -201,17 +201,17 @@ function symbols, 3 high and 27 low globals. Each fixed global has one declarati
 (`bss_801128E0.h`, `bss_80130B10.h`, `bss_80130BD0.h`, `bss_80136FD0.h`) or in `effect_objects.h`; local externs are
 gone from 51 files. `D_80000318` is libultra's `osMemSize` (added to `provisional.ld`), `gspTask` is an `OSTask`
 (the local `GspTaskYield` and `RsOSTask` copies are gone), `struct UnkLevelDat` moved into `bss_80136FD0.h` and the
-files that viewed `D_main_bss_801375D8` as their own pointer type now cast its field `unk00`, `D_main_bss_80136E18`
+files that viewed `gLevelDat` as their own pointer type now cast its field `unk00`, `D_main_bss_80136E18`
 is a `struct rgba`, and `terrain_grid_raster.c` uses `gGameSettings.unlockAndSettingsFlags[0]`. Left:
 
 - `D_main_bss_80130B58`: `attached_sound_emitter.c` keeps `extern s32 D_main_bss_80130B58[];` (AUDIT): as a scalar
   the load is scheduled above a store, DIFF 9.
-- ~~`D_main_bss_80136DC0` and `D_main_bss_80138D18`~~: done the same day, see below.
+- ~~`gLevelTerrain` and `gSceneViewSlots`~~: done the same day, see below.
 
 **Status 2026-12-06 (struct-view globals):** high-class globals 3 to 1 (only the `D_main_bss_80130B58[]` copy above).
-`D_main_bss_80136DC0` is the level's `struct hmp_context`, declared once in `bss_80130BD0.h`; its four views
+`gLevelTerrain` is the level's `struct hmp_context`, declared once in `bss_80130BD0.h`; its four views
 (`TerrainGridInfo`, `GridHdr`, `SkyCameraSet`, a `mission_flow.c` view) are gone and their field names are comments in
-`hmp.h`. `D_main_bss_80138D18` is `struct SceneViewSlot[]` (0x144 bytes; the game has one slot) in the new
+`hmp.h`. `gSceneViewSlots` is `struct SceneViewSlot[]` (0x144 bytes; the game has one slot) in the new
 `include/main/scene_slots.h`, with the camera block as a sub-struct (`initPlayerVehicleStateTables` keeps a pointer
 to it) and `struct UnkEffectObject` moved there from `effect_objects.c`; the 18 per-file views are gone. Left for the
 low class: `D_main_bss_80138D1C`, `80138D20` and `80138D24` are separately declared symbols inside that slot
@@ -362,7 +362,7 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `src/main/terrain_grid_raster.c:607` | The index is guarded by `lod > 0`. |
 | `src/main/sky_and_walker_effects.c:286`, `src/main/guided_effect_npcs.c:202`, `menu_screens.c` `sp10` | Judged false positives in the first audit; not rechecked. |
 | `spawnMultiEventNpcWrapper`, `src/main/debris_npcs.c` (was U1) | `tmpl.unk04` is unset in the original too, but `multiEventTemplateNpcHandler` reads its copy (`data+0xB`, at `0x80070590`) only when `data+0xC >= 0`, and the wrapper sets `tmpl.unk08` (copied to `data+0xC`) to -1. |
-| `spawnNamedTexturedEmitterNpc` / `npcVortexUpdate`, `src/main/textured_effect_npcs.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `D_main_bss_80130B39` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
+| `spawnNamedTexturedEmitterNpc` / `npcVortexUpdate`, `src/main/textured_effect_npcs.c` (was U2) | `unk9C` is read only in message 3, under the same cinematic flag `gCinematicActive` that guards setting `v.src`; the flag changes only outside the NPC lifetime (`cinematicLoopBody`, `runIdleFramesAndLoadSaveData`). |
 | `heavyRandomBurstNpcHandler`, `src/main/explosion_effects.c` (was C10) | `if (vis == NULL) vis = NULL;` emits no code; the original also dereferences the message pointer unconditionally for message 4, so the C behaves as the original for every input. It stays as a recorded codegen trick (it blocks `-fcse-skip-blocks`) for the phase 4 inventory. |
 | `update3DAudioFrame`, `src/main/streamed_voices_3d_audio.c` (was U4) | Nodes join the list only through `play3DSoundEvent` / `play3DSoundEventVariant`, whose callers all pass flags 7 or 0xF, and bit 0 is never cleared while listed, so `mix[]` is always filled. |
 | `decodeRdpFormatFlags` / `decodeRdpSizeFlags`, `src/main/texture_loader.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |

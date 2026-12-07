@@ -23,7 +23,7 @@ Matched: `deactivateEffectObject`, `setupSceneNodeTransitionBetweenNodes`, `subm
 
 - Most functions matched once their raw offsets were rewritten as struct fields.
 - `initEffectObjectDefaults`: the last part is an inline copy of `setupSceneNodeTransitionBetweenNodes`. Both now
-  use `static inline startSceneNodeTransitionInline`. Passing a fresh read of `D_main_bss_80138D18[arg0].unk04`
+  use `static inline startSceneNodeTransitionInline`. Passing a fresh read of `gSceneViewSlots[arg0].unk04`
   (not the `cur` local) gives the target's register copy, without the fork's `prev = cur` duplicate variable. The
   fork's `fk`, `id` and `key` locals were not needed.
 - `submitActiveEffectObjectRender` takes an unused `f32` second argument. This replaces the fork's call through a
@@ -64,7 +64,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
 
 ### Matched
 
-- `initPlayerVehicleStateTables` (89): the loop is written with `i` as the only biv (`node = &D_main_bss_80138D18[i]`,
+- `initPlayerVehicleStateTables` (89): the loop is written with `i` as the only biv (`node = &gSceneViewSlots[i]`,
   `src = D_main_8009DEE0[i]`, `D_main_bss_80138268[i]`). With `node++` / `src += 4` gcc reduces `node+0x34` and the
   camera block into one pointer and hoists the three float constants. The camera block at `UnkSceneNode+8` is a local
   view `struct UnkSceneCam` (words at +0x10..+0x1C are the 4-word copy from `D_main_8009DEE0`, floats at
@@ -75,12 +75,12 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
   gives the 0xF8-byte copy loop. `fabsfAsm` for the three `abs.s`. The last condition must read the global twice as
   `(u16)D_main_8009EBC4 != 0xFFFF` and `getNpcContextByIndex(D_main_8009EBC4)`; a `u16 id` local makes the value live
   in a0 and loses the `move a0,v1`.
-- `applyObjectLocalToWorldTransform` (187): matched on the first try from the m2c shape. Needed `D_main_bss_80130B88[0].button`
+- `applyObjectLocalToWorldTransform` (187): matched on the first try from the m2c shape. Needed `gPolledControllerPads[0].button`
   (it is the OSContPad array), `extern f32 D_8010BDD8[]` (stick x/y), `extern u16 D_8010BE1E / D_8010BE38` (button masks)
   and `fwd = D_8010BDD8[1] * 2.5` (double constant, emitted as `mul.d`). The "first condition false" path is a plain
   fall-through into the second `if` (no goto), the "true" path jumps to `after:`.
 
-- `destroyEffectObjectTypeNpcSlots` (189): takes `f32 dt` (it was declared `void`; `refreshAllSceneNodeInverseTransforms(f32 dt)` now passes `dt` through). Matched with a permuter hint: the first test and the last call read the node as `D_main_bss_80138D18[i].pad000[0]` / `D_main_bss_80138D18[i].unk04`, every other access uses `node = &D_main_bss_80138D18[i]` (a `node++` pointer makes a separate `node+4` register). Second slot loop: `s32 id = getNextSlotNpcTypeId(..) & 0xFFFF` with the inner test written `!= 0xFFFF` (gcc substitutes `id`).
+- `destroyEffectObjectTypeNpcSlots` (189): takes `f32 dt` (it was declared `void`; `refreshAllSceneNodeInverseTransforms(f32 dt)` now passes `dt` through). Matched with a permuter hint: the first test and the last call read the node as `gSceneViewSlots[i].pad000[0]` / `gSceneViewSlots[i].unk04`, every other access uses `node = &gSceneViewSlots[i]` (a `node++` pointer makes a separate `node+4` register). Second slot loop: `s32 id = getNextSlotNpcTypeId(..) & 0xFFFF` with the inner test written `!= 0xFFFF` (gcc substitutes `id`).
 
 ### Drafts (all compile; all still `INCLUDE_ASM` with the draft under `#if 0`)
 
@@ -94,7 +94,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
   &gPlayers[arg0].inner.unk250, 1.0f, 1.0f)` after a node setup, as in the target. The slot-5 pointer is the symbol
   `D_main_bss_80138740` (declared `extern struct UnkEffectObject D_main_bss_80138740[][6]`) and the second pointer is
   `arg0 * 6 + (gPlayers[arg0].inner.unk1C8 + (D_main_bss_80138740[0] - 5))`, which gives the target's `addiu -0x4D8`
-  and `addu` order. Remaining: the row offset and symbol base trade s1/s2, and `D_main_bss_80138D18` is based later.
+  and `addu` order. Remaining: the row offset and symbol base trade s1/s2, and `gSceneViewSlots` is based later.
   Using `D_main_bss_80138268[arg0][5]` gives the right registers but the wrong reloc name (`D_main_bss_80138268+0x4D8`).
 - `updateEffectObjectMotionOnTerrain` (161, score 78): control flow and frame size (144) match. The target keeps
   obj/&D_8010CA20/5/&p in s1/s2/s3/s4 and the slot-search loop in s0/s2/s3; mine allocates obj/D/5 in s2/s3/s1 and uses
@@ -225,7 +225,7 @@ ends in `OBJECT MATCH` (33 matched in C, 3 still asm: two drafts and `fake_func_
     A4, ...` and end `unkB8 = 0.3515625f; unk00 |= 0x53; unk94 = 1.0f; unkB8 = 1.5f;`.
   - `case 0: default:` share one block; without `case 0` gcc builds a different compare tree.
   - `fabsfAsm` for every `abs.s`.
-  - The target re-loads the node's type (`D_main_bss_80138D18[...].unk04->unk04`) after the switch and never uses
+  - The target re-loads the node's type (`gSceneViewSlots[...].unk04->unk04`) after the switch and never uses
     it. That is a 3-way `switch` on it whose three arms are the same `unk10 = unk28.m[3]` copy: jump2 cross-jumps
     the arms after reload and deletes both branches, but `delete_computation` only walks back to the previous jump,
     so the `lhu` survives. An `if (x == 3) A else A` (one branch) loses the load too (the walk reaches it).

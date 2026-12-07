@@ -118,7 +118,7 @@ typedef struct {
 
 extern Vec3f D_mission_overlay_8010B0B0;
 extern u8 D_mission_overlay_8010B0BC[];
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 /* Spawn record when the troop is a child of another NPC (slot flag 0x20). */
 struct GtParentKind {
@@ -405,11 +405,11 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
-        ctx->slot50 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->slot52 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
-        ctx->slot54 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
+        ctx->slot50 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->slot52 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
+        ctx->slot54 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
         if (tmpl->unkA4 != 0) {
-            ctx->slot56 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
+            ctx->slot56 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
         } else {
             ctx->slot56 = 0xFFFF;
         }
@@ -574,7 +574,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
                 play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0xC, 0x78, 0x3C);
-                if (getObjectDetailLevel(ctx->obj) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 if (dealDamageToNpc(ctx->obj, hit->unk06) <= 0) {
@@ -585,7 +585,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->slot56 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot56, self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     {
                         struct GtTemplate *t = ctx->tmpl;
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
@@ -612,13 +612,13 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot52, self);
-                    ctx->slot52 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot52 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot54, self);
-                    ctx->slot54 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot54 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot56 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot56, self);
                         if (ctx->tmpl->unkA4 != 0) {
-                            ctx->slot56 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot56 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->obj, set->unk00.asInt);
@@ -670,7 +670,7 @@ void applyCraftAnimDetailParamsB(void *arg0) {
     setNpcHealth(*(void **)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
     setObjectDetailLevel(*(void **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xA0));
     if (*(s16 *)(npc + 0x60) == 0) {
-        initActorMotionParams((struct UnkActorMotion *)*(void **)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[D_main_bss_80137CE4], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[D_main_bss_80137CE4]);
+        initActorMotionParams((struct UnkActorMotion *)*(void **)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[gMissionDifficulty]);
         initObjectAnimSubstruct((u8 *)*(void **)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, playAttachmentCueNoTexture, 0, 10.0f, 15.0f, 0.0f);
     }
 }

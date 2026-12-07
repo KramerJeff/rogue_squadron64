@@ -10,14 +10,14 @@
 #include "main/scene_slots.h"
 
 // Interim BSS externs
-extern struct D_mission_overlay_8010B6E0_type *D_mission_overlay_8010B6E0;
+extern struct D_mission_overlay_8010B6E0_type *gTowCableSegments;
 extern struct D_mission_overlay_8010B6E8_type  D_mission_overlay_8010B6E8;
 
 void computeTrackedObjectWorldAnchor(struct D_mission_overlay_8010B6E8_type *arg0) { 
-    if (D_mission_overlay_8010B6E0[arg0->unk01].unkF4 != 0) {
-        arg0->unk44[0] = D_mission_overlay_8010B6E0[arg0->unk01].unk00[0] + D_mission_overlay_8010B6E0[arg0->unk01].unk10[0][2];
-        arg0->unk44[1] = D_mission_overlay_8010B6E0[arg0->unk01].unk00[1] + D_mission_overlay_8010B6E0[arg0->unk01].unk10[1][2];
-        arg0->unk44[2] = D_mission_overlay_8010B6E0[arg0->unk01].unk00[2] + D_mission_overlay_8010B6E0[arg0->unk01].unk10[2][2];
+    if (gTowCableSegments[arg0->unk01].unkF4 != 0) {
+        arg0->unk44[0] = gTowCableSegments[arg0->unk01].unk00[0] + gTowCableSegments[arg0->unk01].unk10[0][2];
+        arg0->unk44[1] = gTowCableSegments[arg0->unk01].unk00[1] + gTowCableSegments[arg0->unk01].unk10[1][2];
+        arg0->unk44[2] = gTowCableSegments[arg0->unk01].unk00[2] + gTowCableSegments[arg0->unk01].unk10[2][2];
     } else {
         arg0->unk44[0] = arg0->unk44[1] = arg0->unk44[2] = 0.0f;
     }
@@ -84,15 +84,15 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         d[2] = st->unk04[0][2] - arg0[2];
         len = vec3Length(d);
         if (len != 0.0f) {
-            base = D_mission_overlay_8010B6E0;
+            base = gTowCableSegments;
             d[0] /= len;
             d[1] /= len;
             d[2] /= len;
             buildTrackedPointMatrix(d, arg0, len, base);
-            *(CamV3 *)D_mission_overlay_8010B6E0->unk00 = *(CamV3 *)arg0;
-            D_mission_overlay_8010B6E0->unk0C = 0.0f;
-            D_mission_overlay_8010B6E0->unkF5 = 0;
-            D_mission_overlay_8010B6E0->unkF4 = 1;
+            *(CamV3 *)gTowCableSegments->unk00 = *(CamV3 *)arg0;
+            gTowCableSegments->unk0C = 0.0f;
+            gTowCableSegments->unkF5 = 0;
+            gTowCableSegments->unkF4 = 1;
             st->unk02 = 1;
             st->unk00 = 2;
         }
@@ -101,28 +101,28 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         if (st->unk03 != 0) {
             st->unk03 = 0;
         }
-        d[0] = D_mission_overlay_8010B6E0[st->unk01].unk00[0] - arg0[0];
-        d[1] = D_mission_overlay_8010B6E0[st->unk01].unk00[1] - arg0[1];
-        d[2] = D_mission_overlay_8010B6E0[st->unk01].unk00[2] - arg0[2];
+        d[0] = gTowCableSegments[st->unk01].unk00[0] - arg0[0];
+        d[1] = gTowCableSegments[st->unk01].unk00[1] - arg0[1];
+        d[2] = gTowCableSegments[st->unk01].unk00[2] - arg0[2];
         len = vec3Length(d);
         if (len != 0.0f) {
-            D_mission_overlay_8010B6E0[st->unk01].unkF4 = 1;
+            gTowCableSegments[st->unk01].unkF4 = 1;
             d[0] /= len;
             d[1] /= len;
             d[2] /= len;
         }
-        if (D_mission_overlay_8010B6E0[st->unk01].unkF4 != 0) {
-            struct D_mission_overlay_8010B6E0_type *cur = &D_mission_overlay_8010B6E0[st->unk01];
+        if (gTowCableSegments[st->unk01].unkF4 != 0) {
+            struct D_mission_overlay_8010B6E0_type *cur = &gTowCableSegments[st->unk01];
             buildTrackedPointMatrix(d, arg0, len, cur);
             if (0.33f <= len) {
                 st->unk01 = (st->unk01 + 1) % 60;
                 if (st->unk02 < 0x3C) {
                     st->unk02 += 1;
                 }
-                *(CamV3 *)D_mission_overlay_8010B6E0[st->unk01].unk00 = *(CamV3 *)arg0;
-                D_mission_overlay_8010B6E0[st->unk01].unk0C = 0.0f;
-                D_mission_overlay_8010B6E0[st->unk01].unkF5 = 0;
-                D_mission_overlay_8010B6E0[st->unk01].unkF4 = 0;
+                *(CamV3 *)gTowCableSegments[st->unk01].unk00 = *(CamV3 *)arg0;
+                gTowCableSegments[st->unk01].unk0C = 0.0f;
+                gTowCableSegments[st->unk01].unkF5 = 0;
+                gTowCableSegments[st->unk01].unkF4 = 0;
             }
         }
         /* fallthrough */
@@ -138,13 +138,13 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                 if (idx < 0) {
                     idx += 60;
                 }
-                if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
+                if (gTowCableSegments[idx].unkF4 != 0) {
                     bestLen = 1000.0f;
                     c = 0;
                     do {
-                        d[0] = arg1[c][0][0] - D_mission_overlay_8010B6E0[idx].unk00[0];
-                        d[1] = arg1[c][0][1] - D_mission_overlay_8010B6E0[idx].unk00[1];
-                        d[2] = arg1[c][0][2] - D_mission_overlay_8010B6E0[idx].unk00[2];
+                        d[0] = arg1[c][0][0] - gTowCableSegments[idx].unk00[0];
+                        d[1] = arg1[c][0][1] - gTowCableSegments[idx].unk00[1];
+                        d[2] = arg1[c][0][2] - gTowCableSegments[idx].unk00[2];
                         len = vec3Length(d);
                         if (len < bestLen) {
                             bestLen = len;
@@ -156,9 +156,9 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                     // set in this call and the stale (or, on the first pass, unset) vector is applied.
                     if (0.17f < bestLen) {
                         f32 k = scaled / bestLen;
-                        D_mission_overlay_8010B6E0[idx].unk00[0] += best[0] * k;
-                        D_mission_overlay_8010B6E0[idx].unk00[1] += best[1] * k;
-                        D_mission_overlay_8010B6E0[idx].unk00[2] += best[2] * k;
+                        gTowCableSegments[idx].unk00[0] += best[0] * k;
+                        gTowCableSegments[idx].unk00[1] += best[1] * k;
+                        gTowCableSegments[idx].unk00[2] += best[2] * k;
                     }
                 }
                 i++;
@@ -176,14 +176,14 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                 if (idx < 0) {
                     idx += 60;
                 }
-                if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
-                    struct D_mission_overlay_8010B6E0_type *cur = &D_mission_overlay_8010B6E0[idx];
+                if (gTowCableSegments[idx].unkF4 != 0) {
+                    struct D_mission_overlay_8010B6E0_type *cur = &gTowCableSegments[idx];
                     cur->unk00[1] += cur->unk0C * dt;
                     cur->unk0C += dt * 0.22f;
                     w = wrapAngleToCyclicRange(cur->unk00[0], cur->unk00[2], D_main_bss_80138058, 0);
                     if (w < cur->unk00[1]) {
-                        D_mission_overlay_8010B6E0[idx].unk00[1] = w;
-                        D_mission_overlay_8010B6E0[idx].unkF5 = 1;
+                        gTowCableSegments[idx].unk00[1] = w;
+                        gTowCableSegments[idx].unkF5 = 1;
                     }
                 }
                 i++;
@@ -207,23 +207,23 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         if (idx < 0) {
             idx += 60;
         }
-        if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
+        if (gTowCableSegments[idx].unkF4 != 0) {
             if (i != 0) {
                 j = st->unk01 - (i - 1);
                 if (j < 0) {
                     j += 60;
                 }
-                d[0] = D_mission_overlay_8010B6E0[j].unk00[0] - D_mission_overlay_8010B6E0[idx].unk00[0];
-                d[1] = D_mission_overlay_8010B6E0[j].unk00[1] - D_mission_overlay_8010B6E0[idx].unk00[1];
-                d[2] = D_mission_overlay_8010B6E0[j].unk00[2] - D_mission_overlay_8010B6E0[idx].unk00[2];
+                d[0] = gTowCableSegments[j].unk00[0] - gTowCableSegments[idx].unk00[0];
+                d[1] = gTowCableSegments[j].unk00[1] - gTowCableSegments[idx].unk00[1];
+                d[2] = gTowCableSegments[j].unk00[2] - gTowCableSegments[idx].unk00[2];
             } else {
-                d[0] = st->unk44[0] - D_mission_overlay_8010B6E0[idx].unk00[0];
-                d[1] = st->unk44[1] - D_mission_overlay_8010B6E0[idx].unk00[1];
-                d[2] = st->unk44[2] - D_mission_overlay_8010B6E0[idx].unk00[2];
+                d[0] = st->unk44[0] - gTowCableSegments[idx].unk00[0];
+                d[1] = st->unk44[1] - gTowCableSegments[idx].unk00[1];
+                d[2] = st->unk44[2] - gTowCableSegments[idx].unk00[2];
             }
-            anyUnset |= D_mission_overlay_8010B6E0[idx].unkF5 == 0;
+            anyUnset |= gTowCableSegments[idx].unkF5 == 0;
             len = normalize_vector(d);
-            buildTrackedPointMatrix(d, D_mission_overlay_8010B6E0[idx].unk00, len, &D_mission_overlay_8010B6E0[idx]);
+            buildTrackedPointMatrix(d, gTowCableSegments[idx].unk00, len, &gTowCableSegments[idx]);
         }
     }
     if (anyUnset == 0 && flag != 0) {
@@ -248,10 +248,10 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
             if (idx < 0) {
                 idx += 60;
             }
-            if (D_mission_overlay_8010B6E0[idx].unkF4 != 0) {
+            if (gTowCableSegments[idx].unkF4 != 0) {
                 struct UnkEffectObject *cam;
-                inst = &D_mission_overlay_8010B6E0[idx];
-                cam = D_main_bss_80138D18[0].camera;
+                inst = &gTowCableSegments[idx];
+                cam = gSceneViewSlots[0].camera;
                 d[0] = inst->unk00[0] - cam->unk10.f[0];
                 d[1] = inst->unk00[1] - cam->unk10.f[1];
                 d[2] = inst->unk00[2] - cam->unk10.f[2];
@@ -352,14 +352,14 @@ void loadEffectModelInstancePool(void) {
     struct object_entry *obj;
     u32 i;
 
-    D_mission_overlay_8010B6E0 = rs_malloc(0x3A20, 0);
+    gTowCableSegments = rs_malloc(0x3A20, 0);
     load_hmt_and_hob(D_mission_overlay_800A53E0, 0, 0, 0);
     obj = getHobObjectByName(D_mission_overlay_800A53F8);
     for (i = 0; i < 0x3C; i++) {
-        createMeshInstanceFromSource(obj, &D_mission_overlay_8010B6E0[i].unk40);
+        createMeshInstanceFromSource(obj, &gTowCableSegments[i].unk40);
     }
     if (!(D_main_bss_80130B50 & 1)) {
-        applyFlagsToMeshTreeOrList(&D_mission_overlay_8010B6E0->unk40, NULL, 0x30000000, 0);
+        applyFlagsToMeshTreeOrList(&gTowCableSegments->unk40, NULL, 0x30000000, 0);
     }
     D_mission_overlay_8010B738 = 0;
 }
@@ -373,9 +373,9 @@ void freeEffectModelInstancePool(void) {
     u32 var_s1;
 
     for (var_s1 = 0; var_s1 < 0x3C; var_s1++) {
-        releaseMeshAsset(&D_mission_overlay_8010B6E0[var_s1].unk40);
+        releaseMeshAsset(&gTowCableSegments[var_s1].unk40);
     }
-    rs_free(D_mission_overlay_8010B6E0);
+    rs_free(gTowCableSegments);
 }
 
 extern s32 D_mission_overlay_8010B738;

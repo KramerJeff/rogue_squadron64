@@ -86,10 +86,10 @@ s32 load_dat_file_assets(void) {
     rs_memset(D_main_bss_80139990, 0, 0x53);
     rs_memset((u8 *)D_main_bss_801399E8, 0xFF, 0x10);
     name = NULL;
-    for (i = 0; i < ((struct LdDatList *)D_main_bss_801375D8.unk00)->count; i++) {
-        if (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
+    for (i = 0; i < ((struct LdDatList *)gLevelDat.unk00)->count; i++) {
+        if (((struct LdDatList *)gLevelDat.unk00)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
             anim = NULL;
-            id = ((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->header.subtype;
+            id = ((struct LdDatList *)gLevelDat.unk00)->items[i]->header.subtype;
             prefix = "";
             full = 1;
             if (D_main_bss_80139990[id] == 0) {
@@ -174,7 +174,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x32:
                         prefix = "gnrc_stuff/";
-                        if (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->unk70 != 0) {
+                        if (((struct LdDatList *)gLevelDat.unk00)->items[i]->unk70 != 0) {
                             name = "shield_h";
                         } else {
                             name = "shield";
@@ -316,7 +316,7 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x27:
                         D_main_bss_80139990[id] = 0;
-                        switch (((struct LdDatList *)D_main_bss_801375D8.unk00)->items[i]->unk8C) {
+                        switch (((struct LdDatList *)gLevelDat.unk00)->items[i]->unk8C) {
                             default:
                             case 0:
                                 name = "wmxwng";

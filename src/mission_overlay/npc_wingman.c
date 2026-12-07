@@ -33,7 +33,7 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern f32 D_mission_overlay_8010A910[];
 s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
@@ -46,7 +46,7 @@ void npcWingmanResetState(struct D_80130BB8_type *self, void *unused1, struct Un
 
     rs_memset(npc + 0x68, 0, 0x30);
     if (setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), def + 0x6C, def) > 0) {
-        initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[D_main_bss_80137CE4], ((f32 *)(def + 0xC4))[D_main_bss_80137CE4], ((f32 *)(def + 0xC8))[D_main_bss_80137CE4], ((f32 *)(def + 0xCC))[D_main_bss_80137CE4]);
+        initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
         setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(def + 0xAC));
         npc[0x5C] = 0;
     } else {
@@ -123,7 +123,7 @@ u8 npcWingmanStateEffectShared(u8 *npc, u8 *buf, f32 unused, s32 mode) {
     WsMsg msg;
     f32 t;
     u8 hit = 0;
-    f32 v = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[D_main_bss_80137CE4];
+    f32 v = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
 
     if (v != 0.0f) {
         resolveNpcAttachmentPos(*(void **)(npc + 0x38), (void *)buf, D_mission_overlay_8010A910[npc[0x5D]], v);
@@ -811,7 +811,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 s0->mode = 1;
             }
             {
-                u8 *b = (u8 *)D_main_bss_80139560;
+                u8 *b = (u8 *)gNpcCategoryHeads;
                 s32 o;
                 *(u16 *)((u8 *)s0 + 0x48) = popNpcSlotFromTail(*(u16 *)(b + 0x1C), ((u8 *)arg0));
                 *(u16 *)((u8 *)s0 + 0x4A) = popNpcSlotFromTail(*(u16 *)(b + 0x24), ((u8 *)arg0));
@@ -977,7 +977,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 if (s0->slot4E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(s0->slot4E, ((u8 *)arg0));
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], ((u8 *)arg0));
+                popNpcSlotFromTail(gNpcCategoryHeads[10], ((u8 *)arg0));
                 {
                     u8 *r = s0->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(s0->rec + 0x84));
@@ -1019,7 +1019,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 s32 o;
                 u16 id;
                 unregisterAndFreeNpcSlot(s0->slot4A, ((u8 *)arg0));
-                b = (u8 *)D_main_bss_80139560;
+                b = (u8 *)gNpcCategoryHeads;
                 o = 0x2C;
                 if (*(s32 *)((u8 *)arg2) == 1) {
                     o = 0x2E;
@@ -1215,7 +1215,7 @@ s32 npcTieVariantTickEffects(void *arg0, s32 arg1) {
         } else {
             lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
-        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[D_main_bss_80137CE4];
+        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         if (tickProgressChannel(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
             h = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 4, (f32 *)texA, D_mission_overlay_8010A938, 1, 10.0f, -1.0f);
             slotDispatcherIter(h, 0xA, (void *)&msg);
@@ -1233,7 +1233,7 @@ s32 npcTieVariantTickEffects(void *arg0, s32 arg1) {
             lookupHmtTextureByName(*(void **)(npc + 0x30), "c_d", 0, (f32 *)texA, mtx, 0);
             lookupHmtTextureByName(*(void **)(npc + 0x30), "c_d", 1, (f32 *)texB, mtx, 1);
         }
-        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[D_main_bss_80137CE4];
+        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         r = tickProgressChannel(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL);
         if (r == 1) {
             h = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 4, (f32 *)texA, D_mission_overlay_8010A938, r, 10.0f, -1.0f);
@@ -1331,7 +1331,7 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
         if (t <= zero) {
             /* separate base pointer and index-first addition are needed for the match */
             base = (s32 *)(*(u8 **)(arg0 + 0x34) + 0xE4);
-            cnt = (s32 *)(D_main_bss_80137CE4 * 4 + (s32)base);
+            cnt = (s32 *)(gMissionDifficulty * 4 + (s32)base);
             if (*cnt > 0) {
                 (*cnt)--;
                 *(f32 *)(arg0 + 0xA8) = *(f32 *)(arg0 + 0xAC);
@@ -1483,7 +1483,7 @@ typedef struct {
     s8 outCount;
 } TvObj;
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern u8 D_mission_overlay_8010A930[];
 void npcRadarDishInit(struct D_80130BB8_type *, void *, struct UnkObjectSpawnData *);
 
@@ -1564,7 +1564,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         *(TvObj **)(((u8 *)arg0) + 8) = s1;
         *(u8 **)(((u8 *)arg0) + 0xC) = s1->mesh;
         {
-            u8 *b = (u8 *)D_main_bss_80139560;
+            u8 *b = (u8 *)gNpcCategoryHeads;
             s32 o;
             s1->slot90 = popNpcSlotFromTail(*(u16 *)(b + 0x1C), ((u8 *)arg0));
             o = 0x2C;
@@ -1592,7 +1592,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         s1->audioOn = 0;
         if (*name == '+') {
             u8 *d = s1->def;
-            initActorAsType4((struct UnkType1Actor *)s1->obj, name + 1, ((f32 *)(d + 0x90))[D_main_bss_80137CE4], *(f32 *)(d + 0xB0), *(s32 *)(d + 0xAC));
+            initActorAsType4((struct UnkType1Actor *)s1->obj, name + 1, ((f32 *)(d + 0x90))[gMissionDifficulty], *(f32 *)(d + 0xB0), *(s32 *)(d + 0xAC));
             {
                 u8 *d2 = s1->def;
                 u16 f = (*(s32 *)(d2 + 0xA4) != 0) << 6;
@@ -1610,7 +1610,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         } else if (*name != '-') {
             struct UnkType1Src *item = getLevelDatItemByName(name);
             u8 *d = s1->def;
-            initActorAsType1((struct UnkType1Actor *)s1->obj, item, ((f32 *)(d + 0x90))[D_main_bss_80137CE4], *(f32 *)(d + 0xA0), *(f32 *)(d + 0x98), *(f32 *)(s1->def + 0x9C), 2.0f);
+            initActorAsType1((struct UnkType1Actor *)s1->obj, item, ((f32 *)(d + 0x90))[gMissionDifficulty], *(f32 *)(d + 0xA0), *(f32 *)(d + 0x98), *(f32 *)(s1->def + 0x9C), 2.0f);
             setType1ActorVelocity((struct UnkType1Actor *)s1->obj, *(f32 *)(s1->def + 0x94), 2.0f, 10.0f);
             if (kind != 4) {
                 s1->audioOn = 1;
@@ -1773,7 +1773,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             } else {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)s1, (struct Unk3DVecCopy *)s1->vel, 12.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
             }
-            if (getObjectDetailLevel(s1->obj) == 1 && D_main_bss_80130B39 == 0) {
+            if (getObjectDetailLevel(s1->obj) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)s1->obj, *(u16 *)(a5 + 6)) <= 0) {
@@ -1783,7 +1783,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 if (s1->slot96 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(s1->slot96, ((u8 *)arg0));
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], ((u8 *)arg0));
+                popNpcSlotFromTail(gNpcCategoryHeads[10], ((u8 *)arg0));
                 npcTieVariantHandleDestruction((u8 *)s1, *(u16 *)a5, *(u16 *)(a5 + 2), *(u16 *)(a5 + 4));
                 {
                     u8 *r = s1->def;
@@ -1846,7 +1846,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 u8 *b;
                 s32 o;
                 unregisterAndFreeNpcSlot(s1->slot92, ((u8 *)arg0));
-                b = (u8 *)D_main_bss_80139560;
+                b = (u8 *)gNpcCategoryHeads;
                 o = 0x2C;
                 if (*(s32 *)a9 == 1) {
                     o = 0x2E;
@@ -1889,7 +1889,7 @@ void npcRadarDishInit(struct D_80130BB8_type *self, void *unused1, struct UnkObj
     npc[0xBA] = 0;
     *(s16 *)(npc + 0x88) = 0;
     setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
-    initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[D_main_bss_80137CE4], ((f32 *)(def + 0xC4))[D_main_bss_80137CE4], ((f32 *)(def + 0xC8))[D_main_bss_80137CE4], ((f32 *)(def + 0xCC))[D_main_bss_80137CE4]);
+    initActorMotionParams((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
     setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xB4));
     initObjectAnimSubstruct((u8 *)*(s32 *)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), npcTieVariantTickEffects, 0, 10.0f, 15.0f, 0);
 }

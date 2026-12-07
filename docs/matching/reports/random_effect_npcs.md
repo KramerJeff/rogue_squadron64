@@ -4,7 +4,7 @@
 
 Matched `loadExplosionTextures` (119) and `randomlyScaledColoredEffectNpcHandler` (291).
 
-- (Old note, obsolete: the workaround array for `D_main_bss_80139574` is gone; the code now uses `D_main_bss_80139560[10]`.)
+- (Old note, obsolete: the workaround array for `D_main_bss_80139574` is gone; the code now uses `gNpcCategoryHeads[10]`.)
 - Their `FABSF_VAL` is `fabsfAsm` here.
 - Local types: `ColorFxVec3`, `ColorFxCtx`, `ColorFxParams`, `ColorFxUpdate`. The handler uses `struct D_80130BB8_type` (`unk04`, `unk16`).
 - `rand` is declared locally as `s32 rand(void)`; `main/random_numbers.h` says `u16` and was not included.

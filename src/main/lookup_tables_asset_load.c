@@ -150,11 +150,11 @@ void *load_asset_with_malloc_flags(char *arg0, u16 arg1) {
     void *temp_s2;
     void *temp_v0_2;
 
-    temp_v0 = get_asset_size_extra(D_main_bss_80137CFC, arg0);
+    temp_v0 = get_asset_size_extra(gDataManifestSlot, arg0);
     temp_s2 = rs_malloc(temp_v0, arg1);
-    temp_v0_2 = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 0U);
-    setupAssetDma(D_main_bss_80138920, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
-    teardownAssetDma(D_main_bss_80138920, temp_v0_2);
+    temp_v0_2 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, arg0, 0U);
+    setupAssetDma(gMainLoopWorkerId, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
+    teardownAssetDma(gMainLoopWorkerId, temp_v0_2);
     return temp_s2;
 }
 
@@ -163,11 +163,11 @@ void *load_asset(char *arg0) {
     void *temp_s2;
     void *temp_v0_2;
 
-    temp_v0 = get_asset_size_extra(D_main_bss_80137CFC, arg0);
+    temp_v0 = get_asset_size_extra(gDataManifestSlot, arg0);
     temp_s2 = rs_malloc(temp_v0, 0U);
-    temp_v0_2 = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 0U);
-    setupAssetDma(D_main_bss_80138920, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
-    teardownAssetDma(D_main_bss_80138920, temp_v0_2);
+    temp_v0_2 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, arg0, 0U);
+    setupAssetDma(gMainLoopWorkerId, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
+    teardownAssetDma(gMainLoopWorkerId, temp_v0_2);
     return temp_s2;
 }
 

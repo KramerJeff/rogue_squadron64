@@ -5,7 +5,7 @@
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 
 - isTerrainCellBlockedAtWorldXz (126): MATCH on the first try. Local struct TerrainGridInfo for
-  D_main_bss_80136DC0. INCLUDE_RODATA D_main_8003C8C4 removed; its two padding words are
+  gLevelTerrain. INCLUDE_RODATA D_main_8003C8C4 removed; its two padding words are
   `const u32 D_main_8003C8C8[2]`. The `fx = ix / 4; tx = fx; fx = ix - tx * 4; ix = tx;` sequence is kept as they
   wrote it (odd but defined).
 - Their versions of wrapAngleToCyclicRange and sampleHmpTileHeightBicubic are tier C (barriers, register pin) and
@@ -43,12 +43,12 @@ sampleHmpTileHeightBicubic so the NPC draft compiles on its own.
   without a reloc fix.
 
 Needs outside the file (orchestrator):
-- `reloc_addrs.txt`: `rom:0x69AD4 reloc:MIPS_LO16 symbol:D_main_bss_80136DC0` (the `lw $v1, 0x6DC0($v1)` in
+- `reloc_addrs.txt`: `rom:0x69AD4 reloc:MIPS_LO16 symbol:gLevelTerrain` (the `lw $v1, 0x6DC0($v1)` in
   sampleTerrainAtNpcPosition uses the `%hi` set at 0x69968 but splat left it unrelocated), then re-split.
 
 ## Drain pass 2 (2026-11-29)
 
-`rom:0x69AD4 reloc:MIPS_LO16 symbol:D_main_bss_80136DC0` is in; `sampleTerrainAtNpcPosition` goes from 393 to 392.
+`rom:0x69AD4 reloc:MIPS_LO16 symbol:gLevelTerrain` is in; `sampleTerrainAtNpcPosition` goes from 393 to 392.
 The rest of its difference is code (fp register allocation and the layout of the hit tails), so it stays a draft.
 
 ## Depth pass (2026-11-30)

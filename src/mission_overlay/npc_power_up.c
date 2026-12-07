@@ -102,7 +102,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 big = npc->tmpl->scale[0];
             }
             npc->radius = npc->mesh->object_entry->afloat_list[2] * big;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             npc->rotMat = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
         }
         break;

@@ -26,7 +26,7 @@ Built from `playerFalconUpdate` in player_falcon. Differences from the falcon on
 - Header drift while I worked: `allocateCraftAnimationStateForSlot` now has `(u8 *, u8, struct CraftAnimList *)` in
   craft_animation_slots.h, `enqueueMeshTypeForCleanup`, `addNpcToVisibilityBucket`, `advanceNpcOnCurvedPath` have struct pointer
   parameters in mesh_objects.h / craft_npc_spawning.h. The C uses casts to those types.
-- `D_main_bss_80138D18` is typed locally as `VwingNodeMeta[]` (stride 0x144, `unk4->unk4` is the u16 at +4 of the
+- `gSceneViewSlots` is typed locally as `VwingNodeMeta[]` (stride 0x144, `unk4->unk4` is the u16 at +4 of the
   pointed-to struct). This is the same extern player_falcon types as `FalconUpdCam`; both are local views of one symbol, so
   a shared header type would be better.
 

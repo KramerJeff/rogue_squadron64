@@ -155,7 +155,7 @@ struct DatItemHealthQuery {
     s32 unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 s32 dealDamagetoDatItem(u8 *name, s32 damage) {
     u8 *item;
@@ -190,17 +190,17 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
                 if (query.unk2 != -1) {
                     result = query.unk4;
                 } else {
-                    result = *(s32 *)(item + 0x6C + D_main_bss_80137CE4 * 4);
+                    result = *(s32 *)(item + 0x6C + gMissionDifficulty * 4);
                 }
             }
         } else {
             // no-op branch, identical arms (jump2 merges them): keeps rec a separate copy
             // of item (a3 in the target) and idx/result as separate pseudos
             if (damage > 0) {
-                idx = D_main_bss_80137CE4;
+                idx = gMissionDifficulty;
                 rec = item;
             } else {
-                idx = D_main_bss_80137CE4;
+                idx = gMissionDifficulty;
                 rec = item;
             }
             *(s32 *)(rec + 0x6C + idx * 4) -= damage;
@@ -217,10 +217,10 @@ enum Level getCurrentLevel(void) {
     return gCurrentLevel;
 }
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 s32 getSceneStatePtr(void) {
-    return D_main_bss_80137CE4;
+    return gMissionDifficulty;
 }
 
 enum PlayerCraft getLocalPlayerVehicleId(void) {

@@ -70,10 +70,10 @@ updateVwingTrailGeometry score 23, runMenuContentStateMachine score 5. Each sits
   for width/height. The `D_menu_overlay_800A6FF8` / `800A7008` tables are the two local initialised arrays
   (`char *names[4]`, `f32 scales[4]`); the draft is written for that, so when it is enabled delete those two
   `INCLUDE_RODATA` lines (strings `strMenuTy*` stay, they are `extern`ed).
-- `readAccountForSelectionScreen`: structure and instruction count are right. The target keeps `fp = D_menu_overlay_800CF180 + 0x10`
-  in a register derived from the slot pointer; gcc folds it into `%hi/%lo(D_menu_overlay_800CF180+0x10)` and then
+- `readAccountForSelectionScreen`: structure and instruction count are right. The target keeps `fp = gMenuSaveSlots + 0x10`
+  in a register derived from the slot pointer; gcc folds it into `%hi/%lo(gMenuSaveSlots+0x10)` and then
   indexes the slot with -16 offsets. This function needs `UnkMaterialTextureEffectSlot` and `UnkFourBytes` earlier in the
-  file, so those two structs (and the `D_menu_overlay_800CF180` extern) were moved above it. The draft is inside `#if 0`, the moved structs are live.
+  file, so those two structs (and the `gMenuSaveSlots` extern) were moved above it. The draft is inside `#if 0`, the moved structs are live.
 - `allocT16EffectContext`: all 176 instructions present. The target schedules the header constants (0x06C6000B,
   0x06D6000B, 0x0E0C9345, 4096, loop seeds) before the loop-seed `li`s and uses t3/t2 for the colour copies.
   Loop index must be `s32 i`, with `computeNabooBankingOrientation(ctx, i, 1.0f); i++;`.
@@ -120,8 +120,8 @@ was stopped once the hand fix matched).
   `D_menu_overlay_800CF0F0[0]->link.next = head = arg0->head;` (from the permuter's candidate); a separate
   `head = arg0->head;` loads in the wrong order, and testing `link.next` reloads it.
 - `readAccountForSelectionScreen` (130): MATCH. The old draft hand-wrote the strength-reduced loop (`slot++`,
-  `off`, `off5`, `np`, `fp`). The original indexes everything: `D_menu_overlay_800CF180[i].field`,
-  `D_menu_overlay_800CF180[i].name` and `i * 20` for the `copyMorphTargetVertices` argument, with the
+  `off`, `off5`, `np`, `fp`). The original indexes everything: `gMenuSaveSlots[i].field`,
+  `gMenuSaveSlots[i].name` and `i * 20` for the `copyMorphTargetVertices` argument, with the
   `unk18`/`unk1C` stores before `i++`. Loop optimisation then makes exactly the target's registers (`s1` slot giv,
   `s4` = `i*0x48`, `s8` = base+0x10 as an invariant, `mask` spilled to the stack). The RTL dumps (`-dL -dt -dg`,
   run on a private copy) showed why the hand-reduced draft could not work: an explicit `slot` biv gets its
@@ -192,7 +192,7 @@ decides where the statement goes in the source. It is not always "right after th
   above this function.
 - `runMenuModelViewerScreen` (346): the mempak model viewer. The mesh object is a `struct UnkVwingTrailObj`, with the
   matrix at +0x28 (`VWING_MAT_OF(obj)` macro, new) and the link at +0xC. The list head is
-  `D_menu_overlay_800CF090.unk00`. The difficult part was loop-invariant motion: written plainly, `obj+0x28` and the
+  `gMenuCameraSetup.unk00`. The difficult part was loop-invariant motion: written plainly, `obj+0x28` and the
   constant 1 get hoisted into s3/s8 (an extra saved register). The permuter's candidate showed the fix: case 0 passes
   `(u32)(fade * 254.0f)` in place, and case 2 goes through `s = fade; s = s * 254.0f;`. That changes the movable
   list, and loop.c then leaves both in the loop. The list-link code sits in `do { } while (0)` after
@@ -327,8 +327,8 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
   - `postLevelStatScreen`'s result into an `s32 kind`.
 
   Signature changes inside the file: `loadMenuSceneModelAndMaterials` now takes an unused `void **` (the asm caller
-  passes `&D_menu_overlay_800CF090` in a0), and `D_menu_overlay_800CF154` is `struct UnkVoiceLine *`. The draft
-  still passes `D_menu_overlay_800CF090` as `void **` / `struct UnkVwingTrailList *` to the existing callees.
+  passes `&gMenuCameraSetup` in a0), and `D_menu_overlay_800CF154` is `struct UnkVoiceLine *`. The draft
+  still passes `gMenuCameraSetup` as `void **` / `struct UnkVwingTrailList *` to the existing callees.
 
 ### For the orchestrator
 - `reloc_addrs.txt`: `rom:0x126E24 reloc:MIPS_LO16 symbol:D_menu_overlay_800CF070`, then re-split and re-snapshot,
@@ -337,7 +337,7 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
   tickMenuSelectionEnterState calls it through a cast until then.
 - `menu_overlay/menu_screens.h`: callers pass two floats to `setMenuAnimGroupFrame` (frame, dt); the definition uses only
   the first. The backdrop draft calls it through a cast.
-- Clean-up: `D_menu_overlay_800CF090`'s first two words are a render list (head, light) that functions here take as
+- Clean-up: `gMenuCameraSetup`'s first two words are a render list (head, light) that functions here take as
   `void **` or `struct UnkVwingTrailList *`. A shared type would remove the draft's casts.
   `computeNabooBankingOrientation` still takes `u8 *` with byte offsets and could take `struct NabooT16Ctx *`.
 
@@ -508,7 +508,7 @@ What still differs:
   the output. It may come from an inherited or deleted reload, or from an FP reload, since they share the counter.
 - The toggle case (kind 5) loads the `D_menu_overlay_800CC974` base before the index; we load it after.
 - `bio = &D_menu_overlay_800CC89C[D_menu_overlay_800CF150]`: the order of the two `lui` instructions.
-- The state-2 list insert of `preview->unk14`: we load `D_menu_overlay_800CF090` before `preview`.
+- The state-2 list insert of `preview->unk14`: we load `gMenuCameraSetup` before `preview`.
 
 What decided the structure (lessons):
 - **`u8 arg0` instead of s32.** A QImode parameter halves its live length (5806 -> 2903). It then gets s7, and the
@@ -546,8 +546,8 @@ Scripts are in the session scratchpad (`mci/`) and `~/rs64_work/giant_menuContro
 
 ### For the orchestrator: reloc_addrs.txt
 ```
-rom:0x11C708 reloc:MIPS_HI16 symbol:D_menu_overlay_800CF180 addend:+0x10
-rom:0x11C710 reloc:MIPS_LO16 symbol:D_menu_overlay_800CF180 addend:+0x10
+rom:0x11C708 reloc:MIPS_HI16 symbol:gMenuSaveSlots addend:+0x10
+rom:0x11C710 reloc:MIPS_LO16 symbol:gMenuSaveSlots addend:+0x10
 rom:0x11E6D4 reloc:MIPS_HI16 symbol:gGameSettings addend:+0x20
 rom:0x11E6D8 reloc:MIPS_LO16 symbol:gGameSettings addend:+0x20
 ```
@@ -586,7 +586,7 @@ reloads the target had in between. All three rotation breaks were reloads the ta
 - Options reset: `keep = (u8)gGameSettings.unlockAndSettingsFlags[1]; keep &= 0x80;` loads straight into s0.
 - Volume case 3: `t *= 0.75f; t = 1.0f - t;` reuses `t`'s fs0 as the target does.
 - State 2 list insert of `preview->unk14` in `do { } while (0)` (commented): the reload of `preview` and its
-  `unk14` load then schedule before the `%hi(D_menu_overlay_800CF090)` reload.
+  `unk14` load then schedule before the `%hi(gMenuCameraSetup)` reload.
 
 ### Rodata
 All `INCLUDE_RODATA` lines 6644..684C are gone (6850/6854 stay). Later functions that read `D_menu_overlay_800A6644`

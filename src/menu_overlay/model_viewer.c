@@ -110,7 +110,7 @@ struct UnkModelViewerCraft {
     void *unk8C;
 }; // size 0x90
 
-extern struct UnkModelViewerCraft D_menu_overlay_800D0120[];
+extern struct UnkModelViewerCraft gPostIntroCrawlCraft[];
 extern u8 gPostIntroCrawlNumCraft[];
 extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
 extern s32 D_menu_overlay_800D00A8;
@@ -208,7 +208,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     fogScale = 1.1f;
     fogNear = 15.0f;
     logoZ = 10.6f;
-    textElem = buildScaledFormatTextElement(name, 2, 0x40, 0x20, 0, D_main_bss_80138920);
+    textElem = buildScaledFormatTextElement(name, 2, 0x40, 0x20, 0, gMainLoopWorkerId);
     showLogo = 1;
     counter = 0;
     soundPlayed = 0;
@@ -306,12 +306,12 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 soundPlayed = 1;
             }
             for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-                D_menu_overlay_800D0120[i].unk04 += dt / 7.0f;
-                mtx = D_menu_overlay_800D0120[i].unk00->meshdef0[0].mtx;
-                if (D_menu_overlay_800D0120[i].unk04 > 0.98f) {
+                gPostIntroCrawlCraft[i].unk04 += dt / 7.0f;
+                mtx = gPostIntroCrawlCraft[i].unk00->meshdef0[0].mtx;
+                if (gPostIntroCrawlCraft[i].unk04 > 0.98f) {
                     done = 1;
                 }
-                t = D_menu_overlay_800D0120[i].unk04;
+                t = gPostIntroCrawlCraft[i].unk04;
                 if (t < 0.0f) {
                     r = 0.0f;
                 } else if (t > 1.0f) {
@@ -324,23 +324,23 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 }
                 t = r;
                 initVec4TripletFromArgs(mtx, 0.0125f, 0.0125f, 0.0125f);
-                buildPositionAndCallTransformHelper(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
-                                                    &D_menu_overlay_800D0120[i].unk50, D_menu_overlay_800D0120[i].unk5C,
+                buildPositionAndCallTransformHelper(gPostIntroCrawlCraft[i].unk74, &gPostIntroCrawlCraft[i].unk80,
+                                                    &gPostIntroCrawlCraft[i].unk50, gPostIntroCrawlCraft[i].unk5C,
                                                     4.0f, 0.0125f, t);
-                composeRotationMatrixSlot2(mtx, D_menu_overlay_800D0120[i].unk5C[2]);
-                composeRotationMatrixSlot0(mtx, D_menu_overlay_800D0120[i].unk5C[0]);
-                composeRotationMatrixSlot1(mtx, D_menu_overlay_800D0120[i].unk5C[1]);
-                D_menu_overlay_800D0120[i].unk50.x += 0.625f;
-                D_menu_overlay_800D0120[i].unk50.y += 1.375f;
-                addVec3At0x24(mtx, D_menu_overlay_800D0120[i].unk50.x, D_menu_overlay_800D0120[i].unk50.y,
-                              D_menu_overlay_800D0120[i].unk50.z);
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, D_menu_overlay_800D0120[i].unk00,
-                                         (f32 *)&D_menu_overlay_800D0120[i].unk50,
-                                         D_menu_overlay_800D0120[i].unk00->object_entry->afloat_list[2] * 0.0125f);
+                composeRotationMatrixSlot2(mtx, gPostIntroCrawlCraft[i].unk5C[2]);
+                composeRotationMatrixSlot0(mtx, gPostIntroCrawlCraft[i].unk5C[0]);
+                composeRotationMatrixSlot1(mtx, gPostIntroCrawlCraft[i].unk5C[1]);
+                gPostIntroCrawlCraft[i].unk50.x += 0.625f;
+                gPostIntroCrawlCraft[i].unk50.y += 1.375f;
+                addVec3At0x24(mtx, gPostIntroCrawlCraft[i].unk50.x, gPostIntroCrawlCraft[i].unk50.y,
+                              gPostIntroCrawlCraft[i].unk50.z);
+                addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, gPostIntroCrawlCraft[i].unk00,
+                                         (f32 *)&gPostIntroCrawlCraft[i].unk50,
+                                         gPostIntroCrawlCraft[i].unk00->object_entry->afloat_list[2] * 0.0125f);
                 vec[0] = 0.0f;
                 vec[1] = spin;
                 vec[2] = 0.0f;
-                updateAnimatedTextureStreaming((struct AnimTexState *)D_menu_overlay_800D0120[i].unk8C, vec, 6.0f);
+                updateAnimatedTextureStreaming((struct AnimTexState *)gPostIntroCrawlCraft[i].unk8C, vec, 6.0f);
             }
             break;
         }
@@ -671,7 +671,7 @@ void runModelViewerSoundDemo(u8 craft) {
 
     rs_memset((u8 *)vel, 0, 0xC);
     parseLoadedSndSection(2);
-    loadSongAssetByName(D_main_bss_80138920, 2);
+    loadSongAssetByName(gMainLoopWorkerId, 2);
     playSimpleAudioCmd(0x7F, 0x32, 0xFE);
     playSimpleAudioCmd(0x78, 0x32, 0xFD);
     D_menu_overlay_800CFFE0.unk00 = 0xA0;
@@ -688,7 +688,7 @@ void runModelViewerSoundDemo(u8 craft) {
     D_menu_overlay_800D00A8 = playSongById(2, 2, findAudioChannelById(2), 0);
     m = NULL;
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        pos = &D_menu_overlay_800D0120[i].unk50;
+        pos = &gPostIntroCrawlCraft[i].unk50;
         m = setModelViewerObjectTransformInline(0.0f);
         name = gPostIntroCrawlCraftObjectNames[craft][i];
         if (name == NULL) {
@@ -696,36 +696,36 @@ void runModelViewerSoundDemo(u8 craft) {
         }
         switch (name[0]) {
         case 'a':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 'x':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 's':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x5A;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x5A;
             break;
         case 'v':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x64;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x64;
             break;
         case 'y':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x64;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x64;
             break;
         case 't':
-            play3DSoundEventVariant(D_menu_overlay_800D0120[i].unk08, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
-            D_menu_overlay_800D0120[i].unk4C = 0x7F;
+            play3DSoundEventVariant(gPostIntroCrawlCraft[i].unk08, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
+            gPostIntroCrawlCraft[i].unk4C = 0x7F;
             break;
         case 'f':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x78;
             break;
         case 'k':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x6E;
+            play3DSoundEvent((struct Unk3DAudioNode *)gPostIntroCrawlCraft[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
+            gPostIntroCrawlCraft[i].unk4C = 0x6E;
             break;
         }
     }
@@ -780,15 +780,15 @@ void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
     fw[2] = -m[7];
     setMusyX3DProperties(D_menu_overlay_800D0020, &pos, &vel, up, fw, 0x7F);
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        struct Struct3f *a = &D_menu_overlay_800D0120[i].unk50;
-        struct Struct3f *b = &D_menu_overlay_800D0120[i].unk68;
+        struct Struct3f *a = &gPostIntroCrawlCraft[i].unk50;
+        struct Struct3f *b = &gPostIntroCrawlCraft[i].unk68;
 
         d.x = a->x - b->x;
         d.y = a->y - b->y;
         d.z = a->z - b->z;
-        D_menu_overlay_800D0120[i].unk68 = D_menu_overlay_800D0120[i].unk50;
-        updateActive3DAudioSource(D_menu_overlay_800D0120[i].unk08, a, &d,
-                                  (u8)(u32)(D_menu_overlay_800D0120[i].unk4C * D_menu_overlay_800CD508));
+        gPostIntroCrawlCraft[i].unk68 = gPostIntroCrawlCraft[i].unk50;
+        updateActive3DAudioSource(gPostIntroCrawlCraft[i].unk08, a, &d,
+                                  (u8)(u32)(gPostIntroCrawlCraft[i].unk4C * D_menu_overlay_800CD508));
     }
 }
 
@@ -836,19 +836,19 @@ void loadModelViewerModels(u8 craft) {
         load_hmt_and_hob(gPostIntroCrawlHobFiles[craft][i], NULL, 1, 0x10000);
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        D_menu_overlay_800D0120[i].unk00 = walkMeshdef0List((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
-        D_menu_overlay_800D0120[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
-        D_menu_overlay_800D0120[i].unk04 = i * -0.05f;
-        D_menu_overlay_800D0120[i].unk8C = allocAndSetupModelInstance(D_menu_overlay_800D0120[i].unk00);
+        gPostIntroCrawlCraft[i].unk00 = walkMeshdef0List((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
+        gPostIntroCrawlCraft[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
+        gPostIntroCrawlCraft[i].unk04 = i * -0.05f;
+        gPostIntroCrawlCraft[i].unk8C = allocAndSetupModelInstance(gPostIntroCrawlCraft[i].unk00);
         sprintf(name, "route_%d", i % 3);
-        x = findDatItemInTableByName(D_menu_overlay_800D03CC, D_menu_overlay_800D0120[i].unk74, name);
-        D_menu_overlay_800D0120[i].unk80 = x->pos;
-        setupActorAnchorTransformType1(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
-                                       &D_menu_overlay_800D0120[i].unk50,
-                                       (struct UnkAnchorTransform *)D_menu_overlay_800D0120[i].unk5C, 0.0f);
-        D_menu_overlay_800D0120[i].unk68.x = 0.0f;
-        D_menu_overlay_800D0120[i].unk68.y = 0.0f;
-        D_menu_overlay_800D0120[i].unk68.z = 0.0f;
+        x = findDatItemInTableByName(D_menu_overlay_800D03CC, gPostIntroCrawlCraft[i].unk74, name);
+        gPostIntroCrawlCraft[i].unk80 = x->pos;
+        setupActorAnchorTransformType1(gPostIntroCrawlCraft[i].unk74, &gPostIntroCrawlCraft[i].unk80,
+                                       &gPostIntroCrawlCraft[i].unk50,
+                                       (struct UnkAnchorTransform *)gPostIntroCrawlCraft[i].unk5C, 0.0f);
+        gPostIntroCrawlCraft[i].unk68.x = 0.0f;
+        gPostIntroCrawlCraft[i].unk68.y = 0.0f;
+        gPostIntroCrawlCraft[i].unk68.z = 0.0f;
     }
 }
 
@@ -979,7 +979,7 @@ void releaseModelViewerModelAssets(u8 arg0) {
         }
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[arg0]; i++) {
-        releaseMeshAsset(D_menu_overlay_800D0120[i].unk00);
+        releaseMeshAsset(gPostIntroCrawlCraft[i].unk00);
     }
 }
 

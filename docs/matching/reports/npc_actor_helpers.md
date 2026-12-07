@@ -30,7 +30,7 @@ Final state: `41 matched in C, 8 still asm, 0 not matching` / `OBJECT MATCH` (de
 
 ## Local types and declarations added (all in npc_actor_helpers.c)
 - Structs: UnkTriggerVolume, UnkAnimSubFull, UnkAnimTick (+0x138 / +0x164 anim substruct, `unk20` is f32), UnkAnimTickOwner, UnkCueMsg, UnkActorMotion, UnkEmitter, UnkLosPending, UnkLosActor, UnkARVec3 (moved up so earlier functions can use it), UnkActorRenderOwner, UnkActorRenderDesc, UnkObjectiveArgs, UnkViewPointSet (set filled by gatherAndSort: `count`, `ids[8]`, `unk14`, `done`, `curDist`, `dists[8]`, `iter`, `dir`, `origin`), UnkViewHit, UnkAimCone (same layout as AtStAimCone in npc_at_st.c, with `ids[32]` at 0x2C), UnkProgressOwner, UnkDetailObj, UnkRayHit, UnkNpcGroupSel.
-- Externs: D_main_bss_80138D18 (as `struct UnkTriggerVolume[]`), D_mission_overlay_8010C470 and D_mission_overlay_8010C474 (this file's bss), D_main_bss_80138058, D_main_bss_80139560, D_main_bss_8013957C, D_mission_overlay_8010B340.
+- Externs: gSceneViewSlots (as `struct UnkTriggerVolume[]`), D_mission_overlay_8010C470 and D_mission_overlay_8010C474 (this file's bss), D_main_bss_80138058, gNpcCategoryHeads, D_main_bss_8013957C, D_mission_overlay_8010B340.
 - Prototypes: transformVec3ToNpcLocalWithScale, dispatchCueByCategory, `s16 rand(void)` (the header random_numbers.h says u16, but the target sign-extends), cosf, fabsf, parseDatItemCommon, datItemSetObjectiveBooleanCount, sampleTerrainAtNpcPosition, findSegmentObjectSphereHit, revalidateNpcSlotIterator, sampleTerrainSurfaceAtWorldXz, projectPointOntoObjectSphereHit, computeAnchorRelativePositionByDistanceRatio.
 - Changed the file-local prototypes of tickObjectAnimSubstruct and tickProgressChannel to struct-pointer parameters, and added the matching casts in applyToObjectSubstructByFlag and stepAndTickProgressChannel (same codegen, still OBJECT MATCH).
 
@@ -139,8 +139,8 @@ complete.
   - Types: `UnkLosPending` / `UnkLosActor` moved to the top of the file and completed (`unk10` retarget timer,
     `unk14` item name, `unk18`/`unk19` mode overrides with 6 = none, `unk22`, `unk23`; `UnkLosActor.unk19A`).
     The layout is unchanged for the three LOS functions. New `UnkTargetDatItem` (u16 at +6). Externs
-    `D_main_bss_80139562` (its own symbol in the target, not `D_main_bss_80139560[1]`), `D_mission_overlay_8010B320`
-    and `..B330` (s32 tables indexed by `D_main_bss_80137CE4`, whose extern moved up from further down the file);
+    `D_main_bss_80139562` (its own symbol in the target, not `gNpcCategoryHeads[1]`), `D_mission_overlay_8010B320`
+    and `..B330` (s32 tables indexed by `gMissionDifficulty`, whose extern moved up from further down the file);
     local prototype `u16 getPlayerField2(s32)` (same as craft_npc_spawning.h).
   - Three static inlines: release the pending child (the isPendingChildNpcActive cleanup), attach a child
     (popNpcSlotFromTail, returns 0/1) and the range-then-cone check that writes the distance.

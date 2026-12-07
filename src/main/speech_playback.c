@@ -177,14 +177,14 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
     D_main_bss_80139C80 = D_main_bss_80139C84 = volume / 127.0f;
     D_main_bss_80139C88 = 1.0f;
     if (mode == 0) {
-        asset = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, D_main_800A05C8[0], 1);
+        asset = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, D_main_800A05C8[0], 1);
         D_main_bss_80139B70 = asset;
         D_main_bss_80139B74 = NULL;
-        ret = loadSpeechFile((s32)asset, D_main_bss_80138920);
+        ret = loadSpeechFile((s32)asset, gMainLoopWorkerId);
     } else {
         asset = load_asset(D_main_800A05C8[mode]);
         D_main_bss_80139B74 = asset;
-        ret = loadSpeechFile((s32)asset, D_main_bss_80138920);
+        ret = loadSpeechFile((s32)asset, gMainLoopWorkerId);
     }
     clearSpeechHandlesInline();
     D_main_bss_80139BA8 = 0;
@@ -407,7 +407,7 @@ s32 finalizeCurrentSpeechBuffer(void) {
     if (D_main_bss_80139B74 != NULL) {
         rs_free(D_main_bss_80139B74);
     } else {
-        teardownAssetDma(D_main_bss_80138920, D_main_bss_80139B70);
+        teardownAssetDma(gMainLoopWorkerId, D_main_bss_80139B70);
     }
     return 1;
 }

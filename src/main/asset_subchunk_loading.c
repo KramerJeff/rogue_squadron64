@@ -26,18 +26,18 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
     u32 base;
     s32 rem;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_extra(gDataManifestSlot, assetName);
     file = rs_malloc(size, 4);
     if (file == NULL) {
         file = rs_malloc(size, 0);
     }
-    size = get_asset_size_simple(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_simple(gDataManifestSlot, assetName);
     hdr = file;
     off = 0;
     count = 0;
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, assetName, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, file);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     while (off < (u32)(size - 0x10)) {
         count++;
         off += (hdr->image_size + 7) & ~3;
@@ -106,11 +106,11 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     s32 n;
     s32 row;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_extra(gDataManifestSlot, assetName);
     file = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, assetName, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, file);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     tex = &file->ent;
     base = (u32)tex;
     for (j = 0; j < 8; j++) {

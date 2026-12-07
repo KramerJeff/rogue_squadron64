@@ -50,7 +50,7 @@ target's register for a value only made sense if that pseudo was not local.
   `unk110[2]`. Splitting the mult into a/b/p locals or reusing arg0 did not help. The reuse is what puts
   `rate` in v0 and the low part in v1.
 - tickAllActiveSongs (224): MATCH. It needed three things: the same inline fix; the lane loop written as
-  `D_main_bss_801529C0->unk568[j]` directly, with no `song` local (that local had put the hoisted global
+  `gCurrentSong->unk568[j]` directly, with no `song` local (that local had put the hoisted global
   load in a3 instead of a1); and `u >>= 16; unkE74 += u + unk110[3];` in place of `(u >> 16) + ...`. A
   15-minute permuter run made earlier in the pass (base score 9) found nothing.
 - stepSongPitchBendLanes (107): MATCH. The two exits are an if/else, not `continue`/`goto`:
@@ -64,7 +64,7 @@ target's register for a value only made sense if that pseudo was not local.
     type is a `switch` on `ev->unk8` with case order 0xFFFF, 0xFFFE, default, which gives the target block
     order. The 0xFFFF exit and the paused-0xFFFE exit use `goto next`, which skips the time advance.
   - The `song` local is reassigned at the bottom of the while body (target t0). The advance block and the
-    bank code use `D_main_bss_801529C0->` directly. No region or lane pointer locals.
+    bank code use `gCurrentSong->` directly. No region or lane pointer locals.
   - One `u32 trk` scratch variable holds the loop index (`trk = *(u16 *)&ev->unkA`), the track pointer, and
     the fraction sum in the advance block, followed by `trk >>= 16`.
   - `u32 *tbl = hdr->unk04 + hdr` is a separate temporary. Without it `track` lands in v1 instead of a1.
@@ -143,7 +143,7 @@ worked out in the RTL dumps and confirmed by startSongSequence:
 In stepActiveSongTracks the argument is `a & 0x7F`, which arrives as an SI `and` followed by a QI subreg. With
 the prog-reusing inline, the swap or combine still removes X (score 20). In the dumped variant (ch argument read
 from memory) cse pass 1 did not follow the ch==9 jump either. Tried without success: the reusing inline with u8/s32 `prog` and
-`a & 0x7F`/`ev->unk6 & 0x7F` arguments, `song` or `D_main_bss_801529C0` as an explicit song argument,
+`a & 0x7F`/`ev->unk6 & 0x7F` arguments, `song` or `gCurrentSong` as an explicit song argument,
 `song->unk568[i].unk20` as the ch argument (that does put a load between X and P, still score 20), and a `p`
 local set before the if-chain (u8 or s32; that adds a saved register). One 15-minute permuter run on the
 score-7 draft reached permuter score 115 from 470, by putting `ev->unk6 & 0x7F` in a local before the `if`.

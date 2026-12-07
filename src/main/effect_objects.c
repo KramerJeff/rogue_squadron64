@@ -79,9 +79,9 @@ static inline void startSceneNodeTransitionInline(s32 idx, struct UnkEffectObjec
         t->unk74 = arg3;
         if (D_main_bss_80138260 == 1) {
             D_main_bss_80138894->camera = t;
-            D_main_bss_80138D18[idx].camera = t;
+            gSceneViewSlots[idx].camera = t;
         } else {
-            D_main_bss_80138D18[idx].camera = t;
+            gSceneViewSlots[idx].camera = t;
         }
         t->unk28 = a->unk28;
         t->unk10 = a->unk10;
@@ -94,7 +94,7 @@ static inline void startSceneNodeTransitionInline(s32 idx, struct UnkEffectObjec
         b->unk10.f[2] = b->unk28.m[3][2];
         b->unk98 = b->unkA0;
         b->unk9C = b->unkA0;
-        D_main_bss_80138D18[idx].camera = t;
+        gSceneViewSlots[idx].camera = t;
         updateAudioListenerPosFromPlayer();
     }
 }
@@ -109,7 +109,7 @@ void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
     f32 *q;
     s32 i;
 
-    node = &D_main_bss_80138D18[obj->unk0C];
+    node = &gSceneViewSlots[obj->unk0C];
     cur = node->camera;
     if (cur->unk04 == 3) {
         return;
@@ -363,7 +363,7 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
             obj->unk10.f[0] = obj->unk28.m[3][0];
             obj->unk10.f[2] = obj->unk28.m[3][2];
         }
-        node = D_main_bss_80138D18[obj->unk0C].camera;
+        node = gSceneViewSlots[obj->unk0C].camera;
         if (node->unk02 == 4 && node->unkC0 == obj) {
             obj->unk98 = speed;
         }
@@ -389,7 +389,7 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
         obj->unk28.m[3][0] = obj->unk10.f[0];
         obj->unk28.m[3][1] = obj->unk10.f[1];
         obj->unk28.m[3][2] = obj->unk10.f[2];
-        if (obj == D_main_bss_80138D18[obj->unk0C].camera) {
+        if (obj == gSceneViewSlots[obj->unk0C].camera) {
             updateAudioListenerPosFromPlayer();
         }
         break;
@@ -526,7 +526,7 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
         roll = 0.0f;
         pitch = 0.0f;
         yaw = 0.0f;
-        if (D_main_bss_80130B88[0].button & D_8010BE1E) {
+        if (gPolledControllerPads[0].button & D_8010BE1E) {
             if (fabsfAsm(D_8010BDD8[0].x) > 0.1f || fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
                 if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
                     yaw = D_8010BDD8[0].x * -90.0f * dt;
@@ -537,7 +537,7 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
                 goto after;
             }
         }
-        if (D_main_bss_80130B88[0].button & D_8010BE38) {
+        if (gPolledControllerPads[0].button & D_8010BE38) {
             if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
                 roll = D_8010BDD8[0].x * -90.0f * dt;
             }
@@ -550,10 +550,10 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
             }
         }
     after:
-        if (D_main_bss_80130B88[0].button & 0x2000) {
+        if (gPolledControllerPads[0].button & 0x2000) {
             fwd = fwd * 10.0f;
         }
-        if (D_main_bss_80130B88[0].button & 2) {
+        if (gPolledControllerPads[0].button & 2) {
             fwd = fwd / 10.0f;
         }
         buildTransformMatrixFromEulerAngles(m, yaw, pitch, roll);
@@ -719,12 +719,12 @@ void updateEffectObjectOrientationQuat(struct SceneViewSlot *node, struct UnkEff
                 f = -f;
             }
             if (!(gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) ||
-                (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
+                (!(gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
                  obj->unkA8 == 0.0f)) {
                 f = f * obj->unkAC;
             }
             if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) &&
-                (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
+                (gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
                 obj->unkA8 != 0.0f && !(gPlayers[obj->unk0C].inner.unk180.flags & 2)) {
                 f = f * obj->unkA8;
             }
@@ -831,7 +831,7 @@ void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
     struct UnkEffectObject *t;
     f32 dt;
 
-    cur = D_main_bss_80138D18[idx].camera;
+    cur = gSceneViewSlots[idx].camera;
     nw = &D_main_bss_80138268[idx][view];
     if (cur != nw) {
         cur->unk00 &= ~1;
@@ -853,7 +853,7 @@ void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
             destroyNpcSlotChain(cur->unkF4);
             cur->unkF4 = 0xFFFF;
         }
-        D_main_bss_80138D18[idx].camera = nw;
+        gSceneViewSlots[idx].camera = nw;
         nw->unk00 |= 1;
         if (copy) {
             nw->unk28 = cur->unk28;
@@ -865,7 +865,7 @@ void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
         nw->unk9C = nw->unkA0;
         dt = 0.033333335f;
         updatePlayerVehicleByControlMode(nw, dt);
-        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
+        updateEffectObjectOrientationQuat(&gSceneViewSlots[nw->unk0C], nw, dt);
         updateAudioListenerPosFromPlayer();
     }
 }
@@ -876,7 +876,7 @@ void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
     struct UnkEffectObject *t;
     f32 dt;
 
-    cur = D_main_bss_80138D18[idx].camera;
+    cur = gSceneViewSlots[idx].camera;
     nw = &D_main_bss_80138930[idx][view];
     if (cur != nw) {
         cur->unk00 &= ~1;
@@ -898,7 +898,7 @@ void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
             destroyNpcSlotChain(cur->unkF4);
             cur->unkF4 = 0xFFFF;
         }
-        D_main_bss_80138D18[idx].camera = nw;
+        gSceneViewSlots[idx].camera = nw;
         nw->unk00 |= 1;
         if (!(nw->unk00 & 0x20) && copy) {
             nw->unk28 = cur->unk28;
@@ -910,7 +910,7 @@ void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
         }
         dt = 0.033333335f;
         updatePlayerVehicleByControlMode(nw, dt);
-        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
+        updateEffectObjectOrientationQuat(&gSceneViewSlots[nw->unk0C], nw, dt);
         updateAudioListenerPosFromPlayer();
     }
 }
@@ -952,7 +952,7 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
     }
     // An s32 copy of the u16 type: the target compares it signed (slti); a direct u16 compare gives sltiu.
     if (D_8010CA20 == 0 && (type = obj->unk04) < 4 && type != 0) {
-        if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) {
+        if (gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) {
             if (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f) {
                 if (D_8010BDD8[obj->unk0C].x != 0.0f) {
                     obj->unkD0 += -D_8010BDD8[obj->unk0C].x * 90.0f * dt;
@@ -961,9 +961,9 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
                     obj->unkE0 += D_8010BDD8[obj->unk0C].y * 90.0f * dt;
                 }
             }
-            if ((D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) &&
+            if ((gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) &&
                 (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f)) {
-                if (D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3) {
+                if (gSceneViewSlots[obj->unk0C].camera->unk04 == 3) {
                     if (obj->unkE0 < obj->unkE4) {
                         obj->unkE0 = obj->unkE4;
                     }
@@ -987,8 +987,8 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
             obj->unkE0 = obj->unkE8;
         }
         if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x100) ||
-            D_main_bss_80138D18[obj->unk0C].camera->unk04 != 3) {
-            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
+            gSceneViewSlots[obj->unk0C].camera->unk04 != 3) {
+            if (!(gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
                 D_8010BDD8[obj->unk0C].x == 0.0f) {
                 if (obj->unkD0 > 0.0f) {
                     obj->unkD0 = obj->unkD0 - dt * 90.0f;
@@ -1002,7 +1002,7 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
                     }
                 }
             }
-            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
+            if (!(gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
                 D_8010BDD8[obj->unk0C].y == 0.0f) {
                 if (obj->unkE0 > 0.0f) {
                     obj->unkE0 = obj->unkE0 - dt * 90.0f;
@@ -1018,7 +1018,7 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
             }
         }
         if (gPlayers[obj->unk0C].inner.unk0B4 == 1 && getHudSecondaryWeponCount() &&
-            D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3 &&
+            gSceneViewSlots[obj->unk0C].camera->unk04 == 3 &&
             (getConfigFloatValue() > 0.0f || isHudSecondaryWeaponActive())) {
             obj->unkE0 = 45.0f;
         }
@@ -1029,7 +1029,7 @@ void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
     obj->unk28.m[3][0] = 0.0f;
     obj->unk28.m[3][1] = 0.0f;
     obj->unk28.m[3][2] = 0.0f;
-    if (D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3) {
+    if (gSceneViewSlots[obj->unk0C].camera->unk04 == 3) {
         buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, obj->unkE0, obj->unk28.m[3][2]);
         mat3x4Multiply(((struct PlayerMtx *)obj->unk70)->m, m.m, obj->unk28.m);
     } else if (D_main_bss_80137CF4 == 0) {
@@ -1055,8 +1055,8 @@ void destroyEffectObjectTypeNpcSlots(f32 dt) {
 
 
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
-        if (D_main_bss_80138D18[i].active != 0) {
+        node = &gSceneViewSlots[i];
+        if (gSceneViewSlots[i].active != 0) {
             if (D_8010CA20 == 5) {
                 cur = node->camera;
                 if (cur->unkF4 != 0xFFFF && getNextSlotNpcTypeId(cur->unkF4) == 0xFFFF) {
@@ -1126,7 +1126,7 @@ void destroyEffectObjectTypeNpcSlots(f32 dt) {
                 }
             }
         }
-        buildEffectObjectWorldTransform(D_main_bss_80138D18[i].camera, dt);
+        buildEffectObjectWorldTransform(gSceneViewSlots[i].camera, dt);
         st = node->camera;
         if (st->unk00 & 0x40) {
             updateEffectObjectMotionOnTerrain(st, dt);
@@ -1181,8 +1181,8 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
             break;
         }
         if (gGameSettings.unlockAndSettingsFlags[idx] & 0x1000000 &&
-            (D_main_bss_80130B88[idx].button & D_8010BE18[idx].asStruct.roll) &&
-            !(gPlayers[idx].inner.unk180.flags & 2) && !(D_main_bss_80138D18[idx].camera->unk00 & 0x10)) {
+            (gPolledControllerPads[idx].button & D_8010BE18[idx].asStruct.roll) &&
+            !(gPlayers[idx].inner.unk180.flags & 2) && !(gSceneViewSlots[idx].camera->unk00 & 0x10)) {
             obj->unkA8 = obj->unkA8 + dt;
             if (obj->unkA8 > 1.0f) {
                 obj->unkA8 = 1.0f;
@@ -1195,13 +1195,13 @@ void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f3
         }
         j = obj->unk0C;
         if (gPlayers[j].inner.unk0B4 == 8 && obj->unk08 < 2 &&
-            (D_main_bss_80130B88[j].button & D_8010BE18[j].asStruct.roll)) {
+            (gPolledControllerPads[j].button & D_8010BE18[j].asStruct.roll)) {
             obj->unk94 = b * 0.5f;
             // needed to match: obj->unk0C read again here (j gives one shared address, the target recomputes it),
             // and two ifs (one || test swaps the f24/f26 registers of a and scale).
-            if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes2) {
+            if (gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes2) {
                 obj->unk94 = b;
-            } else if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes3) {
+            } else if (gPolledControllerPads[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes3) {
                 obj->unk94 = b;
             }
         }
@@ -1231,7 +1231,7 @@ void initPlayerVehicleStateTables(void) {
 
     for (i = 0; i < 1; i++) {
         resetEffectObjectVecQuads(i);
-        node = &D_main_bss_80138D18[i];
+        node = &gSceneViewSlots[i];
         src = D_main_8009DEE0[i];
         cam = &node->cam;
         node->active = 0;
@@ -1249,18 +1249,18 @@ void initPlayerVehicleStateTables(void) {
         cam->farPlane = 93.75f;
         clearVec4QuadStruct(node->cam.mtx.m);
     }
-    D_main_bss_80138894 = D_main_bss_80138D18;
+    D_main_bss_80138894 = gSceneViewSlots;
     mode = D_main_bss_80138260;
     if (mode == 1) {
-        cam = &D_main_bss_80138D18[0].cam;
-        D_main_bss_80138D18[0].active = mode;
+        cam = &gSceneViewSlots[0].cam;
+        gSceneViewSlots[0].active = mode;
         cam->width = getBootConfigField12();
         cam->height = getBootConfigField14();
         cam->centerY = (u32)cam->height >> 1;
         cam->centerX = cam->width / 2;
     } else {
         for (i = 0; i < 1; i++) {
-            D_main_bss_80138D18[i].active = 1;
+            gSceneViewSlots[i].active = 1;
         }
     }
 }
@@ -1285,7 +1285,7 @@ void updateMultiNodeAudioListeners(void) {
 
     for (i = 0; i < 1; i++) {
         pl = &gPlayers[i].inner;
-        cur = D_main_bss_80138D18[i].camera;
+        cur = gSceneViewSlots[i].camera;
         if (cur->unk00 & 0x10) {
             if (cur->unk08 != 3) {
                 continue;
@@ -1313,7 +1313,7 @@ void updateMultiNodeAudioListeners(void) {
         if (!(p->inner.unk180.flags & 1)) {
             continue;
         }
-        buttons = D_main_bss_80130B88[i].button;
+        buttons = gPolledControllerPads[i].button;
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
             obj = &D_main_bss_80138268[i][5];
             obj->unk00 &= ~0x400;
@@ -1397,7 +1397,7 @@ void resetEffectObjectVecQuads(s32 arg0) {
     struct UnkEffectObject *obj;
     s32 i;
 
-    D_main_bss_80138D18[arg0].camera = &D_main_bss_80138268[arg0][2];
+    gSceneViewSlots[arg0].camera = &D_main_bss_80138268[arg0][2];
     for (i = 0; i < 6; i++) {
         obj = &D_main_bss_80138268[arg0][i];
         obj->unk08 = i;
@@ -1521,7 +1521,7 @@ void activateSceneNodeAndAudioListener(s32 arg0) {
     struct SceneViewSlot *nodes;
 
     a = &D_main_bss_80138268[arg0][5];
-    nodes = D_main_bss_80138D18;
+    nodes = gSceneViewSlots;
     a->unk00 |= 0x400;
     node = &nodes[arg0];
     node->camera = a;
@@ -1730,7 +1730,7 @@ void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
     obj->unk58.v.f[1] = 0.0f;
     obj->unk58.v.f[2] = 0.0f;
     obj->unk64 = obj->unk58.v;
-    src = D_main_bss_80138D18[arg0->unk0B8].camera;
+    src = gSceneViewSlots[arg0->unk0B8].camera;
     obj->unk28 = src->unk28;
     obj->unk10.f[0] = obj->unk28.m[3][0];
     obj->unk10.f[1] = obj->unk28.m[3][1];
@@ -1759,7 +1759,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
     u16 type;
     f32 x;
 
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3 && (rand() & 3)) {
+    if (gSceneViewSlots[arg0->unk0B8].camera->unk04 == 3 && (rand() & 3)) {
         return;
     }
     obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
@@ -1818,7 +1818,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
     obj->unk94 = 1.0f;
     obj->unkB8 = 1.5f;
     type = rand() & 3;
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 2) {
+    if (gSceneViewSlots[arg0->unk0B8].camera->unk04 == 2) {
         type = 3;
     }
     v[0] = mtx->m[0][2];
@@ -1871,7 +1871,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
         obj->unk58.v.f[1] = 0.0f;
         obj->unk58.v.f[2] = 0.0f;
         obj->unkE0 = 45.0f;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
+        cur = gSceneViewSlots[arg0->unk0B8].camera;
         obj->unk28 = cur->unk28;
         break;
     case 2:
@@ -1892,7 +1892,7 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
         obj->unk58.v.f[0] = 0.0f;
         obj->unk58.v.f[1] = 0.0f;
         obj->unk58.v.f[2] = 0.0f;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
+        cur = gSceneViewSlots[arg0->unk0B8].camera;
         obj->unk28 = cur->unk28;
         break;
     case 3:
@@ -1907,14 +1907,14 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
         obj->unk58.v.f[2] = -0.75f;
         obj->unkAC = 0.05f;
         obj->unk58.v.f[0] = x;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
+        cur = gSceneViewSlots[arg0->unk0B8].camera;
         obj->unk28 = cur->unk28;
         break;
     }
     // TODO(revisit): identical-arms trick, needed to match.
     // Three identical arms: after reload jump2 cross-jumps them and deletes both branches, but the load of the
     // node's type stays (the target has it, unused, before the unk10 copy).
-    switch (D_main_bss_80138D18[arg0->unk0B8].camera->unk04) {
+    switch (gSceneViewSlots[arg0->unk0B8].camera->unk04) {
     case 3:
         obj->unk10.f[0] = obj->unk28.m[3][0];
         obj->unk10.f[1] = obj->unk28.m[3][1];
@@ -2077,15 +2077,15 @@ void initEffectObjectDefaults(s32 arg0, u16 arg1) {
         obj->unk94 = 0.5f;
         obj->unk9C = 3.5f;
         obj->unkA0 = 3.5f;
-        *mtx = D_main_bss_80138D18[arg0].camera->unk28;
+        *mtx = gSceneViewSlots[arg0].camera->unk28;
         computeAngleToTargetFromTransform(obj->unk28.m, (f32 *)&obj->unk10, (f32 *)&obj->unk1C);
-        cur = D_main_bss_80138D18[arg0].camera;
+        cur = gSceneViewSlots[arg0].camera;
         if (cur->unk02 == 4) {
             releaseEffectObjectNpcSlotsVariant(arg0, 3, 1);
             return;
         }
         // Re-reading unk04 here (rather than passing cur) gives the target's register copy.
-        startSceneNodeTransitionInline(arg0, D_main_bss_80138D18[arg0].camera, obj, NULL,
+        startSceneNodeTransitionInline(arg0, gSceneViewSlots[arg0].camera, obj, NULL,
                                        1.0f, 0.0f);
     }
 }
@@ -2096,13 +2096,13 @@ void spawnEffectObjectAtNpc(s32 arg0, struct UnkEffectObject *arg1) {
     u8 *ctx;
     struct UnkEffectObject *cur;
 
-    cur = D_main_bss_80138D18[arg0].camera;
+    cur = gSceneViewSlots[arg0].camera;
     if ((cur->unk00 & 0x10) && cur->unk08 != 3) {
         D_main_8009EBBC = 0;
         return;
     }
-    *arg1 = *D_main_bss_80138D18[arg0].camera;
-    D_main_bss_80138D18[arg0].camera->unkF4 = 0xFFFF;
+    *arg1 = *gSceneViewSlots[arg0].camera;
+    gSceneViewSlots[arg0].camera->unkF4 = 0xFFFF;
     arg1->unk08 = 2;
     arg1->unk02 = 2;
     arg1->unk04 = 0;
@@ -2183,7 +2183,7 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
     resetHudInstancesAndUnbindNpcs();
     if (D_8010CA20 == 0 || D_8010CA20 == 7) {
         obj = &D_main_bss_80138B20[arg0].obj;
-        if (D_main_bss_80138D18[arg0].camera->unk00 & 0x20) {
+        if (gSceneViewSlots[arg0].camera->unk00 & 0x20) {
             D_main_8009EBBC = 0;
         }
         mtx = &obj->unk28;
@@ -2295,7 +2295,7 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
     f32 z;
 
     p = (struct inner_player_struct *)((u8 *)&gPlayers[0].inner + arg0 * sizeof(struct player_struct));
-    cur = D_main_bss_80138D18[arg0].camera;
+    cur = gSceneViewSlots[arg0].camera;
     if (cur->unkF4 != 0xFFFF) {
         destroyNpcSlotChain(cur->unkF4);
         cur->unkF4 = 0xFFFF;
@@ -2343,8 +2343,8 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
 void deactivateEffectObject(s32 idx) {
     struct UnkEffectObject *obj;
 
-    D_main_bss_80138D18[idx].camera->unk00 &= ~1;
-    obj = D_main_bss_80138D18[idx].camera;
+    gSceneViewSlots[idx].camera->unk00 &= ~1;
+    obj = gSceneViewSlots[idx].camera;
     if (obj->unkF4 != 0xFFFF) {
         destroyNpcSlotChain(obj->unkF4);
         obj->unkF4 = 0xFFFF;
@@ -2366,7 +2366,7 @@ void refreshEffectObjectCamerasAndState(void) {
     f32 b;
 
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
+        node = &gSceneViewSlots[i];
         if (node->active == 0) {
             continue;
         }
@@ -2481,7 +2481,7 @@ static inline void registerSceneNodeInline(u8 *arg0, struct UnkSceneRegistrant *
     if (D_main_bss_80138260 == 1) {
         D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
+        gSceneViewSlots[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
     }
     mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
 }
@@ -2490,7 +2490,7 @@ void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg
     if (D_main_bss_80138260 == 1) {
         D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
+        gSceneViewSlots[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
     }
     mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
 }
@@ -2532,7 +2532,7 @@ void requestCinematicNodeEvent(s32 arg0) {
     struct UnkEffectObject *state;
 
     if (D_8010CA20 == 0) {
-        state = D_main_bss_80138D18[arg0].camera;
+        state = gSceneViewSlots[arg0].camera;
         if (!(state->unk00 & 0x10) || state->unk08 == 3) {
             D_main_8009EBBC = 1;
             D_main_8009EC10 = (char *)D_main_8009EBC0;
@@ -2580,7 +2580,7 @@ void clearSceneNodeMotionFields(void) {
         node->layers[0] = 0;
     } else {
         for (i = 0; i < 1; i++) {
-            node = &D_main_bss_80138D18[i];
+            node = &gSceneViewSlots[i];
             node->cam.scene = 0;
             node->cam.earlyList = 0;
             node->cam.lateList = 0;
@@ -2598,7 +2598,7 @@ void refreshAllSceneNodeInverseTransforms(f32 dt) {
 
     destroyEffectObjectTypeNpcSlots(dt);
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
+        node = &gSceneViewSlots[i];
         if (node->active != 0) {
             registerSceneNodeInline((u8 *)&node->cam.scene, (struct UnkSceneRegistrant *)node->camera);
         }

@@ -51,8 +51,8 @@ s32 registerSiCallback(void (*arg0)()) {
     s32 var_a1;
 
     for (var_a1 = 0; var_a1 < 4; var_a1++) {
-        if (D_main_bss_8011A870.siCallbacks[var_a1] != NULL) continue;
-        D_main_bss_8011A870.siCallbacks[var_a1] = arg0;
+        if (gFrameRenderState.siCallbacks[var_a1] != NULL) continue;
+        gFrameRenderState.siCallbacks[var_a1] = arg0;
         return 1;
     }
     return 0;
@@ -62,8 +62,8 @@ void findAndZeroTableSlotMatching(void (*arg0)(void)) {
     s32 var_a1;
 
     for (var_a1 = 0; var_a1 < 4; var_a1++) {
-        if (D_main_bss_8011A870.siCallbacks[var_a1] == arg0) {
-            D_main_bss_8011A870.siCallbacks[var_a1] = NULL;
+        if (gFrameRenderState.siCallbacks[var_a1] == arg0) {
+            gFrameRenderState.siCallbacks[var_a1] = NULL;
             break;
         }
     }
@@ -73,7 +73,7 @@ void clearFourWordTable(void) {
     s32 var_a1;
 
     for (var_a1 = 3; var_a1 >= 0; var_a1--) {
-        D_main_bss_8011A870.siCallbacks[var_a1] = NULL;
+        gFrameRenderState.siCallbacks[var_a1] = NULL;
     }
 }
 
@@ -108,7 +108,7 @@ extern struct DisplayListBuffer *D_main_bss_8011A468[];
 // MEM_IN_STRUCT): they conflict with those in_struct array stores and are reloaded after each one, as in the
 // target; the read in here does the same and, being in an inlined body, gets an address of its own.
 static inline void selectFrameDLLists(void) {
-    u32 i = D_main_bss_8011A870.frameIndex;
+    u32 i = gFrameRenderState.frameIndex;
 
     D_main_bss_801163FC = &D_main_bss_801163C8[i];
     D_main_bss_8011A7DC = &D_main_bss_8011A7E0[i];
@@ -119,16 +119,16 @@ static inline void selectFrameDLLists(void) {
 }
 
 void heapWalker(void) {
-    heapFreeListInsert(D_main_bss_801163C8[D_main_bss_8011A870.frameIndex]);
-    heapFreeListInsert(D_main_bss_8011A4B0[D_main_bss_8011A870.frameIndex]);
-    heapFreeListInsert(D_main_bss_8011A458[D_main_bss_8011A870.frameIndex]);
-    heapFreeListInsert(D_main_bss_8011A4A0[D_main_bss_8011A870.frameIndex]);
-    heapFreeListInsert(D_main_bss_8011A468[D_main_bss_8011A870.frameIndex]);
-    D_main_bss_801163C8[D_main_bss_8011A870.frameIndex] = NULL;
-    D_main_bss_8011A4B0[D_main_bss_8011A870.frameIndex] = NULL;
-    D_main_bss_8011A458[D_main_bss_8011A870.frameIndex] = NULL;
-    D_main_bss_8011A4A0[D_main_bss_8011A870.frameIndex] = NULL;
-    D_main_bss_8011A468[D_main_bss_8011A870.frameIndex] = NULL;
+    heapFreeListInsert(D_main_bss_801163C8[gFrameRenderState.frameIndex]);
+    heapFreeListInsert(D_main_bss_8011A4B0[gFrameRenderState.frameIndex]);
+    heapFreeListInsert(D_main_bss_8011A458[gFrameRenderState.frameIndex]);
+    heapFreeListInsert(D_main_bss_8011A4A0[gFrameRenderState.frameIndex]);
+    heapFreeListInsert(D_main_bss_8011A468[gFrameRenderState.frameIndex]);
+    D_main_bss_801163C8[gFrameRenderState.frameIndex] = NULL;
+    D_main_bss_8011A4B0[gFrameRenderState.frameIndex] = NULL;
+    D_main_bss_8011A458[gFrameRenderState.frameIndex] = NULL;
+    D_main_bss_8011A4A0[gFrameRenderState.frameIndex] = NULL;
+    D_main_bss_8011A468[gFrameRenderState.frameIndex] = NULL;
     selectFrameDLLists();
 }
 
@@ -395,7 +395,7 @@ struct VtxCacheSlotStamp {
 extern u8 D_main_801132C0[];
 extern struct VtxCacheSlotVtx D_main_bss_80113240[];
 extern struct VtxCacheSlotStamp D_main_bss_80113242[];
-extern u16 D_main_bss_801142C0;
+extern u16 gVtxCacheStamp;
 
 
 // Same lookup as lookupCachedFaceVerts below, but this caller reaches the stamp as D_main_bss_80113240+2.
@@ -407,7 +407,7 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
     for (i = 0; i < n; i++) {
         u16 v = idx[i];
         u8 s = D_main_801132C0[v];
-        if (D_main_bss_80113240[s].stamp == D_main_bss_801142C0 && D_main_bss_80113240[s].vtx == v) {
+        if (D_main_bss_80113240[s].stamp == gVtxCacheStamp && D_main_bss_80113240[s].vtx == v) {
             sl[i] = s;
         } else {
             sl[i] = 0xFF;
@@ -434,15 +434,15 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
     if (missing != 0) {
         if (0x20 - D_main_bss_8011A44C.count < missing) {
             closeFaceVtxLoad();
-            D_main_bss_801142C0++;
-            if (D_main_bss_801142C0 == 0) {
-                D_main_bss_801142C0 = 1;
+            gVtxCacheStamp++;
+            if (gVtxCacheStamp == 0) {
+                gVtxCacheStamp = 1;
             }
             gfx = emitAllocatedDLCommand(gfx, arg5);
             for (i = 0; i < n; i++) {
                 D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
                 D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
-                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = gVtxCacheStamp;
                 out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
                 slotOut[i] = D_main_bss_8011A44C.count;
                 D_main_bss_8011A44C.count++;
@@ -453,7 +453,7 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
             if (slots[i] == 0xFF) {
                 D_main_801132C0[idx[i]] = D_main_bss_8011A44C.count;
                 D_main_bss_80113240[D_main_bss_8011A44C.count].vtx = idx[i];
-                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = D_main_bss_801142C0;
+                D_main_bss_80113240[D_main_bss_8011A44C.count].stamp = gVtxCacheStamp;
                 out[i] = (u32)(D_main_bss_8011A44C.buf + D_main_bss_8011A44C.count);
                 slotOut[i] = D_main_bss_8011A44C.count;
                 D_main_bss_8011A44C.count++;
@@ -472,9 +472,9 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 arg
 }
 
 #define DL_ENSURE_ROOM()                                     \
-    if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {        \
-        gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);             \
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();   \
+    if (gDisplayListHead >= D_main_bss_801163D4) {        \
+        gSPLine3D(gDisplayListHead, 0, 0, 0);             \
+        gDisplayListHead = allocateDisplayListBuffer();   \
     }
 
 // Screen rectangles to clear at the start of a frame (setActiveRenderListPtr); NULL means the whole
@@ -544,10 +544,10 @@ void emitFrameRdpInitDl(u8 clearColor, u8 clearDepth) {
     u16 x1;
     u16 y1;
 
-    gDPSetRenderMode(D_main_bss_8011DC58++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
-    gDPSetCycleType(D_main_bss_8011DC58++, G_CYC_FILL);
+    gDPSetRenderMode(gDisplayListHead++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+    gDPSetCycleType(gDisplayListHead++, G_CYC_FILL);
     if (frameStateS32(&D_main_bss_8011A84C) != 0) {
-        gDPSetDepthImage(D_main_bss_8011DC58++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
+        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
     }
     if (D_main_bss_801142C4 != NULL) {
         list = D_main_bss_801142C4;
@@ -580,31 +580,31 @@ void emitFrameRdpInitDl(u8 clearColor, u8 clearDepth) {
         }
         if (clearDepth) {
             DL_ENSURE_ROOM();
-            gDPPipeSync(D_main_bss_8011DC58++);
+            gDPPipeSync(gDisplayListHead++);
             DL_ENSURE_ROOM();
-            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, frameStateS32(&D_main_bss_8011A84C));
+            gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, frameStateS32(&D_main_bss_8011A84C));
             DL_ENSURE_ROOM();
-            gDPSetFillColor(D_main_bss_8011DC58++, 0xFFFCFFFC); // GPACK_ZDZ(G_MAXFIX, 0) twice
+            gDPSetFillColor(gDisplayListHead++, 0xFFFCFFFC); // GPACK_ZDZ(G_MAXFIX, 0) twice
             DL_ENSURE_ROOM();
-            gDPFillRectangle(D_main_bss_8011DC58++, x0, y0, x1, y1);
+            gDPFillRectangle(gDisplayListHead++, x0, y0, x1, y1);
         }
         DL_ENSURE_ROOM();
-        gDPPipeSync(D_main_bss_8011DC58++);
-        D_main_bss_8010E010[D_main_bss_8010DFD6++] = D_main_bss_8011DC58;
+        gDPPipeSync(gDisplayListHead++);
+        D_main_bss_8010E010[D_main_bss_8010DFD6++] = gDisplayListHead;
         if (frameStateS16(&D_main_bss_8011A848) >= 0x18) {
             DL_ENSURE_ROOM();
-            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_32b, D_main_bss_8011A838, 0);
+            gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_32b, D_main_bss_8011A838, 0);
             DL_ENSURE_ROOM();
-            gDPSetFillColor(D_main_bss_8011DC58++, (r << 24) | (g << 16) | (b << 8) | 0xFF);
+            gDPSetFillColor(gDisplayListHead++, (r << 24) | (g << 16) | (b << 8) | 0xFF);
         } else {
             DL_ENSURE_ROOM();
-            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, 0);
+            gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, D_main_bss_8011A838, 0);
             DL_ENSURE_ROOM();
-            gDPSetFillColor(D_main_bss_8011DC58++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
+            gDPSetFillColor(gDisplayListHead++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
         }
         if (clearColor) {
             DL_ENSURE_ROOM();
-            gDPFillRectangle(D_main_bss_8011DC58++, x0, y0, x1, y1);
+            gDPFillRectangle(gDisplayListHead++, x0, y0, x1, y1);
         }
     }
 }
@@ -620,64 +620,64 @@ s32 setActiveRenderListPtr(void *arg0) {
 // between the two stores, as the target does.
 #define FILL_RECT_W(ulx, uly, lrx, lry)                                                    \
     {                                                                                      \
-        u32 *_w = (u32 *)D_main_bss_8011DC58;                                              \
+        u32 *_w = (u32 *)gDisplayListHead;                                              \
         _w[0] = (G_FILLRECT << 24) | (((lrx) & 0x3FF) << 14) | (((lry) & 0x3FF) << 2);    \
-        D_main_bss_8011DC58 = (Gfx *)_w + 1;                                               \
+        gDisplayListHead = (Gfx *)_w + 1;                                               \
         _w[1] = (((ulx) & 0x3FF) << 14) | (((uly) & 0x3FF) << 2);                          \
     }
 
-// Fills the screen outside the overlay window (D_main_bss_8011A870.overlayX0..Y1) with the overlay colour.
+// Fills the screen outside the overlay window (gFrameRenderState.overlayX0..Y1) with the overlay colour.
 void emitColorFillRect(void) {
-    u8 r = D_main_bss_8011A870.overlayR;
-    u8 g = D_main_bss_8011A870.overlayG;
-    u8 b = D_main_bss_8011A870.overlayB;
+    u8 r = gFrameRenderState.overlayR;
+    u8 g = gFrameRenderState.overlayG;
+    u8 b = gFrameRenderState.overlayB;
 
     DL_ENSURE_ROOM();
-    gDPPipeSync(D_main_bss_8011DC58++);
+    gDPPipeSync(gDisplayListHead++);
     DL_ENSURE_ROOM();
-    gDPSetRenderMode(D_main_bss_8011DC58++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+    gDPSetRenderMode(gDisplayListHead++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
     DL_ENSURE_ROOM();
-    gDPSetCycleType(D_main_bss_8011DC58++, G_CYC_FILL);
+    gDPSetCycleType(gDisplayListHead++, G_CYC_FILL);
     DL_ENSURE_ROOM();
     if (D_main_bss_8011A848 >= 0x18) {
-        gDPSetFillColor(D_main_bss_8011DC58++, (r << 24) | (g << 16) | (b << 8) | 0xFF);
+        gDPSetFillColor(gDisplayListHead++, (r << 24) | (g << 16) | (b << 8) | 0xFF);
     } else {
-        gDPSetFillColor(D_main_bss_8011DC58++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
+        gDPSetFillColor(gDisplayListHead++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
     }
-    if (D_main_bss_8011A870.overlayY0 != 0) {
+    if (gFrameRenderState.overlayY0 != 0) {
         DL_ENSURE_ROOM();
-        gDPFillRectangle(D_main_bss_8011DC58++, 0, 0, D_main_bss_8011A838, D_main_bss_8011A870.overlayY0);
+        gDPFillRectangle(gDisplayListHead++, 0, 0, D_main_bss_8011A838, gFrameRenderState.overlayY0);
     }
-    if (D_main_bss_8011A870.overlayY1 < D_main_bss_8011A83C) {
+    if (gFrameRenderState.overlayY1 < D_main_bss_8011A83C) {
         DL_ENSURE_ROOM();
-        FILL_RECT_W(0, D_main_bss_8011A870.overlayY1, D_main_bss_8011A838, D_main_bss_8011A83C);
+        FILL_RECT_W(0, gFrameRenderState.overlayY1, D_main_bss_8011A838, D_main_bss_8011A83C);
     }
-    if (D_main_bss_8011A870.overlayX0 != 0) {
+    if (gFrameRenderState.overlayX0 != 0) {
         DL_ENSURE_ROOM();
-        FILL_RECT_W(0, D_main_bss_8011A870.overlayY0, D_main_bss_8011A870.overlayX0, D_main_bss_8011A870.overlayY1);
+        FILL_RECT_W(0, gFrameRenderState.overlayY0, gFrameRenderState.overlayX0, gFrameRenderState.overlayY1);
     }
-    if (D_main_bss_8011A870.overlayX1 < D_main_bss_8011A838) {
+    if (gFrameRenderState.overlayX1 < D_main_bss_8011A838) {
         DL_ENSURE_ROOM();
-        FILL_RECT_W(D_main_bss_8011A870.overlayX1, D_main_bss_8011A870.overlayY0, D_main_bss_8011A838, D_main_bss_8011A870.overlayY1);
+        FILL_RECT_W(gFrameRenderState.overlayX1, gFrameRenderState.overlayY0, D_main_bss_8011A838, gFrameRenderState.overlayY1);
     }
 }
 
 s32 setScreenColorOverlay(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6, u8 arg7) {
-    D_main_bss_8011A870.overlayOn = 1;
-    D_main_bss_8011A870.overlayX0 = arg1;
-    D_main_bss_8011A870.overlayY0 = arg2;
-    D_main_bss_8011A870.overlayX1 = arg3;
-    D_main_bss_8011A870.overlayMode = arg0;
-    D_main_bss_8011A870.overlayFrames = 0;
-    D_main_bss_8011A870.overlayR = arg5;
-    D_main_bss_8011A870.overlayG = arg6;
-    D_main_bss_8011A870.overlayB = arg7;
-    D_main_bss_8011A870.overlayY1 = arg4;
+    gFrameRenderState.overlayOn = 1;
+    gFrameRenderState.overlayX0 = arg1;
+    gFrameRenderState.overlayY0 = arg2;
+    gFrameRenderState.overlayX1 = arg3;
+    gFrameRenderState.overlayMode = arg0;
+    gFrameRenderState.overlayFrames = 0;
+    gFrameRenderState.overlayR = arg5;
+    gFrameRenderState.overlayG = arg6;
+    gFrameRenderState.overlayB = arg7;
+    gFrameRenderState.overlayY1 = arg4;
     return 1;
 }
 
 s32 disableScreenColorOverlay(void) {
-    D_main_bss_8011A870.overlayOn = 0;
+    gFrameRenderState.overlayOn = 0;
     return 1;
 }
 
@@ -703,7 +703,7 @@ s32 frameStartReset(void) {
     heapWalker();
     D_main_bss_80128C6C = 0;
     D_main_bss_801143A0 = 0;
-    D_main_bss_8011DC5C = D_main_bss_8011A8C0[D_main_bss_8011A870.frameIndex];
+    D_main_bss_8011DC5C = D_main_bss_8011A8C0[gFrameRenderState.frameIndex];
     for (var_a1 = 0; var_a1 < 4; var_a1++) {
         for (var_v0 = 0x3F; var_v0 >= 0; var_v0--) {
             D_main_bss_8011D498[var_a1].unk000[var_v0] = NULL;
@@ -718,11 +718,11 @@ s32 frameStartReset(void) {
     D_main_bss_8010DFD4 = 0;
     D_main_bss_8010DFD6 = 0;
     D_main_bss_8010D59C = 0;
-    if (D_main_bss_8011A870.overlayOn != 0) {
-        if (D_main_bss_8011A870.overlayMode == 1) {
-            if (D_main_bss_8011A870.overlayFrames < D_main_bss_80128E98.count) {
+    if (gFrameRenderState.overlayOn != 0) {
+        if (gFrameRenderState.overlayMode == 1) {
+            if (gFrameRenderState.overlayFrames < gFbArbiter.count) {
                 D_main_80037650 = 1;
-                D_main_bss_8011A870.overlayFrames++;
+                gFrameRenderState.overlayFrames++;
             } else {
                 D_main_80037650 = 0;
             }
@@ -751,7 +751,7 @@ void clearFrameReadyFlag(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
-    D_main_bss_8011A870.sched.unk0 = 1;
+    gFrameRenderState.sched.unk0 = 1;
     clearFrameReadyFlag();
     return 1;
 }
@@ -786,54 +786,54 @@ s32 beginFrameDLChunk(void) {
     s32 j;
     s32 i;
 
-    D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    gDisplayListHead = allocateDisplayListBuffer();
     if (D_main_bss_8011DC50 != NULL) {
         D_main_bss_8011DC50->words.w0 = 0x07000000;
-        D_main_bss_8011DC50->words.w1 = (u32)(D_main_bss_8011DC58 - 1);
+        D_main_bss_8011DC50->words.w1 = (u32)(gDisplayListHead - 1);
     } else {
-        D_main_bss_8011A4C0 = (u64 *)D_main_bss_8011DC58;
-        gSPDisplayList(D_main_bss_8011DC58++, D_main_80037658);
+        D_main_bss_8011A4C0 = (u64 *)gDisplayListHead;
+        gSPDisplayList(gDisplayListHead++, D_main_80037658);
     }
     for (k = 0; k < D_main_bss_80117C00; k++) {
         st = D_main_bss_8011A470[k].v;
         DL_ENSURE_ROOM();
-        gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+        gSPDisplayList(gDisplayListHead++, D_main_bss_80116400[st].v - 8);
         st++;
         for (j = D_main_bss_8011A478[k].v; j < D_main_bss_8011A47A[k].v; j++) {
             DL_ENSURE_ROOM();
-            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+            gSPDisplayList(gDisplayListHead++, (u32)D_main_bss_8011A4D0[j] - 8);
         }
         for (; st < D_main_bss_8011A472[k].v; st++) {
             if (D_main_bss_80116404[st].v != 0) {
                 DL_ENSURE_ROOM();
-                gSPMatrix(D_main_bss_8011DC58++, D_main_bss_80116404[st].v, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                gSPMatrix(gDisplayListHead++, D_main_bss_80116404[st].v, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
             }
             DL_ENSURE_ROOM();
-            gSPDisplayList(D_main_bss_8011DC58++, D_main_bss_80116400[st].v - 8);
+            gSPDisplayList(gDisplayListHead++, D_main_bss_80116400[st].v - 8);
         }
         for (i = 0x3F; i >= 0; i--) {
             for (n = D_main_bss_8011D498[k].unk000[i]; n != NULL; n = n->next) {
                 if (n->mtx != NULL) {
                     DL_ENSURE_ROOM();
-                    gSPMatrix(D_main_bss_8011DC58++, n->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                    gSPMatrix(gDisplayListHead++, n->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
                 }
                 DL_ENSURE_ROOM();
-                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+                gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
             }
         }
         for (j = D_main_bss_8011A474[k].v; j < D_main_bss_8011A476[k].v; j++) {
             DL_ENSURE_ROOM();
-            gSPDisplayList(D_main_bss_8011DC58++, (u32)D_main_bss_8011A4D0[j] - 8);
+            gSPDisplayList(gDisplayListHead++, (u32)D_main_bss_8011A4D0[j] - 8);
         }
         for (i = 0x1F; i >= 0; i--) {
             for (n = D_main_bss_8011D498[k].unk100[i]; n != NULL; n = n->next) {
                 DL_ENSURE_ROOM();
-                gSPDisplayList(D_main_bss_8011DC58++, (u32)n->dl - 8);
+                gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
             }
         }
     }
     DL_ENSURE_ROOM();
-    D_main_bss_8011DC50 = D_main_bss_8011DC58++;
+    D_main_bss_8011DC50 = gDisplayListHead++;
     return 1;
 }
 
@@ -860,25 +860,25 @@ s32 initRenderStateArrays(void) {
 
 s32 drawFrameProfilerBars(void) {
     beginFrameDLChunk();
-    D_main_bss_8011DC58 = D_main_bss_8011DC50;
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_8011A914, D_main_bss_8011A910 - 0x28, 0xFF, 0xFF, 0x00);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_80128EE0, D_main_bss_8011A910 - 0x23, 0x00, 0x00, 0xFF);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_80128EDC, D_main_bss_8011A910 - 0x1E, 0xFF, 0x00, 0x00);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_8011A920, D_main_bss_8011A910 - 0x19, 0xFF, 0x00, 0xFF);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_8011DC54, D_main_bss_8011A910 - 0x14, 0xFF, 0xFF, 0xFF);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_8011DC4C, D_main_bss_8011A910 - 0x0F, 0x00, 0xFF, 0x00);
-    D_main_bss_8011DC58 = emitProfilerBarSegment(D_main_bss_8011DC58, D_main_bss_8011A918, D_main_bss_8011A910 - 0x0A, 0x00, 0xFF, 0xFF);
-    D_main_bss_8011DC58 = flushDebugTextOverlay(D_main_bss_8011DC58);
-    if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {
-        gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    gDisplayListHead = D_main_bss_8011DC50;
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_8011A914, D_main_bss_8011A910 - 0x28, 0xFF, 0xFF, 0x00);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_80128EE0, D_main_bss_8011A910 - 0x23, 0x00, 0x00, 0xFF);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_80128EDC, D_main_bss_8011A910 - 0x1E, 0xFF, 0x00, 0x00);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_8011A920, D_main_bss_8011A910 - 0x19, 0xFF, 0x00, 0xFF);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_8011DC54, D_main_bss_8011A910 - 0x14, 0xFF, 0xFF, 0xFF);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_8011DC4C, D_main_bss_8011A910 - 0x0F, 0x00, 0xFF, 0x00);
+    gDisplayListHead = emitProfilerBarSegment(gDisplayListHead, D_main_bss_8011A918, D_main_bss_8011A910 - 0x0A, 0x00, 0xFF, 0xFF);
+    gDisplayListHead = flushDebugTextOverlay(gDisplayListHead);
+    if (gDisplayListHead >= D_main_bss_801163D4) {
+        gSPLine3D(gDisplayListHead, 0, 0, 0);
+        gDisplayListHead = allocateDisplayListBuffer();
     }
-    gDPFullSync(D_main_bss_8011DC58++);
-    if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {
-        gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    gDPFullSync(gDisplayListHead++);
+    if (gDisplayListHead >= D_main_bss_801163D4) {
+        gSPLine3D(gDisplayListHead, 0, 0, 0);
+        gDisplayListHead = allocateDisplayListBuffer();
     }
-    gSPEndDisplayList(D_main_bss_8011DC58++);
+    gSPEndDisplayList(gDisplayListHead++);
     return 1;
 }
 
@@ -946,8 +946,8 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
         arg0->unk04 = 0;
         arg0->unk00 = 0;
     } else {
-        arg0->unk04 = D_main_bss_8011A870.frameCounter - 1;
-        arg0->unk00 = D_main_bss_8011A870.frameCounter;
+        arg0->unk04 = gFrameRenderState.frameCounter - 1;
+        arg0->unk00 = gFrameRenderState.frameCounter;
         arg0->unk24 = cyclesToSec(now - D_main_bss_8011A8F0.v);
     }
     readBufferSwapState((s32 *)&arg0->unk08, &swapA, &swapB);
@@ -971,8 +971,8 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *arg0) {
             // access is right here. The cast is local; FbArbiter itself is not volatile, since its other accesses in
             // this file are plain. It also stops gcc 2.7.2 keeping &minRetraces in an s-register across
             // getViModePeriod; the target reloads it by its own address.
-            if (((volatile FbArbiter *)&D_main_bss_80128E98)->minRetraces - D_main_bss_80128E98.shownRetraces >= 2) {
-                t += getViModePeriod() * 0.001f * (D_main_bss_80128E98.minRetraces - D_main_bss_80128E98.shownRetraces);
+            if (((volatile FbArbiter *)&gFbArbiter)->minRetraces - gFbArbiter.shownRetraces >= 2) {
+                t += getViModePeriod() * 0.001f * (gFbArbiter.minRetraces - gFbArbiter.shownRetraces);
             } else {
                 t += getViModePeriod() * 0.001f;
             }
@@ -994,7 +994,7 @@ void bufferArbiterMarkSlotReady(void);
 extern OSMesgQueue D_main_8011A7E8;
 
 void bufferArbiterProducerScanWait(void) {
-    volatile u8 *flag = &D_main_bss_8011A870.sched.sched.gfxSent;
+    volatile u8 *flag = &gFrameRenderState.sched.sched.gfxSent;
     u8 *cnt;
     u32 i;
 
@@ -1004,19 +1004,19 @@ void bufferArbiterProducerScanWait(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
+    if (gFrameRenderState.sched.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A870.sched.sched.dpNotify = 0;
+        gFrameRenderState.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A870.sched.unk0 = 0;
+    gFrameRenderState.sched.unk0 = 0;
     bufferArbiterProducerMark();
-    cnt = &D_main_bss_80128E98.count;
+    cnt = &gFbArbiter.count;
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
         for (i = 0; i < *cnt; i++) {
-            u8 v = D_main_bss_80128E98.state[i];
+            u8 v = gFbArbiter.state[i];
             if (v == 3) {
                 break;
             }
@@ -1025,7 +1025,7 @@ void bufferArbiterProducerScanWait(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128E98.count);
+    } while (i != gFbArbiter.count);
 }
 
 extern u64 *D_main_bss_8011A4C0;
@@ -1071,7 +1071,7 @@ s32 submitGfxFrame(void) {
     volatile u8 *flagE;
 
     D_main_bss_8011A914 = getTimeSinceLastFrame();
-    flagE = &D_main_bss_8011A870.sched.sched.gfxSent;
+    flagE = &gFrameRenderState.sched.sched.gfxSent;
     if (*flagE != 0) {
         osRecvMesg(&D_main_bss_8011A818, NULL, 1);
         yieldFromSpThread();
@@ -1081,9 +1081,9 @@ s32 submitGfxFrame(void) {
     for (i = 0; i < D_main_bss_8010DFD4; i++) {
         commitMeshDrawBatchRefs((struct MeshdefDL *)D_main_bss_8010E090[i]);
     }
-    flag = &D_main_bss_8011A870.sched.sched.dpNotify;
+    flag = &gFrameRenderState.sched.sched.dpNotify;
     pending = *flag;
-    if (D_main_bss_801163C8[D_main_bss_8011A870.frameIndex] != NULL) {
+    if (D_main_bss_801163C8[gFrameRenderState.frameIndex] != NULL) {
         slot = bufferArbiterAllocSlot(1);
         if (slot != 0) {
             emitCombinerStateAndPatch(slot, getInactiveBufferIndex());
@@ -1095,8 +1095,8 @@ s32 submitGfxFrame(void) {
             gspTask.t.ucode = (u64 *)D_main_800377C0;
             gspTask.t.ucode_data = (u64 *)D_main_800377C4;
             msg = &D_main_80112AE0;
-            D_main_bss_8011A870.sched.sched.gfxSent = 1;
-            D_main_bss_8011A870.sched.sched.dpNotify = 1;
+            gFrameRenderState.sched.sched.gfxSent = 1;
+            gFrameRenderState.sched.sched.dpNotify = 1;
             *msg = 1;
             D_main_bss_80112AE4 = &gspTask;
             osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
@@ -1111,13 +1111,13 @@ s32 submitGfxFrame(void) {
         }
     } else {
         *flag = 0;
-        D_main_bss_8011A870.sched.sched.gfxSent = 0;
+        gFrameRenderState.sched.sched.gfxSent = 0;
         bufferArbiterProducerMark();
     }
     while (isPreNmiPending()) {
     }
-    D_main_bss_8011A870.frameCounter++;
-    D_main_bss_8011A870.frameIndex ^= 1;
+    gFrameRenderState.frameCounter++;
+    gFrameRenderState.frameIndex ^= 1;
     s = D_main_bss_801142C2;
     D_main_bss_801142C2 = s + 1;
     D_main_bss_80113242[s].stamp = 0;
@@ -1300,7 +1300,7 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
     u8 a;
 
     recordDeferredDrawRefA(ctx->unk2C, (Gfx *)face);
-    p = D_main_bss_8011DC58;
+    p = gDisplayListHead;
     idx = (u16 *)((u8 *)face + ((face->offs >> 16) & 0xFC));
     col = (u32 *)((u8 *)face + ((face->offs >> 10) & 0xFC));
     flags = face->flags;
@@ -1315,7 +1315,7 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
             gSPSetGeometryMode(p++, G_CULL_BACK);
         }
     }
-    if ((flags & 2) && !(ctx->flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
+    if ((flags & 2) && !(ctx->flags & 0x10000) && gFrameRenderState.unk28 != 0) {
         if (p >= D_main_bss_801163D4) {
             gSPLine3D(p, 0, 0, 0);
             p = allocateDisplayListBuffer();
@@ -1406,7 +1406,7 @@ u32 heapFreeListDequeue(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev,
             }
         }
     }
-    D_main_bss_8011DC58 = p;
+    gDisplayListHead = p;
     return flags;
 }
 
@@ -1581,7 +1581,7 @@ Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *arg2, u8 *arg3) {
     } else {
         mode |= D_main_bss_8011A85C;
     }
-    if (!(flags & 0x10000) && D_main_bss_8011A870.unk28 != 0) {
+    if (!(flags & 0x10000) && gFrameRenderState.unk28 != 0) {
         setGeom |= 0x10000;
         D_main_bss_8011A908 = 0x82;
     } else {
@@ -1642,44 +1642,44 @@ Gfx *emitMaterialRenderModeDL(Gfx *, s32, s32);
 Gfx *emitMaterialRenderModeDLAlt(Gfx *, s32, s32);
 
 // Starts a new display list chunk when the current one is full. allocateDisplayListBuffer is auto-inlined (-O3).
-#define DL_ENSURE()                                            if (D_main_bss_8011DC58 >= D_main_bss_801163D4) {              gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);                   D_main_bss_8011DC58 = allocateDisplayListBuffer();     }
+#define DL_ENSURE()                                            if (gDisplayListHead >= D_main_bss_801163D4) {              gSPLine3D(gDisplayListHead, 0, 0, 0);                   gDisplayListHead = allocateDisplayListBuffer();     }
 
 void emitMaterialTexturedDL(u16 id, s32 arg1, s32 flags, u8 *p3, u8 *p4) {
-    if ((D_main_bss_8011A444[id].material_type & 1) && !(flags & 8)) {
+    if ((gMaterialSlots[id].material_type & 1) && !(flags & 8)) {
         DL_ENSURE();
-        gDPPipeSync(D_main_bss_8011DC58++);
-        D_main_bss_8011DC58 = findOrCreateMaterial(D_main_bss_8011DC58, D_main_bss_8011A444[id].D_80128F08_index, flags);
+        gDPPipeSync(gDisplayListHead++);
+        gDisplayListHead = findOrCreateMaterial(gDisplayListHead, gMaterialSlots[id].D_80128F08_index, flags);
         if (*p3 != D_main_bss_8011A908 || *p4 != D_main_bss_801143A8) {
-            D_main_bss_8011DC58 = emitMaterialRenderModeDL(D_main_bss_8011DC58, arg1, flags);
+            gDisplayListHead = emitMaterialRenderModeDL(gDisplayListHead, arg1, flags);
             *p3 = D_main_bss_8011A908;
             *p4 = D_main_bss_801143A8;
         }
     } else {
         DL_ENSURE();
         D_main_bss_801143A8 = 0;
-        gDPPipeSync(D_main_bss_8011DC58++);
+        gDPPipeSync(gDisplayListHead++);
         if (*p3 != D_main_bss_8011A908 || *p4 != 0) {
             DL_ENSURE();
-            gDPSetAlphaCompare(D_main_bss_8011DC58++, G_AC_NONE);
-            D_main_bss_8011DC58 = emitMaterialRenderModeDL(D_main_bss_8011DC58, arg1, flags);
+            gDPSetAlphaCompare(gDisplayListHead++, G_AC_NONE);
+            gDisplayListHead = emitMaterialRenderModeDL(gDisplayListHead, arg1, flags);
             *p3 = D_main_bss_8011A908;
             *p4 = D_main_bss_801143A8;
         }
         DL_ENSURE();
-        gDPSetCombineMode(D_main_bss_8011DC58++, G_CC_SHADE, G_CC_SHADE);
+        gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
         DL_ENSURE();
-        gSPTexture(D_main_bss_8011DC58++, 0, 0, 0, 0, G_OFF);
+        gSPTexture(gDisplayListHead++, 0, 0, 0, 0, G_OFF);
     }
 }
 
 void emitMaterialTexturedDLAlt(u16 id, s32 arg1, s32 flags, u8 *p3) {
     flags |= 1;
-    if ((D_main_bss_8011A444[id].material_type & 1) && !(flags & 8)) {
+    if ((gMaterialSlots[id].material_type & 1) && !(flags & 8)) {
         DL_ENSURE();
-        gDPPipeSync(D_main_bss_8011DC58++);
-        D_main_bss_8011DC58 = findOrCreateMaterial(D_main_bss_8011DC58, D_main_bss_8011A444[id].D_80128F08_index, flags);
+        gDPPipeSync(gDisplayListHead++);
+        gDisplayListHead = findOrCreateMaterial(gDisplayListHead, gMaterialSlots[id].D_80128F08_index, flags);
         if (*p3 != D_main_bss_8011A908) {
-            D_main_bss_8011DC58 = emitMaterialRenderModeDLAlt(D_main_bss_8011DC58, arg1, flags);
+            gDisplayListHead = emitMaterialRenderModeDLAlt(gDisplayListHead, arg1, flags);
             *p3 = D_main_bss_8011A908;
         }
     } else {
@@ -1687,21 +1687,21 @@ void emitMaterialTexturedDLAlt(u16 id, s32 arg1, s32 flags, u8 *p3) {
             D_main_bss_8011A908 = 1;
         }
         DL_ENSURE();
-        gDPSetAlphaCompare(D_main_bss_8011DC58++, G_AC_NONE);
+        gDPSetAlphaCompare(gDisplayListHead++, G_AC_NONE);
         if (*p3 != D_main_bss_8011A908) {
             DL_ENSURE();
-            gDPPipeSync(D_main_bss_8011DC58++);
-            D_main_bss_8011DC58 = emitMaterialRenderModeDLAlt(D_main_bss_8011DC58, arg1, flags);
+            gDPPipeSync(gDisplayListHead++);
+            gDisplayListHead = emitMaterialRenderModeDLAlt(gDisplayListHead, arg1, flags);
             *p3 = D_main_bss_8011A908;
         }
         DL_ENSURE();
-        if (!(arg1 & 0x10000) && D_main_bss_8011A870.unk28) {
-            gDPSetCombine(D_main_bss_8011DC58++, 0xFFFFFF, 0xFFFE7638);
+        if (!(arg1 & 0x10000) && gFrameRenderState.unk28) {
+            gDPSetCombine(gDisplayListHead++, 0xFFFFFF, 0xFFFE7638);
         } else {
-            gDPSetCombineMode(D_main_bss_8011DC58++, G_CC_SHADE, G_CC_SHADE);
+            gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
         }
         DL_ENSURE();
-        gSPTexture(D_main_bss_8011DC58++, 0, 0, 0, 0, G_OFF);
+        gSPTexture(gDisplayListHead++, 0, 0, 0, 0, G_OFF);
     }
 }
 
@@ -1726,7 +1726,7 @@ static inline s32 isBucketCount(u32 n, u32 *count) {
 }
 
 void resetSceneLightsAndMaterials(void) {
-    u32 *cnt = &D_main_bss_8011A870.bucketCount;
+    u32 *cnt = &gFrameRenderState.bucketCount;
     u32 i;
 
     D_main_bss_8011A454 = 1;
@@ -1809,7 +1809,7 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
     }
     for (k = 0; k < D_main_bss_8011A8BC; k++) {
         D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
-        if (isBucketCount(D_main_bss_80114380, &D_main_bss_8011A870.bucketCount)) {
+        if (isBucketCount(D_main_bss_80114380, &gFrameRenderState.bucketCount)) {
             D_main_bss_80114380 = 0;
         }
         D_main_bss_8010F8B0[D_main_bss_801143A4++] = 0;
@@ -1861,8 +1861,8 @@ void transformSceneLights(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque
                 } else {
                     *opaque = 1;
                     d = face->matIdx;
-                    if ((D_main_bss_8011A444[d].material_type & 1) && (face->flags & 4)) {
-                        d = (D_main_bss_8011A444[d].D_80128F08_index + 1) * 2;
+                    if ((gMaterialSlots[d].material_type & 1) && (face->flags & 4)) {
+                        d = (gMaterialSlots[d].D_80128F08_index + 1) * 2;
                     } else {
                         d = 0;
                     }
@@ -1898,7 +1898,7 @@ static inline u8 lookupCachedFaceVerts(u16 *idx, u8 n, u8 *sl) {
     for (i = 0; i < n; i++) {
         u16 v = idx[i];
         u8 s = D_main_801132C0[v];
-        if (D_main_bss_80113242[s].stamp == D_main_bss_801142C0 && D_main_bss_80113240[s].vtx == v) {
+        if (D_main_bss_80113242[s].stamp == gVtxCacheStamp && D_main_bss_80113240[s].vtx == v) {
             sl[i] = s;
         } else {
             sl[i] = 0xFF;
@@ -1923,14 +1923,14 @@ u8 bindFaceVerticesToCache(struct MeshFace *face, u8 *mask, u8 base) {
         return 0;
     }
     if (base + ret > 0x20) {
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         for (i = 0; i < n; i++) {
             D_main_801132C0[idx[i]] = i;
             D_main_bss_80113240[i].vtx = idx[i];
-            D_main_bss_80113242[i].stamp = D_main_bss_801142C0;
+            D_main_bss_80113242[i].stamp = gVtxCacheStamp;
         }
         *mask = 0xF;
         return n;
@@ -1940,7 +1940,7 @@ u8 bindFaceVerticesToCache(struct MeshFace *face, u8 *mask, u8 base) {
         if (slots[i] == 0xFF) {
             D_main_801132C0[idx[i]] = base;
             D_main_bss_80113240[base].vtx = idx[i];
-            D_main_bss_80113242[base++].stamp = D_main_bss_801142C0;
+            D_main_bss_80113242[base++].stamp = gVtxCacheStamp;
             *mask |= bit;
         }
         bit <<= 1;
@@ -1998,7 +1998,7 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
     Gfx *newC;
     Gfx *newV;
 
-    mesh->frame = D_main_bss_8011A870.renderFrame;
+    mesh->frame = gFrameRenderState.renderFrame;
     for (i = 0; i < 0x20; i++) {
         D_main_bss_80114300[i] = 0;
     }
@@ -2068,9 +2068,9 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
                         if (mesh->flags & 0x40) {
                             vb = vb->prev;
                             vpos = 0;
-                            D_main_bss_801142C0++;
-                            if (D_main_bss_801142C0 == 0) {
-                                D_main_bss_801142C0 = 1;
+                            gVtxCacheStamp++;
+                            if (gVtxCacheStamp == 0) {
+                                gVtxCacheStamp = 1;
                             }
                         }
                     }
@@ -2123,19 +2123,19 @@ s32 renderLitTexturedMeshFaces(world, inv, mesh, arg3)
                     vpos = 0;
                     newV = allocDLBlockToFillRectList();
                     vb = vb->prev;
-                    D_main_bss_801142C0++;
-                    if (D_main_bss_801142C0 == 0) {
-                        D_main_bss_801142C0 = 1;
+                    gVtxCacheStamp++;
+                    if (gVtxCacheStamp == 0) {
+                        gVtxCacheStamp = 1;
                     }
                 }
             }
         }
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
-        D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[D_main_bss_8011A870.frameIndex];
-        D_main_bss_8011A4AC = &D_main_bss_8011A458[D_main_bss_8011A870.frameIndex];
+        D_main_bss_8011A4C4 = &D_main_bss_8011A4B0[gFrameRenderState.frameIndex];
+        D_main_bss_8011A4AC = &D_main_bss_8011A458[gFrameRenderState.frameIndex];
     }
     return 1;
 }
@@ -2186,7 +2186,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
     u32 t; // scratch: the frame stamp, then the mesh flags (one register, so the store stays above the load)
     f32 z;
 
-    t = D_main_bss_8011A870.renderFrame;
+    t = gFrameRenderState.renderFrame;
     mesh->frame = t;
     t = mesh->flags;
     if (t & 8) {
@@ -2213,18 +2213,18 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
     flags = mesh->flags;
     transformSceneLights((struct LitMesh *)mesh, (f32 *)world, inv, &opaque, &depth);
     if (opaque) {
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
-        mesh->dlA = D_main_bss_8011DC58;
+        gDisplayListHead = allocateDisplayListBuffer();
+        mesh->dlA = gDisplayListHead;
         if (arg4) {
-            D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)gDisplayListHead;
             D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
             D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)mesh;
         }
-        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
-        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
-        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &r0, &r1);
+        gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, mesh->flags2);
+        gDisplayListHead = reserveAndEmitDLEntry(gDisplayListHead, mesh->flags2);
         last = -1;
-        for (i = 0; i < D_main_bss_8011A870.bucketCount; i++) {
+        for (i = 0; i < gFrameRenderState.bucketCount; i++) {
             if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
                 node = (struct TexFaceNode *)D_main_bss_8010E8A8.heads[i];
                 mat = node->face->matIdx;
@@ -2234,9 +2234,9 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
                 }
                 DL_ENSURE_ROOM();
                 if (i & 1) {
-                    gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                    gSPSetGeometryMode(gDisplayListHead++, 0x200);
                 } else {
-                    gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                    gSPClearGeometryMode(gDisplayListHead++, 0x200);
                 }
                 prev = ~node->face->flags;
                 do {
@@ -2246,13 +2246,13 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             }
         }
         closeFaceVtxLoad();
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         closeFaceColLoad();
         DL_ENSURE_ROOM();
-        gSPEndDisplayList(D_main_bss_8011DC58++);
+        gSPEndDisplayList(gDisplayListHead++);
     } else {
         mesh->dlA = NULL;
     }
@@ -2260,8 +2260,8 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
         if (opaque) {
             recordDeferredDrawRefA(mesh->flags2, (Gfx *)-1);
         }
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
-        mesh->dlB = D_main_bss_8011DC58;
+        gDisplayListHead = allocateDisplayListBuffer();
+        mesh->dlB = gDisplayListHead;
         if (arg4) {
             z = world[3][2];
             // An empty do/while(0) (a compiled-out debug macro): its loop notes are a sched1/sched2 barrier that keeps
@@ -2294,14 +2294,14 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             ((struct { s32 v; } *)&D_main_bss_801143A0)->v = n + 1;
             D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[c];
             D_main_bss_8011D498[D_main_bss_80117C00].unk000[c] = &D_main_bss_80117C08[n];
-            D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+            D_main_bss_80117C0C[n].v = (u32)gDisplayListHead;
             D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
             D_main_bss_80117C14[n].v = (u32)mesh;
             D_main_bss_80117C18[n].v = opaque == 0;
         }
-        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
-        D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, mesh->flags2);
-        D_main_bss_8011DC58 = reserveAndEmitDLEntry(D_main_bss_8011DC58, mesh->flags2);
+        gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &r0, &r1);
+        gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, mesh->flags2);
+        gDisplayListHead = reserveAndEmitDLEntry(gDisplayListHead, mesh->flags2);
         last = -1;
         for (j = 0x3FF; j >= 0; j--) {
             if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
@@ -2311,13 +2311,13 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
                     i = node->face->matIdx;
                     if (i != last) {
                         DL_ENSURE_ROOM();
-                        gDPPipeSync(D_main_bss_8011DC58++);
+                        gDPPipeSync(gDisplayListHead++);
                         emitMaterialTexturedDLAlt(i, flags, (node->face->flags & 4) ? 0 : 8, &r1);
                         DL_ENSURE_ROOM();
                         if (j & 0x200) {
-                            gSPSetGeometryMode(D_main_bss_8011DC58++, 0x200);
+                            gSPSetGeometryMode(gDisplayListHead++, 0x200);
                         } else {
-                            gSPClearGeometryMode(D_main_bss_8011DC58++, 0x200);
+                            gSPClearGeometryMode(gDisplayListHead++, 0x200);
                         }
                         last = i;
                     }
@@ -2327,13 +2327,13 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             }
         }
         closeFaceVtxLoad();
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         closeFaceColLoad();
         DL_ENSURE_ROOM();
-        gSPEndDisplayList(D_main_bss_8011DC58++);
+        gSPEndDisplayList(gDisplayListHead++);
     } else {
         mesh->dlB = NULL;
     }
@@ -2372,7 +2372,7 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode
     u16 last;
     u16 lut;
 
-    node->frame = D_main_bss_8011A870.renderFrame;
+    node->frame = gFrameRenderState.renderFrame;
     if (node->flags & 8) {
         D_main_bss_801163FC = &node->a;
         D_main_bss_8011A7DC = &node->aTail;
@@ -2396,36 +2396,36 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode
     }
     flags = node->flags;
     p = allocateDisplayListBuffer();
-    D_main_bss_8011DC58 = p;
+    gDisplayListHead = p;
     node->dlA = p;
     node->dlB = NULL;
     D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)p;
     D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
     D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)node;
-    D_main_bss_8011DC58 = appendRdpStateDl(p, flags, &rs[0], &rs[1]);
+    gDisplayListHead = appendRdpStateDl(p, flags, &rs[0], &rs[1]);
     DL_ENSURE();
-    gSPSetGeometryMode(D_main_bss_8011DC58++, 0x2200);
+    gSPSetGeometryMode(gDisplayListHead++, 0x2200);
     last = 0xFFFF;
     for (m = node->mats; m != NULL; m = m->next) {
         if (last != m->matIdx) {
-            if (D_main_bss_8011A444[m->matIdx].material_type & 1) {
-                lut = getTextureLUTFieldAt8(D_main_bss_8011A444[m->matIdx].D_80128F08_index);
+            if (gMaterialSlots[m->matIdx].material_type & 1) {
+                lut = getTextureLUTFieldAt8(gMaterialSlots[m->matIdx].D_80128F08_index);
             } else {
                 lut = 0;
             }
             emitMaterialTexturedDL(m->matIdx, flags, 0, &rs[1], &rs[0]);
             last = m->matIdx;
         }
-        if (D_main_bss_8011DC58 + 5 > D_main_bss_801163D4) {
-            gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-            D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        if (gDisplayListHead + 5 > D_main_bss_801163D4) {
+            gSPLine3D(gDisplayListHead, 0, 0, 0);
+            gDisplayListHead = allocateDisplayListBuffer();
         }
         if (m->b10 == 2 && m->u16_ == 0 && (*(u32 *)&m->b10 & 0xFFFFFF) == 0x20202 && m->b14 == m->b10 &&
             (m->u18 | m->u1A | m->u1C | m->u1E) == 0) {
             s8 *st = m->p24;
             s32 b = (u8)m->u20;
             u8 *c = m->p28;
-            u32 *g = (u32 *)D_main_bss_8011DC58;
+            u32 *g = (u32 *)gDisplayListHead;
             g[0] = 0x05000000 | (b << 16) | ((m->flags & 1) ? 0x300 : 0x200);
             g[1] = (st[0] << 20) | ((st[4] << 4) & 0xFFFF);
             g[2] = (st[0x14] << 20) | ((st[0x18] << 4) & 0xFFFF);
@@ -2439,7 +2439,7 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode
         } else {
             s32 t = m->u20;
             s32 sh = m->b15;
-            u32 *g = (u32 *)D_main_bss_8011DC58;
+            u32 *g = (u32 *)gDisplayListHead;
             g[0] = 0x05000000 | ((t & 0xFF) << 16) | ((sh & 0xF) << 12) | ((m->flags & 1) << 8) | m->b10;
             g[1] = (m->b11 << 24) | (m->b12 << 16) | (m->b13 << 8) | m->b14;
             g[2] = (u32)m->p24;
@@ -2451,11 +2451,11 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode
             g[8] = (m->u08 << 16) | m->u0A;
             g[9] = (m->u0C << 16) | ((m->s22 << m->b10) & 0xFFFF);
         }
-        recordDeferredDrawRefA(node->flags2, D_main_bss_8011DC58);
-        D_main_bss_8011DC58 += 5;
+        recordDeferredDrawRefA(node->flags2, gDisplayListHead);
+        gDisplayListHead += 5;
     }
     DL_ENSURE();
-    gSPEndDisplayList(D_main_bss_8011DC58++);
+    gSPEndDisplayList(gDisplayListHead++);
     recordDeferredDrawRefB(node->flags2);
     selectFrameDLLists();
     return 1;
@@ -2480,7 +2480,7 @@ s32 renderUnlitMeshFaces(s32 arg0, s32 arg1, struct UnlitMesh *mesh) {
     u16 last;
     u16 lut;
 
-    mesh->unk30 = D_main_bss_8011A870.renderFrame;
+    mesh->unk30 = gFrameRenderState.renderFrame;
     chunk = mesh->dl;
     if (chunk != NULL) {
         while (chunk->next != NULL) {
@@ -2497,8 +2497,8 @@ s32 renderUnlitMeshFaces(s32 arg0, s32 arg1, struct UnlitMesh *mesh) {
                 if (m->flags & 2) {
                     m->flags &= ~2;
                     if (last != m->matIdx) {
-                        if (D_main_bss_8011A444[m->matIdx].material_type & 1) {
-                            lut = getTextureLUTFieldAt8(D_main_bss_8011A444[m->matIdx].D_80128F08_index);
+                        if (gMaterialSlots[m->matIdx].material_type & 1) {
+                            lut = getTextureLUTFieldAt8(gMaterialSlots[m->matIdx].D_80128F08_index);
                         } else {
                             lut = 0;
                         }
@@ -2562,7 +2562,7 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
     }
     for (i = 0; i < D_main_bss_8011A8BC; i++) {
         D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
-        if (isBucketCount(D_main_bss_80114380, &D_main_bss_8011A870.bucketCount)) {
+        if (isBucketCount(D_main_bss_80114380, &gFrameRenderState.bucketCount)) {
             D_main_bss_80114380 = 0;
         }
         D_main_bss_8010F8B0[D_main_bss_801143A4++] = 0;
@@ -2619,8 +2619,8 @@ void resetVertexCacheSlot(struct SortFaceList *list, f32 *m, u8 *opaqueA, u8 *op
                 *opaqueA = 1;
             }
             d = f->matIdx;
-            if (D_main_bss_8011A444[d].material_type & 1) {
-                d = (D_main_bss_8011A444[d].D_80128F08_index + 1) * 2;
+            if (gMaterialSlots[d].material_type & 1) {
+                d = (gMaterialSlots[d].D_80128F08_index + 1) * 2;
             } else {
                 d = 0;
             }
@@ -2668,9 +2668,9 @@ static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
             0x04000000 |
             (((D_main_bss_8011A44C.count << 10) | (((D_main_bss_8011A44C.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
         D_main_bss_8011A448->words.w1 = (u32)D_main_bss_8011A44C.buf;
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         gfx = emitAllocatedDLCommand(gfx, 0);
     }
@@ -2822,9 +2822,9 @@ Gfx *buildOrientedFaceGeometry(Gfx *, struct OrientedFace *, f32 (*)[3]);
 static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
     if (0x20 - D_main_bss_8011A44C.count < 1) {
         closeFaceVtxLoad();
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         gfx = emitAllocatedDLCommand(gfx, 0);
     }
@@ -2835,9 +2835,9 @@ static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
 static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
     if (0x20 - D_main_bss_8011A44C.count < 1) {
         closeFaceVtxLoad();
-        D_main_bss_801142C0++;
-        if (D_main_bss_801142C0 == 0) {
-            D_main_bss_801142C0 = 1;
+        gVtxCacheStamp++;
+        if (gVtxCacheStamp == 0) {
+            gVtxCacheStamp = 1;
         }
         gfx = emitAllocatedDLCommand(gfx, 0);
     }
@@ -2890,7 +2890,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
     Gfx *g;
     Gfx *gd;
 
-    node->frame = D_main_bss_8011A870.renderFrame;
+    node->frame = gFrameRenderState.renderFrame;
     if (node->flags & 8) {
         D_main_bss_801163FC = &node->a;
         D_main_bss_8011A7DC = &node->aTail;
@@ -2917,23 +2917,23 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
     resetVertexCacheSlot((struct SortFaceList *)node, (f32 *)world, &opaqueA, &opaqueB, &depthA, &depthB, &minDepth,
                          &maxDepth);
     if (opaqueB || opaqueA) {
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
-        node->dlA = D_main_bss_8011DC58;
-        D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+        gDisplayListHead = allocateDisplayListBuffer();
+        node->dlA = gDisplayListHead;
+        D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)gDisplayListHead;
         D_main_bss_80116404[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC5C;
         D_main_bss_80116408[D_main_bss_80128C6C++].v = (u32)node;
-        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &r0, &r1);
         DL_ENSURE_ROOM();
-        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        gSPClearGeometryMode(gDisplayListHead++, 0x2200);
         if (opaqueA) {
-            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, 0);
             // The fog colour address comes from the &bucketCount register of the loop test (use_related_value).
-            for (i = 0; i < D_main_bss_8011A870.bucketCount; i++) {
-                fog = &D_main_bss_8011A870.fog;
+            for (i = 0; i < gFrameRenderState.bucketCount; i++) {
+                fog = &gFrameRenderState.fog;
                 if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
                     fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
                     DL_ENSURE_ROOM();
-                    gDPPipeSync(D_main_bss_8011DC58++);
+                    gDPPipeSync(gDisplayListHead++);
                     emitMaterialTexturedDL(fn->face->matIdx, flags, 4, &r1, &r0);
                     // The LUT word is built in its own do/while(0) block (macro style): its loop-depth weight lifts
                     // lut above last in global-alloc priority, so lut/tex get s5 and last s6 as in the target.
@@ -2944,65 +2944,65 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                     do {
                         f = fn->face;
                         if (!(f->flags & 3)) {
-                            D_main_bss_8011DC58 = pushSpriteFaceVert(D_main_bss_8011DC58, &f->vtx, &slot);
+                            gDisplayListHead = pushSpriteFaceVert(gDisplayListHead, &f->vtx, &slot);
                             SPRITE_MODE();
-                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
-                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            if (D_main_bss_801163D4 < gDisplayListHead + 3) {
+                                gSPLine3D(gDisplayListHead, 0, 0, 0);
+                                gDisplayListHead = allocateDisplayListBuffer();
                             }
                             if (f->flags & 0x200) {
-                                g = D_main_bss_8011DC58;
+                                g = gDisplayListHead;
                                 SPRITE_PACKET(g,
                                               (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
                                               fog, lut);
                             } else {
-                                g = D_main_bss_8011DC58;
+                                g = gDisplayListHead;
                                 SPRITE_PACKET(g, 0xFFFFFFFF, fog, lut);
                             }
-                            D_main_bss_8011DC58 += 3;
+                            gDisplayListHead += 3;
                         }
                         fn = fn->next;
                     } while (fn != NULL);
                 }
             }
             closeFaceVtxLoad();
-            D_main_bss_801142C0++;
-            if (D_main_bss_801142C0 == 0) {
-                D_main_bss_801142C0 = 1;
+            gVtxCacheStamp++;
+            if (gVtxCacheStamp == 0) {
+                gVtxCacheStamp = 1;
             }
         }
         if (opaqueB) {
             DL_ENSURE_ROOM();
-            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
-            for (i = 0; i < D_main_bss_8011A870.bucketCount; i++) {
+            gSPMatrix(gDisplayListHead++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, 0);
+            for (i = 0; i < gFrameRenderState.bucketCount; i++) {
                 if (D_main_bss_8010E8A8.stamps[i] == D_main_bss_8011A454) {
                     fn = (struct SpriteFaceNode *)D_main_bss_8010E8A8.heads[i];
                     DL_ENSURE_ROOM();
-                    gDPPipeSync(D_main_bss_8011DC58++);
+                    gDPPipeSync(gDisplayListHead++);
                     emitMaterialTexturedDL(fn->face->matIdx, flags, 0x14, &r1, &r0);
                     do {
                         if (fn->face->flags & 3) {
-                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, fn->face, world);
+                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, fn->face, world);
                         }
                         fn = fn->next;
                     } while (fn != NULL);
                 }
             }
             closeFaceVtxLoad();
-            D_main_bss_801142C0++;
-            if (D_main_bss_801142C0 == 0) {
-                D_main_bss_801142C0 = 1;
+            gVtxCacheStamp++;
+            if (gVtxCacheStamp == 0) {
+                gVtxCacheStamp = 1;
             }
         }
         DL_ENSURE_ROOM();
-        gSPEndDisplayList(D_main_bss_8011DC58++);
+        gSPEndDisplayList(gDisplayListHead++);
     } else {
         node->dlA = NULL;
     }
     if (depthB || depthA) {
-        D_main_bss_8011DC58 = allocateDisplayListBuffer();
-        node->dlB = D_main_bss_8011DC58;
+        gDisplayListHead = allocateDisplayListBuffer();
+        node->dlB = gDisplayListHead;
         j = (s32)(world[3][2] * 256.0f / 512.0f);
         if (j >= 0) {
             bucket = 0x3F;
@@ -3016,19 +3016,19 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
         D_main_bss_801143A0 = n + 1;
         D_main_bss_80117C08[n].next = D_main_bss_8011D498[D_main_bss_80117C00].unk000[bucket];
         D_main_bss_8011D498[D_main_bss_80117C00].unk000[bucket] = &D_main_bss_80117C08[n];
-        D_main_bss_80117C0C[n].v = (u32)D_main_bss_8011DC58;
+        D_main_bss_80117C0C[n].v = (u32)gDisplayListHead;
         D_main_bss_80117C10[n].v = (u32)D_main_bss_8011DC5C;
         D_main_bss_80117C14[n].v = (u32)node;
         D_main_bss_80117C18[n].v = !(opaqueB || opaqueA);
         flags |= 0x280000;
-        D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, flags, &r0, &r1);
+        gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &r0, &r1);
         DL_ENSURE_ROOM();
-        gSPClearGeometryMode(D_main_bss_8011DC58++, 0x2200);
+        gSPClearGeometryMode(gDisplayListHead++, 0x2200);
         if (depthA) {
-            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, 0);
             last = -1;
             for (j = maxDepth; j >= minDepth; j--) {
-                fogd = &D_main_bss_8011A870.fog;
+                fogd = &gFrameRenderState.fog;
                 if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
                     fn = (struct SpriteFaceNode *)D_main_bss_8010E8B0[j];
                     do {
@@ -3037,48 +3037,48 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                             i = f->matIdx;
                             if (i != last) {
                                 DL_ENSURE_ROOM();
-                                gDPPipeSync(D_main_bss_8011DC58++);
+                                gDPPipeSync(gDisplayListHead++);
                                 emitMaterialTexturedDLAlt(i, flags, 4, &r1);
                                 last = i;
                             }
-                            D_main_bss_8011DC58 = pushSpriteFaceVert2(D_main_bss_8011DC58, &f->vtx);
+                            gDisplayListHead = pushSpriteFaceVert2(gDisplayListHead, &f->vtx);
                             slot = D_main_bss_8011A44C.count;
                             D_main_bss_8011A44C.count = slot + 1;
-                            lut = D_main_bss_8011A444[last].D_80128F08_index;
+                            lut = gMaterialSlots[last].D_80128F08_index;
                             SPRITE_MODE();
-                            if (D_main_bss_801163D4 < D_main_bss_8011DC58 + 3) {
-                                gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-                                D_main_bss_8011DC58 = allocateDisplayListBuffer();
+                            if (D_main_bss_801163D4 < gDisplayListHead + 3) {
+                                gSPLine3D(gDisplayListHead, 0, 0, 0);
+                                gDisplayListHead = allocateDisplayListBuffer();
                             }
                             if (f->flags & 0x200) {
-                                gd = D_main_bss_8011DC58;
+                                gd = gDisplayListHead;
                                 SPRITE_PACKET(gd,
                                               (f->rgba[0] << 24) | (f->rgba[1] << 16) | (f->rgba[2] << 8) | f->rgba[3],
                                               fogd,
                                               (getTextureLUTFieldAt8(lut) << 21) |
                                                   ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
                             } else {
-                                gd = D_main_bss_8011DC58;
+                                gd = gDisplayListHead;
                                 SPRITE_PACKET(gd, 0xFFFFFFFF, fogd,
                                               (getTextureLUTFieldAt8(lut) << 21) |
                                                   ((getTextureLUTFieldAtA(lut) << 5) & 0xFFE0));
                             }
-                            D_main_bss_8011DC58 += 3;
+                            gDisplayListHead += 3;
                         }
                         fn = fn->next;
                     } while (fn != NULL);
                 }
             }
             closeFaceVtxLoad();
-            D_main_bss_801142C0++;
-            if (D_main_bss_801142C0 == 0) {
-                D_main_bss_801142C0 = 1;
+            gVtxCacheStamp++;
+            if (gVtxCacheStamp == 0) {
+                gVtxCacheStamp = 1;
             }
         }
         if (depthB) {
             DL_ENSURE_ROOM();
-            gSPMatrix(D_main_bss_8011DC58++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-            D_main_bss_8011DC58 = emitAllocatedDLCommand(D_main_bss_8011DC58, 0);
+            gSPMatrix(gDisplayListHead++, D_main_80037780, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            gDisplayListHead = emitAllocatedDLCommand(gDisplayListHead, 0);
             last = -1;
             for (j = maxDepth; j >= minDepth; j--) {
                 if (D_main_bss_8010F8B0[j] == D_main_bss_8011A454) {
@@ -3089,24 +3089,24 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                             i = f->matIdx;
                             if (i != last) {
                                 DL_ENSURE_ROOM();
-                                gDPPipeSync(D_main_bss_8011DC58++);
+                                gDPPipeSync(gDisplayListHead++);
                                 emitMaterialTexturedDLAlt(i, flags, 0x14, &r1);
                                 last = i;
                             }
-                            D_main_bss_8011DC58 = buildOrientedFaceGeometry(D_main_bss_8011DC58, f, world);
+                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, f, world);
                         }
                         fn = fn->next;
                     } while (fn != NULL);
                 }
             }
             closeFaceVtxLoad();
-            D_main_bss_801142C0++;
-            if (D_main_bss_801142C0 == 0) {
-                D_main_bss_801142C0 = 1;
+            gVtxCacheStamp++;
+            if (gVtxCacheStamp == 0) {
+                gVtxCacheStamp = 1;
             }
         }
         DL_ENSURE_ROOM();
-        gSPEndDisplayList(D_main_bss_8011DC58++);
+        gSPEndDisplayList(gDisplayListHead++);
     } else {
         node->dlB = NULL;
     }
@@ -3198,7 +3198,7 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
 
     if (node->flags & 4) {
         lod = node->lod;
-        if (D_main_bss_8011A870.renderFrame == lod->frame) {
+        if (gFrameRenderState.renderFrame == lod->frame) {
         draw:
             if (lod->dlA != NULL) {
                 D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)lod->dlA;
@@ -3297,7 +3297,7 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
     if (node->flags2 & 0x20000000) {
         node->flags2 &= ~0x20000000;
         // In-struct read (gcc 2.7.2 MEM_IN_STRUCT): it conflicts with the flags2 store above, so it stays after it.
-        if (D_main_bss_8011A870.renderFrame == node->frame) {
+        if (gFrameRenderState.renderFrame == node->frame) {
             lod = node->lod;
             goto draw;
         }
@@ -3380,13 +3380,13 @@ void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16
         if (x1 > D_main_bss_8011A838 * 4) {
             x1 = D_main_bss_8011A838 * 4;
         }
-        if (D_main_bss_8011DC58 + 1 >= D_main_bss_801163D4) {
-            gSPLine3D(D_main_bss_8011DC58, 0, 0, 0);
-            D_main_bss_8011DC58 = allocateDisplayListBuffer();
+        if (gDisplayListHead + 1 >= D_main_bss_801163D4) {
+            gSPLine3D(gDisplayListHead, 0, 0, 0);
+            gDisplayListHead = allocateDisplayListBuffer();
         }
-        p = D_main_bss_8011DC58;
+        p = gDisplayListHead;
         gDPTextureRectangle(p, x0, y0, x1, y1, G_TX_RENDERTILE, s << 5, t << 5, dsdx, dtdy);
-        D_main_bss_8011DC58 = p + 2;
+        gDisplayListHead = p + 2;
     }
 }
 
@@ -3490,7 +3490,7 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
     }
     for (k = 0; k < D_main_bss_8011A8BC; k++) {
         D_main_bss_8010E8A8.stamps[D_main_bss_80114380++] = 0;
-        if (isBucketCount(D_main_bss_80114380, &D_main_bss_8011A870.bucketCount)) {
+        if (isBucketCount(D_main_bss_80114380, &gFrameRenderState.bucketCount)) {
             D_main_bss_80114380 = 0;
         }
         D_main_bss_8010F8B0[D_main_bss_801143A4++] = 0;
@@ -3506,8 +3506,8 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
         for (col = 0; col < node->cols; n++, col++) { // n++ first: sched1 then loads cols before col++
             if (node->glyphs[n] != 0xFFFF) {
                 // the ternary, not "d = 0; if (...)", gives the target's v0/v1 choice for the glyph and table base
-                d = (D_main_bss_8011A444[node->glyphs[n]].material_type & 1)
-                        ? D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index + 1
+                d = (gMaterialSlots[node->glyphs[n]].material_type & 1)
+                        ? gMaterialSlots[node->glyphs[n]].D_80128F08_index + 1
                         : 0;
                 if (d < lo) {
                     lo = d;
@@ -3528,7 +3528,7 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
             }
         }
     }
-    start = D_main_bss_8011DC58 = allocateDisplayListBuffer();
+    start = gDisplayListHead = allocateDisplayListBuffer();
     flags = node->flags;
     mode = 0x210000;
     if (!(flags & 4)) {
@@ -3552,12 +3552,12 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
         D_main_bss_8011D088 = (u16)((((D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale) * 511.0f + 511.0f) * 32.0f);
         mode |= 0x80000;
     }
-    D_main_bss_8011DC58 = appendRdpStateDl(D_main_bss_8011DC58, mode, &r0, &r1);
+    gDisplayListHead = appendRdpStateDl(gDisplayListHead, mode, &r0, &r1);
     DL_ENSURE_ROOM();
     if (node->flags & 2) {
-        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, node->r, node->g, node->b, node->a);
+        gDPSetPrimColor(gDisplayListHead++, 0x80, 0, node->r, node->g, node->b, node->a);
     } else {
-        gDPSetPrimColor(D_main_bss_8011DC58++, 0x80, 0, 0xFF, 0xFF, 0xFF, 0xFF);
+        gDPSetPrimColor(gDisplayListHead++, 0x80, 0, 0xFF, 0xFF, 0xFF, 0xFF);
     }
     baseX = (s32)((node->x + cam->centerX) * 4.0f);
     baseY = (s32)((node->y + cam->centerY) * 4.0f);
@@ -3570,7 +3570,7 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
         while (node->glyphs[n] == 0xFFFF) {
             n++;
         }
-        tex = D_main_bss_8011A444[node->glyphs[n]].D_80128F08_index;
+        tex = gMaterialSlots[node->glyphs[n]].D_80128F08_index;
         w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
         h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
     }
@@ -3582,12 +3582,12 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
                 n = b->col + b->row * node->cols;
                 mat = node->glyphs[n];
                 DL_ENSURE_ROOM();
-                gDPPipeSync(D_main_bss_8011DC58++);
+                gDPPipeSync(gDisplayListHead++);
                 emitMaterialTexturedDL(mat, mode, 4, &r1, &r0);
                 for (; b != NULL; b = b->next) {
                     if (node->flags & 0x10) {
                         n = b->col + b->row * node->cols;
-                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        tex = gMaterialSlots[mat].D_80128F08_index;
                         w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
                         h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
                         x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
@@ -3596,7 +3596,7 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
                         x = baseX + w * b->col;
                         y = baseY + h * b->row;
                     }
-                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                    drawTextGlyphRect((s32)gDisplayListHead, x, y, x + w, y + h, dsdx, dtdy);
                 }
             }
         }
@@ -3616,12 +3616,12 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
                 n = b->col + b->row * node->cols;
                 mat = node->glyphs[n];
                 DL_ENSURE_ROOM();
-                gDPPipeSync(D_main_bss_8011DC58++);
+                gDPPipeSync(gDisplayListHead++);
                 emitMaterialTexturedDLAlt(mat, mode, 4, &r1);
                 for (; b != NULL; b = b->next) {
                     if (node->flags & 0x10) {
                         n = b->col + b->row * node->cols;
-                        tex = D_main_bss_8011A444[mat].D_80128F08_index;
+                        tex = gMaterialSlots[mat].D_80128F08_index;
                         w = glyphPixels(getTextureLUTFieldAt8(tex), node->scaleX);
                         h = glyphPixels(getTextureLUTFieldAtA(tex), node->scaleY);
                         x = baseX + (s32)(pos[n].x * node->scaleX * 4.0f);
@@ -3630,13 +3630,13 @@ void drawSubtitleText(struct SubtitleNode *node, struct CameraSetup *cam) {
                         x = baseX + w * b->col;
                         y = baseY + h * b->row;
                     }
-                    drawTextGlyphRect((s32)D_main_bss_8011DC58, x, y, x + w, y + h, dsdx, dtdy);
+                    drawTextGlyphRect((s32)gDisplayListHead, x, y, x + w, y + h, dsdx, dtdy);
                 }
             }
         }
     }
     DL_ENSURE_ROOM();
-    gSPEndDisplayList(D_main_bss_8011DC58++);
+    gSPEndDisplayList(gDisplayListHead++);
 }
 // Integer and fraction halves of an N64 Mtx.
 struct MtxHalves {
@@ -3695,29 +3695,29 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     vp[5] = cam->centerY * 4;
     vp[6] = 0x1FF;
     vp[7] = 0;
-    D_main_bss_8011DC58 = allocateDisplayListBuffer();
-    D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)D_main_bss_8011DC58;
+    gDisplayListHead = allocateDisplayListBuffer();
+    D_main_bss_80116400[D_main_bss_80128C6C].v = (u32)gDisplayListHead;
     D_main_bss_80116404[D_main_bss_80128C6C].v = 0;
     D_main_bss_80116408[D_main_bss_80128C6C++].v = 0;
-    gDPPipeSync(D_main_bss_8011DC58++);
-    gDPLoadSync(D_main_bss_8011DC58++);
-    gDPTileSync(D_main_bss_8011DC58++);
-    gSPMatrix(D_main_bss_8011DC58++, D_main_bss_8011DC5C, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+    gDPPipeSync(gDisplayListHead++);
+    gDPLoadSync(gDisplayListHead++);
+    gDPTileSync(gDisplayListHead++);
+    gSPMatrix(gDisplayListHead++, D_main_bss_8011DC5C, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     D_main_bss_8011DC5C += 8;
-    gSPPerspNormalize(D_main_bss_8011DC58++, perspNorm);
-    g = D_main_bss_8011DC58;
+    gSPPerspNormalize(gDisplayListHead++, perspNorm);
+    g = gDisplayListHead;
     g[0].words.w0 = 0x03800000;
     g[0].words.w1 = 0;
     g[1].words.w0 = (vp[0] << 16) | vp[1];
     g[1].words.w1 = (vp[2] << 16) | vp[3];
     g[2].words.w0 = (vp[4] << 16) | vp[5];
     g[2].words.w1 = (vp[6] << 16) | vp[7];
-    D_main_bss_8011DC58 = g + 3;
+    gDisplayListHead = g + 3;
 
-    if (frameStateF32(&D_main_bss_8011A870.fogNear) <= D_main_bss_8011A8CC) {
+    if (frameStateF32(&gFrameRenderState.fogNear) <= D_main_bss_8011A8CC) {
         scale = D_main_bss_8011A8CC * 256.0f;
     } else {
-        scale = frameStateF32(&D_main_bss_8011A870.fogNear) * 256.0f;
+        scale = frameStateF32(&gFrameRenderState.fogNear) * 256.0f;
     }
     t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
     if (t < -1.0f) {
@@ -3725,10 +3725,10 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     } else {
         fogNear = (t + 1.0f) / 2.0f;
     }
-    if (D_main_bss_8011A870.fogFar <= D_main_bss_8011A8CC) {
+    if (gFrameRenderState.fogFar <= D_main_bss_8011A8CC) {
         scale = D_main_bss_8011A8CC * 256.0f;
     } else {
-        scale = D_main_bss_8011A870.fogFar * 256.0f;
+        scale = gFrameRenderState.fogFar * 256.0f;
     }
     t = (D_main_bss_8011A7D4 * scale + D_main_bss_801163C0) / scale;
     if (t < -1.0f) {
@@ -3740,24 +3740,24 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         fogNear = fogFar - 0.0001;
     }
     range = fogFar - fogNear;
-    gMoveWd(D_main_bss_8011DC58++, 8, 0, (s32)((0.5f / range) * 65536.0f));
-    gMoveWd(D_main_bss_8011DC58++, 0xA, 0, (s32)(((0.5f - fogNear) / range) * 65536.0f));
-    gDPSetFogColor(D_main_bss_8011DC58++, frameStateU8(&D_main_bss_8011A870.fog.r),
-                   frameStateU8(&D_main_bss_8011A870.fog.g), frameStateU8(&D_main_bss_8011A870.fog.b), 0xFF);
+    gMoveWd(gDisplayListHead++, 8, 0, (s32)((0.5f / range) * 65536.0f));
+    gMoveWd(gDisplayListHead++, 0xA, 0, (s32)(((0.5f - fogNear) / range) * 65536.0f));
+    gDPSetFogColor(gDisplayListHead++, frameStateU8(&gFrameRenderState.fog.r),
+                   frameStateU8(&gFrameRenderState.fog.g), frameStateU8(&gFrameRenderState.fog.b), 0xFF);
     if (frameStateU8(&D_main_bss_8011A864)) {
-        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = gDisplayListHead;
     }
-    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE, 0, 0, frameStateU32(&D_main_bss_8011A838), D_main_bss_8011A83C);
+    gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE, 0, 0, frameStateU32(&D_main_bss_8011A838), D_main_bss_8011A83C);
     // The word test is unk01 and unk02 together.
-    if (frameStateU8(&D_main_bss_8011A870.unk00) && (frameStateU32((u32 *)&D_main_bss_8011A870) & 0xFFFF00)) {
-        emitFrameRdpInitDl(D_main_bss_8011A870.unk02, D_main_bss_8011A870.unk01);
+    if (frameStateU8(&gFrameRenderState.unk00) && (frameStateU32((u32 *)&gFrameRenderState) & 0xFFFF00)) {
+        emitFrameRdpInitDl(gFrameRenderState.unk02, gFrameRenderState.unk01);
     } else {
-        gDPSetDepthImage(D_main_bss_8011DC58++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
-        D_main_bss_8010E010[D_main_bss_8010DFD6++] = D_main_bss_8011DC58;
+        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&D_main_bss_8011A84C) - 0x80000000);
+        D_main_bss_8010E010[D_main_bss_8010DFD6++] = gDisplayListHead;
         if (frameStateS16(&D_main_bss_8011A848) >= 0x18) {
-            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_32b, frameStateU32(&D_main_bss_8011A838), 0);
+            gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_32b, frameStateU32(&D_main_bss_8011A838), 0);
         } else {
-            gDPSetColorImage(D_main_bss_8011DC58++, G_IM_FMT_RGBA, G_IM_SIZ_16b, frameStateU32(&D_main_bss_8011A838), 0);
+            gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, frameStateU32(&D_main_bss_8011A838), 0);
         }
     }
     if (D_main_80037650) {
@@ -3765,17 +3765,17 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         emitColorFillRect();
     }
     DL_ENSURE_ROOM();
-    gDPPipeSync(D_main_bss_8011DC58++);
+    gDPPipeSync(gDisplayListHead++);
     DL_ENSURE_ROOM();
     if (D_main_bss_8011A864) {
-        D_main_bss_8010DF50[D_main_bss_8010D59C++] = D_main_bss_8011DC58;
+        D_main_bss_8010DF50[D_main_bss_8010D59C++] = gDisplayListHead;
     }
-    gDPSetScissor(D_main_bss_8011DC58++, G_SC_NON_INTERLACE,
+    gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE,
                   (s16)D_main_bss_8011A90A < 0 ? 0 : D_main_bss_8011A90A,
                   (s16)D_main_bss_8011A90C < 0 ? 0 : D_main_bss_8011A90C,
                   frameStateU16(&D_main_bss_8011A90E) < frameStateU32(&D_main_bss_8011A838) ? frameStateU16(&D_main_bss_8011A90E) : frameStateU32(&D_main_bss_8011A838) - 1,
                   frameStateU16(&D_main_bss_8011A910) < frameStateU32(&D_main_bss_8011A83C) ? frameStateU16(&D_main_bss_8011A910) : frameStateU32(&D_main_bss_8011A83C) - 1);
-    gSPEndDisplayList(D_main_bss_8011DC58++);
+    gSPEndDisplayList(gDisplayListHead++);
     if (cam->scene != NULL) {
         s32 pad[4]; // unused: the target frame has 16 bytes of locals allocated after perspNorm
         mat3x3InverseInto(D_main_bss_801142D0, cam->mtx);
@@ -3809,8 +3809,8 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         D_main_bss_8011A476[D_main_bss_80117C00].v = 0;
     }
     D_main_bss_80117C00++;
-    if (++D_main_bss_8011A870.renderFrame == 0) {
-        D_main_bss_8011A870.renderFrame = 1;
+    if (++gFrameRenderState.renderFrame == 0) {
+        gFrameRenderState.renderFrame = 1;
     }
     return 1;
 }
@@ -3827,39 +3827,39 @@ s32 setFrameLevelStateBytes(s32 arg0, s32 arg1, s32 arg2) {
 }
 
 s32 setRenderStateFlagByteOne(s32 arg0) {
-    D_main_bss_8011A870.unk00 = arg0;
+    gFrameRenderState.unk00 = arg0;
     return 1;
 }
 
 s32 setRenderStateFlagByteTwo(s32 arg0) {
-    D_main_bss_8011A870.unk01 = arg0;
+    gFrameRenderState.unk01 = arg0;
     return 1;
 }
 
 s32 setRenderStateFlagByteThree(s32 arg0) {
-    D_main_bss_8011A870.unk02 = arg0;
+    gFrameRenderState.unk02 = arg0;
     return 1;
 }
 
 s32 setViewStateBytesAndFadeScale(s32 arg0, s32 arg1, s32 arg2, f32 arg3, f32 arg4) {
-    D_main_bss_8011A870.fog.r = arg0;
-    D_main_bss_8011A870.fog.g = arg1;
-    D_main_bss_8011A870.fog.b = arg2;
-    D_main_bss_8011A870.fogNear = arg3;
-    D_main_bss_8011A870.fogFar = 32.0f / arg4 + arg3;
+    gFrameRenderState.fog.r = arg0;
+    gFrameRenderState.fog.g = arg1;
+    gFrameRenderState.fog.b = arg2;
+    gFrameRenderState.fogNear = arg3;
+    gFrameRenderState.fogFar = 32.0f / arg4 + arg3;
     return 1;
 }
 
 s32 setViewStateTripletBytes(s32 arg0, s32 arg1, s32 arg2) {
-    D_main_bss_8011A870.fog.r = arg0;
-    D_main_bss_8011A870.fog.g = arg1;
-    D_main_bss_8011A870.fog.b = arg2;
+    gFrameRenderState.fog.r = arg0;
+    gFrameRenderState.fog.g = arg1;
+    gFrameRenderState.fog.b = arg2;
     return 1;
 }
 
 
 s32 setMissionLevelInitByte(s8 arg0) {
-    D_main_bss_8011A870.unk28 = arg0;
+    gFrameRenderState.unk28 = arg0;
     return 1;
 }
 
@@ -3938,71 +3938,71 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
     D_main_bss_8011A865 = (flags >> 8) & 1;
     D_main_bss_8011A850 = arg10;
     D_main_bss_8011A854 = arg10 + arg11;
-    D_main_bss_8011A870.nMats = nMats;
+    gFrameRenderState.nMats = nMats;
     rm[0] = *cur = *cur;
     D_main_bss_8011A840 = 1.3333334f;
-    D_main_bss_8011A444 = rs_malloc(nMats * 4, 0);
+    gMaterialSlots = rs_malloc(nMats * 4, 0);
     if (!(flags & 0x1000)) {
-        D_main_bss_801163B4 = rs_malloc(frameStateU16(&D_main_bss_8011A870.nMats) * 0x10, 0);
+        D_main_bss_801163B4 = rs_malloc(frameStateU16(&gFrameRenderState.nMats) * 0x10, 0);
     } else {
         D_main_bss_801163B4 = NULL;
     }
     if (!(flags & 0x800)) {
-        D_main_bss_801143AC = rs_malloc(frameStateU16(&D_main_bss_8011A870.nMats) * 0x10, 0);
+        D_main_bss_801143AC = rs_malloc(frameStateU16(&gFrameRenderState.nMats) * 0x10, 0);
     } else {
         D_main_bss_801143AC = NULL;
     }
-    for (i = 0; i < ((struct { u16 v; } *)&D_main_bss_8011A870.nMats)->v; i++) {
-        D_main_bss_8011A444[i].material_type = 0;
+    for (i = 0; i < ((struct { u16 v; } *)&gFrameRenderState.nMats)->v; i++) {
+        gMaterialSlots[i].material_type = 0;
     }
     mat.material_type = 2;
     strcpy(mat.material_name, "mat_default");
     if (registerHmtTextureInTable(&mat, NULL, 1) == 0xFFFF) {
         return 0;
     }
-    pc = &D_main_bss_8011A870.bucketCount;
-    *pc = (D_main_bss_8011A870.nMats + 1) * 2;
+    pc = &gFrameRenderState.bucketCount;
+    *pc = (gFrameRenderState.nMats + 1) * 2;
     D_main_bss_8011A8BC = *pc / 255 + 2;
-    D_main_bss_8010E8A8.heads = rs_malloc((D_main_bss_8011A870.nMats + 1) * 8, 0);
+    D_main_bss_8010E8A8.heads = rs_malloc((gFrameRenderState.nMats + 1) * 8, 0);
     D_main_bss_8010E8A8.stamps = rs_malloc(*pc, 0);
-    setU8S(&D_main_bss_8011A870.frameIndex, 0);
+    setU8S(&gFrameRenderState.frameIndex, 0);
     D_main_bss_8011A8C0[0] = dlBufs[0];
     t9 = dlBufs[1];
     k71 = flags >> 9;
     k71 ^= 1;
     k71 &= 1;
-    D_main_bss_8011A870.sched.sched.dpNotify = 0;
-    r89 = D_main_bss_8011A870.sched.sched.dpNotify;
+    gFrameRenderState.sched.sched.dpNotify = 0;
+    r89 = gFrameRenderState.sched.sched.dpNotify;
     D_main_bss_801142C4 = NULL;
     setU8S(&D_main_bss_8011A454, 1);
-    setU8S(&D_main_bss_8011A870.unk00, 1);
-    setU8S(&D_main_bss_8011A870.unk02, 1);
-    setU8S(&D_main_bss_8011A870.fog.r, 0xFF);
-    setU8S(&D_main_bss_8011A870.fog.g, 0xFF);
-    setU8S(&D_main_bss_8011A870.fog.b, 0xFF);
-    setU8S(&D_main_bss_8011A870.unk01, k71);
+    setU8S(&gFrameRenderState.unk00, 1);
+    setU8S(&gFrameRenderState.unk02, 1);
+    setU8S(&gFrameRenderState.fog.r, 0xFF);
+    setU8S(&gFrameRenderState.fog.g, 0xFF);
+    setU8S(&gFrameRenderState.fog.b, 0xFF);
+    setU8S(&gFrameRenderState.unk01, k71);
     setS32S(&D_main_bss_8011A858, 0x40);
-    D_main_bss_8011A870.sched.sched.dpDone = r89;
-    D_main_bss_8011A870.sched.sched.gfxSent = 0;
+    gFrameRenderState.sched.sched.dpDone = r89;
+    gFrameRenderState.sched.sched.gfxSent = 0;
     setU8S(&D_main_bss_8011A86C, 0);
     setU8S(&D_main_bss_8011A86D, 0);
     setU8S(&D_main_bss_8011A86E, 0);
-    setF32S(&D_main_bss_8011A870.fogNear, 400.0f);
-    setF32S(&D_main_bss_8011A870.fogFar, 720.0f);
-    setU8S(&D_main_bss_8011A870.unk28, 0);
-    setU8S(&D_main_bss_8011A870.overlayOn, 0);
+    setF32S(&gFrameRenderState.fogNear, 400.0f);
+    setF32S(&gFrameRenderState.fogFar, 720.0f);
+    setU8S(&gFrameRenderState.unk28, 0);
+    setU8S(&gFrameRenderState.overlayOn, 0);
     setS32S(&D_main_bss_8011A85C, 0);
     gspTask.t.output_buff = (void *)outBuf;
     gspTask.t.output_buff_size = (u64 *)(outBuf + (outSize - 0x10));
     setS32S((s32 *)&D_main_bss_8011A8C4, (s32)t9);
-    D_main_bss_8011A870.sched.sched.rspBusy = D_main_bss_8011A870.sched.sched.gfxSent;
-    D_main_bss_8011A870.sched.sched.yieldState = 0;
+    gFrameRenderState.sched.sched.rspBusy = gFrameRenderState.sched.sched.gfxSent;
+    gFrameRenderState.sched.sched.yieldState = 0;
     u = 0;
-    if (frameStatePlainU32(&D_main_bss_8011A870.bucketCount) != 0) {
+    if (frameStatePlainU32(&gFrameRenderState.bucketCount) != 0) {
         do {
             D_main_bss_8010E8A8.stamps[u] = 0;
             u++;
-        } while (u < frameStatePlainU32(&D_main_bss_8011A870.bucketCount));
+        } while (u < frameStatePlainU32(&gFrameRenderState.bucketCount));
     }
     D_main_bss_80114380 = 0;
     u = 0;
@@ -4028,18 +4028,18 @@ u8 buildAndRegisterDefaultMaterial(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s16 a
         D_main_bss_8011A468[k] = NULL;
     }
     D_main_bss_80113230 = 0;
-    D_main_bss_8011A870.renderFrame = 1;
+    gFrameRenderState.renderFrame = 1;
     rs_memset(D_main_801132C0, 0, 0x1000);
     for (i = 0x1F; i >= 0; i--) {
         D_main_bss_80113242[i].stamp = 0;
     }
-    D_main_bss_801142C0 = 1;
+    gVtxCacheStamp = 1;
     D_main_bss_801142C2 = 0;
-    D_main_bss_8011A870.frameCounter = 0;
+    gFrameRenderState.frameCounter = 0;
     D_main_bss_8011A8F0.v = -1;
     D_main_bss_8011A900 = -1;
     D_main_bss_8011A904 = 0;
-    D_main_bss_8011A870.sched.unk0 = 0;
+    gFrameRenderState.sched.unk0 = 0;
     return 1;
 }
 
@@ -4054,7 +4054,7 @@ extern OSId D_main_bss_8010E008;
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
 // advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
 static inline void bufferArbiterProducerScanWaitInline(void) {
-    volatile u8 *flag = &D_main_bss_8011A870.sched.sched.gfxSent;
+    volatile u8 *flag = &gFrameRenderState.sched.sched.gfxSent;
     u32 i;
 
     if (*flag != 0) {
@@ -4063,18 +4063,18 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
         osYieldThread();
     }
     bufferArbiterMarkSlotReady();
-    if (D_main_bss_8011A870.sched.sched.dpNotify != 0) {
+    if (gFrameRenderState.sched.sched.dpNotify != 0) {
         osRecvMesg(&D_main_8011A7E8, NULL, 1);
-        D_main_bss_8011A870.sched.sched.dpNotify = 0;
+        gFrameRenderState.sched.sched.dpNotify = 0;
         osYieldThread();
     }
-    D_main_bss_8011A870.sched.unk0 = 0;
+    gFrameRenderState.sched.unk0 = 0;
     bufferArbiterProducerMark();
     do {
         waitOnVideoQueue();
         awaitFrameSyncMesgBlock();
-        for (i = 0; i < D_main_bss_80128E98.count; i++) {
-            u8 v = D_main_bss_80128E98.state[i];
+        for (i = 0; i < gFbArbiter.count; i++) {
+            u8 v = gFbArbiter.state[i];
             if (v == 3) {
                 break;
             }
@@ -4083,7 +4083,7 @@ static inline void bufferArbiterProducerScanWaitInline(void) {
             }
         }
         signalFrameSyncMesgNonblock();
-    } while (i != D_main_bss_80128E98.count);
+    } while (i != gFbArbiter.count);
 }
 
 u8 advanceVideoFrame(s16 p0, s16 p1, u16 p2, u16 p3, s16 p4, s32 arg5, s32 arg6, s32 arg7, s32 arg8, s32 arg9, s32 arg10,
@@ -4146,7 +4146,7 @@ void selectAndApplyViMode(void);
 
 s32 freeRenderSubsystemResources(void) {
     destroyTextureLUTs();
-    rs_free(D_main_bss_8011A444);
+    rs_free(gMaterialSlots);
     if (D_main_bss_801163B4 != NULL) {
         rs_free(D_main_bss_801163B4);
     }

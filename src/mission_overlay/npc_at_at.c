@@ -37,7 +37,7 @@ struct UnkHmtTex30 {
     u8 padC[0x24];
 };
 
-extern u16 D_main_bss_80139580[]; /* slot table entry D_main_bss_80139560[16], named on its own */
+extern u16 D_main_bss_80139580[]; /* slot table entry gNpcCategoryHeads[16], named on its own */
 extern char *D_mission_overlay_8010A65C[];
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *out, s32 *outIdx) {
@@ -137,7 +137,7 @@ struct UnkSpawnOwner {
     struct UnkSpawnActor *unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 struct UnkActorMotion;
 struct UnkEffectIntensity;
 s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1);
@@ -154,7 +154,7 @@ void initActorFromSpawnTemplate(struct UnkSpawnOwner *arg0) {
         tmpl = actor->unk34;
         if (tmpl->unk4C >= 0) {
             actor->unkE6 = 0;
-            i = D_main_bss_80137CE4;
+            i = gMissionDifficulty;
             actor->unkF8 = ((struct UnkSpawnTemplate *)(i + (s32 *)actor->unk34))->unkB8[0] * 3.0f;
             initActorMotionParams(actor->unk38, (i + (f32 *)tmpl)[0x2C], (i + (f32 *)tmpl)[0x2D],
                                   (i + (f32 *)tmpl)[0x2F], (i + (f32 *)tmpl)[0x30]);
@@ -278,7 +278,7 @@ struct AtAtTemplate {
     u16 unk34[0xC];                    /* 0x34: to func_mission_overlay_800AA6D0 */
     s32 unk4C;                         /* 0x4C: flags (0x40000000 head off, 0x80000000 linked) */
     u8 pad50[0x6C - 0x50];
-    s32 unk6C;                         /* 0x6C: health (read indexed by D_main_bss_80137CE4) */
+    s32 unk6C;                         /* 0x6C: health (read indexed by gMissionDifficulty) */
     struct UnkObjectiveArgs objective; /* 0x70 */
     s32 unk88;                         /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
@@ -918,7 +918,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->frame.m[0][2] = 0.0f;
             }
         }
-        health = *(D_main_bss_80137CE4 + &ctx->unk34->unk6C);
+        health = *(gMissionDifficulty + &ctx->unk34->unk6C);
         ctx->unk30 = walkMeshdef0List("atat");
         ctx->unk30->unk04 = &D_mission_overlay_8010A610;
         composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
@@ -933,12 +933,12 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->unk30;
         if (health > 0) {
-            ctx->unk60 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+            ctx->unk60 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
             ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
-            ctx->unk66 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
+            ctx->unk66 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
             if (tmpl->unkA4 != 0) {
-                ctx->unk68 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
+                ctx->unk68 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->unk68 = 0xFFFF;
             }
@@ -956,13 +956,13 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->unkE2 = 0xFFFF;
             }
             if (!(ctx->unk34->unk4C & 0xC0000000)) {
-                ctx->unk62 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
+                ctx->unk62 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
             } else {
                 ctx->unk62 = 0xFFFF;
             }
         } else {
-            ctx->unk60 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            ctx->unk60 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
             ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
             ctx->unkE0 = 0xFFFF;
@@ -1403,13 +1403,13 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 8:
             if (getNpcCurrentHealth(ctx->unk38) > 0) {
                 unregisterAndFreeNpcSlot(ctx->unk62, self);
-                ctx->unk62 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                ctx->unk62 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                 unregisterAndFreeNpcSlot(ctx->unk66, self);
-                ctx->unk66 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                ctx->unk66 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                 if (ctx->unk68 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->unk68, self);
                     if (ctx->unk34->unkA4 != 0) {
-                        ctx->unk68 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                        ctx->unk68 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                     }
                 }
                 setObjectDetailLevel(ctx->unk38, set->unk00.asInt);

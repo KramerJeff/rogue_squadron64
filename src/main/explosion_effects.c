@@ -293,7 +293,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     }
                     break;
             }
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             if (s->unk66 != 0xFFFF) {
@@ -796,7 +796,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
             *(struct UnkVec3Struct *)s->m[3] = *(struct UnkVec3Struct *)s->m[1];
             scaleVec3ByRandomRange(s->m[3], 0.8f, 3.5f);
             s->unk64 = 0.0f;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             break;
@@ -1136,7 +1136,7 @@ s32 randomParticleWithParentNpcHandler(struct D_80130BB8_type *self, u16 msg, vo
                 return 1;
             }
             s->unkFC = args->unk00;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             forwardToNpcGeneratorSpawn(s->unk10C, (s32)s->unk100, s->unkFC);
             return 1;
         case 2:
@@ -1372,7 +1372,7 @@ s32 heavyRandomBurstNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg)
             if (s->unk64 == 0.0f) {
                 s->unk64 = 0.033333335f;
             }
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             break;
@@ -1635,10 +1635,10 @@ void npcPowerGeneratorHandleDestruction(void) {
         found = 0;
         more = 1;
         while (more) {
-            if ((u32)i >= D_main_bss_801375D8.unk00->type2_count) {
+            if ((u32)i >= gLevelDat.unk00->type2_count) {
                 break;
             }
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[i];
+            obj = (struct UnkGeneratorDatEntry *)gLevelDat.unk00->type2_ptrs[i];
             d[0] = obj->pos[0] - cam[0];
             d[1] = obj->pos[1] - cam[1];
             d[2] = obj->pos[2] - cam[2];
@@ -1655,7 +1655,7 @@ void npcPowerGeneratorHandleDestruction(void) {
         if (found != 0) {
             color0 = D_main_8003D220;
             color1 = D_main_8003D224;
-            obj = (struct UnkGeneratorDatEntry *)D_main_bss_801375D8.unk00->type2_ptrs[idx[(s16)rand() % found]];
+            obj = (struct UnkGeneratorDatEntry *)gLevelDat.unk00->type2_ptrs[idx[(s16)rand() % found]];
             scale = 0.2f;
             len = distanceFromCameraToPointInline(obj->pos);
             if (len > 4.0f) {
@@ -1885,7 +1885,7 @@ s32 npcWakeUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->unk94 = args->unk14 * 0.4f;
             s->unkA4 = 0.0f;
             s->unkA0 = args->unk20;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
             releaseMeshAsset(s->mesh0);
@@ -2273,7 +2273,7 @@ void spawnNpcWithRandomRotation(f32 *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
 extern u8 D_main_bss_80130BA0;
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 
 /* Rebuilds a joint's matrix from its node: pivot, scale and rotation, then (after the caller's own rotation) the
  * translation. */
@@ -2302,7 +2302,7 @@ static inline void pgJointEnd(struct meshdef0 *m, f32 (*mtx)[3]) {
 }
 
 static inline u8 pgIsAlive(struct PgCtx *ctx) {
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         return getNpcCurrentHealth(ctx->obj) > 0;
     }
     return 1;
@@ -2365,15 +2365,15 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->beamScale[0] = ctx->scale * 1.8f;
             ctx->beamScale[1] = 1.5f;
             ctx->beamScale[2] = ctx->scale * 1.8f;
-            ctx->slot148 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 7 : 9], self);
+            ctx->slot148 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 7 : 9], self);
             if (tmpl->extraSlot != 0) {
-                ctx->slot14A = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+                ctx->slot14A = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slot14A = 0xFFFF;
             }
-            ctx->slot144 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+            ctx->slot144 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             ctx->slot146 = popNpcSlotFromTail(
-                D_main_bss_80139560[tmpl->detail == 1 ? 0x13 : tmpl->detail == 0 ? 0x14 : 0x15], self);
+                gNpcCategoryHeads[tmpl->detail == 1 ? 0x13 : tmpl->detail == 0 ? 0x14 : 0x15], self);
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
             ctx->angleMain = 0.0f;
             ctx->angleBase = 0.0f;
@@ -2387,7 +2387,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->audioActive = 1;
             play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
                                     0x7F, 0x3C);
-            if (D_main_bss_80130B39 == 0) {
+            if (gCinematicActive == 0) {
                 createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self,
                                     (void *)initSpawnedNpcHealthAndDetail, NULL);
             } else {
@@ -2422,7 +2422,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->audioActive = 0;
             factor5RemoveListNode((void *)ctx->audio);
         }
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             initActorRenderDescriptorIfUninit(ctx->obj, ctx->state == 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
             clearPendingAndDestroyChildNpc(&ctx->obj);
         }
@@ -2478,7 +2478,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             if (ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->mesh, ((struct PgTickMsg *)arg2)->dt);
             }
-            if (D_main_bss_80130B39 == 0) {
+            if (gCinematicActive == 0) {
                 destroyObjectOwnedNpcSlot(ctx->obj);
             }
             return 1;
@@ -2604,13 +2604,13 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                 ht.unk2C = 45.0f;
                                 ht.unk18 = 3.4f;
                                 ctx->fx[1] = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "base");
-                                if (D_main_bss_80130B39 == 0) {
+                                if (gCinematicActive == 0) {
                                     unregisterAndFreeNpcSlot(ctx->slot146, self);
                                     unregisterAndFreeNpcSlot(ctx->slot148, self);
                                     if (ctx->slot14A != 0xFFFF) {
                                         unregisterAndFreeNpcSlot(ctx->slot14A, self);
                                     }
-                                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                                     {
                                         struct PgTemplate *t = ctx->tmpl;
 
@@ -2653,7 +2653,7 @@ s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             return 1;
         }
     case 7:
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             dispatchSlotAction5IfActive(self, arg2);
         }
         break;
@@ -2734,7 +2734,7 @@ struct UnkSpawnedNpcOwner {
     struct UnkSpawnedNpcCtx *unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
 void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *arg0) {
     struct UnkSpawnedNpcCtx *ctx = arg0->unk4;
@@ -2742,7 +2742,7 @@ void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *arg0) {
 
     ctx->unk125 = 0;
     for (i = 0; i < 8; i++) {
-        ctx->unkD4[i] = *(D_main_bss_80137CE4 + ctx->unk68->unk6C);
+        ctx->unkD4[i] = *(gMissionDifficulty + ctx->unk68->unk6C);
     }
     setNpcHealth(ctx->unk6C, ctx->unk68->unk6C, ctx->unk68);
     setObjectDetailLevel(ctx->unk6C, ctx->unk68->unk8C);

@@ -23,7 +23,7 @@ Started from the `build-check` fork's C as a draft. Everything was retyped onto 
 aliases and no `__asm__("" :: "r"(x))` barrier (the barrier's job is done by the case 0x32 form below).
 
 ### Structs and declarations (all local to the file)
-- `struct UnkLevelDat` (D_main_bss_801375D8) gained `maxX`/`maxZ` at 0x0C/0x10 in place of `pad0C[8]`.
+- `struct UnkLevelDat` (gLevelDat) gained `maxX`/`maxZ` at 0x0C/0x10 in place of `pad0C[8]`.
 - Dat item views on top of `dat.h`'s `struct dat_item_header`: `DatType0Item` (pos 0x10, rot 0x1C, scale 0x28,
   u16 0x34, flags 0x4C (2 = no mesh name offset, 4 = not placed in the grid), s32 0x54, `char *meshName` 0x5C),
   `DatPosItem` (header + pos; a type 2 item, and the view the grid code uses for any placed item), `DatType3Item`
@@ -60,16 +60,16 @@ aliases and no `__asm__("" :: "r"(x))` barrier (the barrier's job is done by the
 
 ### parseDatItemSubtypes1To5
 Matched on the first compile once typed like updateDestructionDebrisNpc (craft_npc_spawning): `rec = &arg->item` next to
-`arg` (the target keeps both in s1/s3), the scale-selection if/else as in craft_npc_spawning, `D_main_bss_80139560[10]`.
+`arg` (the target keeps both in s1/s3), the scale-selection if/else as in craft_npc_spawning, `gNpcCategoryHeads[10]`.
 
 ### updateActiveGridCellState: draft, score 6, BLOCKED on a symbol
 Instructions identical. Needed: `f32 quarter = 0.25f; f32 ten = 10.0f;` locals (one literal each, hoisted), no
 `off` variable (the target's spilled `(u16)cell * 2` at 0x1C(sp) is a loop invariant, indexed in place), and
-`s32 kind` (no `andi`). The six remaining differences are relocations: the target reaches `D_main_bss_801375D8.width`
+`s32 kind` (no `andi`). The six remaining differences are relocations: the target reaches `gLevelDat.width`
 and `.depth` as `D_main_bss_801375EC` / `D_main_bss_801375F0` (splat labels inside the struct); the C emits
-`D_main_bss_801375D8+0x14/+0x18`. Fix (orchestrator): add to `symbol_files/main_overlay.txt`
+`gLevelDat+0x14/+0x18`. Fix (orchestrator): add to `symbol_files/main_overlay.txt`
 ```
-D_main_bss_801375D8 = 0x801375D8; // size:0x20
+gLevelDat = 0x801375D8; // size:0x20
 ```
 (the same mechanism as `gGameSettings`' `size:0x30` that gives `%hi(gGameSettings + 0x23)`), re-split, restore
 `roguesquadron.ld` / `undefined_syms_auto.txt`, rebuild + hash, snapshot, then enable the draft (remove the
@@ -78,4 +78,4 @@ D_main_bss_801375D8 = 0x801375D8; // size:0x20
 Timings (wall clock): briefs, asm and the fork's C about 25 minutes; loadDatFile from first compile to match about
 40 minutes; the other two about 15 minutes together.
 
-**Orchestrator (2026-11-30):** the symbol size alone did not fold `D_main_bss_801375EC/F0` into `D_main_bss_801375D8`; six `addend:+0x14/+0x18` lines in `reloc_addrs.txt` did (the symbol and its size are in `symbol_files/main_overlay.txt` too). After the re-split the draft matched unchanged; `updateActiveGridCellState` (270) MATCHES and the file is all C.
+**Orchestrator (2026-11-30):** the symbol size alone did not fold `D_main_bss_801375EC/F0` into `gLevelDat`; six `addend:+0x14/+0x18` lines in `reloc_addrs.txt` did (the symbol and its size are in `symbol_files/main_overlay.txt` too). After the re-split the draft matched unchanged; `updateActiveGridCellState` (270) MATCHES and the file is all C.

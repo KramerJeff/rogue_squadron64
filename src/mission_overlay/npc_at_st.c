@@ -45,7 +45,7 @@ struct AtStTemplate {
     f32 rot[3];                        /* 0x1C */
     f32 scale[3];                      /* 0x28 */
     u16 unk34[0x1C];                   /* 0x34: to func_mission_overlay_800AA6D0 */
-    s32 unk6C;                         /* 0x6C: health (read indexed by D_main_bss_80137CE4) */
+    s32 unk6C;                         /* 0x6C: health (read indexed by gMissionDifficulty) */
     struct UnkObjectiveArgs objective; /* 0x70 */
     s32 unk88;                         /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
@@ -161,7 +161,7 @@ struct AtStOwner {
     struct AtStActor *unk4;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 struct UnkActorMotion;
 void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1);
@@ -291,7 +291,7 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *arg0, s32 arg1) {
     } else {
         lookupHmtTextureByName(actor->unk30, "b", 0, (u8 *)buf, 0, 0);
     }
-    w = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0x36];
+    w = (gMissionDifficulty + (f32 *)actor->unk34)[0x36];
     if (w != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, (u8 *)buf, 10.0f, w);
     }
@@ -677,7 +677,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->frame.m[0][2] = 0.0f;
             }
         }
-        health = *(D_main_bss_80137CE4 + &ctx->unk34->unk6C);
+        health = *(gMissionDifficulty + &ctx->unk34->unk6C);
         ctx->unk30 = (struct AtStModel *)walkMeshdef0List(health > 0 ? "atst" : "atstdest");
         /* Read back into a variable that message 4 uses again: CSE then keeps the store from v0 (needed to match). */
         mesh = ctx->unk30;
@@ -699,13 +699,13 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->unk30;
         if (health > 0) {
-            ctx->unk70 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-            ctx->unk72 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
+            ctx->unk70 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+            ctx->unk72 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
             ctx->unk3C = (struct AtStHmtNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "atst_hed", (s32 *)&ctx->unk44);
             ctx->unk40 = (struct AtStHmtNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "atst_chn", (s32 *)&ctx->unk48);
-            ctx->unk76 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 7 : 9], self);
+            ctx->unk76 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
             if (tmpl->unkA4 != 0) {
-                ctx->unk78 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
+                ctx->unk78 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->unk78 = 0xFFFF;
             }
@@ -714,8 +714,8 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             v[2] = ctx->unk54 * 0.0f;
             ctx->unk7A = spawnInheritedNpcVariantA(self->unk16, v);
         } else {
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
-            ctx->unk70 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
+            ctx->unk70 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             ctx->unk7A = 0xFFFF;
         }
         ctx->unk50 = ctx->unk30->unk00->unk44 * ctx->unk54;
@@ -960,7 +960,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         if (getNpcCurrentHealth(ctx->unk38) > 0) {
             play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
-            if (getObjectDetailLevel(ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+            if (getObjectDetailLevel(ctx->unk38) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(500);
             }
             if (dealDamageToNpc(ctx->unk38, hit->unk06) <= 0) {
@@ -974,7 +974,7 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 if (ctx->unk78 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->unk78, self);
                 }
-                popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                 {
                     struct AtStTemplate *t = ctx->unk34;
 
@@ -1021,13 +1021,13 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 8:
             if (getNpcCurrentHealth(ctx->unk38) > 0) {
                 unregisterAndFreeNpcSlot(ctx->unk72, self);
-                ctx->unk72 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                ctx->unk72 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                 unregisterAndFreeNpcSlot(ctx->unk76, self);
-                ctx->unk76 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                ctx->unk76 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                 if (ctx->unk78 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->unk78, self);
                     if (ctx->unk34->unkA4 != 0) {
-                        ctx->unk78 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                        ctx->unk78 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                     }
                 }
                 setObjectDetailLevel(ctx->unk38, set->unk00.asInt);
@@ -1220,14 +1220,14 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
     s32 pad;
 
     pad = 0;
-    if (!(D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.brakes1)) {
-        stick = D_mission_overlay_8010BDD8[pad][1];
-        sx = D_mission_overlay_8010BDD8[pad][0];
+    if (!(gPolledControllerPads[pad].button & gControllerBindings[pad].asStruct.brakes1)) {
+        stick = gStickNormalized[pad][1];
+        sx = gStickNormalized[pad][0];
         if (arg0->unk64 == 0.0f) {
             if (fabsf(stick) < 0.1f) {
                 stick = 0.0f;
             }
-            arg0->unk60 = stick * ((D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.thrust) ? 5.0f : 3.0f);
+            arg0->unk60 = stick * ((gPolledControllerPads[pad].button & gControllerBindings[pad].asStruct.thrust) ? 5.0f : 3.0f);
         } else {
             // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
             // Dead (k is reassigned before use): keeps sx live out of the first block for sched1, and
@@ -1256,7 +1256,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
             arg0->unk60 = 0.0f;
         }
         if (fabsfAsm(arg0->unk60) > 0.05f) {
-            quatFromAxisAngle(quat, arg0->unk18, D_mission_overlay_8010BDD8[0][0] * stick);
+            quatFromAxisAngle(quat, arg0->unk18, gStickNormalized[0][0] * stick);
             rotateVec3ByQuat(quat, arg0->vel, arg0->vel);
             rotateVec3ByQuat(quat, arg0->unk18, arg0->unk18);
             orthonormalizeFrameAndSnapToZero((f32 (*)[3])arg0);
@@ -1266,8 +1266,8 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
             arg0->unk6C = 0.0f;
         } else {
             pad = 1;
-            arg0->unk68 = D_mission_overlay_8010BDD8[pad][0] * 80.0f;
-            arg0->unk6C = D_mission_overlay_8010BDD8[pad][1] * -30.0f;
+            arg0->unk68 = gStickNormalized[pad][0] * 80.0f;
+            arg0->unk6C = gStickNormalized[pad][1] * -30.0f;
         }
     } else {
         if ((arg0->unkA2 != 0 && arg0->unk60 > 0.0f) || (arg0->unkA3 != 0 && arg0->unk60 < 0.0f)) {
@@ -1288,8 +1288,8 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
         if (arg0->unkAE != 0) {
             arg0->unk60 = 0.0f;
         }
-        arg0->unk68 = D_mission_overlay_8010BDD8[pad][0] * 80.0f;
-        arg0->unk6C = D_mission_overlay_8010BDD8[pad][1] * -30.0f;
+        arg0->unk68 = gStickNormalized[pad][0] * 80.0f;
+        arg0->unk6C = gStickNormalized[pad][1] * -30.0f;
         arg0->unk64 = 0.06f;
     }
     if (arg0->unk60 == 0.0f) {
@@ -1386,7 +1386,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
         }
     }
     if (arg0->unk58 == 0.0f
-        && ((D_main_bss_80130B88[pad].button & D_mission_overlay_8010BE18[pad].asStruct.fire_blasters) || arg0->unk5C == 1)) {
+        && ((gPolledControllerPads[pad].button & gControllerBindings[pad].asStruct.fire_blasters) || arg0->unk5C == 1)) {
         spawnPlayerAtStCannonFire(arg0, arg0->unk5C);
         k = 0.4f;
         arg0->unk5C ^= 1;
@@ -1452,7 +1452,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct AtStCraftCtx *ctx;
     f32 at[3];
 
-    if (msg != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (msg != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     ps = &gPlayers[0].inner;
@@ -1461,8 +1461,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         pl->unkA4 = rs_malloc(0x168, 0);
         zmemcpy((u8 *)pl->unkA4, (u8 *)D_main_8009E5F8, 0x168);
         zmemcpy((u8 *)D_main_8009E5F8, (u8 *)D_mission_overlay_8010A6DC, 0x168);
-        pl->unkA8 = D_mission_overlay_8010BE18[0].asStruct.look_around;
-        D_mission_overlay_8010BE18[0].asStruct.look_around = 0;
+        pl->unkA8 = gControllerBindings[0].asStruct.look_around;
+        gControllerBindings[0].asStruct.look_around = 0;
         pl->unkAF = (gGameSettings.unlockAndSettingsFlags[0] & 0x80) >> 7;
         gGameSettings.unlockAndSettingsFlags[0] &= ~0x80;
         ps = &gPlayers[0].inner;
@@ -1476,8 +1476,8 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         ps->unk0B8 = 0;
         loadPlayerStartPosition(ps, NULL);
         playerAtStInit((s32)pl, 1);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         pl->unk44 = (1.0f / pl->unk30->unk00->unk34) * 0.2f;
         ctx = allocateAndInitCraftNpcContext(0.18f, 0.18f, 10);
         ctx->unk14 = 1.0f;
@@ -1529,7 +1529,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 2:
         zmemcpy((u8 *)D_main_8009E5F8, (u8 *)pl->unkA4, 0x168);
         rs_free(pl->unkA4);
-        D_mission_overlay_8010BE18[0].asStruct.look_around = pl->unkA8;
+        gControllerBindings[0].asStruct.look_around = pl->unkA8;
         if (pl->unkAF != 0) {
             gGameSettings.unlockAndSettingsFlags[0] |= 0x80;
         }
@@ -1540,7 +1540,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 3: {
         f32 *dt = arg2;
 
-        D_main_bss_80130B88[0].button &= 0xF0FF;
+        gPolledControllerPads[0].button &= 0xF0FF;
         gGameSettings.unlockAndSettingsFlags[0] &= ~0x80;
         if (pl->unkB0 > 0) {
             updatePlayerAtStBehavior(pl, *dt);
@@ -1647,7 +1647,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         mat34CrossRowsAndCopyPos((f32 (*)[3])D_main_bss_8013800C, pos, 1.0f);
         enqueueMeshTypeForCleanup(ps->object);
         if (!(ps->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[ps->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[ps->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
                 if (pl->unkAC != 0xFFFF) {
                     slotDispatcherIter(pl->unkAC, 0xE, arg2);
@@ -1674,7 +1674,7 @@ void npcInitFromTemplate(struct AtStOwner *arg0) {
     if (setNpcHealth(actor->unk38, &tmpl->unk6C, tmpl) > 0) {
         actor->unkFA = 0;
         actor->unk7C = 0;
-        i = D_main_bss_80137CE4;
+        i = gMissionDifficulty;
         actor->unk60 = ((f32 *)(i + (s32 *)tmpl))[0x2F];
         initActorMotionParams(actor->unk38, (i + (f32 *)tmpl)[0x2D], (i + (f32 *)tmpl)[0x2E],
                               (i + (f32 *)tmpl)[0x30], (i + (f32 *)tmpl)[0x31]);

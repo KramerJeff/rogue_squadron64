@@ -137,7 +137,7 @@ struct CraftCueDefB {
     f32 pad[3];
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern char D_mission_overlay_800A82D4[];
 extern struct CraftCueDef D_mission_overlay_8010AFB0[];
 extern struct CraftCueDefB D_mission_overlay_8010AFBC[];
@@ -174,7 +174,7 @@ void resetCraftInstanceMotionState(struct CraftOwner *arg0) {
     actor->unkA0 = actor->unk34->unk90;
     setNpcHealth(actor->unk38, &actor->unk34->unk6C, actor->unk34);
     setObjectDetailLevel(actor->unk38, actor->unk34->unkA8);
-    i = D_main_bss_80137CE4;
+    i = gMissionDifficulty;
     actor->unk9C = ((f32 *)(i + (s32 *)actor->unk34))[0xC0 / 4];
     initActorMotionParams(actor->unk38, (i + (f32 *)actor->unk34)[0xB8 / 4], (i + (f32 *)actor->unk34)[0xBC / 4],
                           (i + (f32 *)actor->unk34)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xC8 / 4]);
@@ -206,7 +206,7 @@ s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0) {
 
     lookupHmtTextureByName(actor->unk30, "b_c", 0, buf0, extra, 0);
     lookupHmtTextureByName(actor->unk30, "b_c", 1, buf1, extra, 1);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    weight = (gMissionDifficulty + (f32 *)actor->unk34)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
         resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
@@ -233,7 +233,7 @@ s32 playAttachmentMaterialSoundSimpleB(struct CraftOwner *arg0) {
     f32 weight;
 
     lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A82D4, 0, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    weight = (gMissionDifficulty + (f32 *)actor->unk34)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010AFB0[actor->unk99].val[1], weight);
     }
@@ -256,7 +256,7 @@ s32 playDualTextureAttachmentCueC(struct CraftOwner *arg0) {
 
     lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A82D4, 0, buf0, 0, 0);
     lookupHmtTextureByName(actor->unk30, "b", 0, buf1, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    weight = (gMissionDifficulty + (f32 *)actor->unk34)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
         resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010AFB0[actor->unk99].val[1], weight);
@@ -833,11 +833,11 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->unk4C[i] = NULL;
             }
         }
-        ctx->unk90 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk92 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0x17 : 0x16], self);
-        ctx->unk94 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 7 : 9], self);
+        ctx->unk90 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+        ctx->unk92 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA8 == 1 ? 0x17 : 0x16], self);
+        ctx->unk94 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA8 == 1 ? 7 : 9], self);
         if (tmpl->unkAC != 0) {
-            ctx->unk96 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0xD : 0xC], self);
+            ctx->unk96 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA8 == 1 ? 0xD : 0xC], self);
         } else {
             ctx->unk96 = 0xFFFF;
         }
@@ -1011,7 +1011,7 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.4f, 0, 0x2A, 0x7D, 0x50);
                     break;
                 }
-                if (getObjectDetailLevel(ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->unk38) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 if (dealDamageToNpc(ctx->unk38, hit->unk06) <= 0) {
@@ -1057,13 +1057,13 @@ s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->unk38) > 0) {
                     unregisterAndFreeNpcSlot(ctx->unk92, self);
-                    ctx->unk92 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->unk92 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->unk94, self);
-                    ctx->unk94 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->unk94 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
                     if (ctx->unk96 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->unk96, self);
                         if (ctx->unk34->unkAC != 0) {
-                            ctx->unk96 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->unk96 = popNpcSlotFromTail(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->unk38, set->unk00.asInt);

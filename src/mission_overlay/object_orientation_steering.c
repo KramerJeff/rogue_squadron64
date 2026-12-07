@@ -155,7 +155,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             count = 0;
             for (i = 0; i < 6; i++) {
                 for (j = 0; D_mission_overlay_8010B4EC[j] != 0xFFFF; j++) {
-                    found = findProbeNpcHit(D_main_bss_80139560[D_mission_overlay_8010B4EC[j]], self->unk0B6,
+                    found = findProbeNpcHit(gNpcCategoryHeads[D_mission_overlay_8010B4EC[j]], self->unk0B6,
                                             (struct Struct3f *)probes[i].pos, delta, &hitTmp);
                     if (found != 0xFFFF) {
                         break;

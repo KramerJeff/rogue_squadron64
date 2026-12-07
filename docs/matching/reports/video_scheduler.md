@@ -124,7 +124,7 @@ No `__asm__` alias, no macro that indexes off a neighbouring symbol and no point
 into another is left in the file.
 
 ### What became which declaration
-- `FbArbiter D_main_bss_80128E98` (0x80128E98..0x80128ED7): `fb[3]`, `age[3]` (u16), `state[3]`, `count`,
+- `FbArbiter gFbArbiter` (0x80128E98..0x80128ED7): `fb[3]`, `age[3]` (u16), `state[3]`, `count`,
   `shownRetraces` (EAE), `minRetraces` (EAF), `shownStart` (EB0), `lastShownTime`/`lastDpTime`/`lastFrameId`
   (EB4/EB8/EBC, read by `readBufferSwapState`), `frameId[3]` (EC0), `dpTime[3]` (ECC). Slot states: 0 free,
   1 drawing, 2 drawn, 3 queued, 4 swap requested, 5 on screen. `D_main_bss_80128ED8` and `D_main_bss_80128EDC` stay
@@ -148,7 +148,7 @@ into another is left in the file.
 
 ### Relocations
 46 `reloc_addrs.txt` lines (rom 0x1A4DC..0x1ADA4) name every reference to E9C, EA0, EA4, EAA..EAF, EB4, EC0, ECC
-and ED8 in the then-assembly `viRetraceHandlerThread` and `initVideoSubsystem` as `D_main_bss_80128E98+0xN`. The
+and ED8 in the then-assembly `viRetraceHandlerThread` and `initVideoSubsystem` as `gFbArbiter+0xN`. The
 89B and 860 blocks needed none: no assembly in this file references them. The references to them in display_list_builder's
 assembly (`buildAndRegisterDefaultMaterial`, `setupCameraMatrices`) keep the per-byte names, because display_list_builder.c's C
 and its `buildAndRegisterDefaultMaterial` draft still use those names.

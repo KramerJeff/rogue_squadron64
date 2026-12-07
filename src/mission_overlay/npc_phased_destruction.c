@@ -268,11 +268,11 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         o->outOfRangeTicks = 0;
         o->unk48 = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
         o->unk4C = 1.0f;
-        o->slot58 = popNpcSlotFromTail(D_main_bss_80139560[14], npc);
-        o->slot5A = popNpcSlotFromTail(D_main_bss_80139560[it->craft == 1 ? 0x17 : it->craft == 0 ? 0x16 : 0x15], npc);
-        o->slot5C = popNpcSlotFromTail(D_main_bss_80139560[it->craft == 1 ? 7 : 9], npc);
+        o->slot58 = popNpcSlotFromTail(gNpcCategoryHeads[14], npc);
+        o->slot5A = popNpcSlotFromTail(gNpcCategoryHeads[it->craft == 1 ? 0x17 : it->craft == 0 ? 0x16 : 0x15], npc);
+        o->slot5C = popNpcSlotFromTail(gNpcCategoryHeads[it->craft == 1 ? 7 : 9], npc);
         if (it->fB0 != 0) {
-            o->slot5E = popNpcSlotFromTail(D_main_bss_80139560[it->craft == 1 ? 13 : 12], npc);
+            o->slot5E = popNpcSlotFromTail(gNpcCategoryHeads[it->craft == 1 ? 13 : 12], npc);
         } else {
             o->slot5E = 0xFFFF;
         }
@@ -450,13 +450,13 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         case 8:
             if (getNpcCurrentHealth(o->actor) > 0) {
                 unregisterAndFreeNpcSlot(o->slot5A, npc);
-                o->slot5A = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 0x17 : 0x16], npc);
+                o->slot5A = popNpcSlotFromTail(gNpcCategoryHeads[msg->f0.i == 1 ? 0x17 : 0x16], npc);
                 unregisterAndFreeNpcSlot(o->slot5C, npc);
-                o->slot5C = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 7 : 9], npc);
+                o->slot5C = popNpcSlotFromTail(gNpcCategoryHeads[msg->f0.i == 1 ? 7 : 9], npc);
                 if (o->slot5E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(o->slot5E, npc);
                     if (o->item->fB0 != 0) {
-                        o->slot5E = popNpcSlotFromTail(D_main_bss_80139560[msg->f0.i == 1 ? 13 : 12], npc);
+                        o->slot5E = popNpcSlotFromTail(gNpcCategoryHeads[msg->f0.i == 1 ? 13 : 12], npc);
                     }
                 }
                 setObjectDetailLevel(o->actor, msg->f0.i);

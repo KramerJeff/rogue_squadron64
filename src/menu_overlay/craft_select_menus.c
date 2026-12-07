@@ -193,7 +193,7 @@ struct BridgeRenderCtxFull {
 
 extern struct BridgeLight D_menu_overlay_800CDB20[4];
 extern u8 D_main_bss_80130B62;
-extern OSId D_main_bss_80138920;
+extern OSId gMainLoopWorkerId;
 extern s32 D_menu_overlay_800CDCE0;
 extern s32 D_menu_overlay_800CDCE4;
 extern void *bridgeDatFilePointer;
@@ -246,7 +246,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     D_menu_overlay_800CDFB0 = NULL;
     D_menu_overlay_800CDABF = 0;
     parseLoadedSndSection(3);
-    loadSongAssetByName(D_main_bss_80138920, 5);
+    loadSongAssetByName(gMainLoopWorkerId, 5);
     playSimpleAudioCmd(0x74, 0, 0xFD);
     playSimpleAudioCmd(0x7F, 0, 0xFE);
     D_menu_overlay_800CDCE0 = playSongById(3, 5, findAudioChannelById(5), 0);
@@ -353,7 +353,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     setPlayerSlotEntryRGB(6, 0, &bridgeGreenColor);
     D_menu_overlay_800CDFAC = initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
-    D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, D_main_bss_80138920);
+    D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, gMainLoopWorkerId);
     elem = getStructField0xC(D_menu_overlay_800CDD70);
     copy = &D_menu_overlay_800CDD80;
     D_menu_overlay_800CDD74 = elem;

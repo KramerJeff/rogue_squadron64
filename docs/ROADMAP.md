@@ -65,20 +65,22 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 
 ### Where it stands
 
-Measured on 2026-12-06 from `build/tyler.elf` and `src/`:
+Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
+differ from the first estimate written with this plan):
 
-| What | Count |
-|---|---:|
-| Data and bss symbols in the ROM | 3,053 |
-| ... still named `D_*` | 2,737 |
-| ... of those referenced from C | 1,797 |
-| Functions still named `func_*` (referenced from C) | 233 |
-| `unkXX` struct fields (headers / `.c` files) | 562 / 18,375 |
-| `argN` parameters in `.c` files | 12,034 |
+| What | Before wave 0 | Now |
+|---|---:|---:|
+| Data symbols still named `D_*` (linker map) | 2,168 | 2,139 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 1,737 |
+| Functions still named `func_*` (referenced from C) | 237 | 237 |
+| `unkXX` struct fields (headers) | 616 | 616 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 20,207 |
+| `argN` parameters in `.c` files | 12,034 | 12,034 |
 
-The most-referenced globals are `D_main_bss_80136DC0` (the level's HMP terrain header, 309 uses),
-`D_main_bss_80139560` (236), `D_main_bss_8011DC58` (212), `D_main_bss_8011A870` (the frame render state, 183) and
-`D_main_bss_80137CE4` (180). A few dozen globals cover most of the uses.
+`naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
+`func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0
+named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`, `gDisplayListHead`,
+`gFrameRenderState`, `gMissionDifficulty`...); `D_main_bss_80138058`, a dummy argument nothing reads, stays.
 
 ### Conventions
 
@@ -103,19 +105,19 @@ Only the orchestrating session applies renames, one batch at a time, with no wor
 1. **Symbol file:** add or change the entry `newName = 0xADDRESS; // was D_...` in `symbol_files/<segment>.txt`.
 2. **Source:** replace the old name with the new one, whole words only, in `src/`, `include/`,
    `provisional.ld`, `reloc_addrs.txt` and `docs/` (except `HISTORY.md`, which keeps the names of its time).
-   A small script (`tools/rename_symbols.py old=new ...`, to write in wave 0) does this and refuses a name that
+   `tools/rename_symbols.py old=new ...` (or `--file`) does steps 1 and 2 and refuses a name that
    already exists.
 3. **Re-split** (`splat split roguesquadron.yaml`; restore `roguesquadron.ld` and `undefined_syms_auto.txt`), then
    delete `build/src` and `build/asm` so no stale objects survive.
 4. **Gate:** `make`, sha1 (a pure rename never changes a byte), `check_func.py --snapshot`, `check_all.sh` with 0
-   failing, `check_drafts.py`. Relocation names change, so the snapshot must follow the hash check.
+   failing, `audit.py decls`. Relocation names change, so the snapshot must follow the hash check.
 
 Struct fields, parameters and locals need no symbol file: they are plain C edits, checked with `check_func.py` per
 file (`OBJECT MATCH`; names never change code).
 
 ### Who does what
 
-- **Workers propose, the orchestrator applies.** A worker gets one subsystem (a list of files) and works read-only:
+- **Workers propose, the orchestrator applies** ([`matching/NAMING_BRIEF.md`](matching/NAMING_BRIEF.md) is the worker brief). A worker gets one subsystem (a list of files) and works read-only:
   for each `D_*` global and `func_*` function the subsystem owns, it reads every use and returns a table
   `old | new | one line of evidence`, plus names for the struct fields of that subsystem's types. The orchestrator
   reviews the tables (collisions, conventions, weak evidence), applies the globals in one batch per wave, then lets

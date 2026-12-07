@@ -5,10 +5,10 @@
 #include "common_types.h"
 #include "hmp.h"
 
-extern s32  D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
+extern s32  gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
 
-extern struct hmp_context D_main_bss_80136DC0; /* the level's HMP terrain header */
+extern struct hmp_context gLevelTerrain; /* the level's HMP terrain header */
 extern struct rgba D_main_bss_80136E18;
 
 struct GridCellNode;

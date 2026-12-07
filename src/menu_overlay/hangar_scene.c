@@ -259,7 +259,7 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
 void hangarSetSecondaryWeaponDisplay(u8 arg0, u8 arg1);
 void updateHangarBayScene(u8);
 extern Vec3f D_menu_overlay_800CC52C[8];
-extern OSId D_main_bss_80138920;
+extern OSId gMainLoopWorkerId;
 // load_hmt_and_hob is defined with an s16 third parameter, but this caller passes 0x8000 unextended
 void load_hmt_and_hob(char *, void *, u32, u32);
 
@@ -587,8 +587,8 @@ void hangarInitialize(u8 craftBits, u8 craft, s32 arg2, u8 level) {
         }
     }
     parseLoadedSndSection(3);
-    loadSongAssetByName(D_main_bss_80138920, 3);
-    loadSongAssetByName(D_main_bss_80138920, 4);
+    loadSongAssetByName(gMainLoopWorkerId, 3);
+    loadSongAssetByName(gMainLoopWorkerId, 4);
     D_menu_overlay_800CD96C = playSongById(3, 3, (struct SNG_file_header *)findAudioChannelById(3), NULL);
     playSimpleAudioCmd(0x7A, 0xFA, 0xFE);
     playSimpleAudioCmd(0x7A, 0x1964, 0xFD);

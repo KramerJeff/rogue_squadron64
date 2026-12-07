@@ -10,7 +10,7 @@ extern struct D_main_bss_801511C0_type D_main_bss_801511C0[0x100];
 extern u32 D_main_bss_801499F0;
 extern u32 D_main_bss_801499FC;
 extern struct D_main_bss_80149A00_type  D_main_bss_80149A00[8];
-extern struct D_main_bss_80149A00_type *D_main_bss_801529C0;
+extern struct D_main_bss_80149A00_type *gCurrentSong;
 extern struct D_main_bss_801511C0_type *D_main_bss_801529C4;
 
 struct SongSlotU8View {
@@ -317,11 +317,11 @@ static inline struct D_main_bss_801511C0_type *allocSongEvent(void) {
             D_main_bss_801529C4->unk04 = NULL;
         }
         ev->unk04 = NULL;
-        ev->unk00 = D_main_bss_801529C0->unkE78[0];
+        ev->unk00 = gCurrentSong->unkE78[0];
         if (ev->unk00 != NULL) {
-            D_main_bss_801529C0->unkE78[0]->unk04 = ev;
+            gCurrentSong->unkE78[0]->unk04 = ev;
         }
-        D_main_bss_801529C0->unkE78[0] = ev;
+        gCurrentSong->unkE78[0] = ev;
     }
     return ev;
 }
@@ -332,19 +332,19 @@ static inline void songProgramChange(u8 prog, s32 ch) {
     if (ch != 9) {
         u8 *ent;
 
-        prog = D_main_bss_801529C0->banks[0].map[prog];
+        prog = gCurrentSong->banks[0].map[prog];
         if (prog != 0xFF) {
-            D_main_bss_801529C0->channelProgram[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
+            gCurrentSong->channelProgram[ch] =
+                (ent = (u8 *) ((prog * 8) + (u32) gCurrentSong->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = D_main_bss_801529C0->banks[1].map[prog];
+        prog = gCurrentSong->banks[1].map[prog];
         if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
-            D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+            ent = (u8 *) ((prog * 8) + (u32) gCurrentSong->banks[1].tbl);
+            gCurrentSong->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
@@ -363,11 +363,11 @@ s32 stepActiveSongTracks(void) {
 
     active = 0;
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk08 != NULL) {
+        if (gCurrentSong->unk568[i].unk08 != NULL) {
             D_main_bss_801499F4++;
             active = 1;
-            while (D_main_bss_801529C0->unk568[i].unk08 != NULL) {
-                song = D_main_bss_801529C0;
+            while (gCurrentSong->unk568[i].unk08 != NULL) {
+                song = gCurrentSong;
                 ev = song->unk568[i].unk08;
                 if ((u32) (song->unk568[i].unk04 + song->unk110[4]) < ev->unk0) {
                     break;
@@ -387,29 +387,29 @@ s32 stepActiveSongTracks(void) {
                     if ((b & 0x7F) == 0x68) {
                         if (*(u8 *) &song->unkEF0[1] != 0) {
                         processSongByHandle((struct SongCmd *) song->unkEC8, (s32 *) song->unkEF0[0], 1);
-                        *(u8 *) &D_main_bss_801529C0->unkEF0[1] = 0;
+                        *(u8 *) &gCurrentSong->unkEF0[1] = 0;
                         }
                     } else {
                         setChannelNoteCell(b & 0x7F, ch, D_main_bss_801529CB, a & 0x7F);
                     }
                 } else {
-                    chan = D_main_bss_801529C0->unk568[i].unk23;
-                    if (D_main_bss_801529C0->unk110[chan / 32] & (1 << (chan & 0x1F))) {
-                        voice = D_main_bss_801529C0->channelProgram[ch];
+                    chan = gCurrentSong->unk568[i].unk23;
+                    if (gCurrentSong->unk110[chan / 32] & (1 << (chan & 0x1F))) {
+                        voice = gCurrentSong->channelProgram[ch];
                         if (voice != -1) {
-                            a += (s8) D_main_bss_801529C0->unk568[i].unk22;
+                            a += (s8) gCurrentSong->unk568[i].unk22;
                             a = (a < 0x80) ? ((a < 0) ? 0 : a) : 0x7F;
-                            b += (s8) D_main_bss_801529C0->unk568[i].unk21;
+                            b += (s8) gCurrentSong->unk568[i].unk21;
                             b = (b < 0x80) ? ((b < 0) ? 0 : b) : 0x7F;
                             node = allocSongEvent();
                             if (node != NULL) {
                                 voice = dispatchSequencerNoteEvent(voice, a, b, 0x40, ch, D_main_bss_801529CB, 0, chan,
-                                                                   D_main_bss_801529C0->unk528[chan],
+                                                                   gCurrentSong->unk528[chan],
                                                                    D_main_bss_801499F8 ? -1 : 0);
                                 if (voice != -1) {
                                     node->unk08 = voice;
-                                    node->unk0C = D_main_bss_801529C0->unk568[i].unk08->unk0 + D_main_bss_801529C0->unk568[i].unk08->unk4;
-                                    *(struct SongTimePair *) &node->unk10 = *(struct SongTimePair *) &D_main_bss_801529C0->unk568[i].unk00;
+                                    node->unk0C = gCurrentSong->unk568[i].unk08->unk0 + gCurrentSong->unk568[i].unk08->unk4;
+                                    *(struct SongTimePair *) &node->unk10 = *(struct SongTimePair *) &gCurrentSong->unk568[i].unk00;
                                 } else {
                                     if (node->unk00 != NULL) {
                                         node->unk00->unk04 = node->unk04;
@@ -417,7 +417,7 @@ s32 stepActiveSongTracks(void) {
                                     if (node->unk04 != NULL) {
                                         node->unk04->unk00 = node->unk00;
                                     } else {
-                                        D_main_bss_801529C0->unkE78[0] = node->unk00;
+                                        gCurrentSong->unkE78[0] = node->unk00;
                                     }
                                     node->unk00 = D_main_bss_801529C4;
                                     if (D_main_bss_801529C4 != NULL) {
@@ -430,7 +430,7 @@ s32 stepActiveSongTracks(void) {
                         }
                     }
                 }
-                D_main_bss_801529C0->unk568[i].unk08++;
+                gCurrentSong->unk568[i].unk08++;
             }
         }
     }
@@ -443,13 +443,13 @@ s32 tickScheduledSongEvents(void) {
     struct D_main_bss_801511C0_type *temp_v0;
     struct D_main_bss_801511C0_type *var_s0;
 
-    var_s0 = D_main_bss_801529C0->unkE78[0];
+    var_s0 = gCurrentSong->unkE78[0];
     if (var_s0 == NULL) return 0;
     temp_v0 = var_s0;
     do {
         D_main_bss_801499FC += 1;
         temp_s1 = temp_v0->unk00;
-        if ((temp_v0->unk14 + D_main_bss_801529C0->unk110[4]) >= temp_v0->unk0C) {
+        if ((temp_v0->unk14 + gCurrentSong->unk110[4]) >= temp_v0->unk0C) {
             flagVoiceChainForStop(temp_v0->unk08);
             if (temp_v0->unk00 != NULL) {
                 temp_v0->unk00->unk04 = temp_v0->unk04;
@@ -457,18 +457,18 @@ s32 tickScheduledSongEvents(void) {
             if (temp_v0->unk04 != NULL) {
                 temp_v0->unk04->unk00 = temp_v0->unk00;
             } else {
-                D_main_bss_801529C0->unkE78[0] = temp_v0->unk00;
+                gCurrentSong->unkE78[0] = temp_v0->unk00;
             }
-            temp_v0->unk00 = D_main_bss_801529C0->unkE78[1];
+            temp_v0->unk00 = gCurrentSong->unkE78[1];
             if (temp_v0->unk00 != NULL) {
-                D_main_bss_801529C0->unkE78[1]->unk04 = temp_v0;
+                gCurrentSong->unkE78[1]->unk04 = temp_v0;
             }
             temp_v0->unk04 = NULL;
-            D_main_bss_801529C0->unkE78[1] = temp_v0;
+            gCurrentSong->unkE78[1] = temp_v0;
         } else {
-            temp_v0_3 = temp_v0->unk10 + D_main_bss_801529C0->unk110[2];
+            temp_v0_3 = temp_v0->unk10 + gCurrentSong->unk110[2];
             temp_v0->unk10 = temp_v0_3 & 0xFFFF;
-            temp_v0->unk14 += (temp_v0_3 >> 0x10) + D_main_bss_801529C0->unk110[3];
+            temp_v0->unk14 += (temp_v0_3 >> 0x10) + gCurrentSong->unk110[3];
         }
         temp_v0 = temp_s1;
     } while (temp_v0 != NULL);
@@ -490,14 +490,14 @@ void stepSongPitchBendLanes(void) {
     s32 delta;
 
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk0C != NULL) {
+        if (gCurrentSong->unk568[i].unk0C != NULL) {
             done = 0;
             do {
-                p = D_main_bss_801529C0->unk568[i].unk0C;
+                p = gCurrentSong->unk568[i].unk0C;
                 b0 = p[0];
                 b1 = p[1];
                 if ((b0 == 0x80) & (b1 == 0)) {
-                    D_main_bss_801529C0->unk568[i].unk0C = NULL;
+                    gCurrentSong->unk568[i].unk0C = NULL;
                     done = 1;
                 } else {
                     if (b0 & 0x80) {
@@ -507,23 +507,23 @@ void stepSongPitchBendLanes(void) {
                         time = b0 & 0xFF;
                         len = 1;
                     }
-                    end = time + D_main_bss_801529C0->unk568[i].unk18;
-                    if ((u32) (D_main_bss_801529C0->unk568[i].unk04 + D_main_bss_801529C0->unk110[4]) >= end) {
-                        D_main_bss_801529C0->unk568[i].unk0C = (u8 *) D_main_bss_801529C0->unk568[i].unk0C + len;
-                        D_main_bss_801529C0->unk568[i].unk18 = end;
-                        q = D_main_bss_801529C0->unk568[i].unk0C;
+                    end = time + gCurrentSong->unk568[i].unk18;
+                    if ((u32) (gCurrentSong->unk568[i].unk04 + gCurrentSong->unk110[4]) >= end) {
+                        gCurrentSong->unk568[i].unk0C = (u8 *) gCurrentSong->unk568[i].unk0C + len;
+                        gCurrentSong->unk568[i].unk18 = end;
+                        q = gCurrentSong->unk568[i].unk0C;
                         b0 = q[0];
                         b1 = q[1];
                         if (b0 & 0x80) {
                             delta = ((s32) ((b1 | ((b0 & 0x7F) << 8)) << 17)) >> 17;
-                            D_main_bss_801529C0->unk568[i].unk0C = q + 2;
+                            gCurrentSong->unk568[i].unk0C = q + 2;
                         } else {
                             delta = ((s32) (b0 << 25)) >> 25;
-                            D_main_bss_801529C0->unk568[i].unk0C = q + 1;
+                            gCurrentSong->unk568[i].unk0C = q + 1;
                         }
-                        D_main_bss_801529C0->unk568[i].unk14 += delta;
-                        setChannelNoteCell(0x80, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, (D_main_bss_801529C0->unk568[i].unk14 >> 7) & 0xFF);
-                        setChannelNoteCell(0x81, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &D_main_bss_801529C0->unk568[i].unk14)[1] & 0x7F);
+                        gCurrentSong->unk568[i].unk14 += delta;
+                        setChannelNoteCell(0x80, gCurrentSong->unk568[i].unk20, D_main_bss_801529CB, (gCurrentSong->unk568[i].unk14 >> 7) & 0xFF);
+                        setChannelNoteCell(0x81, gCurrentSong->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &gCurrentSong->unk568[i].unk14)[1] & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -545,14 +545,14 @@ void stepSongModulationLanes(void) {
     s32 delta;
 
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk10 != NULL) {
+        if (gCurrentSong->unk568[i].unk10 != NULL) {
             done = 0;
             do {
-                p = D_main_bss_801529C0->unk568[i].unk10;
+                p = gCurrentSong->unk568[i].unk10;
                 b0 = p[0];
                 b1 = p[1];
                 if ((b0 == 0x80) & (b1 == 0)) {
-                    D_main_bss_801529C0->unk568[i].unk10 = NULL;
+                    gCurrentSong->unk568[i].unk10 = NULL;
                     done = 1;
                 } else {
                     if (b0 & 0x80) {
@@ -562,23 +562,23 @@ void stepSongModulationLanes(void) {
                         delta = b0 & 0xFF;
                         len = 1;
                     }
-                    end = D_main_bss_801529C0->unk568[i].unk1C + (s16) delta; // delta doubles as the time delta here (needed to match)
-                    if ((u32) (D_main_bss_801529C0->unk568[i].unk04 + D_main_bss_801529C0->unk110[4]) >= end) {
-                        D_main_bss_801529C0->unk568[i].unk10 = (u8 *) D_main_bss_801529C0->unk568[i].unk10 + len;
-                        D_main_bss_801529C0->unk568[i].unk1C = end;
-                        q = D_main_bss_801529C0->unk568[i].unk10;
+                    end = gCurrentSong->unk568[i].unk1C + (s16) delta; // delta doubles as the time delta here (needed to match)
+                    if ((u32) (gCurrentSong->unk568[i].unk04 + gCurrentSong->unk110[4]) >= end) {
+                        gCurrentSong->unk568[i].unk10 = (u8 *) gCurrentSong->unk568[i].unk10 + len;
+                        gCurrentSong->unk568[i].unk1C = end;
+                        q = gCurrentSong->unk568[i].unk10;
                         b0 = q[0];
                         b1 = q[1];
                         if (b0 & 0x80) {
                             delta = ((s32) ((b1 | ((b0 & 0x7F) << 8)) << 17)) >> 17;
-                            D_main_bss_801529C0->unk568[i].unk10 = q + 2;
+                            gCurrentSong->unk568[i].unk10 = q + 2;
                         } else {
                             delta = ((s32) (b0 << 24)) >> 24;
-                            D_main_bss_801529C0->unk568[i].unk10 = q + 1;
+                            gCurrentSong->unk568[i].unk10 = q + 1;
                         }
-                        D_main_bss_801529C0->unk568[i].unk16 += delta;
-                        setChannelNoteCell(0x01, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, (D_main_bss_801529C0->unk568[i].unk16 >> 7) & 0xFF);
-                        setChannelNoteCell(0x21, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &D_main_bss_801529C0->unk568[i].unk16)[1] & 0x7F);
+                        gCurrentSong->unk568[i].unk16 += delta;
+                        setChannelNoteCell(0x01, gCurrentSong->unk568[i].unk20, D_main_bss_801529CB, (gCurrentSong->unk568[i].unk16 >> 7) & 0xFF);
+                        setChannelNoteCell(0x21, gCurrentSong->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &gCurrentSong->unk568[i].unk16)[1] & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -604,7 +604,7 @@ s32 advanceSongRegion(void) {
     first = 1;
     active = 0;
     for (i = 0; i < 0x40; i++) {
-        song = D_main_bss_801529C0;
+        song = gCurrentSong;
         if (song->unk128[i].unk04 != NULL) {
             active = 1;
             while ((u32) (song->unk128[i].unk0C + song->unk110[4]) >= song->unk128[i].unk04->unk0) {
@@ -626,7 +626,7 @@ s32 advanceSongRegion(void) {
                     if (first) {
                         first = 0;
                         updateSongTempoTickRate(song->SNG_file->unk14);
-                        D_main_bss_801529C0->unkEC6++;
+                        gCurrentSong->unkEC6++;
                     }
                     break;
                 default:
@@ -642,55 +642,55 @@ s32 advanceSongRegion(void) {
                     } else {
                         song->unk568[i].unk0C = NULL;
                     }
-                    D_main_bss_801529C0->unk568[i].unk18 = 0;
-                    D_main_bss_801529C0->unk568[i].unk14 = 0x2000;
+                    gCurrentSong->unk568[i].unk18 = 0;
+                    gCurrentSong->unk568[i].unk14 = 0x2000;
                     if (((struct SNG_unk04_type *) trk)->unk8 != NULL) {
-                        D_main_bss_801529C0->unk568[i].unk10 = (u8 *) ((struct SNG_unk04_type *) trk)->unk8 + (u32) D_main_bss_801529C0->SNG_file;
+                        gCurrentSong->unk568[i].unk10 = (u8 *) ((struct SNG_unk04_type *) trk)->unk8 + (u32) gCurrentSong->SNG_file;
                     } else {
-                        D_main_bss_801529C0->unk568[i].unk10 = NULL;
+                        gCurrentSong->unk568[i].unk10 = NULL;
                     }
-                    D_main_bss_801529C0->unk568[i].unk1C = 0;
-                    D_main_bss_801529C0->unk568[i].unk16 = 0;
-                    D_main_bss_801529C0->unk568[i].unk20 = (D_main_bss_801529C0->SNG_file->unk08 + (u32) D_main_bss_801529C0->SNG_file)[i];
-                    D_main_bss_801529C0->unk568[i].unk21 = ev->unkB;
-                    D_main_bss_801529C0->unk568[i].unk22 = ev->unkA;
-                    D_main_bss_801529C0->unk568[i].unk23 = i;
+                    gCurrentSong->unk568[i].unk1C = 0;
+                    gCurrentSong->unk568[i].unk16 = 0;
+                    gCurrentSong->unk568[i].unk20 = (gCurrentSong->SNG_file->unk08 + (u32) gCurrentSong->SNG_file)[i];
+                    gCurrentSong->unk568[i].unk21 = ev->unkB;
+                    gCurrentSong->unk568[i].unk22 = ev->unkA;
+                    gCurrentSong->unk568[i].unk23 = i;
                     if (ev->unk4 != 0xFF) {
-                        ch = D_main_bss_801529C0->unk568[i].unk20;
+                        ch = gCurrentSong->unk568[i].unk20;
                         if (ch != 9) {
                             u8 idx;
                             u8 *ent;
 
-                            idx = D_main_bss_801529C0->banks[0].map[ev->unk4];
+                            idx = gCurrentSong->banks[0].map[ev->unk4];
                             if (idx != 0xFF) {
                                 // ent is assigned inside the store so that the store address is computed first (needed to match)
-                                D_main_bss_801529C0->channelProgram[ch] =
-                                    (ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
+                                gCurrentSong->channelProgram[ch] =
+                                    (ent = (u8 *) ((idx * 8) + (u32) gCurrentSong->banks[0].tbl),
                                      (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
                             }
                         } else {
                             u8 idx;
                             u8 *ent;
 
-                            idx = D_main_bss_801529C0->banks[1].map[ev->unk4];
+                            idx = gCurrentSong->banks[1].map[ev->unk4];
                             if (idx != 0xFF) {
-                                ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
-                                D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                                ent = (u8 *) ((idx * 8) + (u32) gCurrentSong->banks[1].tbl);
+                                gCurrentSong->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
                             }
                         }
                     }
                     if (ev->unk5 != 0xFF) {
-                        setChannelNoteCell(7, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ev->unk5);
+                        setChannelNoteCell(7, gCurrentSong->unk568[i].unk20, D_main_bss_801529CB, ev->unk5);
                     }
-                    D_main_bss_801529C0->unk128[i].unk04++;
+                    gCurrentSong->unk128[i].unk04++;
                     break;
                 }
-                song = D_main_bss_801529C0;
+                song = gCurrentSong;
             }
-            trk = D_main_bss_801529C0->unk128[i].unk08 + D_main_bss_801529C0->unk110[2];
-            D_main_bss_801529C0->unk128[i].unk08 = trk & 0xFFFF;
+            trk = gCurrentSong->unk128[i].unk08 + gCurrentSong->unk110[2];
+            gCurrentSong->unk128[i].unk08 = trk & 0xFFFF;
             trk >>= 16;
-            D_main_bss_801529C0->unk128[i].unk0C += trk + D_main_bss_801529C0->unk110[3];
+            gCurrentSong->unk128[i].unk0C += trk + gCurrentSong->unk110[3];
         }
     next:;
     }
@@ -704,15 +704,15 @@ static inline void applySongTempoEvents(void) {
     struct SNG_unk0C_type *ev;
     u32 tempo;
 
-    while (D_main_bss_801529C0->unkE6C->unk0 != -1U) {
-        ev = D_main_bss_801529C0->unkE6C;
-        if ((u32) (D_main_bss_801529C0->unkE74 + D_main_bss_801529C0->unk110[4]) < ev->unk0) {
+    while (gCurrentSong->unkE6C->unk0 != -1U) {
+        ev = gCurrentSong->unkE6C;
+        if ((u32) (gCurrentSong->unkE74 + gCurrentSong->unk110[4]) < ev->unk0) {
             break;
         }
         tempo = ev->unk4;
-        D_main_bss_801529C0->unk110[5] = tempo;
+        gCurrentSong->unk110[5] = tempo;
         setTrackVoiceTickBudget(tempo, D_main_bss_801529CB);
-        D_main_bss_801529C0->unkE6C++;
+        gCurrentSong->unkE6C++;
     }
 }
 
@@ -720,18 +720,18 @@ static inline void computeSongTickRate(void) {
     u32 rate;
     u32 t;
 
-    t = ((u32) (D_main_bss_801529C0->unk110[5] * 0x600) / 240) * ((D_main_bss_80142038 << 0x10) / D_main_bss_801440C0);
-    rate = t * D_main_bss_801529C0->unkEC2;
+    t = ((u32) (gCurrentSong->unk110[5] * 0x600) / 240) * ((D_main_bss_80142038 << 0x10) / D_main_bss_801440C0);
+    rate = t * gCurrentSong->unkEC2;
     t = rate >> 8; // reusing t is needed to match (keeps rate in v0)
-    D_main_bss_801529C0->unk110[2] = (u16) t;
-    D_main_bss_801529C0->unk110[3] = rate >> 24;
-    D_main_bss_801529C0->unk110[4] = D_main_bss_801529C0->unk110[3] >> 1;
+    gCurrentSong->unk110[2] = (u16) t;
+    gCurrentSong->unk110[3] = rate >> 24;
+    gCurrentSong->unk110[4] = gCurrentSong->unk110[3] >> 1;
 }
 
 void updateSongTempoTickRate(u32 arg0) {
-    D_main_bss_801529C0->unkE6C = D_main_bss_801529C0->unkE68;
-    D_main_bss_801529C0->unkE74 = arg0;
-    D_main_bss_801529C0->unkE70 = 0;
+    gCurrentSong->unkE6C = gCurrentSong->unkE68;
+    gCurrentSong->unkE74 = arg0;
+    gCurrentSong->unkE70 = 0;
     applySongTempoEvents();
     computeSongTickRate();
 }
@@ -1199,26 +1199,26 @@ void tickAllActiveSongs(void) {
         D_main_bss_801529CC = 0;
         for (i = 0; i < 8; i++) {
             if (D_main_bss_8014A8C0[i].v != 0) {
-                D_main_bss_801529C0 = &D_main_bss_80149A00[i];
+                gCurrentSong = &D_main_bss_80149A00[i];
                 D_main_bss_801529C8 = i;
                 D_main_bss_801499F8 = isAudioFaderRampActive(D_main_bss_8014A8C4[i].v);
                 applySongTempoEvents();
                 computeSongTickRate();
-                u = D_main_bss_801529C0->unkE70 + D_main_bss_801529C0->unk110[2];
-                D_main_bss_801529C0->unkE70 = u & 0xFFFF;
+                u = gCurrentSong->unkE70 + gCurrentSong->unk110[2];
+                gCurrentSong->unkE70 = u & 0xFFFF;
                 u >>= 16; // shifting u in place is needed to match
-                D_main_bss_801529C0->unkE74 += u + D_main_bss_801529C0->unk110[3];
+                gCurrentSong->unkE74 += u + gCurrentSong->unk110[3];
                 regionActive = advanceSongRegion();
                 tracksActive = stepActiveSongTracks();
                 stepSongPitchBendLanes();
                 stepSongModulationLanes();
                 for (j = 0; j < 0x40; j++) {
-                    t = D_main_bss_801529C0->unk568[j].unk00 + D_main_bss_801529C0->unk110[2];
-                    D_main_bss_801529C0->unk568[j].unk00 = t & 0xFFFF;
-                    D_main_bss_801529C0->unk568[j].unk04 += (t >> 16) + D_main_bss_801529C0->unk110[3];
+                    t = gCurrentSong->unk568[j].unk00 + gCurrentSong->unk110[2];
+                    gCurrentSong->unk568[j].unk00 = t & 0xFFFF;
+                    gCurrentSong->unk568[j].unk04 += (t >> 16) + gCurrentSong->unk110[3];
                 }
                 eventsActive = tickScheduledSongEvents();
-                ev = D_main_bss_801529C0->unkE78[1];
+                ev = gCurrentSong->unkE78[1];
                 while (ev != NULL) {
                     D_main_bss_801529CC++;
                     next = ev->unk00;
@@ -1229,7 +1229,7 @@ void tickAllActiveSongs(void) {
                         if (ev->unk04 != NULL) {
                             ev->unk04->unk00 = ev->unk00;
                         } else {
-                            D_main_bss_801529C0->unkE78[1] = ev->unk00;
+                            gCurrentSong->unkE78[1] = ev->unk00;
                         }
                         ev->unk00 = D_main_bss_801529C4;
                         if (D_main_bss_801529C4 != NULL) {

@@ -4,7 +4,7 @@
 #include "PR/os.h"
 #include "PR/ultratypes.h"
 
-extern OSContPad D_main_bss_80130B88[];
+extern OSContPad gPolledControllerPads[];
 extern f32 D_main_bss_80130BA4;
 
 extern u32 D_main_bss_80130B4C; /* gGameSettings.unlockAndSettingsFlags[0] */

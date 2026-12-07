@@ -201,13 +201,13 @@ void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
     p = &gPlayers[arg0->playerIndex].inner;
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         v = p->unk0CC[8];
-        if (D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.brakes1) {
+        if (gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.brakes1) {
             v -= 0.09375f;
         }
         if (v < 2.25f) {
             v = 2.25f;
         }
-        if (D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.thrust) {
+        if (gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.thrust) {
             v += 0.09375f;
             if (!getCraftAnimationSlotFlag(0)) {
                 setCraftAnimationSlotParams(0, 1, 0.0f);
@@ -217,8 +217,8 @@ void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
                 setCraftAnimationSlotParams(0, 1, 0.5f);
             }
         }
-        if (!(D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.brakes1) &&
-            !(D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.thrust)) {
+        if (!(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.brakes1) &&
+            !(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.thrust)) {
             if (p->unk0CC[7] < 3.0f) {
                 v += 0.09375f;
                 if (3.0f < v) {
@@ -244,12 +244,12 @@ void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
     updatePlayerCraftPhysics(p, dt);
     computeBootConfigScaledVec4(arg0->playerIndex, 0.28125f, 0.28125f, &D_main_bss_8013800C[arg0->playerIndex],
                                 (p->unk0CC[7] - 2.25f) / 3.375f + 1.5f, dt);
-    if (!(D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.look_around) &&
-        !(D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.roll)) {
-        poseAwingTrailNode(arg0->trailObj0, arg0->trailNode0, D_mission_overlay_8010BDD8[p->unk0B8][0] * -20.25f * 0.5f);
-        poseAwingTrailNode(arg0->trailObj2, arg0->trailNode2, D_mission_overlay_8010BDD8[p->unk0B8][0] * -31.5f * 0.5f);
-        poseAwingTrailNode(arg0->trailObj1, arg0->trailNode1, D_mission_overlay_8010BDD8[p->unk0B8][0] * -20.25f * 0.5f);
-        poseAwingTrailNode(arg0->trailObj3, arg0->trailNode3, D_mission_overlay_8010BDD8[p->unk0B8][0] * -31.5f * 0.5f);
+    if (!(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.look_around) &&
+        !(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.roll)) {
+        poseAwingTrailNode(arg0->trailObj0, arg0->trailNode0, gStickNormalized[p->unk0B8][0] * -20.25f * 0.5f);
+        poseAwingTrailNode(arg0->trailObj2, arg0->trailNode2, gStickNormalized[p->unk0B8][0] * -31.5f * 0.5f);
+        poseAwingTrailNode(arg0->trailObj1, arg0->trailNode1, gStickNormalized[p->unk0B8][0] * -20.25f * 0.5f);
+        poseAwingTrailNode(arg0->trailObj3, arg0->trailNode3, gStickNormalized[p->unk0B8][0] * -31.5f * 0.5f);
     }
 }
 
@@ -286,7 +286,7 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
     best = 0xFFFF;
     arg3 *= 1.1f;
     for (i = 0; D_mission_overlay_80109874[i] != 0xFFFF; i++) {
-        idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_80109874[i]], &iter);
+        idx = findActiveNpcInSlotChain(gNpcCategoryHeads[D_mission_overlay_80109874[i]], &iter);
         while (idx != 0xFFFF) {
             ctx = getNpcContextByIndex(idx);
             if (!(ctx->unk14 & 0x100)) {
@@ -373,7 +373,7 @@ void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
     } else {
         lookupHmtTextureByName(o->object, "a", 0, m[0], 0, 0);
     }
-    if (D_main_bss_80138D18[*(s32 *)arg0].camera->unk04 == 3) {
+    if (gSceneViewSlots[*(s32 *)arg0].camera->unk04 == 3) {
         bit = arg1 & 1;
         accumulateVectorInObjectFrame(m[0], D_mission_overlay_80109880[bit], o);
         if (bit != 0) {
@@ -416,7 +416,7 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
     if (gPlayers[p->unk0B8].inner.unk180.flags & 1) {
         if (p->unk160[0] > 0.0f) {
             p->unk160[0] = p->unk160[0] - dt;
-        } else if (D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_blasters) {
+        } else if (gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.fire_blasters) {
             if (gPlayers[arg0->playerIndex].inner.fire_mode == 1) {
                 p->unk160[0] = p->unk160[0] + p->unk160[2];
                 emitTexturedImpactEffect((u8 *)arg0, p->blaster_to_fire, &spA8);
@@ -431,11 +431,11 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
                 play3DSoundEvent(0, (struct Unk3DVecCopy *)&spA8, (struct Unk3DVecCopy *)p->frame.v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
             }
         }
-        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (D_main_bss_80130B88[arg0->playerIndex].button & 0xFF) & (u8)D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_secondary, spD8, p->unk0B6)) {
+        if (tickHudInstanceTargetingAndSpawns(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[arg0->playerIndex].button & 0xFF) & (u8)gControllerBindings[arg0->playerIndex].asStruct.fire_secondary, spD8, p->unk0B6)) {
             dispatchHudInstanceWeaponEffect(0, p->unk0B6, p->frame.f, (void *)p->object, p->unk178, arg0->missileSide, spD8[0]);
             arg0->missileSide ^= 1;
         }
-        if (D_main_bss_80130B88[arg0->playerIndex].button & D_mission_overlay_8010BE18[arg0->playerIndex].asStruct.fire_mode) {
+        if (gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.fire_mode) {
             p->blaster_to_fire = 0;
             p->fire_mode ^= 1;
         }
@@ -448,7 +448,7 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
     {
         arg0->lockTarget = lock;
         mat34CrossRowsAndCopyPos(sp28.m, p->frame.m, 1.0f);
-        if (D_main_bss_80138D18[arg0->playerIndex].camera->unk04 == 3) {
+        if (gSceneViewSlots[arg0->playerIndex].camera->unk04 == 3) {
             // needed to match: with one plain block, cse skips around it and then reuses &sp98 from the
             // acquireLockOnTarget call (a saved register up to transformVec3ByMat34). Two identical arms give the
             // block a label, which stops the skip; the jump pass merges the arms again, so no code is added.
@@ -511,7 +511,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
     u16 args[2];
     f32 *spawnArgs;
 
-    if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) {
+    if (arg1 != 2 && (gMissionFlags & 4)) {
         return 1;
     }
     switch (arg1) {
@@ -535,8 +535,8 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         playerAwingInit(state, (s32)*spawnArgs, hasSlot);
         p->unk178 = refreshPlayerSecondaryWeaponHud(0);
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)D_mission_overlay_8010986C);
-        popNpcSlotFromTail(D_main_bss_80139560[1], self);
-        popNpcSlotFromTail(D_main_bss_80139560[14], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[1], self);
+        popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 0);
         args[0] = self->unk16;
         args[1] = p->unk0B4;
@@ -575,7 +575,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         p = &gPlayers[*state].inner;
         enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (D_main_bss_80138D18[p->unk0B8].camera->unk04 != 3) {
+            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
                 addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);

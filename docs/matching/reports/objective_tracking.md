@@ -8,7 +8,7 @@ register allocation only:
 - Target: `item` (the `getLevelDatItemByName` result) in s0, `result` (the s32 accumulator, set to 0 before the call)
   in s1, `damage` in s2. Mine puts `result` in s0 and `item` in s1.
 - In the target the damage-the-record branch (`else` of `item->unk6 != 0xFFFF`) addresses the record through a3
-  (`move a3,s0` right after loading `D_main_bss_80137CE4`), and its last argument load is `lw a3,0x74(a3)`. So
+  (`move a3,s0` right after loading `gMissionDifficulty`), and its last argument load is `lw a3,0x74(a3)`. So
   the original had a separate pseudo for the record pointer in that branch. A plain `rec = item;` copy, a
   `static inline` helper taking the record, and a cast through another type were all copy-propagated away by gcc.
 - Tried: declaration order of `item`/`result`, `result = 0` before/after the call (after the call makes result a
@@ -33,7 +33,7 @@ register allocation only:
 - The missing `move a3,s0`: `.cse` / `.cse2` showed cse replacing `rec` with `item` and deleting the copy. cse keeps
   the copy only when `rec` is live outside the cse block (`make_regs_eqv`). A no-op if/else with the copy in both
   arms does that: jump1 hoists an arm of one single set, so each arm needs two sets. The arms are
-  `idx = D_main_bss_80137CE4; rec = item;` under `if (damage > 0)`; jump2 cross-jumps them after reload.
+  `idx = gMissionDifficulty; rec = item;` under `if (damage > 0)`; jump2 cross-jumps them after reload.
 - With the subtraction inside the arms the copy was there but item/result were swapped (score 20): `.greg` showed
   result (9 refs over 29 insns, priority 3*9/29) beating item (3*9/48). Moving the subtraction and store after the
   join cut result to 7 refs (2*7/29 < 3*9/48), so item gets s0 (13 -> 2).

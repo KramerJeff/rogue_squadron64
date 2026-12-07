@@ -29,7 +29,7 @@ Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follow
   `rand()` after `st->unk2D = 0` (the store sits in the delay slot of the jal).
 - `playerSnowSpeederUpdate`: two switches. The `D_main_8009EBBC` path has its own small switch (cases 2, 3, 4, 9) and
   its case 2 jumps into the table switch's case 2 after `cancelSceneQueueHandle` (`goto L_destroy`). The main switch
-  is written after `if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) return 1;` (an `else if` makes gcc CSE the
+  is written after `if (arg1 != 2 && (gMissionFlags & 4)) return 1;` (an `else if` makes gcc CSE the
   `andi`). Case 4 of the table switch needs a copy of `arg2` (`a4 = arg2`), like `spawnArgs` in case 1. In case 1 the
   global store `D_mission_overlay_8010B6D0 = state` has to come after the `p = &gPlayers[(s32)arg2[0]]` line.
   `arg2[0]` is passed straight on as `f32` (a `lw` into the argument register) to the two callees.
@@ -97,7 +97,7 @@ this tree's types; the build-check fork's C was only used as a map (it relied on
 What the function does: the snow speeder's per-frame flap/speed update. Brakes2/brakes3 (left/right) open the
 lower flaps over 0.5 s and slow the craft to `min + (max - min) / 3`, both brakes give `min`, thrust gives the
 boost speed; the speed limits are halved while the tow cable is attached (`unk2D`). The upper flaps follow the
-stick roll (`D_mission_overlay_8010BDD8[i][0]`) through `1 - cos(x * pi/2)` when look-around is not held. Then
+stick roll (`gStickNormalized[i][0]`) through `1 - cos(x * pi/2)` when look-around is not held. Then
 the usual accel/decel step on `unk0CC[7..10]`, `updatePlayerCraftPhysics`, `computeBootConfigScaledVec4`.
 
 Score history: 89 (first compile, two instructions short) -> 61 -> 47 -> 7 -> 5 -> 3 -> 2. Permuter: two runs

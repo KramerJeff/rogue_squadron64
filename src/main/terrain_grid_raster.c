@@ -334,8 +334,8 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
     w = D_main_bss_80132DB4;
     h = D_main_bss_80132DBC;
     dz = ((f32) D_main_bss_80132DB8 - arg0[0][2]) + 0.5f;
-    wd = D_main_bss_80136DC0.width;
-    base = D_main_bss_80136DC0.tile_indices;
+    wd = gLevelTerrain.width;
+    base = gLevelTerrain.tile_indices;
     if (D_main_bss_80132DB0 < 0) {
         tile = base;
         clip = 1;
@@ -347,18 +347,18 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
         tile = base;
         tile += D_main_bss_80132DB0;
     }
-    if (D_main_bss_80132DB8 >= D_main_bss_80136DC0.height) {
+    if (D_main_bss_80132DB8 >= gLevelTerrain.height) {
         clip = 1;
-        tile += D_main_bss_80136DC0.width * (D_main_bss_80136DC0.height - 1);
+        tile += gLevelTerrain.width * (gLevelTerrain.height - 1);
     } else if (D_main_bss_80132DB8 < 0) {
         clip = 1;
     } else {
-        tile += D_main_bss_80136DC0.width * D_main_bss_80132DB8;
+        tile += gLevelTerrain.width * D_main_bss_80132DB8;
     }
-    if (D_main_bss_80132DB0 + D_main_bss_80132DB4 >= D_main_bss_80136DC0.width) {
+    if (D_main_bss_80132DB0 + D_main_bss_80132DB4 >= gLevelTerrain.width) {
         clip = 1;
     }
-    if (D_main_bss_80132DB8 + D_main_bss_80132DBC >= D_main_bss_80136DC0.height) {
+    if (D_main_bss_80132DB8 + D_main_bss_80132DBC >= gLevelTerrain.height) {
         clip = 1;
     }
     for (row = 0; row < h; row++) {
@@ -369,7 +369,7 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
             if (*hi == -0x80 && D_main_bss_80131DB0[0][idx] == *hi) {
                 goto empty;
             }
-            t = &D_main_bss_80136DC0.tiles[*tile & 0x1FFF];
+            t = &gLevelTerrain.tiles[*tile & 0x1FFF];
             if (*hi < t->min_height || t->max_height < *(lo = &D_main_bss_80131DB0[0][idx])) {
                 D_main_bss_80131DB0[0][idx] = 0x7F;
                 *hi = 0x7F;
@@ -396,8 +396,8 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
             }
             D_main_bss_80132DC0[row][x] = node;
             face = &node->mesh->face;
-            face->posX = (((f32) (x + D_main_bss_80132DB0) * 2.0f + D_main_bss_80136DC0.unk20[0]) - arg1[0]) * 512.0f * 0.5f;
-            face->posZ = (((f32) (row + D_main_bss_80132DB8) * 2.0f + D_main_bss_80136DC0.unk2C[0]) - arg1[2]) * 512.0f * 0.5f;
+            face->posX = (((f32) (x + D_main_bss_80132DB0) * 2.0f + gLevelTerrain.unk20[0]) - arg1[0]) * 512.0f * 0.5f;
+            face->posZ = (((f32) (row + D_main_bss_80132DB8) * 2.0f + gLevelTerrain.unk2C[0]) - arg1[2]) * 512.0f * 0.5f;
             face->posY = 0;
             face->lod[0] = 0;
             if (last == NULL) {
@@ -443,26 +443,26 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *arg0, Vec3f arg1) {
         empty:
             D_main_bss_80132DC0[row][x] = NULL;
         next:
-            if (!clip || ((x + D_main_bss_80132DB0) >= 0 && (x + D_main_bss_80132DB0) + 1 < D_main_bss_80136DC0.width)) {
+            if (!clip || ((x + D_main_bss_80132DB0) >= 0 && (x + D_main_bss_80132DB0) + 1 < gLevelTerrain.width)) {
                 tile++;
             }
             dx += 1.0f;
         }
         if (!clip) {
-            tile += D_main_bss_80136DC0.width - w;
+            tile += gLevelTerrain.width - w;
         } else {
             if (D_main_bss_80132DB0 < 0) {
-                tile = D_main_bss_80136DC0.tile_indices;
-            } else if (D_main_bss_80132DB0 >= D_main_bss_80136DC0.width) {
-                tile = D_main_bss_80136DC0.tile_indices + (D_main_bss_80136DC0.width - 1);
+                tile = gLevelTerrain.tile_indices;
+            } else if (D_main_bss_80132DB0 >= gLevelTerrain.width) {
+                tile = gLevelTerrain.tile_indices + (gLevelTerrain.width - 1);
             } else {
-                tile = D_main_bss_80136DC0.tile_indices + D_main_bss_80132DB0;
+                tile = gLevelTerrain.tile_indices + D_main_bss_80132DB0;
             }
             r = D_main_bss_80132DB8 + row;
-            if (r + 1 >= D_main_bss_80136DC0.height) {
-                tile += D_main_bss_80136DC0.width * (D_main_bss_80136DC0.height - 1);
+            if (r + 1 >= gLevelTerrain.height) {
+                tile += gLevelTerrain.width * (gLevelTerrain.height - 1);
             } else if (r >= 0) {
-                tile += D_main_bss_80136DC0.width * (r + 1);
+                tile += gLevelTerrain.width * (r + 1);
             }
         }
         dz += 1.0f;
@@ -673,13 +673,13 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     recycleGridCellToFreeList();
     p = (struct Mat4x3Box *) (cam + 0x28);
     idx = (s32) D_main_bss_80137A68[D_main_bss_8013889C & 1];
-    D_main_bss_80130C10[0][0] = (p->m[3][0] - D_main_bss_80136DC0.unk14[0]) * 0.5f;
-    D_main_bss_80130C10[0][1] = (p->m[3][1] - D_main_bss_80136DC0.unk14[1]) * 0.5f;
+    D_main_bss_80130C10[0][0] = (p->m[3][0] - gLevelTerrain.unk14[0]) * 0.5f;
+    D_main_bss_80130C10[0][1] = (p->m[3][1] - gLevelTerrain.unk14[1]) * 0.5f;
     x = D_main_bss_80130C50 * -4.0f;
     fov = (arg2 + 4.0f) * 0.5f;
     a = (fov * 3.1415927f) / 180.0f;
     D_main_bss_80137A74 = D_main_bss_80137A60;
-    D_main_bss_80130C10[0][2] = (p->m[3][2] - D_main_bss_80136DC0.unk14[2]) * 0.5f;
+    D_main_bss_80130C10[0][2] = (p->m[3][2] - gLevelTerrain.unk14[2]) * 0.5f;
     D_main_bss_80137A50 = (u8 (*)[100])idx;
     v[0] = x;
     v[1] = -3.0f;
@@ -702,9 +702,9 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     transformVec3ByMat34(m.m, v, D_main_bss_80130C10[3]);
     v[0] = -v[0];
     transformVec3ByMat34(m.m, v, D_main_bss_80130C10[4]);
-    arg0[0] = 2.0f * (s32) (D_main_bss_80130C10[0][0] + (D_main_bss_80136DC0.unk14[0] * 0.5f));
-    arg0[2] = 2.0f * (s32) (D_main_bss_80130C10[0][2] + (D_main_bss_80136DC0.unk14[2] * 0.5f));
-    arg0[1] = D_main_bss_80136DC0.unk14[1];
+    arg0[0] = 2.0f * (s32) (D_main_bss_80130C10[0][0] + (gLevelTerrain.unk14[0] * 0.5f));
+    arg0[2] = 2.0f * (s32) (D_main_bss_80130C10[0][2] + (gLevelTerrain.unk14[2] * 0.5f));
+    arg0[1] = gLevelTerrain.unk14[1];
     binPolygonIntoTerrainGrid(D_main_bss_80130C10);
     cell = streamTerrainGridCellsByDistance(D_main_bss_80130C10, arg0);
     if (cell == NULL) {
@@ -721,26 +721,26 @@ void markLowLodCellsInGrid(f32 arg0, f32 arg1, f32 arg2, f32 arg3) {
     s32 var_t0;
     s32 var_t2;
 
-    var_t2 = (s32) ((arg0 - D_main_bss_80136DC0.unk20[0]) * 0.5f);
+    var_t2 = (s32) ((arg0 - gLevelTerrain.unk20[0]) * 0.5f);
     if (var_t2 < 0) {
         var_t2 = 0;
     }
-    var_a2 = (s32) ((arg1 - D_main_bss_80136DC0.unk20[0]) * 0.5f);
-    if (var_a2 >= (s32) D_main_bss_80136DC0.width) {
-        var_a2 = D_main_bss_80136DC0.width - 1;
+    var_a2 = (s32) ((arg1 - gLevelTerrain.unk20[0]) * 0.5f);
+    if (var_a2 >= (s32) gLevelTerrain.width) {
+        var_a2 = gLevelTerrain.width - 1;
     }
-    var_a1 = (s32) ((arg2 - D_main_bss_80136DC0.unk2C[0]) * 0.5f);
+    var_a1 = (s32) ((arg2 - gLevelTerrain.unk2C[0]) * 0.5f);
     if (var_a1 < 0) {
         var_a1 = 0;
     }
-    var_t0 = (s32) ((arg3 - D_main_bss_80136DC0.unk2C[0]) * 0.5f);
-    if (var_t0 >= (s32) D_main_bss_80136DC0.height) {
-        var_t0 = D_main_bss_80136DC0.height - 1;
+    var_t0 = (s32) ((arg3 - gLevelTerrain.unk2C[0]) * 0.5f);
+    if (var_t0 >= (s32) gLevelTerrain.height) {
+        var_t0 = gLevelTerrain.height - 1;
     }
     for (; var_a1 <= var_t0; var_a1++) {
         for (var_a0 = var_t2; var_a0 <= var_a2; var_a0++) {
-            D_main_bss_80136DC0.tile_indices[var_a0 + (var_a1 * D_main_bss_80136DC0.width)] |= 0x8000;
-            D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[var_a0 + (var_a1 * D_main_bss_80136DC0.width)] & 0x1FFF].flags |= 1;
+            gLevelTerrain.tile_indices[var_a0 + (var_a1 * gLevelTerrain.width)] |= 0x8000;
+            gLevelTerrain.tiles[gLevelTerrain.tile_indices[var_a0 + (var_a1 * gLevelTerrain.width)] & 0x1FFF].flags |= 1;
         }
     }
 }
@@ -752,26 +752,26 @@ void markHighLodCellsInGrid(f32 arg0, f32 arg1, f32 arg2, f32 arg3) {
     s32 var_t0;
     s32 var_t2;
 
-    var_t2 = (s32) ((arg0 - D_main_bss_80136DC0.unk20[0]) * 0.5f);
+    var_t2 = (s32) ((arg0 - gLevelTerrain.unk20[0]) * 0.5f);
     if (var_t2 < 0) {
         var_t2 = 0;
     }
-    var_a2 = (s32) ((arg1 - D_main_bss_80136DC0.unk20[0]) * 0.5f);
-    if (var_a2 >= (s32) D_main_bss_80136DC0.width) {
-        var_a2 = D_main_bss_80136DC0.width - 1;
+    var_a2 = (s32) ((arg1 - gLevelTerrain.unk20[0]) * 0.5f);
+    if (var_a2 >= (s32) gLevelTerrain.width) {
+        var_a2 = gLevelTerrain.width - 1;
     }
-    var_a1 = (s32) ((arg2 - D_main_bss_80136DC0.unk2C[0]) * 0.5f);
+    var_a1 = (s32) ((arg2 - gLevelTerrain.unk2C[0]) * 0.5f);
     if (var_a1 < 0) {
         var_a1 = 0;
     }
-    var_t0 = (s32) ((arg3 - D_main_bss_80136DC0.unk2C[0]) * 0.5f);
-    if (var_t0 >= (s32) D_main_bss_80136DC0.height) {
-        var_t0 = D_main_bss_80136DC0.height - 1;
+    var_t0 = (s32) ((arg3 - gLevelTerrain.unk2C[0]) * 0.5f);
+    if (var_t0 >= (s32) gLevelTerrain.height) {
+        var_t0 = gLevelTerrain.height - 1;
     }
     for (; var_a1 <= var_t0; var_a1++) {
         for (var_a0 = var_t2; var_a0 <= var_a2; var_a0++) {
-            D_main_bss_80136DC0.tile_indices[var_a0 + (var_a1 * D_main_bss_80136DC0.width)] |= 0x4000;
-            D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[var_a0 + (var_a1 * D_main_bss_80136DC0.width)] & 0x1FFF].flags |= 2;
+            gLevelTerrain.tile_indices[var_a0 + (var_a1 * gLevelTerrain.width)] |= 0x4000;
+            gLevelTerrain.tiles[gLevelTerrain.tile_indices[var_a0 + (var_a1 * gLevelTerrain.width)] & 0x1FFF].flags |= 2;
         }
     }
 }
@@ -780,8 +780,8 @@ int sprintf(char *, const char *, ...);
 s32 get_asset_size_extra(s32, char *);
 s32 teardownAssetDma(OSId, void *);
 s32 getLevelTimeLimit(void);
-extern s32 D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
+extern s32 gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
 
 /* The lighting block as an array: the global light at 0x0C is light 0. */
 struct LightingView {
@@ -828,84 +828,84 @@ s32 load_level_hmp(const s32 arg0, char *arg1) {
     f32 z;
 
     sprintf(path, "%s/hmp", arg1);
-    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    size = get_asset_size_extra(gDataManifestSlot, path);
     hmpFile = rs_malloc(size, 0);
-    i = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *) i, 0, size, hmpFile);
-    teardownAssetDma(D_main_bss_80138920, (void *) i);
+    i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, hmpFile);
+    teardownAssetDma(gMainLoopWorkerId, (void *) i);
     hmpFile->tiles = (struct hmp_tile *) ((u8 *) hmpFile->tiles + (s32) hmpFile);
     hmpFile->light_data = (struct lighting_data *) ((u8 *) hmpFile->light_data + (s32) hmpFile);
-    D_main_bss_80136DC0.tile_indices = hmpFile->tile_indices;
-    D_main_bss_80136DC0.tiles = hmpFile->tiles;
+    gLevelTerrain.tile_indices = hmpFile->tile_indices;
+    gLevelTerrain.tiles = hmpFile->tiles;
 
     tiles = hmpFile->tile_count;
     for (i = 0; i < tiles; i++) {
         size = 0;
         for (n = 1; n < 4; n++) {
             for (c = 1; c < 4; c++) {
-                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[(c - 1) + n * 5];
+                d = gLevelTerrain.tiles[i].height_values[n * 5 + c] - gLevelTerrain.tiles[i].height_values[(c - 1) + n * 5];
                 if (d >= 0) {
                     size += d;
                 } else {
-                    size += D_main_bss_80136DC0.tiles[i].height_values[(c - 1) + n * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                    size += gLevelTerrain.tiles[i].height_values[(c - 1) + n * 5] - gLevelTerrain.tiles[i].height_values[n * 5 + c];
                 }
-                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[(c + 1) + n * 5];
+                d = gLevelTerrain.tiles[i].height_values[n * 5 + c] - gLevelTerrain.tiles[i].height_values[(c + 1) + n * 5];
                 if (d >= 0) {
                     size += d;
                 } else {
-                    size += D_main_bss_80136DC0.tiles[i].height_values[(c + 1) + n * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                    size += gLevelTerrain.tiles[i].height_values[(c + 1) + n * 5] - gLevelTerrain.tiles[i].height_values[n * 5 + c];
                 }
-                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[c + (n - 1) * 5];
+                d = gLevelTerrain.tiles[i].height_values[n * 5 + c] - gLevelTerrain.tiles[i].height_values[c + (n - 1) * 5];
                 if (d >= 0) {
                     size += d;
                 } else {
-                    size += D_main_bss_80136DC0.tiles[i].height_values[c + (n - 1) * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                    size += gLevelTerrain.tiles[i].height_values[c + (n - 1) * 5] - gLevelTerrain.tiles[i].height_values[n * 5 + c];
                 }
-                d = D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c] - D_main_bss_80136DC0.tiles[i].height_values[c + (n + 1) * 5];
+                d = gLevelTerrain.tiles[i].height_values[n * 5 + c] - gLevelTerrain.tiles[i].height_values[c + (n + 1) * 5];
                 if (d >= 0) {
                     size += d;
                 } else {
-                    size += D_main_bss_80136DC0.tiles[i].height_values[c + (n + 1) * 5] - D_main_bss_80136DC0.tiles[i].height_values[n * 5 + c];
+                    size += gLevelTerrain.tiles[i].height_values[c + (n + 1) * 5] - gLevelTerrain.tiles[i].height_values[n * 5 + c];
                 }
             }
         }
         if (size < 20) {
-            D_main_bss_80136DC0.tiles[i].flags |= 1;
+            gLevelTerrain.tiles[i].flags |= 1;
         }
     }
 
     x = hmpFile->floats[0];
-    D_main_bss_80136DC0.unk20[0] = x;
-    D_main_bss_80136DC0.unk20[1] = x + hmpFile->width * 2.0f;
+    gLevelTerrain.unk20[0] = x;
+    gLevelTerrain.unk20[1] = x + hmpFile->width * 2.0f;
     z = hmpFile->floats[2];
-    D_main_bss_80136DC0.unk2C[0] = z;
-    D_main_bss_80136DC0.unk2C[1] = z + hmpFile->height * 2.0f;
-    D_main_bss_80136DC0.unk20[2] = hmpFile->width * 2.0f;
-    D_main_bss_80136DC0.unk2C[2] = hmpFile->height * 2.0f;
-    D_main_bss_80136DC0.width = hmpFile->width;
-    D_main_bss_80136DC0.height = hmpFile->height;
-    D_main_bss_80136DC0.unk10 = hmpFile->scales[1] * 256.0f;
-    D_main_bss_80136DC0.unk14[0] = x;
-    D_main_bss_80136DC0.unk14[1] = hmpFile->floats[1];
-    D_main_bss_80136DC0.unk14[2] = z;
-    D_main_bss_80136DC0.unk08 = rs_malloc(D_main_bss_80136DC0.width * D_main_bss_80136DC0.height * 2, 0);
-    for (i = 0; i < D_main_bss_80136DC0.width * D_main_bss_80136DC0.height; i++) {
-        D_main_bss_80136DC0.unk08[i] = 0xFFFF;
+    gLevelTerrain.unk2C[0] = z;
+    gLevelTerrain.unk2C[1] = z + hmpFile->height * 2.0f;
+    gLevelTerrain.unk20[2] = hmpFile->width * 2.0f;
+    gLevelTerrain.unk2C[2] = hmpFile->height * 2.0f;
+    gLevelTerrain.width = hmpFile->width;
+    gLevelTerrain.height = hmpFile->height;
+    gLevelTerrain.unk10 = hmpFile->scales[1] * 256.0f;
+    gLevelTerrain.unk14[0] = x;
+    gLevelTerrain.unk14[1] = hmpFile->floats[1];
+    gLevelTerrain.unk14[2] = z;
+    gLevelTerrain.unk08 = rs_malloc(gLevelTerrain.width * gLevelTerrain.height * 2, 0);
+    for (i = 0; i < gLevelTerrain.width * gLevelTerrain.height; i++) {
+        gLevelTerrain.unk08[i] = 0xFFFF;
     }
-    for (i = 0; i < D_main_bss_80136DC0.width * D_main_bss_80136DC0.height; i++) {
-        if (D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[i] & 0x1FFF].flags & 1) {
-            D_main_bss_80136DC0.tile_indices[i] |= 0x8000;
+    for (i = 0; i < gLevelTerrain.width * gLevelTerrain.height; i++) {
+        if (gLevelTerrain.tiles[gLevelTerrain.tile_indices[i] & 0x1FFF].flags & 1) {
+            gLevelTerrain.tile_indices[i] |= 0x8000;
         }
     }
 
     sprintf(path, "%s_TEX", arg1);
-    size = get_asset_size_extra(D_main_bss_80137CFC, path);
-    D_main_bss_80136DC0.tex_pointer = rs_malloc(size, 0);
-    i = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *) i, 0, size, D_main_bss_80136DC0.tex_pointer);
-    teardownAssetDma(D_main_bss_80138920, (void *) i);
+    size = get_asset_size_extra(gDataManifestSlot, path);
+    gLevelTerrain.tex_pointer = rs_malloc(size, 0);
+    i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, gLevelTerrain.tex_pointer);
+    teardownAssetDma(gMainLoopWorkerId, (void *) i);
     for (i = 0; i < hmpFile->texture_count; i++) {
-        ((u16 *) D_main_bss_80136DC0.tex_pointer)[(i << 1) | 1] = 0xFFFF;
+        ((u16 *) gLevelTerrain.tex_pointer)[(i << 1) | 1] = 0xFFFF;
     }
 
     pass = 0;
@@ -947,7 +947,7 @@ s32 load_level_hmp(const s32 arg0, char *arg1) {
                     D_main_bss_80136E20[n].dir[1] = v[1];
                     D_main_bss_80136E20[n].dir[2] = v[2];
                 }
-                D_main_bss_80136DC0.lights[n++] = &LIGHTS[i];
+                gLevelTerrain.lights[n++] = &LIGHTS[i];
             } else if (LIGHTS[i].active == 1) {
                 if (LIGHTS[i].mode != 0 && pass == 1) {
                     LIGHTS[i].rgb_intensity[0] = -LIGHTS[i].rgb_intensity[0];
@@ -969,11 +969,11 @@ s32 load_level_hmp(const s32 arg0, char *arg1) {
         }
     }
     if (n < 4) {
-        D_main_bss_80136DC0.lights[n] = NULL;
+        gLevelTerrain.lights[n] = NULL;
     }
-    D_main_bss_80136DC0.rgb[0] = hmpFile->light_data->terrain_shadow_color.r;
-    D_main_bss_80136DC0.rgb[1] = hmpFile->light_data->terrain_shadow_color.g;
-    D_main_bss_80136DC0.rgb[2] = hmpFile->light_data->terrain_shadow_color.b;
+    gLevelTerrain.rgb[0] = hmpFile->light_data->terrain_shadow_color.r;
+    gLevelTerrain.rgb[1] = hmpFile->light_data->terrain_shadow_color.g;
+    gLevelTerrain.rgb[2] = hmpFile->light_data->terrain_shadow_color.b;
     D_main_bss_80136FB0[0] = hmpFile->light_data->world_light_color.r / 255.0f;
     D_main_bss_80136FB0[1] = hmpFile->light_data->world_light_color.g / 255.0f;
     D_main_bss_80136FB0[2] = hmpFile->light_data->world_light_color.b / 255.0f;
@@ -1050,7 +1050,7 @@ s32 requestViFeatureChange(s32);
 s32 beginSceneRenderFrame(s32);
 extern s32 D_8010CA1C;
 extern u8 D_main_bss_80138838;
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern f32 D_main_bss_80136FBC;
 extern s32 D_main_bss_80138898;
 extern s32 D_main_bss_80138928;
@@ -1123,7 +1123,7 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
             setViewStateBytesAndFadeScale(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b, near, 32.0f / (far - near));
             setMissionLevelInitByte(1);
             cond = 0;
-            if (D_main_bss_80130B39 != 1) {
+            if (gCinematicActive != 1) {
                 if (++s->unk108 >= 5 && !(D_main_bss_80130B50 & 1) && !(D_8010CA1C & 1)) {
                     cond = D_main_bss_80138838 == 0;
                 }
@@ -1144,14 +1144,14 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
                     s->unk58 &= 0xCFFFFFFF;
                     s->unkB4 &= 0xCFFFFFFF;
                 }
-                if (D_main_bss_80130B39 == 0 && !(D_main_bss_80138898 & 1) && !isCameraTransitionIdle()) {
+                if (gCinematicActive == 0 && !(D_main_bss_80138898 & 1) && !isCameraTransitionIdle()) {
                     D_main_bss_80138898 |= 0x11;
                     D_main_bss_80138928 &= ~0x11;
                 }
             }
-            s->unk10C[0] = D_main_bss_80138D18[0].camera->unk28.m[0][2];
-            s->unk10C[1] = D_main_bss_80138D18[0].camera->unk28.m[1][2];
-            s->unk10C[2] = D_main_bss_80138D18[0].camera->unk28.m[2][2];
+            s->unk10C[0] = gSceneViewSlots[0].camera->unk28.m[0][2];
+            s->unk10C[1] = gSceneViewSlots[0].camera->unk28.m[1][2];
+            s->unk10C[2] = gSceneViewSlots[0].camera->unk28.m[2][2];
             normalize_vector(s->unk10C);
             if (cell != NULL) {
                 *(void **) ((u8 *) s + 0x6C) = cell; // needed to match: a non-struct store keeps it ahead of the D_main_bss_80136DD0 load
@@ -1166,7 +1166,7 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
                 *arg2->unk8 = s;
                 s->prev = NULL;
             }
-            if (D_main_bss_80130B39 != 1 || gCurrentLevel != 0x13) {
+            if (gCinematicActive != 1 || gCurrentLevel != 0x13) {
                 slotDispatcherIter(s->unk104, 4, arg2);
             }
             requestViFeatureChange(D_main_bss_80138898);
@@ -1196,12 +1196,12 @@ void computeGridTileEdgeAdjacencyMasks(void) {
 
     masks = rs_malloc(hmpFile->tile_count, 0);
     rs_memset(masks, 0xFF, hmpFile->tile_count);
-    p = D_main_bss_80136DC0.tile_indices;
-    for (y = 0; y < D_main_bss_80136DC0.height; y++) {
-        for (x = 0; x < D_main_bss_80136DC0.width; x++, p++) {
+    p = gLevelTerrain.tile_indices;
+    for (y = 0; y < gLevelTerrain.height; y++) {
+        for (x = 0; x < gLevelTerrain.width; x++, p++) {
             m = masks[*p & 0x1FFF];
             if (x > 0) {
-                v = D_main_bss_80136DC0.tile_indices[y * D_main_bss_80136DC0.width + x - 1];
+                v = gLevelTerrain.tile_indices[y * gLevelTerrain.width + x - 1];
                 if (!(v & 0xC000)) {
                     m &= ~0x10;
                 }
@@ -1209,8 +1209,8 @@ void computeGridTileEdgeAdjacencyMasks(void) {
                     m &= ~1;
                 }
             }
-            if (x < D_main_bss_80136DC0.width - 1) {
-                v = D_main_bss_80136DC0.tile_indices[y * D_main_bss_80136DC0.width + x + 1];
+            if (x < gLevelTerrain.width - 1) {
+                v = gLevelTerrain.tile_indices[y * gLevelTerrain.width + x + 1];
                 if (!(v & 0xC000)) {
                     m &= ~0x20;
                 }
@@ -1219,7 +1219,7 @@ void computeGridTileEdgeAdjacencyMasks(void) {
                 }
             }
             if (y > 0) {
-                v = D_main_bss_80136DC0.tile_indices[x + (y - 1) * D_main_bss_80136DC0.width];
+                v = gLevelTerrain.tile_indices[x + (y - 1) * gLevelTerrain.width];
                 if (!(v & 0xC000)) {
                     m &= ~0x40;
                 }
@@ -1227,8 +1227,8 @@ void computeGridTileEdgeAdjacencyMasks(void) {
                     m &= ~4;
                 }
             }
-            if (y < D_main_bss_80136DC0.height - 1) {
-                v = D_main_bss_80136DC0.tile_indices[x + (y + 1) * D_main_bss_80136DC0.width];
+            if (y < gLevelTerrain.height - 1) {
+                v = gLevelTerrain.tile_indices[x + (y + 1) * gLevelTerrain.width];
                 if (!(v & 0xC000)) {
                     m &= ~0x80;
                 }
@@ -1326,7 +1326,7 @@ void allocAndInitGridCellArray(s32);
 void copyLevelConfigColorTriple(u8 *);
 u16 load_full_header_image(char *);
 int sprintf(char *, const char *, ...);
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 extern u16 D_main_bss_80130C4C;
 extern char D_main_bss_80136F80[];
 extern f32 D_main_bss_80136FAC;
@@ -1354,7 +1354,7 @@ void loadLevelAssets(s32 arg0) {
     loadDatFile(D_main_bss_80136F80);
     sprintf(sp10, "%s/ref_TM", D_main_bss_80136F80);
     load_full_header_image(sp10);
-    initGridLayerFromLevelData(&D_main_bss_80136DC0, hmpFile->tile_count);
+    initGridLayerFromLevelData(&gLevelTerrain, hmpFile->tile_count);
     D_main_bss_80136FBC = 0.9f;
     if (gCurrentLevel == 2) {
         D_main_bss_80136FBC = 0.3f;
@@ -1377,7 +1377,7 @@ void loadLevelAssets(s32 arg0) {
     }
     D_main_bss_80130C60 = var_fv0;
     D_main_bss_80130C50 = 1.0f;
-    if ((D_main_bss_80130B39 == 0) && (gCurrentLevel != 0x11)) {
+    if ((gCinematicActive == 0) && (gCurrentLevel != 0x11)) {
         computeGridTileEdgeAdjacencyMasks();
     }
     D_main_bss_80138928 = 0;
@@ -1422,8 +1422,8 @@ void freeGridCellBuffers(void);
 
 void teardownAnimatedMapGridLayer(void) {
     if (hmpFile != NULL) {
-        rs_free(D_main_bss_80136DC0.unk08);
-        rs_free(D_main_bss_80136DC0.tex_pointer);
+        rs_free(gLevelTerrain.unk08);
+        rs_free(gLevelTerrain.tex_pointer);
         rs_free(hmpFile);
         hmpFile = NULL;
     }

@@ -63,7 +63,7 @@ static inline; not pursued).
 - `struct TurretTmpl` (dat item, types 0xD/0x1E/0x28/0x41/0x42 -> kinds 0/1/2/3/4): pos/rot/scale, `u16 unk34[]`,
   a union at 0x6C of `s32 health[4]` (per difficulty) and the `struct UnkObjectiveArgs` at 0x70, detail level 0x8C,
   fourth-slot flag 0x90, 0x94 (to func_mission_overlay_800EFDE0), then a `union { s32 i[]; f32 f[]; } p` at 0x98
-  for the per-kind parameters (per-difficulty entries are read at `[D_main_bss_80137CE4 + k]` and overlap the
+  for the per-kind parameters (per-difficulty entries are read at `[gMissionDifficulty + k]` and overlap the
   following words; kind 1's are documented in the struct comment). `spawnNpcImpactEffectVariant` (kind 4) reads
   the same area shifted by one word.
 - `struct TurretOwner` (callback argument, ctx at +4), `TurretPitchLimit` (`D_mission_overlay_8010A5CC[kind]`:
@@ -76,8 +76,8 @@ static inline; not pursued).
 ### What decided each match
 - spawnNpcDestructionEffect: the `ImpactSlotArgs` local declared first (it is at sp+0x28); the decremented count in
   a new variable (`left = v - 2 / v - 1; *shots = left; if (left <= 0)`; reusing `v` gives `bnezl`); the cue time
-  read as `(D_main_bss_80137CE4 + tmpl->p.i)[13]` (index-first: `addu idx,base`) while the shot counter is
-  `&tmpl->p.i[D_main_bss_80137CE4 + 10]` (`addiu 0xC0; addu base,idx`).
+  read as `(gMissionDifficulty + tmpl->p.i)[13]` (index-first: `addu idx,base`) while the shot counter is
+  `&tmpl->p.i[gMissionDifficulty + 10]` (`addiu 0xC0; addu base,idx`).
 - updateNpcOrientationFromMotion: the sibling of tickCraftSplineOrientationVariant (npc_water_craft); its two helpers are
   copied as `turretSignedYaw` / `turretSignedPitch`. The `kind == 1 ? 5.0f : 10.0f` ratio is two calls
   (`if (kind != 1) call(..10.0f..) else call(..5.0f..)`, cross-jumped into one): a ternary puts the value in an FPR

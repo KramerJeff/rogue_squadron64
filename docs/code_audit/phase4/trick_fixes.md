@@ -67,7 +67,7 @@ No header, Makefile, yaml, symbol or reloc file was edited.
 | voice_pool.c:33 (cat 1 + cat 4) | stopVoiceSlotSynced | volatile alias `D_speechSlot18Vol` of `D_main_bss_80154638` | replaced | the one declaration of `D_main_bss_80154638` is now `volatile` (stop countdown, shared with the SI callback), comment |
 | voice_pool.c:68 | findVoiceSlotByAge / allocAndConfigureNewVoice | `volatile u8 unk1200` member | justified | comment added: same byte as the slot state, shared with the SI callback |
 | voice_pool.c:214/215 | isVoiceHandleActive | identical-arm `if` | justified | `TODO(revisit)` marker added to the existing comment |
-| npc_cues_emitters.c:781 | sprayEffectEmitterNpcHandler | alias `D_main_bss_80139568` as u16[] | replaced | `((struct { u16 v; } *)&D_main_bss_80139568)->v` (cast at the use, the accepted form from the worker brief). Plain scalar: score 15 (load hoisted above the state stores). `D_main_bss_80139560[4]`: identical code, relocation name only (`D_main_bss_80139560+0x8`) |
+| npc_cues_emitters.c:781 | sprayEffectEmitterNpcHandler | alias `D_main_bss_80139568` as u16[] | replaced | `((struct { u16 v; } *)&D_main_bss_80139568)->v` (cast at the use, the accepted form from the worker brief). Plain scalar: score 15 (load hoisted above the state stores). `gNpcCategoryHeads[4]`: identical code, relocation name only (`gNpcCategoryHeads+0x8`) |
 | npc_cues_emitters.c:782 | sprayEffectEmitterNpcHandler | alias `D_main_bss_80139738` as u16[] | replaced | `((struct { u16 v; } *)&D_main_bss_80139738)->v`. `((u16 *)&x)[0]` folds back to the scalar and does not help |
 | npc_cues_emitters.c:1011, 1035 | dispatchCueByCategory | duplicated case bodies | justified | checked in build/ref: four separate `jal func_mission_overlay_800EFD6C`, so the repeats are real; comment added |
 | speech_playback.c:200 | enqueueSpeechClip | union alias of `D_main_bss_80139BA8` | replaced | the existing `extern s16 D_main_bss_80139BA8` plus `((u8 *)&D_main_bss_80139BA8)[1]` for the low byte; first try, comment |
@@ -80,7 +80,7 @@ No header, Makefile, yaml, symbol or reloc file was edited.
 | craft_npc_spawning.c:241 | loadCraftShadowTextures | asm-defined global `D_main_8003C960` | replaced | literal `"pl_crafts/shadows_TM"` at the call; first try |
 | craft_npc_spawning.c:650 | load_naboo_starfighter | asm-defined global `D_main_8003C9B0` + 10 junk bytes | replaced | literal `"pl_crafts/koelsch_HMT"` at both uses; junk bytes as `const u16 rodata_junk_koelsch_HMT_0 = 0x8005;` + `const u32 rodata_junk_koelsch_HMT_1[] = { 0x45010004, 0 };` after getPlayerField2. A `const u8[10]` is word-aligned by MIPS gcc (lands at 0x68, .rodata 0x10 too big) |
 | craft_npc_spawning.c:40 | splineWalkerCraftNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; only needed to keep the slot-index load below the pos stores, which the aggregate read below now does |
-| craft_npc_spawning.c:54 | splineWalkerCraftNpcHandler | file-local `extern volatile u16 D_main_bss_80139594` | replaced | non-volatile (as resource_tracking.c), read as `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `D_main_bss_80139560[26]` also gives identical code, relocation name only |
+| craft_npc_spawning.c:54 | splineWalkerCraftNpcHandler | file-local `extern volatile u16 D_main_bss_80139594` | replaced | non-volatile (as resource_tracking.c), read as `((struct { u16 v; } *)&D_main_bss_80139594)->v`. `gNpcCategoryHeads[26]` also gives identical code, relocation name only |
 | craft_npc_spawning.c:60 | stubNpcHandler | `volatile f32 pos[3]` | replaced | volatile removed; was not needed at all |
 | craft_npc_spawning.c:920 / 918 | updateDestructionDebrisNpc | depth-1 `do {} while (0)` | justified, no change | comment present; re-tested, still needed (OBJECT DIFFERS without it) |
 | craft_npc_spawning.c:1022 | (file end) | `.word` padding block | justified, no change | comment present; the allowed form |
@@ -91,8 +91,8 @@ Kept with a "no legitimate form found" comment: none.
 ### Proposed edits for other files (orchestrator)
 
 1. **Slot-pool reads (optional, better C).** `D_main_bss_80139568` and `D_main_bss_80139594` are elements [4] and
-   [26] of `D_main_bss_80139560` (u16[0x20], include/main/bss_80139020.h). Replacing the struct-cast reads with
-   `D_main_bss_80139560[4]` (npc_cues_emitters.c, sprayEffectEmitterNpcHandler) and `D_main_bss_80139560[26]`
+   [26] of `gNpcCategoryHeads` (u16[0x20], include/main/bss_80139020.h). Replacing the struct-cast reads with
+   `gNpcCategoryHeads[4]` (npc_cues_emitters.c, sprayEffectEmitterNpcHandler) and `gNpcCategoryHeads[26]`
    (craft_npc_spawning.c, splineWalkerCraftNpcHandler) gives identical code; only the relocation name differs, so the
    ROM bytes are the same. These functions are in C, so no `reloc_addrs.txt` line is needed for the build; the change
    needs a full `make` + hash check + `check_func.py --snapshot` to move build/ref to the new names. I left the
@@ -199,13 +199,13 @@ tickAudioChannel and its draft are untouched.
 | musyx_synth.c:1262 | allocateSynthVoice | ALIAS `D_main_bss_8013ACF4_nv` (non-volatile view) | replaced | One `extern volatile u8 D_main_bss_8013ACF4`, with a comment: MusyX synthIdleWaitActive, set by anyAudioSlotActive (sndIsIdle, polled from menu code on the game thread) and read by the voice allocator. A plain declaration breaks initMusyXEngine/setDisplayMode/reapplyDisplayMode (the store goes into a delay slot). The volatile read in allocateSynthVoice still matches. |
 | musyx_synth.c:4330 | anyAudioSlotActive etc. | VOLATILE-GLOBAL ACF4 (justify) | justified | Same single declaration, with the comment above (it was moved to :1262). |
 | musyx_synth.c:1270 | allocateSynthVoice, tickAllAudioChannels | ALIAS `D_main_bss_8013D939_b` | replaced | One `extern struct UnkPoolByte D_main_bss_8013D939[]`. The duplicate `struct UnkVoiceSlotRecord` (the same layout) is deleted. Strict match. |
-| musyx_synth.c:1514 | findActiveVoiceByKeyPair | ALIAS volatile `D8D5_v` | replaced | `D_main_8013D880[i].unk54` (new `u16 unk54` at +0x54 in UnkVoicePoolEntry) is passed to the `u8` parameter, and gcc narrows the MEM to an `lbu` of +0x55. |
-| musyx_synth.c:1515 | findActiveVoiceByKeyPair | ALIAS volatile `D8D4_v` | replaced | `D_main_8013D880[i].unk54` read and write. |
-| musyx_synth.c:1516 | findActiveVoiceByKeyPair, applyNoteEventToGroup | ALIAS volatile `D890_v` | replaced | `D_main_8013D880[x].unk10` (existing field). |
-| musyx_synth.c:1517 | findActiveVoiceByKeyPair, applyNoteEventToGroup | ALIAS volatile `D894_v` | replaced | `D_main_8013D880[x].unk14` (existing field). |
+| musyx_synth.c:1514 | findActiveVoiceByKeyPair | ALIAS volatile `D8D5_v` | replaced | `synthVoice[i].unk54` (new `u16 unk54` at +0x54 in UnkVoicePoolEntry) is passed to the `u8` parameter, and gcc narrows the MEM to an `lbu` of +0x55. |
+| musyx_synth.c:1515 | findActiveVoiceByKeyPair | ALIAS volatile `D8D4_v` | replaced | `synthVoice[i].unk54` read and write. |
+| musyx_synth.c:1516 | findActiveVoiceByKeyPair, applyNoteEventToGroup | ALIAS volatile `D890_v` | replaced | `synthVoice[x].unk10` (existing field). |
+| musyx_synth.c:1517 | findActiveVoiceByKeyPair, applyNoteEventToGroup | ALIAS volatile `D894_v` | replaced | `synthVoice[x].unk14` (existing field). |
 | musyx_synth.c:1514-1517 (cat. 4) | (same 4) | VOLATILE-ALIAS | replaced | Same as above. One base symbol gives gcc the real overlap, so the store and load order is kept without volatile. |
 | musyx_synth.c:1513 (cat. 6) | | "Volatile aliases: needed to match" comment | removed | It went with the aliases. A comment above findActiveVoiceByKeyPair now explains the one-symbol form. |
-| musyx_synth.c:1549 (cat. 5 nest) | findActiveVoiceByKeyPair | WHILE0-NEST depth 6 | replaced | Removed. With the struct form, a plain `oldKey = D_main_8013D880[i].unk54;` matches. |
+| musyx_synth.c:1549 (cat. 5 nest) | findActiveVoiceByKeyPair | WHILE0-NEST depth 6 | replaced | Removed. With the struct form, a plain `oldKey = synthVoice[i].unk54;` matches. |
 | musyx_synth.c:1551 (cat. 5 barrier) | findActiveVoiceByKeyPair | WHILE0-BARRIER | removed | Part of the same nest. |
 | musyx_synth.c:2700 | soundMacroOpPlaySampleKeymap | ALIAS `D_main_bss_8013ACA0_u` (scalar view) | replaced | The seven UnkWordBox/UnkByteBox externs (0x8013ACA0..B8) become one `struct UnkSampleInfo D_main_bss_8013ACA0` (MusyX SAMPLE_INFO `newsmp`, the same layout as the stack record in streamed_voices_3d_audio.c). `musyxInitVoiceFromSample(slot, &D_main_bss_8013ACA0, ...)` replaces `(u8 *)&ACA8 - 8`. With the struct alone, CSE shared the `&ACA0` pseudo across the rate call (s0, score 5). The fix is a small inline `setVoicePlaybackRateInline(v, info)` (MusyX DoSetPitch): its return label ends the CSE block. |
 | musyx_synth.c:2699 (cat. 6) | lookupSampleRecordInline | "Scalar view" comment | removed | It went with the alias. |
@@ -227,10 +227,10 @@ ACF4 became a single declaration.
 ### Relocation names: the orchestrator must rebuild and snapshot
 
 findActiveVoiceByKeyPair, applyNoteEventToGroup and soundMacroOpPlaySampleKeymap now emit relocations against
-`D_main_8013D880+0x10/0x14/0x54/0x55` and `D_main_bss_8013ACA0+0x4..0x18`. build/ref has splat's per-address
+`synthVoice+0x10/0x14/0x54/0x55` and `D_main_bss_8013ACA0+0x4..0x18`. build/ref has splat's per-address
 names there (`D_main_bss_8013D890/D894/D8D4/D8D5`, `D_main_bss_8013ACA4..ACB8`). Every differing line is the same
 instruction with a renamed relocation; I checked each `!` line of the strict diff. Both name sets are defined at
-the same addresses in `build/tyler.elf.map` (for example `D_main_8013D880` = 0x8013d880 and `D_main_bss_8013D8D4` =
+the same addresses in `build/tyler.elf.map` (for example `synthVoice` = 0x8013d880 and `D_main_bss_8013D8D4` =
 0x8013d8d4), so the linked ROM is byte-identical.
 
 - **No `reloc_addrs.txt` change is needed.** These functions are C, and `reloc_addrs` only shapes splat's asm.

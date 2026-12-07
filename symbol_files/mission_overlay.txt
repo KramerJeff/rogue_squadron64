@@ -1423,3 +1423,10 @@ gCurrentLevel = 0x80130B70; // type:u32 size:0x4
 
 jtbl_800A8498 = 0x800A8498; // type:jtbl size:0x20
 jtbl_800A9408 = 0x800A9408; // type:jtbl size:0x24
+
+// Renamed symbols (tools/rename_symbols.py)
+gControllerBindings = 0x8010BE18; // segment:mission_overlay was D_mission_overlay_8010BE18
+gPlayerEngineGlow = 0x8010CF38; // segment:mission_overlay was D_mission_overlay_8010CF38
+gTowCableSegments = 0x8010B6E0; // segment:mission_overlay was D_mission_overlay_8010B6E0
+gStickNormalized = 0x8010BDD8; // segment:mission_overlay was D_mission_overlay_8010BDD8
+gMissionFlags = 0x8010CA1C; // segment:mission_overlay was D_mission_overlay_8010CA1C

@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "hob.h"
-#include "main/scene_slots.h" /* D_main_bss_80138D18, the scene view slots */
+#include "main/scene_slots.h" /* gSceneViewSlots, the scene view slots */
 
 struct D_main_bss_801394E8_type {
     struct object_entry *object_entry; /* 0x00 */
@@ -17,7 +17,7 @@ struct D_main_bss_801394E8_type {
 }; // size = 0xB4
 
 extern struct D_main_bss_801394E8_type *D_main_bss_801394E8;
-extern u16 D_main_bss_80139560[0x20];
+extern u16 gNpcCategoryHeads[0x20];
 extern struct object_entry *D_main_bss_801395E0[0xF];
 extern u16 D_main_bss_80139738;
 

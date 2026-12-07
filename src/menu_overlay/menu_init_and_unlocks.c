@@ -39,7 +39,7 @@ extern u8 dLevelByDemoId[];
 extern u16 D_menu_overlay_800CFF50;
 extern u8 D_menu_overlay_800CFF60[];
 extern u8 D_main_bss_80130B3A;
-extern s32 D_main_bss_80137CFC;
+extern s32 gDataManifestSlot;
 int sprintf(char *, const char *, ...);
 void registerSaveService(u8);
 void stopSaveServiceWorker(void);
@@ -122,7 +122,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         }
         runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
         clearSceneBssRegion(1);
-        D_main_bss_80137CFC = findManifestEntryByName("data");
+        gDataManifestSlot = findManifestEntryByName("data");
         loadSndFiles();
         loadGameOrFrontTxtFile("front_TXT");
         registerSaveService(6);
@@ -227,7 +227,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         bufferArbiterProducerScanWait();
         waitForAnyAudioSlot();
         freeTxtFile();
-        freeManifestSegmentAssets(D_main_bss_80137CFC);
+        freeManifestSegmentAssets(gDataManifestSlot);
         stopSaveServiceWorker();
         clearDeferredClearRequest();
     } while ((u32)(D_menu_overlay_800CFF50 - 11) >= 2);

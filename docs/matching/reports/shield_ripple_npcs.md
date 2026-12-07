@@ -7,7 +7,7 @@ Source: `MikeSemicolonD/rogue_squadron64`, branch `build-check` (b470215). `OBJE
 Matched:
 - `allocateNpcMeshVertexBuffer` (86): ported as is.
 - `npcDeformingMeshUpdate` (114): their `SQRTF` became `sqrtfAsm`; the local matrix became `Mat4x3`.
-- `heavyAttachedAudioEmitterNpcHandler` (404): `D_main_bss_80139560` uses our `u16[]` header (entries 6 and 14);
+- `heavyAttachedAudioEmitterNpcHandler` (404): `gNpcCategoryHeads` uses our `u16[]` header (entries 6 and 14);
   `rand()` needs an `(s16)` cast (header returns `u16`). The `do { } while (0)` around the case 4 list insert is
   needed for load order. Their comma expression in case 5 was replaced by a nested `if`.
 - `loadShieldPalette` (12): their version does not match. What does is a `static inline` helper that takes the

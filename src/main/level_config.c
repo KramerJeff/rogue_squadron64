@@ -398,12 +398,12 @@ L_F4:
 s32 isCraftAvailableByIdx(s32 craftId) {
     switch (craftId) {
     case CRAFT_XWING:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_XWING);
         }
         return 0;
     case CRAFT_YWING:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_YWING);
         }
         return 1;
@@ -413,27 +413,27 @@ s32 isCraftAvailableByIdx(s32 craftId) {
         }
         return 1;
     case CRAFT_FALCON:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_FALCON);
         }
         return 1;
     case CRAFT_TIEINTER:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_TIEINTER);
         }
         return 0;
     case CRAFT_T16:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_T16);
         }
         return 0;
     case CRAFT_VWING:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_VWING);
         }
         return 0;
     case CRAFT_SNOWSPEEDER:
-        if ((gGameSettings.unk23 == 0) && (D_main_bss_80130B39 == 0)) {
+        if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
             return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_SNOWSPEEDER);
         }
         return 0;

@@ -775,13 +775,13 @@ struct SprayProbe {
     struct Vec3s dir;
 };
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 
 /*
  * Case 1 reads D_main_bss_80139738 and D_main_bss_80139568 through a one-member struct cast. The target orders
  * these loads as if they could alias the stores to the new state block (gcc's MEM_IN_STRUCT rule): they are
- * aggregate members in the original. D_main_bss_80139568 is element [4] of the NPC slot pool D_main_bss_80139560
- * (`D_main_bss_80139560[4]` gives the same code, only the relocation name differs); D_main_bss_80139738 sits in
+ * aggregate members in the original. D_main_bss_80139568 is element [4] of the NPC slot pool gNpcCategoryHeads
+ * (`gNpcCategoryHeads[4]` gives the same code, only the relocation name differs); D_main_bss_80139738 sits in
  * this file's cue state block at 0x80139730..0x80139743.
  */
 s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *arg2) {
@@ -881,7 +881,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         if (found != 0xFFFF) {
             struct SprayHitMsg hmsg;
 
-            if (D_main_bss_80130B39 == 0 && s->owner == getPlayerField2(0)) {
+            if (gCinematicActive == 0 && s->owner == getPlayerField2(0)) {
                 missionStats.shots_landed++;
             }
             hmsg.unk0 = self->unk16;
@@ -969,14 +969,14 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
     return 1;
 }
 
-extern u8 D_main_bss_80130B39;
-extern s32 D_main_bss_80137CE4;
+extern u8 gCinematicActive;
+extern s32 gMissionDifficulty;
 extern void *D_main_bss_8013961C;
 s32 guidedEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
 s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *, u16, void *);
 s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *, u16, void *);
 
-#define CUE_TBL(n) (((u16 *)D_main_bss_8013961C)[D_main_bss_80137CE4 + (n)])
+#define CUE_TBL(n) (((u16 *)D_main_bss_8013961C)[gMissionDifficulty + (n)])
 
 s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f32 arg5, f32 arg6) {
     struct CueSpawnTmpl tmpl;
@@ -984,7 +984,7 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
     u16 ret;
     u8 cat;
 
-    if (D_main_bss_80130B39 == 0 && arg1 == getPlayerField2(0)) {
+    if (gCinematicActive == 0 && arg1 == getPlayerField2(0)) {
         missionStats.shots_fired++;
     }
     tmpl.unk10 = arg5;
@@ -992,11 +992,11 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
     tmpl.type = arg0;
     tmpl.owner = arg1;
     tmpl.unk1A = arg4;
-    /* The `if (D_main_bss_80130B39 == 0) func_mission_overlay_800EFD6C(0xFA)` in cases 9, 6, 11 and 2-5 is
+    /* The `if (gCinematicActive == 0) func_mission_overlay_800EFD6C(0xFA)` in cases 9, 6, 11 and 2-5 is
        repeated in the source: the target has four separate calls, each falling into its own case's setup. */
     switch (arg0) {
     case 9:
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             func_mission_overlay_800EFD6C(0xFA);
         }
     case 8:
@@ -1004,7 +1004,7 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
         tmpl.scale[0] = tmpl.scale[1] = tmpl.scale[2] = 0.1f;
         break;
     case 6:
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             func_mission_overlay_800EFD6C(0xFA);
         }
         tmpl.scale[0] = arg3[0] * 0.25f;
@@ -1013,7 +1013,7 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
         tmpl.amount = CUE_TBL(4);
         break;
     case 11:
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             func_mission_overlay_800EFD6C(0xFA);
         }
     case 10:
@@ -1037,7 +1037,7 @@ s32 dispatchCueByCategory(s32 arg0, u16 arg1, f32 *arg2, f32 *arg3, s32 arg4, f3
     case 3:
     case 4:
     case 5:
-        if (D_main_bss_80130B39 == 0) {
+        if (gCinematicActive == 0) {
             func_mission_overlay_800EFD6C(0xFA);
         }
     default:
@@ -1099,8 +1099,8 @@ INCLUDE_RODATA("asm/nonmatchings/main/npc_cues_emitters", D_main_8003B168);
 extern char D_main_8003B168[];
 extern s32 D_main_bss_80139740;
 extern void *D_main_bss_8013961C;
-extern s32 D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
+extern s32 gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
 extern u8 D_main_bss_80139734[4];
 extern u8 D_main_bss_80139730;
 extern u8 D_main_bss_8013973A;
@@ -1126,9 +1126,9 @@ void loadWeaponsHobObjects(void) {
     D_main_bss_80139738 = loadAndRelocateAsset(D_main_8003B168, NULL, 0);
     loadExplosionTextures();
     D_main_bss_80139740 = (s32)rs_malloc(0x400, 0);
-    asset = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, "lights_PAL", 1);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)asset, 0, 0x400, (void *)D_main_bss_80139740);
-    teardownAssetDma(D_main_bss_80138920, (void *)asset);
+    asset = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, "lights_PAL", 1);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)asset, 0, 0x400, (void *)D_main_bss_80139740);
+    teardownAssetDma(gMainLoopWorkerId, (void *)asset);
     i = 3;
     p = &D_main_bss_80139734[i];
     do {

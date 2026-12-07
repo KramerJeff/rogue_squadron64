@@ -394,16 +394,16 @@ void transformWorldPosToGridSpace(u8 *out, f32 *normal, struct light_object **li
     f32 d;
     f32 dot, distSq, t, radius;
 
-    sun = D_main_bss_80136DC0.lights[0];
+    sun = gLevelTerrain.lights[0];
     dot = normal[0] * sun->location[0] + normal[1] * sun->location[1] + normal[2] * sun->location[2];
     if (dot > 0.0f) {
-        r = D_main_bss_80136DC0.rgb[0] + sun->rgb_intensity[0] * dot;
-        g = D_main_bss_80136DC0.rgb[1] + sun->rgb_intensity[1] * dot;
-        b = D_main_bss_80136DC0.rgb[2] + sun->rgb_intensity[2] * dot;
+        r = gLevelTerrain.rgb[0] + sun->rgb_intensity[0] * dot;
+        g = gLevelTerrain.rgb[1] + sun->rgb_intensity[1] * dot;
+        b = gLevelTerrain.rgb[2] + sun->rgb_intensity[2] * dot;
     } else {
-        r = D_main_bss_80136DC0.rgb[0];
-        g = D_main_bss_80136DC0.rgb[1];
-        b = D_main_bss_80136DC0.rgb[2];
+        r = gLevelTerrain.rgb[0];
+        g = gLevelTerrain.rgb[1];
+        b = gLevelTerrain.rgb[2];
     }
     light = *lights++;
     while (light != NULL) {
@@ -489,8 +489,8 @@ void mapCellGeometryToGridSpace(GridCell *cell) {
     f32 fx, fz, hs;
 
     count = 0;
-    if (D_main_bss_80136DC0.unk08 != NULL) {
-        n = D_main_bss_80136DC0.unk08[cell->x + cell->z * D_main_bss_80136DC0.width];
+    if (gLevelTerrain.unk08 != NULL) {
+        n = gLevelTerrain.unk08[cell->x + cell->z * gLevelTerrain.width];
         if (n != 0xFFFF) {
             for (n = gDoublyLinkedNodePool12[n & 0x7FFF].next; n != 0xFFFF; n = gDoublyLinkedNodePool12[n].next) {
                 if (gDoublyLinkedNodePool12[n].unk04 == 2) {
@@ -562,7 +562,7 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
     obj->pos[1] *= 0.5f;
     obj->pos[2] *= 0.5f;
     obj->radius *= 0.5f;
-    ctx = &D_main_bss_80136DC0;
+    ctx = &gLevelTerrain;
     rr = obj->radius * obj->radius;
     hs = ctx->unk10 * 0.00390625f * 0.5f;
     count = 0;
@@ -584,10 +584,10 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
         if (x0 < 0) {
             x0 = 0;
         }
-        idx = x0 + z0 * D_main_bss_80136DC0.width;
+        idx = x0 + z0 * gLevelTerrain.width;
         off = idx;
         for (; x0 <= x1; x0++) {
-            tile = &D_main_bss_80136DC0.tiles[D_main_bss_80136DC0.tile_indices[off] & 0x1FFF];
+            tile = &gLevelTerrain.tiles[gLevelTerrain.tile_indices[off] & 0x1FFF];
             dz = obj->pos[2] - z0;
             if (0.0f < dz) {
                 dz -= 1.0f;
@@ -623,7 +623,7 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
                 } else {
                     D_main_bss_80136FC0 = gDoublyLinkedNodePool12[head].next;
                 }
-                n = D_main_bss_80136DC0.unk08[off];
+                n = gLevelTerrain.unk08[off];
                 if (n != 0xFFFF) {
                     n &= 0x7FFF;
                     while (gDoublyLinkedNodePool12[n].unk04 != 2) {
@@ -641,7 +641,7 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
                         if (gDoublyLinkedNodePool12[head].prev != 0xFFFF) {
                             gDoublyLinkedNodePool12[gDoublyLinkedNodePool12[n].prev].next = head;
                         } else {
-                            D_main_bss_80136DC0.unk08[off] = head;
+                            gLevelTerrain.unk08[off] = head;
                         }
                         gDoublyLinkedNodePool12[head].next = n;
                         gDoublyLinkedNodePool12[n].prev = head;
@@ -649,7 +649,7 @@ s32 scaleObjectPosToGridUnits(DebrisData *obj, s32 link) {
                 } else {
                     gDoublyLinkedNodePool12[head].prev = n;
                     gDoublyLinkedNodePool12[head].next = n;
-                    D_main_bss_80136DC0.unk08[off] = head;
+                    gLevelTerrain.unk08[off] = head;
                 }
                 gDoublyLinkedNodePool12[head].unk04 = 2;
                 gDoublyLinkedNodePool12[head].unk06 = idx;
@@ -757,13 +757,13 @@ void buildGridCellMesh(GridCell *cell) {
                 return;
             }
             if (other->unk30 < 3 && mode == 3) {
-                emitGridCellTileStrip(other, &D_main_bss_80136DC0);
+                emitGridCellTileStrip(other, &gLevelTerrain);
             }
             if (other->unk30 < 2 && (other->flags & 3) == 2) {
-                emitGridCellTileStripAdjacent(other, &D_main_bss_80136DC0);
+                emitGridCellTileStripAdjacent(other, &gLevelTerrain);
             }
             if (other->unk30 == 0) {
-                emitGridCellTileStripDiagonal(other, &D_main_bss_80136DC0);
+                emitGridCellTileStripDiagonal(other, &gLevelTerrain);
             }
             mapCellGeometryToGridSpace(other);
         }
@@ -774,13 +774,13 @@ void buildGridCellMesh(GridCell *cell) {
         mode = cell->flags & 3;
         if (cell->unk30 < mode) {
             if (cell->unk30 < 3 && mode == 3) {
-                emitGridCellTileStrip(cell, &D_main_bss_80136DC0);
+                emitGridCellTileStrip(cell, &gLevelTerrain);
             }
             if (cell->unk30 < 2 && (cell->flags & 3) == 2) {
-                emitGridCellTileStripAdjacent(cell, &D_main_bss_80136DC0);
+                emitGridCellTileStripAdjacent(cell, &gLevelTerrain);
             }
             if (cell->unk30 == 0) {
-                emitGridCellTileStripDiagonal(cell, &D_main_bss_80136DC0);
+                emitGridCellTileStripDiagonal(cell, &gLevelTerrain);
             }
             mapCellGeometryToGridSpace(cell);
             cell->unk54[3] = 1;
@@ -869,29 +869,29 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
     x = obj->pos[0];
     y = obj->pos[1];
     z0 = z - r;
-    hs = D_main_bss_80136DC0.unk10 * 0.00390625f * 0.5f;
+    hs = gLevelTerrain.unk10 * 0.00390625f * 0.5f;
     if (z0 < 0) {
         z0 = 0;
     }
     z1 = z + r;
-    if (z1 >= D_main_bss_80136DC0.height) {
-        z1 = D_main_bss_80136DC0.height - 1;
+    if (z1 >= gLevelTerrain.height) {
+        z1 = gLevelTerrain.height - 1;
     }
     x1 = x + r;
-    if (x1 >= D_main_bss_80136DC0.width) {
-        x1 = D_main_bss_80136DC0.width - 1;
+    if (x1 >= gLevelTerrain.width) {
+        x1 = gLevelTerrain.width - 1;
     }
     x0 = x - r;
     if (x0 < 0) {
         x0 = 0;
     }
-    idx = x0 + z0 * D_main_bss_80136DC0.width;
+    idx = x0 + z0 * gLevelTerrain.width;
     x1 -= x0;
     budget = 64;
     x -= x0;
-    tilep = &D_main_bss_80136DC0.tile_indices[idx];
-    listp = &D_main_bss_80136DC0.unk08[idx];
-    x0 = D_main_bss_80136DC0.width - x1 - 1;
+    tilep = &gLevelTerrain.tile_indices[idx];
+    listp = &gLevelTerrain.unk08[idx];
+    x0 = gLevelTerrain.width - x1 - 1;
     r *= r;
     for (; z0 <= z1; z0++) {
         dz = z - z0;
@@ -906,7 +906,7 @@ void getGridCellFromWorldPos(DebrisData *obj, u16 *out) {
             }
             d = dz + dx * dx;
             if (d < r) {
-                tile = (struct hmp_tile *)((*tilep & 0x1FFF) * sizeof(struct hmp_tile) + (u32)D_main_bss_80136DC0.tiles);
+                tile = (struct hmp_tile *)((*tilep & 0x1FFF) * sizeof(struct hmp_tile) + (u32)gLevelTerrain.tiles);
                 dy = tile->min_height * hs - y;
                 if (dy < 0.0f) {
                     dy = y - tile->max_height * hs;
@@ -1012,9 +1012,9 @@ s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, void *ar
                 break;
             }
             if (arg->flags & 1) {
-                data->pos[0] = (arg->pos[0] - D_main_bss_80136DC0.unk14[0]) * 0.5f;
-                data->pos[1] = (arg->pos[1] - D_main_bss_80136DC0.unk14[1]) * 0.5f;
-                data->pos[2] = (arg->pos[2] - D_main_bss_80136DC0.unk14[2]) * 0.5f;
+                data->pos[0] = (arg->pos[0] - gLevelTerrain.unk14[0]) * 0.5f;
+                data->pos[1] = (arg->pos[1] - gLevelTerrain.unk14[1]) * 0.5f;
+                data->pos[2] = (arg->pos[2] - gLevelTerrain.unk14[2]) * 0.5f;
                 data->radius = arg->radius * 0.5f;
                 data->flags |= 1;
             }
@@ -1050,7 +1050,7 @@ s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, void *ar
                 if (prev != 0xFFFF) {
                     gDoublyLinkedNodePool12[prev].next = next;
                 } else {
-                    D_main_bss_80136DC0.unk08[gDoublyLinkedNodePool12[idx].unk06] = next;
+                    gLevelTerrain.unk08[gDoublyLinkedNodePool12[idx].unk06] = next;
                 }
                 next = gDoublyLinkedNodePool12[idx].next = D_main_bss_80136FC0;
                 if (next != 0xFFFF) {
@@ -1092,7 +1092,7 @@ s32 byteAnimatedDebrisNpcHandler(struct D_80130BB8_type *npc, u16 arg1, void *ar
                 if (prev != 0xFFFF) {
                     gDoublyLinkedNodePool12[prev].next = next;
                 } else {
-                    D_main_bss_80136DC0.unk08[gDoublyLinkedNodePool12[idx].unk06] = next;
+                    gLevelTerrain.unk08[gDoublyLinkedNodePool12[idx].unk06] = next;
                 }
                 next = gDoublyLinkedNodePool12[idx].next = D_main_bss_80136FC0;
                 if (next != 0xFFFF) {
@@ -1126,13 +1126,13 @@ void buildGridCellMeshNoLabel(GridCell *arg0) {
             return;
         }
         if (cell->unk30 < 3 && mode == 3) {
-            emitGridCellTileStrip(cell, &D_main_bss_80136DC0);
+            emitGridCellTileStrip(cell, &gLevelTerrain);
         }
         if (cell->unk30 < 2 && (cell->flags & 3) == 2) {
-            emitGridCellTileStripAdjacent(cell, &D_main_bss_80136DC0);
+            emitGridCellTileStripAdjacent(cell, &gLevelTerrain);
         }
         if (cell->unk30 == 0) {
-            emitGridCellTileStripDiagonal(cell, &D_main_bss_80136DC0);
+            emitGridCellTileStripDiagonal(cell, &gLevelTerrain);
         }
         mapCellGeometryToGridSpace(cell);
     }

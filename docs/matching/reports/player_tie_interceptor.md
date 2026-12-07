@@ -58,8 +58,8 @@ frame 16 bytes small and shifts every later register. The same thing is open in 
 The permuter found how to keep the dead float local: a never-false test that uses it, `if (p->unk0CC || k)` (`unk0CC`
 is an array, so the test is always true and `k` is never read). With it the frame is the right size (72 bytes, 3
 float registers) and the draft is 201 instructions. Also from the permuter: the first brake test reads
-`D_main_bss_80130B88[e->idx].button` directly instead of through `btn`. What still differs: `e`, `p` and the
-`D_mission_overlay_8010BE18` base sit in s3/s2/s1 (target s2/s1/s3), the `D_mission_overlay_8010BEA8` base is loaded
+`gPolledControllerPads[e->idx].button` directly instead of through `btn`. What still differs: `e`, `p` and the
+`gControllerBindings` base sit in s3/s2/s1 (target s2/s1/s3), the `D_mission_overlay_8010BEA8` base is loaded
 before the first `countTrailingZeros16` call instead of in its delay slot, and the `0.45f` mul operands come out
 swapped. A second pointer to the player struct (`new_var` in the permuter output) improved its score but needs an
 uninitialised read as written; initialising it at the top made the output larger.

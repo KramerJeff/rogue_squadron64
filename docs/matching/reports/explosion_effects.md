@@ -220,7 +220,7 @@ initWaterSprayParticles), and so does D_main_8003CF20: a C definition placed aft
 into .text (gcc does not know the asm block switched sections back), which breaks the whole .rodata.
 
 ### npcPowerGeneratorHandleDestruction (395): NEW DRAFT, score 8
-`void (void)`. Level 13 only: scans the type-2 DAT entries (`D_main_bss_801375D8.dat->type2_*`, local view
+`void (void)`. Level 13 only: scans the type-2 DAT entries (`gLevelDat.dat->type2_*`, local view
 `struct UnkLevelDatView`/`UnkGeneratorDatEntry`) for ones within 30 units in front of the camera, picks one at
 random, spawns a cluster of explosionEffectNpcHandler NPCs, a flash, debris, a sound and sets the next-time timer.
 What mattered:
@@ -257,13 +257,13 @@ tmpl.unk64 += D_...` is worse (7).
 
 ### Needs orchestrator
 - npcWakeUpdate and randomParticleWithParentNpcHandler (draft) also use the `D_main_bss_80139574_s` alias; the
-  planned symbol change (drop D_main_bss_80139574, use D_main_bss_80139560[10]) should replace those uses too.
+  planned symbol change (drop D_main_bss_80139574, use gNpcCategoryHeads[10]) should replace those uses too.
 
 ## Depth pass 4 (2026-11-29)
 
 Assigned: randomParticleWithParentNpcHandler, distanceAndDopplerNpcHelper, npcPowerGeneratorHandleDestruction.
-Rechecked first after the D_main_bss_80139574 -> D_main_bss_80139560[10] symbol change: the drafts already use
-`D_main_bss_80139560[10]`, scores unchanged (1 / 2 / 8). Nothing matched; the file is `OBJECT MATCH`.
+Rechecked first after the D_main_bss_80139574 -> gNpcCategoryHeads[10] symbol change: the drafts already use
+`gNpcCategoryHeads[10]`, scores unchanged (1 / 2 / 8). Nothing matched; the file is `OBJECT MATCH`.
 
 - **randomParticleWithParentNpcHandler, score 1 (unchanged).** Sched1 dumps (`--keep` with
   `-fno-schedule-insns2` and with both schedulers off) show the cause: unscheduled, `addu s0,s1,92` is at the top as
@@ -375,7 +375,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   block (freed): message 4's scale vector then splits the old template slot (sp+0x38), and message 5's template
   takes the merged rest (sp+0x48, leaving the 8-byte hole at 0x78), with its matrix and tag new at 0x80/0xB0. With
   all three message-1 locals in the case block the frame was 0x38 bigger (score 67); the fork had a padded union.
-- Everything else came out of the plain C: `D_main_bss_80139560[detail == 1 ? 7 : 9]` style slot selection, the
+- Everything else came out of the plain C: `gNpcCategoryHeads[detail == 1 ? 7 : 9]` style slot selection, the
   sibling out-of-range tail, the `t = ctx->tmpl` objective call, explicit `c0`/`c1`/`c7` name characters (reused for
   the "cb<n>" texture name), a plain `for` loop for the 7 pre-destroyed coils.
 

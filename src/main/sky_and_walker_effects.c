@@ -895,7 +895,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         walker = rs_malloc(sizeof(struct SkyWalker), 0);
         npc->walker = walker;
         i = *(u8 *)&gGameSettings;
-        if (D_main_bss_80130B39 != 0) {
+        if (gCinematicActive != 0) {
             if (i == 0x13) {
                 i = 0;
             }
@@ -921,7 +921,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
         walker->mesh = (u8 *)walkMeshdef0List("sky");
         loadSkyHorizonHob(walker);
-        if (D_main_bss_80130B39 != 0 && D_main_bss_80130B38 != 0) {
+        if (gCinematicActive != 0 && D_main_bss_80130B38 != 0) {
             walker->horizonY = 7.0f;
             walker->pitchDivisor = 1.5f;
         } else {
@@ -936,7 +936,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
             loadTopCloudsAsset(walker);
             break;
         case 5:
-            if (gGameSettings.unk23 != 0 || D_main_bss_80130B39 != 0) {
+            if (gGameSettings.unk23 != 0 || gCinematicActive != 0) {
                 name = "gnrc_stuff/1ade_moon";
             } else {
                 name = "gnrc_stuff/jade_moon";
@@ -952,11 +952,11 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         case 0x10:
             load_hmt_and_hob("gnrc_stuff/tat_sun", 0, 0, 0);
             walker->bodyMesh[0] = (u8 *)walkMeshdef0List("tat_sun");
-            orientSkyBody(v, walker->bodyOffset[0], ((struct SkyLightDir *)D_main_bss_80136DC0.lights[0]), 1.8f, 0.0f, 0.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], ((struct SkyLightDir *)gLevelTerrain.lights[0]), 1.8f, 0.0f, 0.0f, 0.0f);
             walker->bodyScale[0] = 1.4f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x9070000, 0);
             walker->bodyMesh[1] = (u8 *)walkMeshdef0List("tat_sun2");
-            orientSkyBody(v, walker->bodyOffset[1], ((struct SkyLightDir *)D_main_bss_80136DC0.lights[0]), 1.8f, -10.0f, 0.0f, 15.0f);
+            orientSkyBody(v, walker->bodyOffset[1], ((struct SkyLightDir *)gLevelTerrain.lights[0]), 1.8f, -10.0f, 0.0f, 15.0f);
             walker->bodyScale[1] = 1.5f;
             applyFlagsToMeshTreeOrList(walker->bodyMesh[1], 0, 0x9070000, 0);
             walker->bodyCount = 2;
@@ -1053,7 +1053,7 @@ void allocAllInitialNpcSlots(void) {
     s32 var_s1;
 
     for (var_s1 = 0; var_s1 < 0x20; var_s1++) {
-        D_main_bss_80139560[var_s1] = allocateNpcSlot(NULL);
+        gNpcCategoryHeads[var_s1] = allocateNpcSlot(NULL);
     }
 }
 

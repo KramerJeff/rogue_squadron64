@@ -34,7 +34,7 @@ applyCraftAnimAndDetailParams (246), transformCraftAnchorsAndApplySubFx (251), b
   `struct AttachActor` (the craft actor: frame at 0..0x30, unk30 model, unk34 CraftTemplate*, unk38 obj, bone attachment
   ptrs at 0x3C/0x48/0x54, bone defs at 0x60/0x6C/0x78, f32 unk88, f32 unk8C[3]/unk98[3] angles, unkB1..unkB6, unkC6/C7,
   u16 unkC8 pool entry, unkFC/unkFD); `struct CraftTemplate` (actor->unk34; per-level data read as
-  `(D_main_bss_80137CE4 + (s32 *)tmpl)[off/4]`); `struct AttachCueDef` (D_mission_overlay_8010ABA0, 0x30 stride:
+  `(gMissionDifficulty + (s32 *)tmpl)[off/4]`); `struct AttachCueDef` (D_mission_overlay_8010ABA0, 0x30 stride:
   f32 pos[3][3], f32 val[3]); `struct DebrisDef` (D_mission_overlay_8010AC90, 0x90 stride); `struct DebrisBone`;
   `struct WalkerBurstTemplate` (0x80 burst template for spawnRandomBurstNpcVariantWrapper); Train* structs.
 - `#define ATTACH_CUE_DEFS_B` = `(struct AttachCueDef *)((u8 *)D_mission_overlay_8010ABAC - 0xC)`. VariantB really indexes
@@ -49,7 +49,7 @@ applyCraftAnimAndDetailParams (246), transformCraftAnchorsAndApplySubFx (251), b
   file declare it `(void *, s32, s32, s32, f32)`.
 - `mat34CrossRowsAndCopyPos(void *, actor, f32)`: the third arg is f32 (1.0f is passed). actor->unk88 is f32.
 - `applyToObjectSubstructByFlag(void *, f32, f32, s32)`: the third arg must be f32 0.0 (an int 0 gets CSE'd into `move a3,a2`).
-- `D_main_bss_801375D8` is used here as a pointer (`lw` then `->type0_ptrs`). include/dat.h has a struct type for it, and
+- `gLevelDat` is used here as a pointer (`lw` then `->type0_ptrs`). include/dat.h has a struct type for it, and
   src/main/dat_file_loading.c declares it as a struct object, not a pointer. I declared it locally as a pointer to {count, ptrs}.
 
 ## Reusable tricks found here
@@ -169,7 +169,7 @@ whole handler written in one go with typed structs about 25 minutes (compiled fi
   kinds; the check itself is shared. `if (kind >= 0) { if (kind < 3) A else if (kind < 5) B else goto speechDone;
   check; }` with an `s32 kind`. Two copies of the check (or a switch with ranges) put clip in s0 and last in s3; one
   copy gives the refs that make last win s0.
-- Hatch damage: `hp = &ctx->unk34->unkC4;` before `if (ctx->unkB1 == 0)` and then `*(D_main_bss_80137CE4 + hp) -= dmg`
+- Hatch damage: `hp = &ctx->unk34->unkC4;` before `if (ctx->unkB1 == 0)` and then `*(gMissionDifficulty + hp) -= dmg`
   as an expression (a `cur` variable or `hp += D` gives `addu base,idx`).
 - State 2's `unkB4 = unkC6 == 0 ? 3 : 4` is two stores in an if/else (a ternary or a temp gives v1).
 - State 4: `u8 landed = slerpFrameTowardTargetAxis(...)` (target keeps the full return in s0 and masks after the
@@ -206,16 +206,16 @@ Unified:
   use is a store). The dat items are `struct CraftTemplate`, which now has `u16 unk6` (npc slot) and a per-type
   union at 0xC8 (`u`):
   - `u.gun` (`struct CraftGunData`, types 0x2F/0x30): `unkC8`/`unkCC` (func_mission_overlay_800EFDE0),
-    `f32 unkD0[5]` and `f32 unkF4[5]` (per-difficulty, read index-first as `(D_main_bss_80137CE4 + t->u.gun.unkD0)[k]`),
+    `f32 unkD0[5]` and `f32 unkF4[5]` (per-difficulty, read index-first as `(gMissionDifficulty + t->u.gun.unkD0)[k]`),
     `unkE4`-`unkF0`, `unk108`-`unk114`, `unk118`, then `u11C.engine` (0x11C-0x130 objective gates, `next` list at
     0x134) or `u11C.next` (defense car's list at 0x11C).
   - `u.rebel` (0x34): objective boolean/count/threshold at 0xC8-0xD0, `next` list at 0xD4.
   - `u.next` (0x31/0x35): the list at 0xC8.
   The lists are `struct DatRelList {count, offset}` with `struct DatLink {unk0, idx}` entries; the old
   `TRAIN_REL` null-pointer-offsetof macro is `DAT_REL_LINKS(list)` = `(u8 *)&list + list.offset` (same code).
-  `D_main_bss_801375D8` (local extern) is `{count, struct CraftTemplate **ptrs}`. gcc 2.8.1 has no anonymous
+  `gLevelDat` (local extern) is `{count, struct CraftTemplate **ptrs}`. gcc 2.8.1 has no anonymous
   unions (tested: "structure has no member"), hence the `u.`/`u11C.` member names.
-- **Per-difficulty byte offsets gone:** every `(D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xNN / 4]` and
+- **Per-difficulty byte offsets gone:** every `(gMissionDifficulty + (f32 *)actor->unk34)[0xNN / 4]` and
   `((f32 *)(i + (s32 *)actor->unk34))[0xNN / 4]` is now `(idx + actor->unk34->u.gun.unkD0)[k]` / `.unkF4)[k]`
   (identical code, including the two former s32-pointer forms).
 - **DebrisBone deleted.** It was `struct meshdef0` (hob.h) field for field; the bone pointers `unk60/6C/78` are

@@ -484,7 +484,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             s->lifetime = 3.0f;
             s->puffOnExpire = 0;
         }
-        if (D_main_bss_80130B39 != 0) {
+        if (gCinematicActive != 0) {
             s->lifetime = 0.8f;
         }
         s->audio = 0xFF;

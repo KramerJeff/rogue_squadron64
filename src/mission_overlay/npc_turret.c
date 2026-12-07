@@ -71,7 +71,7 @@ struct TurretTmpl {
     s32 detail;                            /* 0x8C: detail level */
     s32 unk90;                             /* 0x90: wants a fourth slot */
     s32 unk94;                             /* 0x94: to func_mission_overlay_800EFDE0 */
-    /* 0x98: per-kind parameters. Per-difficulty values are read at [D_main_bss_80137CE4 + k] and overlap
+    /* 0x98: per-kind parameters. Per-difficulty values are read at [gMissionDifficulty + k] and overlap
        the following words. Kind 1 (spawnNpcDestructionEffect): shots left at [10 + d], twin-barrel flag [11],
        slot cue flag [12], cue time in frames at [13 + d], height limit (f) [14]. */
     union {
@@ -124,7 +124,7 @@ struct TurretOwner {
     struct TurretCtx *ctx;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern u8 D_mission_overlay_8010A5AC[];
 extern char D_mission_overlay_800A69A0[];
 
@@ -142,36 +142,36 @@ void initNpcActorFromSpawnMessage(NiActor *arg0) {
     o->f80 = 0;
     o->f74 = 0;
     o->f7C = 1.0f;
-    o->f78 = *(f32 *)(D_main_bss_80137CE4 * 4 + o->f34 + 0x9C);
-    initActorMotionParams((struct UnkActorMotion *)o->f38, *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0x98),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA0),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA4),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA8));
+    o->f78 = *(f32 *)(gMissionDifficulty * 4 + o->f34 + 0x9C);
+    initActorMotionParams((struct UnkActorMotion *)o->f38, *(f32 *)(o->f34 + gMissionDifficulty * 4 + 0x98),
+                          *(f32 *)(o->f34 + gMissionDifficulty * 4 + 0xA0),
+                          *(f32 *)(o->f34 + gMissionDifficulty * 4 + 0xA4),
+                          *(f32 *)(o->f34 + gMissionDifficulty * 4 + 0xA8));
     setObjectDetailLevel(o->f38, *(s32 *)(o->f34 + 0x8C));
     switch (o->f70) {
         case 1:
             e = o->f34;
             initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
                                     *(f32 *)(e + 0xB8), spawnNpcDestructionEffect, 0, 5.0f, 50.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+                                    *(f32 *)(gMissionDifficulty * 4 + e + 0xBC));
             break;
         case 3:
             e = o->f34;
             initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
                                     *(f32 *)(e + 0xB8), playNpcAmbientEffect, 0, 10.0f, 15.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+                                    *(f32 *)(gMissionDifficulty * 4 + e + 0xBC));
             break;
         case 4:
             e = o->f34;
             initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
                                     *(f32 *)(e + 0xB8), spawnNpcImpactEffectVariant, 0, 10.0f, 50.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+                                    *(f32 *)(gMissionDifficulty * 4 + e + 0xBC));
             break;
         default:
             e = o->f34;
             initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
                                     *(f32 *)(e + 0xB8), playNpcStateChangeEffect, 0, 10.0f, 15.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+                                    *(f32 *)(gMissionDifficulty * 4 + e + 0xBC));
             break;
     }
 }
@@ -229,7 +229,7 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
     if (((f32 *)getObjectMeshTransformOrLocal(ctx->obj, (u8 *)emitA))[1] > tmpl->p.f[14] * 0.25f) {
         return 0;
     }
-    shots = &tmpl->p.i[D_main_bss_80137CE4 + 10];
+    shots = &tmpl->p.i[gMissionDifficulty + 10];
     v = *shots;
     result = 0;
     if (v <= 0) {
@@ -248,7 +248,7 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
     args.a = 0;
     idB = 0xFFFF;
     args.b = getObjectNpcTypeId(ctx->obj);
-    args.c = (f32)(D_main_bss_80137CE4 + tmpl->p.i)[13] * 0.033333335f;
+    args.c = (f32)(gMissionDifficulty + tmpl->p.i)[13] * 0.033333335f;
     args.d = 0;
     args.e = 0;
     args.f = -1.0f;
@@ -333,7 +333,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
             return 0;
         }
-        cnt = (s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xC4];
+        cnt = (s32 *)&tmpl[gMissionDifficulty * 4 + 0xC4];
         v = *cnt;
         if (v <= 0) {
             return 0;
@@ -346,7 +346,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         args.a = 0;
         idB = 0xFFFF;
         args.b = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
-        args.c = (f32)*(s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xD0] * 0.033333335f;
+        args.c = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
         args.d = 0;
         args.e = 0;
         args.f = -1.0f;
@@ -664,7 +664,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             break;
         }
         ctx->tmpl = tmpl;
-        health = *(D_main_bss_80137CE4 + tmpl->u6C.health);
+        health = *(gMissionDifficulty + tmpl->u6C.health);
         switch (kind) {
         default:
             if (health > 0) {
@@ -718,8 +718,8 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
         if (health > 0) {
-            ctx->slot[0] = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-            ctx->slot[1] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0x17 : 0x16], self);
+            ctx->slot[0] = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
+            ctx->slot[1] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0x17 : 0x16], self);
             if (kind == 0 || kind >= 3) {
                 n0 = "top_tran";
                 n1 = "barrel_t";
@@ -732,14 +732,14 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
             ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
             ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
-            ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 6 : 8], self);
+            ctx->slot[2] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 6 : 8], self);
             if (tmpl->unk90 != 0) {
-                ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+                ctx->slot[3] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slot[3] = 0xFFFF;
             }
         } else {
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->kind = kind;
@@ -932,7 +932,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->slot[3] != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot[3], self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     {
                         struct TurretTmpl *t = ctx->tmpl;
 
@@ -956,13 +956,13 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
             if (set->kind == 8 && getNpcCurrentHealth(ctx->obj) > 0) {
                 unregisterAndFreeNpcSlot(ctx->slot[1], self);
-                ctx->slot[1] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0x17 : 0x16], self);
+                ctx->slot[1] = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
                 unregisterAndFreeNpcSlot(ctx->slot[2], self);
-                ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 7 : 9], self);
+                ctx->slot[2] = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
                 if (ctx->slot[3] != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot[3], self);
                     if (ctx->tmpl->unk90 != 0) {
-                        ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0xD : 0xC], self);
+                        ctx->slot[3] = popNpcSlotFromTail(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
                     }
                 }
                 setObjectDetailLevel(ctx->obj, set->level);

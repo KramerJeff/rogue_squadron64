@@ -251,15 +251,15 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             addVec3At0x24(npc->mesh->meshdef0[0].mtx, npc->frame[0][0], npc->frame[0][1], npc->frame[0][2]);
             self->unk08 = (void *)npc;
             self->unk0C = (u32)npc->mesh;
-            npc->slots[0] = popNpcSlotFromTail(D_main_bss_80139560[14], self);
+            npc->slots[0] = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             npc->slots[1] = popNpcSlotFromTail(
-                D_main_bss_80139560[tmpl->unk8C == 1 ? 0x13 : tmpl->unk8C == 0 ? 0x14 : 0x15], self);
+                gNpcCategoryHeads[tmpl->unk8C == 1 ? 0x13 : tmpl->unk8C == 0 ? 0x14 : 0x15], self);
             npc->eyeHeight = (npc->scale / 0.05f) * -4.0f;
             npc->topMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
             npc->dishMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
-            npc->slots[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unk8C == 1 ? 7 : 9], self);
+            npc->slots[2] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 7 : 9], self);
             if (tmpl->unk90 != 0) {
-                npc->slots[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unk8C == 1 ? 0xD : 0xC], self);
+                npc->slots[3] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 0xD : 0xC], self);
             } else {
                 npc->slots[3] = 0xFFFF;
             }
@@ -365,7 +365,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             if (getNpcCurrentHealth(npc->obj) > 0) {
                 extrapolateNpcPositionForCurrentMode(arg2);
                 play3DSoundEvent(NULL, (void *)npc, (void *)npc->frame[3], 20.0f, 0.5f, 0, 0x2A, 0x7F, 0x50);
-                if (getObjectDetailLevel(npc->obj) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(npc->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
                 if (dealDamageToNpc(npc->obj, hit->unk06) <= 0) {
@@ -376,7 +376,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (npc->slots[3] != 0xFFFF) {
                         unregisterAndFreeNpcSlot(npc->slots[3], self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    popNpcSlotFromTail(gNpcCategoryHeads[10], self);
                     datItemSetObjectiveBooleanCount(npc->tmpl->objective[2], npc->tmpl->objective[3],
                                                     npc->tmpl->objective[0], npc->tmpl->objective[1],
                                                     npc->tmpl->objective[4], npc->tmpl->objective[5]);

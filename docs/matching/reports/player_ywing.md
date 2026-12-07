@@ -44,9 +44,9 @@ Final state: `OBJECT MATCH`, 5 of 6 functions in C (fake_func padding aside).
   separate copy at its original place (a non-static `inline` is deferred to the end of the file, after the
   fake_func padding and the rodata pad, which breaks function order and the 12.5f literal position).
   What still differs: the target's dead `lui v0,0x8014` at rom 0xB8B98 has no relocation in the split .s; ours is
-  `%hi(D_main_bss_80138D18)`. Needs:
+  `%hi(gSceneViewSlots)`. Needs:
   ```
-  rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18
+  rom:0xB8B98 reloc:MIPS_HI16 symbol:gSceneViewSlots
   ```
   then re-split, rebuild, snapshot, and switch the draft on (verified: with the draft enabled, that lui is the only
   difference and there are no rodata PROBLEM lines).
@@ -57,7 +57,7 @@ offset comment disagree; the offset is right).
 
 ## Drain pass 2 (2026-11-29)
 
-`rom:0xB8B98 reloc:MIPS_HI16 symbol:D_main_bss_80138D18` added; `spawnTexturedExplosionBurst` switched on and
+`rom:0xB8B98 reloc:MIPS_HI16 symbol:gSceneViewSlots` added; `spawnTexturedExplosionBurst` switched on and
 matches. File: 6 matched in C, 1 still asm, `OBJECT MATCH`.
 
 ## Vec3f cleanup, 2026-12-06

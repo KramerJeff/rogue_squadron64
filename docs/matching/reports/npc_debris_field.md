@@ -6,7 +6,7 @@ Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File
 
 - Matched: npcInitChildLinkedToParent (106, with `fabsfAsm`), advanceNpcSpinOrientation (100).
 - Local types: `NpcDebrisTemplate`, `NpcDebrisContext`, `NpcDebrisSlot`, `NpcDebrisParent`, `NpcDebrisVec3`.
-- `D_main_bss_80137CE4`-indexed reads of template+0xC8 need the index-first form `(i + (s32 *)tmpl)[0x32]`.
+- `gMissionDifficulty`-indexed reads of template+0xC8 need the index-first form `(i + (s32 *)tmpl)[0x32]`.
 - Context offsets 0x58 and 0x5C are cleared as integers in the init (`sw zero`) and used as floats in the spin update,
   so they are int/float unions.
 
@@ -46,11 +46,11 @@ What decided the match (each one was a visible difference in an earlier draft):
   give `addu s5,s2,v0`; the target has `addu s5,v0,s2`.
 - Message 9's sub-kind is an `s32` local (a `u8` local adds an `andi`), and `ctx->unkC9 = kind;` stores it from the
   saved register (the target's `sb s0`).
-- The slot table `D_main_bss_80139560` is indexed by element (`[tmpl->unkA4 == 1 ? 0x17 : 0x16]` and so on): gcc
+- The slot table `gNpcCategoryHeads` is indexed by element (`[tmpl->unkA4 == 1 ? 0x17 : 0x16]` and so on): gcc
   folds the scaling into the selected constants and emits exactly the target's `li 0x2C/0x2E; addu`, so the
   byte-offset `*(u16 *)(o + b)` form other files use is not needed here.
-- `*(D_main_bss_80137CE4 + tmpl->unkC8)` (index-first on the array field) gives `addu (idx, base)`; `unkC8[idx]` gives
-  the operands swapped. This also replaced the old `(D_main_bss_80137CE4 + (s32 *)tmpl)[0x32]` in
+- `*(gMissionDifficulty + tmpl->unkC8)` (index-first on the array field) gives `addu (idx, base)`; `unkC8[idx]` gives
+  the operands swapped. This also replaced the old `(gMissionDifficulty + (s32 *)tmpl)[0x32]` in
   npcInitChildLinkedToParent.
 - Everything else (register allocation of s2-s7, the reloads of `ctx->tmpl` between stack-argument stores, the
   hoisted 2.0f/64.0f, `fabsfAsm` in the debris loop) came out right from the plain C.

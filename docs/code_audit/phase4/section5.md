@@ -338,7 +338,7 @@ other reference in `src/`, `asm/` or the symbol files), and each wrapper has cal
 | `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`func_main_80077AF0`) | `self->unk16` | `self->unk08 = ctx` at line 2362 |
 
 **The `textured_effect_npcs.c:710` parent.** `spawnNamedTexturedEmitterNpc` calls VariantB only when
-`D_main_bss_80130B39 == 0`; the cinematic caller (`cutscene_player.c:1091`) passes `arg0 = NULL` under that flag and
+`gCinematicActive == 0`; the cinematic caller (`cutscene_player.c:1091`) passes `arg0 = NULL` under that flag and
 never reaches it. The other caller is the World Devastator handler's message 1 (`textured_effect_npcs.c:1729`).
 There `arg0` is the WD's own ctx; `ctx->obj` was created at line 1727 by `createAndInitObject(..., self, ...)`,
 which stores `obj->unk198 = npc->unk16` (`object_context_pool.c:247`), so the parent slot is the World Devastator
@@ -523,7 +523,7 @@ A `mode` outside 0..10 matches no `case`, leaves `ids[0]` unset and uses it as a
 `mode` and `alt` are the two arguments, or the overrides `pending.unk18` / `unk19` (object +0x12C / +0x12D) when they
 are not 6. All stores to +0x12C / +0x12D in the ROM (`objdump` of `build/tyler.elf`, `sb` to offsets 300 / 301):
 `createAndInitObject` (6 and 6) and `updateNpcEffectIntensity` `case 0x20` (`scripted_actor_effects.c`), which takes
-them from a level DAT type-7 command (`D_main_bss_801375D8->cmds`, DAT header +0x3C) of subtype 0x20, words at +0x44
+them from a level DAT type-7 command (`gLevelDat->cmds`, DAT header +0x3C) of subtype 0x20, words at +0x44
 and +0x48, stored as `s8`. The two hits in `initVoiceModulatorRecords` / `tickAudioChannel` are other structs.
 
 The arguments, per caller, are words of the NPC's own DAT record (the same record via `setupNpcUpdateFunctions` or

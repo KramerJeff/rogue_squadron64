@@ -876,7 +876,7 @@ anim:
         /* the table sits at a byte offset from the source */
         struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->unkD8 + 0xD4));
         fired = updateNpcEffectIntensity((struct UnkEffectActor *)arg0,
-                                         ((struct UnkType1LevelDat *)D_main_bss_801375D8.unk00)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
+                                         ((struct UnkType1LevelDat *)gLevelDat.unk00)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
         idx = s->unk3C + 1;
         s->unk3C = idx;
         if (idx < s->unk24->unk28) {

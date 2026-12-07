@@ -35,9 +35,9 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
 
 ## Helpers / locals added in the file
 - Structs: UnkPlayerFlags184 (gPlayers viewed as u16 flags at 0x184), SceneObjectEntry/SceneObjectList
-  (D_main_bss_801375D8 as a pointer to {count, items}), RumbleTrailEntry (12-byte D_8010BBD0 entries), UnkVec3f,
+  (gLevelDat as a pointer to {count, items}), RumbleTrailEntry (12-byte D_8010BBD0 entries), UnkVec3f,
   UnkPlayerMtx (D_main_bss_8013800C, stride 0x2A0), LevelStartItem, UnkPlayerVec2A0 (D_main_bss_8013803C),
-  UnkSceneSlot144/UnkSceneSlotTarget (D_main_bss_80138D18), UnkSlot3E0 (D_main_bss_80138A28),
+  UnkSceneSlot144/UnkSceneSlotTarget (gSceneViewSlots), UnkSlot3E0 (D_main_bss_80138A28),
   UnkSpatialSoundArg, UnkSlotEvent.
 - Macros for inner_player_struct fields that the header only has as u32 arrays: INNER_VEL (0x198),
   INNER_FLAGS180 (u16 at 0x180), INNER_TIMER184 (f32 at 0x184), INNER_F18C (f32 at 0x18C).
@@ -48,7 +48,7 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
   tickCinematicObjectStateMachine prototype returns s32.
 
 ## Header notes
-- include/dat.h `struct D_main_bss_801375D8_type` does not match how this file uses D_main_bss_801375D8: here it is a
+- include/dat.h `struct D_main_bss_801375D8_type` does not match how this file uses gLevelDat: here it is a
   pointer to {u32 count; entry **items}. I declared it locally.
 - inner_player_struct offsets 0x180..0x1BC are typed u32 unk178[] in player.h, but they hold u16 flags at 0x180 and
   floats at 0x184, 0x18C and 0x198..0x1A0.
@@ -213,7 +213,7 @@ table (craft 3/4 rebuild the matrix from yaw/pitch, the others multiply by an eu
 `updateCraftScaledMatrix` inline.
 
 Helpers added outside the `#if 0` (unused while it is off): `struct CraftFrame` (posX..unk030 as pos/fwd/up/vel,
-`arg0 + 4` is held in s6 from the prologue), local externs for D_main_bss_80137CE4/80138838/80130B88 and prototypes for
+`arg0 + 4` is held in s6 from the prologue), local externs for gMissionDifficulty/80138838/80130B88 and prototypes for
 func_mission_overlay_800AA6D0 and tickCutsceneObject, `advancePitchTowardTargetInline`, `orthogonalizeCraftAxesInline`,
 `playCraftSound3DInline`.
 
@@ -235,7 +235,7 @@ What decided it, in order of points:
   `mov.s $f30,$f6`): an initializer `f32 target = 0.0f;` creates that zero first, then `damp = 0.0f` is CSE'd to a copy.
 - Scale block as duplicated arms `if (rotX < 0) { if (inverted) {X} } else if (!inverted) {X}` (crossjumped later):
   with a `goto` into one shared arm, the rotX<0 && !inverted path is not jump-threaded past the second `inverted` test.
-- Stick blocks read `D_mission_overlay_8010BDD8[i][k]` each time (no `x` local): pseudo order gives x f2 / deadzone f4.
+- Stick blocks read `gStickNormalized[i][k]` each time (no `x` local): pseudo order gives x f2 / deadzone f4.
 - Separate variables where the target has separate registers: `t = sx * k11` recomputed before `rotX -= t * k19 * k11`,
   `x` for the rotY increment, `t = -bank * k26; t *= dt;`, a ternary for the 801096B9 pitch command, chain
   `rotY = rotX = rotZ = 0.0f` (rotX copy before the rotY spill store).

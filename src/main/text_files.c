@@ -42,16 +42,16 @@ s32 loadTxtFile(u8 *arg0, u8 arg1) {
     s32 key;
     s32 c;
 
-    handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, arg0, 1);
-    setupAssetDma(D_main_bss_80138920, NULL, handle, 0, sizeof(struct text_header), &txtFileHeader);
+    handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, arg0, 1);
+    setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, sizeof(struct text_header), &txtFileHeader);
     languageStringcount = txtFileHeader.string_count;
     if (gGameSettings.languageSelect >= txtFileHeader.language_count) {
         gGameSettings.languageSelect = 0;
     }
     if (!arg1) {
         size = txtFileHeader.language_offsets[gGameSettings.languageSelect + 1] - txtFileHeader.language_offsets[gGameSettings.languageSelect];
-        setupAssetDma(D_main_bss_80138920, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, *(void **)&languageData.offsets = rs_malloc(size, 0));
-        teardownAssetDma(D_main_bss_80138920, handle);
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, *(void **)&languageData.offsets = rs_malloc(size, 0));
+        teardownAssetDma(gMainLoopWorkerId, handle);
         key = 0xF5;
         size -= languageStringcount * 2;
         p = (u8 *)languageData.offsets + languageStringcount * 2;
@@ -65,7 +65,7 @@ s32 loadTxtFile(u8 *arg0, u8 arg1) {
     } else {
         D_main_8009ECA4 = (s32) handle;
         size = txtFileHeader.string_count * 2;
-        setupAssetDma(D_main_bss_80138920, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, languageStringOffsets = rs_malloc(size, 0));
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, languageStringOffsets = rs_malloc(size, 0));
         voiceTxtLanguageOffset = txtFileHeader.language_offsets[gGameSettings.languageSelect];
     }
     return 1;
@@ -90,7 +90,7 @@ void freeTxtFile(void) {
         rs_free(languageStringOffsets);
     }
     if (D_main_8009ECA4 != -1) {
-        teardownAssetDma(D_main_bss_80138920, (void *) D_main_8009ECA4);
+        teardownAssetDma(gMainLoopWorkerId, (void *) D_main_8009ECA4);
         D_main_8009ECA4 = -1;
     }
     languageData.data = NULL;
@@ -109,7 +109,7 @@ void getVoiceText(s32 arg0) {
     u32 size;
 
     size = languageStringOffsets[arg0 + 1] - languageStringOffsets[arg0];
-    setupAssetDma(D_main_bss_80138920, NULL, (void *) D_main_8009ECA4,
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *) D_main_8009ECA4,
         voiceTxtLanguageOffset + languageStringOffsets[arg0],
         size,
         voiceTxtString

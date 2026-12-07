@@ -102,7 +102,7 @@ register and scheduling fix below.
 ### Drafts
 - **getGridCellFromWorldPos** score 35 -> 7. Fixes: `listp = &unk08[idx]` before `x0 = width - x1 - 1`
   (moves the unk08 load early, so width gets a2), `r *= r` moved to just before the z loop, and the tile pointer
-  written as `(struct hmp_tile *)((*tilep & 0x1FFF) * sizeof(struct hmp_tile) + (u32)D_main_bss_80136DC0.tiles)`
+  written as `(struct hmp_tile *)((*tilep & 0x1FFF) * sizeof(struct hmp_tile) + (u32)gLevelTerrain.tiles)`
   (index-first `addu`; `&tiles[i]`, `i + tiles` and a char-pointer form all give base-first). cc1's output is
   now instruction-for-instruction the target (`mult t7,a2` directly followed by `mul.s`). The only difference
   is a nop that `tools/modern-asn64.py` inserts between `mult` and the following `mul.s` (its `prev_mul` rule
@@ -122,7 +122,7 @@ register and scheduling fix below.
 
 ### Header / struct notes
 - GridCell in this file now has `unk1C`/`unk1E` (u16, 0x1C/0x1E) and `s8 *heights` at 0x44.
-- `D_main_bss_80136DD0` (= `D_main_bss_80136DC0.unk10`) must be used through its own symbol in
+- `D_main_bss_80136DD0` (= `gLevelTerrain.unk10`) must be used through its own symbol in
   mapCellGeometryToGridSpace and buildGridCellMesh, because the target relocates against it. Also added:
   `extern u8 (*D_main_bss_80137A50)[100]` and `extern s32 D_main_bss_80137A74`. terrain_grid_raster.c declares both as `s32`
   and buildGridCellMesh as taking `struct GridMesh *`. Those declarations are local to terrain_grid_raster.c and do not

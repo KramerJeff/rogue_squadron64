@@ -59,7 +59,7 @@ typedef struct {
     /* 0x24 */ CraftGlowVtx *verts;
 } CraftGlowNode;
 
-/* Engine glow quads of the player craft (D_mission_overlay_8010CF38). */
+/* Engine glow quads of the player craft (gPlayerEngineGlow). */
 typedef struct {
     /* 0x00 */ CraftGlowNode **nodes[2];
     /* 0x08 */ u8 pad08[8];
@@ -72,7 +72,7 @@ typedef struct {
     /* 0xF4 */ f32 unkF4;
     /* 0xF8 */ f32 unkF8;
 } CraftAnimCamera;
-extern CraftAnimCamera D_mission_overlay_8010CF38;
+extern CraftAnimCamera gPlayerEngineGlow;
 
 
 void resolveCraftAnimationNodeHandles(u8 *);
@@ -87,57 +87,57 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
 
     switch (*(u16 *)(craft + 0xB4)) {
     case 0:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        D_mission_overlay_8010CF38.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
-        D_mission_overlay_8010CF38.nodeCount = 2;
+        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
+        gPlayerEngineGlow.nodeCount = 2;
         break;
     case 1:
     case 2:
     case 3:
     case 7:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        D_mission_overlay_8010CF38.nodeCount = 1;
+        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodeCount = 1;
         break;
     default:
-        D_mission_overlay_8010CF38.nodeCount = 0;
+        gPlayerEngineGlow.nodeCount = 0;
         break;
     }
-    D_mission_overlay_8010CF38.quadCount = 0;
-    for (i = 0; i < D_mission_overlay_8010CF38.nodeCount; i++) {
-        node = *D_mission_overlay_8010CF38.nodes[i];
+    gPlayerEngineGlow.quadCount = 0;
+    for (i = 0; i < gPlayerEngineGlow.nodeCount; i++) {
+        node = *gPlayerEngineGlow.nodes[i];
         node->flags &= ~8;
         face = node->mesh->faces;
         for (j = 0; j < node->mesh->faceCount; j++) {
             idx = (u16 *)(face + (*(u16 *)(face + 4) & 0xFC));
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0] = &node->verts[idx[0]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][0] = node->verts[idx[0]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1] = &node->verts[idx[1]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][1] = node->verts[idx[1]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2] = &node->verts[idx[2]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][2] = node->verts[idx[2]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3] = &node->verts[idx[3]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][3] = node->verts[idx[3]];
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][0] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->x) >> 2;
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][1] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->y) >> 2;
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][2] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->z) >> 2;
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0] = &node->verts[idx[0]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][0] = node->verts[idx[0]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1] = &node->verts[idx[1]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][1] = node->verts[idx[1]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2] = &node->verts[idx[2]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][2] = node->verts[idx[2]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3] = &node->verts[idx[3]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][3] = node->verts[idx[3]];
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][0] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->x) >> 2;
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][1] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->y) >> 2;
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][2] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->z) >> 2;
             face += (face[4] & 0x3F) * 4;
-            D_mission_overlay_8010CF38.quadCount++;
+            gPlayerEngineGlow.quadCount++;
         }
     }
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    gPlayerEngineGlow.unkF4 = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.unkF8 = 1.0f;
 }
 
 /* Per-craft glow tuning, indexed by the craft type at craft+0xB4. */
@@ -172,13 +172,13 @@ void applyCraftAnimationKeyframePose(u8 *craft, f32 dt) {
     u32 i;
     u32 j;
 
-    if (D_mission_overlay_8010CF38.quadCount == 0) {
+    if (gPlayerEngineGlow.quadCount == 0) {
         return;
     }
     cur = *(f32 *)(craft + 0xE8);
     k = &D_mission_overlay_8010B534[*(u16 *)(craft + 0xB4)];
     base = k->scaleBase + k->scaleRange * (cur - k->speedMin) / (k->speedMax - k->speedMin);
-    prev = D_mission_overlay_8010CF38.unkF4;
+    prev = gPlayerEngineGlow.unkF4;
     if (prev < cur) {
         rate = (cur - prev) / dt;
         if (k->maxAccel < rate) {
@@ -194,37 +194,37 @@ void applyCraftAnimationKeyframePose(u8 *craft, f32 dt) {
     } else {
         target = base;
     }
-    w = D_mission_overlay_8010CF38.unkF8;
+    w = gPlayerEngineGlow.unkF8;
     if (w < target) {
-        D_mission_overlay_8010CF38.unkF8 = w + k->growRate * dt;
-        if (target < D_mission_overlay_8010CF38.unkF8) {
-            D_mission_overlay_8010CF38.unkF8 = target;
+        gPlayerEngineGlow.unkF8 = w + k->growRate * dt;
+        if (target < gPlayerEngineGlow.unkF8) {
+            gPlayerEngineGlow.unkF8 = target;
         }
     } else {
-        D_mission_overlay_8010CF38.unkF8 = w - k->shrinkRate * dt;
-        if (D_mission_overlay_8010CF38.unkF8 < target) {
-            D_mission_overlay_8010CF38.unkF8 = target;
+        gPlayerEngineGlow.unkF8 = w - k->shrinkRate * dt;
+        if (gPlayerEngineGlow.unkF8 < target) {
+            gPlayerEngineGlow.unkF8 = target;
         }
     }
-    target = (D_mission_overlay_8010CF38.unkF8 < 2.2f) ? D_mission_overlay_8010CF38.unkF8 : 2.2f;
-    for (i = 0; i < D_mission_overlay_8010CF38.quadCount; i++) {
-        center = D_mission_overlay_8010CF38.centers[i];
+    target = (gPlayerEngineGlow.unkF8 < 2.2f) ? gPlayerEngineGlow.unkF8 : 2.2f;
+    for (i = 0; i < gPlayerEngineGlow.quadCount; i++) {
+        center = gPlayerEngineGlow.centers[i];
         for (j = 0; j < 4; j++) {
-            v[j][0] = (D_mission_overlay_8010CF38.restVerts[i][j].x - center[0]) * target;
-            v[j][1] = (D_mission_overlay_8010CF38.restVerts[i][j].y - center[1]) * target;
-            v[j][2] = (D_mission_overlay_8010CF38.restVerts[i][j].z - center[2]) * target;
+            v[j][0] = (gPlayerEngineGlow.restVerts[i][j].x - center[0]) * target;
+            v[j][1] = (gPlayerEngineGlow.restVerts[i][j].y - center[1]) * target;
+            v[j][2] = (gPlayerEngineGlow.restVerts[i][j].z - center[2]) * target;
         }
         angle = vec3Dot(D_mission_overlay_8010B678, (f32 *)(craft + 0x1C)) * 90.0f;
         vec3Cross(out, v[0], v[1]);
         quatFromAxisAngleSafe(q, out, angle);
         for (j = 0; j < 4; j++) {
             rotateVec3ByQuat(q, v[j], out);
-            D_mission_overlay_8010CF38.quadVerts[i][j]->x = center[0] + (u32)out[0];
-            D_mission_overlay_8010CF38.quadVerts[i][j]->y = center[1] + (u32)out[1];
-            D_mission_overlay_8010CF38.quadVerts[i][j]->z = center[2] + (u32)out[2];
+            gPlayerEngineGlow.quadVerts[i][j]->x = center[0] + (u32)out[0];
+            gPlayerEngineGlow.quadVerts[i][j]->y = center[1] + (u32)out[1];
+            gPlayerEngineGlow.quadVerts[i][j]->z = center[2] + (u32)out[2];
         }
     }
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.unkF4 = *(f32 *)(craft + 0xE8);
 }
 
 void despawnCraftAnimationSlotNpcs(u8 slot) {
@@ -266,8 +266,8 @@ static __inline__ void resetCraftAnimationSlotInline(u8 index) {
     D_mission_overlay_8010CF20[index].unk11 = 0;
     D_mission_overlay_8010CF20[index].unk12 = 0;
     D_mission_overlay_8010CF20[index].unk13 = 0;
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(obj + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    gPlayerEngineGlow.unkF4 = *(f32 *)(obj + 0xE8);
+    gPlayerEngineGlow.unkF8 = 1.0f;
 }
 
 void allocateCraftAnimationStateForSlot(u8 *arg0, u8 slot, CraftAnimList *list) {
@@ -412,8 +412,8 @@ void resetCraftAnimationStateForSlot(u8 index) {
     D_mission_overlay_8010CF20[index].unk11 = 0;
     D_mission_overlay_8010CF20[index].unk12 = 0;
     D_mission_overlay_8010CF20[index].unk13 = 0;
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(obj + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    gPlayerEngineGlow.unkF4 = *(f32 *)(obj + 0xE8);
+    gPlayerEngineGlow.unkF8 = 1.0f;
 }
 
 // leftover linker padding after this file's 1.0f literal

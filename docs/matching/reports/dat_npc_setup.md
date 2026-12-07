@@ -92,7 +92,7 @@ rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
   declarations: `loadShieldPalette` (defined in main/shield_ripple_npcs.c, no header) and `sprintf`, as other files do.
 - Local types: `struct LdDatItem` (dat.h `dat_item_header`, then `s32 unk70` shield-high flag and `u32 unk8C` wingman
   kind) and `struct LdDatList` (`count`, `items`; the first two words of `dat_file_header`, which is how
-  `D_main_bss_801375D8` is used here). The per-subtype "loaded" bytes the troop/shield blocks test are separate
+  `gLevelDat` is used here). The per-subtype "loaded" bytes the troop/shield blocks test are separate
   externs (`D_main_bss_801399C2/CB/CC/CD/E0` = `D_main_bss_80139990[0x32/0x3B/0x3C/0x3D/0x50]`) because the target
   references them by those names.
 - First compile: score 46, same instruction count. Besides the relocations, only the two zeros before the loop were

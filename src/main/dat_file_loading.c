@@ -79,19 +79,19 @@ void parseDatItemCommon(void *item, f32 *pos) {
     u16 head;
     struct hmp_related_linked_list *node;
 
-    x = (s32)((pos[0] - D_main_bss_801375D8.originX) * 0.25f);
+    x = (s32)((pos[0] - gLevelDat.originX) * 0.25f);
     if (x < 0) {
         x = 0;
-    } else if (x >= D_main_bss_801375D8.width) {
-        x = D_main_bss_801375D8.width - 1;
+    } else if (x >= gLevelDat.width) {
+        x = gLevelDat.width - 1;
     }
-    z = (s32)((pos[2] - D_main_bss_801375D8.originZ) * 0.25f);
+    z = (s32)((pos[2] - gLevelDat.originZ) * 0.25f);
     if (z < 0) {
         z = 0;
-    } else if (z >= D_main_bss_801375D8.depth) {
-        z = D_main_bss_801375D8.depth - 1;
+    } else if (z >= gLevelDat.depth) {
+        z = gLevelDat.depth - 1;
     }
-    cell = x + z * D_main_bss_801375D8.width;
+    cell = x + z * gLevelDat.width;
     head = D_main_bss_80136FC0;
     if (head != 0xFFFF) {
         node = &gDoublyLinkedNodePool12[head];
@@ -99,7 +99,7 @@ void parseDatItemCommon(void *item, f32 *pos) {
         if (D_main_bss_80136FC0 != 0xFFFF) {
             gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = 0xFFFF;
         }
-        node->next = D_main_bss_801375D8.unk1C[cell];
+        node->next = gLevelDat.unk1C[cell];
         if (node->next != 0xFFFF) {
             gDoublyLinkedNodePool12[node->next].prev = head;
         }
@@ -107,14 +107,14 @@ void parseDatItemCommon(void *item, f32 *pos) {
         node->unk06 = cell;
         node->unk04 = 3;
         node->ukn08 = (u32)item;
-        D_main_bss_801375D8.unk1C[cell] = head;
+        gLevelDat.unk1C[cell] = head;
     }
 }
 
 extern Vec3f D_main_bss_80136FB0;
 extern u8 D_main_bss_80130B3A;
 extern u8 D_main_bss_80130BA0;
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 extern s32 D_main_bss_801375D4;
 extern struct DatType0Item **D_main_bss_801375D0;
 
@@ -132,10 +132,10 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     sprintf(path, "%s/dat", levelDir);
     dat = load_asset(path);
-    mn[0] = D_main_bss_80136DC0.unk20[0];
-    mn[2] = D_main_bss_80136DC0.unk2C[0];
-    mx[0] = D_main_bss_80136DC0.unk20[1];
-    mx[2] = D_main_bss_80136DC0.unk2C[1];
+    mn[0] = gLevelTerrain.unk20[0];
+    mn[2] = gLevelTerrain.unk2C[0];
+    mx[0] = gLevelTerrain.unk20[1];
+    mx[2] = gLevelTerrain.unk2C[1];
     mn[1] = mx[1] = 0.0f;
 
     i = 0;
@@ -161,7 +161,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                         item->meshName = (char *)item + (u32)item->meshName;
                     }
                 }
-                if (D_main_bss_80130B39 != 0) {
+                if (gCinematicActive != 0) {
                     switch (item->header.subtype) {
                         case 0x00:
                         case 0x0D:
@@ -379,7 +379,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     if (D_main_bss_80130B3A == 1) {
         return dat;
     }
-    D_main_bss_801375D8.unk00 = dat;
+    gLevelDat.unk00 = dat;
 
     if (mn[0] < 0.0f) {
         v = mn[0] - 4.0f - floatModulo(mn[0], 4.0f);
@@ -406,27 +406,27 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     }
     mx[2] = v;
 
-    D_main_bss_801375D8.width = (s32)((mx[0] - mn[0]) * 0.25f);
-    if (D_main_bss_801375D8.width <= 0) {
-        D_main_bss_801375D8.width = 1;
+    gLevelDat.width = (s32)((mx[0] - mn[0]) * 0.25f);
+    if (gLevelDat.width <= 0) {
+        gLevelDat.width = 1;
     }
-    D_main_bss_801375D8.depth = (s32)((mx[2] - mn[2]) * 0.25f);
-    if (D_main_bss_801375D8.depth <= 0) {
-        D_main_bss_801375D8.depth = 1;
+    gLevelDat.depth = (s32)((mx[2] - mn[2]) * 0.25f);
+    if (gLevelDat.depth <= 0) {
+        gLevelDat.depth = 1;
     }
-    D_main_bss_801375D8.originX = mn[0];
-    D_main_bss_801375D8.originZ = mn[2];
-    D_main_bss_801375D8.maxX = mx[0];
-    D_main_bss_801375D8.maxZ = mx[2];
+    gLevelDat.originX = mn[0];
+    gLevelDat.originZ = mn[2];
+    gLevelDat.maxX = mx[0];
+    gLevelDat.maxZ = mx[2];
 
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         parseDatEventTriggers((u8 **)dat->type7_ptrs, dat->type7_count);
     }
     load_dat_file_assets();
 
-    if (D_main_bss_80130B39 != 0) {
-        for (i = 0; i < D_main_bss_801375D8.unk00->type0_count; i++) {
-            struct DatType0Item *item = (struct DatType0Item *)D_main_bss_801375D8.unk00->type0_ptrs[i];
+    if (gCinematicActive != 0) {
+        for (i = 0; i < gLevelDat.unk00->type0_count; i++) {
+            struct DatType0Item *item = (struct DatType0Item *)gLevelDat.unk00->type0_ptrs[i];
             u16 subtype = item->header.subtype;
 
             if (subtype != 0xFFFF && subtype != DAT_TYPE_0_GENERIC_BUILDING && subtype != DAT_TYPE_0_SHIELD &&
@@ -439,9 +439,9 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         }
     }
 
-    D_main_bss_801375D8.unk1C = rs_malloc(D_main_bss_801375D8.width * D_main_bss_801375D8.depth * 2, 0);
-    for (i = 0; i < D_main_bss_801375D8.width * D_main_bss_801375D8.depth; i++) {
-        D_main_bss_801375D8.unk1C[i] = 0xFFFF;
+    gLevelDat.unk1C = rs_malloc(gLevelDat.width * gLevelDat.depth * 2, 0);
+    for (i = 0; i < gLevelDat.width * gLevelDat.depth; i++) {
+        gLevelDat.unk1C[i] = 0xFFFF;
     }
 
     D_main_bss_801375D4 = 0;
@@ -450,8 +450,8 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         s32 kind;
 
         if (!(item->flags & 4)) {
-            if (D_main_bss_80130B39 == 0) {
-                kind = parseDatSpawnPositions((u8 *)item, D_main_bss_80137CE4);
+            if (gCinematicActive == 0) {
+                kind = parseDatSpawnPositions((u8 *)item, gMissionDifficulty);
             } else {
                 kind = 1;
             }
@@ -472,7 +472,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         for (i = 0; i < dat->type0_count; i++) {
             struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
 
-            if (!(item->flags & 4) && parseDatSpawnPositions((u8 *)item, D_main_bss_80137CE4) == 2) {
+            if (!(item->flags & 4) && parseDatSpawnPositions((u8 *)item, gMissionDifficulty) == 2) {
                 D_main_bss_801375D0[n++] = (struct DatType0Item *)dat->type0_ptrs[i];
             }
         }
@@ -480,7 +480,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         D_main_bss_801375D0 = NULL;
     }
 
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         for (i = 0; i < dat->type7_count; i++) {
             struct DatType7Item *item = (struct DatType7Item *)dat->type7_ptrs[i];
 
@@ -533,41 +533,41 @@ void updateActiveGridCellState(Vec3f pos) {
     u8 hit;
     struct DatPosItem *item;
 
-    fx = (pos[0] - D_main_bss_801375D8.originX) * quarter;
+    fx = (pos[0] - gLevelDat.originX) * quarter;
     x0 = fx - ten;
-    fz = (pos[2] - D_main_bss_801375D8.originZ) * quarter;
+    fz = (pos[2] - gLevelDat.originZ) * quarter;
     if (x0 < 0) {
         x0 = 0;
-    } else if (x0 >= D_main_bss_801375D8.width) {
-        x0 = D_main_bss_801375D8.width - 1;
+    } else if (x0 >= gLevelDat.width) {
+        x0 = gLevelDat.width - 1;
     }
     z = fz - ten;
     if (z < 0) {
         z = 0;
-    } else if (z >= D_main_bss_801375D8.depth) {
-        z = D_main_bss_801375D8.depth - 1;
+    } else if (z >= gLevelDat.depth) {
+        z = gLevelDat.depth - 1;
     }
     x1 = fx + ten;
     if (x1 < 0) {
         x1 = 0;
-    } else if (x1 >= D_main_bss_801375D8.width) {
-        x1 = D_main_bss_801375D8.width - 1;
+    } else if (x1 >= gLevelDat.width) {
+        x1 = gLevelDat.width - 1;
     }
     z1 = fz + ten;
     if (z1 < 0) {
         z1 = 0;
-    } else if (z1 >= D_main_bss_801375D8.depth) {
-        z1 = D_main_bss_801375D8.depth - 1;
+    } else if (z1 >= gLevelDat.depth) {
+        z1 = gLevelDat.depth - 1;
     }
     for (; z < z1; z++) {
         x = x0;
-        cell = x + z * D_main_bss_801375D8.width;
+        cell = x + z * gLevelDat.width;
         for (; x < x1; x++, cell++) {
-            n = D_main_bss_801375D8.unk1C[(u16)cell];
+            n = gLevelDat.unk1C[(u16)cell];
             while (n != 0xFFFF) {
                 item = (struct DatPosItem *)gDoublyLinkedNodePool12[n].ukn08;
                 kind = item->header.subtype;
-                if (D_main_bss_80130B39 == 0) {
+                if (gCinematicActive == 0) {
                     hit = 0;
                     if (gDoublyLinkedNodePool12[n].unk04 == 3) {
                         if (isPointXzWithinRangeOfRef(pos, item->pos)) {
@@ -589,7 +589,7 @@ void updateActiveGridCellState(Vec3f pos) {
                     if (prev != 0xFFFF) {
                         gDoublyLinkedNodePool12[prev].next = next;
                     } else {
-                        D_main_bss_801375D8.unk1C[(u16)cell] = next;
+                        gLevelDat.unk1C[(u16)cell] = next;
                     }
                     if (kind != 0xFFFF) {
                         setupNpcUpdateFunctions((u8 *)gDoublyLinkedNodePool12[n].ukn08);
@@ -623,7 +623,7 @@ s32 applyNamedEffectParameterDefault(char *name, char *out, s32 arg2, u8 arg3); 
 static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
     f32 *ref;
 
-    if (D_main_bss_80130B39 == 0) {
+    if (gCinematicActive == 0) {
         if (!(D_8010CA1C & 8)) {
             ref = getCraftRecordByIdx(0);
         } else {
@@ -666,7 +666,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
         case 1:
             item = &arg->item;
             name = arg->item.meshName;
-            if (D_main_bss_80130B39 == 1) {
+            if (gCinematicActive == 1) {
                 found = applyNamedEffectParameterDefault(name, buf, (s32)arg->item.pos, 0);
                 if (found) {
                     name = buf;
@@ -688,7 +688,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->pos[0], ctx->pos[1], ctx->pos[2]);
             self->unk08 = ctx->pos;
             self->unk0C = (u32)ctx->mesh;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             ctx->outOfRange = 0;
             ctx->item = item;
             if (ctx->item->scale[1] > ctx->item->scale[0]) {
@@ -746,13 +746,13 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
 void freeLevelDatBuffers(void) {
     rs_free(D_main_bss_801375D0);
     D_main_bss_801375D0 = NULL;
-    rs_free(D_main_bss_801375D8.unk00);
-    rs_free(D_main_bss_801375D8.unk1C);
+    rs_free(gLevelDat.unk00);
+    rs_free(gLevelDat.unk1C);
 }
 
 
 void *getLevelDatItemByName(char *arg0) {
-    return getDatItemByName(D_main_bss_801375D8.unk00, arg0);
+    return getDatItemByName(gLevelDat.unk00, arg0);
 }
 
 static inline void *getDatItemInline(struct dat_file_header *hdr, char *name) {
